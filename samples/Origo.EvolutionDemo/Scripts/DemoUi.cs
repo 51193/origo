@@ -431,7 +431,7 @@ public partial class DemoUi : CanvasLayer
         _selectedName = null;
         _entry.WorldView.SelectedName = null;
         _inspector.Visible = false;
-        _entry.Context.Save.RequestSwitchForegroundLevel(box.LevelId);
+        _entry.Context.Save.RequestSwapForegroundLevel(box.LevelId);
         ShowToast($"Switching to {box.Id} [{box.Profile.Id}]");
     }
 

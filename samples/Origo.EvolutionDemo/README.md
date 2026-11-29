@@ -227,7 +227,7 @@ While a pond is running:
 | Key | Action |
 |---|---|
 | `G` | open the ecology-box panel (optional; use `Eco Boxes`) |
-| `B` | switch the foreground to the next ecology box |
+| `B` | swap the foreground with the next ecology box |
 | `N` | create a new all-enabled box |
 | `Shift+N` | create a no-predation “forage” box |
 | `M` | migrate the selected creature to the next box |

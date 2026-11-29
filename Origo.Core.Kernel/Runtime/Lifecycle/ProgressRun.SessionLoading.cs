@@ -1,6 +1,7 @@
 using Origo.Core.Runtime.StateMachine;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Origo.Core.Abstractions.Logging;
 using Origo.Core.DataSource;
 using Origo.Core.Logging;
@@ -25,6 +26,8 @@ internal sealed partial class ProgressRun
     internal ISessionRun LoadAndMountForeground(string levelId) => _sessionLifecycle.LoadAndMountForeground(levelId);
 
     internal void SwitchForeground(string newLevelId) => _sessionLifecycle.SwitchForeground(newLevelId);
+
+    internal void SwapForeground(string newLevelId) => _sessionLifecycle.SwapForeground(newLevelId);
 
     private sealed class SessionLifecycle
     {
@@ -196,6 +199,87 @@ internal sealed partial class ProgressRun
             // Defense-in-depth: see the guard note before the mount.
             ThrowIfOwnerShutdown();
             _owner.PersistProgress();
+        }
+
+        internal void SwapForeground(string newLevelId)
+        {
+            ValidateLevelId(newLevelId, nameof(newLevelId), "New level id cannot be null or whitespace.");
+            var oldLevelId = _owner._sessionManager.ForegroundSession?.LevelId
+                ?? throw new InvalidOperationException("No foreground session is mounted.");
+            if (string.Equals(oldLevelId, newLevelId, StringComparison.Ordinal))
+                throw new InvalidOperationException("A foreground cannot be swapped with itself.");
+            var target = _owner._sessionManager.GetBackgroundSessions()
+                .FirstOrDefault(pair => string.Equals(pair.Value.LevelId, newLevelId, StringComparison.Ordinal));
+            if (target.Key is null)
+                throw new InvalidOperationException(
+                    $"Swap target level '{newLevelId}' is not a mounted background session.");
+
+            PersistForegroundLevelState();
+            PersistAndDestroyBackgroundIfExists(newLevelId);
+
+            var context = _owner._progressRuntime.SndContext as SndContext;
+            context?.BeginSwitchTeardown();
+            try
+            {
+                ResetForeground(true);
+            }
+            finally
+            {
+                context?.EndSwitchTeardown();
+            }
+
+            ThrowIfOwnerShutdown();
+            try
+            {
+                LoadAndMountForeground(newLevelId);
+            }
+            catch
+            {
+                try
+                {
+                    _owner._sessionManager.DestroyForeground();
+                }
+                catch (Exception cleanupEx)
+                {
+                    _owner._progressRuntime.Logger.Log(LogLevel.Warning, nameof(ProgressRun),
+                        new LogMessageBuilder()
+                            .AddContext("saveId", _owner.SaveId)
+                            .Build($"Foreground cleanup after failed swap failed: {cleanupEx.Message}"));
+                }
+
+                throw;
+            }
+
+            var oldPayload = _owner._progressRuntime.StorageService.TryReadLevelPayloadFromCurrent(oldLevelId);
+            try
+            {
+                var backgroundKey = NextBackgroundKey(oldLevelId);
+                _owner._sessionManager.CreateBackgroundSession(backgroundKey, oldLevelId, syncProcess: true);
+                if (oldPayload is not null)
+                    _owner._sessionManager.LoadSessionFromPayload(backgroundKey, oldPayload);
+                WriteForegroundTopology(newLevelId);
+            }
+            finally
+            {
+                if (oldPayload is not null)
+                    SavePayloadDisposal.Dispose(oldPayload);
+            }
+
+            ThrowIfOwnerShutdown();
+            _owner.PersistProgress();
+        }
+
+        private string NextBackgroundKey(string levelId)
+        {
+            var candidate = levelId;
+            if (_owner._sessionManager.Contains(candidate))
+                candidate = "box_" + levelId;
+            var baseCandidate = candidate;
+            var suffix = 2;
+            while (_owner._sessionManager.Contains(candidate))
+                candidate = baseCandidate + "_" + suffix++.ToString(
+                    System.Globalization.CultureInfo.InvariantCulture);
+            return candidate;
         }
 
         private void ThrowIfOwnerShutdown()
