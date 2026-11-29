@@ -178,7 +178,6 @@ Origo.Core.Contracts/ # Stable consumer contracts and shared pure helpers
 ├── Abstractions/     # Interfaces for logging/console/files/node/runtime host/lifecycle/scene/snd/state machine
 ├── Blackboard/       # Shared in-memory blackboard implementation
 ├── DataSource/       # Data node, I/O, file-meta, converter, and registry contracts
-├── Grid/             # GridPos value type
 ├── Logging/          # Logger<T>, LogMessageBuilder, NullLogger
 ├── Planning/         # PlanExecutionStrategyBase
 ├── Runtime/          # Console handler/invocation model and argument-validation contracts
@@ -203,7 +202,6 @@ Origo.Core.Kernel/    # Kernel implementation assembly (packaged inside Origo.Co
 └── StateMachine/     # Stack state machine and persistence models
 
 Origo.Core/           # Consumer shell package
-├── Grid/             # Grid coordinate system + A* pathfinding
 ├── Random/           # Random numbers + noise
 ├── Snd/              # SND shell extensions and archetype loader
 └── OrigoHost.cs      # Host facade over internal kernel ports

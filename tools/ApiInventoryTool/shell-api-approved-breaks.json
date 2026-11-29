@@ -29,6 +29,206 @@
         "replacement": "Origo.Core.OrigoHost implementing IOrigoFrameDriver and IDisposable",
         "release": "0.1.1"
       }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "M:Origo.Core.Grid.Astar.public static System.Collections.Generic.List<Origo.Core.Grid.GridPos>? FindPath(Origo.Core.Grid.GridPos start, Origo.Core.Grid.GridPos end, int gridSize, System.Func<Origo.Core.Grid.GridPos, bool> isBlocked)",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "grid-utility-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "M:Origo.Core.Grid.GridCoordinateSystem.public static (float X, float Z) GridToWorld(Origo.Core.Grid.GridPos pos, float cellSize, int gridSize)",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "grid-utility-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "M:Origo.Core.Grid.GridCoordinateSystem.public static Origo.Core.Grid.GridPos WorldToGrid(float worldX, float worldZ, float cellSize, int gridSize, out bool outOfBounds)",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "grid-utility-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "M:Origo.Core.Grid.GridCoordinateSystem.public static float GridToWorld(int gridCoord, float cellSize, int gridSize)",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "grid-utility-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "M:Origo.Core.Grid.GridCoordinateSystem.public static float WorldToGrid(float worldCoord, float cellSize, int gridSize, out bool outOfBounds)",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "grid-utility-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "M:Origo.Core.Grid.GridParser.public static (int X, int Z)? ParseCoords(object? input)",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "grid-utility-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "T:public static Class Origo.Core.Grid.Astar : ",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "grid-utility-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "T:public static Class Origo.Core.Grid.GridCoordinateSystem : ",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "grid-utility-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "T:public static Class Origo.Core.Grid.GridParser : ",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "grid-utility-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Grid.GridPos.public GridPos(int X, int Z)",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "grid-utility-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Grid.GridPos.public bool Equals(Origo.Core.Grid.GridPos other)",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "grid-utility-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Grid.GridPos.public override bool Equals(object obj)",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "grid-utility-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Grid.GridPos.public override int GetHashCode()",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "grid-utility-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Grid.GridPos.public override string ToString()",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "grid-utility-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Grid.GridPos.public static bool operator !=(Origo.Core.Grid.GridPos left, Origo.Core.Grid.GridPos right)",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "grid-utility-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Grid.GridPos.public static bool operator ==(Origo.Core.Grid.GridPos left, Origo.Core.Grid.GridPos right)",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "grid-utility-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Grid.GridPos.public void Deconstruct(out int X, out int Z)",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "grid-utility-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "P:Origo.Core.Grid.GridPos.public int X get:public init:public",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "grid-utility-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "P:Origo.Core.Grid.GridPos.public int Z get:public init:public",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "grid-utility-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "T:public readonly Struct Origo.Core.Grid.GridPos : System.IEquatable<Origo.Core.Grid.GridPos>",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "grid-utility-0.1.1",
+        "release": "0.1.1"
+      }
     }
   ]
 }

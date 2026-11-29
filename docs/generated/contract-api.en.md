@@ -42,30 +42,6 @@ public void Start()
 
 ## Origo.Core
 
-### `Origo.Core.Grid.Astar`
-
-```csharp
-public static class Origo.Core.Grid.Astar
-public static System.Collections.Generic.List<Origo.Core.Grid.GridPos>? FindPath(Origo.Core.Grid.GridPos start, Origo.Core.Grid.GridPos end, int gridSize, System.Func<Origo.Core.Grid.GridPos, bool> isBlocked)
-```
-
-### `Origo.Core.Grid.GridCoordinateSystem`
-
-```csharp
-public static class Origo.Core.Grid.GridCoordinateSystem
-public static (float X, float Z) GridToWorld(Origo.Core.Grid.GridPos pos, float cellSize, int gridSize)
-public static float GridToWorld(int gridCoord, float cellSize, int gridSize)
-public static float WorldToGrid(float worldCoord, float cellSize, int gridSize, out bool outOfBounds)
-public static Origo.Core.Grid.GridPos WorldToGrid(float worldX, float worldZ, float cellSize, int gridSize, out bool outOfBounds)
-```
-
-### `Origo.Core.Grid.GridParser`
-
-```csharp
-public static class Origo.Core.Grid.GridParser
-public static (int X, int Z)? ParseCoords(object? input)
-```
-
 ### `Origo.Core.OrigoHost`
 
 ```csharp
@@ -612,22 +588,6 @@ void CreateDirectory(string directoryPath)
 void Delete(string path)
 void DeleteDirectory(string directoryPath)
 void Rename(string sourcePath, string destinationPath)
-```
-
-### `Origo.Core.Grid.GridPos`
-
-```csharp
-public readonly struct Origo.Core.Grid.GridPos : System.IEquatable<Origo.Core.Grid.GridPos>
-public bool Equals(Origo.Core.Grid.GridPos other)
-public GridPos(int X, int Z)
-public int X { get; init; }
-public int Z { get; init; }
-public override bool Equals(object obj)
-public override int GetHashCode()
-public override string ToString()
-public static bool operator !=(Origo.Core.Grid.GridPos left, Origo.Core.Grid.GridPos right)
-public static bool operator ==(Origo.Core.Grid.GridPos left, Origo.Core.Grid.GridPos right)
-public void Deconstruct(out int X, out int Z)
 ```
 
 ### `Origo.Core.Logging.Logger<T>`

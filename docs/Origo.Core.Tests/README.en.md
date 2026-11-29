@@ -56,7 +56,6 @@ Tests are grouped by **capability under test**, each document corresponding to a
 | Data Observer | [DataObserver.md](DataObserver.en.md) | Subscribe/Unsubscribe/Notify/Multiple subscribers/Re-entrancy safety/Clear |
 | Data Source | [DataSource.md](DataSource.en.md) | DataSourceNode creation/access/lazy expansion, JSON encoding/decoding, Map encoding/decoding, type converter registration, TypedData converters, SndMetaData converters, IDisposable |
 | Logging | [Logging.md](Logging.en.md) | LogMessageBuilder structured construction (prefix/suffix/elapsed) |
-| Grid | [Grid.md](Grid.en.md) | GridCoordinateSystem single/dual-axis conversion, A* pathfinding, GridParser coordinate parsing |
 | Random | [Random.md](Random.en.md) | XorShift128+ seed determinism, noise map generation |
 | Planning | [Planning.md](Planning.en.md) | PlanExecutionStrategyBase: intent-driven plan execution, Action strategy auto plug/unplug, step progression |
 | Type Serialization | [TypeStringMapping.md](TypeStringMapping.en.md) | TypeStringMapping bidirectional mapping, BCL pre-registration, conflict detection |

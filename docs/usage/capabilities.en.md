@@ -96,7 +96,6 @@ framework own orchestration and persistence.
 |---|---|---|
 | Deterministic PRNG | `XorShift128+` and save-safe `PersistentRandom` | [Random](../Origo.Core/Random/README.en.md) |
 | Noise | OpenSimplex2 and Worley-based noise maps for procedural content | [Random](../Origo.Core/Random/README.en.md) |
-| Grid and pathfinding | Grid coordinates, coordinate parsing, and A* pathfinding | [Grid](../Origo.Core/Grid/README.en.md) |
 | Blackboard | Case-sensitive in-memory key-value state with serialization | [Blackboard](../Origo.Core.Contracts/Blackboard/README.en.md) |
 
 ## Design properties

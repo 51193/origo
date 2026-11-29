@@ -54,10 +54,10 @@ public override void AfterSpawn(ISndEntity entity, ISndContext ctx)
     var node = entity.GetNode("root").GetNativeNode();
     if (node is Node3D node3d)
     {
-        var (fx, gx) = entity.TryGetData<int>("grid_x");
-        var (fz, gz) = entity.TryGetData<int>("grid_z");
+        var (fx, gx) = entity.TryGetData<int>("cell_x");
+        var (fz, gz) = entity.TryGetData<int>("cell_z");
         if (fx && fz)
-            node3d.GlobalPosition = GridToWorld(gx, gz);
+            node3d.GlobalPosition = CellToWorld(gx, gz);
     }
 }
 
@@ -66,10 +66,10 @@ public override void AfterLoad(ISndEntity entity, ISndContext ctx)
     var node = entity.GetNode("root").GetNativeNode();
     if (node is Node3D node3d)
     {
-        var (fx, gx) = entity.TryGetData<int>("grid_x");
-        var (fz, gz) = entity.TryGetData<int>("grid_z");
+        var (fx, gx) = entity.TryGetData<int>("cell_x");
+        var (fz, gz) = entity.TryGetData<int>("cell_z");
         if (fx && fz)
-            node3d.GlobalPosition = GridToWorld(gx, gz);
+            node3d.GlobalPosition = CellToWorld(gx, gz);
     }
 }
 ```
@@ -184,7 +184,8 @@ Applicable scenarios:
 
 ```csharp
 var target = entity.OwningSession.FindByName("TraversabilityManager");
-var path = target.InvokeStrategy<GridPos[], List<GridPos>>(
+// `Cell` is a consumer-defined path cell; Origo no longer owns grid types.
+var path = target.InvokeStrategy<Cell[], List<Cell>>(
     "traversability.find_path", new[] { start, end });
 ```
 

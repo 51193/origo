@@ -316,6 +316,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   destroy another (including the active slot). Rename any existing suffix-named
   slot before upgrading. The default atomic-write layout is unchanged.
 
+### Removed
+
+- **BREAKING: Grid utilities and `GridPos` are removed** — the shell no
+  longer exposes `GridPos`, `Astar`, `GridCoordinateSystem`, or `GridParser`.
+  No sample, tool, or framework consumer used them, and no replacement
+  package exists; the `grid-utility` family waiver is recorded in
+  `tools/ApiInventoryTool/shell-api-waivers.json`. Consumers must carry
+  their own grid types and pathfinding.
+
 ### Fixed
 
 - **Scene host frame processing fails before a spawned entity is processed** —

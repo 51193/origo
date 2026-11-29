@@ -17,7 +17,6 @@ Stable contracts and shared pure helpers live in
 |-----------|------------|---------|
 | [Contracts](../Origo.Core.Contracts/README.en.md) | Stable contracts | Interfaces, pure data, strategy bases, metadata, and shared shell helpers |
 | [Kernel](../Origo.Core.Kernel/README.en.md) | Kernel implementation assembly | Runtime, SND, save/storage, data source, console routing, and kernel ports; packaged inside `Origo.Core`, not a separate package |
-| [Grid](Grid/README.en.md) | Grid utilities | Grid coordinate conversion, A* pathfinding, and coordinate parsing; `GridPos` is a Contracts type |
 | [Random](Random/README.en.md) | Random utilities | XorShift128+ PRNG, persistent random, and noise map generation |
 | [Snd](Snd/README.en.md) | SND shell helpers | Active-strategy, entity-identity, numeric-read, and archetype extensions |
 

@@ -17,7 +17,6 @@ so consumers can compile against it.
 | [Abstractions](Abstractions/README.en.md) | Platform-independent base abstractions | Logging, console I/O, file-system/path, node, frame-driver, runtime host, lifecycle, entity, scene, and state-machine contracts |
 | [Runtime](Runtime/README.en.md) | Console tooling contracts | `IConsoleCommandHandler`, `CommandInvocation`, and the argument-validation base class |
 | [Blackboard](Blackboard/README.en.md) | Shared blackboard implementation | In-memory `IBlackboard` implementation used by shell and kernel |
-| [Grid](Grid/README.en.md) | Grid value types | `GridPos` |
 | [Logging](Logging/README.en.md) | Shared logging implementation | `Logger<T>`, `LogMessageBuilder`, and `NullLogger` |
 | [Planning](Planning/README.en.md) | Planning strategy base | `PlanExecutionStrategyBase` |
 | [Serialization](Serialization/README.en.md) | Shared type mapping | `TypeStringMapping` |

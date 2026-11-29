@@ -1,4 +1,99 @@
 {
   "schemaVersion": 1,
-  "waivers": []
+  "waivers": [
+    {
+      "id": "grid-utility-0.1.1",
+      "family": "grid-utility",
+      "removalCondition": "R-UTIL",
+      "owner": "51193",
+      "approver": "51193",
+      "approvedAt": "2026-11-30",
+      "mergeTip": "a127edfa79a32c5cd58a01ec23a9b085cf9fd73d",
+      "release": "0.1.1",
+      "evidence": "No sample, tool, or framework consumer; ledger row grid-utility; search: grep -rn 'Origo.Core.Grid|GridPos|Astar|GridCoordinateSystem|GridParser' .",
+      "approvedBreakLines": [
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Grid.Astar.public static System.Collections.Generic.List<Origo.Core.Grid.GridPos>? FindPath(Origo.Core.Grid.GridPos start, Origo.Core.Grid.GridPos end, int gridSize, System.Func<Origo.Core.Grid.GridPos, bool> isBlocked)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Grid.GridCoordinateSystem.public static (float X, float Z) GridToWorld(Origo.Core.Grid.GridPos pos, float cellSize, int gridSize)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Grid.GridCoordinateSystem.public static Origo.Core.Grid.GridPos WorldToGrid(float worldX, float worldZ, float cellSize, int gridSize, out bool outOfBounds)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Grid.GridCoordinateSystem.public static float GridToWorld(int gridCoord, float cellSize, int gridSize)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Grid.GridCoordinateSystem.public static float WorldToGrid(float worldCoord, float cellSize, int gridSize, out bool outOfBounds)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Grid.GridParser.public static (int X, int Z)? ParseCoords(object? input)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "T:public static Class Origo.Core.Grid.Astar : "
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "T:public static Class Origo.Core.Grid.GridCoordinateSystem : "
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "T:public static Class Origo.Core.Grid.GridParser : "
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Grid.GridPos.public GridPos(int X, int Z)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Grid.GridPos.public bool Equals(Origo.Core.Grid.GridPos other)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Grid.GridPos.public override bool Equals(object obj)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Grid.GridPos.public override int GetHashCode()"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Grid.GridPos.public override string ToString()"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Grid.GridPos.public static bool operator !=(Origo.Core.Grid.GridPos left, Origo.Core.Grid.GridPos right)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Grid.GridPos.public static bool operator ==(Origo.Core.Grid.GridPos left, Origo.Core.Grid.GridPos right)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Grid.GridPos.public void Deconstruct(out int X, out int Z)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "P:Origo.Core.Grid.GridPos.public int X get:public init:public"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "P:Origo.Core.Grid.GridPos.public int Z get:public init:public"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "T:public readonly Struct Origo.Core.Grid.GridPos : System.IEquatable<Origo.Core.Grid.GridPos>"
+        }
+      ],
+      "revisit": "0.2.0"
+    }
+  ]
 }

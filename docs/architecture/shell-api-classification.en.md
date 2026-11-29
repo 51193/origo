@@ -51,11 +51,10 @@ Current package paths are visible in the Assembly column. `Origo.Core.Contracts`
 owns the stable interfaces, pure data, TypedData/metadata model, strategy base
 classes and attributes, data-source contracts, console/logging abstractions,
 and the shared pure helpers needed by both shell and kernel (blackboard,
-logging implementation, type mapping, converter registry, path utility, and
-grid coordinate). `Origo.Core.Kernel` owns runtime construction, SND
+logging implementation, type mapping, converter registry, and path utility). `Origo.Core.Kernel` owns runtime construction, SND
 internals, persistence/storage, data-source codecs and factory, console
 routing, FastNoiseLite, scheduling, and the internal `HostKernelPort`.
-`Origo.Core` is the shell package: `OrigoHost`, grid/random utilities, and SND
+`Origo.Core` is the shell package: `OrigoHost`, random utilities, and SND
 extension helpers; its public signatures use only Contracts and shell types.
 
 ## Retention conditions for compatible APIs
@@ -106,9 +105,9 @@ A recorded `none` family waiver is the **only** exception to the R-* default gat
 | Template and alias configuration | Demo and Shell fixture configure strategy maps through the template API | Proven |
 | Strategy file access | Documented strategy I/O surface; no in-repo consumer, retained under `R-SAVE` for consumer use | Retained |
 | DataSource shell contracts | `DataSourceNode`, `DataSourceConverterRegistry`, and `StateMachineContainer` are the framework data-source path | Framework dependency |
-| Grid/`GridPos`, A*, `GridParser`, `GridCoordinateSystem` | No sample, tool, or framework consumer; tests and docs are the only references; `R-UTIL` replacement does not exist; removal requires the recorded family waiver | No-consumer candidate |
-| Random, noise, `PersistentRandom` | Same as grid: tests and docs only; `R-UTIL` replacement does not exist | No-consumer candidate |
-| Archetype | Same as grid: no consumer; `R-UTIL` replacement does not exist | No-consumer candidate |
+| Grid/`GridPos`, A*, `GridParser`, `GridCoordinateSystem` | No sample, tool, or framework consumer; tests and docs were the only references; the `R-UTIL` replacement does not exist; removed via the recorded family waiver | Removed in 0.1.1 (waiver `grid-utility-0.1.1`) |
+| Random, noise, `PersistentRandom` | No sample, tool, or framework consumer; tests and docs only; `R-UTIL` replacement does not exist | No-consumer candidate |
+| Archetype | No sample, tool, or framework consumer; tests only; `R-UTIL` replacement does not exist | No-consumer candidate |
 | Plan and `PlanStep` | No sample/tool/framework consumer; tests only | No-consumer candidate |
 | `TryGetNumeric`, `EntityExtensions` | No consumer outside their tests; no framework call site | No-consumer candidate |
 | `ActiveStrategyExtensions`, `EntityStrategyExtensions` | No framework call site; convenience extensions only | No-consumer candidate |
@@ -161,10 +160,6 @@ A recorded `none` family waiver is the **only** exception to the R-* default gat
 | <code>Origo.Core.DataSource.DataSourceNodeKind</code> | Origo.Core.Contracts | Shell contract | Origo.Core.Contracts | data-model | Stable pure data model for data-source model; it crosses consumer, generated-accessor, and save-format boundaries. | core-shell; R-DATA |
 | <code>Origo.Core.DataSource.IDataSourceIoGateway</code> | Origo.Core.Contracts | Shell contract | Origo.Core.Contracts | data-io | Stable consumer contract in the data-source I/O boundary capability group; shell consumers compile against this abstraction while implementations remain in kernel or adapter packages. | core-shell; R-DATA |
 | <code>Origo.Core.DataSource.IFileMetaAccess</code> | Origo.Core.Contracts | Shell contract | Origo.Core.Contracts | data-io | Stable consumer contract in the data-source I/O boundary capability group; shell consumers compile against this abstraction while implementations remain in kernel or adapter packages. | core-shell; R-DATA |
-| <code>Origo.Core.Grid.Astar</code> | Origo.Core | Shell contract | Origo.Core | grid-utility | Concrete consumer shell implementation for grid utility; it depends only on Contracts and remains usable without kernel compile assets. | core-shell; R-UTIL |
-| <code>Origo.Core.Grid.GridCoordinateSystem</code> | Origo.Core | Shell contract | Origo.Core | grid-utility | Concrete consumer shell implementation for grid utility; it depends only on Contracts and remains usable without kernel compile assets. | core-shell; R-UTIL |
-| <code>Origo.Core.Grid.GridParser</code> | Origo.Core | Shell contract | Origo.Core | grid-utility | Concrete consumer shell implementation for grid utility; it depends only on Contracts and remains usable without kernel compile assets. | core-shell; R-UTIL |
-| <code>Origo.Core.Grid.GridPos</code> | Origo.Core.Contracts | Shell contract | Origo.Core.Contracts | grid-utility | Stable pure data model for grid utility; it crosses consumer, generated-accessor, and save-format boundaries. | core-shell; R-UTIL |
 | <code>Origo.Core.Logging.Logger`1</code> | Origo.Core.Contracts | Shell contract | Origo.Core.Contracts | logging-shell | Public typed-logging extension point (`ILogger<T>` wrapper) for downstream strategy libraries, adapters, and game code; it has no production consumer inside this repository, so it is retained as a documented consumer capability rather than a framework service. | core-shell; R-CONSOLE |
 | <code>Origo.Core.Logging.LogMessageBuilder</code> | Origo.Core.Contracts | Shell contract | Origo.Core.Contracts | logging-shell | Shared Contracts logging implementation used by shell and kernel services; it remains on the consumer compile surface without requiring kernel compile assets. | core-shell; R-CONSOLE |
 | <code>Origo.Core.Logging.NullLogger</code> | Origo.Core.Contracts | Shell contract | Origo.Core.Contracts | logging-shell | Shared Contracts logging implementation used by shell and kernel services; it remains on the consumer compile surface without requiring kernel compile assets. | core-shell; R-CONSOLE |
