@@ -8,7 +8,7 @@ using Xunit;
 
 namespace Origo.Core.Tests;
 
-public partial class RandomAndStateMachineTests
+public partial class StateMachineTests
 {
     [Fact]
     public void StringStackStateMachine_Snapshot_RestoreStackWithoutHooks_RoundTrip()

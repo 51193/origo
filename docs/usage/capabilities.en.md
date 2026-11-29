@@ -90,12 +90,10 @@ framework own orchestration and persistence.
 | Entity bridge | `GodotSndEntity` connects the Core entity lifecycle to Godot nodes without owning lifecycle decisions | [GodotAdapter/Snd](../Origo.GodotAdapter/Snd/README.en.md) |
 | Adapter console | `tree_debug`, `camera_view`, and `press_button` expose engine-side diagnostics | [GodotAdapter/Console](../Origo.GodotAdapter/Console/README.en.md) |
 
-## Random, noise, and utilities
+## Utilities
 
 | Capability | Description | Documentation |
 |---|---|---|
-| Deterministic PRNG | `XorShift128+` and save-safe `PersistentRandom` | [Random](../Origo.Core/Random/README.en.md) |
-| Noise | OpenSimplex2 and Worley-based noise maps for procedural content | [Random](../Origo.Core/Random/README.en.md) |
 | Blackboard | Case-sensitive in-memory key-value state with serialization | [Blackboard](../Origo.Core.Contracts/Blackboard/README.en.md) |
 
 ## Design properties

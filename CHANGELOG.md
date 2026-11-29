@@ -325,6 +325,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `tools/ApiInventoryTool/shell-api-waivers.json`. Consumers must carry
   their own grid types and pathfinding.
 
+- **BREAKING: Random and noise utilities are removed** — `RandomNumberGenerator`,
+  `NoiseMapGenerator`, and `PersistentRandom` are no longer part of the shell.
+  No sample, tool, or framework consumer used them, and no replacement package
+  exists; the `random-noise` family waiver records the no-replacement decision
+  in `tools/ApiInventoryTool/shell-api-waivers.json`. Consumers carry their own
+  deterministic PRNG and noise generation.
+
 ### Fixed
 
 - **Scene host frame processing fails before a spawned entity is processed** —

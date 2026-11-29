@@ -32,7 +32,6 @@ and [Godot adapter benchmarks](../Origo.GodotAdapter.Tests/Serialization.en.md) 
 | `Benchmarks/BlackboardBenchmarkTests.cs` | In-memory Blackboard SetValue/TryGet bulk throughput, SerializeAll+DeserializeAll round-trip |
 | `Benchmarks/SavePayloadBenchmarkTests.cs` | SavePayload hash computation, WriteToCurrent+ReadFromCurrent round-trip, snapshot write and read timings |
 | `Benchmarks/ConcurrentActionQueueBenchmarkTests.cs` | ConcurrentActionQueue Enqueue+ExecuteAll scaling, Enqueue throughput |
-| `Benchmarks/RandomGeneratorBenchmarkTests.cs` | XorShift128+ NextUInt64/NextInt64/NextInt32 throughput |
 | `Snd/Strategy/SndStrategyPerformanceTests.cs` | Strategy pool Get/Release round-trip, Process frame handling scaling, TriggerAll allocation |
 | `Origo.TestSupport/Reporting/PerfReporter.cs` | Performance comparison table outputter (`Report`, `CompareTable`, `ReportTable`), writes to both console and xUnit test output; duplicate `BENCH` metric keys within one process throw `InvalidOperationException` |
 | `TestSupport/PerfReporterMetricKeyUniquenessTests.cs` | Pins the PerfReporter metric-key uniqueness guard: duplicate keys must fail immediately |
@@ -100,13 +99,6 @@ and [Godot adapter benchmarks](../Origo.GodotAdapter.Tests/Serialization.en.md) 
 |-----------------|-------------|
 | `EnqueueAndExecuteAll_ScalingByActionCount` | 100/1000/10000 action `Enqueue`+`ExecuteAll` throughput |
 | `EnqueueThroughput_BulkInsert` | 1000/10000/50000 action `Enqueue` bulk throughput |
-
-### RandomGeneratorBenchmarkTests
-
-| Benchmark Method | Test Content |
-|-----------------|-------------|
-| `NextUInt64_Throughput` | 10M `NextUInt64` throughput |
-| `NextFunctions_ThroughputComparison` | 5M `NextUInt64`/`NextInt64`/`NextInt32` comparison |
 
 ### SndStrategyPerformanceTests
 

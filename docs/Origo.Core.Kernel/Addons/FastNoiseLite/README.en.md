@@ -31,7 +31,7 @@ FastNoiseLite is a single-file implementation with zero external dependencies. T
 
 ### Why keep the algorithm unmodified
 
-The upstream algorithm stays behaviorally identical, so upstream traceability, benchmark comparability, and MIT attribution remain intact. Feature logic (e.g., noise map generation) lives in the outer-layer `NoiseMapGenerator` (see [Random](../../../Origo.Core/Random/README.en.md)) instead of the vendored file.
+The upstream algorithm stays behaviorally identical, so upstream traceability, benchmark comparability, and MIT attribution remain intact. The vendored file is self-contained; consumers implement their own noise maps (the former outer-layer `NoiseMapGenerator` was removed in 0.1.1).
 
 ## Upstream adaptation
 

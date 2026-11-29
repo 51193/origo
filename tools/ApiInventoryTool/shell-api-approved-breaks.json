@@ -229,6 +229,146 @@
         "waiverId": "grid-utility-0.1.1",
         "release": "0.1.1"
       }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "M:Origo.Core.Random.NoiseMapGenerator.public static float[] GenerateSimplexWorleyBlendMap(int size, int seed = 1337, float frequency = 0.01)",
+      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "random-noise-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "M:Origo.Core.Random.NoiseMapGenerator.public static float[] GenerateSimplexWorleyBlendMap(int size, int seed, float frequency, int octaves, float lacunarity, float gain, float worleyFrequencyMultiplier)",
+      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "random-noise-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "M:Origo.Core.Random.PersistentRandom.public PersistentRandom(Origo.Core.Abstractions.Blackboard.IBlackboard blackboard, string? state1Key = null, string? state2Key = null)",
+      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "random-noise-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "M:Origo.Core.Random.PersistentRandom.public bool TryNextInt32(out int value)",
+      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "random-noise-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "M:Origo.Core.Random.PersistentRandom.public float NextFloat()",
+      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "random-noise-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "M:Origo.Core.Random.PersistentRandom.public int NextInt32(int minInclusive, int maxExclusive)",
+      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "random-noise-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "M:Origo.Core.Random.PersistentRandom.public void InitSeed(string seed)",
+      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "random-noise-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "M:Origo.Core.Random.RandomNumberGenerator.public static (int value, ulong nextS0, ulong nextS1) NextInt32(ulong s0, ulong s1)",
+      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "random-noise-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "M:Origo.Core.Random.RandomNumberGenerator.public static (long value, ulong nextS0, ulong nextS1) NextInt64(ulong s0, ulong s1)",
+      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "random-noise-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "M:Origo.Core.Random.RandomNumberGenerator.public static (ulong s0, ulong s1) CreateStateFromSeed(string seed)",
+      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "random-noise-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "M:Origo.Core.Random.RandomNumberGenerator.public static (ulong value, ulong nextS0, ulong nextS1) NextUInt64(ulong s0, ulong s1)",
+      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "random-noise-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "T:public sealed Class Origo.Core.Random.PersistentRandom : ",
+      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "random-noise-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "T:public static Class Origo.Core.Random.NoiseMapGenerator : ",
+      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "random-noise-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "T:public static Class Origo.Core.Random.RandomNumberGenerator : ",
+      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "random-noise-0.1.1",
+        "release": "0.1.1"
+      }
     }
   ]
 }

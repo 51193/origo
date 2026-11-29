@@ -5,7 +5,7 @@
 ## Module Overview
 
 **Origo.Core** is the consumer shell package. It contains the engine-agnostic
-shell facade (`OrigoHost`), random utilities, and SND
+shell facade (`OrigoHost`) and SND
 extension helpers; runtime construction, SND internals, persistence, codecs,
 and console routing live in [Origo.Core.Kernel](../Origo.Core.Kernel/README.en.md).
 Stable contracts and shared pure helpers live in
@@ -17,7 +17,6 @@ Stable contracts and shared pure helpers live in
 |-----------|------------|---------|
 | [Contracts](../Origo.Core.Contracts/README.en.md) | Stable contracts | Interfaces, pure data, strategy bases, metadata, and shared shell helpers |
 | [Kernel](../Origo.Core.Kernel/README.en.md) | Kernel implementation assembly | Runtime, SND, save/storage, data source, console routing, and kernel ports; packaged inside `Origo.Core`, not a separate package |
-| [Random](Random/README.en.md) | Random utilities | XorShift128+ PRNG, persistent random, and noise map generation |
 | [Snd](Snd/README.en.md) | SND shell helpers | Active-strategy, entity-identity, numeric-read, and archetype extensions |
 
 ## This Layer's Files

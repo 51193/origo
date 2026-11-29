@@ -7,7 +7,7 @@ using Origo.Core.StateMachine;
 
 namespace Origo.Core.Tests;
 
-public partial class RandomAndStateMachineTests
+public partial class StateMachineTests
 {
     private static void ResetStrategyHooks()
     {

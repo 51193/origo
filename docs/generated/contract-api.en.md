@@ -54,35 +54,6 @@ public void Dispose()
 public void DriveFrame(double delta)
 ```
 
-### `Origo.Core.Random.NoiseMapGenerator`
-
-```csharp
-public static class Origo.Core.Random.NoiseMapGenerator
-public static float[] GenerateSimplexWorleyBlendMap(int size, int seed = 1337, float frequency = 0.01)
-public static float[] GenerateSimplexWorleyBlendMap(int size, int seed, float frequency, int octaves, float lacunarity, float gain, float worleyFrequencyMultiplier)
-```
-
-### `Origo.Core.Random.PersistentRandom`
-
-```csharp
-public sealed class Origo.Core.Random.PersistentRandom
-public bool TryNextInt32(out int value)
-public float NextFloat()
-public int NextInt32(int minInclusive, int maxExclusive)
-public PersistentRandom(Origo.Core.Abstractions.Blackboard.IBlackboard blackboard, string? state1Key = null, string? state2Key = null)
-public void InitSeed(string seed)
-```
-
-### `Origo.Core.Random.RandomNumberGenerator`
-
-```csharp
-public static class Origo.Core.Random.RandomNumberGenerator
-public static (int value, ulong nextS0, ulong nextS1) NextInt32(ulong s0, ulong s1)
-public static (long value, ulong nextS0, ulong nextS1) NextInt64(ulong s0, ulong s1)
-public static (ulong s0, ulong s1) CreateStateFromSeed(string seed)
-public static (ulong value, ulong nextS0, ulong nextS1) NextUInt64(ulong s0, ulong s1)
-```
-
 ### `Origo.Core.Snd.ActiveStrategyExtensions`
 
 ```csharp

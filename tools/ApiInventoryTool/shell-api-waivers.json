@@ -94,6 +94,76 @@
         }
       ],
       "revisit": "0.2.0"
+    },
+    {
+      "id": "random-noise-0.1.1",
+      "family": "random-noise",
+      "removalCondition": "R-UTIL",
+      "owner": "51193",
+      "approver": "51193",
+      "approvedAt": "2026-11-30",
+      "mergeTip": "9fbb8e8df7884efaa07913b37cd13d77301a03ec",
+      "release": "0.1.1",
+      "evidence": "No sample, tool, or framework consumer; ledger row random-noise; search: git grep -nE 'Origo\\.Core\\.Random|RandomNumberGenerator|NoiseMapGenerator|PersistentRandom' 9fbb8e8d -- samples tools Origo.Core Origo.Core.Contracts Origo.Core.Kernel Origo.GodotAdapter Origo.ConsoleBridge Origo.TestSupport ':!**/*Tests/**' ':!tools/ApiInventoryTool*' ':!Origo.Core/Random/**'",
+      "approvedBreakLines": [
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Random.NoiseMapGenerator.public static float[] GenerateSimplexWorleyBlendMap(int size, int seed = 1337, float frequency = 0.01)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Random.NoiseMapGenerator.public static float[] GenerateSimplexWorleyBlendMap(int size, int seed, float frequency, int octaves, float lacunarity, float gain, float worleyFrequencyMultiplier)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Random.PersistentRandom.public PersistentRandom(Origo.Core.Abstractions.Blackboard.IBlackboard blackboard, string? state1Key = null, string? state2Key = null)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Random.PersistentRandom.public bool TryNextInt32(out int value)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Random.PersistentRandom.public float NextFloat()"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Random.PersistentRandom.public int NextInt32(int minInclusive, int maxExclusive)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Random.PersistentRandom.public void InitSeed(string seed)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Random.RandomNumberGenerator.public static (int value, ulong nextS0, ulong nextS1) NextInt32(ulong s0, ulong s1)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Random.RandomNumberGenerator.public static (long value, ulong nextS0, ulong nextS1) NextInt64(ulong s0, ulong s1)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Random.RandomNumberGenerator.public static (ulong s0, ulong s1) CreateStateFromSeed(string seed)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Random.RandomNumberGenerator.public static (ulong value, ulong nextS0, ulong nextS1) NextUInt64(ulong s0, ulong s1)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "T:public sealed Class Origo.Core.Random.PersistentRandom : "
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "T:public static Class Origo.Core.Random.NoiseMapGenerator : "
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "T:public static Class Origo.Core.Random.RandomNumberGenerator : "
+        }
+      ],
+      "revisit": "0.2.0"
     }
   ]
 }
