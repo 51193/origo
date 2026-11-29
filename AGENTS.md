@@ -36,7 +36,7 @@ follow the chain into source; manual rationale is required context.
 
 ### 1.2 Early Development — No Backward-Compatibility Burden
 
-This project is in early development and does not promise API stability, except the bounded 0.1.x shell contract in `docs/architecture/shell-kernel-boundary.*`; kernel packages keep this rule.
+This project is in early development and does not promise API stability, except the bounded 0.1.x shell contract in `docs/architecture/shell-kernel-boundary.*`; the kernel assembly keeps this rule.
 
 - **Forbidden**: compatibility shims, deprecation layers, dual-track APIs, migration shells, evolution traces, dead code, and markers such as `since v0.x`, `legacy`, or `new`.
 - Make a clean breaking change and bring code plus docs to the current correct state. Record breaking changes per §4, prefixed with `BREAKING:`.
@@ -213,7 +213,7 @@ Full details: `docs/release-process.en.md`. Pre-tag summary:
 4. Commit all release metadata and documentation changes together.
 5. Run `bash scripts/bash/release-check.sh x.y.z` on that commit (rejects a stale HEAD baseline or a target that is not newer than the latest formal `vx.y.z` tag, then verifies the Changelog, analyzer, and stamps in a temporary worktree). `docs/README.en.md` refers to the build stamp instead of copying the version.
 6. Run `bash scripts/bash/ci.sh` and `bash scripts/bash/lint-commits.sh` on that commit; amend and rerun if either fails.
-7. Tag `vx.y.z` on the verified commit and push it; a formal tag must point at a commit reachable from `main`, or at the metadata-only release commit from an earlier run. The Release workflow verifies provenance, creates a metadata-only release commit, runs the gates, moves only the tag, and attaches the fifteen validated release artifacts to the GitHub Release; `main` is not written. Packages are not pushed to nuget.org.
+7. Tag `vx.y.z` on the verified commit and push it; a formal tag must point at a commit reachable from `main`, or at the metadata-only release commit from an earlier run. The Release workflow verifies provenance, creates a metadata-only release commit, runs the gates, moves only the tag, and attaches the fourteen validated release artifacts to the GitHub Release; `main` is not written. Packages are not pushed to nuget.org.
 
 ## 7. Document Index
 

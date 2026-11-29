@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regression tests for scripts/bash/validate-release-artifacts.sh.
 #
-# The validator guards the exact fifteen-name release asset set; these fixtures
+# The validator guards the exact fourteen-name release asset set; these fixtures
 # pin the complete set, every missing name, unexpected extras, nested entries,
 # wrong-version names, and the usage error paths.
 set -euo pipefail
@@ -27,7 +27,6 @@ expected_assets() {
         "Origo.ConsoleBridge.${version}.nupkg" \
         "Origo.Core.${version}.nupkg" \
         "Origo.Core.Contracts.${version}.nupkg" \
-        "Origo.Core.Kernel.${version}.nupkg" \
         "Origo.GodotAdapter.${version}.nupkg" \
         "origo-docs-${version}.tar.gz" \
         "origo-docs-${version}.zip" \

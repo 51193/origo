@@ -99,7 +99,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   change simulation behavior.
 - **Release bundles for the framework and playable demo** — each release
   publishes one-download `origo-framework-<version>.zip` and `.tar.gz` bundles
-  with the five framework packages and `nuget.config`, plus platform playable
+  with the four framework packages and `nuget.config`, plus platform playable
   demo archives.
   Source trees are published as both `.tar.gz` and `.zip` with an
   `origo-<version>/` root; GitHub's auto-generated source archive is not used
@@ -127,11 +127,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- **BREAKING: `Origo.Core.Kernel` exports no public types** — concrete runtime,
-  SND, persistence, storage, data-source, and console implementation types are
-  internal to the kernel assembly. Consumers compile against the Contracts
-  interfaces and the shell packages; the kernel package remains a runtime
-  dependency and keeps no consumer compatibility promise.
+- **BREAKING: the kernel implementation ships inside `Origo.Core`** — the
+  `Origo.Core.Kernel` package is removed; its assembly is packaged inside
+  `Origo.Core`, exports no public types, and keeps no consumer compatibility
+  promise. Consumers reference `Origo.Core.Contracts` and `Origo.Core`; a
+  kernel type stays inaccessible to ordinary consumer compilation (CS0122), and the
+  ConsoleBridge-only consumer still sees no kernel assembly (CS0246).
 
 - **Evolution Demo smoke waits for a second generation** — the smoke phase
   now keeps running for up to 30 simulation seconds when generation 1 has not
@@ -455,7 +456,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Cyclic `DataSourceNode` graphs fail instead of looping/overflowing** — canonical hashing and JSON encoding detect cycles; shared acyclic children remain supported.
 - **`press_button` stays inside the entity subtree and `camera_view` reports visible entities correctly** — absolute/`..` NodePaths cannot press unrelated buttons, and the no-visible-node branch is reachable and counts entities independently.
 - **Console input is bounded and drained fairly** — input lines have a configurable limit, the pending queue drops the oldest command at its bound, and the console executes a bounded number of commands per frame.
-- **Weekly snapshots require the exact fifteen release asset names** — completeness no longer accepts an arbitrary count of unrelated assets.
+- **Weekly snapshots require the exact fourteen release asset names** — completeness no longer accepts an arbitrary count of unrelated assets.
 - **Snapshot paths are normalized across host separator styles** — `SaveFileHandle.GetRelativePath` now normalizes `\`/`/` and scheme roots, and fails explicitly when a path is outside the save root instead of embedding an absolute path. Staged snapshots must contain the progress pair before the swap, so a broken copy cannot replace a valid slot.
 - **Case-variant legacy slots cannot be overwritten or deleted** — write/delete/load/snapshot paths and level payload writes reject a directory that differs only by case, with a migration instruction.
 - **A\* heuristic no longer overflows for large valid coordinates** — the heuristic is computed in `double`; a 46341-cell straight-line path no longer degenerates into a NaN-priority search.

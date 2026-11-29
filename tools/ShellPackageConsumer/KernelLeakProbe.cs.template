@@ -1,6 +1,7 @@
 // Negative compile probe: copied into the consumer project by the smoke
-// script. This must fail with CS0246 because kernel compile assets must not
-// flow into a shell-only consumer.
+// script. This must fail with CS0122 because the kernel type is internal to
+// the assembly embedded in Origo.Core, so it must not reach a shell-only
+// consumer.
 using Origo.Core.Runtime;
 
 namespace ShellPackageConsumer;

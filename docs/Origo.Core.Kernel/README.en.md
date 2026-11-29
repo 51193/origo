@@ -4,11 +4,12 @@
 
 ## Module Overview
 
-**Origo.Core.Kernel** is Origo's kernel implementation package. It references
+**Origo.Core.Kernel** is Origo's kernel implementation assembly, packaged inside
+`Origo.Core`. It references
 only `Origo.Core.Contracts` and carries runtime construction, SND internals,
 persistence/storage, data-source codecs and factory, console routing, vendored
 noise, deferred scheduling, and the internal `Origo.Core.Kernel.Ports`.
-Kernel compile assets never enter the Core shell consumer compilation surface.
+The assembly is embedded in the `Origo.Core` package as a compile asset but exports no types, so its implementation stays off the consumer API.
 
 ## Subsystems
 
@@ -31,9 +32,9 @@ This directory contains only sub-directories and no direct `.cs` files.
 ## Architecture Constraints
 
 - **Contracts-only dependency**: Kernel references neither `Origo.Core`, `Origo.GodotAdapter`, `Origo.ConsoleBridge`, nor any Godot assembly.
-- **No exported types**: the kernel assembly exports no public types; consumers use Contracts and the Core shell facade, and kernel compile assets never enter the consumer compilation surface.
+- **No exported types**: the kernel assembly exports no public types; consumers use Contracts and the Core shell facade and cannot name the internal implementation types (ordinary consumers; see the compile-boundary scope note).
 - **Internal ports**: `Origo.Core.Kernel.Ports` members are internal and exposed to shell assemblies and tests only through `InternalsVisibleTo`.
-- **Package dependency boundary**: `Origo.Core` references Kernel with `PrivateAssets="compile"`, so the NuGet dependency carries runtime/build/native assets but no compile assets.
+- **Embedded assembly**: `Origo.Core` references the kernel project with `PrivateAssets="all"` and packs the assembly into its own `lib/`; there is no separate `Origo.Core.Kernel` package dependency.
 
 ## Dependency Direction
 
@@ -41,7 +42,9 @@ This directory contains only sub-directories and no direct `.cs` files.
 Origo.Core.Contracts
         ▲
         │
-Origo.Core.Kernel ◄── runtime-only ── Origo.Core shell
+Origo.Core package
+  ├── Origo.Core shell
+  └── Origo.Core.Kernel assembly (internal)
 ```
 
 ---

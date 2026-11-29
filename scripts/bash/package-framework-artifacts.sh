@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Bundle the five framework NuGet packages and nuget.config into a zip and a
+# Bundle the four framework NuGet packages and nuget.config into a zip and a
 # tar.gz. Individual packages remain attached to the release; this is the
 # one-download convenience artifact for consumers that use the whole shell
 # package set.
@@ -29,7 +29,6 @@ packages=(
     "Origo.ConsoleBridge.${VERSION}.nupkg"
     "Origo.Core.${VERSION}.nupkg"
     "Origo.Core.Contracts.${VERSION}.nupkg"
-    "Origo.Core.Kernel.${VERSION}.nupkg"
     "Origo.GodotAdapter.${VERSION}.nupkg"
 )
 for package in "${packages[@]}"; do

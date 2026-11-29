@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Shell-only package consumer smoke test.
 #
-# Packs the five Origo shell/kernel packages into a fresh local feed, copies
+# Packs the four Origo shell packages into a fresh local feed, copies
 # the tracked fixtures to isolated temporary directories with no repository
 # project references, restores them through package restore only against an
 # isolated NuGet package cache, builds with warnings as errors, proves kernel
@@ -71,7 +71,6 @@ echo " Godot.NET.Sdk:   $SDK_VERSION"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 
 dotnet pack Origo.Core.Contracts/Origo.Core.Contracts.csproj --configuration Release --output "$FEED" >/dev/null
-dotnet pack Origo.Core.Kernel/Origo.Core.Kernel.csproj --configuration Release --output "$FEED" >/dev/null
 dotnet pack Origo.Core/Origo.Core.csproj --configuration Release --output "$FEED" >/dev/null
 dotnet pack Origo.GodotAdapter/Origo.GodotAdapter.csproj --configuration Release --output "$FEED" >/dev/null
 dotnet pack Origo.ConsoleBridge/Origo.ConsoleBridge.csproj --configuration Release --output "$FEED" >/dev/null
@@ -79,7 +78,7 @@ dotnet pack Origo.ConsoleBridge/Origo.ConsoleBridge.csproj --configuration Relea
 # Exercise the release artifact validator against the same freshly packed
 # feed, so normal CI and local runs cover exact identities, shell/kernel
 # pairing, dependency direction, analyzer assets, and kernel isolation. The
-# validator is the only place the required five-package set and the analyzer
+# validator is the only place the required four-package set and the analyzer
 # asset are asserted; the smoke does not repeat them, so those checks cannot
 # drift between the two scripts.
 bash scripts/bash/validate-release-packages.sh "$FEED" "$VERSION"
@@ -128,7 +127,7 @@ ASSETS=$(find_first_file "$CONSUMER_DIR" -path "*/obj/project.assets.json")
 [[ -n "$ASSETS" ]] || FAIL "package restore did not produce project.assets.json."
 grep -Fq "$NUGET_PACKAGES" "$ASSETS" \
     || FAIL "package restore did not use the isolated NuGet package cache."
-for package in Origo.Core Origo.GodotAdapter Origo.Core.Contracts Origo.Core.Kernel; do
+for package in Origo.Core Origo.GodotAdapter Origo.Core.Contracts; do
     grep -q "\"$package/" "$ASSETS" || FAIL "package restore did not resolve $package."
 done
 
@@ -152,9 +151,6 @@ for package in Origo.ConsoleBridge Origo.Core.Contracts; do
 done
 if grep -Fq '"Origo.Core/' "$CONSOLE_ASSETS"; then
     FAIL "ConsoleBridge consumer unexpectedly resolved Origo.Core."
-fi
-if grep -Fq '"Origo.Core.Kernel/' "$CONSOLE_ASSETS"; then
-    FAIL "ConsoleBridge consumer unexpectedly resolved Origo.Core.Kernel."
 fi
 
 (cd "$CONSOLE_CONSUMER_DIR" && dotnet build OrigoConsoleBridgePackageConsumer.csproj \
@@ -191,7 +187,7 @@ if [[ $CONSOLE_PROBE_EXIT -eq 0 ]]; then
 fi
 if ! grep -q "CS0246" <<<"$CONSOLE_PROBE_OUTPUT"; then
     echo "$CONSOLE_PROBE_OUTPUT" | tail -20
-    FAIL "ConsoleBridge kernel leak probe failed without the expected CS0246 diagnostic."
+    FAIL "ConsoleBridge kernel leak probe failed without the expected CS0246 diagnostic (no kernel assembly)."
 fi
 
 cp "$PROBE_DIR/KernelLeakProbe.cs.template" "$PROBE_DIR/KernelLeakProbe.cs"
@@ -204,8 +200,8 @@ set -e
 if [[ $PROBE_EXIT -eq 0 ]]; then
     FAIL "negative compile probe unexpectedly succeeded; kernel compile assets leaked."
 fi
-grep -q "CS0246" <<<"$PROBE_OUTPUT" \
-    || { tail -20 <<<"$PROBE_OUTPUT"; FAIL "negative probe failed without the expected CS0246 diagnostic."; }
+grep -q "CS0122" <<<"$PROBE_OUTPUT" \
+    || { tail -20 <<<"$PROBE_OUTPUT"; FAIL "negative probe failed without the expected CS0122 diagnostic (kernel assembly present but internal)."; }
 
 # Core-only fixture: references only the Origo.Core package and starts the
 # shell host in a console process. It must not pull adapter, ConsoleBridge, or
@@ -224,7 +220,7 @@ CORE_ASSETS=$(find_first_file "$CORE_CONSUMER_DIR" -path "*/obj/project.assets.j
 [[ -n "$CORE_ASSETS" ]] || FAIL "Core-only consumer restore did not produce project.assets.json."
 grep -Fq "$NUGET_PACKAGES" "$CORE_ASSETS" \
     || FAIL "Core-only consumer restore did not use the isolated NuGet package cache."
-for package in Origo.Core Origo.Core.Contracts Origo.Core.Kernel; do
+for package in Origo.Core Origo.Core.Contracts; do
     grep -Fq "\"$package/" "$CORE_ASSETS" \
         || FAIL "Core-only consumer restore did not resolve $package."
 done
@@ -271,9 +267,9 @@ set -e
 if [[ $CORE_PROBE_EXIT -eq 0 ]]; then
     FAIL "Core-only kernel leak probe unexpectedly succeeded; kernel compile assets leaked through the Origo.Core package."
 fi
-if ! grep -q "CS0246" <<<"$CORE_PROBE_OUTPUT"; then
+if ! grep -q "CS0122" <<<"$CORE_PROBE_OUTPUT"; then
     echo "$CORE_PROBE_OUTPUT" | tail -20
-    FAIL "Core-only kernel leak probe failed without the expected CS0246 diagnostic."
+    FAIL "Core-only kernel leak probe failed without the expected CS0122 diagnostic (kernel assembly present but internal)."
 fi
 
 GODOT_BIN=$(bash scripts/bash/download-godot.sh)

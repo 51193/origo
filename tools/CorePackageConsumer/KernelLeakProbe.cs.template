@@ -1,6 +1,7 @@
 // Negative compile probe: copied into the Core-only consumer project by the
-// smoke script. This must fail with CS0246 because kernel compile assets must
-// not flow into a consumer that references only the Origo.Core package.
+// smoke script. This must fail with CS0122 because the kernel type is internal
+// to the assembly embedded in Origo.Core, so it must not reach a consumer that
+// references only the Origo.Core package.
 using Origo.Core.Runtime;
 
 namespace CorePackageConsumer;

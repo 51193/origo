@@ -17,7 +17,7 @@ The Origo framework follows these core design constraints:
 
 ## Project Design
 
-Origo is a **lightweight, engine-agnostic C# game framework** using the SND (Strategy + Node + Data) entity model. It ships as the packages `Origo.Core.Contracts` (stable consumer contracts), `Origo.Core.Kernel` (kernel implementation), `Origo.Core` (consumer shell), `Origo.GodotAdapter` (Godot 4.7.2 adapter layer), and `Origo.ConsoleBridge` (TCP remote console bridge); [Project Structure](#project-structure) lists their directories.
+Origo is a **lightweight, engine-agnostic C# game framework** using the SND (Strategy + Node + Data) entity model. It ships as the packages `Origo.Core.Contracts` (stable consumer contracts), `Origo.Core` (consumer shell with the kernel implementation assembly inside it), `Origo.GodotAdapter` (Godot 4.7.2 adapter layer), and `Origo.ConsoleBridge` (TCP remote console bridge); [Project Structure](#project-structure) lists their directories.
 
 ## Four-Layer Runtime
 
@@ -191,7 +191,7 @@ Origo.Core.Contracts/ # Stable consumer contracts and shared pure helpers
 ├── OrigoHostOptions.cs   # Shell host configuration
 └── OrigoMeta.cs      # Framework metadata
 
-Origo.Core.Kernel/    # Kernel implementation package (runtime-only dependency of Core)
+Origo.Core.Kernel/    # Kernel implementation assembly (packaged inside Origo.Core)
 ├── Abstractions/     # Internal entity/node/scene contracts
 ├── Addons/           # External algorithm library (FastNoiseLite)
 ├── DataSource/       # JSON/Map codec, factory, converters, and I/O

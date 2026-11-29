@@ -292,16 +292,13 @@ jobs:
         run: bash scripts/bash/benchmark.sh
 
       # Packaged consumer startup is a release gate: packs a fresh local feed,
-      # restores only shell packages, runs the CS0246 negative probe, and starts
+      # restores only shell packages, runs the inaccessible-type negative probe (CS0122/CS0246), and starts
       # OrigoDefaultEntry headlessly.
       - name: Shell-only package consumer smoke
         run: bash scripts/bash/package-consumer-smoke.sh
 
       - name: Pack Origo.Core.Contracts
         run: dotnet pack Origo.Core.Contracts/Origo.Core.Contracts.csproj --no-build --configuration Release --output ./artifacts
-
-      - name: Pack Origo.Core.Kernel
-        run: dotnet pack Origo.Core.Kernel/Origo.Core.Kernel.csproj --no-build --configuration Release --output ./artifacts
 
       - name: Pack Origo.Core
         run: dotnet pack Origo.Core/Origo.Core.csproj --no-build --configuration Release --output ./artifacts

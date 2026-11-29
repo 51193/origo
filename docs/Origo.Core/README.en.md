@@ -16,7 +16,7 @@ Stable contracts and shared pure helpers live in
 | Subsystem | Capability | Details |
 |-----------|------------|---------|
 | [Contracts](../Origo.Core.Contracts/README.en.md) | Stable contracts | Interfaces, pure data, strategy bases, metadata, and shared shell helpers |
-| [Kernel](../Origo.Core.Kernel/README.en.md) | Kernel implementation | Runtime, SND, save/storage, data source, console routing, and kernel ports |
+| [Kernel](../Origo.Core.Kernel/README.en.md) | Kernel implementation assembly | Runtime, SND, save/storage, data source, console routing, and kernel ports; packaged inside `Origo.Core`, not a separate package |
 | [Grid](Grid/README.en.md) | Grid utilities | Grid coordinate conversion, A* pathfinding, and coordinate parsing; `GridPos` is a Contracts type |
 | [Random](Random/README.en.md) | Random utilities | XorShift128+ PRNG, persistent random, and noise map generation |
 | [Snd](Snd/README.en.md) | SND shell helpers | Active-strategy, entity-identity, numeric-read, and archetype extensions |
@@ -74,14 +74,14 @@ The package-consumer smoke exercises this path without a Godot engine:
 `tools/CorePackageConsumer` restores only `Origo.Core`, starts `OrigoHost` over
 a temporary workspace, calls `Bootstrap()` and `DriveFrame(...)`, reads
 `Context.Save.ListSaves()`, flushes a deferred action, and fails if adapter or
-ConsoleBridge packages or kernel compile assets enter the Core-only graph. See
+ConsoleBridge packages enter the Core-only graph or a kernel public type becomes accessible. See
 [shell package consumer](../usage/shell-package-consumer.en.md).
 
 ## Architecture Constraints
 
 - **No engine dependency**: Core references no Godot or adapter assembly.
-- **Stable compile surface**: public signatures use Contracts or Core shell types only; kernel compile assets never flow to consumers.
-- **Runtime-only kernel dependency**: `Origo.Core` references `Origo.Core.Kernel` with `PrivateAssets="compile"`.
+- **Stable compile surface**: public signatures use Contracts or Core shell types only; the kernel assembly is embedded as a compile asset but exports no types, so ordinary consumers cannot name its implementation (see the compile-boundary scope note).
+- **Embedded kernel assembly**: `Origo.Core` packages `Origo.Core.Kernel`; the assembly exports no types, so referencing the package does not expose kernel implementation to ordinary consumers (see the compile-boundary scope note).
 - **Single access path**: consumers start through `OrigoHost` and use Contracts interfaces; kernel ports stay internal.
 
 ## Dependency Direction
@@ -90,7 +90,9 @@ ConsoleBridge packages or kernel compile assets enter the Core-only graph. See
 Origo.Core.Contracts
         ▲
         │
-Origo.Core.Kernel ◄── runtime-only ── Origo.Core shell
+Origo.Core package
+  ├── Origo.Core shell
+  └── Origo.Core.Kernel assembly (internal)
 ```
 
 ---

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <Description>Origo Core Contracts — stable, engine-agnostic consumer contracts shared by Origo shell and kernel packages.</Description>
+        <Description>Origo Core Contracts — stable, engine-agnostic consumer contracts shared by the Origo shell and the embedded kernel assembly.</Description>
         <PackageTags>origo;contracts;shell;kernel;abstractions;metadata;dotnet</PackageTags>
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <RootNamespace>Origo.Core</RootNamespace>

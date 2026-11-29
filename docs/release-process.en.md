@@ -108,8 +108,8 @@ same `BREAKING:` prefix.
   snapshot as the repository's Latest release. Only a formal `vx.y.z` tag pushed
   by hand keeps the release state chosen on GitHub.
 - An already-pushed snapshot tag is complete only when its GitHub Release is
-  published (not a draft), marked pre-release, and carries exactly the fifteen
-  expected asset names (five packages, source tar/zip archives, two
+  published (not a draft), marked pre-release, and carries exactly the fourteen
+  expected asset names (four packages, source tar/zip archives, two
   documentation archives, three playable demo archives, the framework
   zip/tar.gz bundles, and `nuget.config`); an extra or misnamed asset is
   incomplete. A run scans all nightly tags for the current
@@ -178,9 +178,10 @@ first; every step below then applies to that tag:
   `scripts/bash/test.sh` (behavior and save contracts), benchmarks, Godot headless
   integration, and `scripts/bash/package-consumer-smoke.sh` (shell-only restore,
   negative compile probe, and startup);
-- Pack `Origo.Core.Contracts`, `Origo.Core.Kernel`, `Origo.Core`,
-  `Origo.GodotAdapter`, and `Origo.ConsoleBridge` as NuGet packages;
-- Run `scripts/bash/validate-release-packages.sh` to validate the five package
+- Pack `Origo.Core.Contracts`, `Origo.Core`, `Origo.GodotAdapter`, and
+  `Origo.ConsoleBridge` as NuGet packages; the `Origo.Core` package embeds the
+  kernel implementation assembly;
+- Run `scripts/bash/validate-release-packages.sh` to validate the four package
   identities and versions, exact shell/kernel pairing, dependency direction
   (including the adapter's `GodotSharp` dependency matching the repository's
   Godot.NET.Sdk pin), analyzer assets, and kernel isolation; any missing,
@@ -195,8 +196,8 @@ first; every step below then applies to that tag:
   `51193-origo-<commit>/`, and it cannot be validated before the tag moves.
 - Run the staged `validate-release-artifacts.sh` (fetched from `main` with the
   other validators) on the packed artifact directory after the source-archive
-  validation to assert the exact fifteen
-  attachment names (five packages, the source tar/zip archives, the two
+  validation to assert the exact fourteen
+  attachment names (four packages, the source tar/zip archives, the two
   documentation archives, three playable demo archives, the framework bundle
   zip/tar.gz, and `nuget.config`) with no extras; this check runs before the tag
   moves;
@@ -211,7 +212,7 @@ first; every step below then applies to that tag:
   workflow run -- including a GitHub re-run, whose checkout now uses an
   explicit ref -- resolves the tag's current target first, so a tag already
   moved by this pipeline does not produce a duplicate release commit;
-- Attach the fifteen release artifacts (five packages, the source tar/zip
+- Attach the fourteen release artifacts (four packages, the source tar/zip
   archives, the two documentation archives, three playable demo archives, the
   framework bundle zip/tar.gz, and `nuget.config`) to
   the GitHub Release; pass `prerelease` when the run was started as a snapshot

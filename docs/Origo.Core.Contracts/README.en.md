@@ -7,8 +7,8 @@
 **Origo.Core.Contracts** is Origo's stable consumer contract package: platform-
 independent public interfaces, pure data, and extension contracts without
 runtime construction, persistence, console routing, or Godot dependencies.
-Shell and kernel packages reference this contract layer so consumers can compile
-against it.
+Shell assemblies and the embedded kernel assembly reference this contract layer
+so consumers can compile against it.
 
 ## Subsystems
 
@@ -48,10 +48,9 @@ Origo.Core.Contracts ──► Origo.SourceGeneration (analyzer packaging)
         ▲
         ├──────────────────────┐
         │                      │
-Origo.Core.Kernel      Origo.ConsoleBridge shell
-        ▲
-        │ runtime-only
-Origo.Core shell
+Origo.Core package     Origo.ConsoleBridge shell
+  ├── Origo.Core shell
+  └── Origo.Core.Kernel assembly (internal)
         ▲
         │
 Origo.GodotAdapter

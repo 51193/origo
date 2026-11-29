@@ -5,6 +5,7 @@
         <PackageTags>origo;kernel;runtime;snd;persistence;dotnet</PackageTags>
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <RootNamespace>Origo.Core</RootNamespace>
+        <IsPackable>false</IsPackable>
     </PropertyGroup>
 
     <ItemGroup>

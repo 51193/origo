@@ -81,9 +81,9 @@ Rules:
 | `release-check.sh` | Local release preflight in a temporary worktree |
 | `verify-release.sh` | Release metadata verification |
 | `verify-release-provenance.sh` | Tag ancestry and release-commit provenance |
-| `validate-release-packages.sh` | Validate the five-package release artifact set |
-| `package-framework-artifacts.sh` | Bundle the five framework NuGet packages, `nuget.config`, and checksums into one zip and tar.gz |
-| `validate-release-artifacts.sh` | Validate the exact fifteen release asset names before publishing |
+| `validate-release-packages.sh` | Validate the four-package release artifact set |
+| `package-framework-artifacts.sh` | Bundle the four framework NuGet packages, `nuget.config`, and checksums into one zip and tar.gz |
+| `validate-release-artifacts.sh` | Validate the exact fourteen release asset names before publishing |
 | `validate-release-source.sh` | Validate the release source archive |
 | `work-identity.sh` | Branch/worktree identity validation |
 | `package-consumer-smoke-lib.sh` | Source-only helpers for the package smoke |

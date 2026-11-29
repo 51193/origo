@@ -14,8 +14,8 @@ package surface. The stable boundary must:
 
 - let game developers and agents compile and run by referencing shell packages
   only;
-- let kernel implementations evolve independently, with kernel compile assets
-  excluded from the consumer compilation surface;
+- let kernel implementations evolve independently while the kernel assembly
+  stays internal (no exported types) inside the package;
 - provide verifiable compatibility for lifecycle ordering, observer recovery,
   persistence semantics, and fail-fast behavior;
 - preserve single access paths, interface segregation, adapter isolation, and
@@ -36,8 +36,7 @@ The stable boundary consists of:
 | Package | Role | Contents |
 |---------|------|----------|
 | `Origo.Core.Contracts` | Stable contracts | Public interfaces, pure data types, metadata, strategy base classes, data-source contracts, logging abstractions, and shared pure helpers required by both shell and kernel |
-| `Origo.Core.Kernel` | Implementation | Runtime construction, SND internals, save and storage, data-source codecs, console routing, and kernel-shell ports |
-| `Origo.Core` | Consumer shell | `OrigoHost` facade, grid/random utilities, SND extension helpers, and package entry point; its compilation surface is Contracts plus shell types |
+| `Origo.Core` | Consumer shell and kernel implementation | `OrigoHost` facade and package entry point, plus the `Origo.Core.Kernel` implementation assembly inside the package; its compilation surface is Contracts plus shell types, and the kernel assembly exports no types |
 | `Origo.GodotAdapter` | Godot shell | Godot `Node`-derived entries, adapter capability providers, and consumer extension points |
 | `Origo.ConsoleBridge` | Console bridge shell | TCP console bridge server and options |
 
@@ -47,7 +46,9 @@ Dependencies point in one direction:
 Origo.Core.Contracts
         ▲
         │
-Origo.Core.Kernel ◄── runtime-only ── Origo.Core shell
+Origo.Core package
+  ├── Origo.Core shell
+  └── Origo.Core.Kernel assembly (internal implementation)
         ▲
         │ private compile
 Origo.GodotAdapter shell ──► GodotSharp
@@ -55,9 +56,9 @@ Origo.GodotAdapter shell ──► GodotSharp
 Origo.ConsoleBridge shell ──► Origo.Core.Contracts
 ```
 
-The `Origo.Core` shell dependency on `Origo.Core.Kernel` supplies runtime assets
-only. Restoring `Origo.Core` does not give consumers kernel compile assets.
-`Origo.GodotAdapter` may use Core kernel's private compilation surface and call
+The kernel implementation assembly is packaged inside `Origo.Core` and exports
+no types, so a consumer that references the package cannot compile against it.
+`Origo.GodotAdapter` may use the kernel's private compilation surface and call
 its internal ports, but its public signatures use only Contracts and shell
 types. `Origo.ConsoleBridge` references `Origo.Core.Contracts` directly and
 pulls no Core shell or kernel runtime assets.
@@ -165,7 +166,7 @@ of failing so the first post-release push stays green; missing-assembly failures
 can never be approved. Once a consumer base is promised (1.0+), breaking changes follow
 the normal major/minor policy instead.
 
-Kernel packages make no consumer compatibility promise, but kernel-shell port
+The kernel implementation assembly makes no consumer compatibility promise, but kernel-shell port
 contracts are governed by this document. Shell and kernel use exact version
 pairing within 0.1.x so
 restore cannot silently combine untested versions.
@@ -188,6 +189,13 @@ Kernel may own internal ports called only by shell, subject to:
 - port types never appear in shell public signatures;
 - shell does not duplicate kernel internals to simulate behavior.
 
+The compile-boundary guarantee covers ordinary consumers that reference the
+shell packages. `InternalsVisibleTo` uses simple assembly names without a
+public key, so an assembly deliberately named as a friend (for example
+`Origo.Core`) can access internals; friend-name spoofing is outside the
+accidental-leak threat model, and the negative probes use ordinary consumer
+names.
+
 Adapter initialization, scene-host binding, observer topology, and lifecycle
 calls use these ports. `Origo.GodotAdapter` does not create a second
 orchestration path.
@@ -197,7 +205,7 @@ orchestration path.
 The stable boundary needs one bounded exception: `Origo.Core`,
 `Origo.Core.Contracts`, `Origo.GodotAdapter`, and `Origo.ConsoleBridge` promise
 shell contract and behavior compatibility within 0.1.x; the implementation
-package `Origo.Core.Kernel` keeps the early-development rule of no compatibility
+kernel implementation assembly inside `Origo.Core` keeps the early-development rule of no compatibility
 burden. The exception covers shell contracts, port
 contracts, and compatibility tests only. It does not relax single access paths,
 fail-fast behavior, or architectural isolation.
@@ -221,15 +229,15 @@ owner and a next `0.y.0` removal condition in the contract baseline.
 
 ### Phase two: Core kernel and Core shell
 
-1. Create `Origo.Core.Kernel` and move runtime construction, SND internals,
+1. Create the `Origo.Core.Kernel` implementation assembly and move runtime construction, SND internals,
    persistence, storage, and codecs into it.
 2. Implement `IOrigoRuntime`, `ISndWorldAccess`, and the `OrigoHost` shell
    facade; concrete `OrigoRuntime`, `SndWorld`, `SndContext`, and
    `SndContextParameters` remain in kernel.
 3. Establish the `Origo.Core.Kernel.Ports` namespace and contract tests; the
    host-construction port lives there.
-4. `Origo.Core` shell uses Contracts as its main compilation surface and takes
-   kernel as a runtime-only dependency.
+4. `Origo.Core` shell uses Contracts as its main compilation surface and packs
+   the kernel assembly inside the same package.
 5. Handle `InternalsVisibleTo`, Source Generator host assembly identity, and
    ORIGOSG007 diagnostics.
 
@@ -274,7 +282,8 @@ The Core contracts/kernel/shell split is implemented in the repository:
 `Origo.Core.Contracts` carries the stable consumer surface and shared pure
 helpers, `Origo.Core.Kernel` carries runtime/SND/save/data-source/console
 implementations plus the internal `HostKernelPort` and exports no types, and
-`Origo.Core` is the shell package with `OrigoHost`. `IOrigoRuntime` and
+`Origo.Core` is the shell package with `OrigoHost` that contains the kernel
+assembly. `IOrigoRuntime` and
 `ISndWorldAccess` are stable Contracts interfaces; the classification guard
 verifies that no kernel implementation type leaks into the Core shell compile
 surface and that a new public kernel type cannot appear unclassified.
@@ -299,13 +308,13 @@ validation is explicitly skipped before the first formal release with the
 first-release behavior stated. Packaged consumption (#42) is in place:
 `scripts/bash/package-consumer-smoke.sh` restores the Core-only and Core +
 Adapter NuGet packages in isolated temporary directories, builds with warnings
-as errors, proves kernel compile-asset isolation with CS0246 negative probes,
+as errors, proves kernel compile-asset isolation with inaccessible-type negative probes (CS0122/CS0246),
 verifies the kernel runtime assembly, starts `OrigoHost` in a console process
 without Godot, and starts `OrigoDefaultEntry` headlessly; the
-five-package set, analyzer asset, and Godot SDK pin of the packed feed are
+four-package set, analyzer asset, and Godot SDK pin of the packed feed are
 asserted by `scripts/bash/validate-release-packages.sh`, which the smoke runs
 against the same feed. It runs in the normal CI Godot job and local `scripts/bash/ci.sh`.
-The release pipeline (#43) is implemented in `.github/workflows/release.yml`: the workflow packs the five shell/kernel packages, validates the set with `scripts/bash/validate-release-packages.sh`, builds and validates the source archive with `scripts/bash/validate-release-source.sh`, and attaches the fifteen release artifacts (five packages, the source and documentation `.tar.gz`/`.zip` archive pairs, the three playable-demo archives, the framework bundle `.zip`/`.tar.gz`, and `nuget.config`) to the GitHub Release. The version-stamp commit exists only as the tag target; `main` stays on its development baseline.
+The release pipeline (#43) is implemented in `.github/workflows/release.yml`: the workflow packs the four shell packages, validates the set with `scripts/bash/validate-release-packages.sh`, builds and validates the source archive with `scripts/bash/validate-release-source.sh`, and attaches the fourteen release artifacts (four packages, the source and documentation `.tar.gz`/`.zip` archive pairs, the three playable-demo archives, the framework bundle `.zip`/`.tar.gz`, and `nuget.config`) to the GitHub Release. The version-stamp commit exists only as the tag target; `main` stays on its development baseline.
 
 ## Verification and gates
 
@@ -314,7 +323,7 @@ The release pipeline (#43) is implemented in `.github/workflows/release.yml`: th
 | Compilation boundary | A fresh shell-only consumer compiles; referencing kernel types fails |
 | Behavior contracts | Lifecycle ordering, observer recovery, save/load, and fail-fast semantics remain unchanged |
 | Compatibility tests | Shell entry lifecycle/observer/fail-fast/session-state contracts and golden v1 save-format tests pass in the normal and release test runs |
-| Package integrity | No kernel compile-asset leakage; shell runtime and analyzer assets are complete; `scripts/bash/validate-release-packages.sh` asserts the five-package set and the analyzer asset on the smoke's local feed, and the smoke's restore, negative compile probe, and Godot headless startup pass |
+| Package integrity | No kernel compile-asset leakage; shell runtime and analyzer assets are complete; `scripts/bash/validate-release-packages.sh` asserts the four-package set and the analyzer asset on the smoke's local feed, and the smoke's restore, negative compile probe, and Godot headless startup pass |
 | Compatibility matrix | Stable shell contracts pass contract tests on current kernels |
 | Godot | Headless and editor verification covers Node entry discovery, startup, save recovery, and exit cleanup |
 | API baseline | Unapproved shell API changes fail CI |

@@ -94,7 +94,7 @@ The source version is defined by `<Version>` in
 the exact release version on the tag-only release commit. The bounded 0.1.x
 shell compatibility promise is documented in
 [shell-kernel-boundary](architecture/shell-kernel-boundary.en.md); the kernel
-implementation package makes no consumer compatibility promise.
+implementation assembly makes no consumer compatibility promise.
 
 ## Documentation tooling
 
