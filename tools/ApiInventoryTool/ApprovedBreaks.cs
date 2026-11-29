@@ -51,9 +51,9 @@ internal static partial class ApprovedBreakPatterns
     [GeneratedRegex(@"^\d+\.\d+\.\d+$", RegexOptions.CultureInvariant)]
     public static partial Regex Release();
 
-    /// <summary>Removal-condition code, <c>R-CODE</c>.</summary>
-    [GeneratedRegex(@"^R-[A-Z]+$", RegexOptions.CultureInvariant)]
-    public static partial Regex Condition();
+    /// <summary>Full commit SHA, pull-request id, or tracked pull-request URL.</summary>
+    [GeneratedRegex(@"^(?:[0-9a-f]{40}|#\d+|https://github\.com/51193/origo/pull/\d+)$", RegexOptions.CultureInvariant)]
+    public static partial Regex MergeTip();
 }
 
 internal static class ApprovedBreakMigrationKinds
@@ -77,9 +77,6 @@ internal sealed class ApprovedBreakMigration
 
     /// <summary>Replacement API or package when <see cref="Kind" /> is <c>replacement</c>.</summary>
     public string? Replacement { get; set; }
-
-    /// <summary>No-consumer evidence when <see cref="Kind" /> is <c>none</c>.</summary>
-    public string? Evidence { get; set; }
 
     /// <summary>Family waiver id when <see cref="Kind" /> is <c>none</c>.</summary>
     public string? WaiverId { get; set; }
@@ -280,7 +277,7 @@ internal static class ApprovedBreakFilter
         var validationFailures = new List<string>();
         foreach (var approved in approvedBreaks)
             ValidateBreakMigration(approved, validationFailures);
-        validationFailures.AddRange(WaiverRegistry.ValidateLinks(approvedBreaks, waivers));
+        validationFailures.AddRange(WaiverRegistry.ValidateLinks(approvedBreaks, waivers, currentRelease));
         if (validationFailures.Count > 0)
             return new ApprovedBreakResult(validationFailures, 0, 0, []);
 

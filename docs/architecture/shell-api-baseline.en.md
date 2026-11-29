@@ -20,7 +20,7 @@ This document defines the 0.1.0 shell API baseline gate: a tracked Roslyn invent
 2. Runs the `tools/ApiInventoryTool` Roslyn metadata inventory.
 3. In `verify` mode, compares each API line with `tools/ApiInventoryTool/shell-api-baseline.json`; any addition, removal, or signature change exits non-zero with the diff and the regeneration command. `verify` always compares the enriched schema-version-2 line shape; when the schema versions differ, the previous-package comparison projects both sides onto the version-1 line shape instead (see [Baseline and Ownership](#baseline-and-ownership)).
 4. `generate` mode is for approved changes: it rewrites the baseline JSON, which must be reviewed and committed with the implementation.
-5. When `tools/ApiInventoryTool/shell-api-approved-breaks.json` exists, the previous-package comparison passes it to `compare --approved-breaks`; a break declared there is accepted only when it exactly matches a reported removed-or-changed line. Duplicate, dormant, and wrong-assembly entries fail; obsolete entries are reported for cleanup but do not fail the gate.
+5. When `tools/ApiInventoryTool/shell-api-approved-breaks.json` exists, the previous-package comparison passes it to `compare --approved-breaks --release <current> --waivers tools/ApiInventoryTool/shell-api-waivers.json`; a break declared there is accepted only when it exactly matches a reported removed-or-changed line. Duplicate, dormant, and wrong-assembly entries fail; obsolete entries are reported for cleanup but do not fail the gate. An applied break must match the current source release; a `none` migration must link to a family waiver whose exact assembly+line pair and release match.
 
 The script runs in normal CI (Ubuntu/macOS/Windows), `scripts/bash/ci.sh`, and the Release workflow. The normal CI checkout fetches full history and tags, and a dedicated step fails if no formal release tag is visible; without that, a depth-1 checkout would silently skip the previous-package comparison. Baseline resolution is fail-closed: when formal release tags exist but no usable previous baseline can be resolved (a baseline-bearing tag that is neither an ancestor nor the recognized metadata-only release commit), `scripts/bash/find-previous-api-baseline.sh` reports the inconsistency and the gate aborts instead of silently disabling previous-package validation. A formal release tag newer than the source version is skipped by the version ceiling: the helper uses the newest older baseline and aborts only when no such older baseline remains. The trade-off of that skip is that a line added in the skipped release and removed again before the current source is invisible to previous-package comparison; the committed-baseline `verify` gate still enforces same-schema changes, and advancing the development baseline past the latest release removes the skip. The only silent skip is the documented first-release state, where every eligible formal release predates the baseline tool. An unapproved change therefore cannot pass any of those gates.
 
@@ -63,7 +63,49 @@ Pre-1.0 breaking changes are allowed when the maintainer approves them, but they
 }
 ```
 
-`api` must be the exact line the comparison reports as removed or changed (the previous baseline's line, including the `M:`/`P:`/`T:` prefix), `assembly` is the shell assembly it belongs to, `reason` must be non-empty, and `migration` must be an object whose `kind` is `replacement` (with a non-empty `replacement`) or `none` (with a non-empty `evidence`), plus the `release` that carries the break. An empty `breaks` array is the normal state. A compatible addition can still change a recorded line — for example adding `IDisposable` to `OrigoHost` changes its type line from `Origo.Core.Abstractions.Runtime.IOrigoFrameDriver` to `..., System.IDisposable` — so the changed previous line is approved exactly like a removal even though the addition itself is source-compatible. A `none` migration replaces `replacement` with `waiverId` and never names a replacement; the waiver file records the family decision.
+`api` must be the exact line the comparison reports as removed or changed (the previous baseline's line, including the `M:`/`P:`/`T:` prefix), `assembly` is the shell assembly it belongs to, `reason` must be non-empty, and `migration` must be an object whose `kind` is `replacement` (with a non-empty `replacement`) or `none` (with a family `waiverId` and no `replacement`), plus the `release` that carries the break. An empty `breaks` array is the normal state. A compatible addition can still change a recorded line — for example adding `IDisposable` to `OrigoHost` changes its type line from `Origo.Core.Abstractions.Runtime.IOrigoFrameDriver` to `..., System.IDisposable` — so the changed previous line is approved exactly like a removal even though the addition itself is source-compatible. A `none` migration replaces `replacement` with `waiverId` and never names a replacement; the waiver file records the family decision. A `none` record and its waiver look like this:
+
+```json
+{
+  "breaks": [
+    {
+      "assembly": "Origo.Core",
+      "api": "T:Origo.Core.Grid.Astar",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "grid-utility-0.1.1",
+        "release": "0.1.1"
+      }
+    }
+  ]
+}
+```
+
+```json
+{
+  "schemaVersion": 1,
+  "waivers": [
+    {
+      "id": "grid-utility-0.1.1",
+      "family": "grid-utility",
+      "removalCondition": "R-UTIL",
+      "owner": "51193",
+      "approver": "51193",
+      "approvedAt": "2026-11-30",
+      "mergeTip": "0123456789abcdef0123456789abcdef01234567",
+      "release": "0.1.1",
+      "evidence": "No consumer; ledger row grid-utility; search: grep -rn Origo.Core.Grid.",
+      "approvedBreakLines": [
+        { "assembly": "Origo.Core", "api": "T:Origo.Core.Grid.Astar" }
+      ],
+      "revisit": "0.2.0"
+    }
+  ]
+}
+```
+
+The waiver's `approvedBreakLines` are `{ assembly, api }` objects, matched one-to-one against the `none` breaks; a line may be covered by only one waiver. `approvedAt` is a `YYYY-MM-DD` date that is not in the future, `mergeTip` is a full 40-character SHA or a tracked PR id/URL, `approver` must be in the maintainer allowlist, `evidence` must cite the ledger row and the search/inventory used, and `revisit` must be a formal `x.y.z` release after the current source release.
 
 `compare` loads the file, classifies every entry against the projected previous baseline, and reports the applied and obsolete counts. `scripts/bash/api-inventory.sh` passes `--release <x.y.z>` (the current source release) and `--waivers tools/ApiInventoryTool/shell-api-waivers.json`; an applied entry must match the current source release, and a `none` entry must link to a family waiver (see below). The policy is deliberately strict, deterministic, and release-aware:
 
@@ -73,7 +115,8 @@ Pre-1.0 breaking changes are allowed when the maintainer approves them, but they
 - an **obsolete** approval (its line is already gone from the previous baseline because the release that carries the change became the previous release) is ignored and reported for cleanup — this keeps the first post-release push green while still surfacing out-of-date entries in the approval file. Obsolete approvals must be deleted after the release that makes them obsolete; until then an ignored entry can re-arm and approve the same signature if a later change reintroduces it;
 - a wrong-assembly approval fails: an entry whose line belongs to a different shell assembly never matches;
 - missing-assembly failures cannot be approved (there is no line to match);
-- duplicate entries, empty fields, a missing or incomplete migration record, and a missing or malformed file exit non-zero with the offending entry identified.
+- duplicate entries, empty fields, a missing or incomplete migration record, and a missing or malformed file exit non-zero with the offending entry identified;
+- waiver validation rejects an unknown `R-*` code, unknown approver, future or malformed approval date, malformed merge tip, empty/incomplete evidence, non-`x.y.z` release/revisit, duplicate waiver id, duplicate or dangling `(assembly, api)` line, a line covered by multiple waivers, a `revisit` at or before the current release, and a waiver/migration release mismatch.
 
 Every entry is reviewed as part of the same change as the API break, and `verify` still compares against the same-schema tracked baseline, so the local/CI gate continues to enforce the real surface before and after the previous-package comparison.
 
@@ -145,7 +188,7 @@ Every entry is reviewed as part of the same change as the API break, and `verify
 | `Compare_RequiresReleaseWithApprovedBreaks` | `compare --approved-breaks` requires `--release`. |
 | `Compare_InvalidWaiverFile_FailsValidationBeforeComparison` | An invalid waiver file fails validation before any comparison output. |
 | `Generate_RejectsReleaseOption` | `--release` is rejected by `generate`. |
-| `Generate_RejectsApprovedBreaksOption` | `--approved-breaks`, `--release`, and `--waivers` are rejected by `generate`. |
+| `Generate_RejectsApprovedBreaksOption` | Compare-only options `--approved-breaks`/`--release` are rejected by `generate`. |
 | `Verify_RejectsApprovedBreaksOption` | `--approved-breaks` is rejected by `verify`. |
 
 ### ApprovedBreaksTests
@@ -154,7 +197,7 @@ Every entry is reviewed as part of the same change as the API break, and `verify
 |-------------|-------------------|
 | `Load_EmptyBreaksArray_IsValid` | An empty `breaks` array is valid and loads with no entries. |
 | `Load_ValidEntry_IsReturned` | A well-formed entry is returned with assembly, exact api line, reason, and migration. |
-| `Load_NoneMigration_IsValid` | A `none` migration with a waiver id, evidence, and release is valid. |
+| `Load_NoneMigration_IsValid` | A `none` migration with a waiver id and release is valid; the waiver holds the evidence. |
 | `Load_InvalidEntry_FailsExplicitly` | Empty assembly, empty api, missing/empty reason, and missing or incomplete migration fields each fail with an explicit field error. |
 | `Load_DuplicateEntry_FailsExplicitly` | Duplicate assembly+api pairs are rejected. |
 | `Load_InvalidJson_FailsExplicitly` | Malformed JSON fails with a parse error instead of throwing. |
@@ -174,6 +217,7 @@ Every entry is reviewed as part of the same change as the API break, and `verify
 | `Apply_InvalidCurrentRelease_Fails` | A non-`x.y.z` current release fails explicitly. |
 | `Apply_NoneMigrationWithReplacement_Fails` | A `none` migration that names a replacement fails explicitly. |
 | `TrackedApprovedBreaksFile_IsValid` | The tracked approved-breaks and waiver files load, every tracked entry is a replacement with release `0.1.1`, and the links are valid. |
+| `Apply_NoneMigrationWithWaiver_Counts` | A `none` entry linked to a matching waiver applies and is counted as a no-replacement waiver. |
 | `Apply_WrongAssemblyApprovedBreak_Fails` | An entry whose line belongs to another shell assembly fails with the owning assembly named. |
 | `Apply_OneApprovalMatchesOnlyOneFailure` | One entry cannot suppress two identical failures. |
 | `Apply_MissingAssemblyFailure_CannotBeApproved` | Missing-assembly failures stay; an unmatched approval whose line is still in the previous baseline is dormant. |
@@ -189,6 +233,8 @@ Every entry is reviewed as part of the same change as the API break, and `verify
 | `ValidateLinks_UnknownWaiver_Fails` | A `none` break naming an unknown waiver fails. |
 | `ValidateLinks_WaiverLineWithoutBreak_Fails` | A waiver line without a `none` break fails. |
 | `ValidateLinks_ReleaseMismatch_Fails` | Waiver and migration releases must match. |
+
+The table lists the main cases; the test source is authoritative for the full set, including malformed JSON, missing file, null document, schema version, duplicate id, approval/date/merge-tip/revisit formats, and cross-assembly/cross-waiver line cases.
 
 ## Design Decisions
 

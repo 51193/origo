@@ -18,10 +18,13 @@ CI workflow shape, local test/coverage gates, package-consumer fixture smoke cov
   exact, reviewable entry instead of prose in a rolling log.
 - **Family-level waivers gate no-replacement removals** — a `none` migration
   must link to a record in `tools/ApiInventoryTool/shell-api-waivers.json` with
-  the owner, approver, date, merge tip, release, no-consumer evidence, exact
-  approved-break lines, and revisit point. The compare command now receives
-  `--release` and `--waivers`; an applied break must match the current source
-  release, and an unknown waiver, missing line, or release mismatch fails.
+  the owner, allowlisted approver, non-future approval date, full SHA or tracked
+  PR, release, evidence citing the ledger row and search, exact
+  `{ assembly, api }` lines, and a revisit release after the current one. The
+  compare command now receives `--release` and `--waivers`; an applied break
+  must match the current source release, and an unknown waiver, unknown `R-*`
+  code, missing/duplicate/cross-waiver line, revisit bound, or release mismatch
+  fails.
 
 - **Save snapshot benchmark times both directions** — the snapshot benchmark
   times `WriteSavePayloadToCurrentThenSnapshot` and

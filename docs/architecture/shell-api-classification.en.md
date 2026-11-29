@@ -60,9 +60,9 @@ extension helpers; its public signatures use only Contracts and shell types.
 
 ## Retention conditions for compatible APIs
 
-Each shell/tooling row carries an owner and one of these issue #37 retention conditions. The release that carries an approved break is named in the break's migration record; the R-* conditions stay in force until then.
+Each shell/tooling row carries an owner and one of these issue #37 retention conditions. They are the default removal gate; a recorded family waiver is the only exception, applies only to its exact listed lines, and does not rewrite the table. The release that carries an approved break is named in the break's migration record.
 
-| Code | Concrete 0.2.0 condition |
+| Code | Default removal condition |
 |------|--------------------------|
 | `R-HOST` | Remove only when `IOrigoRuntime`/`ISndWorldAccess` and the shell host facade provide the same startup and frame-access path, the adapter and demo migrate, and host/frame behavior tests pass. |
 | `R-SND` | Remove only when replacement entity, role, strategy, or state-machine types ship; lifecycle, observer, and fail-fast tests pass against them; and a migration note exists. |
@@ -79,11 +79,13 @@ Each shell/tooling row carries an owner and one of these issue #37 retention con
 
 ## Consumer evidence and no-replacement waivers
 
-The R-* column is the removal gate. This section records the consumer evidence for the current contract and the admission rule for new exports; it is outside the classification markers so the generated inventory table stays mechanical.
+The R-* column is the default removal gate. This section records the consumer evidence for the current contract and the admission rule for new exports; it is outside the classification markers so the generated inventory table stays mechanical.
 
-**Admission.** A new exported shell type or capability needs a named in-repo consumer (a sample, tool, or package fixture) or a tracked downstream issue with a milestone, a named acceptance path (the test, smoke, or conformance sample that exercises it), and an owner with an R-* removal condition. A type without these is internal, not exported. There is no exported experimental state: the baseline lists every export and `verify` fails on a missing line.
+**Admission.** A new exported shell type or capability needs a named in-repo consumer (a sample, tool, or package fixture) or a tracked downstream issue with a milestone, a named acceptance path (the test, smoke, or conformance sample that exercises it), and an owner with an R-* removal condition. A type without these is internal, not exported. There is no exported experimental state: the baseline lists every export and `verify` fails on a missing line. The pull-request checklist in `.github/PULL_REQUEST_TEMPLATE.md` records the admission and waiver attestations.
 
-**Removal.** An existing type leaves through its R-* condition and the approved-break procedure. The approved-break entry carries the exact previous line, the reason, and a migration object: `replacement` with the replacement, or `none` with a family waiver id. A `none` migration requires a matching entry in `tools/ApiInventoryTool/shell-api-waivers.json` with the owner, approver, date, merge tip, release, no-consumer evidence, exact lines, and revisit point. The tool rejects an unknown waiver, a missing line, a release mismatch, or an incomplete record. A `none` waiver is the maintainer-approved no-replacement path; it does not change the R-* condition and does not become a blanket compatibility waiver.
+**Removal.** An existing type normally leaves through its R-* condition and the approved-break procedure. The approved-break entry carries the exact previous line, the reason, and a migration object: `replacement` with the replacement, or `none` with a family waiver id. A `none` migration requires a matching entry in `tools/ApiInventoryTool/shell-api-waivers.json` with the owner, approver, date, full merge-tip SHA or tracked PR, release, no-consumer evidence citing the ledger row and the search used, exact `{ assembly, api }` lines, and revisit point. The tool rejects an unknown `R-*` code, unknown approver, future/malformed approval date, malformed merge tip, unknown waiver, missing or duplicate line, line covered by multiple waivers, non-`x.y.z` or non-future revisit, release mismatch, or incomplete record.
+
+A recorded `none` family waiver is the **only** exception to the R-* default gate. It applies only to the exact listed lines, does not rewrite the R-* table, and does not become a blanket compatibility waiver. The tool enforces the record, the known `R-*` code, the line links, the release bound, and the approval/revisit formats; matching the family and `R-*` to the classification row, the evidence content, and the independent maintainer attestation are manual review recorded in the pull request. The solo-maintainer exception allows owner and approver to be the same person; otherwise the approver is a different maintainer from the allowlist.
 
 ### Evidence ledger
 
@@ -104,7 +106,7 @@ The R-* column is the removal gate. This section records the consumer evidence f
 | Template and alias configuration | Demo and Shell fixture configure strategy maps through the template API | Proven |
 | Strategy file access | Documented strategy I/O surface; no in-repo consumer, retained under `R-SAVE` for consumer use | Retained |
 | DataSource shell contracts | `DataSourceNode`, `DataSourceConverterRegistry`, and `StateMachineContainer` are the framework data-source path | Framework dependency |
-| Grid, A*, `GridParser`, `GridCoordinateSystem` | No sample, tool, or framework consumer; tests and docs are the only references; `R-UTIL` requires a replacement package that does not exist | No-consumer candidate |
+| Grid, A*, `GridParser`, `GridCoordinateSystem` | No sample, tool, or framework consumer; tests and docs are the only references; `R-UTIL` replacement does not exist; removal requires the recorded family waiver | No-consumer candidate |
 | Random, noise, `PersistentRandom` | Same as grid: tests and docs only; `R-UTIL` replacement does not exist | No-consumer candidate |
 | Archetype | Same as grid: no consumer; `R-UTIL` replacement does not exist | No-consumer candidate |
 | Plan and `PlanStep` | No sample/tool/framework consumer; tests only | No-consumer candidate |
@@ -112,7 +114,7 @@ The R-* column is the removal gate. This section records the consumer evidence f
 | `ActiveStrategyExtensions`, `EntityStrategyExtensions` | No framework call site; convenience extensions only | No-consumer candidate |
 | `Logger<T>` | No in-repo consumer, but documented as a consumer extension under `R-CONSOLE` | Retained |
 
-**Consequences.** R-* remains the removal gate; no classification value, baseline schema, or generated table changes. A no-replacement removal requires the family waiver and the approved break, and the waiver's `evidence` cites the ledger row and the search/inventory used. Do not remove `Logger<T>`, `Blackboard`, Observer/Active, DataSource/state machine, console, templates, or strategy file access on the current evidence.
+**Consequences.** R-* remains the default removal gate; no classification value, baseline schema, or generated table changes. A no-replacement removal requires a recorded family waiver and the approved break; the waiver's `evidence` cites the ledger row and the search/inventory used. Do not remove `Logger<T>`, `Blackboard`, Observer/Active, DataSource/state machine, console, templates, or strategy file access on the current evidence.
 
 ## Complete exported-type inventory
 

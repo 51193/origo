@@ -66,7 +66,6 @@ public class ApprovedBreaksTests
             Assert.Equal("replacement", entry.Migration!.Kind);
             Assert.Equal("IBlackboard.TryGet<T> returning (bool found, T? value)", entry.Migration.Replacement);
             Assert.Equal("0.1.1", entry.Migration.Release);
-            Assert.Null(entry.Migration.Evidence);
         }
         finally
         {
@@ -104,7 +103,6 @@ public class ApprovedBreaksTests
             Assert.True(result.Succeeded, string.Join('\n', result.Errors));
             var entry = Assert.Single(result.Breaks);
             Assert.Equal("none", entry.Migration!.Kind);
-            Assert.Equal("No sample, tool, or framework consumer; tests and docs are removed in the same change.", entry.Migration.Evidence);
             Assert.Equal("test-waiver", entry.Migration.WaiverId);
             Assert.Equal("0.1.1", entry.Migration.Release);
             Assert.Null(entry.Migration.Replacement);
@@ -465,6 +463,103 @@ public class ApprovedBreaksTests
     }
 
     [Fact]
+    public void Load_MigrationWithoutKind_Fails()
+    {
+        var directory = TestAssemblyEmitter.CreateDirectory();
+        try
+        {
+            var path = WriteFile(directory, "approved.json",
+                """{ "breaks": [ { "assembly": "A", "api": "M:A.B()", "reason": "r", "migration": { "release": "0.1.1" } } ] }""");
+
+            var result = ApprovedBreaksFile.Load(path);
+
+            Assert.False(result.Succeeded);
+            Assert.Contains(result.Errors, error => error.Contains("must have a kind", StringComparison.Ordinal));
+        }
+        finally
+        {
+            TestAssemblyEmitter.TryDelete(directory);
+        }
+    }
+
+    [Fact]
+    public void Load_ReplacementWithoutReplacement_Fails()
+    {
+        var directory = TestAssemblyEmitter.CreateDirectory();
+        try
+        {
+            var path = WriteFile(directory, "approved.json",
+                """{ "breaks": [ { "assembly": "A", "api": "M:A.B()", "reason": "r", "migration": { "kind": "replacement", "release": "0.1.1" } } ] }""");
+
+            var result = ApprovedBreaksFile.Load(path);
+
+            Assert.False(result.Succeeded);
+            Assert.Contains(result.Errors, error => error.Contains("name the replacement", StringComparison.Ordinal));
+        }
+        finally
+        {
+            TestAssemblyEmitter.TryDelete(directory);
+        }
+    }
+
+    [Fact]
+    public void Load_NoneWithReplacement_Fails()
+    {
+        var directory = TestAssemblyEmitter.CreateDirectory();
+        try
+        {
+            var path = WriteFile(directory, "approved.json",
+                """{ "breaks": [ { "assembly": "A", "api": "M:A.B()", "reason": "r", "migration": { "kind": "none", "waiverId": "w1", "replacement": "R", "release": "0.1.1" } } ] }""");
+
+            var result = ApprovedBreaksFile.Load(path);
+
+            Assert.False(result.Succeeded);
+            Assert.Contains(result.Errors, error => error.Contains("must not name a replacement", StringComparison.Ordinal));
+        }
+        finally
+        {
+            TestAssemblyEmitter.TryDelete(directory);
+        }
+    }
+
+    [Fact]
+    public void Load_NullDocumentAndNullEntry_Fail()
+    {
+        var directory = TestAssemblyEmitter.CreateDirectory();
+        try
+        {
+            var nullDocument = ApprovedBreaksFile.Load(WriteFile(directory, "null.json", "null"));
+            Assert.False(nullDocument.Succeeded);
+            Assert.Contains(nullDocument.Errors, error => error.Contains("contains no document", StringComparison.Ordinal));
+
+            var nullEntry = ApprovedBreaksFile.Load(WriteFile(directory, "null-entry.json", """{ "breaks": [null] }"""));
+            Assert.False(nullEntry.Succeeded);
+            Assert.Contains(nullEntry.Errors, error => error.Contains("is null", StringComparison.Ordinal));
+        }
+        finally
+        {
+            TestAssemblyEmitter.TryDelete(directory);
+        }
+    }
+
+    [Fact]
+    public void Apply_ReplacementWithoutReplacement_Fails()
+    {
+        var comparison = CreateComparison([("A", "M:A.Removed()")]);
+        var approved = new[]
+        {
+            Replacement("A", "M:A.Removed()"),
+        };
+        approved[0].Migration!.Replacement = null;
+
+        var result = ApprovedBreakFilter.Apply(comparison, approved, WaiverRegistry.Empty, "0.1.1");
+
+        Assert.False(result.Succeeded);
+        Assert.Contains(result.Failures,
+            failure => failure.Contains("name the replacement", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Apply_MissingMigration_Fails()
     {
         var comparison = CreateComparison([("A", "M:A.Removed()")]);
@@ -568,7 +663,7 @@ public class ApprovedBreaksTests
         Assert.True(File.Exists(waiverPath), $"Waiver file not found: {waiverPath}");
         var waivers = WaiverRegistry.Load(waiverPath);
         Assert.True(waivers.Succeeded, string.Join('\n', waivers.Errors));
-        Assert.Empty(WaiverRegistry.ValidateLinks(result.Breaks, waivers.Waivers));
+        Assert.Empty(WaiverRegistry.ValidateLinks(result.Breaks, waivers.Waivers, "0.1.1"));
     }
 
     /// <summary>
@@ -601,7 +696,6 @@ public class ApprovedBreaksTests
             {
                 Kind = ApprovedBreakMigrationKinds.None,
                 WaiverId = waiverId,
-                Evidence = "No sample, tool, or framework consumer.",
                 Release = "0.1.1",
             },
         };
@@ -614,11 +708,11 @@ public class ApprovedBreaksTests
             RemovalCondition = "R-UTIL",
             Owner = "51193",
             Approver = "51193",
-            ApprovedAt = "2026-11-30",
-            MergeTip = "335c27ab",
+            ApprovedAt = "2026-01-01",
+            MergeTip = "335c27ab00000000000000000000000000000000",
             Release = "0.1.1",
-            Evidence = "No sample, tool, or framework consumer.",
-            ApprovedBreakLines = [.. lines],
+            Evidence = "No consumer; ledger row grid-utility; search: grep -rn Origo.Core.Grid.",
+            ApprovedBreakLines = [.. lines.Select(line => new WaiverLine { Assembly = "A", Api = line })],
             Revisit = "0.2.0",
         };
 
