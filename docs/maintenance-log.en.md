@@ -8,6 +8,12 @@ Repository-facing maintenance changes that do not change user-visible runtime, p
 
 ### Development and Verification Tooling
 
+- **Approved API breaks require a migration record** — every entry in
+  `tools/ApiInventoryTool/shell-api-approved-breaks.json` now carries a
+  `migration` object: `kind` is `replacement` with the replacement, or `none`
+  with the no-consumer evidence, plus the release that carries the break. The
+  tool rejects a missing or incomplete record, so a no-replacement removal is
+  an exact, reviewable entry instead of prose in a rolling log.
 CI workflow shape, local test/coverage gates, package-consumer fixture smoke coverage, shell-API baseline tooling, PowerShell/Bash parity, and developer-suite commands.
 
 - **Save snapshot benchmark times both directions** — the snapshot benchmark

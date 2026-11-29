@@ -252,7 +252,7 @@ public class ProgramTests
             var approved = Path.Combine(directory, "approved.json");
             File.WriteAllText(
                 approved,
-                """{ "breaks": [ { "assembly": "A", "api": "M:A.Removed()", "reason": "" } ] }""");
+                """{ "breaks": [ { "assembly": "A", "api": "M:A.Removed()", "reason": "", "migration": { "kind": "none", "evidence": "e", "release": "0.1.1" } } ] }""");
 
             var (exitCode, output, error) = Capture(() => Program.Main(
                 ["compare", "--previous", previous, "--current", current, "--approved-breaks", approved]));
@@ -288,7 +288,21 @@ public class ProgramTests
         var path = Path.Combine(directory, $"approved-{Guid.NewGuid():N}.json");
         File.WriteAllText(path, JsonSerializer.Serialize(new
         {
-            breaks = new[] { new { assembly, api, reason } },
+            breaks = new[]
+            {
+                new
+                {
+                    assembly,
+                    api,
+                    reason,
+                    migration = new
+                    {
+                        kind = "replacement",
+                        replacement = "test replacement",
+                        release = "0.1.1",
+                    },
+                },
+            },
         }));
         return path;
     }

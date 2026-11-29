@@ -10,7 +10,9 @@ namespace ApiInventoryTool;
 ///     One reviewed and approved shell API removal or signature change. The
 ///     <see cref="Api" /> value is the exact previous-baseline line that the
 ///     previous-package comparison reports as removed or changed; reviewers use
-///     <see cref="Reason" /> to record why the break is acceptable before 0.1.0.
+///     <see cref="Reason" /> to record why the break is acceptable before 1.0,
+///     and <see cref="Migration" /> to record the replacement or the
+///     no-replacement evidence together with the release that carries the break.
 ///     The entry stays required while the previous formal release still contains
 ///     the line; once a release that carries the new surface becomes the previous
 ///     baseline the entry is obsolete, is reported for cleanup, and no longer
@@ -26,6 +28,35 @@ internal sealed class ApprovedBreak
 
     /// <summary>Why this break was approved by the maintainer; must be non-empty.</summary>
     public string Reason { get; set; } = string.Empty;
+
+    /// <summary>
+    ///     Migration record: a named replacement, or the no-replacement
+    ///     evidence, and the release that carries the break. Required for a
+    ///     file entry; the in-memory filter does not need it.
+    /// </summary>
+    public ApprovedBreakMigration? Migration { get; set; }
+}
+
+/// <summary>
+///     Migration record for an approved break. <see cref="Kind" /> is
+///     <c>replacement</c> when a replacement API or package is named, or
+///     <c>none</c> when no replacement exists and <see cref="Evidence" />
+///     records the consumer evidence. <see cref="Release" /> names the release
+///     that carries the break.
+/// </summary>
+internal sealed class ApprovedBreakMigration
+{
+    /// <summary>Migration kind: <c>replacement</c> or <c>none</c>.</summary>
+    public string Kind { get; set; } = string.Empty;
+
+    /// <summary>Replacement API or package when <see cref="Kind" /> is <c>replacement</c>.</summary>
+    public string? Replacement { get; set; }
+
+    /// <summary>No-consumer evidence when <see cref="Kind" /> is <c>none</c>.</summary>
+    public string? Evidence { get; set; }
+
+    /// <summary>Release that carries the break.</summary>
+    public string Release { get; set; } = string.Empty;
 }
 
 /// <summary>Serialized approved-breaks document.</summary>
@@ -56,6 +87,47 @@ internal static class ApprovedBreaksFile
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
     };
+
+    private static readonly HashSet<string> _migrationKinds = new(StringComparer.Ordinal)
+    {
+        "replacement",
+        "none",
+    };
+
+    private static void ValidateMigration(
+        ApprovedBreakMigration? migration,
+        string label,
+        List<string> errors)
+    {
+        if (migration is null)
+        {
+            errors.Add($"{label} must have a migration object.");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(migration.Kind))
+        {
+            errors.Add($"{label} migration must have a kind.");
+            return;
+        }
+
+        if (!_migrationKinds.Contains(migration.Kind))
+        {
+            errors.Add($"{label} migration kind '{migration.Kind}' must be 'replacement' or 'none'.");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(migration.Release))
+            errors.Add($"{label} migration must name the release that carries the break.");
+
+        if (string.Equals(migration.Kind, "replacement", StringComparison.Ordinal)
+            && string.IsNullOrWhiteSpace(migration.Replacement))
+            errors.Add($"{label} replacement migration must name the replacement.");
+
+        if (string.Equals(migration.Kind, "none", StringComparison.Ordinal)
+            && string.IsNullOrWhiteSpace(migration.Evidence))
+            errors.Add($"{label} none migration must include the no-consumer evidence.");
+    }
 
     /// <summary>Loads and validates the approved-breaks file at <paramref name="path" />.</summary>
     public static ApprovedBreaksLoadResult Load(string path)
@@ -103,6 +175,7 @@ internal static class ApprovedBreaksFile
                 errors.Add($"{label} has an empty api line.");
             if (string.IsNullOrWhiteSpace(entry.Reason))
                 errors.Add($"{label} must have a non-empty reason.");
+            ValidateMigration(entry.Migration, label, errors);
 
             if (string.IsNullOrWhiteSpace(entry.Assembly) || string.IsNullOrWhiteSpace(entry.Api))
                 continue;

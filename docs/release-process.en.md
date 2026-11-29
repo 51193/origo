@@ -38,7 +38,8 @@ it.
 **Breaking changes do not get a separate category**: for user-observable
 changes, classify them under `Changed` (behavior change) or `Removed` (API
 removal), prefix the entry with `BREAKING:`, and document the migration path in
-the body. Contributor-only breaking changes go to the maintenance log with the
+the body; the approved-break entry records the same migration as `replacement`
+or `none` with the release that carries the break. Contributor-only breaking changes go to the maintenance log with the
 same `BREAKING:` prefix.
 
 ### Baseline and Versions

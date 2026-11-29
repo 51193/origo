@@ -156,9 +156,10 @@ compatibility.
 Before 1.0 no external consumer base is promised, so the maintainer may approve a
 breaking shell change when it materially improves the contract. An approved
 break is handled end to end in one reviewed change: regenerate the shell API
-baseline, list the removed/changed previous line with a reason in
-`tools/ApiInventoryTool/shell-api-approved-breaks.json`, and record the change
-in the Changelog as `BREAKING:` with a migration note. The approved-break file
+baseline, list the removed/changed previous line with a reason and a `migration`
+object in `tools/ApiInventoryTool/shell-api-approved-breaks.json` (a `replacement`
+or the `none` no-consumer evidence, plus the release that carries the break), and
+record the change in the Changelog as `BREAKING:` with a migration note. The approved-break file
 is a review record, not a compatibility waiver: an undeclared, malformed,
 duplicate, dormant, or wrong-assembly entry fails the gate; an obsolete entry
 whose line a newer release has already absorbed is reported for cleanup instead

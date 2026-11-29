@@ -45,7 +45,12 @@ public class ApprovedBreaksTests
                     {
                       "assembly": "Origo.Core.Contracts",
                       "api": "M:Origo.Core.Abstractions.Blackboard.IBlackboard.(bool found, T value) TryGet<T>(string key)",
-                      "reason": "Pre-0.1 nullable annotation correction"
+                      "reason": "Pre-1.0 nullable annotation correction",
+                      "migration": {
+                        "kind": "replacement",
+                        "replacement": "IBlackboard.TryGet<T> returning (bool found, T? value)",
+                        "release": "0.1.1"
+                      }
                     }
                   ]
                 }
@@ -57,7 +62,50 @@ public class ApprovedBreaksTests
             var entry = Assert.Single(result.Breaks);
             Assert.Equal("Origo.Core.Contracts", entry.Assembly);
             Assert.Contains("TryGet<T>", entry.Api, StringComparison.Ordinal);
-            Assert.Equal("Pre-0.1 nullable annotation correction", entry.Reason);
+            Assert.Equal("Pre-1.0 nullable annotation correction", entry.Reason);
+            Assert.Equal("replacement", entry.Migration!.Kind);
+            Assert.Equal("IBlackboard.TryGet<T> returning (bool found, T? value)", entry.Migration.Replacement);
+            Assert.Equal("0.1.1", entry.Migration.Release);
+            Assert.Null(entry.Migration.Evidence);
+        }
+        finally
+        {
+            TestAssemblyEmitter.TryDelete(directory);
+        }
+    }
+
+    [Fact]
+    public void Load_NoneMigration_IsValid()
+    {
+        var directory = TestAssemblyEmitter.CreateDirectory();
+        try
+        {
+            var path = WriteFile(directory, "approved.json",
+                """
+                {
+                  "breaks": [
+                    {
+                      "assembly": "Origo.Core",
+                      "api": "T:Origo.Core.Grid.Astar",
+                      "reason": "No consumer outside the family",
+                      "migration": {
+                        "kind": "none",
+                        "evidence": "No sample, tool, or framework consumer; tests and docs are removed in the same change.",
+                        "release": "0.1.1"
+                      }
+                    }
+                  ]
+                }
+                """);
+
+            var result = ApprovedBreaksFile.Load(path);
+
+            Assert.True(result.Succeeded, string.Join('\n', result.Errors));
+            var entry = Assert.Single(result.Breaks);
+            Assert.Equal("none", entry.Migration!.Kind);
+            Assert.Equal("No sample, tool, or framework consumer; tests and docs are removed in the same change.", entry.Migration.Evidence);
+            Assert.Equal("0.1.1", entry.Migration.Release);
+            Assert.Null(entry.Migration.Replacement);
         }
         finally
         {
@@ -66,10 +114,15 @@ public class ApprovedBreaksTests
     }
 
     [Theory]
-    [InlineData("""{ "breaks": [ { "assembly": "", "api": "M:A.B()", "reason": "r" } ] }""", "empty assembly")]
-    [InlineData("""{ "breaks": [ { "assembly": "A", "api": "", "reason": "r" } ] }""", "empty api line")]
-    [InlineData("""{ "breaks": [ { "assembly": "A", "api": "M:A.B()", "reason": "" } ] }""", "non-empty reason")]
-    [InlineData("""{ "breaks": [ { "assembly": "A", "api": "M:A.B()" } ] }""", "non-empty reason")]
+    [InlineData("""{ "breaks": [ { "assembly": "", "api": "M:A.B()", "reason": "r", "migration": { "kind": "replacement", "replacement": "R", "release": "0.1.1" } } ] }""", "empty assembly")]
+    [InlineData("""{ "breaks": [ { "assembly": "A", "api": "", "reason": "r", "migration": { "kind": "replacement", "replacement": "R", "release": "0.1.1" } } ] }""", "empty api line")]
+    [InlineData("""{ "breaks": [ { "assembly": "A", "api": "M:A.B()", "reason": "", "migration": { "kind": "replacement", "replacement": "R", "release": "0.1.1" } } ] }""", "non-empty reason")]
+    [InlineData("""{ "breaks": [ { "assembly": "A", "api": "M:A.B()", "migration": { "kind": "replacement", "replacement": "R", "release": "0.1.1" } } ] }""", "non-empty reason")]
+    [InlineData("""{ "breaks": [ { "assembly": "A", "api": "M:A.B()", "reason": "r" } ] }""", "migration object")]
+    [InlineData("""{ "breaks": [ { "assembly": "A", "api": "M:A.B()", "reason": "r", "migration": { "kind": "other", "release": "0.1.1" } } ] }""", "kind")]
+    [InlineData("""{ "breaks": [ { "assembly": "A", "api": "M:A.B()", "reason": "r", "migration": { "kind": "replacement", "release": "0.1.1" } } ] }""", "name the replacement")]
+    [InlineData("""{ "breaks": [ { "assembly": "A", "api": "M:A.B()", "reason": "r", "migration": { "kind": "none", "release": "0.1.1" } } ] }""", "no-consumer evidence")]
+    [InlineData("""{ "breaks": [ { "assembly": "A", "api": "M:A.B()", "reason": "r", "migration": { "kind": "replacement", "replacement": "R" } } ] }""", "name the release")]
     public void Load_InvalidEntry_FailsExplicitly(string json, string expectedError)
     {
         var directory = TestAssemblyEmitter.CreateDirectory();
@@ -99,8 +152,8 @@ public class ApprovedBreaksTests
                 """
                 {
                   "breaks": [
-                    { "assembly": "A", "api": "M:A.B()", "reason": "first" },
-                    { "assembly": "A", "api": "M:A.B()", "reason": "second" }
+                    { "assembly": "A", "api": "M:A.B()", "reason": "first", "migration": { "kind": "none", "evidence": "e", "release": "0.1.1" } },
+                    { "assembly": "A", "api": "M:A.B()", "reason": "second", "migration": { "kind": "none", "evidence": "e", "release": "0.1.1" } }
                   ]
                 }
                 """);
