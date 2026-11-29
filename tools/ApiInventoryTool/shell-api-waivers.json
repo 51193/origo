@@ -102,7 +102,7 @@
       "owner": "51193",
       "approver": "51193",
       "approvedAt": "2026-11-30",
-      "mergeTip": "9fbb8e8df7884efaa07913b37cd13d77301a03ec",
+      "mergeTip": "3795d3fd323c434ce267c52252ec50a96f08beff",
       "release": "0.1.1",
       "evidence": "No sample, tool, or framework consumer; ledger row random-noise; search: git grep -nE 'Origo\\.Core\\.Random|RandomNumberGenerator|NoiseMapGenerator|PersistentRandom' 9fbb8e8d -- samples tools Origo.Core Origo.Core.Contracts Origo.Core.Kernel Origo.GodotAdapter Origo.ConsoleBridge Origo.TestSupport ':!**/*Tests/**' ':!tools/ApiInventoryTool*' ':!Origo.Core/Random/**'",
       "approvedBreakLines": [
