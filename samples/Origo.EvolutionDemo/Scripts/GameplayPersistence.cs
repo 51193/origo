@@ -11,24 +11,28 @@ namespace Origo.EvolutionDemo;
 public sealed class GameplayPersistence
 {
     private readonly EvolutionGameSession _session;
+    private readonly IProfileStorage _profileStorage;
 
-    public GameplayPersistence(EvolutionGameSession session)
+    public GameplayPersistence(EvolutionGameSession session, IProfileStorage profileStorage)
     {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(profileStorage);
         _session = session;
+        _profileStorage = profileStorage;
     }
 
-    public bool TryLoadProfile() => GameplayProfileStore.TryLoad(_session.Runtime);
+    public bool TryLoadProfile() => GameplayProfileStore.TryLoad(_session.Runtime, _profileStorage);
 
     public void Flush(ISndEntity? controller)
     {
         if (controller is null)
         {
-            GameplayProfileStore.Save(_session.Runtime.Progression);
+            GameplayProfileStore.Save(_session.Runtime.Progression, _profileStorage);
             return;
         }
 
-        GameplayStateSync.Save(controller, _session.Runtime);
+        GameplayStateSync.Save(controller, _session.Runtime, _profileStorage);
     }
 
-    public void FlushProfile() => GameplayProfileStore.Save(_session.Runtime.Progression);
+    public void FlushProfile() => GameplayProfileStore.Save(_session.Runtime.Progression, _profileStorage);
 }

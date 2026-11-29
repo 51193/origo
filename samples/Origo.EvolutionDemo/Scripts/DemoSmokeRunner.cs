@@ -43,6 +43,7 @@ public partial class DemoSmokeRunner : Node
     private bool _startInputClicked;
     private bool _diversityShotTaken;
     private bool _cameraTested;
+    private bool _profileVerified;
     private readonly CampaignPurchaseStrategy? _campaignStrategy;
     private readonly GameplayMode _smokeMode;
     private readonly bool _campaignFresh;
@@ -257,6 +258,16 @@ public partial class DemoSmokeRunner : Node
                 $"Food {stats.food} exceeds the cap {Tuning.FoodCap}.");
     }
 
+    private void VerifyProfileOnSystemBlackboard()
+    {
+        var (found, json) = _entry.Context.Blackboard.SystemBlackboard
+            .TryGet<string>(BlackboardProfileStorage.ProfileKey);
+        if (!found || string.IsNullOrWhiteSpace(json))
+            throw new InvalidOperationException(
+                "The account profile was not written to the system blackboard.");
+        GD.Print("DEMO_PROFILE_BLACKBOARD_OK");
+    }
+
     private void AssertCameraFit()
     {
         var viewport = GetViewport().GetVisibleRect().Size;
@@ -435,6 +446,12 @@ public partial class DemoSmokeRunner : Node
                     {
                         ui.SetSmokeSpeed(8);
                         _spedUp = true;
+                    }
+
+                    if (!_profileVerified)
+                    {
+                        VerifyProfileOnSystemBlackboard();
+                        _profileVerified = true;
                     }
 
                     _state = 2;

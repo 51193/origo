@@ -20,10 +20,7 @@ public static class GameplayProfileCodec
     public const int CurrentSchemaVersion = 2;
     public const string CoreUnlockId = "unlock.core";
 
-    private static readonly JsonSerializerOptions Options = new()
-    {
-        WriteIndented = true,
-    };
+    private static readonly JsonSerializerOptions Options = new();
 
     public static string Serialize(GameplayProgression progression)
     {

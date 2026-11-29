@@ -55,19 +55,28 @@ public partial class DemoEntry : OrigoDefaultEntry
         SystemBlackboardSaveRoot = "user://evolution_demo_system";
 
         base._Ready();
-        Session = new EvolutionGameSession(Context, gameplayRuntime);
-        EvolutionGameSession.Register(Session);
-        Persistence = new GameplayPersistence(Session);
-        Persistence.TryLoadProfile();
+        try
+        {
+            var profileStorage = new BlackboardProfileStorage(Context.Blackboard.SystemBlackboard);
+            Session = new EvolutionGameSession(Context, gameplayRuntime, profileStorage);
+            EvolutionGameSession.Register(Session);
+            Persistence = new GameplayPersistence(Session, profileStorage);
+            Persistence.TryLoadProfile();
 
-        WorldView = new EvolutionWorldView(this);
-        AddChild(WorldView);
-        Ui = new DemoUi(this);
-        AddChild(Ui);
-        AddChild(new UnlockOverlay(this));
-        AddChild(new DemoContentWatcher(Session));
-        if (string.Equals(OS.GetEnvironment("ORIGO_DEMO_SMOKE"), "1", StringComparison.Ordinal))
-            AddChild(new DemoSmokeRunner(this));
+            WorldView = new EvolutionWorldView(this);
+            AddChild(WorldView);
+            Ui = new DemoUi(this);
+            AddChild(Ui);
+            AddChild(new UnlockOverlay(this));
+            AddChild(new DemoContentWatcher(Session));
+            if (string.Equals(OS.GetEnvironment("ORIGO_DEMO_SMOKE"), "1", StringComparison.Ordinal))
+                AddChild(new DemoSmokeRunner(this));
+        }
+        catch
+        {
+            MarkBootstrapFailed();
+            throw;
+        }
     }
 
     /// <inheritdoc/>

@@ -10,14 +10,21 @@ public sealed class EvolutionGameSession
 {
     private static readonly ConditionalWeakTable<ISndContext, EvolutionGameSession> Sessions = [];
 
-    public EvolutionGameSession(ISndContext context, GameplayRuntime runtime)
+    public EvolutionGameSession(ISndContext context, GameplayRuntime runtime, IProfileStorage profileStorage)
     {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(runtime);
+        ArgumentNullException.ThrowIfNull(profileStorage);
         Context = context;
         Runtime = runtime;
+        ProfileStorage = profileStorage;
     }
 
     public ISndContext Context { get; }
     public GameplayRuntime Runtime { get; }
+
+    /// <summary>Account-profile storage shared by frame-time progression writes.</summary>
+    public IProfileStorage ProfileStorage { get; }
     internal SimulationProfiler Profiler { get; } = SimulationProfiler.CreateFromEnvironment();
 
     /// <summary>

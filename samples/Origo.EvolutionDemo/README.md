@@ -201,11 +201,14 @@ The controller mirrors progression as `game.points`, `game.unlocked`,
 `game.milestones`, and `game.lifetimeSeconds` for save snapshots. A separate
 `GameplayPersistence` is the single boundary for the account profile and the
 per-world controller mirror; UI/entry code no longer calls the two stores
-directly. `user://gameplay_profile.json` is the authoritative meta-progression store: it
-survives New Game and application restarts by design, because idle unlocks are
-account-wide. Profile writes use a temp file plus atomic move; unreadable
-profiles are warned and skipped, corrupt JSON is quarantined with a warning, and
-gameplay falls back to fresh defaults. Save version 7 rejects older saves.
+directly. The account profile is stored under the `evolution.profile` key in
+the framework's persistent system blackboard
+(`user://evolution_demo_system/system.json`), which survives New Game and
+application restarts by design, because idle unlocks are account-wide. The
+framework owns the atomic write and the strict read; a corrupt profile fails
+host startup instead of silently resetting progression. A standalone
+`gameplay_profile.json` from an earlier development build is no longer read.
+Save version 7 rejects older saves.
 Evolution Points start at zero in Campaign, milestones and the passive
 trickle award them, and the unlock shop spends them.
 
@@ -245,8 +248,8 @@ Food composition also stages with the unlocks: soft only → tough 15% → tough
 carriers of the new organ immediately so a purchase is visible without waiting
 for a random mutation (the population cap can reduce the count). Pond expansions apply their radius, population cap, food
 cap/rate, and additional food sources to the active pond. Campaign profiles use
-schema version 2; old schema-1 placeholder profiles are quarantined and start
-fresh rather than carrying the old placeholder point balance.
+schema version 2; a stored profile with an unsupported schema is rejected and
+fails startup instead of being quarantined.
 
 For automated playtesting, the smoke runner starts Campaign and uses a named
 **player model** to spend Evolution Points. A fresh benchmark starts from zero
