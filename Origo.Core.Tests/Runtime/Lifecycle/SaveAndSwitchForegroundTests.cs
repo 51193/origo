@@ -110,6 +110,49 @@ public class SaveAndSwitchForegroundTests
     }
 
     [Fact]
+    public void SwapForeground_PreservesOldForegroundAsBackground()
+    {
+        var (ctx, _) = CreateForegroundContext();
+        var oldForeground = (SessionRun)ctx.Runtime.SessionManager.ForegroundSession!;
+        oldForeground.Spawn(CreateMeta("OldForegroundEntity"));
+        var background = (SessionRun)ctx.Runtime.SessionManager.CreateBackgroundSession("bg", "game", true);
+        background.Spawn(CreateMeta("BackgroundEntity"));
+
+        ctx.Save.RequestSaveGameAuto();
+        ctx.FlushFrame();
+
+        ctx.Save.RequestSwapForegroundLevel("game");
+        ctx.FlushFrame();
+
+        var foreground = (SessionRun?)ctx.Runtime.SessionManager.ForegroundSession;
+        Assert.NotNull(foreground);
+        Assert.Equal("game", foreground.LevelId);
+        var old = ctx.Runtime.SessionManager.TryGet("test_level");
+        Assert.NotNull(old);
+        Assert.False(old.IsFrontSession);
+        Assert.Contains(old.GetEntities(), entity => entity.Name == "OldForegroundEntity");
+        Assert.DoesNotContain(old.GetEntities(), entity => entity.Name == "BackgroundEntity");
+        Assert.Equal("game", ctx.Runtime.SessionManager.ForegroundSession!.LevelId);
+        var (found, topology) = ctx.EnsureProgressRun().ProgressBlackboard
+            .TryGet<string>(WellKnownKeys.SessionTopology);
+        Assert.True(found);
+        Assert.Contains("__foreground__=game=false", topology);
+        Assert.Contains("test_level=test_level=true", topology);
+    }
+
+    [Fact]
+    public void SwapForeground_RequiresMountedTargetAndLeavesForegroundUntouched()
+    {
+        var (ctx, _) = CreateForegroundContext();
+
+        ctx.Save.RequestSwapForegroundLevel("missing_level");
+        var exception = Assert.Throws<InvalidOperationException>(() => ctx.FlushFrame());
+
+        Assert.Contains("not a mounted background", exception.Message, StringComparison.Ordinal);
+        Assert.Equal("test_level", ctx.Runtime.SessionManager.ForegroundSession!.LevelId);
+    }
+
+    [Fact]
     public void RequestSaveGameAuto_RepeatedCallsInOneFrame_ProduceDistinctIds()
     {
         var (ctx, _) = CreateForegroundContext();

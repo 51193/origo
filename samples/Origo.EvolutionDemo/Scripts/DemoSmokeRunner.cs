@@ -33,9 +33,13 @@ public partial class DemoSmokeRunner : Node
     private string? _migrationMigrantName;
     private string? _migrationGenome;
     private string? _migrationSourceBox;
+    private bool _checkpointsVerified;
     private int _switchSmokePhase;
     private int _switchSmokeWait;
     private bool _switchPanelOpened;
+    private float _pauseMeadowTime;
+    private float _pausePondTime;
+    private int _pauseWait;
     private int _migrationRootLineage;
     private float _savedTime;
     private int _restoredCreatures;
@@ -595,7 +599,7 @@ public partial class DemoSmokeRunner : Node
                 AssertWithinCaps(fastForwarded);
                 if (_switchSmokePhase == 0 && fastForwarded.time < _fastForwardStartTime + 2f)
                     throw new InvalidOperationException("Timed iteration did not advance simulation time.");
-                var expectedCheckpoints = VerifyIterateCheckpoints();
+                var expectedCheckpoints = _checkpointsVerified ? _verifiedCheckpoints : VerifyIterateCheckpoints();
                 if (!RunForegroundSwitchSmoke())
                     break;
                 RunManualBoxSmoke();
@@ -736,7 +740,7 @@ public partial class DemoSmokeRunner : Node
                     });
                 }
 
-                _entry.Context.Save.RequestSwitchForegroundLevel("box_meadow");
+                _entry.Context.Save.RequestSwapForegroundLevel("box_meadow");
                 _switchSmokePhase = 1;
                 _switchSmokeWait = 0;
                 return false;
@@ -746,7 +750,7 @@ public partial class DemoSmokeRunner : Node
                     throw new InvalidOperationException("Foreground switch to meadow did not complete.");
                 if (foreground?.LevelId != "box_meadow")
                     return false;
-                _entry.Context.Save.RequestSwitchForegroundLevel("pond");
+                _entry.Context.Save.RequestSwapForegroundLevel("pond");
                 _switchSmokePhase = 2;
                 _switchSmokeWait = 0;
                 return false;
@@ -767,8 +771,45 @@ public partial class DemoSmokeRunner : Node
                 var meadow = _entry.Session.TryGetBox("meadow")?.Controller;
                 if (meadow is null || ReadFloat(meadow, DemoKeys.Time) <= 0f)
                     return false;
+                _pauseMeadowTime = ReadFloat(meadow, DemoKeys.Time);
+                var pondController = _entry.Session.ForegroundBox.Controller!;
+                pondController.SetData(DemoKeys.Paused, false);
+                _pausePondTime = ReadFloat(pondController, DemoKeys.Time);
+                meadow.SetData(DemoKeys.Paused, true);
+                _pauseWait = 0;
                 _switchSmokePhase = 4;
+                return false;
+            case 4:
+                _pauseWait++;
+                if (_pauseWait > StartupFrameLimit)
+                    throw new InvalidOperationException("Paused meadow did not stay paused.");
+                var pausedMeadow = _entry.Session.TryGetBox("meadow")?.Controller;
+                if (pausedMeadow is null || ReadFloat(pausedMeadow, DemoKeys.Time) != _pauseMeadowTime)
+                    throw new InvalidOperationException("Pausing the meadow did not stop its simulation.");
+                if (_pauseWait < 12)
+                    return false;
+                var pond = _entry.Session.ForegroundBox.Controller;
+                var pondTime = pond is null ? 0f : ReadFloat(pond, DemoKeys.Time);
+                if (pond is null || pondTime <= _pausePondTime)
+                    throw new InvalidOperationException(
+                        $"Pausing the meadow stopped the foreground pond " +
+                        $"(time={pondTime:0.00}, pause={_pausePondTime:0.00}, " +
+                        $"phase={(pond is null ? "?" : ReadString(pond, DemoKeys.Phase, "?"))}, " +
+                        $"paused={(pond is not null && ReadBool(pond, DemoKeys.Paused, false))}).");
+                pausedMeadow.SetData(DemoKeys.Paused, false);
+                _pauseWait = 0;
+                _switchSmokePhase = 5;
+                return false;
+            case 5:
+                _pauseWait++;
+                if (_pauseWait > StartupFrameLimit)
+                    throw new InvalidOperationException("Resumed meadow did not advance.");
+                var resumed = _entry.Session.TryGetBox("meadow")?.Controller;
+                if (resumed is null || ReadFloat(resumed, DemoKeys.Time) <= _pauseMeadowTime)
+                    return false;
+                _switchSmokePhase = 6;
                 GD.Print("DEMO_FOREGROUND_SWITCH_OK");
+                GD.Print("DEMO_BOX_SYNC_PAUSE_OK");
                 return true;
             default:
                 return true;
@@ -777,6 +818,12 @@ public partial class DemoSmokeRunner : Node
 
     private static float ReadFloat(ISndEntity entity, string key) =>
         entity.TryGetData<float>(key) is { found: true } value ? value.value : 0f;
+
+    private static string ReadString(ISndEntity entity, string key, string fallback) =>
+        entity.TryGetData<string>(key) is { found: true, value: { } value } ? value : fallback;
+
+    private static bool ReadBool(ISndEntity entity, string key, bool fallback) =>
+        entity.TryGetData<bool>(key) is { found: true } value ? value.value : fallback;
 
     private void RunManualBoxSmoke()
     {
@@ -923,6 +970,7 @@ public partial class DemoSmokeRunner : Node
         }
 
         _verifiedCheckpoints = marks.Count;
+        _checkpointsVerified = true;
         GD.Print($"DEMO_ITERATE_CHECKPOINTS count={marks.Count} " +
             $"first={DemoUi.IterateCheckpointSlot(marks[0])} last={DemoUi.IterateCheckpointSlot(marks[^1])}");
         return marks.Count;

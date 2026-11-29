@@ -152,6 +152,24 @@ The topology string participates in the payload canonical hash as a Text node in
 
 Level switching is a composite save-destroy-load operation that should run after business logic, FIFO with Save operations. Placing it in the System Deferred queue ensures: the same frame's Save request writes `current/` first, and the subsequent Switch's `LoadAndMountForeground` finds the data when resolving from `current/`. If Switch ran in the Business Deferred queue, it would try to load the target level before Save had executed, falling back to an empty load when `current/` has no data.
 
+### Why box foreground swaps preserve the previous foreground
+
+`RequestSwitchForegroundLevel` is the ordinary level-switch contract: it
+persists the old foreground, destroys it, and mounts the requested level. That
+is correct for a single-level run but wrong for an ecology-box set, where the
+previous foreground must remain a live background box.
+
+`RequestSwapForegroundLevel` is the preserving variant. It requires the target
+to already be a mounted background session, persists the old foreground,
+persists and destroys the target background, mounts the target as foreground,
+then recreates the old foreground as a background session from `current/`.
+The new background is mounted with `syncProcess:true`, so both boxes continue
+to advance. The old foreground key is replaced by a level-derived background
+key, and the topology is rewritten after both sessions exist.
+
+The ordinary switch remains destructive by contract; callers that need box
+preservation must use the swap request.
+
 ### Why levelId must be globally unique
 
 Each levelId maps to a `current/level_{id}/` directory and a key in `SaveGamePayload.Levels`. If two sessions hold the same levelId, the later writer overwrites the former's data on persist, and both read the same overwritten payload on load. Therefore `SessionManager` validates levelId uniqueness when creating sessions — a conflict throws `InvalidOperationException` immediately.

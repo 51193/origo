@@ -155,7 +155,14 @@ internal sealed class SndContextSaveOperations(SndContext owner) : ISndSaveOpera
     }
 
     /// <inheritdoc/>
-    public void RequestSwitchForegroundLevel(string newLevelId)
+    public void RequestSwitchForegroundLevel(string newLevelId) =>
+        RequestForegroundChange(newLevelId, swap: false);
+
+    /// <inheritdoc/>
+    public void RequestSwapForegroundLevel(string newLevelId) =>
+        RequestForegroundChange(newLevelId, swap: true);
+
+    private void RequestForegroundChange(string newLevelId, bool swap)
     {
         owner.ThrowIfShutdown();
         if (string.IsNullOrWhiteSpace(newLevelId))
@@ -174,7 +181,11 @@ internal sealed class SndContextSaveOperations(SndContext owner) : ISndSaveOpera
             owner.BeginWorkflow();
             try
             {
-                owner.EnsureProgressRun().SwitchForeground(newLevelId);
+                var progress = owner.EnsureProgressRun();
+                if (swap)
+                    progress.SwapForeground(newLevelId);
+                else
+                    progress.SwitchForeground(newLevelId);
             }
             finally
             {

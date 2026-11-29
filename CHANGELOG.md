@@ -13,6 +13,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 ### Added
 
+- **Evolution Demo swaps ecology boxes instead of deleting the old foreground** —
+  `RequestSwapForegroundLevel` persists the old foreground, remounts it as a
+  background session with `syncProcess`, and mounts the target background as
+  the new foreground. The box UI uses the swap path, so switching foreground
+  preserves both boxes and their state. The previous destructive
+  `RequestSwitchForegroundLevel` remains for ordinary non-box level switches.
 - **Evolution Demo analysis reports living lineage structure** — the genome
   analysis tool now derives per-save living lineage counts, founder lineages,
   gen0 share, largest-lineage share, normalized lineage entropy, new/lost

@@ -90,8 +90,11 @@ Stages 1–3 are implemented and tested.
 - The profile is stored on the session blackboard and mirrored on the
   controller so a load can rebuild the box before strategies process it.
 - New-game and load reconcile the live session topology.
-- Foreground switches purge boxes whose sessions were destroyed, reset the
-  display context, and refresh the new foreground's settings.
+- Foreground box switches use `RequestSwapForegroundLevel`: the old foreground
+  is persisted and remounted as a background box, while the target background
+  becomes the new foreground. Both boxes continue running.
+- Switching purges stale registry entries, resets the display context, and
+  refreshes the new foreground's settings.
 - `BoxMigration` applies the destination profile to every expressed trait,
   then transfers the stable genome/phenotype and life state without
   recompiling. `evo.rootOriginBox` preserves the origin namespace across boxes.
