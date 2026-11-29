@@ -18,7 +18,7 @@ using Origo.GodotAdapter.Snd;
 
 namespace Origo.GodotAdapter.Integration.Tests.TestSupport;
 
-public sealed class IntegrationTestHarness : IDisposable
+internal sealed class IntegrationTestHarness : IDisposable
 {
     public GodotFileSystem FileSystem { get; }
     public TypeStringMapping TypeMapping { get; }

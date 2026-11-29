@@ -13,7 +13,7 @@ namespace Origo.Core.Save;
 ///     must dispose them when no longer needed; the framework disposes
 ///     payloads it reads or builds at internal load/mount/write boundaries.
 /// </remarks>
-public sealed class LevelPayload
+internal sealed class LevelPayload
 {
     /// <summary>
     ///     The unique identifier of the level.
@@ -48,7 +48,7 @@ public sealed class LevelPayload
 ///     must dispose them when no longer needed; the framework disposes
 ///     payloads it reads or builds at internal load/mount/write boundaries.
 /// </remarks>
-public sealed class SaveGamePayload
+internal sealed class SaveGamePayload
 {
     /// <summary>
     ///     The current save format version number. Incremented on change,

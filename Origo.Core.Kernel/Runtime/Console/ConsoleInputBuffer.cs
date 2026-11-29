@@ -10,7 +10,7 @@ namespace Origo.Core.Runtime.Console;
 ///     Thread-safe in-memory command queue; the adapter layer enqueues commands via <see cref="Enqueue" />,
 ///     while the Core consumes them via <see cref="TryDequeueCommand" />.
 /// </summary>
-public sealed class ConsoleInputBuffer : IConsoleInputSource
+internal sealed class ConsoleInputBuffer : IConsoleInputSource
 {
     private readonly Lock _lock = new();
     private readonly Queue<string> _queue = new();

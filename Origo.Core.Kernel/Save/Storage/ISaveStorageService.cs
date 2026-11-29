@@ -14,7 +14,7 @@ namespace Origo.Core.Save.Storage;
 ///     the implementation's internal <see cref="ISavePathPolicy" />; callers
 ///     do not need to be aware of the layout.
 /// </summary>
-public interface ISaveStorageService
+internal interface ISaveStorageService
 {
     /// <summary>Enumerates all save slot IDs.</summary>
     IReadOnlyList<string> EnumerateSaveIds();

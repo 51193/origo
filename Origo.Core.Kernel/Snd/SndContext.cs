@@ -36,7 +36,7 @@ namespace Origo.Core.Snd;
 ///         objects, each implementing a dedicated <c>ISnd*</c> interface.
 ///     </para>
 /// </summary>
-public sealed class SndContext : ISndContext
+internal sealed class SndContext : ISndContext
 {
     internal readonly SystemRun _systemRun;
     internal readonly List<ISaveMetaContributor> _saveMetaContributors = [];

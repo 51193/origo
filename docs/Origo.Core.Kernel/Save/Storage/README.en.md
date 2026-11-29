@@ -10,7 +10,7 @@ Complete implementation of the save storage layer. Responsible for file I/O (rea
 
 | File | Responsibility |
 |------|---------------|
-| `ISaveStorageService.cs` | Save read/write/delete service public interface (cross-assembly) |
+| `ISaveStorageService.cs` | Internal save read/write/delete service interface, exposed to tests and shell assemblies through `InternalsVisibleTo` |
 | `ISavePathPolicy.cs` | Save path policy interface (replaceable layout, slot/level discovery, and interrupted-snapshot enumeration) |
 | `DefaultSaveStorageService.cs` | Default ISaveStorageService implementation; delegates snapshot reads to the recovery-aware facade and other I/O to SaveFileHandle + SavePayloadWriter/Reader |
 | `DefaultSavePathPolicy.cs` | Default ISavePathPolicy implementation, delegates to SavePathLayout |

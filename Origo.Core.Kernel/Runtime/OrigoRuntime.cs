@@ -28,7 +28,7 @@ namespace Origo.Core.Runtime;
 ///         main thread (or the single-threaded game main loop).
 ///     </para>
 /// </summary>
-public sealed class OrigoRuntime : IOrigoRuntime
+internal sealed class OrigoRuntime : IOrigoRuntime
 {
     private readonly ActionScheduler _businessDeferredScheduler;
     private readonly ActionScheduler _systemDeferredScheduler;

@@ -31,7 +31,7 @@ This directory contains only sub-directories and no direct `.cs` files.
 ## Architecture Constraints
 
 - **Contracts-only dependency**: Kernel references neither `Origo.Core`, `Origo.GodotAdapter`, `Origo.ConsoleBridge`, nor any Godot assembly.
-- **No consumer compile assets**: kernel types do not enter the Core shell consumer compilation surface; consumers use Contracts and the Core shell facade.
+- **No exported types**: the kernel assembly exports no public types; consumers use Contracts and the Core shell facade, and kernel compile assets never enter the consumer compilation surface.
 - **Internal ports**: `Origo.Core.Kernel.Ports` members are internal and exposed to shell assemblies and tests only through `InternalsVisibleTo`.
 - **Package dependency boundary**: `Origo.Core` references Kernel with `PrivateAssets="compile"`, so the NuGet dependency carries runtime/build/native assets but no compile assets.
 

@@ -24,7 +24,7 @@ namespace Origo.Core.Snd.Entity;
 ///         subscription channel for ObserverTopology, explicit implementation).
 ///     </para>
 /// </summary>
-public sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSubscription, ISndEntityStrategyQuery
+internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSubscription, ISndEntityStrategyQuery
 {
     private const string _logTag = nameof(SndEntity);
     private readonly ActiveStrategyManager _activeStrategyManager;

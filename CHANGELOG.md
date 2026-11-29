@@ -127,6 +127,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **BREAKING: `Origo.Core.Kernel` exports no public types** — concrete runtime,
+  SND, persistence, storage, data-source, and console implementation types are
+  internal to the kernel assembly. Consumers compile against the Contracts
+  interfaces and the shell packages; the kernel package remains a runtime
+  dependency and keeps no consumer compatibility promise.
+
 - **Evolution Demo smoke waits for a second generation** — the smoke phase
   now keeps running for up to 30 simulation seconds when generation 1 has not
   appeared, instead of failing a valid seed at the 2 s smoke target. The

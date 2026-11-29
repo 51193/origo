@@ -21,7 +21,7 @@ namespace Origo.Core.Save.Storage;
 ///     Storage entry and the persistence-flow usage guide state the same
 ///     constraint.
 /// </remarks>
-public interface ISavePathPolicy
+internal interface ISavePathPolicy
 {
     /// <summary>Get the relative path of the active save directory (current/).</summary>
     string GetCurrentDirectory();

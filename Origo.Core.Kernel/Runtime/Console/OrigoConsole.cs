@@ -13,7 +13,7 @@ namespace Origo.Core.Runtime.Console;
 ///     Console facade: pulls lines from the input queue, parses them, routes to registered commands,
 ///     and publishes results through the output channel.
 /// </summary>
-public sealed class OrigoConsole
+internal sealed class OrigoConsole
 {
     private readonly IConsoleInputSource _input;
     private readonly ILogger _logger;

@@ -4,7 +4,7 @@
 
 ## Overview
 
-Third-party noise library **FastNoiseLite v1.1.1**, developed by Jordan Peck, MIT license. Provides multiple noise types including OpenSimplex2, Cellular (Worley), Perlin, Value, as well as Domain Warp functionality. This project vendors the upstream C# source with mechanical adaptations only; the algorithm and the public `FastNoiseLite` API are unchanged (see [Upstream adaptation](#upstream-adaptation)).
+Third-party noise library **FastNoiseLite v1.1.1**, developed by Jordan Peck, MIT license. Provides multiple noise types including OpenSimplex2, Cellular (Worley), Perlin, Value, as well as Domain Warp functionality. This project vendors the upstream C# source with mechanical adaptations only; the algorithm and the `FastNoiseLite` member shape are unchanged, and the type is `internal` so the vendored implementation stays off the consumer compile surface (see [Upstream adaptation](#upstream-adaptation)).
 
 ## Included Files
 

@@ -184,7 +184,7 @@ SaveGamePayload {
 }
 ```
 
-> **Node ownership**: Every `DataSourceNode` tree inside a `SaveGamePayload` / `LevelPayload` must be disposed by its owner. The framework releases temporary payloads it creates at internal load/mount and write/snapshot boundaries; payloads returned by public `ISaveStorageService` read methods are owned by the caller, and write methods must consume their node trees during the call.
+> **Node ownership**: Every `DataSourceNode` tree inside a `SaveGamePayload` / `LevelPayload` must be disposed by its owner. The framework releases temporary payloads it creates at internal load/mount and write/snapshot boundaries; payloads returned by the save storage service read methods are owned by the caller, and write methods must consume their node trees during the call.
 
 ## Save API
 
@@ -286,7 +286,7 @@ ctx.Save.RegisterSaveMetaContributor((context) => new Dictionary<string, string>
 `ISavePathPolicy` controls directory and file layout. It is a **Kernel-only extension point**: it is not part of the published shell API, no shell/adapter host option accepts a custom policy, and package consumers use the default layout. The shape below documents the repository implementation contract; do not depend on it from package-only game code.
 
 ```csharp
-public interface ISavePathPolicy
+internal interface ISavePathPolicy
 {
     string GetCurrentDirectory();
     string GetSaveDirectory(string saveId);

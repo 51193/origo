@@ -273,10 +273,11 @@ owner and a next `0.y.0` removal condition in the contract baseline.
 The Core contracts/kernel/shell split is implemented in the repository:
 `Origo.Core.Contracts` carries the stable consumer surface and shared pure
 helpers, `Origo.Core.Kernel` carries runtime/SND/save/data-source/console
-implementations plus the internal `HostKernelPort`, and `Origo.Core` is the
-shell package with `OrigoHost`. `IOrigoRuntime` and `ISndWorldAccess` are
-stable Contracts interfaces, and the classification guard verifies that no
-kernel implementation type leaks into the Core shell compile surface.
+implementations plus the internal `HostKernelPort` and exports no types, and
+`Origo.Core` is the shell package with `OrigoHost`. `IOrigoRuntime` and
+`ISndWorldAccess` are stable Contracts interfaces; the classification guard
+verifies that no kernel implementation type leaks into the Core shell compile
+surface and that a new public kernel type cannot appear unclassified.
 `Origo.ConsoleBridge` references `Origo.Core.Contracts` directly, so a
 bridge-only consumer receives no Core shell or kernel runtime assets. The
 adapter remains one shell package: its Godot
