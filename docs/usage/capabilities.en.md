@@ -90,7 +90,7 @@ framework own orchestration and persistence.
 | Entity bridge | `GodotSndEntity` connects the Core entity lifecycle to Godot nodes without owning lifecycle decisions | [GodotAdapter/Snd](../Origo.GodotAdapter/Snd/README.en.md) |
 | Adapter console | `tree_debug`, `camera_view`, and `press_button` expose engine-side diagnostics | [GodotAdapter/Console](../Origo.GodotAdapter/Console/README.en.md) |
 
-## Random, grid, and utilities
+## Random, noise, and utilities
 
 | Capability | Description | Documentation |
 |---|---|---|

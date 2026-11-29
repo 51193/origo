@@ -43,7 +43,11 @@ internal sealed class ApiWaiver
     /// <summary>Approval date, <c>YYYY-MM-DD</c>; must not be in the future.</summary>
     public string ApprovedAt { get; set; } = string.Empty;
 
-    /// <summary>Full 40-character commit SHA, or a pull-request id or URL.</summary>
+    /// <summary>
+    ///     The approved removal change: its full 40-character commit SHA (recorded
+    ///     by a follow-up metadata commit when the change cannot name itself), or
+    ///     a tracked pull-request id or URL.
+    /// </summary>
     public string MergeTip { get; set; } = string.Empty;
 
     /// <summary>Formal release (<c>x.y.z</c>) that carries the removal.</summary>

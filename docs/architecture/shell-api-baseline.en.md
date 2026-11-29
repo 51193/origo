@@ -95,7 +95,7 @@ Pre-1.0 breaking changes are allowed when the maintainer approves them, but they
       "approvedAt": "2026-11-30",
       "mergeTip": "0123456789abcdef0123456789abcdef01234567",
       "release": "0.1.1",
-      "evidence": "No consumer; ledger row grid-utility; search: grep -rn Origo.Core.Grid.",
+      "evidence": "No consumer; ledger row grid-utility; search: git grep -nE 'Origo\\.Core\\.Grid|GridPos' a127edfa -- samples tools Origo.Core Origo.Core.Contracts ':!**/*Tests/**'.",
       "approvedBreakLines": [
         { "assembly": "Origo.Core", "api": "T:Origo.Core.Grid.Astar" }
       ],
@@ -105,7 +105,7 @@ Pre-1.0 breaking changes are allowed when the maintainer approves them, but they
 }
 ```
 
-The example shows the first recorded `none` waiver (Grid); the real waiver lists all 20 removed lines. The waiver's `approvedBreakLines` are `{ assembly, api }` objects, matched one-to-one against the `none` breaks; a line may be covered by only one waiver. `approvedAt` is a `YYYY-MM-DD` date that is not in the future in the local time zone, `mergeTip` is a full 40-character SHA or a tracked PR id/URL, `approver` must be in the maintainer allowlist, `evidence` must cite the ledger row and the search/inventory used, and `revisit` must be a formal `x.y.z` release after the current source release.
+The example shows the first recorded `none` waiver (Grid); the real waiver lists all 20 removed lines. The waiver's `approvedBreakLines` are `{ assembly, api }` objects, matched one-to-one against the `none` breaks; a line may be covered by only one waiver. `approvedAt` is a `YYYY-MM-DD` date that is not in the future in the local time zone, `mergeTip` is the approved removal change's full 40-character SHA (recorded by a follow-up metadata commit when the change cannot name itself) or a tracked PR id/URL, `approver` must be in the maintainer allowlist, `evidence` must cite the ledger row and the search/inventory used, and `revisit` must be a formal `x.y.z` release after the current source release.
 
 `compare` loads the file, classifies every entry against the projected previous baseline, and reports the applied and obsolete counts. `scripts/bash/api-inventory.sh` passes `--release <x.y.z>` (the current source release) and `--waivers tools/ApiInventoryTool/shell-api-waivers.json`; an applied entry must match the current source release, and a `none` entry must link to a family waiver (see below). The policy is deliberately strict, deterministic, and release-aware:
 
