@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace ApiInventoryTool;
 
@@ -44,6 +45,31 @@ internal sealed class ApprovedBreak
 ///     records the consumer evidence. <see cref="Release" /> names the release
 ///     that carries the break.
 /// </summary>
+internal static partial class ApprovedBreakPatterns
+{
+    /// <summary>Formal release version, <c>x.y.z</c>.</summary>
+    [GeneratedRegex(@"^\d+\.\d+\.\d+$", RegexOptions.CultureInvariant)]
+    public static partial Regex Release();
+
+    /// <summary>Removal-condition code, <c>R-CODE</c>.</summary>
+    [GeneratedRegex(@"^R-[A-Z]+$", RegexOptions.CultureInvariant)]
+    public static partial Regex Condition();
+}
+
+internal static class ApprovedBreakMigrationKinds
+{
+    /// <summary>A named replacement API or package.</summary>
+    public const string Replacement = "replacement";
+
+    /// <summary>No replacement; a family waiver records the no-consumer evidence.</summary>
+    public const string None = "none";
+
+    /// <summary>True when <paramref name="kind" /> is a known migration kind.</summary>
+    public static bool IsKnown(string kind) =>
+        string.Equals(kind, Replacement, StringComparison.Ordinal)
+        || string.Equals(kind, None, StringComparison.Ordinal);
+}
+
 internal sealed class ApprovedBreakMigration
 {
     /// <summary>Migration kind: <c>replacement</c> or <c>none</c>.</summary>
@@ -54,6 +80,9 @@ internal sealed class ApprovedBreakMigration
 
     /// <summary>No-consumer evidence when <see cref="Kind" /> is <c>none</c>.</summary>
     public string? Evidence { get; set; }
+
+    /// <summary>Family waiver id when <see cref="Kind" /> is <c>none</c>.</summary>
+    public string? WaiverId { get; set; }
 
     /// <summary>Release that carries the break.</summary>
     public string Release { get; set; } = string.Empty;
@@ -88,11 +117,6 @@ internal static class ApprovedBreaksFile
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
     };
 
-    private static readonly HashSet<string> _migrationKinds = new(StringComparer.Ordinal)
-    {
-        "replacement",
-        "none",
-    };
 
     private static void ValidateMigration(
         ApprovedBreakMigration? migration,
@@ -111,22 +135,30 @@ internal static class ApprovedBreaksFile
             return;
         }
 
-        if (!_migrationKinds.Contains(migration.Kind))
+        if (!ApprovedBreakMigrationKinds.IsKnown(migration.Kind))
         {
             errors.Add($"{label} migration kind '{migration.Kind}' must be 'replacement' or 'none'.");
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(migration.Release))
-            errors.Add($"{label} migration must name the release that carries the break.");
+        if (string.IsNullOrWhiteSpace(migration.Release)
+            || !ApprovedBreakPatterns.Release().IsMatch(migration.Release))
+            errors.Add($"{label} migration release '{migration.Release}' must be a formal x.y.z version.");
 
-        if (string.Equals(migration.Kind, "replacement", StringComparison.Ordinal)
-            && string.IsNullOrWhiteSpace(migration.Replacement))
-            errors.Add($"{label} replacement migration must name the replacement.");
-
-        if (string.Equals(migration.Kind, "none", StringComparison.Ordinal)
-            && string.IsNullOrWhiteSpace(migration.Evidence))
-            errors.Add($"{label} none migration must include the no-consumer evidence.");
+        if (string.Equals(migration.Kind, ApprovedBreakMigrationKinds.Replacement, StringComparison.Ordinal))
+        {
+            if (string.IsNullOrWhiteSpace(migration.Replacement))
+                errors.Add($"{label} replacement migration must name the replacement.");
+            if (!string.IsNullOrWhiteSpace(migration.WaiverId))
+                errors.Add($"{label} replacement migration must not name a waiver id.");
+        }
+        else
+        {
+            if (string.IsNullOrWhiteSpace(migration.WaiverId))
+                errors.Add($"{label} none migration must name the family waiver id.");
+            if (!string.IsNullOrWhiteSpace(migration.Replacement))
+                errors.Add($"{label} none migration must not name a replacement.");
+        }
     }
 
     /// <summary>Loads and validates the approved-breaks file at <paramref name="path" />.</summary>
@@ -198,6 +230,7 @@ internal static class ApprovedBreaksFile
 /// <summary>Outcome of applying the approved breaks to a previous-package comparison.</summary>
 /// <param name="Failures">Unapproved failures plus dormant/misattributed approvals.</param>
 /// <param name="AppliedCount">Approvals that matched one removed-or-changed line.</param>
+/// <param name="NoReplacementWaiverCount">Applied breaks whose migration kind is <c>none</c>.</param>
 /// <param name="ObsoleteApprovals">
 ///     Approvals whose line is no longer part of the previous baseline. They are
 ///     ignored (a newer release already absorbed the change) but reported so the
@@ -206,6 +239,7 @@ internal static class ApprovedBreaksFile
 internal sealed record ApprovedBreakResult(
     IReadOnlyList<string> Failures,
     int AppliedCount,
+    int NoReplacementWaiverCount,
     IReadOnlyList<ApiRemoval> ObsoleteApprovals)
 {
     /// <summary>True when no unapproved, dormant, or misattributed approval remains.</summary>
@@ -224,19 +258,34 @@ internal sealed record ApprovedBreakResult(
 /// </summary>
 internal static class ApprovedBreakFilter
 {
+
     /// <summary>Filters <paramref name="comparison" /> failures through the approved breaks.</summary>
     public static ApprovedBreakResult Apply(
         PreviousPackageComparison comparison,
-        IReadOnlyList<ApprovedBreak> approvedBreaks)
+        IReadOnlyList<ApprovedBreak> approvedBreaks,
+        IReadOnlyList<ApiWaiver> waivers,
+        string currentRelease)
     {
         ArgumentNullException.ThrowIfNull(comparison);
         ArgumentNullException.ThrowIfNull(approvedBreaks);
+        ArgumentNullException.ThrowIfNull(waivers);
+        ArgumentException.ThrowIfNullOrWhiteSpace(currentRelease);
 
         var failures = new List<string>();
         foreach (var name in comparison.MissingAssemblies)
             failures.Add($"assembly missing from current packages: {name}");
+        if (!ApprovedBreakPatterns.Release().IsMatch(currentRelease))
+            failures.Add($"current release '{currentRelease}' must be a formal x.y.z version.");
+
+        var validationFailures = new List<string>();
+        foreach (var approved in approvedBreaks)
+            ValidateBreakMigration(approved, validationFailures);
+        validationFailures.AddRange(WaiverRegistry.ValidateLinks(approvedBreaks, waivers));
+        if (validationFailures.Count > 0)
+            return new ApprovedBreakResult(validationFailures, 0, 0, []);
 
         var matched = new bool[approvedBreaks.Count];
+        var waiverCount = 0;
         foreach (var removal in comparison.RemovedOrChanged)
         {
             var matchedIndex = -1;
@@ -255,6 +304,22 @@ internal static class ApprovedBreakFilter
             if (matchedIndex >= 0)
             {
                 matched[matchedIndex] = true;
+                var approved = approvedBreaks[matchedIndex];
+                if (!string.Equals(approved.Migration!.Release, currentRelease, StringComparison.Ordinal))
+                {
+                    failures.Add(
+                        $"approved break release '{approved.Migration.Release}' does not match the current " +
+                        $"source release '{currentRelease}': {approved.Assembly}: {approved.Api}");
+                }
+
+                if (string.Equals(
+                        approved.Migration.Kind,
+                        ApprovedBreakMigrationKinds.None,
+                        StringComparison.Ordinal))
+                {
+                    waiverCount++;
+                }
+
                 continue;
             }
 
@@ -293,7 +358,51 @@ internal static class ApprovedBreakFilter
             obsolete.Add(new ApiRemoval(approved.Assembly, approved.Api));
         }
 
-        return new ApprovedBreakResult(failures, matched.Count(value => value), obsolete);
+        return new ApprovedBreakResult(
+            failures,
+            matched.Count(value => value),
+            waiverCount,
+            obsolete);
+    }
+
+    private static void ValidateBreakMigration(ApprovedBreak approved, List<string> failures)
+    {
+        var migration = approved.Migration;
+        if (migration is null)
+        {
+            failures.Add($"approved break must have a migration record: {approved.Assembly}: {approved.Api}");
+            return;
+        }
+
+        if (!ApprovedBreakMigrationKinds.IsKnown(migration.Kind))
+        {
+            failures.Add(
+                $"approved break migration kind '{migration.Kind}' must be 'replacement' or 'none': " +
+                $"{approved.Assembly}: {approved.Api}");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(migration.Release) || !ApprovedBreakPatterns.Release().IsMatch(migration.Release))
+        {
+            failures.Add(
+                $"approved break migration release '{migration.Release}' must be a formal x.y.z version: " +
+                $"{approved.Assembly}: {approved.Api}");
+        }
+
+        if (string.Equals(migration.Kind, ApprovedBreakMigrationKinds.Replacement, StringComparison.Ordinal))
+        {
+            if (string.IsNullOrWhiteSpace(migration.Replacement))
+                failures.Add($"replacement migration must name the replacement: {approved.Assembly}: {approved.Api}");
+            if (!string.IsNullOrWhiteSpace(migration.WaiverId))
+                failures.Add($"replacement migration must not name a waiver id: {approved.Assembly}: {approved.Api}");
+        }
+        else
+        {
+            if (string.IsNullOrWhiteSpace(migration.WaiverId))
+                failures.Add($"none migration must name the family waiver id: {approved.Assembly}: {approved.Api}");
+            if (!string.IsNullOrWhiteSpace(migration.Replacement))
+                failures.Add($"none migration must not name a replacement: {approved.Assembly}: {approved.Api}");
+        }
     }
 
     private static Dictionary<string, List<string>> BuildAssembliesByLine(

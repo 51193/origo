@@ -8,13 +8,20 @@ Repository-facing maintenance changes that do not change user-visible runtime, p
 
 ### Development and Verification Tooling
 
+CI workflow shape, local test/coverage gates, package-consumer fixture smoke coverage, shell-API baseline tooling, PowerShell/Bash parity, and developer-suite commands.
+
 - **Approved API breaks require a migration record** — every entry in
   `tools/ApiInventoryTool/shell-api-approved-breaks.json` now carries a
   `migration` object: `kind` is `replacement` with the replacement, or `none`
-  with the no-consumer evidence, plus the release that carries the break. The
-  tool rejects a missing or incomplete record, so a no-replacement removal is
-  an exact, reviewable entry instead of prose in a rolling log.
-CI workflow shape, local test/coverage gates, package-consumer fixture smoke coverage, shell-API baseline tooling, PowerShell/Bash parity, and developer-suite commands.
+  with a family waiver id, plus the release that carries the break. The tool
+  rejects a missing or incomplete record, so a no-replacement removal is an
+  exact, reviewable entry instead of prose in a rolling log.
+- **Family-level waivers gate no-replacement removals** — a `none` migration
+  must link to a record in `tools/ApiInventoryTool/shell-api-waivers.json` with
+  the owner, approver, date, merge tip, release, no-consumer evidence, exact
+  approved-break lines, and revisit point. The compare command now receives
+  `--release` and `--waivers`; an applied break must match the current source
+  release, and an unknown waiver, missing line, or release mismatch fails.
 
 - **Save snapshot benchmark times both directions** — the snapshot benchmark
   times `WriteSavePayloadToCurrentThenSnapshot` and

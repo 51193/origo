@@ -60,7 +60,7 @@ extension helpers; its public signatures use only Contracts and shell types.
 
 ## Retention conditions for compatible APIs
 
-Each shell/tooling row carries an owner and one of these issue #37 retention conditions for the next `0.y.0` release.
+Each shell/tooling row carries an owner and one of these issue #37 retention conditions. The release that carries an approved break is named in the break's migration record; the R-* conditions stay in force until then.
 
 | Code | Concrete 0.2.0 condition |
 |------|--------------------------|
@@ -76,6 +76,43 @@ Each shell/tooling row carries an owner and one of these issue #37 retention con
 | `R-BRIDGE` | Remove only when the replacement bridge protocol/options are documented and loopback-only, single-connection, reconnect, and overflow tests pass. |
 
 `Kernel implementation` is a classification category for an exported type that must not be compile-visible to shell consumers. No row currently uses it: `Origo.Core.Kernel` exports no types, so a new public kernel type fails the guard until it is classified or made internal.
+
+## Consumer evidence and no-replacement waivers
+
+The R-* column is the removal gate. This section records the consumer evidence for the current contract and the admission rule for new exports; it is outside the classification markers so the generated inventory table stays mechanical.
+
+**Admission.** A new exported shell type or capability needs a named in-repo consumer (a sample, tool, or package fixture) or a tracked downstream issue with a milestone, a named acceptance path (the test, smoke, or conformance sample that exercises it), and an owner with an R-* removal condition. A type without these is internal, not exported. There is no exported experimental state: the baseline lists every export and `verify` fails on a missing line.
+
+**Removal.** An existing type leaves through its R-* condition and the approved-break procedure. The approved-break entry carries the exact previous line, the reason, and a migration object: `replacement` with the replacement, or `none` with a family waiver id. A `none` migration requires a matching entry in `tools/ApiInventoryTool/shell-api-waivers.json` with the owner, approver, date, merge tip, release, no-consumer evidence, exact lines, and revisit point. The tool rejects an unknown waiver, a missing line, a release mismatch, or an incomplete record. A `none` waiver is the maintainer-approved no-replacement path; it does not change the R-* condition and does not become a blanket compatibility waiver.
+
+### Evidence ledger
+
+| Capability | Consumer evidence | Verdict |
+|------------|-------------------|---------|
+| Entity data, names, metadata, lifecycle | `Origo.EvolutionDemo` entity/strategy code plus the Shell package fixture; both run real `SndEntity` paths | Proven |
+| Observer/Active strategy bases | Kernel observer topology and active manager construct them for SND behavior; framework dependency | Keep |
+| Foreground sessions | Demo play/stop/switch uses the session API and smoke asserts the running frame | Proven |
+| Background sessions | `ProgressRun.SessionLoading` restores background sessions as a production kernel path | Framework dependency |
+| Save/load, save metadata, continue | Demo save UI and smoke assert save/load; `SaveMetadata` and continue paths are exercised by Core tests | Proven |
+| Deferred actions and lifecycle | Demo and Shell fixture drive `IOrigoFrameDriver.DriveFrame`; Core tests assert ordering | Proven |
+| System blackboard | Demo profile smoke (`DEMO_PROFILE_BLACKBOARD_OK`) reads and writes through `IBlackboard` | Proven |
+| Host, adapter, logging | Core, Adapter, and ConsoleBridge package fixtures construct and run the public entry paths | Proven |
+| Blackboard | Kernel `HostConstruction.CreateSystemBlackboard` constructs it; session paths consume it | Framework dependency |
+| State machine | Save payloads and session state use the container/state records | Framework dependency |
+| Console abstractions | ConsoleBridge package fixture connects a real client and round-trips commands/output | Proven |
+| Console tooling contracts | `ConsoleCommandRouter` and `CommandHandlerBase` are the framework routing path; built-in commands are kernel-internal | Framework dependency |
+| Template and alias configuration | Demo and Shell fixture configure strategy maps through the template API | Proven |
+| Strategy file access | Documented strategy I/O surface; no in-repo consumer, retained under `R-SAVE` for consumer use | Retained |
+| DataSource shell contracts | `DataSourceNode`, `DataSourceConverterRegistry`, and `StateMachineContainer` are the framework data-source path | Framework dependency |
+| Grid, A*, `GridParser`, `GridCoordinateSystem` | No sample, tool, or framework consumer; tests and docs are the only references; `R-UTIL` requires a replacement package that does not exist | No-consumer candidate |
+| Random, noise, `PersistentRandom` | Same as grid: tests and docs only; `R-UTIL` replacement does not exist | No-consumer candidate |
+| Archetype | Same as grid: no consumer; `R-UTIL` replacement does not exist | No-consumer candidate |
+| Plan and `PlanStep` | No sample/tool/framework consumer; tests only | No-consumer candidate |
+| `TryGetNumeric`, `EntityExtensions` | No consumer outside their tests; no framework call site | No-consumer candidate |
+| `ActiveStrategyExtensions`, `EntityStrategyExtensions` | No framework call site; convenience extensions only | No-consumer candidate |
+| `Logger<T>` | No in-repo consumer, but documented as a consumer extension under `R-CONSOLE` | Retained |
+
+**Consequences.** R-* remains the removal gate; no classification value, baseline schema, or generated table changes. A no-replacement removal requires the family waiver and the approved break, and the waiver's `evidence` cites the ledger row and the search/inventory used. Do not remove `Logger<T>`, `Blackboard`, Observer/Active, DataSource/state machine, console, templates, or strategy file access on the current evidence.
 
 ## Complete exported-type inventory
 

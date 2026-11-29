@@ -39,7 +39,10 @@ it.
 changes, classify them under `Changed` (behavior change) or `Removed` (API
 removal), prefix the entry with `BREAKING:`, and document the migration path in
 the body; the approved-break entry records the same migration as `replacement`
-or `none` with the release that carries the break. Contributor-only breaking changes go to the maintenance log with the
+or `none` with the release that carries the break. A `none` entry also links to
+a family waiver in `tools/ApiInventoryTool/shell-api-waivers.json` with the
+owner, approver, date, merge tip, release, no-consumer evidence, exact lines,
+and revisit point. Contributor-only breaking changes go to the maintenance log with the
 same `BREAKING:` prefix.
 
 ### Baseline and Versions

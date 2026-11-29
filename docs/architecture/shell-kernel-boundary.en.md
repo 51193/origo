@@ -158,9 +158,12 @@ breaking shell change when it materially improves the contract. An approved
 break is handled end to end in one reviewed change: regenerate the shell API
 baseline, list the removed/changed previous line with a reason and a `migration`
 object in `tools/ApiInventoryTool/shell-api-approved-breaks.json` (a `replacement`
-or the `none` no-consumer evidence, plus the release that carries the break), and
-record the change in the Changelog as `BREAKING:` with a migration note. The approved-break file
-is a review record, not a compatibility waiver: an undeclared, malformed,
+or a `none` family waiver id, plus the release that carries the break); a `none`
+record must link to a family waiver in `tools/ApiInventoryTool/shell-api-waivers.json`
+with the owner, approver, date, merge tip, release, no-consumer evidence, exact
+lines, and revisit point; and record the change in the Changelog as `BREAKING:`
+with a migration note. The approved-break file
+is a review record, not a blanket compatibility waiver: an undeclared, malformed,
 duplicate, dormant, or wrong-assembly entry fails the gate; an obsolete entry
 whose line a newer release has already absorbed is reported for cleanup instead
 of failing so the first post-release push stays green; missing-assembly failures
