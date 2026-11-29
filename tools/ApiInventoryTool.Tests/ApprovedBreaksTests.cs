@@ -655,9 +655,19 @@ public class ApprovedBreaksTests
         var result = ApprovedBreaksFile.Load(path);
 
         Assert.True(result.Succeeded, string.Join('\n', result.Errors));
-        Assert.All(result.Breaks, entry =>
-            Assert.Equal(ApprovedBreakMigrationKinds.Replacement, entry.Migration!.Kind));
-        Assert.All(result.Breaks, entry => Assert.Equal("0.1.1", entry.Migration!.Release));
+        Assert.All(result.Breaks, entry => Assert.NotNull(entry.Migration));
+        foreach (var entry in result.Breaks)
+        {
+            if (entry.Migration!.Kind == ApprovedBreakMigrationKinds.Replacement)
+            {
+                Assert.Equal("0.1.1", entry.Migration.Release);
+            }
+            else
+            {
+                Assert.Equal(ApprovedBreakMigrationKinds.None, entry.Migration.Kind);
+                Assert.False(string.IsNullOrWhiteSpace(entry.Migration.WaiverId));
+            }
+        }
 
         var waiverPath = Path.Combine(FindRepoRoot(), WaiverRegistry.DefaultRelativePath);
         Assert.True(File.Exists(waiverPath), $"Waiver file not found: {waiverPath}");

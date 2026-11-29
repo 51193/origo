@@ -246,6 +246,29 @@ public class ProgramTests
     }
 
     [Fact]
+    public void Generate_RejectsWaiversOption()
+    {
+        var directory = TestAssemblyEmitter.CreateDirectory();
+        try
+        {
+            var (exitCode, _, error) = Capture(() => Program.Main(
+            [
+                "generate",
+                "--assembly", "A=/missing/A.dll",
+                "--waivers", Path.Combine(directory, "waivers.json"),
+                "--output", Path.Combine(directory, "baseline.json"),
+            ]));
+
+            Assert.Equal(1, exitCode);
+            Assert.Contains("only valid for the compare", error, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            TestAssemblyEmitter.TryDelete(directory);
+        }
+    }
+
+    [Fact]
     public void Generate_RejectsReleaseOption()
     {
         var directory = TestAssemblyEmitter.CreateDirectory();

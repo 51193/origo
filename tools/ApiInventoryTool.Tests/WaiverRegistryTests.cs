@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -196,6 +197,25 @@ public class WaiverRegistryTests
             [Waiver("w1", ["M:A.Gone()"])],
             "0.1.1");
         Assert.Contains(missing, failure => failure.Contains("must name a waiver id", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Load_CurrentLocalDate_IsAllowed()
+    {
+        var directory = TestAssemblyEmitter.CreateDirectory();
+        try
+        {
+            var today = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            var path = WriteFile(directory, "waivers.json", WaiverJsonWith("approvedAt", today));
+
+            var result = WaiverRegistry.Load(path);
+
+            Assert.True(result.Succeeded, string.Join('\n', result.Errors));
+        }
+        finally
+        {
+            TestAssemblyEmitter.TryDelete(directory);
+        }
     }
 
     [Fact]

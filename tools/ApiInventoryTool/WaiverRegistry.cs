@@ -166,7 +166,7 @@ internal static class WaiverRegistry
                 errors.Add($"{label} approver '{waiver.Approver}' is not in the maintainer allowlist.");
             if (!TryParseDate(waiver.ApprovedAt, out var approvedAt))
                 errors.Add($"{label} approvedAt '{waiver.ApprovedAt}' must be a valid YYYY-MM-DD date.");
-            else if (approvedAt > DateOnly.FromDateTime(DateTime.UtcNow))
+            else if (approvedAt > DateOnly.FromDateTime(DateTime.Now))
                 errors.Add($"{label} approvedAt '{waiver.ApprovedAt}' must not be in the future.");
             if (!ApprovedBreakPatterns.MergeTip().IsMatch(waiver.MergeTip))
                 errors.Add(

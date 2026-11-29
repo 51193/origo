@@ -31,20 +31,14 @@ internal sealed class ApprovedBreak
     public string Reason { get; set; } = string.Empty;
 
     /// <summary>
-    ///     Migration record: a named replacement, or the no-replacement
-    ///     evidence, and the release that carries the break. Required for a
-    ///     file entry; the in-memory filter does not need it.
+    ///     Migration record: a named replacement, or the family waiver id, and
+    ///     the release that carries the break. Required for a file entry; the
+    ///     in-memory filter validates it too.
     /// </summary>
     public ApprovedBreakMigration? Migration { get; set; }
 }
 
-/// <summary>
-///     Migration record for an approved break. <see cref="Kind" /> is
-///     <c>replacement</c> when a replacement API or package is named, or
-///     <c>none</c> when no replacement exists and <see cref="Evidence" />
-///     records the consumer evidence. <see cref="Release" /> names the release
-///     that carries the break.
-/// </summary>
+/// <summary>Shared validated patterns for approved breaks and waivers.</summary>
 internal static partial class ApprovedBreakPatterns
 {
     /// <summary>Formal release version, <c>x.y.z</c>.</summary>
@@ -70,6 +64,12 @@ internal static class ApprovedBreakMigrationKinds
         || string.Equals(kind, None, StringComparison.Ordinal);
 }
 
+/// <summary>
+///     Migration record for an approved break. <see cref="Kind" /> is
+///     <c>replacement</c> with a named replacement, or <c>none</c> with a
+///     family <see cref="WaiverId" />. <see cref="Release" /> names the release
+///     that carries the break.
+/// </summary>
 internal sealed class ApprovedBreakMigration
 {
     /// <summary>Migration kind: <c>replacement</c> or <c>none</c>.</summary>

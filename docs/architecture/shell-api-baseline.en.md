@@ -105,7 +105,7 @@ Pre-1.0 breaking changes are allowed when the maintainer approves them, but they
 }
 ```
 
-The waiver's `approvedBreakLines` are `{ assembly, api }` objects, matched one-to-one against the `none` breaks; a line may be covered by only one waiver. `approvedAt` is a `YYYY-MM-DD` date that is not in the future, `mergeTip` is a full 40-character SHA or a tracked PR id/URL, `approver` must be in the maintainer allowlist, `evidence` must cite the ledger row and the search/inventory used, and `revisit` must be a formal `x.y.z` release after the current source release.
+The waiver's `approvedBreakLines` are `{ assembly, api }` objects, matched one-to-one against the `none` breaks; a line may be covered by only one waiver. `approvedAt` is a `YYYY-MM-DD` date that is not in the future in the local time zone, `mergeTip` is a full 40-character SHA or a tracked PR id/URL, `approver` must be in the maintainer allowlist, `evidence` must cite the ledger row and the search/inventory used, and `revisit` must be a formal `x.y.z` release after the current source release.
 
 `compare` loads the file, classifies every entry against the projected previous baseline, and reports the applied and obsolete counts. `scripts/bash/api-inventory.sh` passes `--release <x.y.z>` (the current source release) and `--waivers tools/ApiInventoryTool/shell-api-waivers.json`; an applied entry must match the current source release, and a `none` entry must link to a family waiver (see below). The policy is deliberately strict, deterministic, and release-aware:
 
@@ -188,7 +188,7 @@ Every entry is reviewed as part of the same change as the API break, and `verify
 | `Compare_RequiresReleaseWithApprovedBreaks` | `compare --approved-breaks` requires `--release`. |
 | `Compare_InvalidWaiverFile_FailsValidationBeforeComparison` | An invalid waiver file fails validation before any comparison output. |
 | `Generate_RejectsReleaseOption` | `--release` is rejected by `generate`. |
-| `Generate_RejectsApprovedBreaksOption` | Compare-only options `--approved-breaks`/`--release` are rejected by `generate`. |
+| `Generate_RejectsApprovedBreaksOption` | Compare-only `--approved-breaks`, `--release`, and `--waivers` are rejected by `generate`. |
 | `Verify_RejectsApprovedBreaksOption` | `--approved-breaks` is rejected by `verify`. |
 
 ### ApprovedBreaksTests
@@ -216,8 +216,7 @@ Every entry is reviewed as part of the same change as the API break, and `verify
 | `Apply_InvalidReleaseFormat_Fails` | A non-`x.y.z` migration release fails explicitly. |
 | `Apply_InvalidCurrentRelease_Fails` | A non-`x.y.z` current release fails explicitly. |
 | `Apply_NoneMigrationWithReplacement_Fails` | A `none` migration that names a replacement fails explicitly. |
-| `TrackedApprovedBreaksFile_IsValid` | The tracked approved-breaks and waiver files load, every tracked entry is a replacement with release `0.1.1`, and the links are valid. |
-| `Apply_NoneMigrationWithWaiver_Counts` | A `none` entry linked to a matching waiver applies and is counted as a no-replacement waiver. |
+| `TrackedApprovedBreaksFile_IsValid` | The tracked approved-breaks and waiver files load, every tracked replacement has release `0.1.1`, every `none` entry names a waiver id, and the links are valid. |
 | `Apply_WrongAssemblyApprovedBreak_Fails` | An entry whose line belongs to another shell assembly fails with the owning assembly named. |
 | `Apply_OneApprovalMatchesOnlyOneFailure` | One entry cannot suppress two identical failures. |
 | `Apply_MissingAssemblyFailure_CannotBeApproved` | Missing-assembly failures stay; an unmatched approval whose line is still in the previous baseline is dormant. |

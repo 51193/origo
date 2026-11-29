@@ -53,6 +53,15 @@
 - [ ] Post-commit `bash scripts/bash/lint-commits.sh` passes (the
       pre-push hook also enforces it; remote CI does not)
 - [ ] New public API has corresponding behavior tests
+- [ ] New shell API has a named consumer and acceptance path in the
+      consumer evidence ledger, with an owner and an `R-*` condition
+      (`docs/architecture/shell-api-classification.en.md`)
+- [ ] No-replacement removal has a recorded family waiver
+      (`tools/ApiInventoryTool/shell-api-waivers.json`) with the owner,
+      approver, approval date, merge tip, release, evidence citing the
+      ledger row and search, exact `{ assembly, api }` lines, revisit
+      point, and the independent approval or maintainer attestation
+      (the documented solo-maintainer exception allows owner==approver)
 - [ ] Bug fix has regression test (red to green)
 - [ ] English documentation updated where interface lists, design
       decisions, or usage docs changed
