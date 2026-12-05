@@ -5,6 +5,7 @@ using Origo.Core.Snd;
 using Origo.Core.Snd.Metadata;
 using Origo.Core.Snd.Strategy;
 using Origo.EvolutionDemo.Logic;
+using Origo.EvolutionDemo.Logic.Gameplay;
 using Origo.EvolutionDemo.Logic.V4;
 
 namespace Origo.EvolutionDemo;
@@ -38,6 +39,21 @@ public sealed class OvergrowthStrategy : LifecycleStrategyBase
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(ctx);
+        var previous = DemoSettings.Current;
+        try
+        {
+            ProcessWithSettings(entity, ctx);
+        }
+        finally
+        {
+            DemoSettings.Current = previous;
+        }
+    }
+
+    private static void ProcessWithSettings(ISndEntity entity, ISndContext ctx)
+    {
+        if (entity.TryGetData<string>(DemoKeys.ConfigJson) is { found: true, value: { Length: > 0 } config })
+            DemoSettings.Current = DemoSettings.FromJson(config);
         if (!Tuning.OvergrowthEnabled
             || !string.Equals(ReadString(entity, DemoKeys.Phase, string.Empty), DemoKeys.PhaseRunning, StringComparison.Ordinal)
             || ReadBool(entity, DemoKeys.Paused, false))
@@ -134,23 +150,28 @@ public sealed class OvergrowthStrategy : LifecycleStrategyBase
             return;
 
         var mutationProfile = MutationProfile.ForOvergrowth(DemoSettings.Current, rng);
+        var gate = EvolutionGameSession.ForSession(entity.OwningSession).BoxFor(entity.OwningSession).Runtime.GenomeGate;
         var childGenome = CreatureGenome.Mutate(
             parentGenome,
             mutationProfile,
             rng,
-            out var changes);
+            out var changes,
+            gate);
         if (changes == 0)
-            childGenome = CreatureGenome.Mutate(childGenome, mutationProfile, rng, out changes);
+            childGenome = CreatureGenome.Mutate(childGenome, mutationProfile, rng, out changes, gate);
         var childPhenotype = childGenome.Phenotype;
 
         var generation = Math.Max(0, ReadInt(parent, DemoKeys.Generation, 0)) + 1;
         var lineage = Math.Max(0, ReadInt(parent, DemoKeys.Lineage, 1));
+        var rootLineage = ReadInt(parent, DemoKeys.RootLineage, lineage);
         if (changes >= Tuning.LineageMutationThreshold)
         {
             lineage = ReadInt(entity, DemoKeys.NextLineageId, 1);
             entity.SetData(DemoKeys.NextLineageId, lineage + 1);
         }
 
+        var box = EvolutionGameSession.ForSession(entity.OwningSession).BoxFor(entity.OwningSession);
+        var rootOriginBox = ReadString(parent, DemoKeys.RootOriginBox, box.Id);
         var nextCreatureId = ReadInt(entity, DemoKeys.NextCreatureId, 1);
         entity.SetData(DemoKeys.NextCreatureId, nextCreatureId + 1);
         var cellCenter = cells[selectedKey];
@@ -169,7 +190,16 @@ public sealed class OvergrowthStrategy : LifecycleStrategyBase
             MathF.Min(Tuning.OvergrowthChildEnergy, childPhenotype.MaxEnergy),
             generation,
             lineage,
-            0f);
+            rootLineage,
+            "overgrowth",
+            0f,
+            rootOriginBox);
+
+        var encodedBirths = entity.TryGetData<string>(DemoKeys.BirthsByRoot)
+            is { found: true, value: { } storedBirths } ? storedBirths : string.Empty;
+        var birthsByRoot = new Dictionary<int, int>(RootBirthCodec.Parse(encodedBirths));
+        birthsByRoot[rootLineage] = birthsByRoot.GetValueOrDefault(rootLineage) + 1;
+        entity.SetData(DemoKeys.BirthsByRoot, RootBirthCodec.Serialize(birthsByRoot));
 
         for (var i = 0; i < foodCost; i++)
             session.RequestKillEntity(targetFoods[i].Name);

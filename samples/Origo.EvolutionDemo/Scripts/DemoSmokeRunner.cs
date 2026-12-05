@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using Godot;
+using Origo.Core.Abstractions.Entity;
 using Origo.EvolutionDemo.Logic;
 using Origo.EvolutionDemo.Logic.Gameplay;
 
@@ -29,6 +30,17 @@ public partial class DemoSmokeRunner : Node
     private int _state;
     private int _frame;
     private int _savedPopulation;
+    private string? _migrationMigrantName;
+    private string? _migrationGenome;
+    private string? _migrationSourceBox;
+    private bool _checkpointsVerified;
+    private int _switchSmokePhase;
+    private int _switchSmokeWait;
+    private bool _switchPanelOpened;
+    private float _pauseMeadowTime;
+    private float _pausePondTime;
+    private int _pauseWait;
+    private int _migrationRootLineage;
     private float _savedTime;
     private int _restoredCreatures;
     private int _restoredGeneration;
@@ -43,7 +55,6 @@ public partial class DemoSmokeRunner : Node
     private bool _startInputClicked;
     private bool _diversityShotTaken;
     private bool _cameraTested;
-    private bool _profileVerified;
     private readonly CampaignPurchaseStrategy? _campaignStrategy;
     private readonly GameplayMode _smokeMode;
     private readonly bool _campaignFresh;
@@ -258,16 +269,6 @@ public partial class DemoSmokeRunner : Node
                 $"Food {stats.food} exceeds the cap {Tuning.FoodCap}.");
     }
 
-    private void VerifyProfileOnSystemBlackboard()
-    {
-        var (found, json) = _entry.Context.State.Blackboard.SystemBlackboard
-            .TryGet<string>(BlackboardProfileStorage.ProfileKey);
-        if (!found || string.IsNullOrWhiteSpace(json))
-            throw new InvalidOperationException(
-                "The account profile was not written to the system blackboard.");
-        GD.Print("DEMO_PROFILE_BLACKBOARD_OK");
-    }
-
     private void AssertCameraFit()
     {
         var viewport = GetViewport().GetVisibleRect().Size;
@@ -448,12 +449,6 @@ public partial class DemoSmokeRunner : Node
                         _spedUp = true;
                     }
 
-                    if (!_profileVerified)
-                    {
-                        VerifyProfileOnSystemBlackboard();
-                        _profileVerified = true;
-                    }
-
                     _state = 2;
                     _frame = 0;
                 }
@@ -602,11 +597,15 @@ public partial class DemoSmokeRunner : Node
                     break;
                 var fastForwarded = ui.SmokeStats();
                 AssertWithinCaps(fastForwarded);
-                if (fastForwarded.time < _fastForwardStartTime + 2f)
+                if (_switchSmokePhase == 0 && fastForwarded.time < _fastForwardStartTime + 2f)
                     throw new InvalidOperationException("Timed iteration did not advance simulation time.");
-                var expectedCheckpoints = VerifyIterateCheckpoints();
+                var expectedCheckpoints = _checkpointsVerified ? _verifiedCheckpoints : VerifyIterateCheckpoints();
+                if (!RunForegroundSwitchSmoke())
+                    break;
+                RunManualBoxSmoke();
                 if (!string.IsNullOrWhiteSpace(_benchmarkSaveSlot))
                 {
+                    RunMigrationSmoke();
                     ui.SaveSmokeGame(_benchmarkSaveSlot);
                     _savedPopulation = fastForwarded.creatures;
                     _savedTime = fastForwarded.time;
@@ -615,6 +614,9 @@ public partial class DemoSmokeRunner : Node
                     break;
                 }
 
+                RunMigrationSmoke();
+                ValidateMigratedAfterLoad();
+                ValidateBoxTopology();
                 PrintCampaignSummary();
                 GD.Print($"DEMO_SMOKE_OK population={_restoredCreatures} saved_population={_savedPopulation} " +
                     $"generation={_restoredGeneration} time={_restoredTime:0.0} food={_restoredFood} " +
@@ -633,6 +635,8 @@ public partial class DemoSmokeRunner : Node
                 if (!_entry.Context.Persistence.Save.ListSaves().Contains(_benchmarkSaveSlot, StringComparer.Ordinal))
                     throw new InvalidOperationException("Benchmark save is missing.");
                 AssertSaveWrittenByThisRun(_benchmarkSaveSlot);
+                ValidateMigratedAfterLoad();
+                ValidateBoxTopology();
                 PrintCampaignSummary();
                 GD.Print($"DEMO_BENCHMARK_OK seed={_smokeSeed} population={_savedPopulation} time={_savedTime:0.0} " +
                     $"slot={_benchmarkSaveSlot} checkpoints={_verifiedCheckpoints} " +
@@ -719,6 +723,221 @@ public partial class DemoSmokeRunner : Node
         File.AppendAllText(path, line + System.Environment.NewLine);
     }
 
+    private bool RunForegroundSwitchSmoke()
+    {
+        var manager = _entry.Runtime.SessionManager;
+        var foreground = manager.ForegroundSession;
+        switch (_switchSmokePhase)
+        {
+            case 0:
+                if (!_switchPanelOpened)
+                {
+                    _switchPanelOpened = true;
+                    Input.ParseInputEvent(new InputEventKey
+                    {
+                        Keycode = Key.G,
+                        Pressed = true,
+                    });
+                }
+
+                _entry.Context.Persistence.Save.RequestSwapForegroundLevel("box_meadow");
+                _switchSmokePhase = 1;
+                _switchSmokeWait = 0;
+                return false;
+            case 1:
+                _switchSmokeWait++;
+                if (_switchSmokeWait > StartupFrameLimit)
+                    throw new InvalidOperationException("Foreground switch to meadow did not complete.");
+                if (foreground?.LevelId != "box_meadow")
+                    return false;
+                _entry.Context.Persistence.Save.RequestSwapForegroundLevel("pond");
+                _switchSmokePhase = 2;
+                _switchSmokeWait = 0;
+                return false;
+            case 2:
+                _switchSmokeWait++;
+                if (_switchSmokeWait > StartupFrameLimit)
+                    throw new InvalidOperationException("Foreground switch back to pond did not complete.");
+                if (foreground?.LevelId != "pond")
+                    return false;
+                _entry.Session.EnsureTopology(createDefaultBackground: true);
+                _switchSmokePhase = 3;
+                _switchSmokeWait = 0;
+                return false;
+            case 3:
+                _switchSmokeWait++;
+                if (_switchSmokeWait > StartupFrameLimit)
+                    throw new InvalidOperationException("Restored meadow did not start.");
+                var meadow = _entry.Session.TryGetBox("meadow")?.Controller;
+                if (meadow is null || ReadFloat(meadow, DemoKeys.Time) <= 0f)
+                    return false;
+                _pauseMeadowTime = ReadFloat(meadow, DemoKeys.Time);
+                var pondController = _entry.Session.ForegroundBox.Controller!;
+                pondController.SetData(DemoKeys.Paused, false);
+                _pausePondTime = ReadFloat(pondController, DemoKeys.Time);
+                meadow.SetData(DemoKeys.Paused, true);
+                _pauseWait = 0;
+                _switchSmokePhase = 4;
+                return false;
+            case 4:
+                _pauseWait++;
+                if (_pauseWait > StartupFrameLimit)
+                    throw new InvalidOperationException("Paused meadow did not stay paused.");
+                var pausedMeadow = _entry.Session.TryGetBox("meadow")?.Controller;
+                if (pausedMeadow is null || ReadFloat(pausedMeadow, DemoKeys.Time) != _pauseMeadowTime)
+                    throw new InvalidOperationException("Pausing the meadow did not stop its simulation.");
+                if (_pauseWait < 12)
+                    return false;
+                var pond = _entry.Session.ForegroundBox.Controller;
+                var pondTime = pond is null ? 0f : ReadFloat(pond, DemoKeys.Time);
+                if (pond is null || pondTime <= _pausePondTime)
+                    throw new InvalidOperationException(
+                        $"Pausing the meadow stopped the foreground pond " +
+                        $"(time={pondTime:0.00}, pause={_pausePondTime:0.00}, " +
+                        $"phase={(pond is null ? "?" : ReadString(pond, DemoKeys.Phase, "?"))}, " +
+                        $"paused={(pond is not null && ReadBool(pond, DemoKeys.Paused, false))}).");
+                pausedMeadow.SetData(DemoKeys.Paused, false);
+                _pauseWait = 0;
+                _switchSmokePhase = 5;
+                return false;
+            case 5:
+                _pauseWait++;
+                if (_pauseWait > StartupFrameLimit)
+                    throw new InvalidOperationException("Resumed meadow did not advance.");
+                var resumed = _entry.Session.TryGetBox("meadow")?.Controller;
+                if (resumed is null || ReadFloat(resumed, DemoKeys.Time) <= _pauseMeadowTime)
+                    return false;
+                _switchSmokePhase = 6;
+                GD.Print("DEMO_FOREGROUND_SWITCH_OK");
+                GD.Print("DEMO_BOX_SYNC_PAUSE_OK");
+                return true;
+            default:
+                return true;
+        }
+    }
+
+    private static float ReadFloat(ISndEntity entity, string key) =>
+        entity.TryGetData<float>(key) is { found: true } value ? value.value : 0f;
+
+    private static string ReadString(ISndEntity entity, string key, string fallback) =>
+        entity.TryGetData<string>(key) is { found: true, value: { } value } ? value : fallback;
+
+    private static bool ReadBool(ISndEntity entity, string key, bool fallback) =>
+        entity.TryGetData<bool>(key) is { found: true } value ? value.value : fallback;
+
+    private void RunManualBoxSmoke()
+    {
+        var source = _entry.Session.TryGetBox("pond")
+            ?? throw new InvalidOperationException("Manual-box smoke has no source box.");
+        var creature = source.Session.GetEntities().FirstOrDefault(entity =>
+            string.Equals(entity.TryGetData<string>(DemoKeys.Kind) is { found: true } kind ? kind.value : null,
+                DemoKeys.CreatureKind, StringComparison.Ordinal))
+            ?? throw new InvalidOperationException("Manual-box smoke has no source creature.");
+        var box = _entry.Session.CreateBackgroundBox(
+            "manual_smoke", _entry.Session.DefaultProfile, _smokeSeed + 17, manualInitialPopulation: true);
+        if (box.Controller is not { } controller
+            || controller.TryGetData<bool>(DemoKeys.BoxManualStart) is not { found: true, value: true })
+            throw new InvalidOperationException("Manual-start box did not record its seed mode.");
+        var copy = BoxMigration.Migrate(
+            _entry.Session, source.Id, creature.Name, box.Id, removeSource: false);
+        if (!copy.Success || copy.MigrantName is null)
+            throw new InvalidOperationException($"Manual box seed failed: {copy.Reason}.");
+        if (box.Session.FindByName(copy.MigrantName) is null)
+            throw new InvalidOperationException("Seeded creature is missing from the manual box.");
+        _entry.Session.RemoveBox(box.Id);
+        if (_entry.Session.TryGetBox(box.Id) is not null)
+            throw new InvalidOperationException("Manual box was not deleted.");
+        GD.Print("DEMO_MANUAL_BOX_OK");
+    }
+
+    private void RunMigrationSmoke()
+    {
+        var source = _entry.Session.TryGetBox("pond")
+            ?? throw new InvalidOperationException("Migration smoke has no source box.");
+        var target = _entry.Session.TryGetBox("meadow")
+            ?? throw new InvalidOperationException("Migration smoke has no destination box.");
+        var creature = source.Session.GetEntities().FirstOrDefault(entity =>
+            string.Equals(entity.TryGetData<string>(DemoKeys.Kind) is { found: true } kind ? kind.value : null,
+                DemoKeys.CreatureKind, StringComparison.Ordinal))
+            ?? throw new InvalidOperationException("Migration smoke has no source creature.");
+        var genome = creature.TryGetData<string>(DemoKeys.BodyGenome) is { found: true } data
+            ? data.value
+            : throw new InvalidOperationException("Source creature has no genome.");
+        var rootLineage = creature.TryGetData<int>(DemoKeys.RootLineage) is { found: true } root
+            ? root.value
+            : throw new InvalidOperationException("Source creature has no root lineage.");
+        var result = BoxMigration.Migrate(_entry.Session, source.Id, creature.Name, target.Id);
+        if (!result.Success || result.MigrantName is null)
+            throw new InvalidOperationException($"Migration failed: {result.Reason}.");
+        var migrant = target.Session.FindByName(result.MigrantName)
+            ?? throw new InvalidOperationException("Migrated creature is missing in the destination.");
+        if (migrant.TryGetData<string>(DemoKeys.BodyGenome) is not { found: true } migrated
+            || !string.Equals(migrated.value, genome, StringComparison.Ordinal))
+            throw new InvalidOperationException("Migrated genome changed in transit.");
+        if (migrant.TryGetData<string>(DemoKeys.RootOriginBox) is not { found: true } origin
+            || !string.Equals(origin.value, source.Id, StringComparison.Ordinal))
+            throw new InvalidOperationException("Migrated root origin was not preserved.");
+        var same = BoxMigration.Migrate(_entry.Session, source.Id, creature.Name, source.Id);
+        if (same.Success)
+            throw new InvalidOperationException("Same-box migration must be rejected.");
+        _migrationMigrantName = result.MigrantName;
+        _migrationGenome = genome;
+        _migrationSourceBox = source.Id;
+        _migrationRootLineage = rootLineage;
+        GD.Print($"DEMO_MIGRATION_OK from={source.Id} to={target.Id} name={result.MigrantName}");
+    }
+
+    private void ValidateMigratedAfterLoad()
+    {
+        if (_migrationMigrantName is null || _migrationGenome is null || _migrationSourceBox is null)
+            throw new InvalidOperationException("Migration smoke state is missing.");
+        var target = _entry.Session.TryGetBox("meadow")
+            ?? throw new InvalidOperationException("Migration smoke lost the destination box.");
+        var migrant = target.Session.FindByName(_migrationMigrantName)
+            ?? throw new InvalidOperationException("Migrated creature did not survive save/load.");
+        if (migrant.TryGetData<string>(DemoKeys.BodyGenome) is not { found: true } genome
+            || !string.Equals(genome.value, _migrationGenome, StringComparison.Ordinal))
+            throw new InvalidOperationException("Migrated genome changed across save/load.");
+        if (migrant.TryGetData<string>(DemoKeys.RootOriginBox) is not { found: true } origin
+            || !string.Equals(origin.value, _migrationSourceBox, StringComparison.Ordinal))
+            throw new InvalidOperationException("Migrated root origin changed across save/load.");
+        if (migrant.TryGetData<int>(DemoKeys.RootLineage) is not { found: true } root
+            || root.value != _migrationRootLineage)
+            throw new InvalidOperationException("Migrated root lineage changed across save/load.");
+        GD.Print($"DEMO_MIGRATION_RESTORED name={_migrationMigrantName}");
+    }
+
+    private void ValidateBoxTopology()
+    {
+        var sessions = _entry.Runtime.SessionManager;
+        var boxes = _entry.Session.Boxes
+            .Where(box => box.IsForeground
+                ? ReferenceEquals(sessions.ForegroundSession, box.Session)
+                : ReferenceEquals(sessions.TryGet(box.LevelId), box.Session))
+            .ToArray();
+        if (boxes.Length < 2)
+            throw new InvalidOperationException(
+                $"Multi-box smoke expected 2 live boxes, found {boxes.Length}; " +
+                $"registered={string.Join(',', _entry.Session.Boxes.Select(box => box.LevelId))}; " +
+                $"sessions={string.Join(',', sessions.Keys)}.");
+        if (boxes.Select(static box => box.RootBase).Distinct().Count() != boxes.Length)
+            throw new InvalidOperationException("Ecology boxes share a root-lineage namespace.");
+        foreach (var box in boxes)
+        {
+            var controller = box.Controller
+                ?? throw new InvalidOperationException($"Box '{box.Id}' has no controller.");
+            var time = controller.TryGetData<float>(DemoKeys.Time) is { found: true } value ? value.value : 0f;
+            if (time <= 0f)
+                throw new InvalidOperationException(
+                    $"Box '{box.Id}' did not advance time " +
+                    $"(session={box.Session.LevelId}, ref={ReferenceEquals(sessions.TryGet(box.LevelId), box.Session)}, " +
+                    $"fg={box.IsForeground}, entities={box.Session.GetEntities().Count}).");
+        }
+
+        GD.Print($"DEMO_BOXES count={boxes.Length} " + string.Join(' ', boxes.Select(box =>
+            $"{box.Id}:{box.RootBase}:{box.Session.GetEntities().Count}")));
+    }
+
     private void AssertSaveWrittenByThisRun(string slot)
     {
         var saveRoot = ProjectSettings.GlobalizePath(DemoEntry.SaveRoot);
@@ -751,6 +970,7 @@ public partial class DemoSmokeRunner : Node
         }
 
         _verifiedCheckpoints = marks.Count;
+        _checkpointsVerified = true;
         GD.Print($"DEMO_ITERATE_CHECKPOINTS count={marks.Count} " +
             $"first={DemoUi.IterateCheckpointSlot(marks[0])} last={DemoUi.IterateCheckpointSlot(marks[^1])}");
         return marks.Count;

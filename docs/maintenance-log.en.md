@@ -30,6 +30,37 @@ CI workflow shape, local test/coverage gates, package-consumer fixture smoke cov
   must match the current source release, and an unknown waiver, unknown `R-*`
   code, missing/duplicate/cross-waiver line, revisit bound, or release mismatch
   fails.
+- **Windows package smoke enforces exact Origo ranges** — the PowerShell
+  package validator now keeps raw nuspec dependency versions and requires
+  `[x.y.z]` for every `Origo.*` edge instead of stripping brackets before
+  comparison. A normalizer regression that leaves bare versions can no longer
+  pass the Windows gate, matching the Bash validator.
+
+- **Godot scripts resolve the SDK before redirecting HOME** — `godot-test.sh`
+  and `package-consumer-smoke.sh` now source `scripts/bash/dotnet-env.sh`
+  before the Godot user-data HOME redirect. A default `$HOME/.dotnet` install
+  selected by the installer no longer disappears when an XDG directory is
+  missing or unwritable, and the caller's NuGet cache remains pinned for the
+  redirected run. `test-dotnet-env.sh` covers the redirect with a stub SDK and
+  guards the source-before-HOME ordering in both POSIX entry points.
+- **POSIX demo gate requires acceptance markers** — `godot-test.sh` captures
+  the Evolution Demo smoke output and requires `DEMO_BENCHMARK_OK`,
+  `DEMO_CAMERA_OK`, and the `DEMO_ITERATE_CHECKPOINTS` marker reporting two
+  checkpoints, matching
+  the PowerShell gate. A demo that exits zero before the acceptance runner
+  attaches no longer turns the gate green. `test-demo-acceptance-gate.sh`
+  covers complete/incomplete outputs and the non-zero exit.
+- **PowerShell benchmark fails on missing baseline metrics** — the Windows
+  benchmark gate now collects baseline metrics absent from the current run and
+  fails before the cross-machine comparison skip, matching the Bash gate. A
+  removed or renamed benchmark can no longer silently shrink the monitored
+  surface on Windows; `test-dev-suite.sh` guards the parity structure.
+- **Weekly snapshots tag the last first-parent commit inside the window** —
+  the scheduled weekly workflow now records the last mainline commit in the
+  completed week and checks it out before stamping and tagging, so commits
+  made after Monday 00:00 UTC and unmerged branch commits cannot replace the
+  snapshot commit. The workflow guard pins the `--first-parent` selection,
+  the `snapshot_sha` output, and the checkout step.
 
 - **Save snapshot benchmark times both directions** — the snapshot benchmark
   times `WriteSavePayloadToCurrentThenSnapshot` and

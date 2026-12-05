@@ -146,6 +146,7 @@
         "M:Origo.Core.Abstractions.Snd.ISndSaveOperations.void RegisterSaveMetaContributor(System.Func\u003COrigo.Core.Save.Meta.SaveMetaBuildContext, System.Collections.Generic.IReadOnlyDictionary\u003Cstring, string\u003E\u003E contribute)",
         "M:Origo.Core.Abstractions.Snd.ISndSaveOperations.void RequestLoadGame(string saveId)",
         "M:Origo.Core.Abstractions.Snd.ISndSaveOperations.void RequestSaveGame(string newSaveId)",
+        "M:Origo.Core.Abstractions.Snd.ISndSaveOperations.void RequestSwapForegroundLevel(string newLevelId)",
         "M:Origo.Core.Abstractions.Snd.ISndSaveOperations.void RequestSwitchForegroundLevel(string newLevelId)",
         "M:Origo.Core.Abstractions.Snd.ISndSaveOperations.void SetContinueTarget(string saveId)",
         "M:Origo.Core.Abstractions.Snd.ISndStateMachineAccess.Origo.Core.Abstractions.StateMachine.IStateMachineContainer? GetProgressStateMachines()",

@@ -16,17 +16,26 @@ internal sealed class EvolutionTickContext : IGameplayWorldContext
         ISndEntity controller,
         ISndContext sndContext,
         double tickSeconds,
-        EvolutionGameSession session)
+        EvolutionGameSession session,
+        GameplayRuntime runtime,
+        string boxId,
+        int rootBase)
     {
         Controller = controller;
         SndContext = sndContext;
         TickSeconds = tickSeconds;
         Session = session;
+        Runtime = runtime;
+        BoxId = boxId;
+        RootBase = rootBase;
     }
 
     public ISndEntity Controller { get; }
     public ISndContext SndContext { get; }
     public EvolutionGameSession Session { get; }
+    public GameplayRuntime Runtime { get; }
+    public string BoxId { get; }
+    public int RootBase { get; }
     public double TickSeconds { get; }
     public double TimeSeconds => TickSeconds;
     public SensorGrid? SensorGrid { get; set; }
@@ -66,6 +75,10 @@ internal sealed class EvolutionTickContext : IGameplayWorldContext
     public int FoodPreset { get; set; }
     public List<CollisionBody> CollisionBodies { get; } = [];
     public List<ISndEntity> CollisionEntities { get; } = [];
+    public Dictionary<int, RootDeathTally> DeathByRoot { get; } = [];
+    public bool DeathByRootDirty { get; set; }
+    public Dictionary<int, int> BirthsByRoot { get; } = [];
+    public bool BirthsByRootDirty { get; set; }
 }
 
 /// <summary>Builds the immutable entity/sensor snapshot for one tick.</summary>
@@ -84,6 +97,18 @@ internal sealed class SnapshotSimulationSystem : IGameplaySystem
         world.FoodAlive = world.Snapshot.FoodAlive;
         world.PendingFood = 0;
         world.CarrionFoodReleased = 0;
+        world.DeathByRoot.Clear();
+        var encodedDeaths = world.Controller.TryGetData<string>(DemoKeys.DeathByRoot)
+            is { found: true, value: { } stored } ? stored : string.Empty;
+        foreach (var (root, tally) in RootDeathCodec.Parse(encodedDeaths))
+            world.DeathByRoot[root] = tally;
+        world.DeathByRootDirty = false;
+        world.BirthsByRoot.Clear();
+        var encodedBirths = world.Controller.TryGetData<string>(DemoKeys.BirthsByRoot)
+            is { found: true, value: { } storedBirths } ? storedBirths : string.Empty;
+        foreach (var (root, births) in RootBirthCodec.Parse(encodedBirths))
+            world.BirthsByRoot[root] = births;
+        world.BirthsByRootDirty = false;
         world.NextFoodId = ReadInt(world.Controller, DemoKeys.NextFoodId, 1);
         world.Mutations.Clear();
         WorldSimulationStrategy.AddPendingFoodSources(world);
@@ -349,7 +374,7 @@ internal sealed class FoodSourceSimulationSystem : IGameplaySystem
             throw new InvalidOperationException("FoodSourceSimulationSystem requires core tick state.");
         FoodSourceStrategy.TickAll(
             world.Controller, world.SndContext, world.SensorGrid, world.FoodCount,
-            world.PendingFood, world.Session);
+            world.PendingFood, world.Runtime);
     }
 }
 
@@ -365,8 +390,8 @@ internal sealed class ProgressionSimulationSystem : IGameplaySystem
         ArgumentNullException.ThrowIfNull(context);
         if (context is not EvolutionTickContext world)
             throw new InvalidOperationException("ProgressionSimulationSystem requires EvolutionTickContext.");
-        var runtime = world.Session.Runtime;
-        if (runtime.Progression.Mode == GameplayMode.Sandbox)
+        var runtime = world.Runtime;
+        if (runtime.Progression.Mode is not GameplayMode.Campaign)
             return;
         var controller = world.Controller;
         var hardDigest = 0;

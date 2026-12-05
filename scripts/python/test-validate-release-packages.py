@@ -92,18 +92,18 @@ def write_valid_packages(directory: Path) -> None:
     write_package(
         directory,
         "Origo.Core",
-        dependencies=(("Origo.Core.Contracts", VERSION),),
+        dependencies=(("Origo.Core.Contracts", f"[{VERSION}]"),),
         extra_entries=(KERNEL_ASSET,),
     )
     write_package(
         directory,
         "Origo.GodotAdapter",
-        dependencies=(("Origo.Core", VERSION), ("GodotSharp", GODOT_SDK_VERSION)),
+        dependencies=(("Origo.Core", f"[{VERSION}]"), ("GodotSharp", GODOT_SDK_VERSION)),
     )
     write_package(
         directory,
         "Origo.ConsoleBridge",
-        dependencies=(("Origo.Core.Contracts", VERSION),),
+        dependencies=(("Origo.Core.Contracts", f"[{VERSION}]"),),
     )
 
 
@@ -147,7 +147,7 @@ def main() -> int:
                         case,
                         "Origo.Core",
                         version="9.9.9",
-                        dependencies=(("Origo.Core.Contracts", VERSION),),
+                        dependencies=(("Origo.Core.Contracts", f"[{VERSION}]"),),
                         extra_entries=(KERNEL_ASSET,),
                     ),
                 ),
@@ -174,7 +174,7 @@ def main() -> int:
                     write_package(
                         case,
                         "Origo.ConsoleBridge",
-                        dependencies=(("Origo.Core", VERSION),),
+                        dependencies=(("Origo.Core", f"[{VERSION}]"),),
                     ),
                 ),
             ),
@@ -194,7 +194,7 @@ def main() -> int:
                     write_package(
                         case,
                         "Origo.Core",
-                        dependencies=(("Origo.Core.Contracts", VERSION),),
+                        dependencies=(("Origo.Core.Contracts", f"[{VERSION}]"),),
                     ),
                 ),
             ),
@@ -206,7 +206,7 @@ def main() -> int:
                     write_package(
                         case,
                         "Origo.GodotAdapter",
-                        dependencies=(("Origo.Core", VERSION), ("GodotSharp", GODOT_SDK_VERSION)),
+                        dependencies=(("Origo.Core", f"[{VERSION}]"), ("GodotSharp", GODOT_SDK_VERSION)),
                         extra_entries=(KERNEL_ASSET,),
                     ),
                 ),
@@ -219,7 +219,7 @@ def main() -> int:
                     write_package(
                         case,
                         "Origo.GodotAdapter",
-                        dependencies=(("Origo.Core", VERSION), ("GodotSharp", GODOT_SDK_VERSION)),
+                        dependencies=(("Origo.Core", f"[{VERSION}]"), ("GodotSharp", GODOT_SDK_VERSION)),
                         extra_entries=(REF_KERNEL_ASSET,),
                     ),
                 ),
@@ -232,7 +232,7 @@ def main() -> int:
                     write_package(
                         case,
                         "Origo.ConsoleBridge",
-                        dependencies=(("Origo.Core.Contracts", VERSION),),
+                        dependencies=(("Origo.Core.Contracts", f"[{VERSION}]"),),
                         extra_entries=(RUNTIME_KERNEL_ASSET,),
                     ),
                 ),
@@ -245,7 +245,7 @@ def main() -> int:
                     write_package(
                         case,
                         "Origo.Core",
-                        dependencies=(("Origo.Core.Contracts", VERSION),),
+                        dependencies=(("Origo.Core.Contracts", f"[{VERSION}]"),),
                         extra_entries=(REF_KERNEL_ASSET,),
                     ),
                 ),
@@ -258,7 +258,7 @@ def main() -> int:
                     write_package(
                         case,
                         "Origo.GodotAdapter",
-                        dependencies=(("Origo.Core", VERSION), ("GodotSharp", "0.0.1")),
+                        dependencies=(("Origo.Core", f"[{VERSION}]"), ("GodotSharp", "0.0.1")),
                     ),
                 ),
             ),

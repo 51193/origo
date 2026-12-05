@@ -31,6 +31,10 @@ public static class GenomeHtmlReport
         ArgumentNullException.ThrowIfNull(input.DroppedColumns);
         ArgumentNullException.ThrowIfNull(input.SkippedCreatures);
         ArgumentNullException.ThrowIfNull(input.Enrichment);
+        ArgumentNullException.ThrowIfNull(input.Lineage);
+        ArgumentNullException.ThrowIfNull(input.Mortality);
+        ArgumentNullException.ThrowIfNull(input.Births);
+        ArgumentNullException.ThrowIfNull(input.RootSurvival);
         ArgumentNullException.ThrowIfNull(input.Options);
         var rows = input.Rows;
         var clustering = input.Clustering;
@@ -54,6 +58,10 @@ th{color:#93c5fd}code{color:#fbbf24}.muted{color:#94a3b8}.warn{color:#fca5a5}.no
         AppendCards(html, input, noiseCount, testedCount);
         AppendWarnings(html, input);
         AppendEcology(html, input);
+        AppendLineage(html, input);
+        AppendMortality(html, input);
+        AppendBirths(html, input);
+        AppendRootSurvival(html, input);
         if (input.Candidates.Count > 0)
             AppendCandidates(html, input);
         html.Append("<h2>PCA scatter</h2>");
@@ -169,6 +177,171 @@ th{color:#93c5fd}code{color:#fbbf24}.muted{color:#94a3b8}.warn{color:#fca5a5}.no
         }
 
         html.Append("</table>");
+    }
+
+    private static void AppendLineage(StringBuilder html, GenomeReportInput input)
+    {
+        if (input.Lineage.Saves.Count == 0)
+            return;
+        html.Append("<h2>Lineages and founder cohorts</h2>");
+        html.Append("<p class=\"muted\">Living lineage structure per save. New gen0 lineages are a proxy for injected founders: they include enrichment and organ-innovation founders, but not ordinary births. Prior survival, lost, and turnover compare consecutive saves.</p>");
+        html.Append("<table><tr><th>save</th><th>time</th><th>lineages</th><th>founder lineages</th>"
+            + "<th>largest</th><th>entropy</th><th>new / lost</th><th>new gen0</th>"
+            + "<th>prior survival</th><th>turnover</th></tr>");
+        foreach (var lineage in input.Lineage.Saves
+            .OrderBy(static item => item.Time)
+            .ThenBy(static item => item.SaveId, StringComparer.Ordinal))
+        {
+            var summary = lineage.Summary;
+            var displayId = input.Saves.FirstOrDefault(save =>
+                string.Equals(save.Path, lineage.Path, StringComparison.Ordinal))?.Id ?? lineage.SaveId;
+            html.Append(CultureInfo.InvariantCulture,
+                $"<tr><td><code>{Escape(displayId)}</code></td><td>{lineage.Time:0.###}</td>"
+                + $"<td>{summary.Lineages}</td><td>{summary.FounderLineages} ({summary.FounderLineageShare:0%})</td>"
+                + $"<td>{summary.LargestLineageShare:0%}</td><td>{summary.LineageEntropy:0.000}</td>"
+                + $"<td>{summary.NewLineages} / {summary.LostLineages}</td><td>{summary.NewGen0Lineages}</td>"
+                + $"<td>{(summary.PriorLineageSurvival is { } survival ? $"{survival:0%}" : "n/a")}</td>"
+                + $"<td>{summary.LineageTurnover:0.000}</td></tr>");
+        }
+
+        html.Append("</table>");
+        html.Append("<h3>Root lineages</h3>");
+        html.Append("<p class=\"muted\">Root ids are inherited through mutation-lineage changes, so this table is the stable ancestry view. New root gen0 ids are injected founders.</p>");
+        html.Append("<table><tr><th>save</th><th>time</th><th>roots</th><th>founder roots</th>"
+            + "<th>largest</th><th>entropy</th><th>new / lost</th><th>new root gen0</th>"
+            + "<th>prior survival</th><th>turnover</th></tr>");
+        foreach (var lineage in input.Lineage.Saves
+            .OrderBy(static item => item.Time)
+            .ThenBy(static item => item.SaveId, StringComparer.Ordinal))
+        {
+            var root = lineage.RootSummary;
+            var displayId = input.Saves.FirstOrDefault(save =>
+                string.Equals(save.Path, lineage.Path, StringComparison.Ordinal))?.Id ?? lineage.SaveId;
+            html.Append(CultureInfo.InvariantCulture,
+                $"<tr><td><code>{Escape(displayId)}</code></td><td>{lineage.Time:0.###}</td>"
+                + $"<td>{root.Lineages}</td><td>{root.FounderLineages} ({root.FounderLineageShare:0%})</td>"
+                + $"<td>{root.LargestLineageShare:0%}</td><td>{root.LineageEntropy:0.000}</td>"
+                + $"<td>{root.NewLineages} / {root.LostLineages}</td><td>{root.NewGen0Lineages}</td>"
+                + $"<td>{(root.PriorLineageSurvival is { } survival ? $"{survival:0%}" : "n/a")}</td>"
+                + $"<td>{root.LineageTurnover:0.000}</td></tr>");
+        }
+
+        html.Append("</table><h3>Spawn origins</h3>");
+        html.Append("<table><tr><th>save</th><th>time</th><th>founder</th><th>child</th>"
+            + "<th>enrichment</th><th>innovation</th><th>overgrowth</th><th>unknown</th></tr>");
+        foreach (var lineage in input.Lineage.Saves
+            .OrderBy(static item => item.Time)
+            .ThenBy(static item => item.SaveId, StringComparer.Ordinal))
+        {
+            var origin = lineage.Origins;
+            var displayId = input.Saves.FirstOrDefault(save =>
+                string.Equals(save.Path, lineage.Path, StringComparison.Ordinal))?.Id ?? lineage.SaveId;
+            html.Append(CultureInfo.InvariantCulture,
+                $"<tr><td><code>{Escape(displayId)}</code></td><td>{lineage.Time:0.###}</td>"
+                + $"<td>{origin.Founders}</td><td>{origin.Children}</td><td>{origin.Enrichment}</td>"
+                + $"<td>{origin.Innovation}</td><td>{origin.Overgrowth}</td><td>{origin.Unknown}</td></tr>");
+        }
+
+        html.Append("</table>");
+    }
+
+    private static void AppendBirths(StringBuilder html, GenomeReportInput input)
+    {
+        if (input.Births.Latest is not { Count: > 0 } births)
+            return;
+        var finalPath = input.Lineage.Saves.Count == 0 ? null : input.Lineage.Saves[^1].Path;
+        var living = input.Lineage.RootDetails
+            .Where(item => string.Equals(item.Path, finalPath, StringComparison.Ordinal))
+            .Select(static item => item.RootLineage)
+            .ToHashSet();
+        html.Append("<h2>Births by root lineage</h2>");
+        html.Append("<p class=\"muted\">Cumulative births with at least one birth; living means the root is present in the final save. Only the ten largest roots are shown.</p>");
+        html.Append("<table><tr><th>root</th><th>births</th><th>living</th></tr>");
+        foreach (var (root, count) in births.OrderByDescending(static pair => pair.Value)
+            .ThenBy(static pair => pair.Key)
+            .Take(10))
+        {
+            html.Append(CultureInfo.InvariantCulture,
+                $"<tr><td><code>{root}</code></td><td>{count}</td><td>{(living.Contains(root) ? "yes" : "no")}</td></tr>");
+        }
+
+        html.Append("</table>");
+    }
+
+    private static void AppendRootSurvival(StringBuilder html, GenomeReportInput input)
+    {
+        var survival = input.RootSurvival;
+        if (survival.Points.Count == 0)
+            return;
+        html.Append("<h2>Root survival</h2>");
+        html.Append(CultureInfo.InvariantCulture,
+            $"<p class=\"muted\">Distinct {survival.Summary.DistinctRoots}; extinct {survival.Summary.ExtinctRoots} ({survival.Summary.ExtinctionShare:0%}); median extinct lifespan {FormatMetric(survival.Summary.MedianExtinctLifetime, "0.0")}s; mean hazard {FormatMetric(survival.Summary.MeanHazard, "0.0%")}.</p>");
+        html.Append("<table><tr><th>save</th><th>time</th><th>living</th><th>new</th><th>lost</th>"
+            + "<th>hazard</th><th>retention</th></tr>");
+        foreach (var point in survival.Points)
+        {
+            html.Append(CultureInfo.InvariantCulture,
+                $"<tr><td><code>{Escape(point.SaveId)}</code></td><td>{point.Time:0.###}</td>"
+                + $"<td>{point.LivingRoots}</td><td>{point.NewRoots}</td><td>{point.LostRoots}</td>"
+                + $"<td>{FormatMetric(point.Hazard, "0.0%")}</td><td>{FormatMetric(point.Retention, "0.0%")}</td></tr>");
+        }
+
+        html.Append("</table>");
+    }
+
+    private static void AppendMortality(StringBuilder html, GenomeReportInput input)
+    {
+        var saves = input.Mortality.Saves
+            .Where(static item => item.Counts is not null)
+            .OrderBy(static item => item.Time)
+            .ThenBy(static item => item.SaveId, StringComparer.Ordinal)
+            .ToArray();
+        var hasRoots = input.Mortality.RootDeaths is { Count: > 0 };
+        if (saves.Length == 0 && !hasRoots)
+            return;
+        html.Append("<h2>Death causes</h2>");
+        if (saves.Length > 0)
+        {
+            html.Append("<p class=\"muted\">Cumulative controller counters for starvation (energy <= 0), predation (lethal spike hit), and aging (max age reached). Counters are absent in older saves.</p>");
+            html.Append("<table><tr><th>save</th><th>time</th><th>starvation</th><th>predation</th>"
+                + "<th>aging</th><th>total</th></tr>");
+            foreach (var save in saves)
+            {
+                var counts = save.Counts!;
+                var displayId = input.Saves.FirstOrDefault(item =>
+                    string.Equals(item.Path, save.Path, StringComparison.Ordinal))?.Id ?? save.SaveId;
+                html.Append(CultureInfo.InvariantCulture,
+                    $"<tr><td><code>{Escape(displayId)}</code></td><td>{save.Time:0.###}</td>"
+                    + $"<td>{counts.Starvation}</td><td>{counts.Predation}</td>"
+                    + $"<td>{counts.Aging}</td><td>{counts.Total}</td></tr>");
+            }
+
+            html.Append("</table>");
+        }
+
+        if (input.Mortality.RootDeaths is { Count: > 0 } roots)
+        {
+            var finalPath = input.Lineage.Saves.Count == 0 ? null : input.Lineage.Saves[^1].Path;
+            var living = input.Lineage.RootDetails
+                .Where(item => string.Equals(item.Path, finalPath, StringComparison.Ordinal))
+                .Select(static item => item.RootLineage)
+                .ToHashSet();
+            html.Append("<h3>Deaths by root lineage</h3>");
+            html.Append("<p class=\"muted\">Latest cumulative totals; living means the root still had a creature in the final save. Only the ten largest roots are shown.</p>");
+            html.Append("<table><tr><th>root</th><th>starvation</th><th>predation</th>"
+                + "<th>aging</th><th>total</th><th>living</th></tr>");
+            foreach (var (root, tally) in roots.OrderByDescending(static pair => pair.Value.Total)
+                .ThenBy(static pair => pair.Key)
+                .Take(10))
+            {
+                html.Append(CultureInfo.InvariantCulture,
+                    $"<tr><td><code>{root}</code></td><td>{tally.Starvation}</td>"
+                    + $"<td>{tally.Predation}</td><td>{tally.Aging}</td><td>{tally.Total}</td>"
+                    + $"<td>{(living.Contains(root) ? "yes" : "no")}</td></tr>");
+            }
+
+            html.Append("</table>");
+        }
     }
 
     private static void AppendCandidates(StringBuilder html, GenomeReportInput input)
@@ -523,6 +696,12 @@ th{color:#93c5fd}code{color:#fbbf24}.muted{color:#94a3b8}.warn{color:#fca5a5}.no
             AppendDefinition(html,
                 "Jaccard k-medoids: no inertia is defined. Auto-k evaluates every k in 2..min(6, n-1) and selects the maximum-silhouette "
                 + $"candidate whose clusters are all at least the minimum cluster size ({input.Options.MinClusterSize}).");
+        AppendDefinition(html,
+            "Living lineage metrics: lineage entropy is normalized Shannon entropy over living lineage sizes; largest share is the largest "
+            + "lineage divided by all living creatures. New/lost compare lineage ids with the previous save; new gen0 counts new ids containing "
+            + "a generation-0 creature and is a founder-injection proxy (enrichment or organ innovation), not an enrichment-only marker. "
+            + "Lineage ids are mutation clusters, not stable family ids, so new/lost/turnover mostly measure mutation-lineage churn. "
+            + "Prior survival is the share of previous ids still present; turnover = (new + lost) / (previous + current).");
         AppendDefinition(html,
             "Bootstrap ARI (k-means only): each round resamples n rows with replacement, fits k-means centers on the resample, assigns every "
             + "original row to its nearest resampled center, and compares that labeling with the reference labeling by adjusted Rand index; "

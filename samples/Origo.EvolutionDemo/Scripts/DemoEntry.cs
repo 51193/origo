@@ -55,28 +55,44 @@ public partial class DemoEntry : OrigoDefaultEntry
         SystemBlackboardSaveRoot = "user://evolution_demo_system";
 
         base._Ready();
-        try
+        Session = new EvolutionGameSession(Context, () => Runtime.SessionManager);
+        EvolutionGameSession.Register(Session);
+        if (Runtime.SessionManager.ForegroundSession is null)
+            Runtime.DriveFrame(0d);
+        var profile = BoxUnlockProfile.All(gameplayRuntime.Content);
+        var foreground = Runtime.SessionManager.ForegroundSession
+            ?? throw new InvalidOperationException("The demo has no foreground session.");
+        if (BoxProfileCodec.TryRead(foreground, out _, out _, out _, out _))
         {
-            var profileStorage = new BlackboardProfileStorage(Context.State.Blackboard.SystemBlackboard);
-            Session = new EvolutionGameSession(Context, gameplayRuntime, profileStorage);
-            EvolutionGameSession.Register(Session);
-            Persistence = new GameplayPersistence(Session, profileStorage);
-            Persistence.TryLoadProfile();
+            Session.AttachLoadedBox(foreground);
+        }
+        else
+        {
+            var seed = foreground.FindByName(ControllerName) is { } controller
+                ? ReadInt(controller, DemoKeys.Seed)
+                : 0;
+            Session.RegisterForeground(profile, seed, foreground);
+        }
 
-            WorldView = new EvolutionWorldView(this);
-            AddChild(WorldView);
-            Ui = new DemoUi(this);
-            AddChild(Ui);
-            AddChild(new UnlockOverlay(this));
-            AddChild(new DemoContentWatcher(Session));
-            if (string.Equals(OS.GetEnvironment("ORIGO_DEMO_SMOKE"), "1", StringComparison.Ordinal))
-                AddChild(new DemoSmokeRunner(this));
-        }
-        catch
+        foreach (var key in Runtime.SessionManager.Keys)
         {
-            MarkBootstrapFailed();
-            throw;
+            var run = Runtime.SessionManager.TryGet(key);
+            if (run is null || run.IsFrontSession)
+                continue;
+            Session.AttachLoadedBox(run);
         }
+
+        Session.EnsureTopology(createDefaultBackground: true);
+        Persistence = new GameplayPersistence(Session);
+
+        WorldView = new EvolutionWorldView(this);
+        AddChild(WorldView);
+        Ui = new DemoUi(this);
+        AddChild(Ui);
+        AddChild(new UnlockOverlay(this));
+        AddChild(new DemoContentWatcher(Session));
+        if (string.Equals(OS.GetEnvironment("ORIGO_DEMO_SMOKE"), "1", StringComparison.Ordinal))
+            AddChild(new DemoSmokeRunner(this));
     }
 
     /// <inheritdoc/>

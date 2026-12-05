@@ -57,6 +57,21 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(ctx);
+        var previous = DemoSettings.Current;
+        try
+        {
+            ProcessWithSettings(entity, delta, ctx);
+        }
+        finally
+        {
+            DemoSettings.Current = previous;
+        }
+    }
+
+    private static void ProcessWithSettings(ISndEntity entity, double delta, ISndContext ctx)
+    {
+        if (entity.TryGetData<string>(DemoKeys.ConfigJson) is { found: true, value: { Length: > 0 } config })
+            DemoSettings.Current = DemoSettings.FromJson(config);
         var phase = ReadString(entity, DemoKeys.Phase, DemoKeys.PhaseMenu);
         if (string.Equals(phase, DemoKeys.PhaseStarting, StringComparison.Ordinal))
         {
@@ -134,6 +149,16 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
             entity.SetData(DemoKeys.Time, 0f);
         if (!entity.TryGetData<int>(DemoKeys.Tick).found)
             entity.SetData(DemoKeys.Tick, 0);
+        if (!entity.TryGetData<int>(DemoKeys.StarvationDeaths).found)
+            entity.SetData(DemoKeys.StarvationDeaths, 0);
+        if (!entity.TryGetData<int>(DemoKeys.PredationDeaths).found)
+            entity.SetData(DemoKeys.PredationDeaths, 0);
+        if (!entity.TryGetData<int>(DemoKeys.AgeDeaths).found)
+            entity.SetData(DemoKeys.AgeDeaths, 0);
+        if (!entity.TryGetData<string>(DemoKeys.DeathByRoot).found)
+            entity.SetData(DemoKeys.DeathByRoot, string.Empty);
+        if (!entity.TryGetData<string>(DemoKeys.BirthsByRoot).found)
+            entity.SetData(DemoKeys.BirthsByRoot, string.Empty);
         if (!entity.TryGetData<float>(DemoKeys.Accumulator).found)
             entity.SetData(DemoKeys.Accumulator, 0f);
         if (!entity.TryGetData<float>(DemoKeys.FoodAccumulator).found)
@@ -205,6 +230,7 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
     {
         var seed = ReadInt(controller, DemoKeys.Seed, 1);
         var rng = new Random(seed);
+        var box = EvolutionGameSession.For(ctx).BoxFor(controller.OwningSession);
         var foodPreset = Math.Clamp(ReadInt(controller, DemoKeys.FoodPreset, 1), 0, 2);
         var patchCount = Math.Clamp(ReadInt(controller, DemoKeys.FoodPatchCount, Tuning.FoodPatchCount), 0, 64);
         var bloomEnabled = ReadBool(controller, DemoKeys.BloomEnabled, Tuning.EarlyFoodBloomEnabled);
@@ -212,15 +238,16 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
         var foodCap = Tuning.FoodCap;
         var startupFood = 0;
         var metas = new List<SndMetaData>();
-        var nextCreature = 1;
-        var nextFood = 1;
-        var nextCorpse = 1;
+        var nextCreature = ReadInt(controller, DemoKeys.NextCreatureId, 1);
+        var nextFood = ReadInt(controller, DemoKeys.NextFoodId, 1);
+        var nextCorpse = ReadInt(controller, DemoKeys.NextCorpseId, 1);
+        var manualStart = ReadBool(controller, DemoKeys.BoxManualStart, false);
         const int founderLineages = 6;
 
-        for (var i = 0; i < Tuning.InitialPopulation; i++)
+        for (var i = 0; !manualStart && i < Tuning.InitialPopulation; i++)
         {
             var position = RandomPosition(rng);
-            var genome = CreatureGenome.RandomFounder(rng);
+            var genome = CreatureGenome.RandomFounder(rng, box.Runtime.GenomeGate);
             var phenotype = genome.Phenotype;
             metas.Add(CreateCreatureMeta(
                 CreatureName(nextCreature++),
@@ -231,8 +258,11 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
                 NextHeading(rng),
                 MathF.Min(Tuning.InitialEnergy, phenotype.MaxEnergy),
                 0,
-                (i % founderLineages) + 1,
-                0f));
+                box.RootBase + ((i % founderLineages) + 1),
+                box.RootBase + ((i % founderLineages) + 1),
+                "founder",
+                0f,
+                box.Id));
 
             // A few guaranteed starter nutrients near each founder prevent a
             // random-spawn drought from killing the initial generation before
@@ -268,7 +298,8 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
         controller.SetData(DemoKeys.NextCreatureId, nextCreature);
         controller.SetData(DemoKeys.NextFoodId, nextFood);
         controller.SetData(DemoKeys.NextCorpseId, nextCorpse);
-        controller.SetData(DemoKeys.NextLineageId, founderLineages + 1);
+        controller.SetData(DemoKeys.NextLineageId,
+            Math.Max(ReadInt(controller, DemoKeys.NextLineageId, 1), founderLineages + 1));
         controller.SetData(DemoKeys.MaxGeneration, 0);
         controller.SetData(DemoKeys.Time, 0f);
         controller.SetData(DemoKeys.Tick, 0);
@@ -278,6 +309,11 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
         controller.SetData(DemoKeys.FeedRequest, 0);
         controller.SetData(DemoKeys.SpikeAttacks, 0);
         controller.SetData(DemoKeys.SpikeKills, 0);
+        controller.SetData(DemoKeys.StarvationDeaths, 0);
+        controller.SetData(DemoKeys.PredationDeaths, 0);
+        controller.SetData(DemoKeys.AgeDeaths, 0);
+        controller.SetData(DemoKeys.DeathByRoot, string.Empty);
+        controller.SetData(DemoKeys.BirthsByRoot, string.Empty);
         controller.SetData(DemoKeys.SpikeHits, 0);
         controller.SetData(DemoKeys.SpikeDrained, 0f);
         controller.SetData(DemoKeys.CorpsesCreated, 0);
@@ -292,7 +328,7 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
         controller.SetData(DemoKeys.Phase, DemoKeys.PhaseStarting);
         controller.SetData(DemoKeys.GenomeVersion, DemoEntry.GenomeVersion);
         var gameplaySession = EvolutionGameSession.For(ctx);
-        GameplayStateSync.Save(controller, gameplaySession.Runtime, gameplaySession.ProfileStorage);
+        GameplayStateSync.Save(controller, gameplaySession.Runtime);
 
         var session = controller.OwningSession;
         ctx.Runtime.Deferred.EnqueueBusinessDeferred(() =>
@@ -302,17 +338,43 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
         });
     }
 
+    private enum RootDeathCause
+    {
+        Starvation,
+        Predation,
+        Aging,
+    }
+
+    private static void RecordRootDeath(EvolutionTickContext world, int root, RootDeathCause cause)
+    {
+        var tally = world.DeathByRoot.GetValueOrDefault(root);
+        world.DeathByRoot[root] = cause switch
+        {
+            RootDeathCause.Starvation => tally with { Starvation = tally.Starvation + 1 },
+            RootDeathCause.Predation => tally with { Predation = tally.Predation + 1 },
+            RootDeathCause.Aging => tally with { Aging = tally.Aging + 1 },
+            _ => throw new ArgumentOutOfRangeException(nameof(cause), cause, "Unknown root death cause."),
+        };
+        world.DeathByRootDirty = true;
+    }
+
     private static void SimulateTick(ISndEntity controller, ISndContext ctx)
     {
         var session = EvolutionGameSession.For(ctx);
-        var world = new EvolutionTickContext(controller, ctx, Tuning.SimulationTickSeconds, session);
+        var box = session.BoxFor(controller.OwningSession);
+        var world = new EvolutionTickContext(
+            controller, ctx, Tuning.SimulationTickSeconds, session, box.Runtime, box.Id, box.RootBase);
         session.Profiler.Begin();
-        session.Runtime.Pipeline.Tick(world, static _ => true,
+        box.Runtime.Pipeline.Tick(world, static _ => true,
             session.Profiler.Enabled
                 ? (system, milliseconds, allocated) =>
                     session.Profiler.RecordSystem(system.Id, milliseconds, allocated)
                 : null);
         session.Profiler.End(world);
+        if (world.DeathByRootDirty)
+            controller.SetData(DemoKeys.DeathByRoot, RootDeathCodec.Serialize(world.DeathByRoot));
+        if (world.BirthsByRootDirty)
+            controller.SetData(DemoKeys.BirthsByRoot, RootBirthCodec.Serialize(world.BirthsByRoot));
     }
 
     /// <summary>Runs the core simulation system for one fixed tick.</summary>
@@ -378,9 +440,9 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
 
         // A purchased organ unlock injects a few carriers immediately; waiting
         // for a random mutation can make a valid purchase look ineffective.
-        if (world.Session.Runtime.Progression.Mode == GameplayMode.Campaign)
+        if (world.Runtime.Progression.Mode == GameplayMode.Campaign)
         {
-            foreach (var unlockId in world.Session.Runtime.TakePendingInnovations())
+            foreach (var unlockId in world.Runtime.TakePendingInnovations())
             {
                 var organMask = CampaignProgressionRules.InnovationOrganMask(unlockId);
                 if (organMask is not { } mask)
@@ -392,10 +454,11 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
                         break;
                     for (var attempt = 0; attempt < 200; attempt++)
                     {
-                        var candidate = CreatureGenome.RandomFounder(rng);
+                        var candidate = CreatureGenome.RandomFounder(rng, world.Runtime.GenomeGate);
                         if ((candidate.Phenotype.OrganMask & mask) == 0)
                             continue;
                         var position = RandomPosition(rng);
+                        var injectedLineage = nextLineageId++;
                         mutations.Add(CreateCreatureMeta(
                             CreatureName(nextCreatureId++),
                             candidate,
@@ -405,8 +468,11 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
                             NextHeading(rng),
                             MathF.Min(Tuning.InitialEnergy, candidate.Phenotype.MaxEnergy),
                             0,
-                            nextLineageId++,
-                            0f));
+                            world.RootBase + injectedLineage,
+                            world.RootBase + injectedLineage,
+                            "innovation",
+                            0f,
+                            world.BoxId));
                         pendingChildren++;
                         break;
                     }
@@ -752,6 +818,10 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
 
                     session.RequestKillEntity(target.Entity.Name);
                     spikeKills++;
+                    controller.SetData(
+                        DemoKeys.PredationDeaths,
+                        ReadInt(controller, DemoKeys.PredationDeaths, 0) + 1);
+                    RecordRootDeath(world, target.RootLineage, RootDeathCause.Predation);
                     entity.SetData(DemoKeys.Kills, ReadInt(entity, DemoKeys.Kills, 0) + 1);
 
                     var corpsePosition = ClampToPond(
@@ -792,7 +862,8 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
                     parentGenome,
                     mutationProfile,
                     rng,
-                    out var changes);
+                    out var changes,
+                    world.Runtime.GenomeGate);
                 if (changes >= Tuning.LineageMutationThreshold)
                     lineage = nextLineageId++;
                 var bodyLengthCost = Tuning.ReproductionParentCost
@@ -806,6 +877,8 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
                 var childPosition = ClampToPond(
                     position + RandomOffset(rng),
                     childPhenotype.BodyRadius);
+                var rootLineage = ReadInt(entity, DemoKeys.RootLineage, lineage);
+                var rootOriginBox = ReadString(entity, DemoKeys.RootOriginBox, world.BoxId);
                 mutations.Add(CreateCreatureMeta(
                     CreatureName(nextCreatureId++),
                     childGenome,
@@ -816,7 +889,12 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
                     MathF.Min(Tuning.ReproductionChildEnergy, childPhenotype.MaxEnergy),
                     generation,
                     lineage,
-                    0f));
+                    rootLineage,
+                    "child",
+                    0f,
+                    rootOriginBox));
+                world.BirthsByRoot[rootLineage] = world.BirthsByRoot.GetValueOrDefault(rootLineage) + 1;
+                world.BirthsByRootDirty = true;
                 entity.SetData(DemoKeys.Children, children);
                 controller.SetData(DemoKeys.Births, ReadInt(controller, DemoKeys.Births, 0) + 1);
                 pendingChildren++;
@@ -844,7 +922,7 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
 
             if (energy <= 0f || age >= creature.MaxAge)
             {
-                var deathVariant = world.Session.Runtime.Resolver.Resolve("death.handler")
+                var deathVariant = world.Runtime.Resolver.Resolve("death.handler")
                     ?? throw new InvalidOperationException("No enabled death.handler variant.");
                 var deathContext = new DeathHandlerContext
                 {
@@ -867,6 +945,11 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
                 nextCorpseId = deathContext.NextCorpseId;
                 corpsesCreated = deathContext.CorpsesCreated;
 
+                var cause = energy <= 0f ? RootDeathCause.Starvation : RootDeathCause.Aging;
+                controller.SetData(
+                    energy <= 0f ? DemoKeys.StarvationDeaths : DemoKeys.AgeDeaths,
+                    ReadInt(controller, energy <= 0f ? DemoKeys.StarvationDeaths : DemoKeys.AgeDeaths, 0) + 1);
+                RecordRootDeath(world, creature.RootLineage, cause);
                 session.RequestKillEntity(entity.Name);
                 continue;
             }
@@ -979,7 +1062,10 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
         float energy,
         int generation,
         int lineage,
-        float cooldown) =>
+        int rootLineage,
+        string spawnOrigin,
+        float cooldown,
+        string rootOriginBox) =>
         EvolutionEntityFactory.Creature(
             name,
             genome,
@@ -990,7 +1076,10 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
             energy,
             generation,
             lineage,
-            cooldown);
+            rootLineage,
+            spawnOrigin,
+            cooldown,
+            rootOriginBox);
 
     private static SndMetaData CreateFoodMeta(
         string name,

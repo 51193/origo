@@ -86,6 +86,59 @@ This also explains the earlier automatic-run high survivors: their point income
 kept them in the off/on or off/off region, so they never entered the
 enrichment-plus-predation regime.
 
+### Lineage follow-up from the same saves
+
+The analysis tool's new living-lineage metrics add a first lineage view. These
+are surviving founders/injected lineages at the final save, not cumulative
+births:
+
+| Cell | Final living lineages | New gen0 lineages at final transition | Final gen0 share | Final population |
+|---|---:|---:|---:|---:|
+| enrichment off, predation on | 1,535 | 0 | 0% | 2,192 |
+| enrichment on, predation off | 1,842 | 335 | 13.4% | 2,497 |
+| enrichment on, predation on | 321 | 48 | 11.3% | 425 |
+
+These values use seed 20261301 and the 1,500 s, 1,800 s, and final saves. The
+`newGen0` column is the 1,800 s → final transition, not a cumulative count or a
+final-save-only count. Running all 13 checkpoints gives 318 for the
+enrichment-on/predation-off cell; running only the final save reports 0 because
+the first save has no previous comparison.
+
+The founder-injection signal is real but conditional: enrichment without
+predation keeps **335** new gen0 lineages alive; adding predation leaves only
+**48** and collapses the population/lineage pool. The lineage ids themselves
+are mutation clusters, so the new/lost counts are not family survival; the
+gen0 counts are the useful founder-pressure proxy.
+
+### Root lineage and death-cause follow-up
+
+A second run of the same seed/2x2 after adding `evo.rootLineage`,
+`evo.spawnOrigin`, and the three death counters gives the stable ancestry and
+cause view (1,500 / 1,800 / final saves):
+
+| Cell | Final pop | Root lineages | Root gen0 lineages | Predation share | Starvation share |
+|---|---:|---:|---:|---:|---:|
+| enrichment off, predation off | 2,496 | 3 | 0 | 0% | 92% |
+| enrichment off, predation on | 2,192 | 2 | 0 | 21% | 74% |
+| enrichment on, predation off | 2,497 | 407 | 335 | 0% | 92% |
+| enrichment on, predation on | 425 | 91 | 48 | 55% | 42% |
+
+This is the cleanest mechanism evidence so far:
+
+- predation-only leaves two root lineages and no founder injection;
+- enrichment-only keeps **407** root lineages and fills the cap;
+- both leaves only 48 injected root lineages and raises predation to **55%**
+  of tracked deaths; the population collapses.
+
+A 10-seed instrumented follow-up is recorded in
+[campaign-rooted-2026-11-27](campaign-rooted-2026-11-27.md); the root × cause
+follow-up is in
+[campaign-root-mortality-2026-11-27](campaign-root-mortality-2026-11-27.md).
+
+The root lineage view also shows why mutation-lineage counts were misleading:
+the same e1p0 snapshot has 1,842 mutation lineages but only **407** roots, and
+e1p1 has 321 mutation lineages but **91** roots.
+
 ### What this changes from the matrix page
 
 The [matrix page](campaign-matrix-2026-11-25.md) correctly said the six-seed
@@ -140,4 +193,15 @@ ORIGO_DEMO_CAMPAIGN_PURCHASE_LOG=/tmp/controls-$SEED.csv \
   --seconds 2 --fast-forward 3600 --checkpoint-interval 300 --save-slot final
 ```
 
-Use `ENRICHMENT=1` and/or `PREDATION=0` for the other cells.
+Use `ENRICHMENT=1` and/or `PREDATION=0` for the other cells. To reproduce the
+lineage table, analyze 1,500 s, 1,800 s, and the final save together:
+
+```bash
+dotnet run --project samples/Origo.EvolutionDemo.Analysis -c Release -- \
+  genome \
+  --save <saves>/save_iterate_1500 \
+  --save <saves>/save_iterate_1800 \
+  --save <saves>/save_final \
+  --lineages-csv /tmp/lineages.csv \
+  --metrics-json /tmp/metrics.json
+```

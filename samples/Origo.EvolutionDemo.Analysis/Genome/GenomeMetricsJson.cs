@@ -28,6 +28,10 @@ public static class GenomeMetricsJson
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(input.Options);
         ArgumentNullException.ThrowIfNull(input.Saves);
+        ArgumentNullException.ThrowIfNull(input.Lineage);
+        ArgumentNullException.ThrowIfNull(input.Mortality);
+        ArgumentNullException.ThrowIfNull(input.Births);
+        ArgumentNullException.ThrowIfNull(input.RootSurvival);
         ArgumentNullException.ThrowIfNull(input.Rows);
         ArgumentNullException.ThrowIfNull(input.RawColumns);
         ArgumentNullException.ThrowIfNull(input.DroppedColumns);
@@ -43,8 +47,16 @@ public static class GenomeMetricsJson
             writer.WriteString("tool", ToolName);
             writer.WriteString("command", "genome");
             writer.WriteString("commandLine", input.CommandLine);
+            WriteBox(writer, input);
             WriteOptions(writer, input);
             WritePopulation(writer, input);
+            WriteLineageSequence(writer, "lineageSequence", input.Lineage.Sequence);
+            WriteLineageSequence(writer, "rootLineageSequence", input.Lineage.RootSequence);
+            WriteOrigins(writer, input.Lineage.Origins);
+            WriteMortalitySequence(writer, input.Mortality.Sequence);
+            WriteRootMortality(writer, input.Mortality, input.Lineage);
+            WriteRootBirths(writer, input.Births, input.Lineage);
+            WriteRootSurvival(writer, input.RootSurvival);
             WriteSaves(writer, input);
             WriteFeatures(writer, input);
             WriteClustering(writer, input);
@@ -54,6 +66,17 @@ public static class GenomeMetricsJson
         }
 
         return System.Text.Encoding.UTF8.GetString(stream.ToArray());
+    }
+
+    private static void WriteBox(Utf8JsonWriter writer, GenomeReportInput input)
+    {
+        if (input.Saves.Count == 0)
+            return;
+        var box = input.Saves[0];
+        writer.WriteStartObject("box");
+        writer.WriteString("id", box.BoxId);
+        writer.WriteString("profile", box.BoxProfile);
+        writer.WriteEndObject();
     }
 
     private static void WriteOptions(Utf8JsonWriter writer, GenomeReportInput input)
@@ -94,6 +117,8 @@ public static class GenomeMetricsJson
         {
             writer.WriteStartObject();
             writer.WriteString("id", save.Id);
+            writer.WriteString("boxId", save.BoxId);
+            writer.WriteString("boxProfile", save.BoxProfile);
             writer.WriteString("path", save.Path);
             writer.WriteNumber("time", save.Time);
             writer.WriteNumber("tick", save.Tick);
@@ -104,10 +129,21 @@ public static class GenomeMetricsJson
             var ecology = input.Ecology.FirstOrDefault(item =>
                 string.Equals(item.Path, save.Path, StringComparison.Ordinal));
             if (ecology is not null)
-            {
                 WriteEcology(writer, ecology);
-                WriteController(writer, save);
+            var lineage = input.Lineage.Saves.FirstOrDefault(item =>
+                string.Equals(item.Path, save.Path, StringComparison.Ordinal));
+            if (lineage is not null)
+            {
+                WriteLineage(writer, "lineage", lineage.Summary);
+                WriteLineage(writer, "rootLineage", lineage.RootSummary);
+                WriteOrigins(writer, lineage.Origins);
             }
+            var mortality = input.Mortality.Saves.FirstOrDefault(item =>
+                string.Equals(item.Path, save.Path, StringComparison.Ordinal));
+            if (mortality?.Counts is { } deaths)
+                WriteDeaths(writer, deaths);
+            if (ecology is not null)
+                WriteController(writer, save);
 
             writer.WriteEndObject();
         }
@@ -167,6 +203,210 @@ public static class GenomeMetricsJson
         writer.WriteNumber("corpseOfSoft", diet.CorpseOfSoft);
         writer.WriteNumber("totalMeals", diet.TotalMeals);
         writer.WriteEndObject();
+    }
+
+    private static void WriteLineageSequence(
+        Utf8JsonWriter writer, string name, LineageSequenceSummary sequence)
+    {
+        writer.WriteStartObject(name);
+        writer.WriteNumber("distinctLineages", sequence.DistinctLineages);
+        writer.WriteNumber("peakLivingLineages", sequence.PeakLivingLineages);
+        writer.WriteNumber("finalLivingLineages", sequence.FinalLivingLineages);
+        writer.WriteNumber("totalNewLineages", sequence.TotalNewLineages);
+        writer.WriteNumber("totalNewGen0Lineages", sequence.TotalNewGen0Lineages);
+        writer.WriteNumber("lostLineages", sequence.LostLineages);
+        WriteNullableNumber(writer, "meanPriorLineageSurvival", sequence.MeanPriorLineageSurvival);
+        WriteNullableNumber(writer, "meanLineageTurnover", sequence.MeanLineageTurnover);
+        writer.WriteEndObject();
+    }
+
+    private static void WriteLineage(Utf8JsonWriter writer, string name, LineageSummary lineage)
+    {
+        writer.WriteStartObject(name);
+        writer.WriteNumber("count", lineage.Lineages);
+        writer.WriteNumber("founderLineages", lineage.FounderLineages);
+        writer.WriteNumber("founderLineageShare", lineage.FounderLineageShare);
+        writer.WriteNumber("gen0Individuals", lineage.Gen0Individuals);
+        writer.WriteNumber("gen0Share", lineage.Gen0Share);
+        writer.WriteNumber("largestShare", lineage.LargestLineageShare);
+        writer.WriteNumber("entropy", lineage.LineageEntropy);
+        writer.WriteNumber("new", lineage.NewLineages);
+        writer.WriteNumber("newGen0", lineage.NewGen0Lineages);
+        writer.WriteNumber("lost", lineage.LostLineages);
+        WriteNullableNumber(writer, "priorSurvival", lineage.PriorLineageSurvival);
+        writer.WriteNumber("turnover", lineage.LineageTurnover);
+        writer.WriteEndObject();
+    }
+
+    private static void WriteOrigins(Utf8JsonWriter writer, SpawnOriginCounts origins)
+    {
+        writer.WriteStartObject("spawnOrigins");
+        writer.WriteNumber("founders", origins.Founders);
+        writer.WriteNumber("children", origins.Children);
+        writer.WriteNumber("enrichment", origins.Enrichment);
+        writer.WriteNumber("innovation", origins.Innovation);
+        writer.WriteNumber("overgrowth", origins.Overgrowth);
+        writer.WriteNumber("unknown", origins.Unknown);
+        writer.WriteEndObject();
+    }
+
+    private static void WriteMortalitySequence(Utf8JsonWriter writer, MortalitySequenceSummary sequence)
+    {
+        writer.WriteStartObject("mortalitySequence");
+        if (sequence.Counts is { } counts)
+        {
+            writer.WriteStartObject("counts");
+            WriteDeathCounts(writer, counts);
+            writer.WriteEndObject();
+            WriteNullableNumber(writer, "predationShare", sequence.PredationShare);
+            WriteNullableNumber(writer, "starvationShare", sequence.StarvationShare);
+            WriteNullableNumber(writer, "agingShare", sequence.AgingShare);
+        }
+        else
+        {
+            writer.WriteNull("counts");
+        }
+
+        writer.WriteEndObject();
+    }
+
+    private static void WriteRootMortality(
+        Utf8JsonWriter writer, MortalityAnalysis mortality, LineageAnalysis lineage)
+    {
+        var finalPath = lineage.Saves.Count == 0 ? null : lineage.Saves[^1].Path;
+        var livingRoots = lineage.RootDetails
+            .Where(item => string.Equals(item.Path, finalPath, StringComparison.Ordinal))
+            .Select(static item => item.RootLineage)
+            .ToHashSet();
+        writer.WriteStartObject("rootMortalitySequence");
+        if (mortality.RootSummary is { } summary)
+        {
+            writer.WriteNumber("roots", summary.Roots);
+            writer.WriteStartObject("counts");
+            WriteDeathCounts(writer, summary.Counts);
+            writer.WriteEndObject();
+            WriteNullableNumber(writer, "predationShare", summary.PredationShare);
+            WriteNullableNumber(writer, "starvationShare", summary.StarvationShare);
+            WriteNullableNumber(writer, "agingShare", summary.AgingShare);
+            if (mortality.RootDeaths is { Count: > 0 } top)
+            {
+                var (root, tally) = top.MaxBy(static pair => pair.Value.Total);
+                writer.WriteNumber("topRootLineage", root);
+                writer.WriteNumber("topRootDeaths", tally.Total);
+                writer.WriteNumber("topRootShare", tally.Total / (double)summary.Counts.Total);
+                writer.WriteNumber("topRootPredation", tally.Predation);
+                writer.WriteBoolean("topRootLiving", livingRoots.Contains(root));
+            }
+        }
+        else
+        {
+            writer.WriteNull("summary");
+        }
+
+        writer.WriteEndObject();
+        writer.WriteStartArray("rootMortality");
+        if (mortality.RootDeaths is not null)
+            foreach (var (root, tally) in mortality.RootDeaths.OrderByDescending(static pair => pair.Value.Total)
+                .ThenBy(static pair => pair.Key))
+            {
+                writer.WriteStartObject();
+                writer.WriteNumber("rootLineage", root);
+                writer.WriteNumber("starvation", tally.Starvation);
+                writer.WriteNumber("predation", tally.Predation);
+                writer.WriteNumber("aging", tally.Aging);
+                writer.WriteNumber("total", tally.Total);
+                writer.WriteBoolean("living", livingRoots.Contains(root));
+                writer.WriteEndObject();
+            }
+
+        writer.WriteEndArray();
+    }
+
+    private static void WriteRootBirths(
+        Utf8JsonWriter writer, BirthsAnalysis births, LineageAnalysis lineage)
+    {
+        var finalPath = lineage.Saves.Count == 0 ? null : lineage.Saves[^1].Path;
+        var livingRoots = lineage.RootDetails
+            .Where(item => string.Equals(item.Path, finalPath, StringComparison.Ordinal))
+            .Select(static item => item.RootLineage)
+            .ToHashSet();
+        writer.WriteStartObject("rootBirthsSequence");
+        if (births.Summary is { } summary)
+        {
+            writer.WriteNumber("roots", summary.Roots);
+            writer.WriteNumber("totalBirths", summary.TotalBirths);
+            if (summary.TopRoot is { } topRoot) writer.WriteNumber("topRootLineage", topRoot); else writer.WriteNull("topRootLineage");
+            if (summary.TopRootBirths is { } topBirths) writer.WriteNumber("topRootBirths", topBirths); else writer.WriteNull("topRootBirths");
+            WriteNullableNumber(writer, "topRootShare", summary.TopRootShare);
+            if (summary.TopRoot is { } root) writer.WriteBoolean("topRootLiving", livingRoots.Contains(root));
+        }
+        else
+        {
+            writer.WriteNull("summary");
+        }
+
+        writer.WriteEndObject();
+        writer.WriteStartArray("rootBirths");
+        if (births.Latest is not null)
+            foreach (var (root, count) in births.Latest.OrderByDescending(static pair => pair.Value)
+                .ThenBy(static pair => pair.Key))
+            {
+                writer.WriteStartObject();
+                writer.WriteNumber("rootLineage", root);
+                writer.WriteNumber("births", count);
+                writer.WriteBoolean("living", livingRoots.Contains(root));
+                writer.WriteEndObject();
+            }
+
+        writer.WriteEndArray();
+    }
+
+    private static void WriteRootSurvival(Utf8JsonWriter writer, RootSurvivalAnalysis survival)
+    {
+        writer.WriteStartObject("rootSurvival");
+        var summary = survival.Summary;
+        writer.WriteStartObject("summary");
+        writer.WriteNumber("distinctRoots", summary.DistinctRoots);
+        writer.WriteNumber("initialLiving", summary.InitialLiving);
+        writer.WriteNumber("finalLiving", summary.FinalLiving);
+        writer.WriteNumber("extinctRoots", summary.ExtinctRoots);
+        writer.WriteNumber("extinctionShare", summary.ExtinctionShare);
+        WriteNullableNumber(writer, "medianExtinctLifetime", summary.MedianExtinctLifetime);
+        WriteNullableNumber(writer, "meanExtinctLifetime", summary.MeanExtinctLifetime);
+        WriteNullableNumber(writer, "meanHazard", summary.MeanHazard);
+        WriteNullableNumber(writer, "medianPositiveExtinctLifetime", summary.MedianPositiveExtinctLifetime);
+        writer.WriteEndObject();
+        writer.WriteStartArray("points");
+        foreach (var point in survival.Points)
+        {
+            writer.WriteStartObject();
+            writer.WriteString("saveId", point.SaveId);
+            writer.WriteNumber("time", point.Time);
+            writer.WriteNumber("livingRoots", point.LivingRoots);
+            writer.WriteNumber("newRoots", point.NewRoots);
+            writer.WriteNumber("lostRoots", point.LostRoots);
+            WriteNullableNumber(writer, "hazard", point.Hazard);
+            WriteNullableNumber(writer, "retention", point.Retention);
+            writer.WriteEndObject();
+        }
+
+        writer.WriteEndArray();
+        writer.WriteEndObject();
+    }
+
+    private static void WriteDeaths(Utf8JsonWriter writer, DeathCounts counts)
+    {
+        writer.WriteStartObject("deaths");
+        WriteDeathCounts(writer, counts);
+        writer.WriteEndObject();
+    }
+
+    private static void WriteDeathCounts(Utf8JsonWriter writer, DeathCounts counts)
+    {
+        writer.WriteNumber("starvation", counts.Starvation);
+        writer.WriteNumber("predation", counts.Predation);
+        writer.WriteNumber("aging", counts.Aging);
+        writer.WriteNumber("total", counts.Total);
     }
 
     private static void WriteController(Utf8JsonWriter writer, SaveSummary save)

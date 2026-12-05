@@ -16,14 +16,16 @@ dotnet build samples/Origo.EvolutionDemo.Analysis/Origo.EvolutionDemo.Analysis.c
 
 The tool reads the current v7 SND save produced by the demo. It accepts either
 a save slot directory, a `level_<id>` directory, or the `snd_scene.json` file
-itself. A `--save` directory that resolves to several save scenes (for example
-the parent directory of all slots) is a hard error unless `--pool` is passed;
-`--pool` analyzes those scenes as one pooled input. The reader requires the
-demo controller with `evo.genomeVersion = 7`, `evo.time`, and `evo.tick`;
-missing metadata, malformed entities, and creatures without a usable
-`evo.bodyGenome` are reported instead of being silently defaulted. Saves whose
-slot lacks `.payload.sha`, or that contain a `.write_in_progress` marker, emit
-integrity warnings.
+itself. A multi-box save contains several `level_<id>` scenes; pass
+`--box <id>` to select one ecology box. Input that mixes different boxes is
+rejected with the box ids, and `--pool` never merges distinct boxes. A `--save`
+directory that resolves to several same-box save scenes (for example the parent
+directory of all slots) is a hard error unless `--pool` is passed. The reader
+requires the box-scoped controller: `evo.genomeVersion = 7`, `evo.time`,
+`evo.tick`, `box.id`, and `box.profile`. Missing metadata, malformed entities,
+and creatures without a usable `evo.bodyGenome` are reported instead of being
+silently defaulted. Saves whose slot lacks `.payload.sha`, or that contain a
+`.write_in_progress` marker, emit integrity warnings.
 
 ```bash
 dotnet run --project samples/Origo.EvolutionDemo.Analysis -c Release -- \
@@ -38,7 +40,8 @@ dotnet run --project samples/Origo.EvolutionDemo.Analysis -c Release -- \
 
 ```text
 --save <path>            v7 save slot, level directory, or snd_scene.json; repeat to pool
---pool                   allow one --save directory to expand to several save scenes
+--box <id>               select one ecology box from multi-box saves
+--pool                   allow one --save directory to expand to several same-box save scenes
 --out <path>             HTML report (default genome-report.html); a sibling .clusters.csv is always written
 --max <n>                per-save analyzed row cap; 0 analyzes every creature (default 5000)
 --seed <n>               seed for per-save sampling, k-means/Jaccard restarts, and bootstrap ARI (default 1)
@@ -53,6 +56,10 @@ dotnet run --project samples/Origo.EvolutionDemo.Analysis -c Release -- \
 --timeline-csv <path>    one row per save: time, tick, counts, ecology/access/diet deltas, controller counters, feature means
 --timeline-percentiles   add p50/p90/p95 columns for key features to the timeline CSV
 --features-csv <path>    one row per analyzed creature with every feature value and its cluster
+--lineages-csv <path>    one row per living mutation lineage per save
+--root-lineages-csv <path> one row per living root lineage per save
+--root-mortality-csv <path> one row per root death total per save
+--root-survival-csv <path> one row per root per save, living/extinct plus deltas
 --metrics-json <path>    machine-readable metrics, same numbers as the HTML report
 --enrichment-csv <path>  every tested signature with counts, odds, p, and BH q values
 ```
@@ -71,16 +78,22 @@ genome-report.html
 genome-report.clusters.csv   name,save,lineage,generation,cluster (DBSCAN noise = -1)
 timeline.csv                 only with --timeline-csv
 features.csv                 only with --features-csv
+lineages.csv                 only with --lineages-csv
+root-lineages.csv            only with --root-lineages-csv
+root-mortality.csv           only with --root-mortality-csv
+root-survival.csv            only with --root-survival-csv
 metrics.json                 only with --metrics-json
 enrichment.csv               only with --enrichment-csv
 ```
 
 The optional timeline CSV has one row per save (sorted by simulation time) with
 the save id, time, tick, full creature population, analyzed rows, food, corpses,
-food sources, the ecology/access/diet columns listed below, every controller
-counter as `controller.<key>` (numeric, string, and boolean values), the mean of
-every extracted feature column, and (with `--timeline-percentiles`) p50/p90/p95
-for the key age/energy/kill/generation/diet/body columns. A save that contributed
+food sources, the ecology/access/diet columns listed below, the mutation
+`lineage.*` and stable `rootLineage.*` columns, spawn-origin counts, death-cause
+counters, every controller counter as `controller.<key>` (numeric, string, and
+boolean values), the mean of every extracted feature column, and (with
+`--timeline-percentiles`) p50/p90/p95 for the key
+age/energy/kill/generation/diet/body columns. A save that contributed
 no analyzable rows keeps its row with a blank feature mean. Prefer it over cluster
 composition for time-series questions: a pooled clustering can separate snapshots
 by age/complexity gradient instead of lineage.
@@ -112,6 +125,57 @@ per-save numeric `saves[].food` count remains unchanged; the typed inventory is
   = killsDelta / deathsEstimated` when positive. These are estimates: a game build
   without `evo.enrichmentSpawns` makes the death estimate a lower bound and the
   predation share an upper bound.
+- `lineage.count/founderLineages/founderLineageShare/gen0Share`: living
+  mutation-lineage structure in the save. `largestShare` is the largest living lineage's share;
+  `entropy` is normalized Shannon entropy over lineage sizes (0 with fewer than
+  two lineages). `new` and `lost` compare lineage ids with the previous save;
+  `newGen0` counts new ids that contain a generation-0 creature; `priorSurvival`
+  is the share of previous ids still present; `turnover = (new + lost) /
+  (previous + current)`. The first save has no prior comparison, so
+  `priorSurvival` is blank and new/lost/turnover are 0.
+  `newGen0` is a founder-injection proxy, not an enrichment-only marker: organ
+  innovation also creates generation-0 messengers with new lineages.
+  **Lineage ids are mutation clusters, not stable family ids.** The game assigns
+  a new id when a child accumulates enough mutations, so `new`, `lost`,
+  `priorSurvival`, and `turnover` mostly describe mutation-lineage churn.
+  `rootLineage.*` uses `evo.rootLineage`, inherited unchanged through mutation
+  lineage changes; it is the stable ancestry view. For saves written before the
+  field existed, root lineage falls back to the mutation lineage.
+- `origin.founders/children/enrichment/innovation/overgrowth/unknown`: living
+  creatures by `evo.spawnOrigin`. Older saves report all `unknown`.
+- `death.starvation/predation/aging/total`: cumulative controller counters for
+  zero-energy death, lethal spike death, and maximum-age death. Older saves
+  with none of the counters leave these columns blank; if only part of the
+  counter set exists, the missing causes are treated as zero so partial data is
+  still visible.
+- `rootBirthsSequence.totalBirths/topRootLineage/topRootBirths/topRootShare`:
+  cumulative births by stable root, including ordinary and overgrowth births
+  but not founder injections. `--root-survival-csv` adds `births`, `netGrowth`,
+  `intervalBirths`, and `intervalNetGrowth` to every root row.
+- `rootSurvival.summary`: distinct/initial/final/extinct roots, extinction
+  share, median/mean extinct-root lifetime, and mean interval hazard.
+  `rootSurvival.points` carries living/new/lost, hazard, and retention per save.
+  Hazard is lost roots divided by previous living roots; it is null for the
+  first save.
+
+`--lineages-csv` writes one row per living mutation lineage per save:
+`save,time,lineage,creatures,share,founderCreatures,minGeneration,maxGeneration,isNew,isNewGen0`.
+`--root-lineages-csv` writes the same shape with `rootLineage` for stable ancestry.
+`--root-mortality-csv` writes one row per root with cumulative starvation,
+predation, aging, total, interval deltas, whether the root is still living in
+that save, and its living creature count. `--root-survival-csv` joins living
+root details and death counters: one row per root per save, with living,
+extinct, cumulative causes, and interval deltas. The interval columns compare
+consecutive saves; the first save's interval is its cumulative total.
+`metrics-json` carries the same per-save values under `saves[].lineage`,
+`saves[].rootLineage`, `saves[].spawnOrigins`, and `saves[].deaths`. Sequence
+summaries are `lineageSequence` and `rootLineageSequence` (`distinctLineages`,
+`peakLivingLineages`, `finalLivingLineages`, `totalNewLineages`,
+`totalNewGen0Lineages`, `lostLineages`, `meanPriorLineageSurvival`,
+`meanLineageTurnover`), `spawnOrigins`, `mortalitySequence` (latest
+cumulative counts and cause shares), `rootMortalitySequence` (latest
+per-root totals and shares), `rootMortality` (latest root × cause rows),
+`rootBirthsSequence`, and `rootBirths` (latest births by root).
 
 The report contains:
 
@@ -124,6 +188,9 @@ The report contains:
 - a food/access/origin table with food-type inventory, live patch count/radius/
   coverage, food-in-sense and food-in-300 shares, nearest-food/source medians,
   founder share, mean generation, and living/experienced diet composition;
+- living lineage tables for mutation lineages and stable root lineages, plus a
+  spawn-origin table (founder, child, enrichment, innovation, overgrowth,
+  unknown) and a cumulative death-cause table;
 - PCA scatter with the explained-variance percentages on the axes, plus the
   per-component explained-variance table;
 - cluster feature profile and top differentiating structural/body/neural/
@@ -230,6 +297,105 @@ The report contains:
   The report and metrics JSON always show analyzed/total/skipped counts, and the
   report lists reader warnings (ignored malformed/unknown entities, integrity
   markers).
+
+### Event-rate intervals
+
+`--event-rates-csv` derives per-interval rates from any cumulative numeric
+controller counter, without game-side changes:
+
+```bash
+origo-analysis genome --save <s1> --save <s2> \
+  --event-rates-csv rates.csv \
+  --rate-key evo.births --rate-key evo.spikeKills
+```
+
+Each row is `save,time,intervalSeconds,key,delta,ratePerSecond,reset`. Counters
+that decrease are treated as a reset and the ending value is used. This is the
+generic mechanism for short-window rates: choose any controller key exposed by
+the game.
+
+## Batch comparison
+
+`batch` reads per-run metrics JSON files and compares regimes without
+rerunning the simulation:
+
+```bash
+origo-analysis batch \
+  --metrics out/seed-1/metrics.json \
+  --metrics out/seed-2/metrics.json \
+  --out batch.html --csv batch.csv --json batch.json
+```
+
+It reports per-run population, mutation/root lineages, enrichment founders,
+deaths, mortality shares, roots with deaths, and top-root share/living state.
+The HTML groups runs into high (>1,000 final creatures) and low regimes and
+shows medians for population, roots, predation, top-root share, and the share of
+runs whose top root is still alive. JSON also carries `runCount`, `highRuns`,
+`lowRuns`, `highShare`, a 95% Wilson interval (`highShareLow`/`High`), and
+per-run roots-ever/extinct counts.
+
+### Automatic manifest discovery
+
+`manifest` scans a run tree for `metrics.json` files and writes a portable
+manifest:
+
+```bash
+origo-analysis manifest --dir runs/ --out experiment.manifest.json \
+  --name planned-batch --protocol "3600 s, fresh planned" \
+  --label policy=planned
+```
+
+- Every `metrics.json` becomes a run; paths are relative to the output.
+- A flat `run.json` beside `metrics.json` contributes per-run labels; a default
+  `run=<directory>` label is added when absent.
+- `--metric name=path` / `--bool-metric name=path` select custom metrics;
+  without them the current Evolution Demo standard set is emitted.
+- `--label` adds a fixed label to every run.
+
+### Manifest-driven comparison
+
+For new mechanics, do not add another hardcoded comparison. Put the experiment
+axes in labels and the outcome columns in JSON paths:
+
+```json
+{
+  "schemaVersion": 1,
+  "name": "trait-policy-factorial",
+  "protocol": "3,600 s, fresh planned, 5 seeds per cell",
+  "metrics": [
+    {"name": "population", "path": "saves[-1].creatures"},
+    {"name": "roots", "path": "saves[-1].rootLineage.count"},
+    {"name": "topRootShare", "path": "rootMortalitySequence.topRootShare"},
+    {"name": "topRootLiving", "path": "rootMortalitySequence.topRootLiving", "kind": "boolean"},
+    {"name": "deathsPerLiving", "expression": "deaths / population"}
+  ],
+  "runs": [
+    {
+      "metrics": "seed-1/metrics.json",
+      "labels": {"variant": "A", "trait": "slow", "seed": "1"}
+    }
+  ]
+}
+```
+
+```bash
+origo-analysis batch --manifest experiment.json --group-by variant,trait \
+  --out groups.html --csv groups.csv --json groups.json
+```
+
+- Metrics are addressed by a restricted JSON path: object keys plus `[n]`/`[-1]`
+  array indexes, or by an arithmetic `expression` over **earlier** numeric
+  metrics (`+ - * /`, parentheses, numbers, metric names).
+- Labels are arbitrary strings; `--group-by` selects any subset. Missing labels
+  fail explicitly.
+- Numeric metrics report count/min/median/max. Boolean metrics report a
+  proportion with a 95% Wilson interval.
+- Expressions are evaluated in manifest order; reference earlier metrics only,
+  and division by zero or non-finite results fail explicitly.
+- `schemaVersion` must be 1; the schema is
+  [manifest.schema.json](Batch/manifest.schema.json).
+- The legacy `--metrics` mode keeps the population high/low view as a
+  convenience; new mechanics should use manifests.
 
 ## Performance analysis
 

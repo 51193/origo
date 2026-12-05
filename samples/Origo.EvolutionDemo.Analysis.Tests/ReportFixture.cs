@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Origo.EvolutionDemo.Analysis.Genome;
 using Origo.EvolutionDemo.Analysis.Math;
+using Origo.EvolutionDemo.Logic.Gameplay;
 
 namespace Origo.EvolutionDemo.Analysis.Tests;
 
@@ -102,6 +103,36 @@ internal static class ReportFixture
             0.2d,
             0.8d,
             [])).ToArray();
+        var lineage = new LineageAnalysis(
+            [.. saves.Select(save => new SaveLineage(
+                save.Id,
+                save.Path,
+                save.Time,
+                save.Tick,
+                new LineageSummary(2, 1, 0.5d, 10, 0.5d, 0.6d, 0.9d, 0, 0, 0, null, 0d),
+                new LineageSummary(2, 1, 0.5d, 10, 0.5d, 0.6d, 0.9d, 0, 0, 0, null, 0d),
+                new SpawnOriginCounts(0, 20, 0, 0, 0, 0)))],
+            [],
+            [],
+            new LineageSequenceSummary(2, 2, 2, 0, 0, 0, null, null),
+            new LineageSequenceSummary(2, 2, 2, 0, 0, 0, null, null),
+            new SpawnOriginCounts(0, 60, 0, 0, 0, 0));
+        IReadOnlyDictionary<int, RootDeathTally> rootDeaths = new Dictionary<int, RootDeathTally>
+        {
+            [1] = new(2, 3, 1),
+        };
+        IReadOnlyDictionary<int, int> rootBirths = new Dictionary<int, int> { [1] = 100 };
+        var births = new BirthsAnalysis(
+            [.. saves.Select(save => new SaveBirths(save.Id, save.Path, save.Time, save.Tick, rootBirths))],
+            rootBirths,
+            new RootBirthsSummary(1, 100, 1, 100, 1d));
+        var mortality = new MortalityAnalysis(
+            [.. saves.Select(save => new SaveMortality(
+                save.Id, save.Path, save.Time, save.Tick, new DeathCounts(2, 3, 1), rootDeaths))],
+            new MortalitySequenceSummary(new DeathCounts(6, 9, 3), 0.5d, 1 / 3d, 1 / 6d),
+            rootDeaths,
+            new RootMortalitySummary(1, new DeathCounts(6, 9, 3), 0.5d, 1 / 3d, 1 / 6d));
+        var rootSurvival = RootSurvivalAnalyzer.Analyze(lineage);
         var finalLabels = labels.ToArray();
         var clustering = new KMeans.Result(
             finalLabels,
@@ -125,6 +156,10 @@ internal static class ReportFixture
             new GenomeReportOptions(1, 5000, "all", "kmeans", 0, stabilityRounds, 0d, 5, 10, false),
             saves,
             ecology,
+            lineage,
+            mortality,
+            births,
+            rootSurvival,
             rows,
             100,
             100,

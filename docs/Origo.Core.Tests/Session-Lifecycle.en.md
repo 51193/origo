@@ -249,6 +249,8 @@ session manager lifecycle API (create/find/destroy/enumerate) and the kernel-int
 |-------------|-----------------|-----------|
 | `PersistProgress_WritesFullTopologyIncludingBackgroundSessions` | PersistProgress writes full topology (foreground + background) | session-model: Session Topology |
 | `SwitchForeground_PreservesBackgroundSessionsInTopology` | Background info preserved in topology after switch | session-model |
+| `SwapForeground_PreservesOldForegroundAsBackground` | Swapping foreground preserves the old foreground as a sync-process background box | session-model: Box Swap |
+| `SwapForeground_RequiresMountedTargetAndLeavesForegroundUntouched` | Swap rejects a missing target before mutating the foreground | session-model: Box Swap |
 | `SwitchForeground_WithoutBackgroundSessions_TopologyIsForegroundOnly` | Topology is foreground-only when no backgrounds | session-model |
 | `SwitchForeground_WithMultipleBackgroundSessions_PreservesAllInTopology` | All backgrounds preserved in topology with multiple | session-model |
 | `SaveBackgroundSession_ThenSwitch_WritesAllLevelDataToCurrent` | Save background→Switch writes level data to current/ | session-model |

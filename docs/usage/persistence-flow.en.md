@@ -46,6 +46,12 @@ rejects an unpaired UTF-16 surrogate (JSON strings cannot carry it losslessly â€
 the encoder would replace it with U+FFFD), and a mismatched
 `SaveGamePayload.SaveId` target is rejected before hashing as well.
 
+The extra/ side of the combined hash is canonical: a format tag and the file
+count frame the feed, and each relative file name and content hash is
+length-prefixed. Two distinct extra-file sets therefore cannot hash-equal by
+moving bytes across a name/content boundary, and a changed extra/ set always
+rewrites the snapshot instead of being skipped as an unchanged retry.
+
 The write target id must be non-empty because it names `save_{id}/`. A payload
 whose `SaveGamePayload.SaveId` is non-empty must equal the target id: the write
 fails with `ArgumentException` when they differ (including a set payload id with
@@ -84,6 +90,15 @@ an empty target), and an empty `SaveId` means the target id names the slot.
 6. After the snapshot succeeds, delete `current/.write_in_progress`. If the
    snapshot fails, leave the marker in place so the next read of `current/` is
    rejected; the failure is logged and rethrown.
+
+A partial checkpoint (`WriteLevelPayloadOnlyToCurrent` or
+`WriteProgressOnlyToCurrent`) writes only one component. It refuses to start
+when `current/.write_in_progress` already exists, because that marker belongs to
+an interrupted write of another component; deleting it after the partial write
+would declare the whole directory healthy while the other component remained
+half-written. The call fails before writing, leaves the marker in place, and
+requires a full payload write or an explicit recovery before partial
+checkpoints are accepted again.
 
 The backup is never deleted before the new snapshot is installed. A crash
 between the two renames leaves a complete `.bak` that the next list or direct

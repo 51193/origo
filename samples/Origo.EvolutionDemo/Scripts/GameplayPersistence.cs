@@ -4,35 +4,19 @@ using Origo.EvolutionDemo.Logic.Gameplay;
 
 namespace Origo.EvolutionDemo;
 
-/// <summary>
-///     Single persistence boundary for the two progression scopes:
-///     the account-wide meta profile and the per-world controller mirror.
-/// </summary>
+/// <summary>Single persistence boundary for a box's controller progression mirror.</summary>
 public sealed class GameplayPersistence
 {
     private readonly EvolutionGameSession _session;
-    private readonly IProfileStorage _profileStorage;
 
-    public GameplayPersistence(EvolutionGameSession session, IProfileStorage profileStorage)
+    public GameplayPersistence(EvolutionGameSession session)
     {
-        ArgumentNullException.ThrowIfNull(session);
-        ArgumentNullException.ThrowIfNull(profileStorage);
         _session = session;
-        _profileStorage = profileStorage;
     }
-
-    public bool TryLoadProfile() => GameplayProfileStore.TryLoad(_session.Runtime, _profileStorage);
 
     public void Flush(ISndEntity? controller)
     {
-        if (controller is null)
-        {
-            GameplayProfileStore.Save(_session.Runtime.Progression, _profileStorage);
-            return;
-        }
-
-        GameplayStateSync.Save(controller, _session.Runtime, _profileStorage);
+        if (controller is not null)
+            GameplayStateSync.Save(controller, _session.Runtime);
     }
-
-    public void FlushProfile() => GameplayProfileStore.Save(_session.Runtime.Progression, _profileStorage);
 }

@@ -1,0 +1,1277 @@
+{
+ "schema": 1,
+ "date": "2026-11-27",
+ "game_commit": "e1cae921",
+ "analysis_tool_commit": "e1cae921",
+ "protocol": "seed 20261301, fresh planned, 3600 s, 300 s checkpoints, enrichment on, predation off/on; analysis of 1500/3000/final saves",
+ "runs": [
+  {
+   "cell": "e1p0",
+   "enrichment": true,
+   "predation": false,
+   "final_population": 2497,
+   "living_roots": 407,
+   "living_root_gen0": 335,
+   "mutation_lineages": 1842,
+   "spawn_origins": {
+    "founders": 0,
+    "children": 2156,
+    "enrichment": 335,
+    "innovation": 0,
+    "overgrowth": 6,
+    "unknown": 0
+   },
+   "deaths": {
+    "starvation": 68217,
+    "predation": 0,
+    "aging": 5554,
+    "total": 73771
+   },
+   "roots_with_deaths": 4430,
+   "top_roots": [
+    {
+     "rootLineage": 4,
+     "starvation": 30706,
+     "predation": 0,
+     "aging": 2983,
+     "total": 33689
+    },
+    {
+     "rootLineage": 26,
+     "starvation": 5585,
+     "predation": 0,
+     "aging": 228,
+     "total": 5813
+    },
+    {
+     "rootLineage": 3,
+     "starvation": 2604,
+     "predation": 0,
+     "aging": 307,
+     "total": 2911
+    },
+    {
+     "rootLineage": 18119,
+     "starvation": 1496,
+     "predation": 0,
+     "aging": 83,
+     "total": 1579
+    },
+    {
+     "rootLineage": 6,
+     "starvation": 1051,
+     "predation": 0,
+     "aging": 290,
+     "total": 1341
+    }
+   ],
+   "top_root_intervals": {
+    "3": [
+     {
+      "time": "1500.081",
+      "starvation": 2075,
+      "predation": 0,
+      "aging": 223,
+      "total": 2298,
+      "living": true
+     },
+     {
+      "time": "3000.076",
+      "starvation": 529,
+      "predation": 0,
+      "aging": 84,
+      "total": 613,
+      "living": false
+     },
+     {
+      "time": "3600.061",
+      "starvation": 0,
+      "predation": 0,
+      "aging": 0,
+      "total": 0,
+      "living": false
+     }
+    ],
+    "4": [
+     {
+      "time": "1500.081",
+      "starvation": 7809,
+      "predation": 0,
+      "aging": 781,
+      "total": 8590,
+      "living": true
+     },
+     {
+      "time": "3000.076",
+      "starvation": 18522,
+      "predation": 0,
+      "aging": 1915,
+      "total": 20437,
+      "living": true
+     },
+     {
+      "time": "3600.061",
+      "starvation": 4375,
+      "predation": 0,
+      "aging": 287,
+      "total": 4662,
+      "living": true
+     }
+    ],
+    "6": [
+     {
+      "time": "1500.081",
+      "starvation": 733,
+      "predation": 0,
+      "aging": 203,
+      "total": 936,
+      "living": true
+     },
+     {
+      "time": "3000.076",
+      "starvation": 318,
+      "predation": 0,
+      "aging": 87,
+      "total": 405,
+      "living": false
+     },
+     {
+      "time": "3600.061",
+      "starvation": 0,
+      "predation": 0,
+      "aging": 0,
+      "total": 0,
+      "living": false
+     }
+    ],
+    "26": [
+     {
+      "time": "1500.081",
+      "starvation": 2444,
+      "predation": 0,
+      "aging": 68,
+      "total": 2512,
+      "living": true
+     },
+     {
+      "time": "3000.076",
+      "starvation": 2955,
+      "predation": 0,
+      "aging": 149,
+      "total": 3104,
+      "living": true
+     },
+     {
+      "time": "3600.061",
+      "starvation": 186,
+      "predation": 0,
+      "aging": 11,
+      "total": 197,
+      "living": true
+     }
+    ],
+    "18119": [
+     {
+      "time": "3000.076",
+      "starvation": 420,
+      "predation": 0,
+      "aging": 18,
+      "total": 438,
+      "living": true
+     },
+     {
+      "time": "3600.061",
+      "starvation": 1076,
+      "predation": 0,
+      "aging": 65,
+      "total": 1141,
+      "living": true
+     }
+    ]
+   },
+   "final_living_roots": 407,
+   "final_extinct_roots": 4257
+  },
+  {
+   "cell": "e1p1",
+   "enrichment": true,
+   "predation": true,
+   "final_population": 425,
+   "living_roots": 91,
+   "living_root_gen0": 48,
+   "mutation_lineages": 321,
+   "spawn_origins": {
+    "founders": 0,
+    "children": 370,
+    "enrichment": 48,
+    "innovation": 0,
+    "overgrowth": 7,
+    "unknown": 0
+   },
+   "deaths": {
+    "starvation": 25496,
+    "predation": 33508,
+    "aging": 1828,
+    "total": 60832
+   },
+   "roots_with_deaths": 3991,
+   "top_roots": [
+    {
+     "rootLineage": 4,
+     "starvation": 15351,
+     "predation": 12568,
+     "aging": 837,
+     "total": 28756
+    },
+    {
+     "rootLineage": 6,
+     "starvation": 3696,
+     "predation": 2321,
+     "aging": 635,
+     "total": 6652
+    },
+    {
+     "rootLineage": 26,
+     "starvation": 1454,
+     "predation": 681,
+     "aging": 32,
+     "total": 2167
+    },
+    {
+     "rootLineage": 3,
+     "starvation": 1722,
+     "predation": 214,
+     "aging": 177,
+     "total": 2113
+    },
+    {
+     "rootLineage": 5,
+     "starvation": 827,
+     "predation": 130,
+     "aging": 81,
+     "total": 1038
+    }
+   ],
+   "top_root_intervals": {
+    "3": [
+     {
+      "time": "1500.081",
+      "starvation": 1610,
+      "predation": 76,
+      "aging": 165,
+      "total": 1851,
+      "living": true
+     },
+     {
+      "time": "3000.076",
+      "starvation": 112,
+      "predation": 138,
+      "aging": 12,
+      "total": 262,
+      "living": false
+     },
+     {
+      "time": "3600.061",
+      "starvation": 0,
+      "predation": 0,
+      "aging": 0,
+      "total": 0,
+      "living": false
+     }
+    ],
+    "4": [
+     {
+      "time": "1500.081",
+      "starvation": 6155,
+      "predation": 1758,
+      "aging": 402,
+      "total": 8315,
+      "living": true
+     },
+     {
+      "time": "3000.076",
+      "starvation": 8399,
+      "predation": 8557,
+      "aging": 422,
+      "total": 17378,
+      "living": true
+     },
+     {
+      "time": "3600.061",
+      "starvation": 797,
+      "predation": 2253,
+      "aging": 13,
+      "total": 3063,
+      "living": true
+     }
+    ],
+    "5": [
+     {
+      "time": "1500.081",
+      "starvation": 318,
+      "predation": 40,
+      "aging": 52,
+      "total": 410,
+      "living": true
+     },
+     {
+      "time": "3000.076",
+      "starvation": 509,
+      "predation": 90,
+      "aging": 29,
+      "total": 628,
+      "living": false
+     },
+     {
+      "time": "3600.061",
+      "starvation": 0,
+      "predation": 0,
+      "aging": 0,
+      "total": 0,
+      "living": false
+     }
+    ],
+    "6": [
+     {
+      "time": "1500.081",
+      "starvation": 1507,
+      "predation": 555,
+      "aging": 325,
+      "total": 2387,
+      "living": true
+     },
+     {
+      "time": "3000.076",
+      "starvation": 2189,
+      "predation": 1766,
+      "aging": 310,
+      "total": 4265,
+      "living": false
+     },
+     {
+      "time": "3600.061",
+      "starvation": 0,
+      "predation": 0,
+      "aging": 0,
+      "total": 0,
+      "living": false
+     }
+    ],
+    "26": [
+     {
+      "time": "1500.081",
+      "starvation": 1224,
+      "predation": 426,
+      "aging": 26,
+      "total": 1676,
+      "living": true
+     },
+     {
+      "time": "3000.076",
+      "starvation": 230,
+      "predation": 255,
+      "aging": 6,
+      "total": 491,
+      "living": false
+     },
+     {
+      "time": "3600.061",
+      "starvation": 0,
+      "predation": 0,
+      "aging": 0,
+      "total": 0,
+      "living": false
+     }
+    ]
+   },
+   "final_living_roots": 91,
+   "final_extinct_roots": 3923
+  }
+ ],
+ "additional_planned_runs_20261411_15": [
+  {
+   "seed": 20261411,
+   "final_population": 505,
+   "living_roots": 117,
+   "enrichment_founders": 71,
+   "deaths": {
+    "starvation": 26240,
+    "predation": 28947,
+    "aging": 1200,
+    "total": 56387
+   },
+   "predation_share": 0.5133630092042492,
+   "roots_with_deaths": 4201,
+   "extinct_roots": 4114,
+   "top_root": 2,
+   "top_root_deaths": 19762,
+   "top_root_share": 0.350471,
+   "top_root_living": false
+  },
+  {
+   "seed": 20261412,
+   "final_population": 342,
+   "living_roots": 96,
+   "enrichment_founders": 52,
+   "deaths": {
+    "starvation": 26968,
+    "predation": 29455,
+    "aging": 2375,
+    "total": 58798
+   },
+   "predation_share": 0.5009524133473928,
+   "roots_with_deaths": 4029,
+   "extinct_roots": 3952,
+   "top_root": 4,
+   "top_root_deaths": 22084,
+   "top_root_share": 0.375591,
+   "top_root_living": false
+  },
+  {
+   "seed": 20261413,
+   "final_population": 278,
+   "living_roots": 86,
+   "enrichment_founders": 46,
+   "deaths": {
+    "starvation": 29992,
+    "predation": 25051,
+    "aging": 2544,
+    "total": 57587
+   },
+   "predation_share": 0.4350113740948478,
+   "roots_with_deaths": 3481,
+   "extinct_roots": 3412,
+   "top_root": 1,
+   "top_root_deaths": 22069,
+   "top_root_share": 0.383229,
+   "top_root_living": false
+  },
+  {
+   "seed": 20261414,
+   "final_population": 411,
+   "living_roots": 89,
+   "enrichment_founders": 54,
+   "deaths": {
+    "starvation": 25896,
+    "predation": 26554,
+    "aging": 2143,
+    "total": 54593
+   },
+   "predation_share": 0.4863993552286923,
+   "roots_with_deaths": 4077,
+   "extinct_roots": 4008,
+   "top_root": 5,
+   "top_root_deaths": 17880,
+   "top_root_share": 0.327515,
+   "top_root_living": false
+  },
+  {
+   "seed": 20261415,
+   "final_population": 237,
+   "living_roots": 80,
+   "enrichment_founders": 42,
+   "deaths": {
+    "starvation": 36745,
+    "predation": 21873,
+    "aging": 2273,
+    "total": 60891
+   },
+   "predation_share": 0.35921564763265507,
+   "roots_with_deaths": 2302,
+   "extinct_roots": 2231,
+   "top_root": 3,
+   "top_root_deaths": 36797,
+   "top_root_share": 0.604309,
+   "top_root_living": false
+  }
+ ],
+ "additional_protocol": "5 fresh planned seeds, 3600 s, 300 s checkpoints, no forced enrichment/predation",
+ "regime_batch": {
+  "date": "2026-11-28",
+  "runs": [
+   {
+    "source": ".scratch/planned-high-root/20261303.json",
+    "seed": 20261303,
+    "finalPopulation": 1679,
+    "regime": "high",
+    "mutationLineages": 1120,
+    "rootLineages": 3,
+    "rootGen0": 0,
+    "enrichment": 0,
+    "deaths": 71487,
+    "predationShare": 0.19162924727572844,
+    "starvationShare": 0.782394001706604,
+    "agingShare": 0.025976751017667547,
+    "rootsWithDeaths": 23,
+    "topRoot": 4,
+    "topRootDeaths": 53557,
+    "topRootShare": 0.7491851665337754,
+    "topRootLiving": true
+   },
+   {
+    "source": ".scratch/planned-high-root/20261311.json",
+    "seed": 20261311,
+    "finalPopulation": 275,
+    "regime": "low",
+    "mutationLineages": 222,
+    "rootLineages": 100,
+    "rootGen0": 56,
+    "enrichment": 56,
+    "deaths": 53564,
+    "predationShare": 0.49734896572324694,
+    "starvationShare": 0.4305317003957882,
+    "agingShare": 0.07211933388096482,
+    "rootsWithDeaths": 4315,
+    "topRoot": 6,
+    "topRootDeaths": 28965,
+    "topRootShare": 0.5407549846912105,
+    "topRootLiving": false
+   },
+   {
+    "source": ".scratch/planned-high-root/20261317.json",
+    "seed": 20261317,
+    "finalPopulation": 1796,
+    "regime": "high",
+    "mutationLineages": 1280,
+    "rootLineages": 1,
+    "rootGen0": 0,
+    "enrichment": 0,
+    "deaths": 69649,
+    "predationShare": 0.19536533187841892,
+    "starvationShare": 0.7095435684647303,
+    "agingShare": 0.09509109965685078,
+    "rootsWithDeaths": 21,
+    "topRoot": 3,
+    "topRootDeaths": 58037,
+    "topRootShare": 0.8332782954529139,
+    "topRootLiving": true
+   },
+   {
+    "source": ".scratch/planned-high-root/20261404.json",
+    "seed": 20261404,
+    "finalPopulation": 1546,
+    "regime": "high",
+    "mutationLineages": 1061,
+    "rootLineages": 3,
+    "rootGen0": 0,
+    "enrichment": 0,
+    "deaths": 65129,
+    "predationShare": 0.16353698045417556,
+    "starvationShare": 0.7970796419413779,
+    "agingShare": 0.03938337760444656,
+    "rootsWithDeaths": 24,
+    "topRoot": 6,
+    "topRootDeaths": 27423,
+    "topRootShare": 0.42105667214297776,
+    "topRootLiving": true
+   },
+   {
+    "source": ".scratch/planned-high-root/20261405.json",
+    "seed": 20261405,
+    "finalPopulation": 1603,
+    "regime": "high",
+    "mutationLineages": 1086,
+    "rootLineages": 5,
+    "rootGen0": 0,
+    "enrichment": 0,
+    "deaths": 74009,
+    "predationShare": 0.22755340566687834,
+    "starvationShare": 0.6854031266467592,
+    "agingShare": 0.08704346768636247,
+    "rootsWithDeaths": 26,
+    "topRoot": 4,
+    "topRootDeaths": 40401,
+    "topRootShare": 0.5458930670594117,
+    "topRootLiving": true
+   },
+   {
+    "source": ".scratch/planned-root-deaths/20261411.json",
+    "seed": 20261411,
+    "finalPopulation": 505,
+    "regime": "low",
+    "mutationLineages": 370,
+    "rootLineages": 117,
+    "rootGen0": 71,
+    "enrichment": 71,
+    "deaths": 56387,
+    "predationShare": 0.5133630092042492,
+    "starvationShare": 0.465355489740543,
+    "agingShare": 0.02128150105520776,
+    "rootsWithDeaths": 4201,
+    "topRoot": 2,
+    "topRootDeaths": 19762,
+    "topRootShare": 0.3504708532108465,
+    "topRootLiving": false
+   },
+   {
+    "source": ".scratch/planned-root-deaths/20261412.json",
+    "seed": 20261412,
+    "finalPopulation": 342,
+    "regime": "low",
+    "mutationLineages": 274,
+    "rootLineages": 96,
+    "rootGen0": 52,
+    "enrichment": 52,
+    "deaths": 58798,
+    "predationShare": 0.5009524133473928,
+    "starvationShare": 0.45865505629443176,
+    "agingShare": 0.04039253035817545,
+    "rootsWithDeaths": 4029,
+    "topRoot": 4,
+    "topRootDeaths": 22084,
+    "topRootShare": 0.37559100649681965,
+    "topRootLiving": false
+   },
+   {
+    "source": ".scratch/planned-root-deaths/20261413.json",
+    "seed": 20261413,
+    "finalPopulation": 278,
+    "regime": "low",
+    "mutationLineages": 220,
+    "rootLineages": 86,
+    "rootGen0": 46,
+    "enrichment": 46,
+    "deaths": 57587,
+    "predationShare": 0.4350113740948478,
+    "starvationShare": 0.5208119888169205,
+    "agingShare": 0.04417663708823172,
+    "rootsWithDeaths": 3481,
+    "topRoot": 1,
+    "topRootDeaths": 22069,
+    "topRootShare": 0.3832288537343498,
+    "topRootLiving": false
+   },
+   {
+    "source": ".scratch/planned-root-deaths/20261414.json",
+    "seed": 20261414,
+    "finalPopulation": 411,
+    "regime": "low",
+    "mutationLineages": 318,
+    "rootLineages": 89,
+    "rootGen0": 54,
+    "enrichment": 54,
+    "deaths": 54593,
+    "predationShare": 0.4863993552286923,
+    "starvationShare": 0.4743465279431429,
+    "agingShare": 0.039254116828164785,
+    "rootsWithDeaths": 4077,
+    "topRoot": 5,
+    "topRootDeaths": 17880,
+    "topRootShare": 0.3275145165131061,
+    "topRootLiving": false
+   },
+   {
+    "source": ".scratch/planned-root-deaths/20261415.json",
+    "seed": 20261415,
+    "finalPopulation": 237,
+    "regime": "low",
+    "mutationLineages": 197,
+    "rootLineages": 80,
+    "rootGen0": 42,
+    "enrichment": 42,
+    "deaths": 60891,
+    "predationShare": 0.35921564763265507,
+    "starvationShare": 0.6034553546501125,
+    "agingShare": 0.03732899771723243,
+    "rootsWithDeaths": 2302,
+    "topRoot": 3,
+    "topRootDeaths": 36797,
+    "topRootShare": 0.604309339639684,
+    "topRootLiving": false
+   }
+  ],
+  "groups": [
+   {
+    "regime": "high",
+    "runs": 4,
+    "medianPopulation": 1641,
+    "medianRoots": 3,
+    "medianPredationShare": 0.19349728957707368,
+    "medianTopRootShare": 0.6475391167965936
+   },
+   {
+    "regime": "low",
+    "runs": 6,
+    "medianPopulation": 310,
+    "medianRoots": 92.5,
+    "medianPredationShare": 0.49187416047596966,
+    "medianTopRootShare": 0.3794099301155847
+   }
+  ],
+  "runs_file": "root-regime-batch.csv"
+ },
+ "unbiased_protocol": "20 fresh planned seeds 20261501-20261520, 3600 s, 300 s checkpoints, no forced content controls, current per-root instrumentation",
+ "unbiased_planned_runs_20261501_20": [
+  {
+   "source": ".scratch/planned-unbiased-root/20261501.json",
+   "seed": 20261501,
+   "finalPopulation": 1587,
+   "regime": "high",
+   "mutationLineages": 1126,
+   "rootLineages": 3,
+   "rootGen0": 0,
+   "enrichment": 0,
+   "deaths": 69287,
+   "predationShare": 0.1999076305800511,
+   "starvationShare": 0.7508623551315543,
+   "agingShare": 0.04923001428839465,
+   "rootsEver": 6,
+   "extinctRoots": 3,
+   "rootsWithDeaths": 27,
+   "topRoot": 4,
+   "topRootDeaths": 39313,
+   "topRootShare": 0.5673935947580354,
+   "topRootLiving": true
+  },
+  {
+   "source": ".scratch/planned-unbiased-root/20261502.json",
+   "seed": 20261502,
+   "finalPopulation": 295,
+   "regime": "low",
+   "mutationLineages": 239,
+   "rootLineages": 92,
+   "rootGen0": 52,
+   "enrichment": 52,
+   "deaths": 45076,
+   "predationShare": 0.5613630313248735,
+   "starvationShare": 0.40777797497559676,
+   "agingShare": 0.030858993699529682,
+   "rootsEver": 177,
+   "extinctRoots": 85,
+   "rootsWithDeaths": 4255,
+   "topRoot": 5,
+   "topRootDeaths": 12637,
+   "topRootShare": 0.2803487443428876,
+   "topRootLiving": true
+  },
+  {
+   "source": ".scratch/planned-unbiased-root/20261503.json",
+   "seed": 20261503,
+   "finalPopulation": 352,
+   "regime": "low",
+   "mutationLineages": 281,
+   "rootLineages": 103,
+   "rootGen0": 57,
+   "enrichment": 57,
+   "deaths": 63523,
+   "predationShare": 0.3976512444311509,
+   "starvationShare": 0.5716669552760417,
+   "agingShare": 0.03068180029280733,
+   "rootsEver": 190,
+   "extinctRoots": 87,
+   "rootsWithDeaths": 2122,
+   "topRoot": 3,
+   "topRootDeaths": 47207,
+   "topRootShare": 0.7431481510633944,
+   "topRootLiving": true
+  },
+  {
+   "source": ".scratch/planned-unbiased-root/20261504.json",
+   "seed": 20261504,
+   "finalPopulation": 374,
+   "regime": "low",
+   "mutationLineages": 293,
+   "rootLineages": 112,
+   "rootGen0": 62,
+   "enrichment": 62,
+   "deaths": 54866,
+   "predationShare": 0.48961105238216746,
+   "starvationShare": 0.4745926438960376,
+   "agingShare": 0.03579630372179492,
+   "rootsEver": 206,
+   "extinctRoots": 94,
+   "rootsWithDeaths": 4534,
+   "topRoot": 4,
+   "topRootDeaths": 10607,
+   "topRootShare": 0.19332555681113986,
+   "topRootLiving": false
+  },
+  {
+   "source": ".scratch/planned-unbiased-root/20261505.json",
+   "seed": 20261505,
+   "finalPopulation": 395,
+   "regime": "low",
+   "mutationLineages": 315,
+   "rootLineages": 91,
+   "rootGen0": 53,
+   "enrichment": 53,
+   "deaths": 72140,
+   "predationShare": 0.373745494871084,
+   "starvationShare": 0.583116163016357,
+   "agingShare": 0.04313834211255891,
+   "rootsEver": 92,
+   "extinctRoots": 1,
+   "rootsWithDeaths": 621,
+   "topRoot": 2,
+   "topRootDeaths": 36015,
+   "topRootShare": 0.4992375935680621,
+   "topRootLiving": true
+  },
+  {
+   "source": ".scratch/planned-unbiased-root/20261506.json",
+   "seed": 20261506,
+   "finalPopulation": 328,
+   "regime": "low",
+   "mutationLineages": 266,
+   "rootLineages": 94,
+   "rootGen0": 52,
+   "enrichment": 52,
+   "deaths": 54764,
+   "predationShare": 0.5046198232415455,
+   "starvationShare": 0.4696698561098532,
+   "agingShare": 0.02571032064860127,
+   "rootsEver": 186,
+   "extinctRoots": 92,
+   "rootsWithDeaths": 4018,
+   "topRoot": 2,
+   "topRootDeaths": 29970,
+   "topRootShare": 0.547257322328537,
+   "topRootLiving": false
+  },
+  {
+   "source": ".scratch/planned-unbiased-root/20261507.json",
+   "seed": 20261507,
+   "finalPopulation": 291,
+   "regime": "low",
+   "mutationLineages": 227,
+   "rootLineages": 78,
+   "rootGen0": 36,
+   "enrichment": 36,
+   "deaths": 55961,
+   "predationShare": 0.5549043083576062,
+   "starvationShare": 0.43140758742695806,
+   "agingShare": 0.01368810421543575,
+   "rootsEver": 142,
+   "extinctRoots": 64,
+   "rootsWithDeaths": 4248,
+   "topRoot": 3,
+   "topRootDeaths": 20099,
+   "topRootShare": 0.35916084415932525,
+   "topRootLiving": false
+  },
+  {
+   "source": ".scratch/planned-unbiased-root/20261508.json",
+   "seed": 20261508,
+   "finalPopulation": 300,
+   "regime": "low",
+   "mutationLineages": 223,
+   "rootLineages": 99,
+   "rootGen0": 58,
+   "enrichment": 58,
+   "deaths": 59211,
+   "predationShare": 0.4241948286635929,
+   "starvationShare": 0.5329921805070004,
+   "agingShare": 0.0428129908294067,
+   "rootsEver": 188,
+   "extinctRoots": 89,
+   "rootsWithDeaths": 3420,
+   "topRoot": 5,
+   "topRootDeaths": 14940,
+   "topRootShare": 0.25231798145614837,
+   "topRootLiving": false
+  },
+  {
+   "source": ".scratch/planned-unbiased-root/20261509.json",
+   "seed": 20261509,
+   "finalPopulation": 310,
+   "regime": "low",
+   "mutationLineages": 260,
+   "rootLineages": 77,
+   "rootGen0": 44,
+   "enrichment": 44,
+   "deaths": 59143,
+   "predationShare": 0.44887814280641836,
+   "starvationShare": 0.5162064825930373,
+   "agingShare": 0.034915374600544447,
+   "rootsEver": 164,
+   "extinctRoots": 87,
+   "rootsWithDeaths": 3304,
+   "topRoot": 4,
+   "topRootDeaths": 26605,
+   "topRootShare": 0.4498419085944237,
+   "topRootLiving": true
+  },
+  {
+   "source": ".scratch/planned-unbiased-root/20261510.json",
+   "seed": 20261510,
+   "finalPopulation": 320,
+   "regime": "low",
+   "mutationLineages": 237,
+   "rootLineages": 90,
+   "rootGen0": 47,
+   "enrichment": 47,
+   "deaths": 46880,
+   "predationShare": 0.5260238907849829,
+   "starvationShare": 0.4405716723549488,
+   "agingShare": 0.03340443686006826,
+   "rootsEver": 199,
+   "extinctRoots": 109,
+   "rootsWithDeaths": 4261,
+   "topRoot": 2,
+   "topRootDeaths": 8546,
+   "topRootShare": 0.18229522184300342,
+   "topRootLiving": false
+  },
+  {
+   "source": ".scratch/planned-unbiased-root2/20261511.json",
+   "seed": 20261511,
+   "finalPopulation": 294,
+   "regime": "low",
+   "mutationLineages": 228,
+   "rootLineages": 85,
+   "rootGen0": 45,
+   "enrichment": 45,
+   "deaths": 56013,
+   "predationShare": 0.46698087943870176,
+   "starvationShare": 0.5045792940924428,
+   "agingShare": 0.028439826468855445,
+   "rootsEver": 161,
+   "extinctRoots": 76,
+   "rootsWithDeaths": 3839,
+   "topRoot": 2,
+   "topRootDeaths": 17361,
+   "topRootShare": 0.3099459054148144,
+   "topRootLiving": false
+  },
+  {
+   "source": ".scratch/planned-unbiased-root2/20261512.json",
+   "seed": 20261512,
+   "finalPopulation": 357,
+   "regime": "low",
+   "mutationLineages": 275,
+   "rootLineages": 81,
+   "rootGen0": 43,
+   "enrichment": 43,
+   "deaths": 58737,
+   "predationShare": 0.5218005686364643,
+   "starvationShare": 0.41391286582562953,
+   "agingShare": 0.06428656553790627,
+   "rootsEver": 166,
+   "extinctRoots": 85,
+   "rootsWithDeaths": 3997,
+   "topRoot": 1,
+   "topRootDeaths": 26108,
+   "topRootShare": 0.44448984456134977,
+   "topRootLiving": false
+  },
+  {
+   "source": ".scratch/planned-unbiased-root2/20261513.json",
+   "seed": 20261513,
+   "finalPopulation": 1813,
+   "regime": "high",
+   "mutationLineages": 1247,
+   "rootLineages": 2,
+   "rootGen0": 0,
+   "enrichment": 0,
+   "deaths": 67228,
+   "predationShare": 0.22554590349259238,
+   "starvationShare": 0.7448235854108407,
+   "agingShare": 0.029630511096566906,
+   "rootsEver": 5,
+   "extinctRoots": 3,
+   "rootsWithDeaths": 25,
+   "topRoot": 4,
+   "topRootDeaths": 50109,
+   "topRootShare": 0.7453590765752365,
+   "topRootLiving": true
+  },
+  {
+   "source": ".scratch/planned-unbiased-root2/20261514.json",
+   "seed": 20261514,
+   "finalPopulation": 261,
+   "regime": "low",
+   "mutationLineages": 205,
+   "rootLineages": 74,
+   "rootGen0": 42,
+   "enrichment": 42,
+   "deaths": 57474,
+   "predationShare": 0.4603994849845147,
+   "starvationShare": 0.5227059191982462,
+   "agingShare": 0.0168945958172391,
+   "rootsEver": 160,
+   "extinctRoots": 86,
+   "rootsWithDeaths": 3515,
+   "topRoot": 1,
+   "topRootDeaths": 33557,
+   "topRootShare": 0.5838640080732157,
+   "topRootLiving": false
+  },
+  {
+   "source": ".scratch/planned-unbiased-root2/20261515.json",
+   "seed": 20261515,
+   "finalPopulation": 299,
+   "regime": "low",
+   "mutationLineages": 232,
+   "rootLineages": 86,
+   "rootGen0": 40,
+   "enrichment": 40,
+   "deaths": 58250,
+   "predationShare": 0.5003605150214592,
+   "starvationShare": 0.46758798283261804,
+   "agingShare": 0.03205150214592275,
+   "rootsEver": 173,
+   "extinctRoots": 87,
+   "rootsWithDeaths": 4191,
+   "topRoot": 4,
+   "topRootDeaths": 21966,
+   "topRootShare": 0.37709871244635196,
+   "topRootLiving": false
+  },
+  {
+   "source": ".scratch/planned-unbiased-root2/20261516.json",
+   "seed": 20261516,
+   "finalPopulation": 305,
+   "regime": "low",
+   "mutationLineages": 231,
+   "rootLineages": 91,
+   "rootGen0": 49,
+   "enrichment": 49,
+   "deaths": 55316,
+   "predationShare": 0.5147696868898691,
+   "starvationShare": 0.44813435534022705,
+   "agingShare": 0.03709595776990383,
+   "rootsEver": 186,
+   "extinctRoots": 95,
+   "rootsWithDeaths": 4128,
+   "topRoot": 5,
+   "topRootDeaths": 29155,
+   "topRootShare": 0.5270626943379854,
+   "topRootLiving": false
+  },
+  {
+   "source": ".scratch/planned-unbiased-root2/20261517.json",
+   "seed": 20261517,
+   "finalPopulation": 258,
+   "regime": "low",
+   "mutationLineages": 208,
+   "rootLineages": 84,
+   "rootGen0": 50,
+   "enrichment": 50,
+   "deaths": 50965,
+   "predationShare": 0.49373099185715685,
+   "starvationShare": 0.3930148140880997,
+   "agingShare": 0.11325419405474345,
+   "rootsEver": 160,
+   "extinctRoots": 76,
+   "rootsWithDeaths": 3885,
+   "topRoot": 2,
+   "topRootDeaths": 29166,
+   "topRootShare": 0.572275090748553,
+   "topRootLiving": false
+  },
+  {
+   "source": ".scratch/planned-unbiased-root2/20261518.json",
+   "seed": 20261518,
+   "finalPopulation": 1857,
+   "regime": "high",
+   "mutationLineages": 1270,
+   "rootLineages": 3,
+   "rootGen0": 0,
+   "enrichment": 0,
+   "deaths": 71328,
+   "predationShare": 0.21834342754598474,
+   "starvationShare": 0.7575986989681471,
+   "agingShare": 0.024057873485868103,
+   "rootsEver": 4,
+   "extinctRoots": 1,
+   "rootsWithDeaths": 24,
+   "topRoot": 2,
+   "topRootDeaths": 36405,
+   "topRootShare": 0.5103886271870794,
+   "topRootLiving": true
+  },
+  {
+   "source": ".scratch/planned-unbiased-root2/20261519.json",
+   "seed": 20261519,
+   "finalPopulation": 1727,
+   "regime": "high",
+   "mutationLineages": 1184,
+   "rootLineages": 2,
+   "rootGen0": 0,
+   "enrichment": 0,
+   "deaths": 67420,
+   "predationShare": 0.1774844259863542,
+   "starvationShare": 0.803871254820528,
+   "agingShare": 0.018644319193117768,
+   "rootsEver": 2,
+   "extinctRoots": 0,
+   "rootsWithDeaths": 24,
+   "topRoot": 6,
+   "topRootDeaths": 40738,
+   "topRootShare": 0.6042420646692376,
+   "topRootLiving": true
+  },
+  {
+   "source": ".scratch/planned-unbiased-root2/20261520.json",
+   "seed": 20261520,
+   "finalPopulation": 319,
+   "regime": "low",
+   "mutationLineages": 242,
+   "rootLineages": 81,
+   "rootGen0": 42,
+   "enrichment": 42,
+   "deaths": 53327,
+   "predationShare": 0.4721998237290678,
+   "starvationShare": 0.47403754195810754,
+   "agingShare": 0.053762634312824645,
+   "rootsEver": 172,
+   "extinctRoots": 91,
+   "rootsWithDeaths": 3934,
+   "topRoot": 2,
+   "topRootDeaths": 15811,
+   "topRootShare": 0.2964914583606803,
+   "topRootLiving": false
+  }
+ ],
+ "unbiased_high_rate": {
+  "runs": 20,
+  "high": 4,
+  "share": 0.2,
+  "wilsonLow": 0.08065766257979806,
+  "wilsonHigh": 0.41601743225189364
+ },
+ "unbiased_groups": [
+  {
+   "regime": "high",
+   "runs": 4,
+   "medianPopulation": 1770,
+   "medianRoots": 2.5,
+   "medianExtinctRoots": 2,
+   "medianPredationShare": 0.2091255290630179,
+   "medianTopRootShare": 0.5858178297136365,
+   "topRootLivingShare": 1
+  },
+  {
+   "regime": "low",
+   "runs": 16,
+   "medianPopulation": 307.5,
+   "medianRoots": 88,
+   "medianExtinctRoots": 87,
+   "medianPredationShare": 0.4916710221196622,
+   "medianTopRootShare": 0.41079427850385086,
+   "topRootLivingShare": 0.25
+  }
+ ],
+ "births_followup_2026-11-28": {
+  "e1p0": {
+   "total_births": 71586,
+   "roots_with_births": 1589,
+   "top_root": 4,
+   "top_root_births": 34226,
+   "top_root_birth_share": 0.47811024501997595,
+   "top_root_living": true,
+   "deaths": {
+    "starvation": 68217,
+    "predation": 0,
+    "aging": 5554,
+    "total": 73771
+   },
+   "top_root_deaths": 33689,
+   "top_root_net_growth": 537,
+   "top_root_final_births": 34226
+  },
+  "e1p1": {
+   "total_births": 57225,
+   "roots_with_births": 2250,
+   "top_root": 4,
+   "top_root_births": 28859,
+   "top_root_birth_share": 0.5043075578855395,
+   "top_root_living": true,
+   "deaths": {
+    "starvation": 25496,
+    "predation": 33508,
+    "aging": 1828,
+    "total": 60832
+   },
+   "top_root_deaths": 28756,
+   "top_root_net_growth": 103,
+   "top_root_final_births": 28859
+  }
+ },
+ "root_survival_followup_2026-11-28": {
+  "resolution_seconds": 300,
+  "cells": {
+   "e1p0": {
+    "summary": {
+     "distinctRoots": 2113,
+     "initialLiving": 8,
+     "finalLiving": 407,
+     "extinctRoots": 1706,
+     "extinctionShare": 0.807382867960246,
+     "medianExtinctLifetime": 0,
+     "meanExtinctLifetime": 40.97220750293089,
+     "meanHazard": 0.43628306796587746,
+     "medianPositiveExtinctLifetime": 299.9926999999998
+    },
+    "final_hazard": 0.8177458033573142,
+    "final_retention": 0.18225419664268583,
+    "checkpoint_count": 12
+   },
+   "e1p1": {
+    "summary": {
+     "distinctRoots": 463,
+     "initialLiving": 8,
+     "finalLiving": 91,
+     "extinctRoots": 372,
+     "extinctionShare": 0.8034557235421166,
+     "medianExtinctLifetime": 0,
+     "meanExtinctLifetime": 34.677993817204296,
+     "meanHazard": 0.4364270989657987,
+     "medianPositiveExtinctLifetime": 299.9926999999998
+    },
+    "final_hazard": 0.9047619047619048,
+    "final_retention": 0.09523809523809523,
+    "checkpoint_count": 12
+   }
+  }
+ },
+ "event_rate_followup_2026-11-28": {
+  "interval_seconds": 300,
+  "cells": {
+   "e1p0": {
+    "evo.births": {
+     "final_rate_per_second": 29.290713,
+     "max_rate_per_second": 29.290713,
+     "final_time": 3600.061
+    },
+    "evo.spikeKills": {
+     "final_rate_per_second": 0.0,
+     "max_rate_per_second": 0.0,
+     "final_time": 3600.061
+    },
+    "evo.starvationDeaths": {
+     "final_rate_per_second": 30.217402,
+     "max_rate_per_second": 30.217402,
+     "final_time": 3600.061
+    },
+    "evo.predationDeaths": {
+     "final_rate_per_second": 0.0,
+     "max_rate_per_second": 0.0,
+     "final_time": 3600.061
+    }
+   },
+   "e1p1": {
+    "evo.births": {
+     "final_rate_per_second": 16.623738,
+     "max_rate_per_second": 23.87916,
+     "final_time": 3600.061
+    },
+    "evo.spikeKills": {
+     "final_rate_per_second": 16.190394,
+     "max_rate_per_second": 21.21719,
+     "final_time": 3600.061
+    },
+    "evo.starvationDeaths": {
+     "final_rate_per_second": 3.106742,
+     "max_rate_per_second": 15.235409,
+     "final_time": 3600.061
+    },
+    "evo.predationDeaths": {
+     "final_rate_per_second": 16.190394,
+     "max_rate_per_second": 21.21719,
+     "final_time": 3600.061
+    }
+   }
+  }
+ }
+}

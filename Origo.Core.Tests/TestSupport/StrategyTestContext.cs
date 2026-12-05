@@ -82,6 +82,8 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
 
     public List<string> LevelSwitchRequests { get; } = [];
 
+    public List<string> LevelSwapRequests { get; } = [];
+
     public int DeferredActionCount { get; private set; }
 
     public IReadOnlyList<string> ConsoleCommands => _consoleCommands;
@@ -171,6 +173,8 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
     }
 
     public void RequestSwitchForegroundLevel(string newLevelId) => LevelSwitchRequests.Add(newLevelId);
+
+    public void RequestSwapForegroundLevel(string newLevelId) => LevelSwapRequests.Add(newLevelId);
 
     public bool IsBootstrapCompleted => false;
     public bool HasContinueData() => false;

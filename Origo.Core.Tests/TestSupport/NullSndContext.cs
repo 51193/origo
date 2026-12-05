@@ -123,6 +123,9 @@ public sealed class NullSndContext : ISndContext, ISndContextRuntime, ISndContex
     public void RequestSwitchForegroundLevel(string newLevelId) =>
         throw new InvalidOperationException("NullSndContext does not support level switching.");
 
+    public void RequestSwapForegroundLevel(string newLevelId) =>
+        throw new InvalidOperationException("NullSndContext does not support level swapping.");
+
     public bool IsBootstrapCompleted => false;
     public bool HasContinueData() => false;
 

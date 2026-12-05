@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using Origo.Core.Snd.Metadata;
 using Origo.EvolutionDemo.Logic;
+using Origo.EvolutionDemo.Logic.Gameplay;
 
 namespace Origo.EvolutionDemo;
 
@@ -24,6 +25,20 @@ internal static class EvolutionEntityFactory
     public static string CorpseName(int id) =>
         string.Create(CultureInfo.InvariantCulture, $"corpse_{id:000000}");
 
+    /// <summary>Creates a data-only world controller for an ecology box.</summary>
+    public static SndMetaData Controller(int seed) =>
+        new SndMetaFluentBuilder(DemoEntry.ControllerName)
+            .SetNode("main", "res://Origo/demo/WorldController.tscn")
+            .AddLifecycleStrategy("evolution.world")
+            .AddLifecycleStrategy("evolution.overgrowth")
+            .SetString(DemoKeys.Kind, DemoKeys.ControllerKind)
+            .SetString(DemoKeys.Phase, DemoKeys.PhaseStarting)
+            .SetInt(DemoKeys.Seed, seed)
+            .SetInt(DemoKeys.GameplayMode, (int)GameplayMode.Profile)
+            .SetBool(DemoKeys.Paused, false)
+            .SetBool(DemoKeys.Initialized, false)
+            .Build();
+
     public static SndMetaData Creature(
         string name,
         Origo.EvolutionDemo.Logic.CreatureGenome genome,
@@ -34,7 +49,10 @@ internal static class EvolutionEntityFactory
         float energy,
         int generation,
         int lineage,
-        float cooldown) =>
+        int rootLineage,
+        string spawnOrigin,
+        float cooldown,
+        string rootOriginBox = "") =>
         new SndMetaFluentBuilder(name)
             .SetNode("main", CreatureScene)
             .SetString(DemoKeys.Kind, DemoKeys.CreatureKind)
@@ -72,6 +90,9 @@ internal static class EvolutionEntityFactory
             .SetFloat(DemoKeys.Age, 0f)
             .SetInt(DemoKeys.Generation, generation)
             .SetInt(DemoKeys.Lineage, lineage)
+            .SetInt(DemoKeys.RootLineage, rootLineage)
+            .SetString(DemoKeys.SpawnOrigin, spawnOrigin)
+            .SetString(DemoKeys.RootOriginBox, rootOriginBox)
             .SetInt(DemoKeys.Children, 0)
             .SetInt(DemoKeys.Kills, 0)
             .SetInt(DemoKeys.CreatureCorpseMeals, 0)

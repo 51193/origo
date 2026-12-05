@@ -10,7 +10,7 @@ namespace Origo.EvolutionDemo;
 /// <summary>Persists idle progression on the SND world controller.</summary>
 internal static class GameplayStateSync
 {
-    public static void Save(ISndEntity controller, GameplayRuntime runtime, IProfileStorage profileStorage)
+    public static void Save(ISndEntity controller, GameplayRuntime runtime)
     {
         ArgumentNullException.ThrowIfNull(controller);
         ArgumentNullException.ThrowIfNull(runtime);
@@ -22,6 +22,5 @@ internal static class GameplayStateSync
             string.Join(';', runtime.Progression.CompletedMilestones.OrderBy(static id => id, StringComparer.Ordinal)));
         controller.SetData(DemoKeys.GameplayLifetimeSeconds, (float)runtime.Progression.LifetimeSeconds);
         controller.SetData(DemoKeys.GameplayMode, (int)runtime.Progression.Mode);
-        GameplayProfileStore.Save(runtime.Progression, profileStorage);
     }
 }

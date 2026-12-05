@@ -130,6 +130,7 @@ public sealed class GenomeReportTests
 
         var html = GenomeHtmlReport.Build(dbscanInput);
         var json = JsonDocument.Parse(GenomeMetricsJson.Build(dbscanInput)).RootElement;
+        Assert.Equal("pond", json.GetProperty("box").GetProperty("id").GetString());
 
         Assert.Contains("noise <b>0", html, StringComparison.Ordinal);
         Assert.Contains("DBSCAN:", html, StringComparison.Ordinal);
@@ -204,6 +205,16 @@ public sealed class GenomeReportTests
         Assert.Equal(4, firstSave.GetProperty("foodInventory").GetProperty("soft").GetInt32());
         Assert.Equal(0.5d, firstSave.GetProperty("access").GetProperty("foodInSenseShare").GetDouble(), 6);
         Assert.True(firstSave.GetProperty("controller").GetProperty("numbers").TryGetProperty("evo.tick", out _));
+        Assert.Equal(2, firstSave.GetProperty("lineage").GetProperty("count").GetInt32());
+        Assert.True(json.GetProperty("lineageSequence").TryGetProperty("meanLineageTurnover", out _));
+        Assert.Equal(3, firstSave.GetProperty("deaths").GetProperty("predation").GetInt32());
+        Assert.Equal(9, json.GetProperty("mortalitySequence").GetProperty("counts").GetProperty("predation").GetInt32());
+        Assert.Contains("Lineages and founder cohorts", html, StringComparison.Ordinal);
+        Assert.Contains("Death causes", html, StringComparison.Ordinal);
+        Assert.Contains("Births by root lineage", html, StringComparison.Ordinal);
+        Assert.Equal(100, json.GetProperty("rootBirthsSequence").GetProperty("totalBirths").GetInt32());
+        Assert.True(json.TryGetProperty("rootSurvival", out var rootSurvival));
+        Assert.Equal(0, rootSurvival.GetProperty("summary").GetProperty("distinctRoots").GetInt32());
     }
 
     [Fact]

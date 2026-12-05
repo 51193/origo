@@ -38,27 +38,6 @@ find food. Sprinting multiplies distance by 1.6x but adds a movement-proportiona
 energy surcharge, so it is a trade-off rather than a free speed boost. If every creature dies, the Extinction panel offers a new pond or an
 earlier save.
 
-## Framework capabilities
-
-The demo is a reference consumer of the framework's public runtime surface.
-Its runtime needs map to the [capability list](../../docs/usage/capabilities.en.md):
-
-| Need | Framework capability |
-|---|---|
-| Host and bootstrap | `OrigoDefaultEntry`, `Context.Bootstrap()`/`Shutdown()` |
-| Strategy discovery and hooks | `[StrategyIndex]` lifecycle strategies, `AfterSpawn`/`AfterLoad`/`Process` |
-| Simulation state | `ISndEntity` data (`SetData`/`TryGetData`) |
-| Sessions and spawning | `ISessionRun`, `SpawnMany`, `RequestKillEntity` |
-| Frame-ordered deferred work | `ctx.Runtime.Deferred.EnqueueBusinessDeferred` |
-| Save, load, continue target, metadata | `ISndSaveOperations`, `ISaveMetaContributor` |
-| Persistent account profile | the system blackboard (`SystemBlackboardSaveRoot` -> `system.json`) |
-| Lifecycle entry points | `IsBootstrapCompleted`, main-menu entry reload |
-
-The demo's game content (genome, ecology, content packs) is application-level
-and stays outside the framework. The Analysis tool reads the save payload
-directly because the framework does not expose an offline payload reader; the
-demo's entity scans use the only public query path (`ISessionRun.GetEntities`).
-
 ## Running
 
 The repository script builds and launches the demo, or runs its headless
@@ -219,19 +198,12 @@ award points and unlock ids. Content is always registered before it is gated, so
 unlocked content share the same validation path.
 
 The controller mirrors progression as `game.points`, `game.unlocked`,
-`game.milestones`, and `game.lifetimeSeconds` for save snapshots. A separate
-`GameplayPersistence` is the single boundary for the account profile and the
-per-world controller mirror; UI/entry code no longer calls the two stores
-directly. The account profile is stored under the `evolution.profile` key in
-the framework's persistent system blackboard
-(`user://evolution_demo_system/system.json`), which survives New Game and
-application restarts by design, because idle unlocks are account-wide. The
-framework owns the atomic write and the strict read; a corrupt profile fails
-host startup instead of silently resetting progression. A standalone
-`gameplay_profile.json` from an earlier development build is no longer read.
-Save version 7 rejects older saves.
-Evolution Points start at zero in Campaign, milestones and the passive
-trickle award them, and the unlock shop spends them.
+`game.milestones`, and `game.lifetimeSeconds` for save snapshots.
+`GameplayPersistence` is the single boundary for that per-box mirror; there is no
+process-wide profile file. Unlocks, points, and milestones belong to the box and
+its save, so New Game and a new box start from their own profile. Save version 7
+rejects older saves. Evolution Points start at zero in Campaign, milestones and
+the passive trickle award them, and the unlock shop spends them.
 
 Press `U` while a pond is running to open the generic unlock shop. Rows are
 generated from `UnlockDefinition` data, not from a hardcoded organ list. Buying
@@ -241,9 +213,41 @@ an unlock writes the progression back to the controller immediately.
 
 `New Pond` defaults to **Campaign — primordial start + unlocks**; choose
 **Sandbox — all genes and mechanics** to keep the unrestricted ecosystem used
-by benchmarks and mechanics experiments.
+by benchmarks and mechanics experiments. The foreground pond and the background
+meadow are separate box sessions with separate runtimes, controllers, profiles,
+and save payloads.
 
-A fresh account's first Campaign starts with:
+A 斗蛐蛐 arena is not a separate simulation type: it is a normal box created
+with the all-enabled profile and a manually seeded initial population. It uses
+the same reproduction, food, collision, migration, save, and analysis paths as
+every other box. Termination conditions are deliberately not implemented yet.
+
+While a pond is running:
+
+| Key | Action |
+|---|---|
+| `G` | open the ecology-box panel (optional; use `Eco Boxes`) |
+| `B` | swap the foreground with the next ecology box |
+| `N` | create a new all-enabled box |
+| `Shift+N` | create a no-predation “forage” box |
+| `M` | migrate the selected creature to the next box |
+
+The HUD `Eco Boxes` button opens the panel. It can switch foreground, pause/resume individual boxes, pause or
+resume all boxes, delete background boxes, create sandbox/forage boxes, and
+create an empty manual-start box. `Seed` copies the currently selected
+foreground creature into a box and `Move` transfers it. All box operations can
+be reached with the mouse through the `Eco Boxes` HUD button; the keyboard
+shortcuts are optional accelerators.
+
+`BoxMigration` can move a creature from one box to another. The destination
+profile must allow every expressed organ, action, and sensor; an incompatible
+destination rejects the migration instead of recompiling or disabling traits.
+A migrant keeps its genome, phenotype, energy, age, lineage, root lineage, and
+meal/kill counters. Each box persists a disjoint `box.rootBase`, so int root
+ids from different boxes do not collide; `evo.rootOriginBox` preserves the
+origin label for migration and reporting.
+
+A fresh box's first Campaign starts with:
 
 - 24 founders in a 700-unit radius pond (population cap 64, three food patches);
 - only Vision, `FoodAhead/Left/Right`, `WallAhead`, `Energy`, `Move`, `Turn`, and
@@ -251,8 +255,8 @@ A fresh account's first Campaign starts with:
 - soft food only, instant-food death handling, no spike/armor/carrion/organ
   senses.
 
-Evolution Points (EP) come from account-wide milestones and a passive trickle
-(1 EP per 30 simulated seconds); they survive New Game and restarts. The unlock
+Evolution Points (EP) come from the box's milestones and a passive trickle
+(1 EP per 30 simulated seconds); they persist in the box save. The unlock
 tree is gated by prerequisites, milestone requirements, and EP cost:
 
 | Tier | Typical unlocks |
@@ -269,8 +273,8 @@ Food composition also stages with the unlocks: soft only → tough 15% → tough
 carriers of the new organ immediately so a purchase is visible without waiting
 for a random mutation (the population cap can reduce the count). Pond expansions apply their radius, population cap, food
 cap/rate, and additional food sources to the active pond. Campaign profiles use
-schema version 2; a stored profile with an unsupported schema is rejected and
-fails startup instead of being quarantined.
+schema version 2; old schema-1 placeholder profiles are quarantined and start
+fresh rather than carrying the old placeholder point balance.
 
 For automated playtesting, the smoke runner starts Campaign and uses a named
 **player model** to spend Evolution Points. A fresh benchmark starts from zero

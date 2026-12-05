@@ -356,6 +356,7 @@ void RegisterSaveMetaContributor(Origo.Core.Save.Meta.ISaveMetaContributor contr
 void RegisterSaveMetaContributor(System.Func<Origo.Core.Save.Meta.SaveMetaBuildContext, System.Collections.Generic.IReadOnlyDictionary<string, string>> contribute)
 void RequestLoadGame(string saveId)
 void RequestSaveGame(string newSaveId)
+void RequestSwapForegroundLevel(string newLevelId)
 void RequestSwitchForegroundLevel(string newLevelId)
 void SetContinueTarget(string saveId)
 ```

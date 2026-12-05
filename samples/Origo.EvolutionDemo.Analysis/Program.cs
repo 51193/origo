@@ -4,10 +4,12 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using Origo.EvolutionDemo.Analysis.Genome;
+using Origo.EvolutionDemo.Analysis.Batch;
 using Origo.EvolutionDemo.Analysis.IO;
 using Origo.EvolutionDemo.Analysis.Math;
 using Origo.EvolutionDemo.Analysis.Perf;
 using Origo.EvolutionDemo.Analysis.Reports;
+using Origo.EvolutionDemo.Logic.Gameplay;
 
 namespace Origo.EvolutionDemo.Analysis;
 
@@ -30,6 +32,8 @@ internal static class Program
             {
                 "-h" or "--help" => PrintHelp(),
                 "genome" => GenomeCommand([.. args.Skip(1)]),
+                "batch" => BatchCommand([.. args.Skip(1)]),
+                "manifest" => ManifestCommand([.. args.Skip(1)]),
                 "perf" => PerfCommand([.. args.Skip(1)]),
                 "compare" => CompareCommand([.. args.Skip(1)]),
                 _ => Unknown(args[0]),
@@ -63,10 +67,17 @@ internal static class Program
         var minClusterSize = 0;
         var allowSkips = false;
         var pool = false;
+        string? boxId = null;
         string? timelineCsv = null;
         string? metricsJson = null;
         string? enrichmentCsv = null;
         string? featuresCsv = null;
+        string? lineagesCsv = null;
+        string? rootLineagesCsv = null;
+        string? rootMortalityCsv = null;
+        string? rootSurvivalCsv = null;
+        string? eventRatesCsv = null;
+        var rateKeys = new List<string>();
         var timelinePercentiles = false;
         var explicitK = false;
         var explicitStability = false;
@@ -124,6 +135,9 @@ internal static class Program
                 case "--pool":
                     pool = true;
                     break;
+                case "--box" when i + 1 < args.Length:
+                    boxId = args[++i];
+                    break;
                 case "--timeline-csv" when i + 1 < args.Length:
                     timelineCsv = args[++i];
                     break;
@@ -135,6 +149,24 @@ internal static class Program
                     break;
                 case "--features-csv" when i + 1 < args.Length:
                     featuresCsv = args[++i];
+                    break;
+                case "--lineages-csv" when i + 1 < args.Length:
+                    lineagesCsv = args[++i];
+                    break;
+                case "--root-lineages-csv" when i + 1 < args.Length:
+                    rootLineagesCsv = args[++i];
+                    break;
+                case "--root-mortality-csv" when i + 1 < args.Length:
+                    rootMortalityCsv = args[++i];
+                    break;
+                case "--root-survival-csv" when i + 1 < args.Length:
+                    rootSurvivalCsv = args[++i];
+                    break;
+                case "--event-rates-csv" when i + 1 < args.Length:
+                    eventRatesCsv = args[++i];
+                    break;
+                case "--rate-key" when i + 1 < args.Length:
+                    rateKeys.Add(args[++i]);
                     break;
                 case "--timeline-percentiles":
                     timelinePercentiles = true;
@@ -149,8 +181,12 @@ internal static class Program
             saves.Count, maxCreatures, requestedK, method, mode, stabilityRounds, dbscanEps,
             dbscanMinPoints, minClusterSize, explicitK, explicitStability, explicitEps,
             explicitMinPoints, explicitMinClusterSize));
-        var snapshots = SaveSnapshotReader.Read([.. saves], pool);
+        var snapshots = SaveSnapshotReader.Read([.. saves], pool, boxId);
         var ecology = SaveEcologyAnalyzer.Analyze(snapshots);
+        var lineage = SaveLineageAnalyzer.Analyze(snapshots);
+        var mortality = SaveMortalityAnalyzer.Analyze(snapshots);
+        var births = BirthsAnalyzer.Analyze(snapshots);
+        var rootSurvival = RootSurvivalAnalyzer.Analyze(lineage);
         var extraction = FeatureExtractor.Extract(snapshots, maxCreatures, seed);
         if (extraction.SkippedCreatures.Count > 0 && !allowSkips)
         {
@@ -204,6 +240,10 @@ internal static class Program
                 dbscanMinPoints, floor, allowSkips),
             saveSummaries,
             ecology,
+            lineage,
+            mortality,
+            births,
+            rootSurvival,
             rows,
             extraction.TotalCreatures,
             extraction.ConsideredCreatures,
@@ -225,9 +265,25 @@ internal static class Program
             sampled);
         WriteFile(output, GenomeHtmlReport.Build(reportInput));
         if (!string.IsNullOrWhiteSpace(timelineCsv))
-            WriteTimelineCsv(timelineCsv, saveSummaries, ecology, rows, columns, timelinePercentiles);
+            WriteTimelineCsv(
+                timelineCsv, saveSummaries, ecology, lineage.Saves, mortality.Saves,
+                rows, columns, timelinePercentiles);
         if (!string.IsNullOrWhiteSpace(featuresCsv))
             WriteFeaturesCsv(featuresCsv, rows, clustering);
+        if (!string.IsNullOrWhiteSpace(lineagesCsv))
+            WriteLineageCsv(lineagesCsv, lineage, saveSummaries);
+        if (!string.IsNullOrWhiteSpace(rootLineagesCsv))
+            WriteRootLineageCsv(rootLineagesCsv, lineage, saveSummaries);
+        if (!string.IsNullOrWhiteSpace(rootMortalityCsv))
+            WriteRootMortalityCsv(rootMortalityCsv, mortality, lineage, saveSummaries);
+        if (!string.IsNullOrWhiteSpace(rootSurvivalCsv))
+            WriteRootSurvivalCsv(rootSurvivalCsv, lineage, mortality, births, saveSummaries);
+        if (!string.IsNullOrWhiteSpace(eventRatesCsv))
+        {
+            if (rateKeys.Count == 0)
+                throw new InvalidOperationException("--event-rates-csv needs at least one --rate-key.");
+            WriteEventRatesCsv(eventRatesCsv, EventRateAnalyzer.Analyze(snapshots, rateKeys));
+        }
         if (!string.IsNullOrWhiteSpace(metricsJson))
             WriteFile(metricsJson, GenomeMetricsJson.Build(reportInput));
         if (!string.IsNullOrWhiteSpace(enrichmentCsv))
@@ -318,7 +374,9 @@ internal static class Program
                 snapshot.FoodSources,
                 snapshot.ControllerNumbers,
                 snapshot.ControllerStrings,
-                snapshot.ControllerBooleans);
+                snapshot.ControllerBooleans,
+                snapshot.BoxId,
+                snapshot.BoxProfile);
         })];
     }
 
@@ -381,6 +439,157 @@ internal static class Program
         var undefined = comparison.Rows.Count(static row => row.DeltaPercent is null);
         Console.WriteLine($"wrote {output} ({comparison.Rows.Count} metrics, {undefined} n/a)");
         return 0;
+    }
+
+    private static int BatchCommand(string[] args)
+    {
+        var metrics = new List<string>();
+        var groupBy = new List<string>();
+        var output = "batch-report.html";
+        string? manifest = null;
+        string? csv = null;
+        string? json = null;
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "-h" or "--help":
+                    PrintBatchUsage();
+                    return 0;
+                case "--metrics" when i + 1 < args.Length:
+                    metrics.Add(args[++i]);
+                    break;
+                case "--manifest" when i + 1 < args.Length:
+                    manifest = args[++i];
+                    break;
+                case "--group-by" when i + 1 < args.Length:
+                    groupBy.AddRange(args[++i].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+                    break;
+                case "--out" when i + 1 < args.Length:
+                    output = args[++i];
+                    break;
+                case "--csv" when i + 1 < args.Length:
+                    csv = args[++i];
+                    break;
+                case "--json" when i + 1 < args.Length:
+                    json = args[++i];
+                    break;
+                default:
+                    Console.Error.WriteLine($"Unknown batch option '{args[i]}'.");
+                    PrintBatchUsage();
+                    return 2;
+            }
+        }
+
+        if (manifest is not null && metrics.Count > 0)
+        {
+            Console.Error.WriteLine("batch --manifest cannot be combined with --metrics.");
+            return 2;
+        }
+
+        if (manifest is not null)
+        {
+            var report = BatchManifestAnalyzer.Read(manifest, groupBy);
+            WriteFile(output, BatchManifestAnalyzer.BuildHtml(report));
+            if (!string.IsNullOrWhiteSpace(csv))
+                BatchManifestAnalyzer.WriteCsv(csv, report);
+            if (!string.IsNullOrWhiteSpace(json))
+                BatchManifestAnalyzer.WriteJson(json, report);
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"batch manifest: {report.Runs.Count} runs, {report.Groups.Count} groups; wrote {output}"));
+            return 0;
+        }
+
+        if (metrics.Count == 0)
+        {
+            Console.Error.WriteLine("batch needs at least one --metrics <path> or --manifest <path>.");
+            return 2;
+        }
+
+        var legacy = BatchAnalyzer.Read(metrics);
+        WriteFile(output, BatchAnalyzer.BuildHtml(legacy));
+        if (!string.IsNullOrWhiteSpace(csv))
+            BatchAnalyzer.WriteCsv(csv, legacy);
+        if (!string.IsNullOrWhiteSpace(json))
+            BatchAnalyzer.WriteJson(json, legacy);
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"batch: {legacy.Runs.Count} runs; wrote {output}"));
+        return 0;
+    }
+
+    private static int ManifestCommand(string[] args)
+    {
+        string? root = null;
+        var output = "experiment.manifest.json";
+        string? name = null;
+        string? protocol = null;
+        string? sidecar = null;
+        var labels = new Dictionary<string, string>(StringComparer.Ordinal);
+        var metrics = new List<BatchMetricDefinition>();
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "-h" or "--help":
+                    PrintManifestUsage();
+                    return 0;
+                case "--dir" when i + 1 < args.Length:
+                    root = args[++i];
+                    break;
+                case "--out" when i + 1 < args.Length:
+                    output = args[++i];
+                    break;
+                case "--name" when i + 1 < args.Length:
+                    name = args[++i];
+                    break;
+                case "--protocol" when i + 1 < args.Length:
+                    protocol = args[++i];
+                    break;
+                case "--sidecar" when i + 1 < args.Length:
+                    sidecar = args[++i];
+                    break;
+                case "--label" when i + 1 < args.Length:
+                    var (labelKey, labelValue) = ParsePair(args[++i], "--label");
+                    labels[labelKey] = labelValue;
+                    break;
+                case "--metric" when i + 1 < args.Length:
+                    var (metricName, metricPath) = ParsePair(args[++i], "--metric");
+                    metrics.Add(new BatchMetricDefinition(metricName, metricPath));
+                    break;
+                case "--bool-metric" when i + 1 < args.Length:
+                    var (booleanName, booleanPath) = ParsePair(args[++i], "--bool-metric");
+                    metrics.Add(new BatchMetricDefinition(booleanName, booleanPath, BatchMetricKind.Boolean));
+                    break;
+                default:
+                    Console.Error.WriteLine($"Unknown manifest option '{args[i]}'.");
+                    PrintManifestUsage();
+                    return 2;
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(root))
+        {
+            Console.Error.WriteLine("manifest needs --dir <runs-root>.");
+            return 2;
+        }
+
+        var manifest = BatchManifestWriter.Discover(
+            root, output, name, protocol,
+            metrics.Count == 0 ? null : metrics,
+            labels,
+            sidecar ?? "run.json");
+        BatchManifestWriter.Write(output, manifest);
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"manifest: {manifest.Runs.Count} runs, {manifest.Metrics.Count} metrics; wrote {output}"));
+        return 0;
+
+        static (string Key, string Value) ParsePair(string text, string option)
+        {
+            var index = text.IndexOf('=', StringComparison.Ordinal);
+            if (index <= 0 || index == text.Length - 1)
+                throw new InvalidOperationException($"{option} expects name=value, got '{text}'.");
+            return (text[..index], text[(index + 1)..]);
+        }
     }
 
     private static int PerfCommand(string[] args)
@@ -481,6 +690,8 @@ internal static class Program
         string path,
         IReadOnlyList<SaveSummary> saves,
         IReadOnlyList<SaveEcology> ecology,
+        IReadOnlyList<SaveLineage> lineage,
+        IReadOnlyList<SaveMortality> mortality,
         IReadOnlyList<FeatureRow> rows,
         string[] columns,
         bool includePercentiles)
@@ -496,6 +707,8 @@ internal static class Program
             .ToDictionary(static group => group.Key, static group => group.ToArray(), StringComparer.Ordinal);
         EnsureDirectory(path);
         var ecologyByPath = ecology.ToDictionary(static item => item.Path, StringComparer.Ordinal);
+        var lineageByPath = lineage.ToDictionary(static item => item.Path, StringComparer.Ordinal);
+        var mortalityByPath = mortality.ToDictionary(static item => item.Path, StringComparer.Ordinal);
         var percentileColumns = includePercentiles
             ? columns.Where(column => TimelinePercentileColumns.Contains(column, StringComparer.Ordinal)).ToArray()
             : [];
@@ -509,6 +722,15 @@ internal static class Program
         writer.Write(",diet.living.soft,diet.living.tough,diet.living.toxic,diet.living.corpseOfSoft");
         writer.Write(",diet.experienced.specialistShare60,diet.experienced.entropy");
         writer.Write(",diet.controller.soft,diet.controller.tough,diet.controller.toxic,diet.controller.corpseOfSoft");
+        writer.Write(",lineage.count,lineage.founderLineages,lineage.founderLineageShare,lineage.gen0Share");
+        writer.Write(",lineage.largestShare,lineage.entropy,lineage.new,lineage.lost,lineage.newGen0");
+        writer.Write(",lineage.priorSurvival,lineage.turnover");
+        writer.Write(",rootLineage.count,rootLineage.founderLineages,rootLineage.largestShare");
+        writer.Write(",rootLineage.entropy,rootLineage.new,rootLineage.lost,rootLineage.newGen0");
+        writer.Write(",rootLineage.priorSurvival,rootLineage.turnover");
+        writer.Write(",origin.founders,origin.children,origin.enrichment,origin.innovation");
+        writer.Write(",origin.overgrowth,origin.unknown");
+        writer.Write(",death.starvation,death.predation,death.aging,death.total");
         writer.Write(",delta.population,delta.births,delta.kills,delta.enrichmentSpawns");
         writer.Write(",delta.deathsEstimated,delta.predationShareEstimated");
         foreach (var key in controllerKeys)
@@ -523,6 +745,11 @@ internal static class Program
         {
             var save = saves[index];
             var saveEcology = ecologyByPath[save.Path];
+            var saveLineageRecord = lineageByPath[save.Path];
+            var saveLineage = saveLineageRecord.Summary;
+            var saveRootLineage = saveLineageRecord.RootSummary;
+            var saveOrigins = saveLineageRecord.Origins;
+            var saveMortality = mortalityByPath[save.Path].Counts;
             var saveRows = bySave.GetValueOrDefault(save.Path, []);
             writer.Write(Csv(save.Id));
             writer.Write(',');
@@ -566,6 +793,36 @@ internal static class Program
             WriteCsvNumber(writer, saveEcology.ControllerDiet?.Tough);
             WriteCsvNumber(writer, saveEcology.ControllerDiet?.Toxic);
             WriteCsvNumber(writer, saveEcology.ControllerDiet?.CorpseOfSoft);
+            WriteCsvNumber(writer, saveLineage.Lineages);
+            WriteCsvNumber(writer, saveLineage.FounderLineages);
+            WriteCsvNumber(writer, saveLineage.FounderLineageShare);
+            WriteCsvNumber(writer, saveLineage.Gen0Share);
+            WriteCsvNumber(writer, saveLineage.LargestLineageShare);
+            WriteCsvNumber(writer, saveLineage.LineageEntropy);
+            WriteCsvNumber(writer, saveLineage.NewLineages);
+            WriteCsvNumber(writer, saveLineage.LostLineages);
+            WriteCsvNumber(writer, saveLineage.NewGen0Lineages);
+            WriteCsvNumber(writer, saveLineage.PriorLineageSurvival);
+            WriteCsvNumber(writer, saveLineage.LineageTurnover);
+            WriteCsvNumber(writer, saveRootLineage.Lineages);
+            WriteCsvNumber(writer, saveRootLineage.FounderLineages);
+            WriteCsvNumber(writer, saveRootLineage.LargestLineageShare);
+            WriteCsvNumber(writer, saveRootLineage.LineageEntropy);
+            WriteCsvNumber(writer, saveRootLineage.NewLineages);
+            WriteCsvNumber(writer, saveRootLineage.LostLineages);
+            WriteCsvNumber(writer, saveRootLineage.NewGen0Lineages);
+            WriteCsvNumber(writer, saveRootLineage.PriorLineageSurvival);
+            WriteCsvNumber(writer, saveRootLineage.LineageTurnover);
+            WriteCsvNumber(writer, saveOrigins.Founders);
+            WriteCsvNumber(writer, saveOrigins.Children);
+            WriteCsvNumber(writer, saveOrigins.Enrichment);
+            WriteCsvNumber(writer, saveOrigins.Innovation);
+            WriteCsvNumber(writer, saveOrigins.Overgrowth);
+            WriteCsvNumber(writer, saveOrigins.Unknown);
+            WriteCsvNumber(writer, saveMortality?.Starvation);
+            WriteCsvNumber(writer, saveMortality?.Predation);
+            WriteCsvNumber(writer, saveMortality?.Aging);
+            WriteCsvNumber(writer, saveMortality?.Total);
             WriteDeltaColumns(writer, saves, index);
             foreach (var key in controllerKeys)
             {
@@ -657,6 +914,41 @@ internal static class Program
             ? now - (previous.TryGetValue(key, out var before) ? before : 0d)
             : null;
 
+    private static void WriteLineageCsv(
+        string path, LineageAnalysis analysis, IReadOnlyList<SaveSummary> saves)
+    {
+        EnsureDirectory(path);
+        var displayIds = saves.ToDictionary(static save => save.Path, static save => save.Id, StringComparer.Ordinal);
+        using var writer = new StreamWriter(path);
+        writer.WriteLine("save,time,lineage,creatures,share,founderCreatures,minGeneration,maxGeneration,isNew,isNewGen0");
+        foreach (var detail in analysis.Details
+            .OrderBy(static item => item.Time)
+            .ThenBy(static item => item.SaveId, StringComparer.Ordinal)
+            .ThenByDescending(static item => item.Creatures)
+            .ThenBy(static item => item.Lineage))
+        {
+            writer.Write(Csv(displayIds.GetValueOrDefault(detail.Path, detail.SaveId)));
+            writer.Write(',');
+            writer.Write(detail.Time.ToString("0.###", CultureInfo.InvariantCulture));
+            writer.Write(',');
+            writer.Write(detail.Lineage.ToString(CultureInfo.InvariantCulture));
+            writer.Write(',');
+            writer.Write(detail.Creatures.ToString(CultureInfo.InvariantCulture));
+            writer.Write(',');
+            writer.Write(detail.Share.ToString("0.######", CultureInfo.InvariantCulture));
+            writer.Write(',');
+            writer.Write(detail.FounderCreatures.ToString(CultureInfo.InvariantCulture));
+            writer.Write(',');
+            writer.Write(detail.MinGeneration.ToString(CultureInfo.InvariantCulture));
+            writer.Write(',');
+            writer.Write(detail.MaxGeneration.ToString(CultureInfo.InvariantCulture));
+            writer.Write(',');
+            writer.Write(detail.IsNew ? "1" : "0");
+            writer.Write(',');
+            writer.WriteLine(detail.IsNewGen0 ? "1" : "0");
+        }
+    }
+
     private static void WriteCsvNumber(TextWriter writer, int? value) =>
         WriteCsvValue(writer, value?.ToString(CultureInfo.InvariantCulture));
 
@@ -677,6 +969,222 @@ internal static class Program
         var lower = (int)System.Math.Floor(position);
         var upper = System.Math.Min(lower + 1, sorted.Length - 1);
         return sorted[lower] + (position - lower) * (sorted[upper] - sorted[lower]);
+    }
+
+    private static void WriteRootLineageCsv(
+        string path, LineageAnalysis analysis, IReadOnlyList<SaveSummary> saves)
+    {
+        EnsureDirectory(path);
+        var displayIds = saves.ToDictionary(static save => save.Path, static save => save.Id, StringComparer.Ordinal);
+        using var writer = new StreamWriter(path);
+        writer.WriteLine("save,time,rootLineage,creatures,share,founderCreatures,minGeneration,maxGeneration,isNew,isNewGen0");
+        foreach (var detail in analysis.RootDetails
+            .OrderBy(static item => item.Time)
+            .ThenBy(static item => item.SaveId, StringComparer.Ordinal)
+            .ThenByDescending(static item => item.Creatures)
+            .ThenBy(static item => item.RootLineage))
+        {
+            writer.Write(Csv(displayIds.GetValueOrDefault(detail.Path, detail.SaveId)));
+            writer.Write(',');
+            writer.Write(detail.Time.ToString("0.###", CultureInfo.InvariantCulture));
+            writer.Write(',');
+            writer.Write(detail.RootLineage.ToString(CultureInfo.InvariantCulture));
+            writer.Write(',');
+            writer.Write(detail.Creatures.ToString(CultureInfo.InvariantCulture));
+            writer.Write(',');
+            writer.Write(detail.Share.ToString("0.######", CultureInfo.InvariantCulture));
+            writer.Write(',');
+            writer.Write(detail.FounderCreatures.ToString(CultureInfo.InvariantCulture));
+            writer.Write(',');
+            writer.Write(detail.MinGeneration.ToString(CultureInfo.InvariantCulture));
+            writer.Write(',');
+            writer.Write(detail.MaxGeneration.ToString(CultureInfo.InvariantCulture));
+            writer.Write(',');
+            writer.Write(detail.IsNew ? "1" : "0");
+            writer.Write(',');
+            writer.WriteLine(detail.IsNewGen0 ? "1" : "0");
+        }
+    }
+
+    private static void WriteRootMortalityCsv(
+        string path,
+        MortalityAnalysis mortality,
+        LineageAnalysis lineage,
+        IReadOnlyList<SaveSummary> saves)
+    {
+        EnsureDirectory(path);
+        var displayIds = saves.ToDictionary(static save => save.Path, static save => save.Id, StringComparer.Ordinal);
+        var living = lineage.RootDetails
+            .GroupBy(static item => (item.Path, item.RootLineage))
+            .ToDictionary(static group => group.Key, static group => group.First());
+        using var writer = new StreamWriter(path);
+        writer.WriteLine("save,time,rootLineage,starvation,predation,aging,total,intervalStarvation,intervalPredation,intervalAging,intervalTotal,living,creatures");
+        IReadOnlyDictionary<int, RootDeathTally> previous = new Dictionary<int, RootDeathTally>();
+        foreach (var save in mortality.Saves
+            .Where(static item => item.RootDeaths is not null)
+            .OrderBy(static item => item.Time)
+            .ThenBy(static item => item.SaveId, StringComparer.Ordinal))
+        {
+            foreach (var (root, tally) in save.RootDeaths!
+                .OrderByDescending(static pair => pair.Value.Total)
+                .ThenBy(static pair => pair.Key))
+            {
+                var before = previous.GetValueOrDefault(root);
+                var interval = new RootDeathTally(
+                    tally.Starvation - before.Starvation,
+                    tally.Predation - before.Predation,
+                    tally.Aging - before.Aging);
+                var present = living.GetValueOrDefault((save.Path, root));
+                writer.Write(Csv(displayIds.GetValueOrDefault(save.Path, save.SaveId)));
+                writer.Write(',');
+                writer.Write(save.Time.ToString("0.###", CultureInfo.InvariantCulture));
+                writer.Write(',');
+                writer.Write(root.ToString(CultureInfo.InvariantCulture));
+                writer.Write(',');
+                writer.Write(tally.Starvation.ToString(CultureInfo.InvariantCulture));
+                writer.Write(',');
+                writer.Write(tally.Predation.ToString(CultureInfo.InvariantCulture));
+                writer.Write(',');
+                writer.Write(tally.Aging.ToString(CultureInfo.InvariantCulture));
+                writer.Write(',');
+                writer.Write(tally.Total.ToString(CultureInfo.InvariantCulture));
+                writer.Write(',');
+                writer.Write(interval.Starvation.ToString(CultureInfo.InvariantCulture));
+                writer.Write(',');
+                writer.Write(interval.Predation.ToString(CultureInfo.InvariantCulture));
+                writer.Write(',');
+                writer.Write(interval.Aging.ToString(CultureInfo.InvariantCulture));
+                writer.Write(',');
+                writer.Write(interval.Total.ToString(CultureInfo.InvariantCulture));
+                writer.Write(',');
+                writer.Write(present is null ? "0" : "1");
+                writer.Write(',');
+                writer.WriteLine((present?.Creatures ?? 0).ToString(CultureInfo.InvariantCulture));
+            }
+
+            previous = save.RootDeaths!;
+        }
+    }
+
+    private static void WriteRootSurvivalCsv(
+        string path,
+        LineageAnalysis lineage,
+        MortalityAnalysis mortality,
+        BirthsAnalysis births,
+        IReadOnlyList<SaveSummary> saves)
+    {
+        EnsureDirectory(path);
+        var displayIds = saves.ToDictionary(static save => save.Path, static save => save.Id, StringComparer.Ordinal);
+        var livingBySave = lineage.RootDetails
+            .GroupBy(static item => item.Path, StringComparer.Ordinal)
+            .ToDictionary(
+                static group => group.Key,
+                static group => group.ToDictionary(static item => item.RootLineage));
+        var deathsByPath = mortality.Saves.ToDictionary(static item => item.Path, StringComparer.Ordinal);
+        var birthsByPath = births.Saves.ToDictionary(static item => item.Path, StringComparer.Ordinal);
+        using var writer = new StreamWriter(path);
+        writer.WriteLine("save,time,rootLineage,living,creatures,share,founderCreatures,minGeneration,maxGeneration,isNew,isNewGen0,starvation,predation,aging,total,intervalStarvation,intervalPredation,intervalAging,intervalTotal,extinct,births,netGrowth,intervalBirths,intervalNetGrowth");
+        IReadOnlyDictionary<int, RootDeathTally> previous = new Dictionary<int, RootDeathTally>();
+        IReadOnlyDictionary<int, int> previousBirths = new Dictionary<int, int>();
+        foreach (var save in lineage.Saves
+            .OrderBy(static item => item.Time)
+            .ThenBy(static item => item.SaveId, StringComparer.Ordinal))
+        {
+            Dictionary<int, RootLineageDetail> living = livingBySave.GetValueOrDefault(save.Path) ?? [];
+            IReadOnlyDictionary<int, RootDeathTally> deaths =
+                deathsByPath.GetValueOrDefault(save.Path)?.RootDeaths ?? new Dictionary<int, RootDeathTally>();
+            IReadOnlyDictionary<int, int> saveBirths =
+                birthsByPath.GetValueOrDefault(save.Path)?.BirthsByRoot ?? new Dictionary<int, int>();
+            var roots = living.Keys.Concat(deaths.Keys).Concat(saveBirths.Keys).Distinct().ToArray();
+            foreach (var root in roots
+                .OrderByDescending(root => living.GetValueOrDefault(root)?.Creatures ?? 0)
+                .ThenBy(root => root))
+            {
+                var detail = living.GetValueOrDefault(root);
+                var tally = deaths.GetValueOrDefault(root);
+                var before = previous.GetValueOrDefault(root);
+                var beforeBirths = previousBirths.GetValueOrDefault(root);
+                var intervalBirths = saveBirths.GetValueOrDefault(root) - beforeBirths;
+                var interval = new RootDeathTally(
+                    tally.Starvation - before.Starvation,
+                    tally.Predation - before.Predation,
+                    tally.Aging - before.Aging);
+                writer.Write(Csv(displayIds.GetValueOrDefault(save.Path, save.SaveId)));
+                writer.Write(',');
+                writer.Write(save.Time.ToString("0.###", CultureInfo.InvariantCulture));
+                writer.Write(',');
+                writer.Write(root.ToString(CultureInfo.InvariantCulture));
+                writer.Write(',');
+                writer.Write(detail is null ? "0" : "1");
+                writer.Write(',');
+                writer.Write((detail?.Creatures ?? 0).ToString(CultureInfo.InvariantCulture));
+                writer.Write(',');
+                writer.Write((detail?.Share ?? 0d).ToString("0.######", CultureInfo.InvariantCulture));
+                writer.Write(',');
+                writer.Write((detail?.FounderCreatures ?? 0).ToString(CultureInfo.InvariantCulture));
+                writer.Write(',');
+                writer.Write((detail?.MinGeneration ?? 0).ToString(CultureInfo.InvariantCulture));
+                writer.Write(',');
+                writer.Write((detail?.MaxGeneration ?? 0).ToString(CultureInfo.InvariantCulture));
+                writer.Write(',');
+                writer.Write(detail?.IsNew == true ? "1" : "0");
+                writer.Write(',');
+                writer.Write(detail?.IsNewGen0 == true ? "1" : "0");
+                writer.Write(',');
+                writer.Write(tally.Starvation.ToString(CultureInfo.InvariantCulture));
+                writer.Write(',');
+                writer.Write(tally.Predation.ToString(CultureInfo.InvariantCulture));
+                writer.Write(',');
+                writer.Write(tally.Aging.ToString(CultureInfo.InvariantCulture));
+                writer.Write(',');
+                writer.Write(tally.Total.ToString(CultureInfo.InvariantCulture));
+                writer.Write(',');
+                writer.Write(interval.Starvation.ToString(CultureInfo.InvariantCulture));
+                writer.Write(',');
+                writer.Write(interval.Predation.ToString(CultureInfo.InvariantCulture));
+                writer.Write(',');
+                writer.Write(interval.Aging.ToString(CultureInfo.InvariantCulture));
+                writer.Write(',');
+                writer.Write(interval.Total.ToString(CultureInfo.InvariantCulture));
+                writer.Write(',');
+                writer.Write((detail is null ? "1" : "0"));
+                writer.Write(',');
+                var birthCount = saveBirths.GetValueOrDefault(root);
+                writer.Write(birthCount.ToString(CultureInfo.InvariantCulture));
+                writer.Write(',');
+                writer.Write((birthCount - tally.Total).ToString(CultureInfo.InvariantCulture));
+                writer.Write(',');
+                writer.Write(intervalBirths.ToString(CultureInfo.InvariantCulture));
+                writer.Write(',');
+                writer.WriteLine((intervalBirths - interval.Total).ToString(CultureInfo.InvariantCulture));
+            }
+
+            previous = deaths;
+            previousBirths = saveBirths;
+        }
+    }
+
+    private static void WriteEventRatesCsv(string path, IReadOnlyList<EventRate> rates)
+    {
+        EnsureDirectory(path);
+        using var writer = new StreamWriter(path);
+        writer.WriteLine("save,time,intervalSeconds,key,delta,ratePerSecond,reset");
+        foreach (var rate in rates)
+        {
+            writer.Write(Csv(rate.SaveId));
+            writer.Write(',');
+            writer.Write(rate.Time.ToString("0.###", CultureInfo.InvariantCulture));
+            writer.Write(',');
+            writer.Write(rate.IntervalSeconds.ToString("0.###", CultureInfo.InvariantCulture));
+            writer.Write(',');
+            writer.Write(Csv(rate.Key));
+            writer.Write(',');
+            writer.Write(rate.Delta.ToString("0.###", CultureInfo.InvariantCulture));
+            writer.Write(',');
+            writer.Write(rate.RatePerSecond.ToString("0.######", CultureInfo.InvariantCulture));
+            writer.Write(',');
+            writer.WriteLine(rate.Reset ? "1" : "0");
+        }
     }
 
     private static void WriteFeaturesCsv(string path, IReadOnlyList<FeatureRow> rows, KMeans.Result clustering)
@@ -842,7 +1350,37 @@ internal static class Program
         Console.WriteLine("  genome --save <save-dir-or-json> [--save ...] [--out report.html] [options]");
         Console.WriteLine("  perf --profile <profile.jsonl> [--out perf.html] [--segment all|last|<index>] [--from <simsec>] [--to <simsec>]");
         Console.WriteLine("  compare --baseline <baseline.jsonl> --current <current.jsonl> [--out compare.html] [options]");
-        Console.WriteLine("Run 'genome --help', 'perf --help', or 'compare --help' for the command options.");
+        Console.WriteLine("  batch --metrics <metrics.json> [--metrics ...] [--out batch.html] [--csv batch.csv] [--json batch.json]");
+        Console.WriteLine("  manifest --dir <runs-root> [--out experiment.manifest.json] [--label k=v] [--metric name=path]");
+        Console.WriteLine("Run 'genome --help', 'batch --help', 'manifest --help', 'perf --help', or 'compare --help' for the command options.");
+    }
+
+    private static void PrintManifestUsage()
+    {
+        Console.WriteLine("Usage: manifest --dir <runs-root> [--out experiment.manifest.json] [options]");
+        Console.WriteLine();
+        Console.WriteLine("  --dir <path>          recursive root containing metrics.json run directories.");
+        Console.WriteLine("  --out <path>          manifest output (default experiment.manifest.json).");
+        Console.WriteLine("  --name <text>         experiment name (default root directory name).");
+        Console.WriteLine("  --protocol <text>     free-form protocol note.");
+        Console.WriteLine("  --label <key=value>   label applied to every run; repeatable.");
+        Console.WriteLine("  --metric <name=path>  numeric metric; repeatable (default standard set).");
+        Console.WriteLine("  --bool-metric <name=path> boolean metric; repeatable.");
+        Console.WriteLine("  --sidecar <name>      per-run label JSON (default run.json).");
+        Console.WriteLine("  -h, --help            Show this help.");
+    }
+
+    private static void PrintBatchUsage()
+    {
+        Console.WriteLine("Usage: batch --metrics <metrics.json> [--metrics ...] [--out batch.html] [options]");
+        Console.WriteLine();
+        Console.WriteLine("  --metrics <path>  genome metrics JSON; repeat for each run.");
+        Console.WriteLine("  --manifest <path> generalized manifest with labels and metric JSON paths.");
+        Console.WriteLine("  --group-by <csv>  labels to group by; manifest mode only (default all labels).");
+        Console.WriteLine("  --out <path>      HTML comparison (default batch-report.html).");
+        Console.WriteLine("  --csv <path>      optional per-run CSV.");
+        Console.WriteLine("  --json <path>     optional per-run and grouped JSON.");
+        Console.WriteLine("  -h, --help        Show this help.");
     }
 
     private static void PrintPerfUsage()
@@ -877,6 +1415,7 @@ internal static class Program
         Console.WriteLine();
         Console.WriteLine("  --save <path>            v7 save root, scene directory, or snd_scene.json; repeat to pool.");
         Console.WriteLine("  --pool                   allow one --save directory to expand to several save scenes.");
+        Console.WriteLine("  --box <id>               select one ecology box from multi-box saves.");
         Console.WriteLine("  --out <path>             HTML report (default genome-report.html).");
         Console.WriteLine("                           A sibling .clusters.csv is always written.");
         Console.WriteLine("  --max <n>                Per-save analyzed row cap; 0 analyzes every creature (default 5000).");
@@ -893,6 +1432,12 @@ internal static class Program
         Console.WriteLine("  --metrics-json <path>    Machine-readable metrics (same numbers as the HTML report).");
         Console.WriteLine("  --enrichment-csv <path>  All tested signatures with p/q values for FDR auditing.");
         Console.WriteLine("  --features-csv <path>    One row per analyzed creature with every feature value and cluster.");
+        Console.WriteLine("  --lineages-csv <path>    One row per living mutation lineage per save with turnover flags.");
+        Console.WriteLine("  --root-lineages-csv <path> One row per living root lineage per save.");
+        Console.WriteLine("  --root-mortality-csv <path> One row per root death total per save.");
+        Console.WriteLine("  --root-survival-csv <path> One row per root per save with living and death intervals.");
+        Console.WriteLine("  --event-rates-csv <path>   Per-interval rates for selected --rate-key controller counters.");
+        Console.WriteLine("  --rate-key <key>           Controller numeric key to rate; repeatable.");
         Console.WriteLine("  --timeline-percentiles   Add p50/p90/p95 columns for key features to the timeline CSV.");
         Console.WriteLine("  -h, --help               Show this help.");
     }

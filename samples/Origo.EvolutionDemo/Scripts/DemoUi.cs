@@ -48,6 +48,9 @@ public partial class DemoUi : CanvasLayer
     private PanelContainer _diversityPanel = null!;
     private PanelContainer _advancedPanel = null!;
     private PanelContainer _fastForwardPanel = null!;
+    private PanelContainer _boxPanel = null!;
+    private VBoxContainer _boxList = null!;
+    private Label _boxPanelStatus = null!;
     private ColorRect _fastForwardOverlay = null!;
     private ProgressBar _fastForwardProgress = null!;
     private Label _fastForwardStatus = null!;
@@ -118,9 +121,11 @@ public partial class DemoUi : CanvasLayer
     private int _iterateCheckpointIndex;
     private bool _resumeAfterCheckpointSave;
     private double _diversityTimer;
+    private double _boxRefreshTimer;
     private string? _selectedName;
     private string _pendingSaveSlot = string.Empty;
     private ISessionRun? _cachedSession;
+    private string? _contextBoxId;
     private ISndEntity? _cachedController;
     private ISessionRun? _cachedInspectSession;
     private string? _cachedInspectName;
@@ -141,6 +146,22 @@ public partial class DemoUi : CanvasLayer
 
     public override void _Process(double delta)
     {
+        if (_ready)
+        {
+            _entry.Session.EnsureTopology();
+            RefreshForegroundContext();
+        }
+
+        if (_boxPanel is not null && _boxPanel.Visible)
+        {
+            _boxRefreshTimer -= delta;
+            if (_boxRefreshTimer <= 0d)
+            {
+                _boxRefreshTimer = 0.35d;
+                RefreshBoxes();
+            }
+        }
+
         if (!_ready)
         {
             TryInitialize();
@@ -174,7 +195,7 @@ public partial class DemoUi : CanvasLayer
             if (_gameplayProfileTimer >= 15d)
             {
                 _gameplayProfileTimer = 0d;
-                _entry.Persistence.FlushProfile();
+                PersistGameplayProgression();
             }
         }
 
@@ -219,6 +240,25 @@ public partial class DemoUi : CanvasLayer
                 _entry.WorldView.ResetView();
                 return;
             }
+
+            if (_gameVisible && !AnyModalVisible())
+            {
+                switch (key.Keycode)
+                {
+                    case Key.G:
+                        OpenBoxes();
+                        return;
+                    case Key.B:
+                        SwitchBox();
+                        return;
+                    case Key.N:
+                        CreateBox(key.ShiftPressed);
+                        return;
+                    case Key.M:
+                        MigrateSelected();
+                        return;
+                }
+            }
         }
 
         if (!_gameVisible || AnyModalVisible())
@@ -259,6 +299,283 @@ public partial class DemoUi : CanvasLayer
         else
             _inspector.Visible = true;
         UpdateInspector();
+    }
+
+    private void RefreshForegroundContext()
+    {
+        var session = _entry.Runtime.SessionManager.ForegroundSession;
+        if (session is null || ReferenceEquals(session, _cachedSession))
+            return;
+        _cachedSession = session;
+        _cachedController = null;
+        _selectedName = null;
+        _entry.WorldView.SelectedName = null;
+        _inspector.Visible = false;
+        var box = _entry.Session.ForegroundBox;
+        if (!string.Equals(box.Id, _contextBoxId, StringComparison.Ordinal))
+        {
+            _contextBoxId = box.Id;
+            var controller = session.FindByName(DemoEntry.ControllerName);
+            var config = controller is null ? string.Empty : ReadString(controller, DemoKeys.ConfigJson, string.Empty);
+            if (config.Length > 0)
+            {
+                DemoSettings.Current = DemoSettings.FromJson(config);
+                _settingsDraft = DemoSettings.Current.Clone();
+            }
+        }
+
+        _entry.WorldView.RefreshWorldBounds();
+    }
+
+    private void OpenBoxes()
+    {
+        if (_busy || !_gameVisible || _entry.Runtime.SessionManager.ForegroundSession is null)
+            return;
+        HideAllPanels();
+        _boxPanel.Visible = true;
+        _shade.Visible = true;
+        _toastLabel.Visible = false;
+        RefreshBoxes();
+    }
+
+    private void CloseBoxes()
+    {
+        _boxPanel.Visible = false;
+        _shade.Visible = false;
+        _gameVisible = true;
+        _hud.Visible = true;
+        _hintLabel.Visible = true;
+        if (_selectedName is not null)
+            _inspector.Visible = true;
+    }
+
+    private void RefreshBoxes()
+    {
+        _entry.Session.EnsureTopology();
+        foreach (var child in _boxList.GetChildren())
+        {
+            _boxList.RemoveChild(child);
+            child.QueueFree();
+        }
+
+        var foreground = _entry.Runtime.SessionManager.ForegroundSession;
+        if (foreground is null)
+        {
+            _boxPanelStatus.Text = "Switching foreground...";
+            return;
+        }
+
+        var boxes = _entry.Session.Boxes;
+        _boxPanelStatus.Text = $"{boxes.Count} box(es) · foreground {_entry.Session.ForegroundBox.Id}" +
+            $" · selected {_selectedName ?? "none"}";
+        foreach (var box in boxes)
+        {
+            var controller = box.Controller;
+            var phase = controller is null
+                ? "unborn"
+                : ReadString(controller, DemoKeys.Phase, DemoKeys.PhaseMenu);
+            var paused = controller is not null && ReadBool(controller, DemoKeys.Paused, false);
+            var row = new HBoxContainer();
+            row.AddThemeConstantOverride("separation", 8);
+            var label = new Label
+            {
+                Text = $"{box.Id}  [{box.Profile.Id}]  pop={CountCreatures(box)}  {phase}{(paused ? " · paused" : string.Empty)}",
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            };
+            label.AddThemeFontSizeOverride("font_size", 14);
+            row.AddChild(label);
+            if (!box.IsForeground)
+            {
+                var foregroundButton = MakeButton("Foreground", 110);
+                foregroundButton.Pressed += () => SwitchToBox(box);
+                row.AddChild(foregroundButton);
+            }
+
+            if (!box.IsForeground)
+            {
+                var seed = MakeButton("Seed", 74);
+                seed.Disabled = _selectedName is null;
+                seed.TooltipText = "Copy the selected foreground creature into this box.";
+                seed.Pressed += () => SeedBox(box);
+                row.AddChild(seed);
+                var move = MakeButton("Move", 74);
+                move.Disabled = _selectedName is null;
+                move.TooltipText = "Move the selected foreground creature into this box.";
+                move.Pressed += () => MoveToBox(box);
+                row.AddChild(move);
+            }
+
+            var pause = MakeButton(paused ? "Resume" : "Pause", 90);
+            pause.Pressed += () => ToggleBoxPause(box);
+            row.AddChild(pause);
+            var delete = MakeButton("Delete", 80);
+            delete.Disabled = box.IsForeground;
+            delete.Pressed += () => DeleteBox(box);
+            row.AddChild(delete);
+            _boxList.AddChild(row);
+        }
+    }
+
+    private static int CountCreatures(EcologyBox box)
+    {
+        var count = 0;
+        foreach (var entity in box.Session.GetEntities())
+            if (!entity.IsPendingKill
+                && entity.TryGetData<string>(DemoKeys.Kind) is { found: true, value: DemoKeys.CreatureKind })
+                count++;
+        return count;
+    }
+
+    private void SwitchToBox(EcologyBox box)
+    {
+        _selectedName = null;
+        _entry.WorldView.SelectedName = null;
+        _inspector.Visible = false;
+        _entry.Context.Persistence.Save.RequestSwapForegroundLevel(box.LevelId);
+        ShowToast($"Switching to {box.Id} [{box.Profile.Id}]");
+    }
+
+    private void MoveToBox(EcologyBox box)
+    {
+        if (_selectedName is null)
+        {
+            ShowToast("Select a creature first.", true);
+            return;
+        }
+
+        var source = _entry.Session.ForegroundBox;
+        var result = BoxMigration.Migrate(_entry.Session, source.Id, _selectedName, box.Id);
+        if (!result.Success)
+        {
+            ShowToast($"Move rejected: {result.Reason}", true);
+            return;
+        }
+
+        _selectedName = null;
+        _entry.WorldView.SelectedName = null;
+        FindController()?.SetData(DemoKeys.InspectTarget, string.Empty);
+        _inspector.Visible = false;
+        ShowToast($"Moved {result.MigrantName} to {box.Id}");
+        RefreshBoxes();
+    }
+
+    internal void SetAllBoxesPaused(bool paused)
+    {
+        foreach (var box in _entry.Session.Boxes)
+            box.Controller?.SetData(DemoKeys.Paused, paused);
+        ShowToast(paused ? "All boxes paused" : "All boxes resumed");
+        RefreshBoxes();
+    }
+
+    private void SeedBox(EcologyBox box)
+    {
+        if (_selectedName is null)
+        {
+            ShowToast("Select a creature first.", true);
+            return;
+        }
+
+        var source = _entry.Session.ForegroundBox;
+        var result = BoxMigration.Migrate(
+            _entry.Session, source.Id, _selectedName, box.Id, removeSource: false);
+        if (!result.Success)
+        {
+            ShowToast($"Seed rejected: {result.Reason}", true);
+            return;
+        }
+
+        ShowToast($"Seeded {box.Id} with {result.MigrantName}");
+        RefreshBoxes();
+    }
+
+    private void ToggleBoxPause(EcologyBox box)
+    {
+        if (box.Controller is not { } controller)
+            return;
+        var paused = ReadBool(controller, DemoKeys.Paused, false);
+        controller.SetData(DemoKeys.Paused, !paused);
+        ShowToast($"{box.Id} {(paused ? "resumed" : "paused")}");
+        RefreshBoxes();
+    }
+
+    private void DeleteBox(EcologyBox box)
+    {
+        if (box.IsForeground)
+        {
+            ShowToast("Switch away before deleting the foreground box.", true);
+            return;
+        }
+
+        _entry.Session.RemoveBox(box.Id);
+        ShowToast($"Deleted {box.Id}");
+        RefreshBoxes();
+    }
+
+    private void SwitchBox()
+    {
+        var boxes = _entry.Session.Boxes.ToArray();
+        if (boxes.Length < 2)
+        {
+            ShowToast("No second ecology box is mounted.", true);
+            return;
+        }
+
+        var current = _entry.Session.ForegroundBox;
+        var index = Array.FindIndex(boxes, box => ReferenceEquals(box, current));
+        var next = boxes[(index + 1) % boxes.Length];
+        SwitchToBox(next);
+    }
+
+    private void CreateBox(bool restricted, bool manual = false)
+    {
+        var count = _entry.Session.Boxes.Count;
+        var profile = _entry.Session.DefaultProfile;
+        var id = "box_" + (count + 1);
+        if (restricted)
+        {
+            id = "forage_" + (count + 1);
+            profile = BoxUnlockProfile.Create(
+                "forage",
+                profile.UnlockIds.Where(static unlock =>
+                    !unlock.Contains("predation", StringComparison.Ordinal)));
+        }
+
+        _entry.Session.CreateBackgroundBox(id, profile, Random.Shared.Next(1, int.MaxValue),
+            manualInitialPopulation: manual);
+        _entry.Session.EnsureTopology();
+        ShowToast($"Created {id} [{profile.Id}]{(manual ? " · empty" : string.Empty)}");
+        if (_boxPanel.Visible)
+            RefreshBoxes();
+    }
+
+    private void MigrateSelected()
+    {
+        if (_selectedName is null)
+        {
+            ShowToast("Select a creature first.", true);
+            return;
+        }
+
+        var source = _entry.Session.ForegroundBox;
+        var target = _entry.Session.Boxes.FirstOrDefault(box => !ReferenceEquals(box, source));
+        if (target is null)
+        {
+            ShowToast("No destination box.", true);
+            return;
+        }
+
+        var result = BoxMigration.Migrate(_entry.Session, source.Id, _selectedName, target.Id);
+        if (!result.Success)
+        {
+            ShowToast($"Migration rejected: {result.Reason}", true);
+            return;
+        }
+
+        _selectedName = null;
+        _entry.WorldView.SelectedName = null;
+        FindController()?.SetData(DemoKeys.InspectTarget, string.Empty);
+        _inspector.Visible = false;
+        ShowToast($"Migrated {result.MigrantName} to {target.Id}");
     }
 
     private void TryInitialize()
@@ -414,6 +731,8 @@ public partial class DemoUi : CanvasLayer
             _advancedPanel.Visible = false;
         if (_fastForwardPanel is not null)
             _fastForwardPanel.Visible = false;
+        if (_boxPanel is not null)
+            _boxPanel.Visible = false;
         if (_loadingLabel is not null)
             _loadingLabel.Visible = false;
     }
@@ -422,10 +741,16 @@ public partial class DemoUi : CanvasLayer
         _menuPanel.Visible || _newGamePanel.Visible || _loadPanel.Visible
         || _savePanel.Visible || _pausePanel.Visible || _extinctPanel.Visible
         || _diversityPanel.Visible || _advancedPanel.Visible
-        || _fastForwardPanel.Visible;
+        || _fastForwardPanel.Visible || _boxPanel.Visible;
 
     private void CloseModals()
     {
+        if (_boxPanel.Visible)
+        {
+            CloseBoxes();
+            return;
+        }
+
         if (_gameVisible)
         {
             ResumeGame();
@@ -587,6 +912,7 @@ public partial class DemoUi : CanvasLayer
         controller.SetData(DemoKeys.FastForwardActive, false);
         controller.SetData(DemoKeys.FastForwardProgress, 0f);
         FindController()?.SetData(DemoKeys.InspectTarget, string.Empty);
+        _entry.Session.EnsureTopology(createDefaultBackground: true);
         ShowGame();
         _diversityChart.Clear();
         ShowToast("A new pond is alive.");
@@ -661,6 +987,7 @@ public partial class DemoUi : CanvasLayer
             _settingsDraft = DemoSettings.Current.Clone();
         }
 
+        _entry.Session.EnsureTopology(createDefaultBackground: true);
         ShowGame();
         _diversityChart.Clear();
         ShowToast("Pond loaded.");
@@ -988,7 +1315,6 @@ public partial class DemoUi : CanvasLayer
         var session = _entry.Runtime.SessionManager.ForegroundSession;
         var creatures = 0;
         var food = 0;
-        var lineages = new HashSet<int>();
         if (session is not null)
         {
             foreach (var entity in session.GetEntities())
@@ -997,14 +1323,9 @@ public partial class DemoUi : CanvasLayer
                 if (!found)
                     continue;
                 if (string.Equals(kind, DemoKeys.CreatureKind, StringComparison.Ordinal))
-                {
                     creatures++;
-                    lineages.Add(ReadInt(entity, DemoKeys.Lineage, 1));
-                }
                 else if (string.Equals(kind, DemoKeys.FoodKind, StringComparison.Ordinal))
-                {
                     food++;
-                }
             }
         }
 
@@ -1012,14 +1333,10 @@ public partial class DemoUi : CanvasLayer
         var phase = ReadString(controller, DemoKeys.Phase, DemoKeys.PhaseMenu);
         var paused = ReadBool(controller, DemoKeys.Paused, false);
         var speed = ReadInt(controller, DemoKeys.Speed, 1);
-        var bloomEnabled = ReadBool(controller, DemoKeys.BloomEnabled, Tuning.EarlyFoodBloomEnabled);
-        var simSeconds = (int)MathF.Floor(time);
-        var realSeconds = (int)MathF.Floor((float)_wallSeconds);
-        var simClock = FormatClock(simSeconds);
-        var realClock = FormatClock(realSeconds);
+        var status = phase == DemoKeys.PhaseExtinct ? "EXTINCT" : paused ? "PAUSED" : $"x{speed}";
         _hudLabel.Text = string.Create(
             CultureInfo.InvariantCulture,
-            $"Sim {simClock}  Real {realClock}  Pop {creatures}/{Tuning.PopulationCap}  Gen {ReadInt(controller, DemoKeys.MaxGeneration, 0)}  Lines {lineages.Count}  Food {food}  Spikes {ReadInt(controller, DemoKeys.SpikeHits, 0)} (K {ReadInt(controller, DemoKeys.SpikeKills, 0)})  OG {ReadInt(controller, DemoKeys.OvergrowthCount, 0)}  Carc {ReadInt(controller, DemoKeys.CorpsesCreated, 0)}/{ReadInt(controller, DemoKeys.CarrionFoodReleased, 0)}  Scav {ReadInt(controller, DemoKeys.CorpseMeals, 0)}{BloomSuffix(time, bloomEnabled)}  {(phase == DemoKeys.PhaseExtinct ? "EXTINCT" : paused ? "PAUSED" : $"x{speed}")}");
+            $"Sim {FormatClock((int)MathF.Floor(time))} · Pop {creatures} · Gen {ReadInt(controller, DemoKeys.MaxGeneration, 0)} · Food {food} · {_entry.Session.ForegroundBox.Id} · {status}");
         _pauseButton.Text = paused ? "Resume" : "Pause";
         _feedButton.Disabled = _feedCooldown > 0d;
         _feedButton.Text = _feedCooldown > 0d
@@ -1035,8 +1352,8 @@ public partial class DemoUi : CanvasLayer
             : $"{totalSeconds / 60:00}:{totalSeconds % 60:00}";
     }
 
-    private static string BloomSuffix(float time, bool enabled) =>
-        enabled && time < Tuning.EarlyFoodRampSeconds ? " · bloom" : string.Empty;
+
+
 
     private void UpdateInspector()
     {

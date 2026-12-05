@@ -56,10 +56,20 @@ internal static class SaveFixture
         IReadOnlyList<(double X, double Y)>? creaturePositions = null,
         double foodPickupRadius = 14d,
         int generation = 2,
-        IReadOnlyList<int>? generations = null)
+        IReadOnlyList<int>? generations = null,
+        IReadOnlyList<int>? lineages = null,
+        IReadOnlyList<int>? rootLineages = null,
+        string spawnOrigin = "child",
+        IReadOnlyList<string>? spawnOrigins = null,
+        bool includeRootLineage = true,
+        bool includeSpawnOrigin = true,
+        string boxId = "pond",
+        string boxProfile = "all",
+        string levelId = "pond",
+        bool includeBox = true)
     {
         var saveRoot = Path.Combine(directory.Path, slotName);
-        var sceneDirectory = Path.Combine(saveRoot, "level_pond");
+        var sceneDirectory = Path.Combine(saveRoot, "level_" + levelId);
         Directory.CreateDirectory(sceneDirectory);
         var entities = new List<Dictionary<string, object>>();
         if (includeController)
@@ -72,6 +82,11 @@ internal static class SaveFixture
                 ["evo.population"] = creatures.Count,
                 ["evo.spikeKills"] = 3d,
             };
+            if (includeBox)
+            {
+                controllerPairs["box.id"] = boxId;
+                controllerPairs["box.profile"] = boxProfile;
+            }
             if (includeTime)
                 controllerPairs["evo.time"] = time;
             if (includeVersion)
@@ -91,6 +106,15 @@ internal static class SaveFixture
             var creatureGeneration = generations is not null && index < generations.Count
                 ? generations[index]
                 : generation;
+            var creatureLineage = lineages is not null && index < lineages.Count
+                ? lineages[index]
+                : 1;
+            var creatureRootLineage = rootLineages is not null && index < rootLineages.Count
+                ? rootLineages[index]
+                : creatureLineage;
+            var creatureOrigin = spawnOrigins is not null && index < spawnOrigins.Count
+                ? spawnOrigins[index]
+                : spawnOrigin;
             var creaturePairs = new Dictionary<string, object>
             {
                 ["evo.kind"] = "creature",
@@ -107,7 +131,9 @@ internal static class SaveFixture
                 ["evo.spikeDrive"] = 0.2d,
                 ["evo.aim"] = 0.3d,
                 ["evo.sprintDrive"] = 0.4d,
-                ["evo.lineage"] = 1d,
+                ["evo.lineage"] = (double)creatureLineage,
+                ["evo.rootLineage"] = (double)creatureRootLineage,
+                ["evo.spawnOrigin"] = creatureOrigin,
                 ["evo.generation"] = (double)creatureGeneration,
                 ["evo.children"] = 1d,
                 ["evo.kills"] = 0d,
@@ -130,6 +156,10 @@ internal static class SaveFixture
                 creaturePairs["evo.creatureToxicMeals"] = 1d;
             }
 
+            if (!includeRootLineage)
+                creaturePairs.Remove("evo.rootLineage");
+            if (!includeSpawnOrigin)
+                creaturePairs.Remove("evo.spawnOrigin");
             entities.Add(Entity(name, creaturePairs));
         }
 

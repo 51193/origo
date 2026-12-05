@@ -34,6 +34,101 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   action queue and console submission; `ctx.Runtime.Deferred` /
   `ctx.Runtime.ConsoleAccess` replace the former flat members.
 
+- **Evolution Demo swaps ecology boxes instead of deleting the old foreground** —
+  `RequestSwapForegroundLevel` persists the old foreground, remounts it as a
+  background session with `syncProcess`, and mounts the target background as
+  the new foreground. The box UI uses the swap path, so switching foreground
+  preserves both boxes and their state. The previous destructive
+  `RequestSwitchForegroundLevel` remains for ordinary non-box level switches.
+- **Evolution Demo analysis reports living lineage structure** — the genome
+  analysis tool now derives per-save living lineage counts, founder lineages,
+  gen0 share, largest-lineage share, normalized lineage entropy, new/lost
+  lineages, prior-lineage survival, and turnover from the saved lineage ids.
+  The timeline and metrics JSON carry the sequence, `--lineages-csv` writes one
+  row per living lineage per save with founder/gen0 flags, and the HTML report
+  includes lineage/cohort tables. The game now saves `evo.rootLineage`, which is
+  inherited unchanged through mutation-lineage changes, and
+  `evo.spawnOrigin` (founder, child, enrichment, innovation, overgrowth); the
+  tool reports stable root-lineage structure and spawn-origin counts alongside
+  the mutation-lineage view, and `--root-lineages-csv` writes one row per
+  living root. New generation-0 lineage ids are a founder-injection proxy; the
+  docs call out that ordinary lineage ids are mutation clusters, while root
+  lineage is the stable ancestry view.
+- **Evolution Demo records death causes** — starvation, lethal spike predation,
+  and maximum-age deaths are persisted as cumulative controller counters. The
+  analysis timeline, metrics JSON, and HTML report expose the counts and shares;
+  older saves report no death counters rather than fabricating zeroes.
+- **Evolution Demo records per-root deaths** — the controller persists cumulative
+  cause totals by root lineage. `--root-mortality-csv`, `rootMortalitySequence`,
+  and `rootMortality` expose root × cause data; interval columns and
+  `--root-survival-csv` track living/extinct roots across saves, so a root can
+  be followed from living ancestry to starvation, predation, or aging deaths.
+- **Evolution Demo content gates are box-scoped** — genome founder/mutation gates
+  are now explicit `GenomeContentGate` instances owned by a `GameplayRuntime`;
+  `BoxUnlockProfile` and `GameplayMode.Profile` define fixed per-box unlock sets
+  without process-global filter state. The demo call sites pass the owning box
+  gate for founders and mutations.
+- **Evolution Demo runs ecology boxes as sessions** — the foreground pond and a
+  background meadow are separate `ISessionRun` instances with their own
+  `GameplayRuntime`, `EcologyBox`, unlock profile, controller, pipeline, and save
+  payload. Box profiles are stored on both the session blackboard and controller;
+  strategies resolve the owning box runtime; load/new-game reconciles the live
+  session topology. The demo smoke requires two live boxes whose controllers
+  both advance.
+- **Evolution Demo analysis is box-aware** — saves are read only with
+  `box.id`/`box.profile`, `genome --box <id>` selects one ecology box from a
+  multi-box save, mixed-box input is rejected, and metrics JSON carries a
+  `box` object plus per-save `boxId`/`boxProfile`. `--pool` no longer merges
+  distinct boxes.
+- **Evolution Demo exposes box management** — the `Eco Boxes` HUD button and
+  `G` open the ecology-box panel, which lists every box, switches foreground,
+  pauses/resumes one or all boxes, deletes background boxes, creates
+  all-enabled, no-predation, or empty manual-start boxes, and seeds or moves
+  the selected creature into a chosen target. Keyboard shortcuts remain
+  optional accelerators.
+- **Evolution Demo simplifies the HUD** — the top-left status now shows the
+  essential simulation time, population, generation, food, foreground box, and
+  run state; box management is the first HUD action under `Eco Boxes`.
+- **Evolution Demo supports manually seeded boxes** — `box.manualStart` skips
+  default founders for a normal box; the caller seeds it through `Seed` or
+  `BoxMigration`. This is the arena model: a regular box with the all-enabled
+  profile and a hand-picked initial population, sharing reproduction, food,
+  collision, migration, save, and analysis paths.
+- **Evolution Demo gives each box an isolated root namespace** — every box
+  owns a persisted `box.rootBase`; founders and injected roots are allocated in
+  that namespace while descendants and migrants keep their source root id.
+  Root birth/death maps can therefore use int ids without cross-box collisions,
+  and the root origin box remains recorded alongside the id.
+- **Evolution Demo migrates creatures between ecology boxes** — `BoxMigration`
+  validates the destination profile against every expressed organ, action, and
+  sensor, then transfers the genome, phenotype, energy, age, lineage, root
+  lineage, meal/kill counters, and root-origin box. The source entity is removed;
+  root origin is preserved separately from the local root id to avoid cross-box
+  collisions. The smoke migrates a pond creature to the meadow, saves and loads
+  the result, and verifies the genome and root origin are unchanged.
+- **Evolution Demo records births by root lineage** — cumulative ordinary and
+  overgrowth births are persisted per stable root; analysis emits
+  `rootBirthsSequence`/`rootBirths`, adds births and net growth to root
+  survival rows, and exposes them to manifest metrics.
+- **Evolution Demo analysis reports root survival hazard** — per-save
+  living/new/lost roots, interval hazard and retention, plus extinct-root
+  lifetime and extinction-share summaries. Root survival CSV also carries
+  interval births and interval net growth.
+- **Evolution Demo analysis compares runs by regime** — the new `batch`
+  command reads per-run metrics JSON and writes a cross-run HTML/CSV/JSON
+  comparison of high/low population regimes, root diversity, mortality shares,
+  top-root dominance, top-root survival, root extinction, and a Wilson
+  interval for the high-density share.
+- **Evolution Demo analysis auto-discovers manifests and event rates** — a
+  `manifest` command scans run trees and sidecar labels to write a portable
+  experiment manifest; `--event-rates-csv` derives interval rates from any
+  selected cumulative controller counters.
+- **Evolution Demo analysis accepts versioned experiment manifests** — batch
+  runs can carry arbitrary labels and select metrics by JSON paths, so future
+  mechanics can be compared with `--group-by` without adding mechanism-specific
+  report code. Numeric metrics aggregate min/median/max, booleans aggregate
+  proportions with Wilson intervals, and derived ratios use manifest
+  arithmetic expressions.
 - **Evolution Demo campaign tests can isolate content controls** — planned,
   idle, cheapest, and greedy policies honor
   `ORIGO_DEMO_CAMPAIGN_ENRICHMENT=0` and
@@ -154,6 +249,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   promise. Consumers reference `Origo.Core.Contracts` and `Origo.Core`; a
   kernel type stays inaccessible to ordinary consumer compilation (CS0122), and the
   ConsoleBridge-only consumer still sees no kernel assembly (CS0246).
+- **Typed data fallback dispatch no longer allocates per read** — the
+  layered adapter registry caches each registered fallback chain instead of
+  calling `Delegate.GetInvocationList()` on every resolution. Public
+  `Blackboard.TryGet<Vector3>` reads drop from 32 bytes of allocation per read
+  to zero in the steady state; registration still happens once from the
+  adapter module initializers.
+- **Release packages pin exact Origo dependency versions** — packed Origo
+  packages now declare their `Origo.*` dependencies as exact `[x.y.z]` ranges
+  instead of bare minimum versions, so a restore cannot silently combine
+  packages from different Origo versions. Matching shell/kernel sets restore
+  normally; non-Origo dependencies such as `GodotSharp` keep their
+  minimum-version semantics.
 
 - **Evolution Demo smoke waits for a second generation** — the smoke phase
   now keeps running for up to 30 simulation seconds when generation 1 has not
@@ -403,8 +510,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `DriveFrame` always processes the foreground and runs the deferred/console
   steps, so it is not a drop-in for the removed standalone methods.
 
+- **BREAKING: Evolution Demo account-wide progression profile removed** — the
+  demo no longer reads or writes `user://gameplay_profile.json`, and the public
+  `GameplayProfile`/`GameplayProfileCodec` API is removed. Progression and
+  unlock state are box-scoped and live in the box controller/save payload.
 ### Fixed
 
+- **Evolution Demo foreground switches no longer retain disposed boxes** —
+  switching foreground now purges boxes whose sessions were destroyed, resets
+  the selected/display context, and refreshes the new foreground's saved
+  settings. The box panel tolerates the transient no-foreground window instead
+  of querying a disposed `SessionRun`. The demo smoke exercises a pond → meadow
+  → pond switch with the box panel open.
+
+- **camera_view reports points in the near half of the frustum** — the
+  projection helper clipped NDC Z against [0, 1], but Godot's CPU camera
+  projection maps near to -1 and far to +1. Perspective points closer than the
+  frustum midpoint and orthogonal points in their near half were silently
+  reported as not visible; the helper now uses the projection's actual [-1, 1]
+  range.
+- **Late persistence enqueue cannot survive shutdown** — a save or load
+  request from another thread could pass its shutdown pre-check, then enqueue
+  after the final queue clear and leave `pending=1`/`IsPersistenceIdle=false`
+  on a terminal context. The terminal check, pending counter, and queue insert
+  now share the cancel/commit gate on both direct `Shutdown()` and the
+  workflow-teardown nested-shutdown path; such a request fails explicitly
+  instead of leaving pending work after shutdown.
 - **Scene host frame processing fails before a spawned entity is processed** —
   `ProcessAll` uses the entity count captured at frame start as its loop bound
   and detects any container add/remove, including a balanced add/remove that

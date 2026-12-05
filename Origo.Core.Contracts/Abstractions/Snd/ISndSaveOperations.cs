@@ -56,6 +56,13 @@ public interface ISndSaveOperations
     void RequestSwitchForegroundLevel(string newLevelId);
 
     /// <summary>
+    ///     Request to swap the foreground with an existing background level.
+    ///     The old foreground is persisted and remounted as a background session;
+    ///     the target background becomes the new foreground.
+    /// </summary>
+    void RequestSwapForegroundLevel(string newLevelId);
+
+    /// <summary>
     ///     Register a display <c>meta.map</c> contributor, executed on every
     ///     <see cref="RequestSaveGame" />.
     /// </summary>
