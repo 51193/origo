@@ -158,9 +158,9 @@ Validates the full workflows of SndContext as the central orchestrator of the SN
 
 | Test Method | Verified Behavior | Doc Source |
 |---------|-----------|---------|
-| `CloneTemplate_AndSessionSpawn_CreateTemplateEntity` | `ctx.Template.CloneTemplate` clones a template and `ISessionRun.Spawn` creates the entity | ISndTemplateAccess / ISessionRun |
+| `CloneTemplate_AndSessionSpawn_CreateTemplateEntity` | `ctx.Content.Template.CloneTemplate` clones a template and `ISessionRun.Spawn` creates the entity | ISndTemplateAccess / ISessionRun |
 | `LoadTemplates_AndLoadMetaListFromFile_ResolveTemplateShorthand` | Loads a template map at runtime, resolves `templateKey` / `sndName` shorthand from a JSON entity list, then spawns via `SpawnMany` | ISndTemplateAccess / ISessionRun |
-| `LoadSceneAliases_LoadsAliasMap_ThroughPublicTemplateAccess` | Reloads an alias map via `ctx.Template.LoadSceneAliases` and the runtime mapping resolves the new alias | ISndTemplateAccess |
+| `LoadSceneAliases_LoadsAliasMap_ThroughPublicTemplateAccess` | Reloads an alias map via `ctx.Content.Template.LoadSceneAliases` and the runtime mapping resolves the new alias | ISndTemplateAccess |
 
 ## NullSndContext (Test Infrastructure)
 

@@ -19,7 +19,7 @@ using Origo.Core.Snd.Metadata;
 
 namespace Origo.Core.Tests;
 
-internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISndContextState, ISndContextPersistence, ISndBlackboardAccess, ISndDeferredActions,
+internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISndContextState, ISndContextPersistence, ISndContextContent, ISndBlackboardAccess, ISndDeferredActions,
     ISndTemplateAccess, ISndConsoleAccess, ISndStateMachineAccess, ISndSaveOperations,
     ISndLifecycleOperations, IStateMachineContext
 {
@@ -66,6 +66,7 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
     public ISndContextRuntime Runtime => this;
     public ISndContextState State => this;
     public ISndContextPersistence Persistence => this;
+    public ISndContextContent Content => this;
     public ISndStateMachineAccess StateMachines => this;
     public ISndSaveOperations Save => this;
     public ISndLifecycleOperations Lifecycle => this;

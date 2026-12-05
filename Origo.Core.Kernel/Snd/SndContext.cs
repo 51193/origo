@@ -347,7 +347,7 @@ internal sealed class SndContext : ISndContext
     internal string InitialSaveRootPath { get; }
 
     /// <summary>Path to the entry config file (<c>entry.json</c>).</summary>
-    public string EntryConfigPath { get; }
+    internal string EntryConfigPath { get; }
     internal ISaveStorageService StorageService { get; }
     internal ISaveStorageService InitialStorageService { get; }
     internal ISavePathPolicy SavePathPolicy { get; }
@@ -362,6 +362,7 @@ internal sealed class SndContext : ISndContext
     private SndContextRuntime? _runtimeFacet;
     private SndContextState? _stateFacet;
     private SndContextPersistence? _persistenceFacet;
+    private SndContextContent? _contentFacet;
 
     /// <inheritdoc />
     ISndContextRuntime ISndContext.Runtime => _runtimeFacet ??= new SndContextRuntime(this);
@@ -371,8 +372,11 @@ internal sealed class SndContext : ISndContext
 
     /// <inheritdoc />
     ISndContextPersistence ISndContext.Persistence => _persistenceFacet ??= new SndContextPersistence(this);
+
+    /// <inheritdoc />
+    ISndContextContent ISndContext.Content => _contentFacet ??= new SndContextContent(this);
     /// <summary>Template cloning and metadata resolution.</summary>
-    public ISndTemplateAccess Template { get; }
+    internal ISndTemplateAccess Template { get; }
     /// <summary>Console command submission and output subscription.</summary>
     internal ISndConsoleAccess ConsoleAccess { get; }
     /// <summary>Progress-level state machine container access.</summary>
@@ -382,7 +386,7 @@ internal sealed class SndContext : ISndContext
     /// <summary>Lifecycle entry points (continue, initial save, main menu).</summary>
     internal ISndLifecycleOperations Lifecycle { get; }
     /// <summary>File access for reading/writing DataSourceNode trees and typed objects.</summary>
-    public ISndFileAccess FileAccess { get; }
+    internal ISndFileAccess FileAccess { get; }
     /// <summary>Save-archive-scoped file access with path traversal protection.</summary>
     internal ISndArchiveFileAccess ArchiveFileAccess { get; }
     /// <summary>State machine context that composes system, progress, and session blackboards.</summary>
@@ -829,6 +833,19 @@ internal sealed class SndContext : ISndContext
         public string SaveRootPath => owner.SaveRootPath;
 
         public string InitialSaveRootPath => owner.InitialSaveRootPath;
+    }
+
+    /// <summary>
+    ///     Content facet over <see cref="SndContext" />'s template, file-access,
+    ///     and entry-path members; exposed through <see cref="ISndContext.Content" />.
+    /// </summary>
+    private sealed class SndContextContent(SndContext owner) : ISndContextContent
+    {
+        public ISndTemplateAccess Template => owner.Template;
+
+        public ISndFileAccess FileAccess => owner.FileAccess;
+
+        public string EntryConfigPath => owner.EntryConfigPath;
     }
 
 }

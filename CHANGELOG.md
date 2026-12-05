@@ -13,6 +13,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 ### Added
 
+- **`ISndContextContent` facet** — `ISndContext.Content` exposes template
+  cloning, static file access, and the entry configuration path;
+  `ctx.Content.Template` / `.FileAccess` / `.EntryConfigPath` replace the
+  former flat members. `ISndContext` now exposes only `Bootstrap()`,
+  `Shutdown()`, and the four typed facets.
+
 - **`ISndContextPersistence` facet** — `ISndContext.Persistence` exposes save
   operations, save-related lifecycle entry points, save-internal file access,
   and the save root paths; `ctx.Persistence.Save` / `.Lifecycle` /
@@ -332,6 +338,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   slot before upgrading. The default atomic-write layout is unchanged.
 
 ### Removed
+
+- **BREAKING: `ISndContext` content members move to the content facet** —
+  `Template`, `FileAccess`, and `EntryConfigPath` are no longer flat; use
+  `ISndContext.Content.*`. The three removed members are recorded as approved
+  replacement breaks.
 
 - **BREAKING: `ISndContext` persistence members move to the persistence
   facet** — `Save`, `Lifecycle`, `ArchiveFileAccess`, `SaveRootPath`, and

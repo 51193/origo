@@ -108,10 +108,10 @@ var marketMeta = new SndMetaFluentBuilder("MarketSim")
 session.Spawn(marketMeta);
 ```
 
-The `SndMetaFluentBuilder.From(SndMetaData)` static factory supports fluent data addition after `ctx.Template.CloneTemplate`. `From` preserves the original metadata fields so a missing section in a corrupted template is not masked:
+The `SndMetaFluentBuilder.From(SndMetaData)` static factory supports fluent data addition after `ctx.Content.Template.CloneTemplate`. `From` preserves the original metadata fields so a missing section in a corrupted template is not masked:
 
 ```csharp
-var meta = SndMetaFluentBuilder.From(ctx.Template.CloneTemplate("player_template", "Player"))
+var meta = SndMetaFluentBuilder.From(ctx.Content.Template.CloneTemplate("player_template", "Player"))
     .SetInt("hp", 100)
     .Build();
 ```

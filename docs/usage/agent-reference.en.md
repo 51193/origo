@@ -146,10 +146,9 @@ save-slot operations, and help. The authoritative command list is
 - `State` (exposes `Blackboard`, `StateMachines`, and `StateMachineContext`)
 - `Runtime` (exposes `Deferred` and `ConsoleAccess`)
 - `Persistence` (exposes `Save`, `Lifecycle`, `ArchiveFileAccess`, `SaveRootPath`, and `InitialSaveRootPath`)
-- `Template`
-- `FileAccess`
+- `Content` (exposes `Template`, `FileAccess`, and `EntryConfigPath`)
 
-It also exposes `Bootstrap`, `Shutdown`, and `EntryConfigPath`. `Shutdown` is idempotent and
+It also exposes `Bootstrap` and `Shutdown`. `Shutdown` is idempotent and
 rejects teardown while a load/save/change-level workflow is in progress or
 while a level-switch teardown owns the session set.
 

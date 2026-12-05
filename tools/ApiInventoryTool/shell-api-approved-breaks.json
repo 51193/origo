@@ -979,6 +979,36 @@
         "replacement": "ISndContext.Persistence.InitialSaveRootPath",
         "release": "0.1.1"
       }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "P:Origo.Core.Snd.ISndContext.Origo.Core.Abstractions.Snd.ISndTemplateAccess Template get:public",
+      "reason": "Template access moves to the ISndContextContent facet; the ShellPackageConsumer uses it.",
+      "migration": {
+        "kind": "replacement",
+        "replacement": "ISndContext.Content.Template",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "P:Origo.Core.Snd.ISndContext.Origo.Core.Abstractions.Snd.ISndFileAccess FileAccess get:public",
+      "reason": "Static file access moves to the ISndContextContent facet; the ShellPackageConsumer uses it.",
+      "migration": {
+        "kind": "replacement",
+        "replacement": "ISndContext.Content.FileAccess",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "P:Origo.Core.Snd.ISndContext.string EntryConfigPath get:public",
+      "reason": "The entry configuration path moves to the ISndContextContent facet; the ShellPackageConsumer asserts it.",
+      "migration": {
+        "kind": "replacement",
+        "replacement": "ISndContext.Content.EntryConfigPath",
+        "release": "0.1.1"
+      }
     }
   ]
 }

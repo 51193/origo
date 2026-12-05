@@ -13,8 +13,9 @@ The companion object layer for `SndContext`. Each companion is `internal sealed 
 | `SndContextRuntime` (nested in `SndContext.cs`) | `ISndContextRuntime` | `ISndContext.Runtime` (forwards to the two companions above) |
 | `SndContextState` (nested in `SndContext.cs`) | `ISndContextState` | `ISndContext.State` (forwards to the state companions) |
 | `SndContextPersistence` (nested in `SndContext.cs`) | `ISndContextPersistence` | `ISndContext.Persistence` (forwards to the save, lifecycle, archive-file, and path members) |
+| `SndContextContent` (nested in `SndContext.cs`) | `ISndContextContent` | `ISndContext.Content` (forwards to the template, file-access, and entry-path members) |
 | `SndContextDeferredActions.cs` | `ISndDeferredActions` | `ISndContext.Runtime.Deferred` |
-| `SndContextTemplateAccess.cs` | `ISndTemplateAccess` | `ISndContext.Template` |
+| `SndContextTemplateAccess.cs` | `ISndTemplateAccess` | `ISndContext.Content.Template` |
 | `SndContextConsoleAccess.cs` | `ISndConsoleAccess` | `ISndContext.Runtime.ConsoleAccess` |
 | `SndContextStateMachineAccess.cs` | `ISndStateMachineAccess` | `ISndContext.State.StateMachines` |
 | `SndContextSaveOperations.cs` | `ISndSaveOperations` | `ISndContext.Persistence.Save` |

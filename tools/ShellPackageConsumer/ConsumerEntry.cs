@@ -37,6 +37,22 @@ public partial class ConsumerEntry : OrigoDefaultEntry
                 && Context.Persistence.Lifecycle.IsBootstrapCompleted
                 && Context.Runtime.Deferred.IsPersistenceIdle,
                 "the main-menu entry did not complete bootstrap");
+
+            // Content facet: the only path to the entry config, static files,
+            // and templates. The fixture registers consumer_template.
+            if (!string.Equals(Context.Content.EntryConfigPath, ConfigPath, StringComparison.Ordinal))
+                throw new InvalidOperationException(
+                    "Content.EntryConfigPath did not match the configured entry path.");
+            if (!Context.Content.FileAccess.FileExists(Context.Content.EntryConfigPath))
+                throw new InvalidOperationException(
+                    "Content.FileAccess could not see the entry configuration file.");
+            _ = Context.Content.FileAccess.ReadFile(Context.Content.EntryConfigPath);
+            var cloned = Context.Content.Template.CloneTemplate("consumer_template", "consumer_clone");
+            if (!string.Equals(cloned.Name, "consumer_clone", StringComparison.Ordinal))
+                throw new InvalidOperationException(
+                    "Content.Template did not clone the registered template with the override name.");
+            GD.Print("CONTENT_CONSUMER_OK");
+
             if (!Runtime.SndWorld.IsStrategyRegistered("demo.tick"))
                 throw new InvalidOperationException("The consumer strategy was not discovered and registered.");
 

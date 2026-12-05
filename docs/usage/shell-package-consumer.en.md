@@ -111,7 +111,7 @@ A complete runnable game demo is still tracked separately (#33).
 second authored level, call `Context.Persistence.Save.RequestSwitchForegroundLevel(levelId)`
 and pump the frame until `IsPersistenceIdle`; when that level has no current
 payload the switch mounts an empty session, so load the level's entity file
-through `Context.Template.LoadMetaListFromFile(path)` and spawn it through
+through `Context.Content.Template.LoadMetaListFromFile(path)` and spawn it through
 `ForegroundSession.SpawnMany(...)`. Alternatively start a new game from a
 normal save slot (`RequestSaveGame`) rather than the packaged initial-save path,
 which expects the repository's `save_000` / `default` layout. These are the

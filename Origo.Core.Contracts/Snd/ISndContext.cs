@@ -1,6 +1,3 @@
-using Origo.Core.Abstractions.Snd;
-using Origo.Core.Abstractions.StateMachine;
-
 namespace Origo.Core.Snd;
 
 /// <summary>
@@ -12,10 +9,9 @@ namespace Origo.Core.Snd;
 ///         <see cref="Runtime" /> (deferred actions and console access),
 ///         <see cref="State" /> (blackboards, state machines, and the state-machine context),
 ///         <see cref="Persistence" /> (save operations, lifecycle entry points, save paths, and save-internal file access),
-///         <see cref="Template" /> (template cloning),
-///         <see cref="FileAccess" /> (static resource file access).
+///         <see cref="Content" /> (template cloning, static file access, and the entry configuration path).
 ///         Strategy hooks receive the full <c>ISndContext ctx</c> parameter and
-///         access capabilities through secondary access like <c>ctx.Blackboard.SystemBlackboard</c>.
+///         access capabilities through secondary access like <c>ctx.State.Blackboard.SystemBlackboard</c>.
 ///     </para>
 /// </summary>
 public interface ISndContext
@@ -38,9 +34,6 @@ public interface ISndContext
     /// </summary>
     void Shutdown();
 
-    /// <summary>Entry configuration path.</summary>
-    string EntryConfigPath { get; }
-
     /// <summary>Frame-adjacent runtime capabilities: deferred actions and console access.</summary>
     ISndContextRuntime Runtime { get; }
 
@@ -50,10 +43,7 @@ public interface ISndContext
     /// <summary>Persistence capabilities: save operations, lifecycle entry points, save paths, and save-internal file access.</summary>
     ISndContextPersistence Persistence { get; }
 
-    /// <summary>Template cloning.</summary>
-    ISndTemplateAccess Template { get; }
-
-    /// <summary>Static resource file access (strategy scope, paths relative to project config directory).</summary>
-    ISndFileAccess FileAccess { get; }
+    /// <summary>Content capabilities: template cloning, static file access, and the entry configuration path.</summary>
+    ISndContextContent Content { get; }
 
 }

@@ -562,7 +562,7 @@ public class ActiveStrategyTestScenarioTests
     {
         public override object? Invoke(ISndEntity entity, ISndContext ctx, object? input)
         {
-            var clone = ctx.Template.CloneTemplate("my_tmpl", "ClonedEntity");
+            var clone = ctx.Content.Template.CloneTemplate("my_tmpl", "ClonedEntity");
             if (clone.DataMetaData is null)
                 return "no_data";
 

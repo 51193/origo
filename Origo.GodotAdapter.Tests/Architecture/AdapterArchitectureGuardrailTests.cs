@@ -54,22 +54,22 @@ public class AdapterArchitectureGuardrailTests
 
         Assert.NotNull(ctx.Runtime.SessionManager);
 
-        var save = ctx.Save;
+        var save = ((ISndContext)ctx).Persistence.Save;
         Assert.Empty(save.ListSaves());
 
-        var lifecycle = ctx.Lifecycle;
+        var lifecycle = ((ISndContext)ctx).Persistence.Lifecycle;
         Assert.False(lifecycle.HasContinueData());
 
         var console = ((ISndContext)ctx).Runtime.ConsoleAccess;
         Assert.False(console.TrySubmitConsoleCommand(""));
 
-        ISndFileAccess fileAccess = ctx.FileAccess;
+        ISndFileAccess fileAccess = ((ISndContext)ctx).Content.FileAccess;
         Assert.False(fileAccess.FileExists("nonexistent.json"));
 
-        ISndArchiveFileAccess archiveFileAccess = ctx.ArchiveFileAccess;
+        ISndArchiveFileAccess archiveFileAccess = ((ISndContext)ctx).Persistence.ArchiveFileAccess;
         Assert.False(archiveFileAccess.FileExists("nonexistent.json"));
 
-        var template = ctx.Template;
+        var template = ((ISndContext)ctx).Content.Template;
         Assert.NotNull(template);
 
         var sm = ((ISndContext)ctx).State.StateMachines;

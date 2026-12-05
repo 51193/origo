@@ -21,13 +21,13 @@ Role interface decomposition of ISndContext. The Snd role interfaces plus `IStat
 
 ## ISndContext Companion Properties
 
-Beyond its typed companion properties, ISndContext directly exposes the following members:
+ISndContext declares only the two lifecycle methods and the typed companion properties:
 
 | Member | Description |
 |------|------|
 | `Bootstrap()` | Entry point: strategy discovery → ordering validation and registration freeze → alias/template loading → entry save loading |
 | `Shutdown()` | Idempotent teardown: run progress/session quit hooks, release the active progress run, and delete the temporary `current/` working directory; later bootstrap and persistence mutations fail explicitly. Rejected while a load/save/change-level workflow is in progress, from a `BeforeSave` hook, or during level-switch teardown |
-| `EntryConfigPath` | Entry configuration file path |
+
 
 ISndContext does not inherit any role interfaces; all capabilities are accessed through typed companion properties:
 
@@ -36,8 +36,7 @@ ISndContext does not inherit any role interfaces; all capabilities are accessed 
 | `State` | `ISndContextState` | Blackboards, progress state machines, and the state-machine context: `State.Blackboard`, `State.StateMachines`, `State.StateMachineContext` |
 | `Runtime` | `ISndContextRuntime` | Frame-adjacent runtime facet: `Deferred` (queue + pending-persistence count + persistence-idle state) and `ConsoleAccess` (submit / output subscribe / unsubscribe) |
 | `Persistence` | `ISndContextPersistence` | Save list/read/write/delete + level switch, save lifecycle entry points, save-internal file access, and the save root paths: `Persistence.Save`, `.Lifecycle`, `.ArchiveFileAccess`, `.SaveRootPath`, `.InitialSaveRootPath` |
-| `Template` | `ISndTemplateAccess` | Template load/reload, cloning, entity-list resolution |
-| `FileAccess` | `ISndFileAccess` | Static resource file access |
+| `Content` | `ISndContextContent` | Template load/reload/cloning, static resource file access, and the entry configuration path: `Content.Template`, `.FileAccess`, `.EntryConfigPath` |
 
 ## Relationship with IStateMachineContext
 

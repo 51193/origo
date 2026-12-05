@@ -62,7 +62,7 @@ observes the same state.
 ### Why metadata-list resolution lives only on `ISndTemplateAccess`
 
 `ISndWorldAccess` does not duplicate `ResolveMetaListFromJsonArray`; template and
-entity-list resolution stay on `ISndContext.Template`. The kernel `SndWorld`
+entity-list resolution stay on `ISndContext.Content.Template`. The kernel `SndWorld`
 implementation remains the single underlying implementation rather than a
 second public entry point.
 

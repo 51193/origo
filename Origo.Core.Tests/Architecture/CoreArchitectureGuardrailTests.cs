@@ -107,8 +107,7 @@ public class CoreArchitectureGuardrailTests
             nameof(ISndContext.State),
             nameof(ISndContext.Runtime),
             nameof(ISndContext.Persistence),
-            nameof(ISndContext.Template),
-            nameof(ISndContext.FileAccess)
+            nameof(ISndContext.Content)
         };
 
         foreach (var prop in companionProps)
@@ -131,7 +130,10 @@ public class CoreArchitectureGuardrailTests
 
         Assert.NotNull(type.GetProperty(nameof(ISndContext.State)));
         Assert.NotNull(type.GetProperty(nameof(ISndContext.Runtime)));
-        Assert.NotNull(type.GetProperty(nameof(ISndContext.Template)));
+        Assert.NotNull(type.GetProperty(nameof(ISndContext.Content)));
+        Assert.NotNull(typeof(ISndContextContent).GetProperty(nameof(ISndContextContent.Template)));
+        Assert.NotNull(typeof(ISndContextContent).GetProperty(nameof(ISndContextContent.FileAccess)));
+        Assert.NotNull(typeof(ISndContextContent).GetProperty(nameof(ISndContextContent.EntryConfigPath)));
         Assert.NotNull(typeof(ISndContextRuntime).GetProperty(nameof(ISndContextRuntime.Deferred)));
         Assert.NotNull(typeof(ISndContextRuntime).GetProperty(nameof(ISndContextRuntime.ConsoleAccess)));
         Assert.NotNull(typeof(ISndContextState).GetProperty(nameof(ISndContextState.Blackboard)));
@@ -143,7 +145,6 @@ public class CoreArchitectureGuardrailTests
         Assert.NotNull(typeof(ISndContextPersistence).GetProperty(nameof(ISndContextPersistence.ArchiveFileAccess)));
         Assert.NotNull(typeof(ISndContextPersistence).GetProperty(nameof(ISndContextPersistence.SaveRootPath)));
         Assert.NotNull(typeof(ISndContextPersistence).GetProperty(nameof(ISndContextPersistence.InitialSaveRootPath)));
-        Assert.NotNull(type.GetProperty(nameof(ISndContext.FileAccess)));
 
         var interfaces = type.GetInterfaces();
         Assert.DoesNotContain(typeof(ISndBlackboardAccess), interfaces);
@@ -289,7 +290,7 @@ public class CoreArchitectureGuardrailTests
         ctx.FlushFrame();
         ctx.FlushFrame();
 
-        ISndFileAccess fileAccess = ctx.FileAccess;
+        ISndFileAccess fileAccess = ((ISndContext)ctx).Content.FileAccess;
         Assert.False(fileAccess.FileExists("nonexistent.json"));
         var writeNode = DataSourceNode.CreateObject();
         writeNode.Add("test_key", DataSourceNode.CreateString("hello"));

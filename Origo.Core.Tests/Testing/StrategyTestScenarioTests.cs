@@ -360,7 +360,7 @@ public class StrategyTestScenarioTests
     {
         public override void Process(ISndEntity entity, double delta, ISndContext ctx)
         {
-            var clone = ctx.Template.CloneTemplate("enemy_template", "GoblinKing");
+            var clone = ctx.Content.Template.CloneTemplate("enemy_template", "GoblinKing");
             entity.SetData("cloned_name", clone.Name);
             var (found, type) = clone.DataMetaData!.Pairs.TryGetValue("type", out var td)
                 ? (true, td.TryGetString(out var s) ? s : null)
