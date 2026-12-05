@@ -3,479 +3,475 @@
   "metrics": {
     "CompareTable|Dict Read Boolean|A": {
       "alloc": 0,
-      "ops": 125171328.26
+      "ops": 138663560.6
     },
     "CompareTable|Dict Read Boolean|B": {
       "alloc": 0,
-      "ops": 122129946.26
+      "ops": 120492089.69
     },
     "CompareTable|Dict Read Int32|A": {
       "alloc": 0,
-      "ops": 125161144.97
+      "ops": 138669329.12
     },
     "CompareTable|Dict Read Int32|B": {
       "alloc": 0,
-      "ops": 140899644.23
+      "ops": 136489889.51
     },
     "CompareTable|Dict Read Single|A": {
       "alloc": 0,
-      "ops": 125265406.08
+      "ops": 138767467.35
     },
     "CompareTable|Dict Read Single|B": {
       "alloc": 0,
-      "ops": 127550206.95
+      "ops": 125943791.29
     },
     "CompareTable|Dict Read String|A": {
       "alloc": 0,
-      "ops": 195997726.43
+      "ops": 208927470.83
     },
     "CompareTable|Dict Read String|B": {
       "alloc": 0,
-      "ops": 185939272.23
+      "ops": 179401158.93
     },
     "CompareTable|Dict Write Boolean|A": {
       "alloc": 24670448,
-      "ops": 207563618.25
+      "ops": 207675693.64
     },
     "CompareTable|Dict Write Boolean|B": {
       "alloc": 27699440,
-      "ops": 130852372.35
+      "ops": 118113956.35
     },
     "CompareTable|Dict Write Int32|A": {
       "alloc": 24670448,
-      "ops": 209126270.44
+      "ops": 213666082.65
     },
     "CompareTable|Dict Write Int32|B": {
       "alloc": 27699440,
-      "ops": 138846463.58
+      "ops": 112686213.97
     },
     "CompareTable|Dict Write Single|A": {
       "alloc": 24670448,
-      "ops": 206483584.56
+      "ops": 212008141.11
     },
     "CompareTable|Dict Write Single|B": {
       "alloc": 27699424,
-      "ops": 129376148.21
+      "ops": 112848985.49
     },
     "CompareTable|Dict Write String|A": {
       "alloc": 24670448,
-      "ops": 177116542.69
+      "ops": 179320733.06
     },
     "CompareTable|Dict Write String|B": {
       "alloc": 15699424,
-      "ops": 194734382.3
+      "ops": 156269533.69
     },
     "CompareTable|Godot FromObject Color|A": {
       "alloc": 12800040,
-      "ops": 54875706.52
+      "ops": 51390102.27
     },
     "CompareTable|Godot FromObject Color|B": {
       "alloc": 12800040,
-      "ops": 62501953.19
+      "ops": 59024908.51
     },
     "CompareTable|Godot Read Vector3|A": {
       "alloc": 40,
-      "ops": 445831475.7
+      "ops": 438788942.52
     },
     "CompareTable|Godot Read Vector3|B": {
       "alloc": 6400040,
-      "ops": 102938905.76
+      "ops": 109757436.07
     },
     "CompareTable|Godot Write Vector3|A": {
       "alloc": 35200040,
-      "ops": 13563000.14
+      "ops": 13541694.88
     },
     "CompareTable|Godot Write Vector3|B": {
       "alloc": 6400040,
-      "ops": 425713069.39
+      "ops": 384245917.39
     },
     "CompareTable|Hetero|A": {
       "alloc": 39312000,
-      "ops": 418266481.5
+      "ops": 392720857.54
     },
     "CompareTable|Hetero|B": {
       "alloc": 0,
-      "ops": 3024217365.62
+      "ops": 2700421940.93
     },
     "CompareTable|Mixed|A": {
       "alloc": 0,
-      "ops": 1249406531.9
+      "ops": 880971888.19
     },
     "CompareTable|Mixed|B": {
       "alloc": 0,
-      "ops": 815567553.46
+      "ops": 863871179.53
     },
     "CompareTable|NumChain|A": {
       "alloc": 0,
-      "ops": 261273971.89
+      "ops": 257559367.43
     },
     "CompareTable|NumChain|B": {
       "alloc": 0,
-      "ops": 251885996.4
+      "ops": 331295863.77
     },
     "CompareTable|Observer|A": {
       "alloc": 0,
-      "ops": 1863064741.5
+      "ops": 1833348611.24
     },
     "CompareTable|Observer|B": {
       "alloc": 0,
-      "ops": 1842299189.39
+      "ops": 1833684789.58
     },
     "CompareTable|SG IsString String|A": {
       "alloc": 0,
-      "ops": 572318117.3
+      "ops": 573266299.39
     },
     "CompareTable|SG IsString String|B": {
       "alloc": 0,
-      "ops": 660440910.35
+      "ops": 656370402.95
     },
     "CompareTable|SG Read Boolean|A": {
       "alloc": 0,
-      "ops": 527184256.17
+      "ops": 530121503.85
     },
     "CompareTable|SG Read Boolean|B": {
       "alloc": 0,
-      "ops": 651173088.32
+      "ops": 649359082.59
     },
     "CompareTable|SG Read Char|A": {
       "alloc": 0,
-      "ops": 551915976.31
+      "ops": 550291103.99
     },
     "CompareTable|SG Read Char|B": {
       "alloc": 0,
-      "ops": 595730991.71
+      "ops": 596132293.68
     },
     "CompareTable|SG Read Double|A": {
       "alloc": 0,
-      "ops": 560497273.18
+      "ops": 557712042.12
     },
     "CompareTable|SG Read Double|B": {
       "alloc": 0,
-      "ops": 597514340.34
+      "ops": 644695445.87
     },
     "CompareTable|SG Read Int32|A": {
       "alloc": 0,
-      "ops": 551937299.92
+      "ops": 542440548.52
     },
     "CompareTable|SG Read Int32|B": {
       "alloc": 0,
-      "ops": 656180895.95
+      "ops": 647332988.09
     },
     "CompareTable|SG Read Int64|A": {
       "alloc": 0,
-      "ops": 554007412.62
+      "ops": 553339124.95
     },
     "CompareTable|SG Read Int64|B": {
       "alloc": 0,
-      "ops": 652831001.64
+      "ops": 647542575.92
     },
     "CompareTable|SG Read Single|A": {
       "alloc": 0,
-      "ops": 564359564.77
+      "ops": 565431763.69
     },
     "CompareTable|SG Read Single|B": {
       "alloc": 0,
-      "ops": 654685914.43
+      "ops": 658466563.07
     },
     "CompareTable|SG Read String|A": {
       "alloc": 0,
-      "ops": 416399477.0
+      "ops": 413299993.8
     },
     "CompareTable|SG Read String|B": {
       "alloc": 0,
-      "ops": 659574047.08
+      "ops": 643562763.46
     },
     "CompareTable|SG Write Boolean|A": {
       "alloc": 0,
-      "ops": 905633037.49
+      "ops": 889798460.65
     },
     "CompareTable|SG Write Boolean|B": {
       "alloc": 112000000,
-      "ops": 72006163.73
+      "ops": 69269826.76
     },
     "CompareTable|SG Write Char|A": {
       "alloc": 0,
-      "ops": 921404220.03
+      "ops": 919159887.86
     },
     "CompareTable|SG Write Char|B": {
       "alloc": 112000000,
-      "ops": 72107411.2
+      "ops": 69550702.46
     },
     "CompareTable|SG Write Double|A": {
       "alloc": 0,
-      "ops": 888494002.67
+      "ops": 894734487.54
     },
     "CompareTable|SG Write Double|B": {
       "alloc": 112000000,
-      "ops": 71605026.67
+      "ops": 70477378.52
     },
     "CompareTable|SG Write Int32|A": {
       "alloc": 0,
-      "ops": 920047842.49
+      "ops": 907276356.38
     },
     "CompareTable|SG Write Int32|B": {
       "alloc": 112000000,
-      "ops": 72324621.83
+      "ops": 68107132.52
     },
     "CompareTable|SG Write Int64|A": {
       "alloc": 0,
-      "ops": 899361453.37
+      "ops": 895295223.6
     },
     "CompareTable|SG Write Int64|B": {
       "alloc": 112000000,
-      "ops": 71111869.64
+      "ops": 67796610.17
     },
     "CompareTable|SG Write Single|A": {
       "alloc": 0,
-      "ops": 883704489.22
+      "ops": 881057268.72
     },
     "CompareTable|SG Write Single|B": {
       "alloc": 112000000,
-      "ops": 72006682.22
+      "ops": 66815219.17
     },
     "CompareTable|SG Write String|A": {
       "alloc": 0,
-      "ops": 602899948.75
+      "ops": 719450339.94
     },
     "CompareTable|SG Write String|B": {
       "alloc": 64000000,
-      "ops": 130034784.3
+      "ops": 101452804.16
     },
     "ReportTable|1 strategies": {
       "alloc": 96,
-      "ops": 1154481.12
+      "ops": 1247909.75
     },
     "ReportTable|10 strategies": {
       "alloc": 144,
-      "ops": 49487801.26
+      "ops": 318572793.88
     },
     "ReportTable|100 actions": {
       "alloc": 896,
-      "ops": 3300330.03
+      "ops": 3472222.22
     },
     "ReportTable|100 keys \u00d7 2 ops": {
       "alloc": 4952,
-      "ops": 4901960.78
+      "ops": 5181347.15
     },
     "ReportTable|1000 actions": {
       "alloc": 8096,
-      "ops": 64516129.03
+      "ops": 40816326.53
     },
     "ReportTable|1000 enqueues": {
       "alloc": 48672,
-      "ops": 29850746.27
+      "ops": 25510204.08
     },
     "ReportTable|1000 keys \u00d7 2 ops": {
       "alloc": 48776,
-      "ops": 32000000.0
+      "ops": 25608194.62
     },
     "ReportTable|10000 actions": {
       "alloc": 80096,
-      "ops": 7975753.71
+      "ops": 202839756.59
     },
     "ReportTable|10000 enqueues": {
       "alloc": 582464,
-      "ops": 2305741.3
+      "ops": 2295262.58
     },
     "ReportTable|10e \u00d7 1s": {
       "alloc": 600,
-      "ops": 17467248.91
+      "ops": 16556291.39
     },
     "ReportTable|20 strategies": {
       "alloc": 224,
-      "ops": 58802775.49
+      "ops": 400881940.27
     },
     "ReportTable|200e \u00d7 10s": {
       "alloc": 20840,
-      "ops": 48704461.33
+      "ops": 45514541.9
     },
     "ReportTable|5 strategies": {
       "alloc": 104,
-      "ops": 33654169.75
+      "ops": 232991612.3
     },
     "ReportTable|500 keys \u00d7 2 ops": {
       "alloc": 23168,
-      "ops": 30581039.76
+      "ops": 18939393.94
     },
     "ReportTable|50000 enqueues": {
       "alloc": 2648944,
-      "ops": 51213766.26
+      "ops": 39688839.5
     },
     "ReportTable|50e \u00d7 5s": {
       "alloc": 3240,
-      "ops": 39516320.24
+      "ops": 33362247.28
     },
     "ReportTable|As<T> dispatch": {
       "alloc": 40,
-      "ops": 81535329.83
+      "ops": 79554342.94
     },
     "ReportTable|Build d=2 w=5 (~31 nodes)": {
-      "alloc": 41120,
-      "ops": 194968.55
+      "alloc": 41144,
+      "ops": 41931.56
     },
     "ReportTable|Build d=3 w=8 (~585 nodes)": {
       "alloc": 781568,
-      "ops": 2059859.15
+      "ops": 2119565.22
     },
     "ReportTable|Build d=4 w=8 (~4681 nodes)": {
       "alloc": 6364416,
-      "ops": 1739243.52
+      "ops": 1535912.33
     },
     "ReportTable|Create 100 entities": {
-      "alloc": 383744,
-      "ops": 553709.86
+      "alloc": 411952,
+      "ops": 425894.38
     },
     "ReportTable|Create 2000 entities": {
-      "alloc": 7643992,
-      "ops": 575705.24
+      "alloc": 8301096,
+      "ops": 443636.04
     },
     "ReportTable|Create 500 entities": {
-      "alloc": 1912680,
-      "ops": 576169.62
+      "alloc": 2083064,
+      "ops": 458295.14
     },
     "ReportTable|Get Boolean": {
-      "alloc": 19992040,
-      "ops": 14209187.66
+      "alloc": 20232016,
+      "ops": 9690936.65
     },
     "ReportTable|Get Int32": {
-      "alloc": 19992040,
-      "ops": 9108529.96
+      "alloc": 20232016,
+      "ops": 6870623.41
     },
     "ReportTable|Get Single": {
-      "alloc": 19992040,
-      "ops": 11789199.68
+      "alloc": 20232016,
+      "ops": 7996954.76
     },
     "ReportTable|Get String": {
-      "alloc": 19992040,
-      "ops": 11601466.43
+      "alloc": 20232016,
+      "ops": 7962988.03
     },
     "ReportTable|Godot Create+Extract": {
       "alloc": 41600040,
-      "ops": 23675503.55
+      "ops": 23802723.03
     },
     "ReportTable|Godot EntitySim": {
       "alloc": 10560040,
-      "ops": 11435018.6
+      "ops": 10742907.89
     },
     "ReportTable|Hash 10 entities": {
-      "alloc": 54376,
-      "ops": 169491.53
+      "alloc": 58064,
+      "ops": 18577.0
     },
     "ReportTable|Hash 100 entities": {
-      "alloc": 515440,
-      "ops": 394944.71
+      "alloc": 502800,
+      "ops": 132749.24
     },
     "ReportTable|Hash 500 entities": {
-      "alloc": 2423296,
-      "ops": 388983.97
+      "alloc": 2439288,
+      "ops": 124542.31
     },
     "ReportTable|Mount \u00d7 10": {
       "alloc": 24168,
-      "ops": 168918.92
+      "ops": 210084.03
     },
     "ReportTable|Mount \u00d7 200": {
       "alloc": 461520,
-      "ops": 459453.25
+      "ops": 571428.57
     },
     "ReportTable|Mount \u00d7 50": {
       "alloc": 115192,
-      "ops": 700280.11
-    },
-    "ReportTable|NextInt32": {
-      "alloc": 0,
-      "ops": 920013984.21
-    },
-    "ReportTable|NextInt64": {
-      "alloc": 0,
-      "ops": 920064772.56
-    },
-    "ReportTable|NextUInt64": {
-      "alloc": 0,
-      "ops": 920217171.25
+      "ops": 802568.22
     },
     "ReportTable|PayloadIO 10 entities": {
-      "alloc": 27952,
-      "ops": 77279.75
+      "alloc": 29528,
+      "ops": 60313.63
     },
     "ReportTable|PayloadIO 100 entities": {
-      "alloc": 138744,
-      "ops": 698812.02
+      "alloc": 140320,
+      "ops": 300120.05
     },
     "ReportTable|PayloadIO 300 entities": {
-      "alloc": 355584,
-      "ops": 783085.36
+      "alloc": 357160,
+      "ops": 288046.09
     },
     "ReportTable|Pool Roundtrip": {
       "alloc": 221794992,
-      "ops": 949496.29
+      "ops": 683791.07
     },
     "ReportTable|SaveSingle 10 entities": {
-      "alloc": 9800,
-      "ops": 215982.72
+      "alloc": 10040,
+      "ops": 158478.61
     },
     "ReportTable|SaveSingle 100 entities": {
-      "alloc": 97640,
-      "ops": 961538.46
+      "alloc": 100040,
+      "ops": 1187648.46
     },
     "ReportTable|SaveSingle 500 entities": {
-      "alloc": 488040,
-      "ops": 1887504.72
+      "alloc": 500040,
+      "ops": 1422879.91
     },
     "ReportTable|Set Boolean": {
-      "alloc": 19673768,
-      "ops": 10929439.54
+      "alloc": 17273736,
+      "ops": 9205051.73
     },
     "ReportTable|Set Int32": {
-      "alloc": 17513712,
-      "ops": 9746683.69
+      "alloc": 17273736,
+      "ops": 8551686.39
     },
     "ReportTable|Set Single": {
-      "alloc": 19673736,
-      "ops": 10053585.61
+      "alloc": 17273736,
+      "ops": 8981578.78
     },
     "ReportTable|Set String": {
-      "alloc": 26865760,
-      "ops": 6405698.51
+      "alloc": 22065760,
+      "ops": 6820724.09
     },
     "ReportTable|SnapshotIO 10 entities": {
-      "alloc": 6416,
-      "ops": 854700.85
+      "alloc": 6888,
+      "ops": 531914.89
     },
     "ReportTable|SnapshotIO 100 entities": {
-      "alloc": 6416,
-      "ops": 13888888.89
+      "alloc": 6888,
+      "ops": 6756756.76
     },
     "ReportTable|SnapshotIO 300 entities": {
-      "alloc": 6416,
-      "ops": 40540540.54
+      "alloc": 6888,
+      "ops": 12875536.48
     },
-    "ReportTable|Standalone NextUInt64": {
-      "alloc": 0,
-      "ops": 919768586.22
+    "ReportTable|SnapshotWrite 10 entities": {
+      "alloc": 100816,
+      "ops": 37807.18
+    },
+    "ReportTable|SnapshotWrite 100 entities": {
+      "alloc": 656344,
+      "ops": 85910.65
+    },
+    "ReportTable|SnapshotWrite 300 entities": {
+      "alloc": 2008992,
+      "ops": 101770.81
     },
     "ReportTable|Unmount \u00d7 10": {
       "alloc": 20264,
-      "ops": 95057.03
+      "ops": 167224.08
     },
     "ReportTable|Unmount \u00d7 200": {
       "alloc": 383624,
-      "ops": 513215.29
+      "ops": 793021.41
     },
     "ReportTable|Unmount \u00d7 50": {
       "alloc": 96552,
-      "ops": 800000.0
+      "ops": 1014198.78
     },
     "ReportTable|d=3 w=8 (~585 nodes)": {
-      "alloc": 1842992,
-      "ops": 129333.22
+      "alloc": 2130872,
+      "ops": 145334.39
     },
     "ReportTable|d=4 w=8 (~4681 nodes)": {
-      "alloc": 19258224,
-      "ops": 635737.66
+      "alloc": 20796096,
+      "ops": 223902.73
     },
     "Report|Godot ToObject: Registered Vector3 conversion": {
       "alloc": 6400040,
-      "ops": 105457421.57
+      "ops": 110466721.9
     }
   },
   "schema_version": 1

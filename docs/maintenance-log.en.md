@@ -8,6 +8,10 @@ Repository-facing maintenance changes that do not change user-visible runtime, p
 
 ### Development and Verification Tooling
 
+- **Benchmark baseline refreshed after the Random/noise removal** — the four
+  `ReportTable|NextInt32`, `NextInt64`, `NextUInt64`, and `Standalone NextUInt64`
+  metrics are gone with the deleted random benchmark, and the current reference
+  run records the remaining 118 metrics in `docs/benchmarks/baseline.json`.
 CI workflow shape, local test/coverage gates, package-consumer fixture smoke coverage, shell-API baseline tooling, PowerShell/Bash parity, and developer-suite commands.
 
 - **Approved API breaks require a migration record** — every entry in
