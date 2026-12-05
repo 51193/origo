@@ -198,7 +198,7 @@
       "owner": "51193",
       "approver": "51193",
       "approvedAt": "2026-12-05",
-      "mergeTip": "08c915de2659cfac32526a173d889537de39678a",
+      "mergeTip": "bf270edab2ae37f6646925ebb8d3a44c3f3c5f2f",
       "release": "0.1.1",
       "evidence": "No sample, tool, or framework consumer; ledger row plan-execution; search: git grep -nE 'PlanExecutionStrategyBase|Origo\\.Core\\.Planning' 08c915de -- samples tools Origo.Core Origo.Core.Contracts Origo.Core.Kernel Origo.GodotAdapter Origo.ConsoleBridge Origo.TestSupport ':!**/*Tests/**' ':!tools/ApiInventoryTool*' ':!Origo.Core.Contracts/Planning/**'",
       "approvedBreakLines": [
