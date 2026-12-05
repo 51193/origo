@@ -161,10 +161,12 @@ internal sealed class OrigoRuntime : IOrigoRuntime
         _systemDeferredScheduler.Enqueue(action, onDiscard);
 
     /// <summary>
-    ///     Injects a provider for the current session manager.
-    ///     Frame driver and session-scoped operations resolve <see cref="ISessionManager" />
-    ///     through this, ensuring the Runtime only reaches SessionManager (which in turn resolves
-    ///     SessionRun) without directly touching any SceneHost.
+    ///     Injects a provider for the current session manager's frame-driver view.
+    ///     Frame driver and session-scoped operations resolve
+    ///     <see cref="ISessionManagerFrameDriver" /> through this, ensuring the Runtime
+    ///     only reaches SessionManager (which in turn resolves SessionRun) without
+    ///     directly touching any SceneHost. The public
+    ///     <see cref="ISessionManager" /> property upcasts this view.
     ///     Injected by <see cref="Snd.SndContext" /> during bootstrap.
     /// </summary>
     internal void SetSessionManagerProvider(Func<ISessionManagerFrameDriver> provider)

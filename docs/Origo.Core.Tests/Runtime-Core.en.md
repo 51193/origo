@@ -51,7 +51,7 @@ Validates basic OrigoRuntime construction and console injection, flushing of end
 | `ClearAll_TriggersBeforeQuit` | FireBeforeQuitHooks + RemoveAllEntities triggers BeforeQuit and clears scene | Runtime: Entity Lifecycle |
 | `KillAllCommand_MarksAllEntities` | kill_all command marks all entities as IsPendingKill | console-commands: kill_all |
 | `KillAllCommand_SkipsAlreadyPending` | kill_all keeps already marked entities as IsPendingKill | console-commands: kill_all |
-| `FullCycle_ProcessMarksThenFlushRemoves` | Internal frame driver ProcessAll → RequestKillEntity → kill sweep full cycle removes entity | Runtime: ISessionManagerFrameDriver |
+| `ExplicitFrameSteps_RequestKillThenSweepRemoves` | Explicit internal frame-step sequence: RequestKillEntity → kill sweep removes entity | Runtime: ISessionManagerFrameDriver |
 
 ### Error Path
 

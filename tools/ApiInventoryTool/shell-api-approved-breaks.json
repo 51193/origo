@@ -866,7 +866,7 @@
       "reason": "Frame-end kill sweep is kernel orchestration; public hosts drive frames through IOrigoFrameDriver.DriveFrame.",
       "migration": {
         "kind": "replacement",
-        "replacement": "IOrigoFrameDriver.DriveFrame for the public frame path; kernel-internal ISessionManagerFrameDriver for isolated frame-step tests",
+        "replacement": "IOrigoFrameDriver.DriveFrame (full frame; always processes the foreground) for public hosts; kernel-internal ISessionManagerFrameDriver for isolated frame-step tests",
         "release": "0.1.1"
       }
     },
@@ -876,7 +876,7 @@
       "reason": "Session frame processing is kernel orchestration; public hosts drive frames through IOrigoFrameDriver.DriveFrame.",
       "migration": {
         "kind": "replacement",
-        "replacement": "IOrigoFrameDriver.DriveFrame for the public frame path; kernel-internal ISessionManagerFrameDriver for isolated frame-step tests",
+        "replacement": "IOrigoFrameDriver.DriveFrame (full frame; always processes the foreground) for public hosts; kernel-internal ISessionManagerFrameDriver for isolated frame-step tests",
         "release": "0.1.1"
       }
     }

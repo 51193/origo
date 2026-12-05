@@ -358,6 +358,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `ISessionManagerFrameDriver`. Public hosts drive frames through
   `IOrigoFrameDriver.DriveFrame`; the two methods are recorded as approved
   replacement breaks in `tools/ApiInventoryTool/shell-api-approved-breaks.json`.
+  `DriveFrame` always processes the foreground and runs the deferred/console
+  steps, so it is not a drop-in for the removed standalone methods.
 
 ### Fixed
 

@@ -466,10 +466,10 @@ public class EntityKillTests
         Assert.True(session.FindByName("B")!.IsPendingKill);
     }
 
-    // ── Full integration: Process → RequestKill → Flush ────────────────
+    // ── Explicit frame-step sequence: RequestKill → kill sweep ─────────
 
     [Fact]
-    public void FullCycle_ProcessMarksThenFlushRemoves()
+    public void ExplicitFrameSteps_RequestKillThenSweepRemoves()
     {
         var (ctx, host, _) = SetupKillTest();
         var session = ctx.Runtime.SessionManager.ForegroundSession!;
@@ -477,9 +477,7 @@ public class EntityKillTests
 
         var entity = host.FindByName("E");
         Assert.NotNull(entity);
-        entity.SetData("should_kill", true);
 
-        ((ISessionManagerFrameDriver)ctx.Runtime.SessionManager).ProcessAllSessions(0.016, includeForeground: true);
         session.RequestKillEntity("E");
         Assert.True(entity.IsPendingKill);
 

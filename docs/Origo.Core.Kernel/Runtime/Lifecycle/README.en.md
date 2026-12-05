@@ -19,12 +19,13 @@ The implementation layer of the runtime's four-layer lifecycle. Defines the comp
 | `ProgressRun.Persistence.cs` | Progress-layer persistence delegation (via SaveCoordinator) |
 | `ProgressRun.SessionLoading.cs` | Progress-layer session loading branch (partial class) |
 | `SessionParameters.cs` | Session-layer construction parameters |
-| `SessionManager.cs` | Session manager full implementation (implements `ISessionManager`) |
+| `SessionManager.cs` | Session manager full implementation (implements `ISessionManagerFrameDriver`) |
+| `ISessionManagerFrameDriver.cs` | Kernel-internal frame-step interface over `ISessionManager` (`ProcessAllSessions`/`KillPendingAllSessions`) |
 | `SessionManagerRuntime.cs` | Session manager runtime container |
 | `SessionRun.cs` | Session-level runtime implementation (implements `ISessionRun`) |
 | `SessionTopologyCodec.cs` | Session topology codec (foreground + background session relations) |
 | `SessionStateMachineContext.cs` | internal: session-level state machine context adapter binding SessionBlackboard/SceneAccess to the current session |
-| `EmptySessionManager.cs` | No-op session manager (tests / empty scenarios) |
+| `EmptySessionManager.cs` | No-op session manager implementing `ISessionManagerFrameDriver` (tests / empty scenarios) |
 | `RunStateScope.cs` | Runtime state scope utility |
 | `TopologyInvariant.cs` | internal — topology invariant validation utility |
 

@@ -202,6 +202,7 @@ public class CoreArchitectureGuardrailTests
             .ToArray();
         Assert.DoesNotContain("ProcessAllSessions", methods);
         Assert.DoesNotContain("KillPendingAllSessions", methods);
+        Assert.False(typeof(ISessionManagerFrameDriver).IsVisible);
     }
 
     [Fact]

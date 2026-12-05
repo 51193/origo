@@ -9,7 +9,7 @@
 Validates the complete lifecycle of the Origo session model: SessionRun/ProgressRun creation and destruction, Dispose semantics (idempotent, no auto-persist, BeforeQuit hook, exception safety),
 interface and behavioral consistency of foreground and background sessions (ISessionRun), IsFrontSession flag, foreground uniqueness constraint, session topology codec,
 level switching (SwitchForeground), save→switch→load round-trip, session decoupling (independent Blackboard/SceneHost),
-full SessionManager API (create/find/destroy/enumerate/ProcessAll/KillPending), and persistence round-trip of ProgressRun with background sessions.
+session manager lifecycle API (create/find/destroy/enumerate) and the kernel-internal frame driver (ProcessAll/KillPending), and persistence round-trip of ProgressRun with background sessions.
 
 ## Test File List
 
@@ -26,7 +26,7 @@ full SessionManager API (create/find/destroy/enumerate/ProcessAll/KillPending), 
 | `SaveAndSwitchForegroundTests.cs` | Combined save + switch level operations, collision handling, deferred queue orchestration, old foreground auto-persist (incl. progress) |
 | `SaveAndSwitchForegroundIntegrationTests.cs` | Scene host contract boundary: FindByName hook intermediate state + save background→switch entity/blackboard/level conflicts |
 | `SessionDecouplingTests.cs` | Sessions run independently without interference (SessionStateMachineContext, SceneHost, path policy) |
-| `SessionManagerTests.cs` | ISessionManager: create/find/destroy/enumerate/ProcessAll/KillPending, and `Clear` multi-failure isolation (all sessions removed, first failure rethrown, later failures logged) |
+| `SessionManagerTests.cs` | Session lifecycle API + kernel-internal frame driver: create/find/destroy/enumerate/ProcessAll/KillPending, and `Clear` multi-failure isolation (all sessions removed, first failure rethrown, later failures logged) |
 | `SessionTopologyCodecTests.cs` | SessionTopology codec round-trip |
 | `TopologyInvariantTests.cs` | Topology invariant validation: EnsureActiveLevel happy/missing/empty/whitespace/mismatched topologies (fail-fast) |
 | `BackgroundSessionTests.cs` | Independent background session tests (entities/Process/serialization/persistence round-trip) |
@@ -569,7 +569,7 @@ full SessionManager API (create/find/destroy/enumerate/ProcessAll/KillPending), 
 | `NoOpPopStrategy` | SessionDecouplingTests.cs | Empty Pop strategy (placeholder, paired with BlackboardProbeStrategy/SceneAccessProbeStrategy) |
 | `PrefixedSavePathPolicy` | SessionDecouplingTests.cs | ISavePathPolicy implementation: all path segments prefixed, verifying policy injection capability |
 | `TrackingSaveStorageService` | SessionDecouplingTests.cs | ISaveStorageService decorator: records WriteLevelPayloadOnly call count and last Payload |
-| `TickProbeStrategy` | PlayStopPlayRoundTripTests.cs | LifecycleStrategyBase: On Process, records OwningSession.LevelId to AsyncLocal collection for the `DriveFrame` verification syncProcess (which sessions are processed by ProcessAllSessions) |
+| `TickProbeStrategy` | PlayStopPlayRoundTripTests.cs | LifecycleStrategyBase: On Process, records OwningSession.LevelId to AsyncLocal collection for the `DriveFrame` verification that only syncProcess sessions are processed |
 
 ## Known Coverage Gaps
 
