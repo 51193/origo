@@ -470,7 +470,7 @@ public class CoreArchitectureGuardrailTests
         Assert.Same(ctx.Blackboard.ProgressBlackboard, ctx.StateMachineContext.ProgressBlackboard);
 
         var executed = false;
-        ctx.Deferred.EnqueueBusinessDeferred(() => executed = true);
+        ((ISndContext)ctx).Runtime.Deferred.EnqueueBusinessDeferred(() => executed = true);
         ctx.FlushFrame();
         Assert.True(executed);
     }
