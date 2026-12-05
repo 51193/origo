@@ -66,7 +66,7 @@ Aggregates all entity metadata:
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `Name` | `string` | Entity unique identifier name; per-session uniqueness is enforced by spawn/load orchestration (lookup, observer topology, save recovery, and `IsSameEntityAs` key on names) |
+| `Name` | `string` | Entity unique identifier name; per-session uniqueness is enforced by spawn/load orchestration (lookup, observer topology, save recovery, and entity identity (session/name) key on names) |
 | `NodeMetaData` | `NodeMetaData?` | Node mapping; nullable in raw metadata (used by strict-read detection), but spawn/recovery requires non-null; the builder emits an empty mapping by default |
 | `StrategyMetaData` | `StrategyMetaData?` | Strategy index list |
 | `DataMetaData` | `DataMetaData?` | Data dictionary; defaults to empty container |

@@ -75,7 +75,7 @@ All strategy lifecycle hook triggering is uniformly orchestrated by session life
 
 ### Why entity names are validated before creation
 
-Lookup, observer topology, save recovery, and `IsSameEntityAs` all key on entity names; duplicates make those paths ambiguous or collapse two entities into one identity. `SndEntityFactory` and `SndSceneSerializer` validate before any host creation/recovery (unique within the batch and against the host's current entities), so ambiguity is rejected before the container changes.
+Lookup, observer topology, save recovery, and entity identity (session/name) all key on entity names; duplicates make those paths ambiguous or collapse two entities into one identity. `SndEntityFactory` and `SndSceneSerializer` validate before any host creation/recovery (unique within the batch and against the host's current entities), so ambiguity is rejected before the container changes.
 
 ### Why FullMemorySndSceneHost uses deferred binding for World/Context
 

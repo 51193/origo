@@ -103,12 +103,14 @@ are persisted and restored by the framework; do not manually reconnect them in
 ### Invoke an active strategy
 
 Active strategies are indexed services separate from passive lifecycle
-strategies. Typed helpers live in the Core shell; see
-[Core/Snd](../Origo.Core/Snd/README.en.md).
+strategies. Invoke them through `ISndEntity.InvokeStrategy`; see
+[Strategy Testing](strategy-testing.en.md).
 
 ```csharp
-var result = entity.InvokeStrategy<DamageInput, DamageResult>(
-    "game.damage_service", new DamageInput(target, 10));
+// The generic helpers were removed in 0.1.1; serialize/deserialize at the call site.
+var input = JsonSerializer.Serialize(new DamageInput(target, 10));
+var result = entity.InvokeStrategy("game.damage_service", input);
+var damage = result is string json ? JsonSerializer.Deserialize<DamageResult>(json) : null;
 ```
 
 ## Sessions and persistence

@@ -1,7 +1,7 @@
 # SND Strategy Tests
 
 > [↑ Back to Origo.Core.Tests](README.en.md)
-> [↔ Module under test: Origo.Core/Snd/Strategy](../Origo.Core/Snd/Strategy/README.en.md)
+> [↔ Module under test: Origo.Core.Contracts/Snd/Strategy](../Origo.Core.Contracts/Snd/Strategy/README.en.md)
 > [↔ Behavior under test: usage/snd-entity-model](../usage/snd-entity-model.en.md)
 
 ## Behavior Under Test Overview
@@ -83,9 +83,6 @@ The three performance tests in `SndStrategyPerformanceTests` use `Stopwatch` + `
 | `Invoke_NullInput_ExecutesWithDefault` | null input executes with the default value (int default 0, result `"0"`) | Strategy README: ActiveStrategyJsonBase |
 | `Invoke_StringReferenceTypeInput_RoundTrips` | String reference type input round-trips (`"hello"` → `"hello"`) | Strategy README: ActiveStrategyJsonBase |
 | `Invoke_NullJsonInput_ExecutesWithNullReference` | JSON literal `null` input executes with a null reference and serializes as `null` | Strategy README: ActiveStrategyJsonBase |
-| `GenericInvoke_JsonBaseStrategy_RoundTripsThroughExtensions` | Generic InvokeStrategy<TestPayload,TestPayload> round-trips fully through the JSON base class | Snd README: ActiveStrategyExtensions |
-| `GenericInvoke_BareStringResult_ReturnsStringAsIs` | Strategies that return bare strings return them as-is through the generic call without throwing JSON exceptions | Snd README: ActiveStrategyExtensions |
-| `GenericInvoke_ErrorBareString_ReturnsStringAsIs` | Bare string err result (`"err:no gold"`) returned as-is | Snd README: ActiveStrategyExtensions |
 
 ## LifecycleStrategyBaseTests Details
 

@@ -749,6 +749,116 @@
         "waiverId": "plan-execution-0.1.1",
         "release": "0.1.1"
       }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "M:Origo.Core.Snd.ActiveStrategyExtensions.public static TOutput? InvokeStrategy<TInput, TOutput>(this Origo.Core.Abstractions.Entity.ISndEntity entity, string strategyIndex, TInput input)",
+      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "snd-extension-helpers-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "M:Origo.Core.Snd.ActiveStrategyExtensions.public static TOutput? InvokeStrategy<TOutput>(this Origo.Core.Abstractions.Entity.ISndEntity entity, string strategyIndex)",
+      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "snd-extension-helpers-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "M:Origo.Core.Snd.ActiveStrategyExtensions.public static bool EnsureStrategy(this Origo.Core.Abstractions.Entity.ISndEntity entity, string dataKey, string strategyIndex)",
+      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "snd-extension-helpers-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "M:Origo.Core.Snd.EntityExtensions.public static bool IsSameEntityAs(this Origo.Core.Abstractions.Entity.ISndEntity a, Origo.Core.Abstractions.Entity.ISndEntity b)",
+      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "snd-extension-helpers-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "M:Origo.Core.Snd.Strategy.EntityStrategyExtensions.public static bool EnsureReplaceableStrategy(this Origo.Core.Abstractions.Entity.ISndEntity entity, string implKey, string defaultStrategyIndex)",
+      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "snd-extension-helpers-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "M:Origo.Core.Snd.TryGetNumericExtensions.public static bool TryGetNumeric(this Origo.Core.Abstractions.Entity.ISndDataAccess access, string key, out float value)",
+      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "snd-extension-helpers-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "M:Origo.Core.Snd.TryGetNumericExtensions.public static float GetNumeric(this Origo.Core.Abstractions.Entity.ISndDataAccess access, string key, float fallback)",
+      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "snd-extension-helpers-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "T:public static Class Origo.Core.Snd.ActiveStrategyExtensions : ",
+      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "snd-extension-helpers-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "T:public static Class Origo.Core.Snd.EntityExtensions : ",
+      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "snd-extension-helpers-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "T:public static Class Origo.Core.Snd.Strategy.EntityStrategyExtensions : ",
+      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "snd-extension-helpers-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "T:public static Class Origo.Core.Snd.TryGetNumericExtensions : ",
+      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "snd-extension-helpers-0.1.1",
+        "release": "0.1.1"
+      }
     }
   ]
 }

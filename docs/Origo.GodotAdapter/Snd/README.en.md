@@ -1,6 +1,6 @@
 # Snd
 
-> [↑ Back to Origo.GodotAdapter](../README.en.md) · [↔ Core: Snd](../../Origo.Core/Snd/README.en.md)
+> [↑ Back to Origo.GodotAdapter](../README.en.md) · [↔ Core: Snd](../../Origo.Core.Contracts/Snd/README.en.md)
 
 ## Overview
 

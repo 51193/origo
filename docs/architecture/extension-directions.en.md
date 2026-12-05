@@ -26,7 +26,7 @@ Before reading this page, understand the current baseline: [Architecture Overvie
 ## Related Documents
 
 - Current architecture: [Architecture Overview](overview.en.md)
-- Strategy implementation: [Strategy Module](../Origo.Core/Snd/Strategy/README.en.md)
+- Strategy implementation: [Strategy Lifecycle](../usage/strategy-lifecycle.en.md)
 - DataSource implementation: [DataSource Module](../Origo.Core.Kernel/DataSource/README.en.md)
 - Scheduling implementation: [Scheduling Module](../Origo.Core.Kernel/Scheduling/README.en.md)
 - Entity implementation: [Entity Module](../Origo.Core.Kernel/Snd/Entity/README.en.md)

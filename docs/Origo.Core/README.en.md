@@ -5,8 +5,7 @@
 ## Module Overview
 
 **Origo.Core** is the consumer shell package. It contains the engine-agnostic
-shell facade (`OrigoHost`) and SND
-extension helpers; runtime construction, SND internals, persistence, codecs,
+shell facade (`OrigoHost`); runtime construction, SND internals, persistence, codecs,
 and console routing live in [Origo.Core.Kernel](../Origo.Core.Kernel/README.en.md).
 Stable contracts and shared pure helpers live in
 [Origo.Core.Contracts](../Origo.Core.Contracts/README.en.md).
@@ -17,7 +16,6 @@ Stable contracts and shared pure helpers live in
 |-----------|------------|---------|
 | [Contracts](../Origo.Core.Contracts/README.en.md) | Stable contracts | Interfaces, pure data, strategy bases, metadata, and shared shell helpers |
 | [Kernel](../Origo.Core.Kernel/README.en.md) | Kernel implementation assembly | Runtime, SND, save/storage, data source, console routing, and kernel ports; packaged inside `Origo.Core`, not a separate package |
-| [Snd](Snd/README.en.md) | SND shell helpers | Active-strategy, entity-identity, and numeric-read extensions |
 
 ## This Layer's Files
 
@@ -35,7 +33,6 @@ using Origo.Core;
 using Origo.Core.Abstractions.Entity;
 using Origo.Core.Abstractions.Logging;
 using Origo.Core.Logging;
-using Origo.Core.Snd;
 using Origo.Core.Snd.Strategy;
 
 var host = OrigoHost.Create(new OrigoHostOptions

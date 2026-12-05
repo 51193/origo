@@ -51,7 +51,7 @@ The following JSON is a proposed excerpt illustrating a contract, not actual too
       "type": "Origo.Core.Abstractions.Snd.ISndSaveOperations",
       "accessors": {"get": "public"},
       "origin": "source",
-      "source": "Origo.Core/Snd/ISndContext.cs",
+      "source": "Origo.Core.Contracts/Snd/ISndContext.cs",
       "documentation": "docs/Origo.Core.Contracts/Abstractions/Snd/README.en.md"
     }
   ]

@@ -182,8 +182,10 @@ Applicable scenarios:
 ```csharp
 var target = entity.OwningSession.FindByName("TraversabilityManager");
 // `Cell` is a consumer-defined path cell; Origo no longer owns grid types.
-var path = target.InvokeStrategy<Cell[], List<Cell>>(
-    "traversability.find_path", new[] { start, end });
+// The generic helpers were removed in 0.1.1; serialize/deserialize at the call site.
+var input = JsonSerializer.Serialize(new { start, end });
+var result = target.InvokeStrategy("traversability.find_path", input);
+var path = result is string json ? JsonSerializer.Deserialize<Cell[]>(json) : null;
 ```
 
 > **Deferred direction**: `InvokeStrategy` currently routes a globally unique index to a single implementation; if many entities share the same interaction verb, evaluate "contract name + per-entity implementation binding" dispatch with multiple implementations per index. Current workarounds are switching on entity fields inside one strategy or calling concrete indices directly. See [#46](https://github.com/51193/origo/issues/46) for the full trade-off.

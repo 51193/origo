@@ -118,9 +118,10 @@ public sealed class DamageTickStrategy : LifecycleStrategyBase
 ### JSON contract for active strategies (ActiveStrategyJsonBase)
 
 Active strategies (`ActiveStrategyBase`) exchange JSON payloads with callers through the
-generic `InvokeStrategy<TInput, TOutput>` extension methods. **Return values must be valid
-JSON**: a bare string (e.g. `"ok"`) is parsed as JSON by the generic extensions and throws a
-`JsonException` (it is only returned as-is when the expected output type is string). Prefer
+raw `InvokeStrategy(string strategyIndex, string? input)` methods; callers serialize the
+input and deserialize the result. **Return values must be valid JSON** when the caller
+deserializes them; a bare string (e.g. `"ok"`) is not JSON, so the caller must handle it
+explicitly. Prefer
 inheriting `ActiveStrategyJsonBase<TInput>` — the base class owns input deserialization and
 output serialization, and subclasses implement strongly-typed `Execute` returning plain
 objects (strings / bool / POCOs):
@@ -149,13 +150,10 @@ failure.
 
 The `ISndEntity` a strategy receives (the inner `SndEntity`) and the entities returned by
 `ISessionRun.GetEntities()` (adapter wrappers such as `GodotSndEntity`) are **not guaranteed
-to be the same reference**, so `ReferenceEquals` is unreliable. Use the `IsSameEntityAs()`
-extension (name + owning session double check) to test whether two references denote the same
-entity:
-
-```csharp
-if (other.IsSameEntityAs(entity)) continue;  // skip self
-```
+to be the same reference**, so `ReferenceEquals` is unreliable. Compare the owning session
+and name instead; unbound entities degenerate to name comparison. The former
+`IsSameEntityAs()` helper was removed in 0.1.1; implement the dual check in consumer code and
+guard the unbound case.
 
 > Unique entity names within a session are enforced by the framework (spawn and load
 > orchestration validate before creating); `FindByName`, observer topology, and save
@@ -204,8 +202,9 @@ public readonly partial struct TypedData : IEquatable<TypedData>
 var (found, hp) = entity.TryGetData<int>("hp");
 if (found) { /* use hp */ }
 
-// Cross-precision numeric reading (int/float/long/double unified to float output)
-if (entity.TryGetNumeric("speed", out var speed)) { /* use speed */ }
+// Read the declared numeric type; the former cross-type coercion helper was removed in 0.1.1.
+var (foundSpeed, speed) = entity.TryGetData<float>("speed");
+if (foundSpeed) { /* use speed */ }
 ```
 
 ### Data Observation

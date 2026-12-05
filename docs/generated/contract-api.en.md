@@ -54,37 +54,6 @@ public void Dispose()
 public void DriveFrame(double delta)
 ```
 
-### `Origo.Core.Snd.ActiveStrategyExtensions`
-
-```csharp
-public static class Origo.Core.Snd.ActiveStrategyExtensions
-public static bool EnsureStrategy(this Origo.Core.Abstractions.Entity.ISndEntity entity, string dataKey, string strategyIndex)
-public static TOutput? InvokeStrategy<TInput, TOutput>(this Origo.Core.Abstractions.Entity.ISndEntity entity, string strategyIndex, TInput input)
-public static TOutput? InvokeStrategy<TOutput>(this Origo.Core.Abstractions.Entity.ISndEntity entity, string strategyIndex)
-```
-
-### `Origo.Core.Snd.EntityExtensions`
-
-```csharp
-public static class Origo.Core.Snd.EntityExtensions
-public static bool IsSameEntityAs(this Origo.Core.Abstractions.Entity.ISndEntity a, Origo.Core.Abstractions.Entity.ISndEntity b)
-```
-
-### `Origo.Core.Snd.Strategy.EntityStrategyExtensions`
-
-```csharp
-public static class Origo.Core.Snd.Strategy.EntityStrategyExtensions
-public static bool EnsureReplaceableStrategy(this Origo.Core.Abstractions.Entity.ISndEntity entity, string implKey, string defaultStrategyIndex)
-```
-
-### `Origo.Core.Snd.TryGetNumericExtensions`
-
-```csharp
-public static class Origo.Core.Snd.TryGetNumericExtensions
-public static bool TryGetNumeric(this Origo.Core.Abstractions.Entity.ISndDataAccess access, string key, out float value)
-public static float GetNumeric(this Origo.Core.Abstractions.Entity.ISndDataAccess access, string key, float fallback)
-```
-
 ## Origo.Core.Contracts
 
 ### `Origo.Core.Abstractions.Blackboard.IBlackboard`

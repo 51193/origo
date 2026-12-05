@@ -81,42 +81,6 @@ public class ActiveStrategyJsonBaseTests
     }
 
     [Fact]
-    public void GenericInvoke_JsonBaseStrategy_RoundTripsThroughExtensions()
-    {
-        var strategy = new EchoStrategy();
-        var entity = new InvokeThroughStubEntity(input => strategy.Invoke(null!, NullSndContext.Instance, input));
-
-        var result = entity.InvokeStrategy<TestPayload, TestPayload>(
-            "test.echo", new TestPayload { Value = 3 });
-
-        Assert.NotNull(result);
-        Assert.Equal(3, result!.Value);
-    }
-
-    [Fact]
-    public void GenericInvoke_BareStringResult_ReturnsStringAsIs()
-    {
-        // Legacy strategies returning bare strings must not throw opaque
-        // JsonExceptions at the call site.
-        var entity = new InvokeThroughStubEntity(_ => "ok");
-
-        var result = entity.InvokeStrategy<string>("test.bare");
-
-        Assert.Equal("ok", result);
-    }
-
-    [Fact]
-    public void GenericInvoke_ErrorBareString_ReturnsStringAsIs()
-    {
-        var entity = new InvokeThroughStubEntity(_ => "err:no gold");
-
-        var result = entity.InvokeStrategy<string>("test.bare");
-
-        Assert.Equal("err:no gold", result);
-    }
-
-
-    [Fact]
     public void Invoke_NullInput_ExecutesWithDefault()
     {
         var strategy = new IntResultStrategy();

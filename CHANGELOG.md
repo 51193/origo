@@ -344,6 +344,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Consumers implement their own scheduling strategy over
   `LifecycleStrategyBase`.
 
+- **BREAKING: SND convenience extensions are removed** — `ActiveStrategyExtensions`,
+  `EntityExtensions`, `EntityStrategyExtensions`, and `TryGetNumericExtensions`
+  are no longer part of the shell. No sample, tool, or framework consumer used
+  them; the raw access interfaces (`ISndActiveStrategyAccess`, `ISndDataAccess`,
+  `ISndStrategyAccess`) remain. The `snd-extension-helpers` family waiver
+  records the no-replacement decision; consumers serialize JSON, compare
+  session/name, and read numeric values directly.
+
 ### Fixed
 
 - **Scene host frame processing fails before a spawned entity is processed** —

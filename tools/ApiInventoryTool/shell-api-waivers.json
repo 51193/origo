@@ -344,6 +344,64 @@
         }
       ],
       "revisit": "0.2.0"
+    },
+    {
+      "id": "snd-extension-helpers-0.1.1",
+      "family": "snd-extension-helpers",
+      "removalCondition": "R-SND",
+      "owner": "51193",
+      "approver": "51193",
+      "approvedAt": "2026-12-05",
+      "mergeTip": "5c8893c280e1f77083484787ca6bdadfa4870558",
+      "release": "0.1.1",
+      "evidence": "No sample, tool, or framework consumer; ledger row snd-extension-helpers; search: git grep -nE '\\.(InvokeStrategy<|EnsureStrategy\\(|IsSameEntityAs\\(|TryGetNumeric\\(|GetNumeric\\(|EnsureReplaceableStrategy\\()' 5c8893c2 -- samples tools Origo.Core Origo.Core.Contracts Origo.Core.Kernel Origo.GodotAdapter Origo.ConsoleBridge Origo.TestSupport ':!**/*Tests/**' ':!tools/ApiInventoryTool*' ':!Origo.Core/Snd/**'",
+      "approvedBreakLines": [
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Snd.ActiveStrategyExtensions.public static TOutput? InvokeStrategy<TInput, TOutput>(this Origo.Core.Abstractions.Entity.ISndEntity entity, string strategyIndex, TInput input)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Snd.ActiveStrategyExtensions.public static TOutput? InvokeStrategy<TOutput>(this Origo.Core.Abstractions.Entity.ISndEntity entity, string strategyIndex)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Snd.ActiveStrategyExtensions.public static bool EnsureStrategy(this Origo.Core.Abstractions.Entity.ISndEntity entity, string dataKey, string strategyIndex)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Snd.EntityExtensions.public static bool IsSameEntityAs(this Origo.Core.Abstractions.Entity.ISndEntity a, Origo.Core.Abstractions.Entity.ISndEntity b)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Snd.Strategy.EntityStrategyExtensions.public static bool EnsureReplaceableStrategy(this Origo.Core.Abstractions.Entity.ISndEntity entity, string implKey, string defaultStrategyIndex)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Snd.TryGetNumericExtensions.public static bool TryGetNumeric(this Origo.Core.Abstractions.Entity.ISndDataAccess access, string key, out float value)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Snd.TryGetNumericExtensions.public static float GetNumeric(this Origo.Core.Abstractions.Entity.ISndDataAccess access, string key, float fallback)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "T:public static Class Origo.Core.Snd.ActiveStrategyExtensions : "
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "T:public static Class Origo.Core.Snd.EntityExtensions : "
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "T:public static Class Origo.Core.Snd.Strategy.EntityStrategyExtensions : "
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "T:public static Class Origo.Core.Snd.TryGetNumericExtensions : "
+        }
+      ],
+      "revisit": "0.2.0"
     }
   ]
 }

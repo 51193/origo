@@ -77,7 +77,6 @@ SND is split across layers rather than owned by one directory:
   strategy bases, and role interfaces.
 - [Kernel/Snd](Origo.Core.Kernel/Snd/README.en.md) — context, world, entity,
   scene host, strategy pool, and observer topology.
-- [Core/Snd](Origo.Core/Snd/README.en.md) — consumer shell helpers.
 
 ## Test documentation
 
