@@ -33,7 +33,7 @@ internal sealed class OrigoRuntime : IOrigoRuntime
     private readonly ActionScheduler _businessDeferredScheduler;
     private readonly ActionScheduler _systemDeferredScheduler;
     private readonly ISndSceneHost _adapterSceneHost;
-    private Func<ISessionManager> _sessionManagerProvider = static () => EmptySessionManager.Instance;
+    private Func<ISessionManagerFrameDriver> _sessionManagerProvider = static () => EmptySessionManager.Instance;
 
     /// <summary>
     ///     Creates the runtime and wires the SND world over the given scene host
@@ -167,7 +167,7 @@ internal sealed class OrigoRuntime : IOrigoRuntime
     ///     SessionRun) without directly touching any SceneHost.
     ///     Injected by <see cref="Snd.SndContext" /> during bootstrap.
     /// </summary>
-    internal void SetSessionManagerProvider(Func<ISessionManager> provider)
+    internal void SetSessionManagerProvider(Func<ISessionManagerFrameDriver> provider)
     {
         ArgumentNullException.ThrowIfNull(provider);
         _sessionManagerProvider = provider;

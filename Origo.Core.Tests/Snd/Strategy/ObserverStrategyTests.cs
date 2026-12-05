@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using Origo.Core.Abstractions.Entity;
+using Origo.Core.Abstractions.Runtime;
 using Origo.Core.Abstractions.Lifecycle;
 using Origo.Core.Abstractions.Scene;
 using Origo.Core.DataSource;
@@ -762,7 +763,7 @@ public class ObserverStrategyTests : IDisposable
         Assert.True(entity.IsPendingKill);
         Assert.Single(session.GetEntities());
 
-        ctx.Runtime.SessionManager.KillPendingAllSessions();
+        ((IOrigoFrameDriver)ctx.Runtime).DriveFrame(0.016);
         Assert.Empty(session.GetEntities());
     }
 

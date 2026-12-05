@@ -10,6 +10,7 @@ using Origo.Core.Abstractions.StateMachine;
 using Origo.Core.Blackboard;
 using Origo.Core.DataSource;
 using Origo.Core.Runtime;
+using Origo.Core.Runtime.Lifecycle;
 using Origo.Core.Runtime.Console;
 using Origo.Core.Serialization;
 using Origo.Core.Snd.Metadata;
@@ -406,7 +407,7 @@ public class AdapterCommandHandlerIntegrationTests : IDeferredTestFixture, IDisp
         IntegrationTestRunner.AssertContains("under entity", error ?? string.Empty, "error");
     }
 
-    private sealed class StubSessionManager(ISndEntity? entity) : ISessionManager
+    private sealed class StubSessionManager(ISndEntity? entity) : ISessionManagerFrameDriver
     {
         public ISessionRun? ForegroundSession => entity != null ? new StubForegroundSession(entity) : null;
         public ISessionRun? TryGet(string key) => null;

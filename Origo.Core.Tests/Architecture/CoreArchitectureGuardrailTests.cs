@@ -191,6 +191,20 @@ public class CoreArchitectureGuardrailTests
     }
 
     [Fact]
+    public void SessionFrameSteps_ShouldNotBePublicBusinessSurface()
+    {
+        // Session frame steps are kernel orchestration driven by
+        // IOrigoFrameDriver.DriveFrame; the public session contract keeps
+        // lifecycle operations only.
+        var methods = typeof(ISessionManager)
+            .GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
+            .Select(m => m.Name)
+            .ToArray();
+        Assert.DoesNotContain("ProcessAllSessions", methods);
+        Assert.DoesNotContain("KillPendingAllSessions", methods);
+    }
+
+    [Fact]
     public void DeferredFlush_ShouldNotBePublicBusinessSurface()
     {
         // Frame flushing is owned by IOrigoFrameDriver.DriveFrame. A public
@@ -409,7 +423,7 @@ public class CoreArchitectureGuardrailTests
         ctx.Runtime.SessionManager.DestroySession("side");
         Assert.False(ctx.Runtime.SessionManager.Contains("side"));
 
-        ctx.Runtime.SessionManager.ProcessAllSessions(0.016);
+        ((IOrigoFrameDriver)ctx.Runtime).DriveFrame(0.016);
 
         bg.Dispose();
     }

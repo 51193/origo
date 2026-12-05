@@ -34,7 +34,7 @@ the four-layer runtime, with real `SndEntity` entities and strategies participat
 | `EntityInteraction_ViaBlackboard_TransfersDataBetweenFrames` | Entity A writes to SessionBlackboard → same-frame entity B reads bridge_value | architecture/overview: Session model |
 | `DeferredAction_ExecutesAfterFlush` | Strategy EnqueueBusinessDeferred → DriveFrame FlushEndOfFrameDeferred; deferred_ran=true | Scheduling |
 | `SaveDuringGameplay_PersistsToDisk` | Run frames → RequestSaveGameAuto → verify progress.json/level snd_scene.json exist; entity data unchanged | persistence-flow |
-| `EntityKill_BeforeDeadAndRemoval` | RequestKillEntity → DriveFrame → KillPendingAllSessions harvest; BeforeDead fires; entity removed | Runtime: SessionManager |
+| `EntityKill_BeforeDeadAndRemoval` | RequestKillEntity → DriveFrame (frame-end kill sweep) harvest; BeforeDead fires; entity removed | Runtime: IOrigoFrameDriver.DriveFrame |
 | `ConsoleCommand_DuringFrame` | Strategy TrySubmitConsoleCommand("snd_count") → DriveFrame ProcessPending → console output contains "Snd count:" | console-commands |
 | `FullGameLoopRoundTrip_SaveDisposeReload` | Run frames → set session data → Save → dispose all sessions → Reload → game session's SessionBlackboard data restored | persistence-flow |
 | `ObserverStrategy_MountAndNotify` | Entity B MountObserverStrategy(EntityA) → EntityA SetData("hp") → observer OnDataChanged triggers | snd-entity-model |

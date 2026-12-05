@@ -92,8 +92,6 @@
         "M:Origo.Core.Abstractions.Lifecycle.ISessionManager.Origo.Core.Abstractions.Lifecycle.ISessionRun? TryGet(string key)",
         "M:Origo.Core.Abstractions.Lifecycle.ISessionManager.bool Contains(string key)",
         "M:Origo.Core.Abstractions.Lifecycle.ISessionManager.void DestroySession(string key)",
-        "M:Origo.Core.Abstractions.Lifecycle.ISessionManager.void KillPendingAllSessions()",
-        "M:Origo.Core.Abstractions.Lifecycle.ISessionManager.void ProcessAllSessions(double delta, bool includeForeground = false)",
         "M:Origo.Core.Abstractions.Lifecycle.ISessionRun.Origo.Core.Abstractions.Entity.ISndEntity Spawn(Origo.Core.Snd.Metadata.SndMetaData meta)",
         "M:Origo.Core.Abstractions.Lifecycle.ISessionRun.Origo.Core.Abstractions.Entity.ISndEntity? FindByName(string name)",
         "M:Origo.Core.Abstractions.Lifecycle.ISessionRun.Origo.Core.Abstractions.StateMachine.IStateMachineContainer GetSessionStateMachines()",

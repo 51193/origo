@@ -211,15 +211,18 @@ themselves keep flat namespaces. Not applicable to other test projects.
    `ProgressRun.LoadFromPayload()`/`BuildSavePayload()`/`SwitchForeground()`,
    `SessionManager.PersistSession()` should be verified through the public flow of
    `ISndSaveOperations.RequestSaveGame()`/`RequestLoadGame()`/`RequestSwitchForegroundLevel()` +
-   `ISaveStorageService` (syncProcess state indirectly verified by whether `ProcessAllSessions`
-   processes that session). Exceptions only for cases listed in whitelist item 7 above with no public equivalent.
+   `ISaveStorageService` (syncProcess state indirectly verified by whether
+   `IOrigoFrameDriver.DriveFrame` processes that session). Exceptions only for cases listed in whitelist item 7 above with no public equivalent.
 
 2. **Scene host internal methods as behavior triggers**: When the test intent is verifying entity/strategy
    behavior (not scene host self-contracts), `FullMemorySndSceneHost.ProcessAll()` / `CreateEntity()` /
    `RemoveEntity()` / `RemoveAllEntities()` must not be used as trigger shortcuts — instead use the public
-   flow of `ISessionRun.Spawn`, `ISessionManager.ProcessAllSessions(includeForeground: true)`,
-   `ISessionRun.RequestKillEntity` + `ISessionManager.KillPendingAllSessions()`. (Exceptions for tests
-   verifying scene host self-contracts, see whitelist item 3 above.)
+   flow of `ISessionRun.Spawn`, `IOrigoFrameDriver.DriveFrame`,
+   `ISessionRun.RequestKillEntity` + `IOrigoFrameDriver.DriveFrame` (the frame-end sweep is inside the frame). (Exceptions for tests
+   verifying scene host self-contracts, see whitelist item 3 above.) Isolated frame-step
+   tests (syncProcess filtering, background-only processing, kill-sweep ordering/exception
+   isolation, and the empty-manager no-op) use the kernel-internal
+   `ISessionManagerFrameDriver` through `InternalsVisibleTo`.
 
 3. **Manually patching hooks after entity spawn**: `((IEntityLifecycle)e).FireAfterSpawnHooks()` and similar
    must not be used to simulate spawn — use `ISessionRun.Spawn` (internally already triggers AfterSpawn hooks).

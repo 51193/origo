@@ -30,9 +30,9 @@ The scene host only creates/recovers/contains entities; hooks are uniformly trig
 | AfterSpawn | `SndEntityFactory.Spawn` / `SpawnMany` | After creation (batch creates all first), uniformly `FireAfterSpawnHooks()` |
 | AfterLoad + observer binding recovery | `SessionRun.LoadFromPayload` | First `FireAfterLoadHooks()`, then wire from `ObserverIndices` via host topology `RecoverBindingsFor` |
 | BeforeSave | `SessionRun` (`BuildLevelPayload`) | `FireBeforeSaveHooks()` on all entities before serialization |
-| Observer bidirectional teardown + BeforeDead + physical removal | `SessionRun.KillPending` | Called by `SessionManager.KillPendingAllSessions` at end of frame for each session |
+| Observer bidirectional teardown + BeforeDead + physical removal | `SessionRun.KillPending` | Called by `ISessionManagerFrameDriver.KillPendingAllSessions` at end of frame for each session |
 | BeforeQuit + release + clear | `SessionRun.Dispose` | `FireBeforeQuitHooks()` → `ReleaseStrategiesOnly` + `TeardownOnly` → `SceneHost.RemoveAllEntities()` |
-| Frame update | `SessionManager.ProcessAllSessions` | Pass-through `SceneHost.ProcessAll(delta)` for sessions participating in Process |
+| Frame update | `ISessionManagerFrameDriver.ProcessAllSessions` | Pass-through `SceneHost.ProcessAll(delta)` for sessions participating in Process |
 
 `SceneHost.CreateEntity` is only responsible for creation and recovery (`RecoverForLifecycle`); it does not trigger any hooks.
 

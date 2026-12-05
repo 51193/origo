@@ -352,6 +352,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   records the no-replacement decision; consumers serialize JSON, compare
   session/name, and read numeric values directly.
 
+- **BREAKING: `ISessionManager` no longer exposes frame steps** — the public
+  session contract keeps lifecycle operations; `ProcessAllSessions` and
+  `KillPendingAllSessions` move to the kernel-internal
+  `ISessionManagerFrameDriver`. Public hosts drive frames through
+  `IOrigoFrameDriver.DriveFrame`; the two methods are recorded as approved
+  replacement breaks in `tools/ApiInventoryTool/shell-api-approved-breaks.json`.
+
 ### Fixed
 
 - **Scene host frame processing fails before a spawned entity is processed** —

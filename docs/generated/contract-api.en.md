@@ -179,8 +179,6 @@ Origo.Core.Abstractions.Lifecycle.ISessionRun? ForegroundSession { get; }
 Origo.Core.Abstractions.Lifecycle.ISessionRun? TryGet(string key)
 System.Collections.Generic.IReadOnlyCollection<string> Keys { get; }
 void DestroySession(string key)
-void KillPendingAllSessions()
-void ProcessAllSessions(double delta, bool includeForeground = false)
 ```
 
 ### `Origo.Core.Abstractions.Lifecycle.ISessionRun`

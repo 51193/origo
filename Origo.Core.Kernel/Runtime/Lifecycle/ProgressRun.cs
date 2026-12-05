@@ -78,6 +78,9 @@ internal sealed partial class ProgressRun : IDisposable
 
     public ISessionManager SessionManager => _sessionManager;
 
+    /// <summary>Kernel-internal frame-step view of the session manager.</summary>
+    internal ISessionManagerFrameDriver SessionManagerFrameDriver => _sessionManager;
+
     /// <summary>
     ///     True while this run's sessions are processing, spawning, killing, or
     ///     tearing down. Shutdown must not dispose the run mid-operation.

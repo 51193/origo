@@ -139,7 +139,7 @@ public class BackgroundSessionTests
 
         using var bg = (SessionRun)ctx.Runtime.SessionManager.CreateBackgroundSession("bg_ctx", "bg_ctx", true);
         bg.Spawn(CreateMetaWithIndices("spy", _sessionContextStrategyIndex));
-        ctx.Runtime.SessionManager.ProcessAllSessions(0.016, false);
+        ((ISessionManagerFrameDriver)ctx.Runtime.SessionManager).ProcessAllSessions(0.016, false);
 
         Assert.Contains("bg_ctx", seenSessionLevelIds);
     }
@@ -188,7 +188,7 @@ public class BackgroundSessionTests
 
         bg.RequestKillEntity("npc_1");
         bg.RequestKillEntity("npc_2");
-        ctx.Runtime.SessionManager.KillPendingAllSessions();
+        ((ISessionManagerFrameDriver)ctx.Runtime.SessionManager).KillPendingAllSessions();
 
         Assert.Contains("BeforeDead:npc_1", events);
         Assert.Contains("BeforeDead:npc_2", events);
@@ -247,7 +247,7 @@ public class BackgroundSessionTests
         bg.Spawn(CreateMetaWithStrategy("npc"));
 
         bg.RequestKillEntity("npc");
-        ctx.Runtime.SessionManager.KillPendingAllSessions();
+        ((ISessionManagerFrameDriver)ctx.Runtime.SessionManager).KillPendingAllSessions();
 
         Assert.Contains("BeforeDead:npc", events);
         Assert.Empty(bg.GetEntities());
@@ -402,7 +402,7 @@ public class BackgroundSessionTests
 
         // ProcessAll: Process fires.
         events.Clear();
-        ctx.Runtime.SessionManager.ProcessAllSessions(0.016, false);
+        ((ISessionManagerFrameDriver)ctx.Runtime.SessionManager).ProcessAllSessions(0.016, false);
         Assert.Contains("Process", events);
 
         // Set session data.
@@ -679,7 +679,7 @@ public class BackgroundSessionTests
         using var bg = (SessionRun)ctx.Runtime.SessionManager.CreateBackgroundSession("bg", "bg", true);
         bg.Spawn(CreateMetaWithIndices("npc", _processStrategyIndex));
 
-        ctx.Runtime.SessionManager.ProcessAllSessions(0.016, false);
+        ((ISessionManagerFrameDriver)ctx.Runtime.SessionManager).ProcessAllSessions(0.016, false);
 
         Assert.Equal(1, processCount);
     }

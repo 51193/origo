@@ -153,7 +153,7 @@ The only adapter-side exception is the documented last-resort `GodotSndManager._
 | Responsibility | Description |
 |---------------|-------------|
 | **Strategy system** | Strategy base classes, strategy pool, strategy manager, lifecycle hook definitions and firing |
-| **Entity lifecycle orchestration** | `SndEntityFactory.Spawn`/`SpawnMany` (AfterSpawn), `SessionRun` load/save/quit and `KillPending` (via `SessionManager.KillPendingAllSessions`) uniformly orchestrate all hooks |
+| **Entity lifecycle orchestration** | `SndEntityFactory.Spawn`/`SpawnMany` (AfterSpawn), `SessionRun` load/save/quit and `KillPending` (via the kernel frame driver's end-of-frame sweep) uniformly orchestrate all hooks |
 | **Scene host abstraction** | `ISndSceneHost` only defines container operations (create/lookup/remove), without hook semantics |
 | **Deferred action pipeline** | `ActionScheduler` business queue + system queue, `IOrigoFrameDriver.DriveFrame` uniformly flushes |
 | **Startup orchestration** | `SndContext.Bootstrap()` uniformly executes strategy discovery → ordering validation and registration freeze → alias/template loading → entry save loading |
@@ -164,8 +164,8 @@ The only adapter-side exception is the documented last-resort `GodotSndManager._
 Godot._Process
   └── OrigoAutoHost._Process              ← Adapter layer (sole frame entry)
         └── IOrigoFrameDriver.DriveFrame(delta)  ← Core: unified frame boundary
-              ├── SessionManager.ProcessAllSessions(delta, true) ← Core: entity frame processing (includes foreground)
-              ├── FlushEndOfFrameDeferred() ← Core: deferred actions + KillPendingAllSessions
+              ├── ISessionManagerFrameDriver.ProcessAllSessions(delta, true) ← Core: entity frame processing (includes foreground)
+              ├── FlushEndOfFrameDeferred() ← Core: deferred actions + the kernel frame driver's KillPendingAllSessions
               └── Console.ProcessPending() ← Core: console
 ```
 

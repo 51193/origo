@@ -371,13 +371,6 @@ internal sealed class TestSessionManager : ISessionManager
 
     public void DestroySession(string key) => _sessions.Remove(key);
 
-    public void ProcessAllSessions(double delta, bool includeForeground = false)
-    {
-    }
-
-    public void KillPendingAllSessions()
-    {
-    }
 }
 
 internal sealed class TestSessionRun : ISessionRun, IDisposable

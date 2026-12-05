@@ -89,7 +89,7 @@ internal sealed class SndContext : ISndContext
         _systemRun = new SystemRun(systemRuntime);
         _parameters = parameters;
 
-        Runtime.SetSessionManagerProvider(() => _progressRun?.SessionManager ?? EmptySessionManager.Instance);
+        Runtime.SetSessionManagerProvider(() => _progressRun?.SessionManagerFrameDriver ?? EmptySessionManager.Instance);
 
         FileAccess = new SndContextFileAccess(DataSourceIo, MetaAccess, Runtime.SndWorld.ConverterRegistry);
         ArchiveFileAccess = new SndContextArchiveFileAccess(

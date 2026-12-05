@@ -859,6 +859,26 @@
         "waiverId": "snd-extension-helpers-0.1.1",
         "release": "0.1.1"
       }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Abstractions.Lifecycle.ISessionManager.void KillPendingAllSessions()",
+      "reason": "Frame-end kill sweep is kernel orchestration; public hosts drive frames through IOrigoFrameDriver.DriveFrame.",
+      "migration": {
+        "kind": "replacement",
+        "replacement": "IOrigoFrameDriver.DriveFrame for the public frame path; kernel-internal ISessionManagerFrameDriver for isolated frame-step tests",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Abstractions.Lifecycle.ISessionManager.void ProcessAllSessions(double delta, bool includeForeground = false)",
+      "reason": "Session frame processing is kernel orchestration; public hosts drive frames through IOrigoFrameDriver.DriveFrame.",
+      "migration": {
+        "kind": "replacement",
+        "replacement": "IOrigoFrameDriver.DriveFrame for the public frame path; kernel-internal ISessionManagerFrameDriver for isolated frame-step tests",
+        "release": "0.1.1"
+      }
     }
   ]
 }

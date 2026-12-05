@@ -28,9 +28,10 @@ member lists live in the `ISessionManager / ISessionRun` section of
   `ISessionManager` for cross-session access; and the entity operations scoped
   to that session (`FindByName`, `GetEntities`, `Spawn`, `SpawnMany`,
   `RequestKillEntity`).
-- `ISessionManager` — the session container: foreground access, background
-  session creation and destruction by key, `ProcessAllSessions` for background
-  iteration, and `KillPendingAllSessions` for frame-end draining.
+- `ISessionManager` — the session container: foreground access, and background
+  session creation and destruction by key. Frame processing and the
+  end-of-frame kill sweep are kernel orchestration driven by
+  `IOrigoFrameDriver.DriveFrame`; the public contract does not expose them.
 
 ## Creating Background Sessions
 
@@ -125,9 +126,11 @@ Create foreground session:
     → The adapter scene host is only used by the foreground session; background sessions always use FullMemorySndSceneHost
 
 Running:
-  SessionManager.ProcessAllSessions(delta)
-    → Iterate all background sessions with syncProcess=true (and the foreground session)
-    → Drive entity frame processing of SceneHost through SessionRun internally
+  IOrigoFrameDriver.DriveFrame(delta)
+    → ISessionManagerFrameDriver.ProcessAllSessions(delta, true)
+      → Iterate all background sessions with syncProcess=true (and the foreground session)
+      → Drive entity frame processing of SceneHost through SessionRun internally
+    → ISessionManagerFrameDriver.KillPendingAllSessions() at frame end
 
 Level switching:
   RequestSwitchForegroundLevel(newLevelId)

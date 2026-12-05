@@ -53,17 +53,4 @@ public interface ISessionManager
     ///     rejected so the save topology cannot change while serialization runs.
     /// </exception>
     void DestroySession(string key);
-
-    /// <summary>
-    ///     Perform frame updates for all sessions configured to participate in Process.
-    /// </summary>
-    void ProcessAllSessions(double delta, bool includeForeground = false);
-
-    /// <summary>
-    ///     Harvest entities marked for removal across all sessions (including foreground):
-    ///     tear down observer bindings, fire BeforeDead hooks, then physically remove.
-    ///     Called once per frame-end so foreground and background sessions share
-    ///     identical kill-pending semantics.
-    /// </summary>
-    void KillPendingAllSessions();
 }

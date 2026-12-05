@@ -15,7 +15,7 @@ Validates basic OrigoRuntime construction and console injection, flushing of end
 | File | Verification Focus |
 |------|-------------------|
 | `OrigoRuntimeBasicTests.cs` | OrigoRuntime construction, SndWorld creation, console injection/uninjected, ResetConsoleState, FlushEndOfFrameDeferred, IOrigoFrameDriver.DriveFrame |
-| `EntityKillTests.cs` | Entity Kill/KillAll: mark as pending destroy (IsPendingKill), KillPendingAllSessions reap, BeforeDead/BeforeQuit hooks, kill_all command |
+| `EntityKillTests.cs` | Entity Kill/KillAll: mark as pending destroy (IsPendingKill), frame-end kill sweep, BeforeDead/BeforeQuit hooks, kill_all command |
 | `SchedulingAndTypeMappingTests.cs` | ActionScheduler enqueue/nested execution/clear (TypeStringMapping methods see [TypeStringMapping.en.md](TypeStringMapping.en.md)) |
 
 ## OrigoRuntimeBasicTests Details
@@ -40,10 +40,10 @@ Validates basic OrigoRuntime construction and console injection, flushing of end
 | `RequestKillEntity_TriggersBeforeDead_ViaFlush` | RequestKillEntity first marks IsPendingKill, then triggers BeforeDead and removes on reap | Runtime: Entity Lifecycle |
 | `ManualIterateAndRequestKillEntity_MarksAllAliveEntities` | Iterating session entities and calling RequestKillEntity marks all alive entities | Runtime: SessionManager |
 | `ManualKillAll_SkipsAlreadyPendingEntities` | Skips already IsPendingKill entities during iteration, no duplicate requests | Runtime: SessionManager |
-| `ManualKillAll_RemovesAllAfterFlush` | After marking all, KillPendingAllSessions removes all entities | Runtime: SessionManager |
+| `ManualKillAll_RemovesAllAfterFlush` | After marking all, the frame-end kill sweep removes all entities | Runtime: ISessionManagerFrameDriver |
 | `KillPendingEntities_FiresBeforeDead` | Reap triggers BeforeDead hook and removes entity | Runtime: Entity Lifecycle |
 | `KillPendingEntities_BusinessDeferredBeforeKillSweep` | Business deferred actions execute in enqueue order, and reap triggers BeforeDead after them | Scheduling |
-| `KillPendingAllSessions_RemovesPendingEntities` | KillPendingAllSessions removes marked entities | Runtime: SessionManager |
+| `KillPendingAllSessions_RemovesPendingEntities` | The frame-end kill sweep removes marked entities | Runtime: ISessionManagerFrameDriver |
 | `DeadByName_RemovesEntity` | After RemoveEntity, entity is removed from scene | Runtime: Entity Lifecycle |
 | `StubSndSceneHost_DeadByName_RemovesEntity` | Stub host RemoveEntity removes entity | Runtime: ISndSceneHost |
 | `StubSndSceneHost_RequestKillEntity_MarksPendingKill` | Stub host RequestKillEntity marks IsPendingKill, entity still in collection | Runtime: ISndSceneHost |
@@ -51,7 +51,7 @@ Validates basic OrigoRuntime construction and console injection, flushing of end
 | `ClearAll_TriggersBeforeQuit` | FireBeforeQuitHooks + RemoveAllEntities triggers BeforeQuit and clears scene | Runtime: Entity Lifecycle |
 | `KillAllCommand_MarksAllEntities` | kill_all command marks all entities as IsPendingKill | console-commands: kill_all |
 | `KillAllCommand_SkipsAlreadyPending` | kill_all keeps already marked entities as IsPendingKill | console-commands: kill_all |
-| `FullCycle_ProcessMarksThenFlushRemoves` | ProcessAll → RequestKillEntity → KillPendingAllSessions full cycle removes entity | Runtime: SessionManager |
+| `FullCycle_ProcessMarksThenFlushRemoves` | Internal frame driver ProcessAll → RequestKillEntity → kill sweep full cycle removes entity | Runtime: ISessionManagerFrameDriver |
 
 ### Error Path
 
@@ -68,7 +68,7 @@ Validates basic OrigoRuntime construction and console injection, flushing of end
 | Test Method | Boundary Condition | Expected Behavior |
 |-------------|-------------------|-------------------|
 | `ManualKillAll_EmptyScene_DoesNotThrow` | Iterate and RequestKillEntity on empty scene | Does not throw |
-| `KillPendingEntities_NoPendingEntities_DoesNotThrow` | KillPendingAllSessions with no pending entities | Does not throw, entities retained |
+| `KillPendingEntities_NoPendingEntities_DoesNotThrow` | Frame-end kill sweep with no pending entities | Does not throw, entities retained |
 | `IsPendingKill_DefaultFalse` | Newly created entity | IsPendingKill defaults to false |
 
 ## SchedulingAndTypeMappingTests Details
