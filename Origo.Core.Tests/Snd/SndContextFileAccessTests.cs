@@ -379,7 +379,7 @@ public class SndContextFileAccessTests
         var ctx = CreateContext(out var fs, out _);
         fs.SeedFile("data/sample.json", """{"x":1}""");
 
-        ISndFileAccess fa = ctx.FileAccess;
+        ISndFileAccess fa = AsFileAccess(ctx);
         Assert.True(fa.FileExists("data/sample.json"));
         var node = fa.ReadFile("data/sample.json");
         Assert.Equal(1, node["x"].As<int>());

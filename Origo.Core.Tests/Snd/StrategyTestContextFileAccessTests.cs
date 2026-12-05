@@ -13,8 +13,8 @@ namespace Origo.Core.Tests;
 public class StrategyTestContextFileAccessTests
 {
     private static ISndFileAccess AsFileAccess(StrategyTestContext ctx) =>
-        // StrategyTestContext is internal; ISndContext provides ISndFileAccess.
-        ctx.FileAccess;
+        // StrategyTestContext is internal; expose the facet through ISndContext.
+        ((ISndContext)ctx).Content.FileAccess;
 
     // ── FileExists ──
 

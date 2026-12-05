@@ -293,7 +293,7 @@ public class SndContextArchiveFileAccessTests
     public void ArchiveFileAccess_IsAccessibleThroughPersistenceFacet()
     {
         var ctx = CreateContext(out _, out _);
-        var access = ctx.ArchiveFileAccess;
+        var access = AsFileAccess(ctx);
 
         Assert.False(access.FileExists("anything.json"));
     }
