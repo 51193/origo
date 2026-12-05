@@ -352,7 +352,7 @@ internal sealed class SndContext : ISndContext
     internal ISaveStorageService InitialStorageService { get; }
     internal ISavePathPolicy SavePathPolicy { get; }
 
-    // ── Capability facets (public, each delegates to a companion object) ──
+    // ── Capability companions (some public via the contracts, some internal; each delegates to a companion object) ──
 
     /// <summary>System and progress-level blackboard access.</summary>
     internal ISndBlackboardAccess Blackboard { get; }

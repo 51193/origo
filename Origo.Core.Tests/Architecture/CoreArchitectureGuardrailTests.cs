@@ -262,7 +262,7 @@ public class CoreArchitectureGuardrailTests
         var pathResolver = DataSourceFactory.CreatePathResolver(fs);
         var ctx = new SndContext(new SndContextParameters(runtime, dataSourceIo, metaAccess, pathResolver, "root", "res://initial", "entry.json"));
 
-        var bb = ctx.Blackboard;
+        var bb = ((ISndContext)ctx).State.Blackboard;
         bb.SystemBlackboard.SetValue("consumer_key", "consumer_value");
         var (found, val) = bb.SystemBlackboard.TryGet<string>("consumer_key");
         Assert.True(found);

@@ -72,10 +72,10 @@ public class AdapterArchitectureGuardrailTests
         var template = ctx.Template;
         Assert.NotNull(template);
 
-        var sm = ctx.StateMachines;
+        var sm = ((ISndContext)ctx).State.StateMachines;
         Assert.Null(sm.GetProgressStateMachines());
 
-        var smCtx = ctx.StateMachineContext;
+        var smCtx = ((ISndContext)ctx).State.StateMachineContext;
         Assert.Same(bb.SystemBlackboard, smCtx.SystemBlackboard);
     }
 
