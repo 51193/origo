@@ -543,15 +543,15 @@ public class ActiveStrategyTestScenarioTests
         {
             var (found, saveId) = entity.TryGetData<string>("save_id");
             if (found && saveId is not null)
-                ctx.Save.RequestSaveGameAuto(saveId);
+                ctx.Persistence.Save.RequestSaveGameAuto(saveId);
 
             var (loadFound, loadId) = entity.TryGetData<string>("load_id");
             if (loadFound && loadId is not null)
-                ctx.Save.RequestLoadGame(loadId);
+                ctx.Persistence.Save.RequestLoadGame(loadId);
 
             var (switchFound, switchId) = entity.TryGetData<string>("switch_id");
             if (switchFound && switchId is not null)
-                ctx.Save.RequestSwitchForegroundLevel(switchId);
+                ctx.Persistence.Save.RequestSwitchForegroundLevel(switchId);
 
             return null;
         }

@@ -27,7 +27,7 @@ public partial class DemoUi
         ShowToast($"Loading {saveId}...");
         try
         {
-            _entry.Context.Save.RequestLoadGame(saveId);
+            _entry.Context.Persistence.Save.RequestLoadGame(saveId);
         }
         catch (Exception ex)
         {
@@ -57,7 +57,7 @@ public partial class DemoUi
         _busy = true;
         try
         {
-            _entry.Context.Save.RequestSaveGame(saveId);
+            _entry.Context.Persistence.Save.RequestSaveGame(saveId);
             ShowToast($"Saving {saveId}...");
         }
         catch (Exception ex)
@@ -70,7 +70,7 @@ public partial class DemoUi
 
     private void ContinueGame()
     {
-        var saves = _entry.Context.Save.ListSaves();
+        var saves = _entry.Context.Persistence.Save.ListSaves();
         if (saves.Count == 0)
             return;
         var id = saves.Contains(DemoEntry.AutoSaveId, StringComparer.Ordinal)
@@ -85,7 +85,7 @@ public partial class DemoUi
             return;
         try
         {
-            _entry.Context.Save.DeleteSave(saveId);
+            _entry.Context.Persistence.Save.DeleteSave(saveId);
             RebuildSlots(false);
             RebuildSlots(true);
             ShowToast($"Deleted {saveId}");

@@ -83,7 +83,7 @@ public partial class DemoEntry : OrigoDefaultEntry
     protected override void ConfigureSaveMetadataContributors(ISndContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        context.Save.RegisterSaveMetaContributor(static saveContext => BuildSaveMetadata(saveContext));
+        context.Persistence.Save.RegisterSaveMetaContributor(static saveContext => BuildSaveMetadata(saveContext));
     }
 
     private static Dictionary<string, string> BuildSaveMetadata(SaveMetaBuildContext context)

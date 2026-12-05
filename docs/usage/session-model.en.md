@@ -59,18 +59,18 @@ bg.Spawn(new SndMetaData { Name = "entity" });
 bg.SessionBlackboard.SetValue("data", 1);
 
 // Direct switch; SwitchForeground automatically saves and destroys bg
-ctx.Save.RequestSwitchForegroundLevel("game");
+ctx.Persistence.Save.RequestSwitchForegroundLevel("game");
 ((IOrigoFrameDriver)runtime).DriveFrame(0); // host frame boundary executes deferred requests
 
 // Method 2: Manual control — caller explicitly saves and destroys step by step for finer control
 var bg = sessionManager.CreateBackgroundSession("gen", "game", false);
 bg.Spawn(new SndMetaData { Name = "entity" });
 
-ctx.Save.RequestSaveGameAuto();
+ctx.Persistence.Save.RequestSaveGameAuto();
 ((IOrigoFrameDriver)runtime).DriveFrame(0); // host frame boundary executes deferred requests
 
 sessionManager.DestroySession("gen");
-ctx.Save.RequestSwitchForegroundLevel("game");
+ctx.Persistence.Save.RequestSwitchForegroundLevel("game");
 ((IOrigoFrameDriver)runtime).DriveFrame(0); // host frame boundary executes deferred requests
 ```
 

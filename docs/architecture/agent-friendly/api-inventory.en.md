@@ -43,7 +43,7 @@ The following JSON is a proposed excerpt illustrating a contract, not actual too
   "build": {"tfm": "net10.0", "configuration": "Release"},
   "symbols": [
     {
-      "id": "P:Origo.Core.Snd.ISndContext.Save",
+      "id": "P:Origo.Core.Snd.ISndContext.Persistence.Save",
       "kind": "property",
       "containingType": "Origo.Core.Snd.ISndContext",
       "accessibility": "public",

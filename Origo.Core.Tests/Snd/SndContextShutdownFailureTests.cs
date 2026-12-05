@@ -49,7 +49,7 @@ public class SndContextShutdownFailureTests
             """{ "levels": { "main_menu": { "snd_scene": "res://levels/main_menu.json" } }, "main_menu_level": "main_menu" }""");
         fs.SeedFile("res://levels/main_menu.json", "[]");
 
-        ctx.Lifecycle.RequestLoadMainMenuEntrySave();
+        ((ISndContext)ctx).Persistence.Lifecycle.RequestLoadMainMenuEntrySave();
         ctx.FlushFrame();
 
         var foreground = ctx.Runtime.SessionManager.ForegroundSession
@@ -60,7 +60,7 @@ public class SndContextShutdownFailureTests
         // A second entry workflow disposes the old ProgressRun. The session
         // state machine's quit-time pop hook throws, so Dispose propagates
         // after its cleanup steps complete.
-        ctx.Lifecycle.RequestLoadMainMenuEntrySave();
+        ((ISndContext)ctx).Persistence.Lifecycle.RequestLoadMainMenuEntrySave();
         var ex = Assert.ThrowsAny<Exception>(() => ctx.FlushFrame());
         Assert.Contains("POP_QUIT_BOOM", ex.Message, StringComparison.Ordinal);
 
@@ -97,14 +97,14 @@ public class SndContextShutdownFailureTests
                 throw new IOException("simulated current delete failure");
         };
 
-        host.Context.Lifecycle.RequestLoadMainMenuEntrySave();
+        host.Context.Persistence.Lifecycle.RequestLoadMainMenuEntrySave();
         Assert.Throws<IOException>(() => host.DriveFrame(0.016));
         Assert.True(fs.DirectoryExists("root/current"));
 
         // A workflow must not consume a stale nested-shutdown request and
         // commit terminal state; the failed cleanup remains retryable only
         // through Shutdown/Dispose.
-        host.Context.Lifecycle.RequestLoadMainMenuEntrySave();
+        host.Context.Persistence.Lifecycle.RequestLoadMainMenuEntrySave();
         var pending = Assert.Throws<InvalidOperationException>(() => host.DriveFrame(0.016));
         Assert.Contains("cleanup is pending", pending.Message, StringComparison.Ordinal);
         Assert.True(fs.DirectoryExists("root/current"));
@@ -125,7 +125,7 @@ public class SndContextShutdownFailureTests
         var fs = new TestMemoryFileSystem();
         var ctx = CreateEntryContext(fs);
         ctx.Runtime.SndWorld.RegisterStrategy(() => new QueueSaveThenShutdownOnQuitStrategy());
-        ctx.Lifecycle.RequestLoadMainMenuEntrySave();
+        ((ISndContext)ctx).Persistence.Lifecycle.RequestLoadMainMenuEntrySave();
         ctx.FlushFrame();
 
         var foreground = ctx.Runtime.SessionManager.ForegroundSession
@@ -134,7 +134,7 @@ public class SndContextShutdownFailureTests
             .AddLifecycleStrategy(QueueSaveThenShutdownOnQuitStrategy.Index)
             .Build());
 
-        ctx.Lifecycle.RequestLoadMainMenuEntrySave();
+        ((ISndContext)ctx).Persistence.Lifecycle.RequestLoadMainMenuEntrySave();
         var ex = Assert.Throws<InvalidOperationException>(() => ctx.FlushFrame());
         Assert.Contains("shut down", ex.Message, StringComparison.Ordinal);
 
@@ -144,7 +144,7 @@ public class SndContextShutdownFailureTests
 
         // No deferred action survives to throw from the next frame.
         Assert.Null(Record.Exception(() => ctx.FlushFrame()));
-        Assert.Throws<InvalidOperationException>(() => ctx.Save.RequestSaveGame("after_terminated"));
+        Assert.Throws<InvalidOperationException>(() => ((ISndContext)ctx).Persistence.Save.RequestSaveGame("after_terminated"));
     }
 
     [Fact]
@@ -195,7 +195,7 @@ public class SndContextShutdownFailureTests
         fs.SeedFile("entry.json",
             """{ "levels": { "main_menu": { "snd_scene": "res://levels/main_menu.json" } }, "main_menu_level": "main_menu" }""");
         fs.SeedFile("res://levels/main_menu.json", "[]");
-        ctx.Lifecycle.RequestLoadMainMenuEntrySave();
+        ((ISndContext)ctx).Persistence.Lifecycle.RequestLoadMainMenuEntrySave();
         ctx.FlushFrame();
         fs.SeedFile("root/current/retry_probe.txt", "probe");
 
@@ -239,7 +239,7 @@ public class SndContextShutdownFailureTests
         fs.SeedFile("entry.json",
             """{ "levels": { "main_menu": { "snd_scene": "res://levels/main_menu.json" } }, "main_menu_level": "main_menu" }""");
         fs.SeedFile("res://levels/main_menu.json", "[]");
-        ctx.Lifecycle.RequestLoadMainMenuEntrySave();
+        ((ISndContext)ctx).Persistence.Lifecycle.RequestLoadMainMenuEntrySave();
         ctx.FlushFrame();
         var foreground = ctx.Runtime.SessionManager.ForegroundSession
             ?? throw new InvalidOperationException("Test setup failed: no foreground session after entry load.");
@@ -294,14 +294,14 @@ public class SndContextShutdownFailureTests
             ]
             """);
 
-        ctx.Lifecycle.RequestLoadMainMenuEntrySave();
+        ((ISndContext)ctx).Persistence.Lifecycle.RequestLoadMainMenuEntrySave();
         var ex = Assert.Throws<InvalidOperationException>(() => ctx.FlushFrame());
         Assert.Contains("lifecycle workflow", ex.Message, StringComparison.Ordinal);
 
         // The rejected shutdown did not commit terminal state: persistence
         // mutations are still accepted. The workflow itself aborted and left
         // no progress run mounted.
-        ctx.Save.SetContinueTarget("retry_slot");
+        ((ISndContext)ctx).Persistence.Save.SetContinueTarget("retry_slot");
         Assert.Null(ctx.Blackboard.ProgressBlackboard);
 
         ctx.Shutdown();
@@ -314,7 +314,7 @@ public class SndContextShutdownFailureTests
         var fs = new TestMemoryFileSystem();
         var ctx = CreateEntryContext(fs);
         ctx.Runtime.SndWorld.RegisterStrategy(() => new ShutdownOnBeforeSaveStrategy());
-        ctx.Lifecycle.RequestLoadMainMenuEntrySave();
+        ((ISndContext)ctx).Persistence.Lifecycle.RequestLoadMainMenuEntrySave();
         ctx.FlushFrame();
 
         var foreground = ctx.Runtime.SessionManager.ForegroundSession
@@ -323,13 +323,13 @@ public class SndContextShutdownFailureTests
             .AddLifecycleStrategy(ShutdownOnBeforeSaveStrategy.Index)
             .Build());
 
-        ctx.Save.RequestSaveGame("forbidden_save");
+        ((ISndContext)ctx).Persistence.Save.RequestSaveGame("forbidden_save");
         var ex = Assert.Throws<InvalidOperationException>(() => ctx.FlushFrame());
         Assert.Contains("BeforeSave hook", ex.Message, StringComparison.Ordinal);
 
         // Rejected before any snapshot write; the foreground session survives.
         Assert.False(fs.DirectoryExists("root/save_forbidden_save"));
-        Assert.DoesNotContain("forbidden_save", ctx.Save.ListSaves());
+        Assert.DoesNotContain("forbidden_save", ((ISndContext)ctx).Persistence.Save.ListSaves());
         var stillMounted = ctx.Runtime.SessionManager.ForegroundSession;
         Assert.NotNull(stillMounted);
         Assert.NotNull(stillMounted!.FindByName("save_probe"));
@@ -344,7 +344,7 @@ public class SndContextShutdownFailureTests
         var fs = new TestMemoryFileSystem();
         var ctx = CreateEntryContext(fs);
         ctx.Runtime.SndWorld.RegisterStrategy(() => new TryShutdownOnAfterLoadStrategy());
-        ctx.Lifecycle.RequestLoadMainMenuEntrySave();
+        ((ISndContext)ctx).Persistence.Lifecycle.RequestLoadMainMenuEntrySave();
         ctx.FlushFrame();
 
         // Seed the target-level payload into current/ AFTER the entry workflow
@@ -365,7 +365,7 @@ public class SndContextShutdownFailureTests
         fs.SeedFile("root/current/level_level_a/session_state_machines.json", """{"machines":[]}""");
 
         TryShutdownOnAfterLoadStrategy.ShutdownRejection = null;
-        ctx.Save.RequestSwitchForegroundLevel("level_a");
+        ((ISndContext)ctx).Persistence.Save.RequestSwitchForegroundLevel("level_a");
         ctx.FlushFrame();
 
         // The hook's shutdown request was rejected with the workflow guard, so
@@ -378,7 +378,7 @@ public class SndContextShutdownFailureTests
         Assert.Equal("level_a", foreground!.LevelId);
         Assert.NotNull(foreground.FindByName("SwitchProbe"));
         Assert.NotNull(ctx.Blackboard.ProgressBlackboard);
-        ctx.Save.SetContinueTarget("after_switch");
+        ((ISndContext)ctx).Persistence.Save.SetContinueTarget("after_switch");
 
         ctx.Shutdown();
         Assert.Null(ctx.Blackboard.ProgressBlackboard);
@@ -389,7 +389,7 @@ public class SndContextShutdownFailureTests
     {
         var fs = new TestMemoryFileSystem();
         var ctx = CreateEntryContext(fs);
-        ctx.Lifecycle.RequestLoadMainMenuEntrySave();
+        ((ISndContext)ctx).Persistence.Lifecycle.RequestLoadMainMenuEntrySave();
         ctx.FlushFrame();
 
         // Seed a target level with an unreadable scene so the deferred switch
@@ -404,22 +404,22 @@ public class SndContextShutdownFailureTests
         fs.SeedFile("root/current/level_recovered/session_state_machines.json", """{"machines":[]}""");
 
         // The level id "broken" maps to current/level_broken/snd_scene.json.
-        ctx.Save.RequestSwitchForegroundLevel("broken");
+        ((ISndContext)ctx).Persistence.Save.RequestSwitchForegroundLevel("broken");
         var failure = Assert.Throws<InvalidOperationException>(() => ctx.FlushFrame());
         Assert.DoesNotContain("already in progress", failure.Message, StringComparison.Ordinal);
 
         // The failed switch released the lifecycle-workflow guard: a subsequent
         // switch, save, and shutdown all run without an "already in progress"
         // error (the run itself stays alive).
-        ctx.Save.RequestSwitchForegroundLevel("recovered");
+        ((ISndContext)ctx).Persistence.Save.RequestSwitchForegroundLevel("recovered");
         Assert.Null(Record.Exception(() => ctx.FlushFrame()));
         var foreground = ctx.Runtime.SessionManager.ForegroundSession;
         Assert.NotNull(foreground);
         Assert.Equal("recovered", foreground!.LevelId);
 
-        ctx.Save.RequestSaveGame("after_failed_switch");
+        ((ISndContext)ctx).Persistence.Save.RequestSaveGame("after_failed_switch");
         Assert.Null(Record.Exception(() => ctx.FlushFrame()));
-        Assert.Contains("after_failed_switch", ctx.Save.ListSaves());
+        Assert.Contains("after_failed_switch", ((ISndContext)ctx).Persistence.Save.ListSaves());
 
         ctx.Shutdown();
         Assert.Null(ctx.Blackboard.ProgressBlackboard);
@@ -469,7 +469,7 @@ public class SndContextShutdownFailureTests
 
         public override void BeforeQuit(ISndEntity entity, ISndContext ctx)
         {
-            _ = ctx.Save.RequestSaveGameAuto("queued_after_quit");
+            _ = ((ISndContext)ctx).Persistence.Save.RequestSaveGameAuto("queued_after_quit");
             ctx.Shutdown();
         }
     }

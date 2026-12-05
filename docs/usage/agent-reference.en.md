@@ -91,7 +91,7 @@ public sealed class HpWatcher : ObserverStrategyBase
             ? (true, value)
             : (false, 0);
         if (found && hp <= 0)
-            ctx.Save.RequestSaveGame("game_over");
+            ctx.Persistence.Save.RequestSaveGame("game_over");
     }
 }
 ```
@@ -145,14 +145,11 @@ save-slot operations, and help. The authoritative command list is
 
 - `State` (exposes `Blackboard`, `StateMachines`, and `StateMachineContext`)
 - `Runtime` (exposes `Deferred` and `ConsoleAccess`)
+- `Persistence` (exposes `Save`, `Lifecycle`, `ArchiveFileAccess`, `SaveRootPath`, and `InitialSaveRootPath`)
 - `Template`
-- `Save`
-- `Lifecycle`
 - `FileAccess`
-- `ArchiveFileAccess`
 
-It also exposes `Bootstrap`, `Shutdown`, `SaveRootPath`,
-`InitialSaveRootPath`, and `EntryConfigPath`. `Shutdown` is idempotent and
+It also exposes `Bootstrap`, `Shutdown`, and `EntryConfigPath`. `Shutdown` is idempotent and
 rejects teardown while a load/save/change-level workflow is in progress or
 while a level-switch teardown owns the session set.
 

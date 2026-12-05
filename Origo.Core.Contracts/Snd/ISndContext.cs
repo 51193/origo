@@ -11,12 +11,9 @@ namespace Origo.Core.Snd;
 ///         Companion properties by responsibility:
 ///         <see cref="Runtime" /> (deferred actions and console access),
 ///         <see cref="State" /> (blackboards, state machines, and the state-machine context),
+///         <see cref="Persistence" /> (save operations, lifecycle entry points, save paths, and save-internal file access),
 ///         <see cref="Template" /> (template cloning),
-///         <see cref="Save" /> (save / level operations),
-///         <see cref="Lifecycle" /> (lifecycle entry points),
-///         <see cref="FileAccess" /> (static resource file access),
-///         <see cref="ArchiveFileAccess" /> (save-internal file access),
-///         <see cref="StateMachineContext" /> (state machine context).
+///         <see cref="FileAccess" /> (static resource file access).
 ///         Strategy hooks receive the full <c>ISndContext ctx</c> parameter and
 ///         access capabilities through secondary access like <c>ctx.Blackboard.SystemBlackboard</c>.
 ///     </para>
@@ -41,12 +38,6 @@ public interface ISndContext
     /// </summary>
     void Shutdown();
 
-    /// <summary>Current save root path.</summary>
-    string SaveRootPath { get; }
-
-    /// <summary>Initial save root path.</summary>
-    string InitialSaveRootPath { get; }
-
     /// <summary>Entry configuration path.</summary>
     string EntryConfigPath { get; }
 
@@ -56,19 +47,13 @@ public interface ISndContext
     /// <summary>State capabilities: blackboards, state machines, and the state-machine context.</summary>
     ISndContextState State { get; }
 
+    /// <summary>Persistence capabilities: save operations, lifecycle entry points, save paths, and save-internal file access.</summary>
+    ISndContextPersistence Persistence { get; }
+
     /// <summary>Template cloning.</summary>
     ISndTemplateAccess Template { get; }
 
-    /// <summary>Save read/write and level switching.</summary>
-    ISndSaveOperations Save { get; }
-
-    /// <summary>Save lifecycle entry points: continue game, initial save, main menu entry.</summary>
-    ISndLifecycleOperations Lifecycle { get; }
-
     /// <summary>Static resource file access (strategy scope, paths relative to project config directory).</summary>
     ISndFileAccess FileAccess { get; }
-
-    /// <summary>Save-internal file access (paths relative to the save's extra/ subdirectory).</summary>
-    ISndArchiveFileAccess ArchiveFileAccess { get; }
 
 }

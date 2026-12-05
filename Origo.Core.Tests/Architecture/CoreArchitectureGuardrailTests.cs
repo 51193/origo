@@ -106,11 +106,9 @@ public class CoreArchitectureGuardrailTests
         {
             nameof(ISndContext.State),
             nameof(ISndContext.Runtime),
+            nameof(ISndContext.Persistence),
             nameof(ISndContext.Template),
-            nameof(ISndContext.Save),
-            nameof(ISndContext.Lifecycle),
-            nameof(ISndContext.FileAccess),
-            nameof(ISndContext.ArchiveFileAccess)
+            nameof(ISndContext.FileAccess)
         };
 
         foreach (var prop in companionProps)
@@ -139,10 +137,13 @@ public class CoreArchitectureGuardrailTests
         Assert.NotNull(typeof(ISndContextState).GetProperty(nameof(ISndContextState.Blackboard)));
         Assert.NotNull(typeof(ISndContextState).GetProperty(nameof(ISndContextState.StateMachines)));
         Assert.NotNull(typeof(ISndContextState).GetProperty(nameof(ISndContextState.StateMachineContext)));
-        Assert.NotNull(type.GetProperty(nameof(ISndContext.Save)));
-        Assert.NotNull(type.GetProperty(nameof(ISndContext.Lifecycle)));
+        Assert.NotNull(type.GetProperty(nameof(ISndContext.Persistence)));
+        Assert.NotNull(typeof(ISndContextPersistence).GetProperty(nameof(ISndContextPersistence.Save)));
+        Assert.NotNull(typeof(ISndContextPersistence).GetProperty(nameof(ISndContextPersistence.Lifecycle)));
+        Assert.NotNull(typeof(ISndContextPersistence).GetProperty(nameof(ISndContextPersistence.ArchiveFileAccess)));
+        Assert.NotNull(typeof(ISndContextPersistence).GetProperty(nameof(ISndContextPersistence.SaveRootPath)));
+        Assert.NotNull(typeof(ISndContextPersistence).GetProperty(nameof(ISndContextPersistence.InitialSaveRootPath)));
         Assert.NotNull(type.GetProperty(nameof(ISndContext.FileAccess)));
-        Assert.NotNull(type.GetProperty(nameof(ISndContext.ArchiveFileAccess)));
 
         var interfaces = type.GetInterfaces();
         Assert.DoesNotContain(typeof(ISndBlackboardAccess), interfaces);
@@ -274,10 +275,10 @@ public class CoreArchitectureGuardrailTests
         ctx.FlushFrame();
         Assert.True(executed);
 
-        var save = ctx.Save;
+        var save = ((ISndContext)ctx).Persistence.Save;
         Assert.Empty(save.ListSaves());
 
-        var lifecycle = ctx.Lifecycle;
+        var lifecycle = ((ISndContext)ctx).Persistence.Lifecycle;
         Assert.False(lifecycle.HasContinueData());
 
         Assert.NotNull(ctx.Runtime.SessionManager);
@@ -297,7 +298,7 @@ public class CoreArchitectureGuardrailTests
         var readNode = fileAccess.ReadFile("test.json");
         Assert.Equal("hello", readNode["test_key"].AsString());
 
-        ISndArchiveFileAccess archiveFileAccess = ctx.ArchiveFileAccess;
+        ISndArchiveFileAccess archiveFileAccess = ((ISndContext)ctx).Persistence.ArchiveFileAccess;
         Assert.False(archiveFileAccess.FileExists("nonexistent.json"));
         var archiveNode = DataSourceNode.CreateObject();
         archiveNode.Add("archive_key", DataSourceNode.CreateString("world"));

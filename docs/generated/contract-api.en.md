@@ -661,18 +661,25 @@ public void RegisterType<T>(string typeName)
 
 ```csharp
 public interface Origo.Core.Snd.ISndContext
-Origo.Core.Abstractions.Snd.ISndArchiveFileAccess ArchiveFileAccess { get; }
 Origo.Core.Abstractions.Snd.ISndFileAccess FileAccess { get; }
-Origo.Core.Abstractions.Snd.ISndLifecycleOperations Lifecycle { get; }
-Origo.Core.Abstractions.Snd.ISndSaveOperations Save { get; }
 Origo.Core.Abstractions.Snd.ISndTemplateAccess Template { get; }
+Origo.Core.Snd.ISndContextPersistence Persistence { get; }
 Origo.Core.Snd.ISndContextRuntime Runtime { get; }
 Origo.Core.Snd.ISndContextState State { get; }
 string EntryConfigPath { get; }
-string InitialSaveRootPath { get; }
-string SaveRootPath { get; }
 void Bootstrap()
 void Shutdown()
+```
+
+### `Origo.Core.Snd.ISndContextPersistence`
+
+```csharp
+public interface Origo.Core.Snd.ISndContextPersistence
+Origo.Core.Abstractions.Snd.ISndArchiveFileAccess ArchiveFileAccess { get; }
+Origo.Core.Abstractions.Snd.ISndLifecycleOperations Lifecycle { get; }
+Origo.Core.Abstractions.Snd.ISndSaveOperations Save { get; }
+string InitialSaveRootPath { get; }
+string SaveRootPath { get; }
 ```
 
 ### `Origo.Core.Snd.ISndContextRuntime`

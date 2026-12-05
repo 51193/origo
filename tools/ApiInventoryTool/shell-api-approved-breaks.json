@@ -929,6 +929,56 @@
         "replacement": "ISndContext.State.StateMachineContext",
         "release": "0.1.1"
       }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "P:Origo.Core.Snd.ISndContext.Origo.Core.Abstractions.Snd.ISndSaveOperations Save get:public",
+      "reason": "Save operations move to the ISndContextPersistence facet.",
+      "migration": {
+        "kind": "replacement",
+        "replacement": "ISndContext.Persistence.Save",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "P:Origo.Core.Snd.ISndContext.Origo.Core.Abstractions.Snd.ISndLifecycleOperations Lifecycle get:public",
+      "reason": "Save lifecycle entry points move to the ISndContextPersistence facet.",
+      "migration": {
+        "kind": "replacement",
+        "replacement": "ISndContext.Persistence.Lifecycle",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "P:Origo.Core.Snd.ISndContext.Origo.Core.Abstractions.Snd.ISndArchiveFileAccess ArchiveFileAccess get:public",
+      "reason": "Save-internal file access moves to the ISndContextPersistence facet.",
+      "migration": {
+        "kind": "replacement",
+        "replacement": "ISndContext.Persistence.ArchiveFileAccess",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "P:Origo.Core.Snd.ISndContext.string SaveRootPath get:public",
+      "reason": "Save root path moves to the ISndContextPersistence facet.",
+      "migration": {
+        "kind": "replacement",
+        "replacement": "ISndContext.Persistence.SaveRootPath",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "P:Origo.Core.Snd.ISndContext.string InitialSaveRootPath get:public",
+      "reason": "Initial save root path moves to the ISndContextPersistence facet.",
+      "migration": {
+        "kind": "replacement",
+        "replacement": "ISndContext.Persistence.InitialSaveRootPath",
+        "release": "0.1.1"
+      }
     }
   ]
 }

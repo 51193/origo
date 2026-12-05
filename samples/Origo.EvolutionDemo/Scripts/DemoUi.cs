@@ -265,7 +265,7 @@ public partial class DemoUi : CanvasLayer
     {
         var context = _entry.Context;
         if (context is null
-            || !context.Lifecycle.IsBootstrapCompleted
+            || !context.Persistence.Lifecycle.IsBootstrapCompleted
             || !context.Runtime.Deferred.IsPersistenceIdle)
             return;
 
@@ -378,7 +378,7 @@ public partial class DemoUi : CanvasLayer
         HideAllPanels();
         _menuPanel.Visible = true;
         _shade.Visible = true;
-        _continueButton.Disabled = _entry.Context.Save.ListSaves().Count == 0;
+        _continueButton.Disabled = _entry.Context.Persistence.Save.ListSaves().Count == 0;
         _inspector.Visible = false;
     }
 
@@ -463,7 +463,7 @@ public partial class DemoUi : CanvasLayer
                 _pendingSaveSlot = DemoEntry.AutoSaveId;
                 _pending = PendingWork.SaveAfterRequest;
                 _busy = true;
-                _entry.Context.Save.RequestSaveGame(DemoEntry.AutoSaveId);
+                _entry.Context.Persistence.Save.RequestSaveGame(DemoEntry.AutoSaveId);
             }
         }
 
@@ -505,7 +505,7 @@ public partial class DemoUi : CanvasLayer
                 FinishLoad();
                 break;
             case PendingWork.SaveAfterRequest:
-                context.Save.SetContinueTarget(_pendingSaveSlot);
+                context.Persistence.Save.SetContinueTarget(_pendingSaveSlot);
                 if (_resumeAfterCheckpointSave)
                 {
                     _resumeAfterCheckpointSave = false;
@@ -713,7 +713,7 @@ public partial class DemoUi : CanvasLayer
             HideAllPanels();
             _shade.Visible = true;
             ShowToast("Resetting the pond...");
-            _entry.Context.Lifecycle.RequestLoadMainMenuEntrySave();
+            _entry.Context.Persistence.Lifecycle.RequestLoadMainMenuEntrySave();
             return;
         }
 
@@ -1399,7 +1399,7 @@ public partial class DemoUi : CanvasLayer
         _resumeAfterCheckpointSave = true;
         try
         {
-            _entry.Context.Save.RequestSaveGame(saveId);
+            _entry.Context.Persistence.Save.RequestSaveGame(saveId);
         }
         catch (Exception ex)
         {

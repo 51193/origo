@@ -536,7 +536,7 @@ public partial class DemoSmokeRunner : Node
                     throw new InvalidOperationException("Smoke save did not complete.");
                 if (ui.IsBusyForSmoke)
                     break;
-                if (!_entry.Context.Save.ListSaves().Contains(SmokeSlot, StringComparer.Ordinal))
+                if (!_entry.Context.Persistence.Save.ListSaves().Contains(SmokeSlot, StringComparer.Ordinal))
                     throw new InvalidOperationException("Smoke save is missing.");
                 ui.LoadSmokeGame(SmokeSlot);
                 _state = 4;
@@ -630,7 +630,7 @@ public partial class DemoSmokeRunner : Node
                     throw new InvalidOperationException("Benchmark save did not complete.");
                 if (ui.IsBusyForSmoke)
                     break;
-                if (!_entry.Context.Save.ListSaves().Contains(_benchmarkSaveSlot, StringComparer.Ordinal))
+                if (!_entry.Context.Persistence.Save.ListSaves().Contains(_benchmarkSaveSlot, StringComparer.Ordinal))
                     throw new InvalidOperationException("Benchmark save is missing.");
                 AssertSaveWrittenByThisRun(_benchmarkSaveSlot);
                 PrintCampaignSummary();
@@ -741,7 +741,7 @@ public partial class DemoSmokeRunner : Node
             return 0;
         }
 
-        var saves = _entry.Context.Save.ListSaves();
+        var saves = _entry.Context.Persistence.Save.ListSaves();
         foreach (var mark in marks)
         {
             var slot = DemoUi.IterateCheckpointSlot(mark);

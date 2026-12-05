@@ -34,7 +34,7 @@ public partial class ConsumerEntry : OrigoDefaultEntry
             _ = default(TypedData).TryGetString(out _);
 
             PumpUntil(() => Runtime.SessionManager.ForegroundSession is not null
-                && Context.Lifecycle.IsBootstrapCompleted
+                && Context.Persistence.Lifecycle.IsBootstrapCompleted
                 && Context.Runtime.Deferred.IsPersistenceIdle,
                 "the main-menu entry did not complete bootstrap");
             if (!Runtime.SndWorld.IsStrategyRegistered("demo.tick"))
@@ -56,16 +56,16 @@ public partial class ConsumerEntry : OrigoDefaultEntry
                     $"The authored level entity did not restore hp=42 (found={hpFound}, value={hp}).");
 
             // Save the authored state, mutate it, then load the snapshot back.
-            Context.Save.RequestSaveGame(SaveId);
+            Context.Persistence.Save.RequestSaveGame(SaveId);
             if (Context.Runtime.Deferred.IsPersistenceIdle)
                 throw new InvalidOperationException("The save request completed before the frame boundary.");
             PumpUntil(() => Context.Runtime.Deferred.IsPersistenceIdle,
                 "the save request did not become idle");
-            if (!Context.Save.ListSaves().Contains(SaveId, StringComparer.Ordinal))
+            if (!Context.Persistence.Save.ListSaves().Contains(SaveId, StringComparer.Ordinal))
                 throw new InvalidOperationException($"Save '{SaveId}' was not listed after saving.");
 
             initial.SetData("hp", 1);
-            Context.Save.RequestLoadGame(SaveId);
+            Context.Persistence.Save.RequestLoadGame(SaveId);
             PumpUntil(() => Context.Runtime.Deferred.IsPersistenceIdle,
                 "the load request did not become idle");
 
@@ -83,7 +83,7 @@ public partial class ConsumerEntry : OrigoDefaultEntry
             if (!restored.GetNodeNames().Contains("main", StringComparer.Ordinal))
                 throw new InvalidOperationException("The restored entity lost its authored Godot node.");
 
-            var saveCount = Context.Save.ListSaves().Count;
+            var saveCount = Context.Persistence.Save.ListSaves().Count;
             var kernelLoaded = AppDomain.CurrentDomain.GetAssemblies().Any(assembly =>
                 string.Equals(assembly.GetName().Name, "Origo.Core.Kernel", StringComparison.Ordinal));
             Context.Shutdown();

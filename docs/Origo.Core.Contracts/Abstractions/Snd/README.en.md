@@ -27,8 +27,6 @@ Beyond its typed companion properties, ISndContext directly exposes the followin
 |------|------|
 | `Bootstrap()` | Entry point: strategy discovery → ordering validation and registration freeze → alias/template loading → entry save loading |
 | `Shutdown()` | Idempotent teardown: run progress/session quit hooks, release the active progress run, and delete the temporary `current/` working directory; later bootstrap and persistence mutations fail explicitly. Rejected while a load/save/change-level workflow is in progress, from a `BeforeSave` hook, or during level-switch teardown |
-| `SaveRootPath` | Current save root path |
-| `InitialSaveRootPath` | Initial save root path |
 | `EntryConfigPath` | Entry configuration file path |
 
 ISndContext does not inherit any role interfaces; all capabilities are accessed through typed companion properties:
@@ -37,11 +35,9 @@ ISndContext does not inherit any role interfaces; all capabilities are accessed 
 |---------------|------|------|
 | `State` | `ISndContextState` | Blackboards, progress state machines, and the state-machine context: `State.Blackboard`, `State.StateMachines`, `State.StateMachineContext` |
 | `Runtime` | `ISndContextRuntime` | Frame-adjacent runtime facet: `Deferred` (queue + pending-persistence count + persistence-idle state) and `ConsoleAccess` (submit / output subscribe / unsubscribe) |
+| `Persistence` | `ISndContextPersistence` | Save list/read/write/delete + level switch, save lifecycle entry points, save-internal file access, and the save root paths: `Persistence.Save`, `.Lifecycle`, `.ArchiveFileAccess`, `.SaveRootPath`, `.InitialSaveRootPath` |
 | `Template` | `ISndTemplateAccess` | Template load/reload, cloning, entity-list resolution |
-| `Save` | `ISndSaveOperations` | Save list/read/write/delete + level switch + meta contributor |
-| `Lifecycle` | `ISndLifecycleOperations` | Bootstrap completion state + Continue/Initial/MainMenu |
 | `FileAccess` | `ISndFileAccess` | Static resource file access |
-| `ArchiveFileAccess` | `ISndArchiveFileAccess` | In-save file access |
 
 ## Relationship with IStateMachineContext
 
@@ -56,7 +52,7 @@ IStateMachineContext : ISndBlackboardAccess + ISndDeferredActions
 
 ### Why persistence completion state lives on the existing role interfaces
 
-Callers performing save/load orchestration already hold `ctx.Runtime.Deferred` and `ctx.Lifecycle`. Placing `IsPersistenceIdle` on `ISndDeferredActions` and `IsBootstrapCompleted` on `ISndLifecycleOperations` avoids adding another companion purely for observation and exposes no waiting or flushing entry point that could bypass the frame driver.
+Callers performing save/load orchestration already hold `ctx.Runtime.Deferred` and `ctx.Persistence.Lifecycle`. Placing `IsPersistenceIdle` on `ISndDeferredActions` and `IsBootstrapCompleted` on `ISndLifecycleOperations` avoids adding another companion purely for observation and exposes no waiting or flushing entry point that could bypass the frame driver.
 
 `IsPersistenceIdle` covers every request tracked by `EnqueueTrackedSystemDeferred`: bootstrap entry loading, save, load, continue, and level switch. The count returns to zero whether a request succeeds or fails. `IsBootstrapCompleted` becomes true only after the main-menu entry enqueued by `Bootstrap()` has mounted successfully. A synchronous bootstrap failure or entry-load failure leaves it false; the failure itself remains observable as the exception propagated by the frame driver.
 
@@ -72,7 +68,7 @@ Decomposing the interface into narrow interfaces (the Snd role interfaces plus `
 Strategy hooks (`LifecycleStrategyBase`'s virtual lifecycle methods) retain `ISndContext ctx` as a full parameter — strategies as first-class citizens should be able to access all framework capabilities.
 
 ### Why companion properties rather than interface inheritance
-Eliminates naming conflicts between role interfaces (e.g., multiple `Clear()`) and provides clearer call semantics (`ctx.Save.RequestLoadGame(...)`).
+Eliminates naming conflicts between role interfaces (e.g., multiple `Clear()`) and provides clearer call semantics (`ctx.Persistence.Save.RequestLoadGame(...)`).
 
 ### Why SessionManager is not on ISndContext
 Strategies access it through `entity.OwningSession.SessionManager` — safer than global context lookup by key. Global access remains available through `IOrigoRuntime.SessionManager`, so the context facade does not duplicate it.

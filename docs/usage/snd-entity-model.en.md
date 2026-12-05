@@ -101,7 +101,7 @@ public sealed class DamageTickStrategy : LifecycleStrategyBase
         entity.SetData("hp", hp - 5f * (float)delta);
 
         if (hp <= 0)
-            ctx.Save.RequestSaveGame("player_died");
+            ctx.Persistence.Save.RequestSaveGame("player_died");
     }
 }
 ```
@@ -221,7 +221,7 @@ public sealed class HpWatcher : ObserverStrategyBase
         TypedData oldValue, TypedData newValue)
     {
         if (newValue.TryGetInt32(out var hp) && hp <= 0)
-            ctx.Save.RequestSaveGame("entity_died");
+            ctx.Persistence.Save.RequestSaveGame("entity_died");
     }
 }
 ```

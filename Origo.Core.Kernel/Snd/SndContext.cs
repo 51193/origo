@@ -341,10 +341,10 @@ internal sealed class SndContext : ISndContext
     internal IFileMetaAccess MetaAccess { get; }
     internal IPathResolver PathResolver { get; }
     /// <summary>Root directory for runtime saves.</summary>
-    public string SaveRootPath { get; }
+    internal string SaveRootPath { get; }
 
     /// <summary>Root directory for the initial (res://) saves.</summary>
-    public string InitialSaveRootPath { get; }
+    internal string InitialSaveRootPath { get; }
 
     /// <summary>Path to the entry config file (<c>entry.json</c>).</summary>
     public string EntryConfigPath { get; }
@@ -361,12 +361,16 @@ internal sealed class SndContext : ISndContext
 
     private SndContextRuntime? _runtimeFacet;
     private SndContextState? _stateFacet;
+    private SndContextPersistence? _persistenceFacet;
 
     /// <inheritdoc />
     ISndContextRuntime ISndContext.Runtime => _runtimeFacet ??= new SndContextRuntime(this);
 
     /// <inheritdoc />
     ISndContextState ISndContext.State => _stateFacet ??= new SndContextState(this);
+
+    /// <inheritdoc />
+    ISndContextPersistence ISndContext.Persistence => _persistenceFacet ??= new SndContextPersistence(this);
     /// <summary>Template cloning and metadata resolution.</summary>
     public ISndTemplateAccess Template { get; }
     /// <summary>Console command submission and output subscription.</summary>
@@ -374,13 +378,13 @@ internal sealed class SndContext : ISndContext
     /// <summary>Progress-level state machine container access.</summary>
     internal ISndStateMachineAccess StateMachines { get; }
     /// <summary>Save game operations (list, load, save, auto-save, continue target).</summary>
-    public ISndSaveOperations Save { get; }
+    internal ISndSaveOperations Save { get; }
     /// <summary>Lifecycle entry points (continue, initial save, main menu).</summary>
-    public ISndLifecycleOperations Lifecycle { get; }
+    internal ISndLifecycleOperations Lifecycle { get; }
     /// <summary>File access for reading/writing DataSourceNode trees and typed objects.</summary>
     public ISndFileAccess FileAccess { get; }
     /// <summary>Save-archive-scoped file access with path traversal protection.</summary>
-    public ISndArchiveFileAccess ArchiveFileAccess { get; }
+    internal ISndArchiveFileAccess ArchiveFileAccess { get; }
     /// <summary>State machine context that composes system, progress, and session blackboards.</summary>
     internal IStateMachineContext StateMachineContext { get; }
 
@@ -807,6 +811,24 @@ internal sealed class SndContext : ISndContext
         public ISndStateMachineAccess StateMachines => owner.StateMachines;
 
         public IStateMachineContext StateMachineContext => owner.StateMachineContext;
+    }
+
+    /// <summary>
+    ///     Persistence facet over <see cref="SndContext" />'s save, lifecycle,
+    ///     archive-file, and save-path members; exposed through
+    ///     <see cref="ISndContext.Persistence" />.
+    /// </summary>
+    private sealed class SndContextPersistence(SndContext owner) : ISndContextPersistence
+    {
+        public ISndSaveOperations Save => owner.Save;
+
+        public ISndLifecycleOperations Lifecycle => owner.Lifecycle;
+
+        public ISndArchiveFileAccess ArchiveFileAccess => owner.ArchiveFileAccess;
+
+        public string SaveRootPath => owner.SaveRootPath;
+
+        public string InitialSaveRootPath => owner.InitialSaveRootPath;
     }
 
 }

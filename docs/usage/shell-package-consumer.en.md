@@ -58,7 +58,7 @@ The consumer fixtures are not part of `Origo.sln` and contain no `ProjectReferen
 
 ## Consumer Entry
 
-`tools/CorePackageConsumer/Program.cs` references only the `Origo.Core` package. It creates a temporary workspace with a minimal entry config and SND scene, implements the public `IFileSystem` contract over `System.IO`, starts `OrigoHost` through `OrigoHost.Create`, calls `Bootstrap()`, drives a frame, verifies that the deferred main-menu entry load created a foreground session, calls `Context.Save.ListSaves()`, enqueues a business deferred action and verifies it runs at the frame boundary, prints `CORE_CONSUMER_STARTUP_OK`, and disposes the host. It never references Godot, the adapter, ConsoleBridge, kernel types, or test helpers; the kernel leak probe proves the compile restriction.
+`tools/CorePackageConsumer/Program.cs` references only the `Origo.Core` package. It creates a temporary workspace with a minimal entry config and SND scene, implements the public `IFileSystem` contract over `System.IO`, starts `OrigoHost` through `OrigoHost.Create`, calls `Bootstrap()`, drives a frame, verifies that the deferred main-menu entry load created a foreground session, calls `Context.Persistence.Save.ListSaves()`, enqueues a business deferred action and verifies it runs at the frame boundary, prints `CORE_CONSUMER_STARTUP_OK`, and disposes the host. It never references Godot, the adapter, ConsoleBridge, kernel types, or test helpers; the kernel leak probe proves the compile restriction.
 
 `tools/ShellPackageConsumer/ConsumerEntry.cs` derives from `OrigoDefaultEntry` and uses only stable shell APIs:
 
@@ -66,7 +66,7 @@ The consumer fixtures are not part of `Origo.sln` and contain no `ProjectReferen
 - Calls `default(TypedData).TryGetString(...)` to prove the Contracts package carries generated members;
 - Lets the default auto-discovery register the consumer-authored `DemoStrategy`, drives the public startup pipeline through `Runtime.DriveFrame`, and verifies the configured non-default `main_menu_level` session, the authored entity/node, and the demo strategy data;
 - Resolves the authored node inside `DemoStrategy` through `entity.GetNodeFromSnd<Node2D>("main")` from `Origo.GodotAdapter`, proving the strategy-facing inner entity path;
-- Saves the state through `Context.Save.RequestSaveGame`, mutates data, loads it back through `RequestLoadGame`, and verifies the restored entity and hook data;
+- Saves the state through `Context.Persistence.Save.RequestSaveGame`, mutates data, loads it back through `RequestLoadGame`, and verifies the restored entity and hook data;
 - Calls `Context.Shutdown()`, prints `DEMO_CONSUMER_OK` and the startup marker, and exits.
 
 `tools/ConsoleBridgePackageConsumer/Program.cs` references only the ConsoleBridge package, connects a real `TcpClient` over loopback, verifies command delivery into `IConsoleInputSource` and output delivery through `IConsoleOutputChannel`, and prints `CONSOLE_BRIDGE_PACKAGE_CONSUMER_OK`.
@@ -96,9 +96,9 @@ The Core/Adapter fixture is the reference for a package-only demo:
    `entity.GetNode("main").GetNativeNode()` or
    `entity.GetNodeFromSnd<Node2D>("main")` (namespace `Origo.GodotAdapter`);
    null-check because background sessions have no Godot handle.
-5. **Save/load** — `Context.Save.RequestSaveGame(id)`, pump frames until
-   `Context.Runtime.Deferred.IsPersistenceIdle`, `Context.Save.ListSaves()`, mutate
-   data, then `Context.Save.RequestLoadGame(id)` and pump again. Restored
+5. **Save/load** — `Context.Persistence.Save.RequestSaveGame(id)`, pump frames until
+   `Context.Runtime.Deferred.IsPersistenceIdle`, `Context.Persistence.Save.ListSaves()`, mutate
+   data, then `Context.Persistence.Save.RequestLoadGame(id)` and pump again. Restored
    entities re-run `AfterLoad`; the foreground session may be replaced.
 
 The fixture keeps these checks minimal: it verifies adoption and the public
@@ -108,7 +108,7 @@ A complete runnable game demo is still tracked separately (#33).
 ### Secondary Levels and New Games
 
 `entry.json` resolves only the configured main-menu level at startup. For a
-second authored level, call `Context.Save.RequestSwitchForegroundLevel(levelId)`
+second authored level, call `Context.Persistence.Save.RequestSwitchForegroundLevel(levelId)`
 and pump the frame until `IsPersistenceIdle`; when that level has no current
 payload the switch mounts an empty session, so load the level's entity file
 through `Context.Template.LoadMetaListFromFile(path)` and spawn it through

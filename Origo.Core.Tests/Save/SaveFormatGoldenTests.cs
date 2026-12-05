@@ -29,7 +29,7 @@ public class SaveFormatGoldenTests
         SeedGoldenSave(fileSystem, "goldenv1", GoldenVariant.Current);
         var host = CreateBootstrappedHost(fileSystem);
 
-        host.Context.Save.RequestLoadGame("goldenv1");
+        host.Context.Persistence.Save.RequestLoadGame("goldenv1");
         host.DriveFrame(0.016);
 
         var session = Assert.IsType<ISessionRun>(host.Runtime.SessionManager.ForegroundSession, exactMatch: false);
@@ -46,7 +46,7 @@ public class SaveFormatGoldenTests
         Assert.True(foundMode);
         Assert.Equal("golden", mode);
 
-        var entry = Assert.Single(host.Context.Save.ListSavesWithMetaData(), e => e.SaveId == "goldenv1");
+        var entry = Assert.Single(host.Context.Persistence.Save.ListSavesWithMetaData(), e => e.SaveId == "goldenv1");
         Assert.Equal("Golden save", entry.MetaData["display_name"]);
         Assert.DoesNotContain(entry.MetaData.Keys, key => key.StartsWith("origo.", StringComparison.Ordinal));
     }
@@ -58,7 +58,7 @@ public class SaveFormatGoldenTests
         SeedGoldenSave(fileSystem, "recovered", GoldenVariant.Current, "root/save_recovered.bak");
         var host = CreateBootstrappedHost(fileSystem);
 
-        host.Context.Save.RequestLoadGame("recovered");
+        host.Context.Persistence.Save.RequestLoadGame("recovered");
         host.DriveFrame(0.016);
 
         var session = Assert.IsType<ISessionRun>(host.Runtime.SessionManager.ForegroundSession, exactMatch: false);
@@ -75,7 +75,7 @@ public class SaveFormatGoldenTests
         SeedGoldenSave(fileSystem, "goldenold", GoldenVariant.MissingFormatVersion);
         var host = CreateBootstrappedHost(fileSystem);
 
-        host.Context.Save.RequestLoadGame("goldenold");
+        host.Context.Persistence.Save.RequestLoadGame("goldenold");
         host.DriveFrame(0.016);
 
         var session = host.Runtime.SessionManager.ForegroundSession;
@@ -95,7 +95,7 @@ public class SaveFormatGoldenTests
         SeedGoldenSave(fileSystem, "goldenfuture", GoldenVariant.FutureFormatVersion);
         var host = CreateBootstrappedHost(fileSystem);
 
-        host.Context.Save.RequestLoadGame("goldenfuture");
+        host.Context.Persistence.Save.RequestLoadGame("goldenfuture");
         var exception = Assert.Throws<InvalidOperationException>(() => host.DriveFrame(0.016));
 
         Assert.Contains("newer Origo version", exception.Message, StringComparison.Ordinal);

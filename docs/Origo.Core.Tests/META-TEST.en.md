@@ -145,8 +145,8 @@ but must observe the following whitelist principle:
      `WriteSavePayloadToCurrent` (the full `current/` read, `SavePayloadReader.ReadFromCurrent`, is a
      framework-internal reader with no public equivalent either) — the public `RequestSaveGame`/`RequestLoadGame`
      also carries progress files and idempotency logic, unable to isolate the storage service itself; observable
-     behavior with a public equivalent (`EnumerateSaveIds` → `ctx.Save.ListSaves()`,
-     `EnumerateSavesWithMetaData` → `ctx.Save.ListSavesWithMetaData()`) must go through the public path.
+     behavior with a public equivalent (`EnumerateSaveIds` → `ctx.Persistence.Save.ListSaves()`,
+     `EnumerateSavesWithMetaData` → `ctx.Persistence.Save.ListSavesWithMetaData()`) must go through the public path.
    - `Origo.TestSupport.LevelBuilder`'s commit delegation contract
      (`LevelBuilder_Commit_UsesStorageService`): internal test-support type,
      no public equivalent.

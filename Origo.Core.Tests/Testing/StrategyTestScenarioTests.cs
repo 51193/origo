@@ -312,14 +312,14 @@ public class StrategyTestScenarioTests
             hp -= dps;
             entity.SetData("hp", hp);
             if (hp <= 0)
-                ctx.Save.RequestSaveGame("test_save");
+                ctx.Persistence.Save.RequestSaveGame("test_save");
         }
     }
 
     [StrategyIndex("test.load_request")]
     private sealed class LoadRequestStrategy : LifecycleStrategyBase
     {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) => ctx.Save.RequestLoadGame("slot_1");
+        public override void Process(ISndEntity entity, double delta, ISndContext ctx) => ctx.Persistence.Save.RequestLoadGame("slot_1");
     }
 
     [StrategyIndex(TestStrategyIndices.BlackboardReader)]
@@ -396,7 +396,7 @@ public class StrategyTestScenarioTests
     private sealed class LevelSwitchStrategy : LifecycleStrategyBase
     {
         public override void Process(ISndEntity entity, double delta, ISndContext ctx) =>
-            ctx.Save.RequestSwitchForegroundLevel("level_02");
+            ctx.Persistence.Save.RequestSwitchForegroundLevel("level_02");
     }
 
     [StrategyIndex("test.console")]

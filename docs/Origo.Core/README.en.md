@@ -68,7 +68,7 @@ have no processor.
 The package-consumer smoke exercises this path without a Godot engine:
 `tools/CorePackageConsumer` restores only `Origo.Core`, starts `OrigoHost` over
 a temporary workspace, calls `Bootstrap()` and `DriveFrame(...)`, reads
-`Context.Save.ListSaves()`, flushes a deferred action, and fails if adapter or
+`Context.Persistence.Save.ListSaves()`, flushes a deferred action, and fails if adapter or
 ConsoleBridge packages enter the Core-only graph or a kernel public type becomes accessible. See
 [shell package consumer](../usage/shell-package-consumer.en.md).
 

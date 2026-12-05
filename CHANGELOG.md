@@ -13,6 +13,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 ### Added
 
+- **`ISndContextPersistence` facet** — `ISndContext.Persistence` exposes save
+  operations, save-related lifecycle entry points, save-internal file access,
+  and the save root paths; `ctx.Persistence.Save` / `.Lifecycle` /
+  `.ArchiveFileAccess` / `.SaveRootPath` / `.InitialSaveRootPath` replace the
+  former flat members.
+
 - **`ISndContextState` facet** — `ISndContext.State` exposes the blackboards,
   progress state machines, and the state-machine context;
   `ctx.State.Blackboard` / `.StateMachines` / `.StateMachineContext` replace
@@ -326,6 +332,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   slot before upgrading. The default atomic-write layout is unchanged.
 
 ### Removed
+
+- **BREAKING: `ISndContext` persistence members move to the persistence
+  facet** — `Save`, `Lifecycle`, `ArchiveFileAccess`, `SaveRootPath`, and
+  `InitialSaveRootPath` are no longer flat; use `ISndContext.Persistence.*`.
+  The five removed members are recorded as approved replacement breaks.
 
 - **BREAKING: `ISndContext` state members move to the state facet** —
   `Blackboard`, `StateMachines`, and `StateMachineContext` are no longer flat
