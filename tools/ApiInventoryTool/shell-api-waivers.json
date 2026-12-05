@@ -172,7 +172,7 @@
       "owner": "51193",
       "approver": "51193",
       "approvedAt": "2026-12-05",
-      "mergeTip": "9c0f0d424b6556d08e8a98efb15080fdf742a45f",
+      "mergeTip": "178b4e0d4c54decc6779af0e80f60a77f0e480b9",
       "release": "0.1.1",
       "evidence": "No sample, tool, or framework consumer; ledger row archetype; search: git grep -nE 'SndArchetypeLoader|Origo\\.Core\\.Snd\\.Archetype' 9c0f0d42 -- samples tools Origo.Core Origo.Core.Contracts Origo.Core.Kernel Origo.GodotAdapter Origo.ConsoleBridge Origo.TestSupport ':!**/*Tests/**' ':!tools/ApiInventoryTool*' ':!Origo.Core/Snd/Archetype/**'",
       "approvedBreakLines": [
