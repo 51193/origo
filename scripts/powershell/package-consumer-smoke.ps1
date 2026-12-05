@@ -380,7 +380,12 @@ try {
         Write-Host $startup.Output
         throw 'Consumer startup did not complete the authored demo capability scenario.'
     }
+    if ($startup.Output -notmatch 'CONTENT_CONSUMER_OK') {
+        Write-Host $startup.Output
+        throw 'Consumer startup did not exercise the Content facet.'
+    }
     Write-Host 'DEMO_CONSUMER_OK'
+    Write-Host 'CONTENT_CONSUMER_OK'
     Write-Host 'SHELL_CONSUMER_STARTUP_OK'
     Write-Host ''
     Write-Host 'Package consumer smoke: OK'
