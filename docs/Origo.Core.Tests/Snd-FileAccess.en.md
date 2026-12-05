@@ -42,7 +42,7 @@ All file I/O uses the shared `TestMemoryFileSystem` (in-memory implementation); 
 | `WriteObject_DisposesConverterNodeWhenWriteThrows` | When the gateway throws because overwrite=false, the converter node is still released in the finally path | DataSourceNode ownership |
 | `ReadWriteObject_RoundTrip_PreservesBool` | bool value round-trip is preserved correctly | ISndFileAccess.ReadObject/WriteObject |
 | `ReadWriteObject_RoundTrip_PreservesDouble` | double value round-trip preserves precision | ISndFileAccess.ReadObject/WriteObject |
-| `FileAccess_IsAccessibleThroughRoleInterface` | ISndFileAccess can be obtained and used via ISndContext cast | ISndContext |
+| `FileAccess_IsAccessibleThroughContentFacet` | ISndFileAccess is obtained and used via `ISndContext.Content.FileAccess` | ISndContext |
 
 ### Error Paths
 

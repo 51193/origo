@@ -31,7 +31,7 @@ public class SndContextFileAccessTests
         return new SndContext(new SndContextParameters(runtime, io, metaAccess, pathResolver, "root", "res://initial", "entry.json"));
     }
 
-    private static ISndFileAccess AsFileAccess(SndContext ctx) => ctx.FileAccess;
+    private static ISndFileAccess AsFileAccess(SndContext ctx) => ((ISndContext)ctx).Content.FileAccess;
 
     // ── Correct path: ReadFile ──
 
@@ -374,7 +374,7 @@ public class SndContextFileAccessTests
     }
 
     [Fact]
-    public void FileAccess_IsAccessibleThroughRoleInterface()
+    public void FileAccess_IsAccessibleThroughContentFacet()
     {
         var ctx = CreateContext(out var fs, out _);
         fs.SeedFile("data/sample.json", """{"x":1}""");

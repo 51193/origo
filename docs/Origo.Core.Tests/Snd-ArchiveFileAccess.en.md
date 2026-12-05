@@ -44,7 +44,7 @@ All file I/O uses the shared `TestMemoryFileSystem` (in-memory implementation); 
 | `DeleteFile_RemovesExistingFile` | Deleting an existing file in `extra/`; after deletion the file no longer exists | ISndArchiveFileAccess.DeleteFile |
 | `FileExists_ReturnsFalseAfterDelete` | After deleting a file, FileExists returns false | ISndArchiveFileAccess.DeleteFile |
 | `DeleteFile_ThenRead_Throws` | Reading after deletion throws an exception | ISndArchiveFileAccess.DeleteFile |
-| `ArchiveFileAccess_IsAccessibleThroughRoleInterface` | ISndArchiveFileAccess can be obtained and used via ISndContext cast | ISndContext |
+| `ArchiveFileAccess_IsAccessibleThroughPersistenceFacet` | ISndArchiveFileAccess is obtained and used via `ISndContext.Persistence.ArchiveFileAccess` | ISndContext |
 
 ### Error Paths
 

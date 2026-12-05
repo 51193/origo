@@ -20,7 +20,11 @@ capability contracts, and the `ISndContext` unified business facade interface.
 
 | File | Responsibility |
 |------|----------------|
-| `ISndContext.cs` | Unified SND business facade: Bootstrap + typed companion properties |
+| `ISndContext.cs` | Unified SND business facade: Bootstrap + Shutdown + four typed facets |
+| `ISndContextRuntime.cs` | Runtime facet: deferred actions + console access |
+| `ISndContextState.cs` | State facet: blackboards + state machines + state-machine context |
+| `ISndContextPersistence.cs` | Persistence facet: save + lifecycle + save-internal files + save paths |
+| `ISndContextContent.cs` | Content facet: templates + static file access + entry config path |
 
 This directory also contains the Entity, Metadata, and Strategy sub-directories.
 
