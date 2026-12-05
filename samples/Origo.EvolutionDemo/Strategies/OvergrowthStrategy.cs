@@ -176,7 +176,7 @@ public sealed class OvergrowthStrategy : LifecycleStrategyBase
 
         entity.SetData(DemoKeys.OvergrowthCount, ReadInt(entity, DemoKeys.OvergrowthCount, 0) + 1);
         entity.SetData(DemoKeys.PendingCreatureSpawns, pendingCreatureSpawns + 1);
-        ctx.Deferred.EnqueueBusinessDeferred(() =>
+        ctx.Runtime.Deferred.EnqueueBusinessDeferred(() =>
         {
             session.SpawnMany(child);
             entity.SetData(

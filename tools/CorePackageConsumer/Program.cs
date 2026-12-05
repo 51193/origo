@@ -57,7 +57,7 @@ try
             "A fresh Core host unexpectedly listed existing save slots.");
 
     var deferredRan = false;
-    host.Context.Deferred.EnqueueBusinessDeferred(() => deferredRan = true);
+    host.Context.Runtime.Deferred.EnqueueBusinessDeferred(() => deferredRan = true);
     if (deferredRan)
         throw new InvalidOperationException(
             "The deferred business action ran before the frame boundary.");

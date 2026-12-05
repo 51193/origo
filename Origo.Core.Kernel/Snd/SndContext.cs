@@ -32,8 +32,8 @@ namespace Origo.Core.Snd;
 ///     <para>
 ///         Owns the <see cref="SystemRun" /> for system-level state and
 ///         manages <see cref="ProgressRun" /> lifecycle transitions (create,
-///         load, save, dispose). Exposes ten capability facets as companion
-///         objects, each implementing a dedicated <c>ISnd*</c> interface.
+///         load, save, dispose). Exposes typed capability companions, each
+///         implementing a dedicated <c>ISnd*</c> interface.
 ///     </para>
 /// </summary>
 internal sealed class SndContext : ISndContext
@@ -358,6 +358,11 @@ internal sealed class SndContext : ISndContext
     public ISndBlackboardAccess Blackboard { get; }
     /// <summary>Deferred action scheduling (business queue, frame flush, persistence tracking).</summary>
     public ISndDeferredActions Deferred { get; }
+
+    private SndContextRuntime? _runtimeFacet;
+
+    /// <inheritdoc />
+    ISndContextRuntime ISndContext.Runtime => _runtimeFacet ??= new SndContextRuntime(this);
     /// <summary>Template cloning and metadata resolution.</summary>
     public ISndTemplateAccess Template { get; }
     /// <summary>Console command submission and output subscription.</summary>
@@ -775,4 +780,12 @@ internal sealed class SndContext : ISndContext
             throw new InvalidOperationException(
                 "SndContext has been shut down; bootstrap and persistence mutations (save, load, delete, continue, level-switch) are no longer accepted.");
     }
+
+    private sealed class SndContextRuntime(SndContext owner) : ISndContextRuntime
+    {
+        public ISndDeferredActions Deferred => owner.Deferred;
+
+        public ISndConsoleAccess ConsoleAccess => owner.ConsoleAccess;
+    }
+
 }

@@ -879,6 +879,26 @@
         "replacement": "IOrigoFrameDriver.DriveFrame (full frame; always processes the foreground) for public hosts; kernel-internal ISessionManagerFrameDriver for isolated frame-step tests",
         "release": "0.1.1"
       }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "P:Origo.Core.Snd.ISndContext.Origo.Core.Abstractions.Snd.ISndConsoleAccess ConsoleAccess get:public",
+      "reason": "Frame-adjacent runtime capabilities move to the ISndContextRuntime facet; the demo and package fixtures use the facet path.",
+      "migration": {
+        "kind": "replacement",
+        "replacement": "ISndContext.Runtime.ConsoleAccess",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "P:Origo.Core.Snd.ISndContext.Origo.Core.Abstractions.Snd.ISndDeferredActions Deferred get:public",
+      "reason": "Frame-adjacent runtime capabilities move to the ISndContextRuntime facet; the demo and package fixtures use the facet path.",
+      "migration": {
+        "kind": "replacement",
+        "replacement": "ISndContext.Runtime.Deferred",
+        "release": "0.1.1"
+      }
     }
   ]
 }

@@ -98,6 +98,7 @@ A recorded `none` family waiver is the **only** exception to the R-* default gat
 | Deferred actions and lifecycle | Demo and Shell fixture drive `IOrigoFrameDriver.DriveFrame`; Core tests assert ordering | Proven |
 | System blackboard | Demo profile smoke (`DEMO_PROFILE_BLACKBOARD_OK`) reads and writes through `IBlackboard` | Proven |
 | Host, adapter, logging | Core, Adapter, and ConsoleBridge package fixtures construct and run the public entry paths | Proven |
+| Context runtime facet | Demo and package fixtures use `Context.Runtime.Deferred`; the package-consumer smoke is the acceptance path | Proven |
 | Blackboard | Kernel `HostConstruction.CreateSystemBlackboard` constructs it; session paths consume it | Framework dependency |
 | State machine | Save payloads and session state use the container/state records | Framework dependency |
 | Console abstractions | ConsoleBridge package fixture connects a real client and round-trips commands/output | Proven |
@@ -171,6 +172,7 @@ A recorded `none` family waiver is the **only** exception to the R-* default gat
 | <code>Origo.Core.Save.Meta.SaveMetaDataEntry</code> | Origo.Core.Contracts | Shell contract | Origo.Core.Contracts | save | Stable pure data model for save operations; it crosses consumer, generated-accessor, and save-format boundaries. | core-shell; R-SAVE |
 | <code>Origo.Core.Serialization.TypeStringMapping</code> | Origo.Core.Contracts | Tooling extension | Origo.Core.Contracts | data-tooling | Shared Contracts tooling type for data-source registration and type-name mapping; both shell tooling and kernel services use the documented consumer extension path. | core-tooling; R-DATA |
 | <code>Origo.Core.Snd.ISndContext</code> | Origo.Core.Contracts | Shell contract | Origo.Core.Contracts | snd-context | Stable consumer contract in the SND context facade capability group; shell consumers compile against this abstraction while implementations remain in kernel or adapter packages. | core-shell; R-SND |
+| <code>Origo.Core.Snd.ISndContextRuntime</code> | Origo.Core.Contracts | Shell contract | Origo.Core.Contracts | snd-context | Frame-adjacent runtime facet (deferred actions and console access); the demo and package fixtures use `Context.Runtime.Deferred` through the shell package. | core-shell; R-SND |
 | <code>Origo.Core.Snd.Metadata.DataMetaData</code> | Origo.Core.Contracts | Shell contract | Origo.Core.Contracts | metadata | Stable pure data model for metadata; it crosses consumer, generated-accessor, and save-format boundaries. | core-shell; R-DATA |
 | <code>Origo.Core.Snd.Metadata.NodeMetaData</code> | Origo.Core.Contracts | Shell contract | Origo.Core.Contracts | metadata | Stable pure data model for metadata; it crosses consumer, generated-accessor, and save-format boundaries. | core-shell; R-DATA |
 | <code>Origo.Core.Snd.Metadata.SndInlineTypesAttribute</code> | Origo.Core.Contracts | Tooling extension | Origo.Core.Contracts | metadata-tooling | Documented first-party adapter tooling contract for TypedData registration; generated adapter code enforces the friend-assembly boundary. | core-tooling; R-DATA |

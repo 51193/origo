@@ -9,10 +9,9 @@ namespace Origo.Core.Snd;
 ///     through typed companion properties.
 ///     <para>
 ///         Companion properties by responsibility:
+///         <see cref="Runtime" /> (deferred actions and console access),
 ///         <see cref="Blackboard" /> (blackboard access),
-///         <see cref="Deferred" /> (deferred action queue),
 ///         <see cref="Template" /> (template cloning),
-///         <see cref="ConsoleAccess" /> (console I/O),
 ///         <see cref="StateMachines" /> (state machines),
 ///         <see cref="Save" /> (save / level operations),
 ///         <see cref="Lifecycle" /> (lifecycle entry points),
@@ -55,14 +54,11 @@ public interface ISndContext
     /// <summary>System-level and progress-level blackboard access.</summary>
     ISndBlackboardAccess Blackboard { get; }
 
-    /// <summary>Deferred action queue.</summary>
-    ISndDeferredActions Deferred { get; }
+    /// <summary>Frame-adjacent runtime capabilities: deferred actions and console access.</summary>
+    ISndContextRuntime Runtime { get; }
 
     /// <summary>Template cloning.</summary>
     ISndTemplateAccess Template { get; }
-
-    /// <summary>Console command submission and output subscription.</summary>
-    ISndConsoleAccess ConsoleAccess { get; }
 
     /// <summary>Progress-level state machine container access.</summary>
     ISndStateMachineAccess StateMachines { get; }

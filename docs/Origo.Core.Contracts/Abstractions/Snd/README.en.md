@@ -36,9 +36,8 @@ ISndContext does not inherit any role interfaces; all capabilities are accessed 
 | Companion Property | Type | Responsibility |
 |---------------|------|------|
 | `Blackboard` | `ISndBlackboardAccess` | System + progress blackboard |
-| `Deferred` | `ISndDeferredActions` | Deferred action queue: enqueue + pending-persistence count + persistence-idle state |
+| `Runtime` | `ISndContextRuntime` | Frame-adjacent runtime facet: `Deferred` (queue + pending-persistence count + persistence-idle state) and `ConsoleAccess` (submit / output subscribe / unsubscribe) |
 | `Template` | `ISndTemplateAccess` | Template load/reload, cloning, entity-list resolution |
-| `ConsoleAccess` | `ISndConsoleAccess` | Console command submit / output subscribe / unsubscribe |
 | `StateMachines` | `ISndStateMachineAccess` | Progress-level state machine container |
 | `Save` | `ISndSaveOperations` | Save list/read/write/delete + level switch + meta contributor |
 | `Lifecycle` | `ISndLifecycleOperations` | Bootstrap completion state + Continue/Initial/MainMenu |
@@ -59,7 +58,7 @@ IStateMachineContext : ISndBlackboardAccess + ISndDeferredActions
 
 ### Why persistence completion state lives on the existing role interfaces
 
-Callers performing save/load orchestration already hold `ctx.Deferred` and `ctx.Lifecycle`. Placing `IsPersistenceIdle` on `ISndDeferredActions` and `IsBootstrapCompleted` on `ISndLifecycleOperations` avoids adding another companion purely for observation and exposes no waiting or flushing entry point that could bypass the frame driver.
+Callers performing save/load orchestration already hold `ctx.Runtime.Deferred` and `ctx.Lifecycle`. Placing `IsPersistenceIdle` on `ISndDeferredActions` and `IsBootstrapCompleted` on `ISndLifecycleOperations` avoids adding another companion purely for observation and exposes no waiting or flushing entry point that could bypass the frame driver.
 
 `IsPersistenceIdle` covers every request tracked by `EnqueueTrackedSystemDeferred`: bootstrap entry loading, save, load, continue, and level switch. The count returns to zero whether a request succeeds or fails. `IsBootstrapCompleted` becomes true only after the main-menu entry enqueued by `Bootstrap()` has mounted successfully. A synchronous bootstrap failure or entry-load failure leaves it false; the failure itself remains observable as the exception propagated by the frame driver.
 

@@ -293,7 +293,7 @@ public class StrategyTestScenarioTests
     private sealed class DeferredActionStrategy : LifecycleStrategyBase
     {
         public override void Process(ISndEntity entity, double delta, ISndContext ctx) =>
-            ctx.Deferred.EnqueueBusinessDeferred(() => entity.SetData("deferred_flag", 42));
+            ctx.Runtime.Deferred.EnqueueBusinessDeferred(() => entity.SetData("deferred_flag", 42));
     }
 
     [StrategyIndex(TestStrategyIndices.AfterSpawnInit)]
@@ -403,7 +403,7 @@ public class StrategyTestScenarioTests
     private sealed class ConsoleLogStrategy : LifecycleStrategyBase
     {
         public override void Process(ISndEntity entity, double delta, ISndContext ctx) =>
-            ctx.ConsoleAccess.TrySubmitConsoleCommand("echo hello");
+            ctx.Runtime.ConsoleAccess.TrySubmitConsoleCommand("echo hello");
     }
 
     [StrategyIndex(TestStrategyIndices.FrameCounter)]

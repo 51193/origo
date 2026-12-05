@@ -237,7 +237,7 @@ Deletion rejects the save currently backing the current progress run, the contin
 
 ```csharp
 // Whether a save/load/continue/switch/bootstrap-entry request is executing or pending
-bool persistenceIdle = ctx.Deferred.IsPersistenceIdle;
+bool persistenceIdle = ctx.Runtime.Deferred.IsPersistenceIdle;
 
 // Whether the main-menu entry enqueued by Bootstrap() mounted successfully
 bool bootstrapped = ctx.Lifecycle.IsBootstrapCompleted;

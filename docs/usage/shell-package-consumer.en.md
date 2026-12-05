@@ -97,7 +97,7 @@ The Core/Adapter fixture is the reference for a package-only demo:
    `entity.GetNodeFromSnd<Node2D>("main")` (namespace `Origo.GodotAdapter`);
    null-check because background sessions have no Godot handle.
 5. **Save/load** — `Context.Save.RequestSaveGame(id)`, pump frames until
-   `Context.Deferred.IsPersistenceIdle`, `Context.Save.ListSaves()`, mutate
+   `Context.Runtime.Deferred.IsPersistenceIdle`, `Context.Save.ListSaves()`, mutate
    data, then `Context.Save.RequestLoadGame(id)` and pump again. Restored
    entities re-run `AfterLoad`; the foreground session may be replaced.
 

@@ -35,7 +35,7 @@ public partial class ConsumerEntry : OrigoDefaultEntry
 
             PumpUntil(() => Runtime.SessionManager.ForegroundSession is not null
                 && Context.Lifecycle.IsBootstrapCompleted
-                && Context.Deferred.IsPersistenceIdle,
+                && Context.Runtime.Deferred.IsPersistenceIdle,
                 "the main-menu entry did not complete bootstrap");
             if (!Runtime.SndWorld.IsStrategyRegistered("demo.tick"))
                 throw new InvalidOperationException("The consumer strategy was not discovered and registered.");
@@ -57,16 +57,16 @@ public partial class ConsumerEntry : OrigoDefaultEntry
 
             // Save the authored state, mutate it, then load the snapshot back.
             Context.Save.RequestSaveGame(SaveId);
-            if (Context.Deferred.IsPersistenceIdle)
+            if (Context.Runtime.Deferred.IsPersistenceIdle)
                 throw new InvalidOperationException("The save request completed before the frame boundary.");
-            PumpUntil(() => Context.Deferred.IsPersistenceIdle,
+            PumpUntil(() => Context.Runtime.Deferred.IsPersistenceIdle,
                 "the save request did not become idle");
             if (!Context.Save.ListSaves().Contains(SaveId, StringComparer.Ordinal))
                 throw new InvalidOperationException($"Save '{SaveId}' was not listed after saving.");
 
             initial.SetData("hp", 1);
             Context.Save.RequestLoadGame(SaveId);
-            PumpUntil(() => Context.Deferred.IsPersistenceIdle,
+            PumpUntil(() => Context.Runtime.Deferred.IsPersistenceIdle,
                 "the load request did not become idle");
 
             var restored = RequirePlayer(Runtime.SessionManager.ForegroundSession!);

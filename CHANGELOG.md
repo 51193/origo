@@ -13,6 +13,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 ### Added
 
+- **`ISndContextRuntime` facet** — `ISndContext.Runtime` exposes the deferred
+  action queue and console submission; `ctx.Runtime.Deferred` /
+  `ctx.Runtime.ConsoleAccess` replace the former flat members.
+
 - **Evolution Demo campaign tests can isolate content controls** — planned,
   idle, cheapest, and greedy policies honor
   `ORIGO_DEMO_CAMPAIGN_ENRICHMENT=0` and
@@ -317,6 +321,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   slot before upgrading. The default atomic-write layout is unchanged.
 
 ### Removed
+
+- **BREAKING: `ISndContext` runtime members move to the runtime facet** —
+  `Deferred` and `ConsoleAccess` are no longer flat on `ISndContext`; use
+  `ISndContext.Runtime.Deferred` / `.ConsoleAccess`. The two removed members
+  are recorded as approved replacement breaks in
+  `tools/ApiInventoryTool/shell-api-approved-breaks.json`.
 
 - **BREAKING: Grid utilities and `GridPos` are removed** — the shell no
   longer exposes `GridPos`, `Astar`, `GridCoordinateSystem`, or `GridParser`.

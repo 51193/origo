@@ -105,9 +105,8 @@ public class CoreArchitectureGuardrailTests
         var companionProps = new[]
         {
             nameof(ISndContext.Blackboard),
-            nameof(ISndContext.Deferred),
+            nameof(ISndContext.Runtime),
             nameof(ISndContext.Template),
-            nameof(ISndContext.ConsoleAccess),
             nameof(ISndContext.StateMachines),
             nameof(ISndContext.Save),
             nameof(ISndContext.Lifecycle),
@@ -135,9 +134,10 @@ public class CoreArchitectureGuardrailTests
         var type = typeof(ISndContext);
 
         Assert.NotNull(type.GetProperty(nameof(ISndContext.Blackboard)));
-        Assert.NotNull(type.GetProperty(nameof(ISndContext.Deferred)));
+        Assert.NotNull(type.GetProperty(nameof(ISndContext.Runtime)));
         Assert.NotNull(type.GetProperty(nameof(ISndContext.Template)));
-        Assert.NotNull(type.GetProperty(nameof(ISndContext.ConsoleAccess)));
+        Assert.NotNull(typeof(ISndContextRuntime).GetProperty(nameof(ISndContextRuntime.Deferred)));
+        Assert.NotNull(typeof(ISndContextRuntime).GetProperty(nameof(ISndContextRuntime.ConsoleAccess)));
         Assert.NotNull(type.GetProperty(nameof(ISndContext.StateMachines)));
         Assert.NotNull(type.GetProperty(nameof(ISndContext.Save)));
         Assert.NotNull(type.GetProperty(nameof(ISndContext.Lifecycle)));

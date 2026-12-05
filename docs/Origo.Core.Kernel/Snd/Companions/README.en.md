@@ -10,9 +10,10 @@ The companion object layer for `SndContext`. Each companion is `internal sealed 
 | File | Implements | Corresponding Property |
 |------|-----------|------------------------|
 | `SndContextBlackboardAccess.cs` | `ISndBlackboardAccess` | `ISndContext.Blackboard` |
-| `SndContextDeferredActions.cs` | `ISndDeferredActions` | `ISndContext.Deferred` |
+| `SndContextRuntime` (nested in `SndContext.cs`) | `ISndContextRuntime` | `ISndContext.Runtime` (forwards to the two companions above) |
+| `SndContextDeferredActions.cs` | `ISndDeferredActions` | `ISndContext.Runtime.Deferred` |
 | `SndContextTemplateAccess.cs` | `ISndTemplateAccess` | `ISndContext.Template` |
-| `SndContextConsoleAccess.cs` | `ISndConsoleAccess` | `ISndContext.ConsoleAccess` |
+| `SndContextConsoleAccess.cs` | `ISndConsoleAccess` | `ISndContext.Runtime.ConsoleAccess` |
 | `SndContextStateMachineAccess.cs` | `ISndStateMachineAccess` | `ISndContext.StateMachines` |
 | `SndContextSaveOperations.cs` | `ISndSaveOperations` | `ISndContext.Save` |
 | `SndContextLifecycleOperations.cs` | `ISndLifecycleOperations` | `ISndContext.Lifecycle` |

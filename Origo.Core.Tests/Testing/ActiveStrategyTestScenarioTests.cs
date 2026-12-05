@@ -517,11 +517,11 @@ public class ActiveStrategyTestScenarioTests
     {
         public override object? Invoke(ISndEntity entity, ISndContext ctx, object? input)
         {
-            ctx.Deferred.EnqueueBusinessDeferred(() => { });
+            ctx.Runtime.Deferred.EnqueueBusinessDeferred(() => { });
             var (found, count) = entity.TryGetData<int>("defer_count");
             var times = found ? count : 1;
             for (var i = 1; i < times; i++)
-                ctx.Deferred.EnqueueBusinessDeferred(() => { });
+                ctx.Runtime.Deferred.EnqueueBusinessDeferred(() => { });
             return null;
         }
     }
@@ -531,7 +531,7 @@ public class ActiveStrategyTestScenarioTests
     {
         public override object? Invoke(ISndEntity entity, ISndContext ctx, object? input)
         {
-            ctx.ConsoleAccess.TrySubmitConsoleCommand("test_command arg1");
+            ctx.Runtime.ConsoleAccess.TrySubmitConsoleCommand("test_command arg1");
             return null;
         }
     }

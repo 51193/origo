@@ -295,7 +295,7 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
         GameplayStateSync.Save(controller, gameplaySession.Runtime, gameplaySession.ProfileStorage);
 
         var session = controller.OwningSession;
-        ctx.Deferred.EnqueueBusinessDeferred(() =>
+        ctx.Runtime.Deferred.EnqueueBusinessDeferred(() =>
         {
             session.SpawnMany(metas.ToArray());
             controller.SetData(DemoKeys.Phase, DemoKeys.PhaseRunning);
