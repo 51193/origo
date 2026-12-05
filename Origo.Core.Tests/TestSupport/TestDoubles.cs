@@ -189,7 +189,7 @@ internal static class TestFactory
         return new ProgressRun(
             systemRuntime,
             new ProgressParameters(saveId),
-            sndContext.StateMachineContext,
+            sndContext.State.StateMachineContext,
             sndContext);
     }
 

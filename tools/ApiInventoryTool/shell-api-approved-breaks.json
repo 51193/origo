@@ -899,6 +899,36 @@
         "replacement": "ISndContext.Runtime.Deferred",
         "release": "0.1.1"
       }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "P:Origo.Core.Snd.ISndContext.Origo.Core.Abstractions.Snd.ISndBlackboardAccess Blackboard get:public",
+      "reason": "State capabilities move to the ISndContextState facet; the demo and adapter use ISndContext.State.Blackboard.",
+      "migration": {
+        "kind": "replacement",
+        "replacement": "ISndContext.State.Blackboard",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "P:Origo.Core.Snd.ISndContext.Origo.Core.Abstractions.Snd.ISndStateMachineAccess StateMachines get:public",
+      "reason": "State capabilities move to the ISndContextState facet; use ISndContext.State.StateMachines.",
+      "migration": {
+        "kind": "replacement",
+        "replacement": "ISndContext.State.StateMachines",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "P:Origo.Core.Snd.ISndContext.Origo.Core.Abstractions.StateMachine.IStateMachineContext StateMachineContext get:public",
+      "reason": "State capabilities move to the ISndContextState facet; use ISndContext.State.StateMachineContext.",
+      "migration": {
+        "kind": "replacement",
+        "replacement": "ISndContext.State.StateMachineContext",
+        "release": "0.1.1"
+      }
     }
   ]
 }

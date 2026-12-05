@@ -598,10 +598,10 @@ public class ActiveStrategyTestScenarioTests
         public override object? Invoke(ISndEntity entity, ISndContext ctx, object? input)
         {
             var parts = new List<string>();
-            AppendFromBb(ctx.Blackboard.SystemBlackboard, parts, "system_key");
-            AppendFromBb(ctx.Blackboard.SystemBlackboard, parts, "a");
-            AppendFromBb(ctx.Blackboard.ProgressBlackboard!, parts, "progress_key");
-            AppendFromBb(ctx.Blackboard.ProgressBlackboard!, parts, "b");
+            AppendFromBb(ctx.State.Blackboard.SystemBlackboard, parts, "system_key");
+            AppendFromBb(ctx.State.Blackboard.SystemBlackboard, parts, "a");
+            AppendFromBb(ctx.State.Blackboard.ProgressBlackboard!, parts, "progress_key");
+            AppendFromBb(ctx.State.Blackboard.ProgressBlackboard!, parts, "b");
             AppendFromBb(entity.OwningSession.SessionBlackboard, parts, "session_key");
             AppendFromBb(entity.OwningSession.SessionBlackboard, parts, "c");
             return string.Join(",", parts);

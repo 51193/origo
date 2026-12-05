@@ -35,15 +35,13 @@ ISndContext does not inherit any role interfaces; all capabilities are accessed 
 
 | Companion Property | Type | Responsibility |
 |---------------|------|------|
-| `Blackboard` | `ISndBlackboardAccess` | System + progress blackboard |
+| `State` | `ISndContextState` | Blackboards, progress state machines, and the state-machine context: `State.Blackboard`, `State.StateMachines`, `State.StateMachineContext` |
 | `Runtime` | `ISndContextRuntime` | Frame-adjacent runtime facet: `Deferred` (queue + pending-persistence count + persistence-idle state) and `ConsoleAccess` (submit / output subscribe / unsubscribe) |
 | `Template` | `ISndTemplateAccess` | Template load/reload, cloning, entity-list resolution |
-| `StateMachines` | `ISndStateMachineAccess` | Progress-level state machine container |
 | `Save` | `ISndSaveOperations` | Save list/read/write/delete + level switch + meta contributor |
 | `Lifecycle` | `ISndLifecycleOperations` | Bootstrap completion state + Continue/Initial/MainMenu |
 | `FileAccess` | `ISndFileAccess` | Static resource file access |
 | `ArchiveFileAccess` | `ISndArchiveFileAccess` | In-save file access |
-| `StateMachineContext` | `IStateMachineContext` | State machine context |
 
 ## Relationship with IStateMachineContext
 

@@ -13,6 +13,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 ### Added
 
+- **`ISndContextState` facet** — `ISndContext.State` exposes the blackboards,
+  progress state machines, and the state-machine context;
+  `ctx.State.Blackboard` / `.StateMachines` / `.StateMachineContext` replace
+  the former flat members.
+
 - **`ISndContextRuntime` facet** — `ISndContext.Runtime` exposes the deferred
   action queue and console submission; `ctx.Runtime.Deferred` /
   `ctx.Runtime.ConsoleAccess` replace the former flat members.
@@ -321,6 +326,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   slot before upgrading. The default atomic-write layout is unchanged.
 
 ### Removed
+
+- **BREAKING: `ISndContext` state members move to the state facet** —
+  `Blackboard`, `StateMachines`, and `StateMachineContext` are no longer flat
+  on `ISndContext`; use `ISndContext.State.*`. The three removed members are
+  recorded as approved replacement breaks.
 
 - **BREAKING: `ISndContext` runtime members move to the runtime facet** —
   `Deferred` and `ConsoleAccess` are no longer flat on `ISndContext`; use

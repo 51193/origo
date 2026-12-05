@@ -662,14 +662,12 @@ public void RegisterType<T>(string typeName)
 ```csharp
 public interface Origo.Core.Snd.ISndContext
 Origo.Core.Abstractions.Snd.ISndArchiveFileAccess ArchiveFileAccess { get; }
-Origo.Core.Abstractions.Snd.ISndBlackboardAccess Blackboard { get; }
 Origo.Core.Abstractions.Snd.ISndFileAccess FileAccess { get; }
 Origo.Core.Abstractions.Snd.ISndLifecycleOperations Lifecycle { get; }
 Origo.Core.Abstractions.Snd.ISndSaveOperations Save { get; }
-Origo.Core.Abstractions.Snd.ISndStateMachineAccess StateMachines { get; }
 Origo.Core.Abstractions.Snd.ISndTemplateAccess Template { get; }
-Origo.Core.Abstractions.StateMachine.IStateMachineContext StateMachineContext { get; }
 Origo.Core.Snd.ISndContextRuntime Runtime { get; }
+Origo.Core.Snd.ISndContextState State { get; }
 string EntryConfigPath { get; }
 string InitialSaveRootPath { get; }
 string SaveRootPath { get; }
@@ -683,6 +681,15 @@ void Shutdown()
 public interface Origo.Core.Snd.ISndContextRuntime
 Origo.Core.Abstractions.Snd.ISndConsoleAccess ConsoleAccess { get; }
 Origo.Core.Abstractions.Snd.ISndDeferredActions Deferred { get; }
+```
+
+### `Origo.Core.Snd.ISndContextState`
+
+```csharp
+public interface Origo.Core.Snd.ISndContextState
+Origo.Core.Abstractions.Snd.ISndBlackboardAccess Blackboard { get; }
+Origo.Core.Abstractions.Snd.ISndStateMachineAccess StateMachines { get; }
+Origo.Core.Abstractions.StateMachine.IStateMachineContext StateMachineContext { get; }
 ```
 
 ### `Origo.Core.Snd.Metadata.DataMetaData`

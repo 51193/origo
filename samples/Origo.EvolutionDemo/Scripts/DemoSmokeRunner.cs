@@ -260,7 +260,7 @@ public partial class DemoSmokeRunner : Node
 
     private void VerifyProfileOnSystemBlackboard()
     {
-        var (found, json) = _entry.Context.Blackboard.SystemBlackboard
+        var (found, json) = _entry.Context.State.Blackboard.SystemBlackboard
             .TryGet<string>(BlackboardProfileStorage.ProfileKey);
         if (!found || string.IsNullOrWhiteSpace(json))
             throw new InvalidOperationException(

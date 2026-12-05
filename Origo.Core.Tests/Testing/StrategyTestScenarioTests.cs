@@ -327,7 +327,7 @@ public class StrategyTestScenarioTests
     {
         public override void Process(ISndEntity entity, double delta, ISndContext ctx)
         {
-            var (found, difficulty) = ctx.Blackboard.SystemBlackboard.TryGet<string>("game.difficulty");
+            var (found, difficulty) = ctx.State.Blackboard.SystemBlackboard.TryGet<string>("game.difficulty");
             if (found)
                 entity.SetData("difficulty", difficulty);
         }
@@ -338,7 +338,7 @@ public class StrategyTestScenarioTests
     {
         public override void Process(ISndEntity entity, double delta, ISndContext ctx)
         {
-            var (found, level) = ctx.Blackboard.ProgressBlackboard!.TryGet<int>("level");
+            var (found, level) = ctx.State.Blackboard.ProgressBlackboard!.TryGet<int>("level");
             if (found)
                 entity.SetData("current_level", level);
         }

@@ -9,15 +9,16 @@ The companion object layer for `SndContext`. Each companion is `internal sealed 
 
 | File | Implements | Corresponding Property |
 |------|-----------|------------------------|
-| `SndContextBlackboardAccess.cs` | `ISndBlackboardAccess` | `ISndContext.Blackboard` |
+| `SndContextBlackboardAccess.cs` | `ISndBlackboardAccess` | `ISndContext.State.Blackboard` |
 | `SndContextRuntime` (nested in `SndContext.cs`) | `ISndContextRuntime` | `ISndContext.Runtime` (forwards to the two companions above) |
+| `SndContextState` (nested in `SndContext.cs`) | `ISndContextState` | `ISndContext.State` (forwards to the state companions) |
 | `SndContextDeferredActions.cs` | `ISndDeferredActions` | `ISndContext.Runtime.Deferred` |
 | `SndContextTemplateAccess.cs` | `ISndTemplateAccess` | `ISndContext.Template` |
 | `SndContextConsoleAccess.cs` | `ISndConsoleAccess` | `ISndContext.Runtime.ConsoleAccess` |
-| `SndContextStateMachineAccess.cs` | `ISndStateMachineAccess` | `ISndContext.StateMachines` |
+| `SndContextStateMachineAccess.cs` | `ISndStateMachineAccess` | `ISndContext.State.StateMachines` |
 | `SndContextSaveOperations.cs` | `ISndSaveOperations` | `ISndContext.Save` |
 | `SndContextLifecycleOperations.cs` | `ISndLifecycleOperations` | `ISndContext.Lifecycle` |
-| `SndContextStateMachineContext.cs` | `IStateMachineContext` | `ISndContext.StateMachineContext` |
+| `SndContextStateMachineContext.cs` | `IStateMachineContext` | `ISndContext.State.StateMachineContext` |
 
 
 ## Design Decisions

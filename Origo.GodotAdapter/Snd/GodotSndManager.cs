@@ -178,7 +178,7 @@ internal partial class GodotSndManager
     /// </summary>
     public override void _ExitTree()
     {
-        if (Context is not null && Context.Blackboard.ProgressBlackboard is not null)
+        if (Context is not null && Context.State.Blackboard.ProgressBlackboard is not null)
         {
             try
             {

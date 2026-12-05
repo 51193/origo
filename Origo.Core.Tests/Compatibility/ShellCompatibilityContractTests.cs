@@ -177,7 +177,7 @@ public class ShellCompatibilityContractTests
 
         Assert.Throws<InvalidOperationException>(() => host.DriveFrame(0.016));
 
-        Assert.Null(host.Context.Blackboard.ProgressBlackboard);
+        Assert.Null(host.Context.State.Blackboard.ProgressBlackboard);
         Assert.Null(host.Runtime.SessionManager.ForegroundSession);
     }
 

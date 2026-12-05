@@ -10,9 +10,8 @@ namespace Origo.Core.Snd;
 ///     <para>
 ///         Companion properties by responsibility:
 ///         <see cref="Runtime" /> (deferred actions and console access),
-///         <see cref="Blackboard" /> (blackboard access),
+///         <see cref="State" /> (blackboards, state machines, and the state-machine context),
 ///         <see cref="Template" /> (template cloning),
-///         <see cref="StateMachines" /> (state machines),
 ///         <see cref="Save" /> (save / level operations),
 ///         <see cref="Lifecycle" /> (lifecycle entry points),
 ///         <see cref="FileAccess" /> (static resource file access),
@@ -51,17 +50,14 @@ public interface ISndContext
     /// <summary>Entry configuration path.</summary>
     string EntryConfigPath { get; }
 
-    /// <summary>System-level and progress-level blackboard access.</summary>
-    ISndBlackboardAccess Blackboard { get; }
-
     /// <summary>Frame-adjacent runtime capabilities: deferred actions and console access.</summary>
     ISndContextRuntime Runtime { get; }
 
+    /// <summary>State capabilities: blackboards, state machines, and the state-machine context.</summary>
+    ISndContextState State { get; }
+
     /// <summary>Template cloning.</summary>
     ISndTemplateAccess Template { get; }
-
-    /// <summary>Progress-level state machine container access.</summary>
-    ISndStateMachineAccess StateMachines { get; }
 
     /// <summary>Save read/write and level switching.</summary>
     ISndSaveOperations Save { get; }
@@ -75,6 +71,4 @@ public interface ISndContext
     /// <summary>Save-internal file access (paths relative to the save's extra/ subdirectory).</summary>
     ISndArchiveFileAccess ArchiveFileAccess { get; }
 
-    /// <summary>State machine context (blackboard access + deferred actions + session/scene access).</summary>
-    IStateMachineContext StateMachineContext { get; }
 }

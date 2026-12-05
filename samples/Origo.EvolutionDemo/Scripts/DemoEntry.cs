@@ -57,7 +57,7 @@ public partial class DemoEntry : OrigoDefaultEntry
         base._Ready();
         try
         {
-            var profileStorage = new BlackboardProfileStorage(Context.Blackboard.SystemBlackboard);
+            var profileStorage = new BlackboardProfileStorage(Context.State.Blackboard.SystemBlackboard);
             Session = new EvolutionGameSession(Context, gameplayRuntime, profileStorage);
             EvolutionGameSession.Register(Session);
             Persistence = new GameplayPersistence(Session, profileStorage);

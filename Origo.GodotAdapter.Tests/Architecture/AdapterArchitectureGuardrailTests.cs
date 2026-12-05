@@ -42,7 +42,7 @@ public class AdapterArchitectureGuardrailTests
         var pathResolver = DataSourceFactory.CreatePathResolver(fs);
         var ctx = new SndContext(new SndContextParameters(runtime, dataSourceIo, metaAccess, pathResolver, "root", "res://initial", "entry.json"));
 
-        var bb = ctx.Blackboard;
+        var bb = ((ISndContext)ctx).State.Blackboard;
         bb.SystemBlackboard.SetValue("k", 1);
         Assert.Equal(1, bb.SystemBlackboard.TryGet<int>("k").value);
 

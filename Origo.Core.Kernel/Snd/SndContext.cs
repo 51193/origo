@@ -355,20 +355,24 @@ internal sealed class SndContext : ISndContext
     // ── Capability facets (public, each delegates to a companion object) ──
 
     /// <summary>System and progress-level blackboard access.</summary>
-    public ISndBlackboardAccess Blackboard { get; }
+    internal ISndBlackboardAccess Blackboard { get; }
     /// <summary>Deferred action scheduling (business queue, frame flush, persistence tracking).</summary>
     internal ISndDeferredActions Deferred { get; }
 
     private SndContextRuntime? _runtimeFacet;
+    private SndContextState? _stateFacet;
 
     /// <inheritdoc />
     ISndContextRuntime ISndContext.Runtime => _runtimeFacet ??= new SndContextRuntime(this);
+
+    /// <inheritdoc />
+    ISndContextState ISndContext.State => _stateFacet ??= new SndContextState(this);
     /// <summary>Template cloning and metadata resolution.</summary>
     public ISndTemplateAccess Template { get; }
     /// <summary>Console command submission and output subscription.</summary>
     internal ISndConsoleAccess ConsoleAccess { get; }
     /// <summary>Progress-level state machine container access.</summary>
-    public ISndStateMachineAccess StateMachines { get; }
+    internal ISndStateMachineAccess StateMachines { get; }
     /// <summary>Save game operations (list, load, save, auto-save, continue target).</summary>
     public ISndSaveOperations Save { get; }
     /// <summary>Lifecycle entry points (continue, initial save, main menu).</summary>
@@ -378,7 +382,7 @@ internal sealed class SndContext : ISndContext
     /// <summary>Save-archive-scoped file access with path traversal protection.</summary>
     public ISndArchiveFileAccess ArchiveFileAccess { get; }
     /// <summary>State machine context that composes system, progress, and session blackboards.</summary>
-    public IStateMachineContext StateMachineContext { get; }
+    internal IStateMachineContext StateMachineContext { get; }
 
     /// <summary>
     ///     Returns the active <see cref="ProgressRun" />, throwing if none is active.
@@ -790,6 +794,19 @@ internal sealed class SndContext : ISndContext
         public ISndDeferredActions Deferred => owner.Deferred;
 
         public ISndConsoleAccess ConsoleAccess => owner.ConsoleAccess;
+    }
+
+    /// <summary>
+    ///     State facet over <see cref="SndContext" />'s blackboard and state-machine
+    ///     companions; exposed through <see cref="ISndContext.State" />.
+    /// </summary>
+    private sealed class SndContextState(SndContext owner) : ISndContextState
+    {
+        public ISndBlackboardAccess Blackboard => owner.Blackboard;
+
+        public ISndStateMachineAccess StateMachines => owner.StateMachines;
+
+        public IStateMachineContext StateMachineContext => owner.StateMachineContext;
     }
 
 }

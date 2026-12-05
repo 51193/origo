@@ -21,10 +21,10 @@ public class HostStartupRegistryTests
         var options = CreateOptions(fileSystem);
 
         var first = OrigoHost.Create(options);
-        first.Context.Blackboard.SystemBlackboard.SetValue("settings", new StartupSettings { Value = 42 });
+        first.Context.State.Blackboard.SystemBlackboard.SetValue("settings", new StartupSettings { Value = 42 });
 
         var second = OrigoHost.Create(options);
-        var (found, settings) = second.Context.Blackboard.SystemBlackboard.TryGet<StartupSettings>("settings");
+        var (found, settings) = second.Context.State.Blackboard.SystemBlackboard.TryGet<StartupSettings>("settings");
 
         Assert.True(found);
         Assert.NotNull(settings);
@@ -45,7 +45,7 @@ public class HostStartupRegistryTests
         first.Runtime.SndWorld.RegisterTypeMappings(
             mapping => mapping.RegisterType<StartupSettings>("startup_settings"));
         first.Runtime.SndWorld.ConverterRegistry.Register(new StartupSettingsConverter());
-        first.Context.Blackboard.SystemBlackboard.SetValue("settings", new StartupSettings { Value = 7 });
+        first.Context.State.Blackboard.SystemBlackboard.SetValue("settings", new StartupSettings { Value = 7 });
 
         var ex = Assert.Throws<InvalidOperationException>(() => OrigoHost.Create(options));
 
