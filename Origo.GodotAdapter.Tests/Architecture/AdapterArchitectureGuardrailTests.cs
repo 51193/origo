@@ -46,7 +46,7 @@ public class AdapterArchitectureGuardrailTests
         bb.SystemBlackboard.SetValue("k", 1);
         Assert.Equal(1, bb.SystemBlackboard.TryGet<int>("k").value);
 
-        var def = ctx.Deferred;
+        var def = ((ISndContext)ctx).Runtime.Deferred;
         var ran = false;
         def.EnqueueBusinessDeferred(() => ran = true);
         ctx.FlushFrame();
@@ -60,7 +60,7 @@ public class AdapterArchitectureGuardrailTests
         var lifecycle = ctx.Lifecycle;
         Assert.False(lifecycle.HasContinueData());
 
-        var console = ctx.ConsoleAccess;
+        var console = ((ISndContext)ctx).Runtime.ConsoleAccess;
         Assert.False(console.TrySubmitConsoleCommand(""));
 
         ISndFileAccess fileAccess = ctx.FileAccess;

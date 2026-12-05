@@ -357,7 +357,7 @@ internal sealed class SndContext : ISndContext
     /// <summary>System and progress-level blackboard access.</summary>
     public ISndBlackboardAccess Blackboard { get; }
     /// <summary>Deferred action scheduling (business queue, frame flush, persistence tracking).</summary>
-    public ISndDeferredActions Deferred { get; }
+    internal ISndDeferredActions Deferred { get; }
 
     private SndContextRuntime? _runtimeFacet;
 
@@ -366,7 +366,7 @@ internal sealed class SndContext : ISndContext
     /// <summary>Template cloning and metadata resolution.</summary>
     public ISndTemplateAccess Template { get; }
     /// <summary>Console command submission and output subscription.</summary>
-    public ISndConsoleAccess ConsoleAccess { get; }
+    internal ISndConsoleAccess ConsoleAccess { get; }
     /// <summary>Progress-level state machine container access.</summary>
     public ISndStateMachineAccess StateMachines { get; }
     /// <summary>Save game operations (list, load, save, auto-save, continue target).</summary>
@@ -781,6 +781,10 @@ internal sealed class SndContext : ISndContext
                 "SndContext has been shut down; bootstrap and persistence mutations (save, load, delete, continue, level-switch) are no longer accepted.");
     }
 
+    /// <summary>
+    ///     Runtime facet over <see cref="SndContext" />'s deferred and console
+    ///     companions; exposed through <see cref="ISndContext.Runtime" />.
+    /// </summary>
     private sealed class SndContextRuntime(SndContext owner) : ISndContextRuntime
     {
         public ISndDeferredActions Deferred => owner.Deferred;

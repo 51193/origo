@@ -269,7 +269,7 @@ public class CoreArchitectureGuardrailTests
         Assert.True(found);
         Assert.Equal("consumer_value", val);
 
-        var def = ctx.Deferred;
+        var def = ((ISndContext)ctx).Runtime.Deferred;
         var executed = false;
         def.EnqueueBusinessDeferred(() => executed = true);
         ctx.FlushFrame();
@@ -283,7 +283,7 @@ public class CoreArchitectureGuardrailTests
 
         Assert.NotNull(ctx.Runtime.SessionManager);
 
-        var console = ctx.ConsoleAccess;
+        var console = ((ISndContext)ctx).Runtime.ConsoleAccess;
         Assert.False(console.TrySubmitConsoleCommand(""));
 
         ctx.FlushFrame();

@@ -144,9 +144,8 @@ save-slot operations, and help. The authoritative command list is
 `ISndContext` exposes capabilities through typed companion properties:
 
 - `Blackboard`
-- `Deferred`
+- `Runtime` (exposes `Deferred` and `ConsoleAccess`)
 - `Template`
-- `ConsoleAccess`
 - `StateMachines`
 - `Save`
 - `Lifecycle`

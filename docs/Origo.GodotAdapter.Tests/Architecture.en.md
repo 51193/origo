@@ -26,7 +26,7 @@ and guards the public visibility of the adapter-layer `CommandHandlerBase`, allo
 | Test Method | Verified Behavior | Doc Reference |
 |------------|-------------------|---------------|
 | `PrivateFields_FollowUnderscoreCamelCase` | GodotAdapter production private fields follow `_camelCase` naming | .editorconfig naming rule |
-| `SndContext_AllRoleInterfaces_AreAccessibleThroughISndContext` | ISndContext can be cast to each role interface (Blackboard / Deferred / Save / Lifecycle / Console / FileAccess / ArchiveFileAccess) and used | Abstractions: ISndContext |
+| `SndContext_AllRoleInterfaces_AreAccessibleThroughISndContext` | ISndContext can be cast to each role interface (Blackboard / Runtime (Deferred, ConsoleAccess) / Save / Lifecycle / Console / FileAccess / ArchiveFileAccess) and used | Abstractions: ISndContext |
 | `SndContext_ViaSessionManager_CanCreateAndDestroyBackgroundSessions` | Create background session via ISessionManager, read/write session blackboard, Contains check, DestroySession | session-model |
 | `CommandHandlerBase_ShouldBePublic_SoExternalProjectsCanExtendIt` | `Origo.GodotAdapter.Console.CommandHandlerBase` is public (or nested public), external projects can derive from it | Origo.GodotAdapter/Console |
 | `GodotSndEntity_LifecycleMethods_ShouldBeInternal` | `GodotSndEntity` implements `IEntityLifecycle` via explicit interface implementation, invisible to reflection; lifecycle is driven only by Core orchestration | Origo.GodotAdapter/Snd |
