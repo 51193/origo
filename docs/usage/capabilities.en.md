@@ -31,7 +31,7 @@ framework own orchestration and persistence.
 | Runtime strategy changes | Add/remove passive, active, and observer strategies with orchestrated lifecycle side effects | [Strategy Lifecycle](strategy-lifecycle.en.md) |
 | Metadata builder | `SndMetaFluentBuilder` for entity metadata, lifecycle/active indices, and observer bindings | [Metadata](../Origo.Core.Contracts/Snd/Metadata/README.en.md) |
 | Numeric reads | `TryGetNumeric`/`GetNumeric` bridge compatible numeric types without string serialization | [Core/Snd](../Origo.Core/Snd/README.en.md) |
-| Archetypes and templates | Load key-value entity recipes and clone scene templates through the data-source boundary | [Core/Snd](../Origo.Core/Snd/README.en.md) |
+| Templates | Clone scene templates through the data-source boundary | [Core/Snd](../Origo.Core/Snd/README.en.md) |
 
 ## Sessions
 

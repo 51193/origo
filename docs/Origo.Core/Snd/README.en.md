@@ -15,7 +15,6 @@ strategy/meta contracts live in
 | Sub-Module | Capability | Details |
 |-----------|-----------|---------|
 | [Strategy](Strategy/README.en.md) | Strategy shell extensions | `EnsureReplaceableStrategy` |
-| [Archetype](Archetype/README.en.md) | Numeric recipe loading | `SndArchetypeLoader` key-value parsing and typed-data application |
 
 ## This Layer's Core Files
 

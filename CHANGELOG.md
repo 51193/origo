@@ -332,6 +332,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   in `tools/ApiInventoryTool/shell-api-waivers.json`. Consumers carry their own
   deterministic PRNG and noise generation.
 
+- **BREAKING: Archetype map loading is removed** — `SndArchetypeLoader` is no
+  longer part of the shell. No sample, tool, or framework consumer used it, and
+  no replacement package exists; the `archetype-loader` family waiver records
+  the no-replacement decision. Consumers parse their own attribute maps.
+
 ### Fixed
 
 - **Scene host frame processing fails before a spawned entity is processed** —

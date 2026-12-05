@@ -88,9 +88,6 @@ public sealed class EntityInitStrategy : LifecycleStrategyBase
 {
     public override void AfterSpawn(ISndEntity entity, ISndContext ctx)
     {
-        // Load numeric recipe
-        LoadArchetypeAttributes(entity, ctx);
-
         // Dynamically add runtime strategies
         entity.AddStrategy("game.entity.perception");
         entity.AddStrategy("game.entity.scheduling");
@@ -319,32 +316,6 @@ Strategies read data at runtime via `TryGetData<T>("key")`. The interface does n
   }
 }
 ```
-
-### Template vs. Archetype Responsibility Separation
-
-- **Template (entity topology)** — The complete definition of an entity: strategy composition, node bindings, data key declarations and default values. A template is self-sufficient — it can produce a fully functional entity without any external data.
-- **Archetype (numeric recipe)** — A flexible numeric externalization tool: a collection of properties in flat key-value pair form, containing no behavioral definitions.
-
-There is no mandatory correspondence between the two. A template can work without recipes (relying on its own defaults), can load one recipe at creation time to override defaults, or can load multiple recipes on demand during its lifecycle:
-
-```json
-{
-  "strategy": { "lifecycle_indices": ["item.food"] },
-  "data": {
-    "pairs": {
-      "food.archetype": { "type": "String", "data": "berry" }
-    }
-  }
-}
-```
-
-The strategy loads the corresponding numeric recipe file on demand based on the `food.archetype` data key, obtaining property values like `food.hunger_restore`, `food.texture_index` and writing them into entity data.
-
-Usage principles:
-- Different behavioral capabilities (strategy composition changes) → create a new Template
-- Attribute values need external management (avoid hardcoding, enable reuse and tuning) → create a new Archetype
-- Archetype loading timing and quantity are entirely up to the strategy — batch loading at AfterSpawn, on-demand queries during lifecycle (e.g., equipment stat calculation), or no use at all, are all valid
-- Archetype file format is determined by the framework's file abstraction; not limited to specific suffixes
 
 ### Only Declare Initial Strategies
 

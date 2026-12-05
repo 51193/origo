@@ -63,14 +63,6 @@ public static TOutput? InvokeStrategy<TInput, TOutput>(this Origo.Core.Abstracti
 public static TOutput? InvokeStrategy<TOutput>(this Origo.Core.Abstractions.Entity.ISndEntity entity, string strategyIndex)
 ```
 
-### `Origo.Core.Snd.Archetype.SndArchetypeLoader`
-
-```csharp
-public static class Origo.Core.Snd.Archetype.SndArchetypeLoader
-public static bool TryLoad(Origo.Core.Abstractions.Snd.ISndFileAccess fileAccess, string path, out System.Collections.Generic.Dictionary<string, string> attributes)
-public static void ApplyAttributes(Origo.Core.Abstractions.Entity.ISndEntity entity, System.Collections.Generic.Dictionary<string, string> attributes)
-```
-
 ### `Origo.Core.Snd.EntityExtensions`
 
 ```csharp

@@ -369,6 +369,36 @@
         "waiverId": "random-noise-0.1.1",
         "release": "0.1.1"
       }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "M:Origo.Core.Snd.Archetype.SndArchetypeLoader.public static bool TryLoad(Origo.Core.Abstractions.Snd.ISndFileAccess fileAccess, string path, out System.Collections.Generic.Dictionary<string, string> attributes)",
+      "reason": "No sample, tool, or framework consumer; family waiver archetype-loader-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "archetype-loader-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "M:Origo.Core.Snd.Archetype.SndArchetypeLoader.public static void ApplyAttributes(Origo.Core.Abstractions.Entity.ISndEntity entity, System.Collections.Generic.Dictionary<string, string> attributes)",
+      "reason": "No sample, tool, or framework consumer; family waiver archetype-loader-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "archetype-loader-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core",
+      "api": "T:public static Class Origo.Core.Snd.Archetype.SndArchetypeLoader : ",
+      "reason": "No sample, tool, or framework consumer; family waiver archetype-loader-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "archetype-loader-0.1.1",
+        "release": "0.1.1"
+      }
     }
   ]
 }

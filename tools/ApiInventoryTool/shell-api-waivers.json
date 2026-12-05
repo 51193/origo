@@ -164,6 +164,32 @@
         }
       ],
       "revisit": "0.2.0"
+    },
+    {
+      "id": "archetype-loader-0.1.1",
+      "family": "archetype-loader",
+      "removalCondition": "R-UTIL",
+      "owner": "51193",
+      "approver": "51193",
+      "approvedAt": "2026-12-05",
+      "mergeTip": "9c0f0d424b6556d08e8a98efb15080fdf742a45f",
+      "release": "0.1.1",
+      "evidence": "No sample, tool, or framework consumer; ledger row archetype; search: git grep -nE 'SndArchetypeLoader|Origo\\.Core\\.Snd\\.Archetype' 9c0f0d42 -- samples tools Origo.Core Origo.Core.Contracts Origo.Core.Kernel Origo.GodotAdapter Origo.ConsoleBridge Origo.TestSupport ':!**/*Tests/**' ':!tools/ApiInventoryTool*' ':!Origo.Core/Snd/Archetype/**'",
+      "approvedBreakLines": [
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Snd.Archetype.SndArchetypeLoader.public static bool TryLoad(Origo.Core.Abstractions.Snd.ISndFileAccess fileAccess, string path, out System.Collections.Generic.Dictionary<string, string> attributes)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Snd.Archetype.SndArchetypeLoader.public static void ApplyAttributes(Origo.Core.Abstractions.Entity.ISndEntity entity, System.Collections.Generic.Dictionary<string, string> attributes)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "T:public static Class Origo.Core.Snd.Archetype.SndArchetypeLoader : "
+        }
+      ],
+      "revisit": "0.2.0"
     }
   ]
 }

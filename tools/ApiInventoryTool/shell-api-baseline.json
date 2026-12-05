@@ -28,8 +28,6 @@
         "M:Origo.Core.Snd.ActiveStrategyExtensions.public static TOutput? InvokeStrategy\u003CTInput, TOutput\u003E(this Origo.Core.Abstractions.Entity.ISndEntity entity, string strategyIndex, TInput input)",
         "M:Origo.Core.Snd.ActiveStrategyExtensions.public static TOutput? InvokeStrategy\u003CTOutput\u003E(this Origo.Core.Abstractions.Entity.ISndEntity entity, string strategyIndex)",
         "M:Origo.Core.Snd.ActiveStrategyExtensions.public static bool EnsureStrategy(this Origo.Core.Abstractions.Entity.ISndEntity entity, string dataKey, string strategyIndex)",
-        "M:Origo.Core.Snd.Archetype.SndArchetypeLoader.public static bool TryLoad(Origo.Core.Abstractions.Snd.ISndFileAccess fileAccess, string path, out System.Collections.Generic.Dictionary\u003Cstring, string\u003E attributes)",
-        "M:Origo.Core.Snd.Archetype.SndArchetypeLoader.public static void ApplyAttributes(Origo.Core.Abstractions.Entity.ISndEntity entity, System.Collections.Generic.Dictionary\u003Cstring, string\u003E attributes)",
         "M:Origo.Core.Snd.EntityExtensions.public static bool IsSameEntityAs(this Origo.Core.Abstractions.Entity.ISndEntity a, Origo.Core.Abstractions.Entity.ISndEntity b)",
         "M:Origo.Core.Snd.Strategy.EntityStrategyExtensions.public static bool EnsureReplaceableStrategy(this Origo.Core.Abstractions.Entity.ISndEntity entity, string implKey, string defaultStrategyIndex)",
         "M:Origo.Core.Snd.TryGetNumericExtensions.public static bool TryGetNumeric(this Origo.Core.Abstractions.Entity.ISndDataAccess access, string key, out float value)",
@@ -38,7 +36,6 @@
         "P:Origo.Core.OrigoHost.public Origo.Core.Snd.ISndContext Context get:public",
         "T:public sealed Class Origo.Core.OrigoHost : Origo.Core.Abstractions.Runtime.IOrigoFrameDriver, System.IDisposable",
         "T:public static Class Origo.Core.Snd.ActiveStrategyExtensions : ",
-        "T:public static Class Origo.Core.Snd.Archetype.SndArchetypeLoader : ",
         "T:public static Class Origo.Core.Snd.EntityExtensions : ",
         "T:public static Class Origo.Core.Snd.Strategy.EntityStrategyExtensions : ",
         "T:public static Class Origo.Core.Snd.TryGetNumericExtensions : "
