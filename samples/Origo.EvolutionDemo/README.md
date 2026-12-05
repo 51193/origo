@@ -38,6 +38,27 @@ find food. Sprinting multiplies distance by 1.6x but adds a movement-proportiona
 energy surcharge, so it is a trade-off rather than a free speed boost. If every creature dies, the Extinction panel offers a new pond or an
 earlier save.
 
+## Framework capabilities
+
+The demo is a reference consumer of the framework's public runtime surface.
+Its runtime needs map to the [capability list](../../docs/usage/capabilities.en.md):
+
+| Need | Framework capability |
+|---|---|
+| Host and bootstrap | `OrigoDefaultEntry`, `Context.Bootstrap()`/`Shutdown()` |
+| Strategy discovery and hooks | `[StrategyIndex]` lifecycle strategies, `AfterSpawn`/`AfterLoad`/`Process` |
+| Simulation state | `ISndEntity` data (`SetData`/`TryGetData`) |
+| Sessions and spawning | `ISessionRun`, `SpawnMany`, `RequestKillEntity` |
+| Frame-ordered deferred work | `ctx.Runtime.Deferred.EnqueueBusinessDeferred` |
+| Save, load, continue target, metadata | `ISndSaveOperations`, `ISaveMetaContributor` |
+| Persistent account profile | the system blackboard (`SystemBlackboardSaveRoot` -> `system.json`) |
+| Lifecycle entry points | `IsBootstrapCompleted`, main-menu entry reload |
+
+The demo's game content (genome, ecology, content packs) is application-level
+and stays outside the framework. The Analysis tool reads the save payload
+directly because the framework does not expose an offline payload reader; the
+demo's entity scans use the only public query path (`ISessionRun.GetEntities`).
+
 ## Running
 
 The repository script builds and launches the demo, or runs its headless

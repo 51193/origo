@@ -6,6 +6,11 @@ What Origo provides, by capability area. The framework goal is an RPG
 Maker-style division of labour: describe game content and scenes, and let the
 framework own orchestration and persistence.
 
+The [Evolution Demo](../../samples/Origo.EvolutionDemo/README.md) is the
+reference consumer; its runtime needs are confirmed against this list,
+including the persistent system blackboard, lifecycle entry points, and the
+startup type registry.
+
 ## Host and runtime
 
 | Capability | Description | Documentation |
@@ -15,6 +20,8 @@ framework own orchestration and persistence.
 | Shutdown | Idempotent teardown that runs quit hooks, releases the progress run, and removes the temporary working area | [Generated API](../generated/contract-api.en.md) |
 | Frame ownership | Core owns frame order: entity processing, business deferred queue, pending-kill cleanup, system deferred queue, then console commands | [Architecture](../architecture/overview.en.md) |
 | Deferred scheduling | Thread-safe business/system queues with snapshot-and-drain execution | [Scheduling](../Origo.Core.Kernel/Scheduling/README.en.md) |
+| Persistent system blackboard | System blackboard values write through to `<SaveRootPath>/system.json` on mutation (adapter `SystemBlackboardSaveRoot`) and load before runtime construction, so they survive host recreation and New Game | [Origo.Core](../Origo.Core/README.en.md), [Bootstrap](../Origo.GodotAdapter/Bootstrap/README.en.md) |
+| Startup type registry | `ConfigureStartupRegistry` on `OrigoHostOptions`/`OrigoDefaultEntry` registers type-name mappings and converters before the persisted system blackboard is read, so custom types round-trip | [Origo.Core](../Origo.Core/README.en.md), [Bootstrap](../Origo.GodotAdapter/Bootstrap/README.en.md) |
 
 ## Entities and strategies
 
@@ -50,7 +57,8 @@ framework own orchestration and persistence.
 | Snapshot operations | Enumerate, inspect metadata, delete inactive slots, and choose a continue target | [Persistence Flow](persistence-flow.en.md) |
 | Idempotent writes | Payload hashing avoids rewriting an unchanged snapshot | [Storage](../Origo.Core.Kernel/Save/Storage/README.en.md) |
 | Display metadata | `ISaveMetaContributor` adds display-only metadata without mixing it into gameplay state | [Persistence Flow](persistence-flow.en.md) |
-| Completion observation | `IsPersistenceIdle` and `IsBootstrapCompleted` expose frame-driven completion | [Persistence Flow](persistence-flow.en.md) |
+| Lifecycle entry points | `ISndContext.Persistence.Lifecycle` (`ISndLifecycleOperations`) exposes `IsBootstrapCompleted`, `HasContinueData`, `RequestContinueGame`, `RequestLoadInitialSave`, and `RequestLoadMainMenuEntrySave` | [Persistence Flow](persistence-flow.en.md) |
+| Completion observation | `IsPersistenceIdle` exposes frame-driven persistence completion; `IsBootstrapCompleted` is part of the lifecycle entry points | [Persistence Flow](persistence-flow.en.md) |
 
 ## State machines
 
