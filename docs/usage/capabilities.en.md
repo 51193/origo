@@ -53,7 +53,7 @@ framework own orchestration and persistence.
 | Display metadata | `ISaveMetaContributor` adds display-only metadata without mixing it into gameplay state | [Persistence Flow](persistence-flow.en.md) |
 | Completion observation | `IsPersistenceIdle` and `IsBootstrapCompleted` expose frame-driven completion | [Persistence Flow](persistence-flow.en.md) |
 
-## State machines and planning
+## State machines
 
 | Capability | Description | Documentation |
 |---|---|---|

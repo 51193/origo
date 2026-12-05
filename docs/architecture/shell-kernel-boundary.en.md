@@ -92,7 +92,7 @@ capability groups:
 - context and sessions: `ISndContext`, `ISessionManager`, `ISessionRun`,
   `ISndSceneReadAccess`;
 - SND entities and strategies: `ISndEntity` and narrow interfaces, lifecycle,
-  active, observer, state-machine, and planning strategy base classes,
+  active, observer, and state-machine strategy base classes,
   `StrategyIndexAttribute`, `ObserveDataAttribute`, and strategy extensions;
 - data and metadata: `TypedData`, `SndMetaData`, node/strategy/data metadata,
   `SndMetaFluentBuilder`, `DataSourceNode`, and data-source contracts;
