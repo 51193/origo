@@ -399,6 +399,356 @@
         "waiverId": "archetype-loader-0.1.1",
         "release": "0.1.1"
       }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected PlanExecutionStrategyBase()",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected abstract string? ResolveNextStep(string intent, string currentStep, bool failed, Origo.Core.Abstractions.Entity.ISndEntity entity)",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected abstract string? StepToActionIndex(string stepType)",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnAfterAdd(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnAfterLoad(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnAfterSpawn(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnBeforeDead(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnBeforeQuit(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnBeforeRemove(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnBeforeSave(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnIntentStarted(Origo.Core.Abstractions.Entity.ISndEntity entity, string intent)",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnPlanCompleted(Origo.Core.Abstractions.Entity.ISndEntity entity)",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnPlanFailed(Origo.Core.Abstractions.Entity.ISndEntity entity)",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnProcess(Origo.Core.Abstractions.Entity.ISndEntity entity, double delta, Origo.Core.Snd.ISndContext ctx)",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnStepStarted(Origo.Core.Abstractions.Entity.ISndEntity entity, string stepType)",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.public override sealed void AfterAdd(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.public override sealed void AfterLoad(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.public override sealed void AfterSpawn(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.public override sealed void BeforeDead(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.public override sealed void BeforeQuit(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.public override sealed void BeforeRemove(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.public override sealed void BeforeSave(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.public override sealed void Process(Origo.Core.Abstractions.Entity.ISndEntity entity, double delta, Origo.Core.Snd.ISndContext ctx)",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected abstract string ActionKey get:protected",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected abstract string ActionStatusKey get:protected",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected abstract string IntentKey get:protected",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected abstract string IntentStatusKey get:protected",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected abstract string PlanStepKey get:protected",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual string ActionStatusCompleted get:protected",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual string ActionStatusExecuting get:protected",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual string ActionStatusFailed get:protected",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual string IntentStatusActive get:protected",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual string IntentStatusCompleted get:protected",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual string IntentStatusFailed get:protected",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
+    },
+    {
+      "assembly": "Origo.Core.Contracts",
+      "api": "T:public abstract Class Origo.Core.Planning.PlanExecutionStrategyBase : Origo.Core.Snd.Strategy.LifecycleStrategyBase",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "migration": {
+        "kind": "none",
+        "waiverId": "plan-execution-0.1.1",
+        "release": "0.1.1"
+      }
     }
   ]
 }

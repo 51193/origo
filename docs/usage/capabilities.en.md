@@ -59,7 +59,6 @@ framework own orchestration and persistence.
 |---|---|---|
 | String-stack state machine | A stack of identifiers whose behavior is supplied by push/pop strategies | [State Machine](state-machine.en.md) |
 | Lifecycle-aware stack hooks | Runtime, after-load, and before-quit hooks with explicit stack-top context | [State Machine](state-machine.en.md) |
-| Plan execution | `PlanExecutionStrategyBase` runs action sequences with explicit completion/failure and hook teardown | [Planning](../Origo.Core.Contracts/Planning/README.en.md) |
 
 ## Console
 

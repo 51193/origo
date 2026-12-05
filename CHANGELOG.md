@@ -337,6 +337,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   no replacement package exists; the `archetype-loader` family waiver records
   the no-replacement decision. Consumers parse their own attribute maps.
 
+- **BREAKING: `PlanExecutionStrategyBase` is removed** — the shell no longer
+  provides the intent→plan→step→action strategy base. No sample, tool, or
+  framework consumer used it, and no replacement package exists; the
+  `plan-execution` family waiver records the no-replacement decision.
+  Consumers implement their own scheduling strategy over
+  `LifecycleStrategyBase`.
+
 ### Fixed
 
 - **Scene host frame processing fails before a spawned entity is processed** —

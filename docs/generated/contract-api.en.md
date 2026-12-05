@@ -618,46 +618,6 @@ public string Version { get; init; }
 public void Deconstruct(out string Name, out string Version, out string Banner)
 ```
 
-### `Origo.Core.Planning.PlanExecutionStrategyBase`
-
-```csharp
-public abstract class Origo.Core.Planning.PlanExecutionStrategyBase : Origo.Core.Snd.Strategy.LifecycleStrategyBase
-protected abstract string ActionKey { get; }
-protected abstract string ActionStatusKey { get; }
-protected abstract string IntentKey { get; }
-protected abstract string IntentStatusKey { get; }
-protected abstract string PlanStepKey { get; }
-protected abstract string? ResolveNextStep(string intent, string currentStep, bool failed, Origo.Core.Abstractions.Entity.ISndEntity entity)
-protected abstract string? StepToActionIndex(string stepType)
-protected PlanExecutionStrategyBase()
-protected virtual string ActionStatusCompleted { get; }
-protected virtual string ActionStatusExecuting { get; }
-protected virtual string ActionStatusFailed { get; }
-protected virtual string IntentStatusActive { get; }
-protected virtual string IntentStatusCompleted { get; }
-protected virtual string IntentStatusFailed { get; }
-protected virtual void OnAfterAdd(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-protected virtual void OnAfterLoad(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-protected virtual void OnAfterSpawn(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-protected virtual void OnBeforeDead(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-protected virtual void OnBeforeQuit(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-protected virtual void OnBeforeRemove(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-protected virtual void OnBeforeSave(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-protected virtual void OnIntentStarted(Origo.Core.Abstractions.Entity.ISndEntity entity, string intent)
-protected virtual void OnPlanCompleted(Origo.Core.Abstractions.Entity.ISndEntity entity)
-protected virtual void OnPlanFailed(Origo.Core.Abstractions.Entity.ISndEntity entity)
-protected virtual void OnProcess(Origo.Core.Abstractions.Entity.ISndEntity entity, double delta, Origo.Core.Snd.ISndContext ctx)
-protected virtual void OnStepStarted(Origo.Core.Abstractions.Entity.ISndEntity entity, string stepType)
-public override sealed void AfterAdd(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-public override sealed void AfterLoad(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-public override sealed void AfterSpawn(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-public override sealed void BeforeDead(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-public override sealed void BeforeQuit(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-public override sealed void BeforeRemove(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-public override sealed void BeforeSave(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-public override sealed void Process(Origo.Core.Abstractions.Entity.ISndEntity entity, double delta, Origo.Core.Snd.ISndContext ctx)
-```
-
 ### `Origo.Core.Runtime.Console.CommandInvocation`
 
 ```csharp

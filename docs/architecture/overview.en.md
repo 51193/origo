@@ -179,7 +179,6 @@ Origo.Core.Contracts/ # Stable consumer contracts and shared pure helpers
 ├── Blackboard/       # Shared in-memory blackboard implementation
 ├── DataSource/       # Data node, I/O, file-meta, converter, and registry contracts
 ├── Logging/          # Logger<T>, LogMessageBuilder, NullLogger
-├── Planning/         # PlanExecutionStrategyBase
 ├── Runtime/          # Console handler/invocation model and argument-validation contracts
 ├── Save/Meta/        # Save-meta contracts
 ├── Serialization/    # TypeStringMapping

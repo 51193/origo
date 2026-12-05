@@ -18,7 +18,6 @@ so consumers can compile against it.
 | [Runtime](Runtime/README.en.md) | Console tooling contracts | `IConsoleCommandHandler`, `CommandInvocation`, and the argument-validation base class |
 | [Blackboard](Blackboard/README.en.md) | Shared blackboard implementation | In-memory `IBlackboard` implementation used by shell and kernel |
 | [Logging](Logging/README.en.md) | Shared logging implementation | `Logger<T>`, `LogMessageBuilder`, and `NullLogger` |
-| [Planning](Planning/README.en.md) | Planning strategy base | `PlanExecutionStrategyBase` |
 | [Serialization](Serialization/README.en.md) | Shared type mapping | `TypeStringMapping` |
 | [DataSource](DataSource/README.en.md) | Data-source contracts | Tree data node, I/O gateway, file-meta contract, converter bases, and registry |
 | [Snd](Snd/README.en.md) | SND data contracts | TypedData, metadata, ISndContext, strategy bases, and internal entity query contracts |

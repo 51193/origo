@@ -20,7 +20,6 @@ the four-layer runtime, with real `SndEntity` entities and strategies participat
 | `ActiveStrategyIntegrationTests.cs` | ActiveStrategy integration in full frame loop: direct InvokeStrategy calls, self-invocation triggered by Process, cross-entity InvokeStrategy, ActiveStrategy index save/load persistence, AfterLoad Invoke verification, Lifecycle+Active hybrid entity frame loop, dynamic AddActiveStrategy/RemoveActiveStrategy lifecycle; error paths: InvokeStrategy on killed entity, duplicate AddActiveStrategy |
 | `StateMachineIntegrationTests.cs` | State machine integration in frame loop: Push/Pop frame-driven, OnPushRuntime/OnPopRuntime hook triggers, OnPopBeforeQuit triggers on session destroy, state machine stack save/load AfterLoad recovery, progress AfterLoad topology reassertion, multiple independent state machine stacks, Lifecycle strategy cross-frame Push/Pop states; error path: operate state machine after session destroy |
 | `ObserverTopologyIntegrationTests.cs` | Observer topology integration in frame loop: mount triggers OnMounted+OnDataChanged (with correct old/new values), unmount stops notifications, target kill triggers OnUnmounted, data change old/new value correctness, multi-target independent notifications, frame-driven strategy auto-mounts observer during Process; error paths: invalid index mount, duplicate mount, mount on killed entity |
-| `PlanningIntegrationTests.cs` | Intent-driven plan execution: intent triggers plan start, two-step plan completion, no intent no start, data attribute key validation, multi-entity independent plans |
 | `StrategyStateSaveLoadIntegrationTests.cs` | Strategy state persistence: lifecycle count state survives, entity data+blackboard survives, continued processing after reload, 20-entity batch with no loss, overwrite saves, multi-session full state preservation; error path: corrupted progress.json causes load failure |
 | `ErrorPathIntegrationTests.cs` | Correct execution of deferred actions within frame; error paths: corrupted session.json load, corrupted snd_scene.json load, non-existent save load |
 
@@ -163,18 +162,6 @@ the four-layer runtime, with real `SndEntity` entities and strategies participat
 | `Observer_KilledObserverCannotMount_Throws` | A killed observer entity initiates a mount | InvalidOperationException ("pending kill") |
 | `Observer_MountAcrossSessions_Throws` | Cross-session mount (entity from another session mounting a foreground entity) | InvalidOperationException ("different sessions") |
 
-## PlanningIntegrationTests Details
-
-### Correct Paths
-
-| Test Method | Behavior Verified | Documentation Source |
-|-------------|------------------|---------------------|
-| `PlanExecution_SetIntent_StartsPlanInFrameLoop` | Setting the intent data starts the plan frame-driven (plan_step=step_a, action_status=executing) | Planning: PlanExecutionStrategyBase |
-| `PlanExecution_CompletePlan_InFrameLoop` | After actions complete, the frame-driven plan advances steps until the intent completes (task_status=completed) | Planning: PlanExecutionStrategyBase |
-| `PlanExecution_WithoutIntent_DoesNotStart` | Without intent the plan does not start (no plan_step/task_status data) | Planning: PlanExecutionStrategyBase |
-| `PlanExecution_DataAttributeKeys_AreSetCorrectly` | plan_step and action_index data keys are set correctly once the plan starts | Planning: PlanExecutionStrategyBase |
-| `PlanExecution_MultipleEntities_IndependentPlans` | Plans on multiple entities are independent; one entity advancing does not affect another | Planning: PlanExecutionStrategyBase |
-
 ## StrategyStateSaveLoadIntegrationTests Details
 
 ### Correct Paths
@@ -240,8 +227,6 @@ the four-layer runtime, with real `SndEntity` entities and strategies participat
 | `TargetAwareObserverStrategy` | `ObserverTopologyIntegrationTests.cs` | ObserverStrategyBase watching hp; records TargetName |
 | `AutoMountObserverLifecycleStrategy` | `ObserverTopologyIntegrationTests.cs` | Auto-mounts an observer onto "target" in AfterSpawn; verifies frame-driven mounting |
 | `LifecycleOrderProbeStrategy` | `ObserverTopologyIntegrationTests.cs` | Records AfterLoad / BeforeDead events to verify observer wiring order relative to lifecycle hooks |
-| `TwoStepPlanStrategy` | `PlanningIntegrationTests.cs` | PlanExecutionStrategyBase subclass: two-step plans (step_a→step_b) for intents "build"/"repair" |
-| `NoopActionStrategy` | `PlanningIntegrationTests.cs` | SharedNoopLifecycleStrategy subclass; plan Action placeholder |
 | `PushTrackingStateMachineStrategy` | `StateMachineIntegrationTests.cs` | SharedNoopStateMachineStrategy subclass; drives Push/Pop stack in the frame loop |
 | `HookRecordingStateMachineStrategy` | `StateMachineIntegrationTests.cs` | Records on_push_runtime/on_push_after_load/on_pop_runtime/on_pop_before_quit events |
 | `ProgressTopologyPoisonStrategy` | `StateMachineIntegrationTests.cs` | Writes a bogus `origo.session_topology` in progress `OnPushAfterLoad` to prove the framework reasserts it |

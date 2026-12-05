@@ -268,35 +268,6 @@ Design points:
 - Continuously running subsystems (pathfinding, movement) declare ordering constraints with decision systems (perception, scheduling)
 - Different layers communicate through data keys with no direct coupling
 
-### Scheduling Layer's PlanExecutionStrategyBase
-
-The framework provides [`PlanExecutionStrategyBase`](../Origo.Core.Contracts/Planning/README.en.md) as the standard base class for the scheduling layer. It encapsulates the complete lifecycle of intent → plan → step → action:
-
-- **Subscription wiring**: Auto-manages the RAII closed loop for `intent` and `action_status` data subscriptions
-- **Plan advancement**: Intent change restarts the plan; action completion/failure advances to the next step or terminates
-- **Action lifecycle**: Each step automatically does `AddStrategy(StepToActionIndex(step))`; removal happens on advance/termination
-
-Any step type (idle, patrol, standby, etc.) should be implemented as an independent `LifecycleStrategyBase` Action strategy, registered via `StepToActionIndex`. The base class treats all steps uniformly and does not hardcode any specific behavior.
-
-Users only need to implement two abstract methods:
-
-```csharp
-[StrategyIndex("character.scheduling", After = new[] { "character.perception" }, Before = new[] { "character.action" })]
-public sealed class MySchedulingStrategy : PlanExecutionStrategyBase
-{
-    protected override string IntentKey => "my.intent";
-    protected override string IntentStatusKey => "my.intent_status";
-    protected override string PlanStepKey => "my.plan_step";
-    protected override string ActionKey => "my.action";
-    protected override string ActionStatusKey => "my.action_status";
-
-    protected override string? ResolveNextStep(
-        string intent, string currentStep, bool failed, ISndEntity entity) { ... }
-
-    protected override string? StepToActionIndex(string stepType) { ... }
-}
-```
-
 ---
 
 ## Template Best Practices
