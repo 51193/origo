@@ -352,7 +352,7 @@
       "owner": "51193",
       "approver": "51193",
       "approvedAt": "2026-12-05",
-      "mergeTip": "5c8893c280e1f77083484787ca6bdadfa4870558",
+      "mergeTip": "d8ae9fca9136c4abc9c097e8e03ed1352a51d68c",
       "release": "0.1.1",
       "evidence": "No sample, tool, or framework consumer; ledger row snd-extension-helpers; search: git grep -nE '\\.(InvokeStrategy<|EnsureStrategy\\(|IsSameEntityAs\\(|TryGetNumeric\\(|GetNumeric\\(|EnsureReplaceableStrategy\\()' 5c8893c2 -- samples tools Origo.Core Origo.Core.Contracts Origo.Core.Kernel Origo.GodotAdapter Origo.ConsoleBridge Origo.TestSupport ':!**/*Tests/**' ':!tools/ApiInventoryTool*' ':!Origo.Core/Snd/**'",
       "approvedBreakLines": [
