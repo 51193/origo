@@ -6,17 +6,18 @@ namespace Origo.Core.Snd.Strategy;
 
 /// <summary>
 ///     Base class for active strategies that exchange JSON payloads with
-///     callers through the generic <c>InvokeStrategy&lt;TInput, TOutput&gt;</c>
-///     extension methods.
+///     callers through the raw
+///     <c>InvokeStrategy(string strategyIndex, object? input = null)</c>
+///     method.
 ///     <para>
 ///         The base class owns the serialization contract: the raw input
-///         string is deserialized to <typeparamref name="TInput" /> and the
-///         <see cref="Execute" /> result is serialized back to a JSON string
-///         (which the generic extensions then deserialize to the expected
-///         output type). Subclasses implement strongly-typed logic only and
-///         return plain objects (strings, bools, POCOs, ...) — never
-///         pre-serialized JSON. Use <see cref="ActiveStrategyResults" /> for
-///         the conventional success/error strings.
+///         is deserialized to <typeparamref name="TInput" /> and the
+///         <see cref="Execute" /> result is serialized back to a JSON string;
+///         callers deserialize that string to the expected output type.
+///         Subclasses implement strongly-typed logic only and return plain
+///         objects (strings, bools, POCOs, ...) — never pre-serialized JSON.
+///         Use <see cref="ActiveStrategyResults" /> for the conventional
+///         success/error strings.
 ///     </para>
 ///     <para>
 ///         Invalid or non-JSON input yields the conventional error result

@@ -49,7 +49,7 @@ and [Godot adapter benchmarks](../Origo.GodotAdapter.Tests/Serialization.en.md) 
 |-----------------|---------------------|-------------------|
 | `DictLookup_TryExtract_vs_BoxedDict` | `SndDataManager.TryGetData<T>`: dictionary lookup hit then extract via `TryGetXxx` | `Dictionary<string,TypedData>` + `TryGetXxx` vs `Dictionary<string,object>` + `is T` |
 | `DictInsert_FactoryCreate_vs_BoxedDict` | `SndDataManager.SetData<T>`: construct value and write to dictionary | Generated factory `Create` / implicit conversion + insert vs boxed insert |
-| `MultiTypeExtractionChain_Generated_vs_Boxed` | `TryGetNumeric` cross-numeric type sequential try-read | Generated `TryGetSingle→TryGetInt32→TryGetInt64→TryGetDouble` chain vs `is float→is int→is long→is double` chain |
+| `MultiTypeExtractionChain_Generated_vs_Boxed` | Cross-numeric type sequential try-read | Generated `TryGetSingle→TryGetInt32→TryGetInt64→TryGetDouble` chain vs `is float→is int→is long→is double` chain |
 | `ObserverNotify_Generated_vs_Boxed` | Observer callback passing old/new values with type check | Passing `(TypedData, TypedData)` + `TryGetString` vs passing `(object?, object?)` + `is string` |
 | `HeterogeneousDictIteration_GeneratedData_vs_BoxedDict` | Iterating heterogeneous data dictionary, converting each entry to `object` via `TypedDataObjectConverter.ToObject` | Generated `ToObject` (object-ification) vs pure `object` pass-through |
 
