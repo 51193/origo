@@ -118,7 +118,7 @@ public sealed class DamageTickStrategy : LifecycleStrategyBase
 ### JSON contract for active strategies (ActiveStrategyJsonBase)
 
 Active strategies (`ActiveStrategyBase`) exchange JSON payloads with callers through the
-raw `InvokeStrategy(string strategyIndex, string? input)` methods; callers serialize the
+raw `InvokeStrategy(string strategyIndex, object? input = null)` method; callers serialize the
 input and deserialize the result. **Return values must be valid JSON** when the caller
 deserializes them; a bare string (e.g. `"ok"`) is not JSON, so the caller must handle it
 explicitly. Prefer
