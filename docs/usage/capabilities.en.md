@@ -47,6 +47,7 @@ per-box profiles, the continue lifecycle, and the save metadata.
 | Session topology | The active session set, keys, levels, and processing flags are encoded in the progress data | [Session Model](session-model.en.md) |
 | Level identity | A level is held by at most one session; conflicts fail before mounting | [Session Model](session-model.en.md) |
 | Level switching | Foreground switches persist the old level, resolve the target, mount it, and persist the new topology as one ordered operation | [Persistence Flow](persistence-flow.en.md) |
+| Box-preserving foreground swap | `RequestSwapForegroundLevel` persists the old foreground, remounts it as a background session with `syncProcess`, and mounts the target background as the new foreground; both boxes and their state survive the switch | [Runtime/Lifecycle](../Origo.Core.Kernel/Runtime/Lifecycle/README.en.md) |
 
 ## Persistence
 
