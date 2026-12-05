@@ -202,7 +202,7 @@ Origo.Core.Kernel/    # Kernel implementation assembly (packaged inside Origo.Co
 └── StateMachine/     # Stack state machine and persistence models
 
 Origo.Core/           # Consumer shell package
-├── Snd/              # SND shell extensions and archetype loader
+├── Snd/              # SND shell extensions
 └── OrigoHost.cs      # Host facade over internal kernel ports
 
 Origo.SourceGeneration/  # Roslyn source generator

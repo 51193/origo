@@ -4,7 +4,7 @@
 
 ## Overview
 
-Performance baseline data and design trade-off analysis for the Origo framework, covering subsystems including TypedData inline storage, entity lifecycle, Observer topology, DataSourceNode trees, Blackboard, Save persistence, concurrent queues, random number generation, Strategy performance, and more.
+Performance baseline data and design trade-off analysis for the Origo framework, covering subsystems including TypedData inline storage, entity lifecycle, Observer topology, DataSourceNode trees, Blackboard, Save persistence, concurrent queues, Strategy performance, and more.
 
 ## Files
 
@@ -38,7 +38,7 @@ bash scripts/bash/benchmark.sh
 This script runs three benchmark suites sequentially (all marked `[Trait("Category","Benchmark")]`, excluded from `test.sh`, and run with a detailed console logger) and verifies that every `BENCH` metric key is unique within a run before comparing baselines; duplicate keys fail immediately:
 
 - **SG Pure Micro-Benchmarks** — `Origo.SourceGeneration.Tests`
-- **Core Benchmarks** — `Origo.Core.Tests` (TypedData real-world simulation + entity lifecycle + Observer topology + DataSourceNode + Blackboard + Save + concurrent queue + random + Strategy performance)
+- **Core Benchmarks** — `Origo.Core.Tests` (TypedData real-world simulation + entity lifecycle + Observer topology + DataSourceNode + Blackboard + Save + concurrent queue + Strategy performance)
 - **Godot Adapter Benchmarks** — `Origo.GodotAdapter.Tests`
 
 ---

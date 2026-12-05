@@ -18,7 +18,7 @@ bash scripts/bash/benchmark.sh
 This script runs three benchmark suites sequentially (all marked `[Trait("Category","Benchmark")]`, excluded from `test.sh`, run only once here):
 
 - **SG Pure Micro-Benchmarks** — `Origo.SourceGeneration.Tests/Benchmarks/TypedDataGeneratedBenchmarkTests.cs`
-- **Core Subsystem Benchmarks** — `Origo.Core.Tests` (TypedData real-world simulation + entity lifecycle + Observer topology + DataSourceNode + Blackboard + Save + concurrent queue + random + Strategy performance)
+- **Core Subsystem Benchmarks** — `Origo.Core.Tests` (TypedData real-world simulation + entity lifecycle + Observer topology + DataSourceNode + Blackboard + Save + concurrent queue + Strategy performance)
 - **Godot Adapter Benchmarks** — `Origo.GodotAdapter.Tests` (Godot registered type TypedData read/write/conversion throughput)
 
 ## Regression Gate (benchmark.sh comparison)
@@ -273,15 +273,6 @@ reports separate `SnapshotWrite` rows, which have no baseline entry.
 | Enqueue × 1,000 | 1,000 | 33.50 us | 29.85 Mops/s | 47.53 KB |
 | Enqueue × 10,000 | 10,000 | 4.34 ms | 2.31 Mops/s | 568.81 KB |
 | Enqueue × 50,000 | 50,000 | 976.30 us | 51.21 Mops/s | 2.53 MB |
-
-### Random (XorShift128+)
-
-| Scenario | Iterations | Elapsed | Throughput | Allocation |
-|------|--------|------|------|------|
-| NextUInt64 | 5,000,000 | 5.43 ms | 920.22 Mops/s | 0 B |
-| NextInt64 | 5,000,000 | 5.43 ms | 920.06 Mops/s | 0 B |
-| NextInt32 | 5,000,000 | 5.43 ms | 920.01 Mops/s | 0 B |
-| Standalone NextUInt64 | 10,000,000 | 10.87 ms | 919.77 Mops/s | 0 B |
 
 ### Strategy Performance
 

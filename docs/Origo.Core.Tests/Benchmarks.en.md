@@ -9,8 +9,7 @@ This benchmark suite covers throughput and allocation characteristics of Origo f
 TypedData-related benchmarks compare source-generated `TypedData` (inline storage + Kind dispatch) against
 an unoptimized "boxed into `Dictionary<string, object>`" implementation on paths close to real usage;
 remaining benchmarks measure performance characteristics of entity lifecycle, Observer topology,
-DataSourceNode tree construction/traversal, Blackboard read/write, Save persistence, concurrent queues,
-random number generation, and Strategy pool subsystems.
+DataSourceNode tree construction/traversal, Blackboard read/write, Save persistence, concurrent queues, and Strategy pool subsystems.
 
 Benchmarks are marked `[Trait("Category","Benchmark")]`, excluded from `test.sh`'s full test run via
 `--filter "Category!=Benchmark"`, and instead run as a separate step by `scripts/bash/benchmark.sh`.

@@ -17,7 +17,7 @@ Stable contracts and shared pure helpers live in
 |-----------|------------|---------|
 | [Contracts](../Origo.Core.Contracts/README.en.md) | Stable contracts | Interfaces, pure data, strategy bases, metadata, and shared shell helpers |
 | [Kernel](../Origo.Core.Kernel/README.en.md) | Kernel implementation assembly | Runtime, SND, save/storage, data source, console routing, and kernel ports; packaged inside `Origo.Core`, not a separate package |
-| [Snd](Snd/README.en.md) | SND shell helpers | Active-strategy, entity-identity, numeric-read, and archetype extensions |
+| [Snd](Snd/README.en.md) | SND shell helpers | Active-strategy, entity-identity, and numeric-read extensions |
 
 ## This Layer's Files
 
