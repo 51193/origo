@@ -216,7 +216,7 @@ fail-fast behavior, or architectural isolation.
 
 Source and documentation describe current state and do not use
 version-evolution markers. Every compatible shell API records an
-owner and a next `0.y.0` removal condition in the contract baseline.
+owner and a default removal condition in the contract baseline.
 
 ## Implementation plan
 
