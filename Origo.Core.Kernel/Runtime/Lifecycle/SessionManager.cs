@@ -22,7 +22,7 @@ namespace Origo.Core.Runtime.Lifecycle;
 ///     Fully manages the lifecycle of all <see cref="ISessionRun" /> instances: creation, holding,
 ///     serialization/deserialization, and destruction.
 /// </summary>
-internal sealed class SessionManager : ISessionManager
+internal sealed class SessionManager : ISessionManagerFrameDriver
 {
     private const string _logTag = nameof(SessionManager);
     private readonly ISndSceneHost _adapterSceneHost;

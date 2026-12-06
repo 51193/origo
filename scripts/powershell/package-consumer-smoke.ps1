@@ -1,5 +1,5 @@
 # Shell-only package consumer smoke test for Windows.
-# Packs the five shell/kernel packages, validates the package graph, restores
+# Packs the four shell packages, validates the package graph, restores
 # the tracked consumer fixtures through PackageReference only, builds them,
 # runs the Core-only, ConsoleBridge, and Godot entry paths, and checks kernel
 # compile-asset isolation.
@@ -71,7 +71,7 @@ function Get-OrigoNuspecInfo {
 
 function Test-OrigoPackageSet {
     param([string]$Directory, [string]$ExpectedVersion, [string]$GodotVersion)
-    $expected = @('Origo.Core.Contracts', 'Origo.Core.Kernel', 'Origo.Core', 'Origo.GodotAdapter', 'Origo.ConsoleBridge')
+    $expected = @('Origo.Core.Contracts', 'Origo.Core', 'Origo.GodotAdapter', 'Origo.ConsoleBridge')
     $packagesById = @{}
     $archives = @()
     $failures = New-Object System.Collections.Generic.List[string]
@@ -107,8 +107,7 @@ function Test-OrigoPackageSet {
 
         $pairing = @{
             'Origo.ConsoleBridge' = @{ 'Origo.Core.Contracts' = $ExpectedVersion }
-            'Origo.Core' = @{ 'Origo.Core.Contracts' = $ExpectedVersion; 'Origo.Core.Kernel' = $ExpectedVersion }
-            'Origo.Core.Kernel' = @{ 'Origo.Core.Contracts' = $ExpectedVersion }
+            'Origo.Core' = @{ 'Origo.Core.Contracts' = $ExpectedVersion }
             'Origo.GodotAdapter' = @{ 'Origo.Core' = $ExpectedVersion; 'GodotSharp' = $GodotVersion }
         }
         foreach ($id in $pairing.Keys) {
@@ -133,8 +132,7 @@ function Test-OrigoPackageSet {
 
         $expectedOrigoDeps = @{
             'Origo.Core.Contracts' = @()
-            'Origo.Core.Kernel' = @('Origo.Core.Contracts')
-            'Origo.Core' = @('Origo.Core.Contracts', 'Origo.Core.Kernel')
+            'Origo.Core' = @('Origo.Core.Contracts')
             'Origo.GodotAdapter' = @('Origo.Core')
             'Origo.ConsoleBridge' = @('Origo.Core.Contracts')
         }
@@ -155,10 +153,18 @@ function Test-OrigoPackageSet {
                 $failures.Add('Origo.Core.Contracts is missing analyzers/dotnet/cs/Origo.SourceGeneration.dll')
             }
         }
-        foreach ($shell in @('Origo.Core', 'Origo.GodotAdapter', 'Origo.ConsoleBridge')) {
+        if ($packagesById.ContainsKey('Origo.Core')) {
+            $embedded = @($packagesById['Origo.Core'].Archive.Entries |
+                Where-Object { $_.FullName -like 'lib/*/Origo.Core.Kernel.dll' })
+            if ($embedded.Count -eq 0) {
+                $failures.Add('Origo.Core: kernel implementation assembly is not embedded in lib/.')
+            }
+        }
+        foreach ($shell in @('Origo.GodotAdapter', 'Origo.ConsoleBridge')) {
             if (-not $packagesById.ContainsKey($shell)) { continue }
-            $leaked = $packagesById[$shell].Archive.Entries | Where-Object { $_.FullName.EndsWith('/Origo.Core.Kernel.dll') }
-            if ($null -ne $leaked) {
+            $leaked = @($packagesById[$shell].Archive.Entries |
+                Where-Object { $_.FullName.EndsWith('/Origo.Core.Kernel.dll') })
+            if ($leaked.Count -gt 0) {
                 $failures.Add($shell + ': kernel implementation assembly embedded')
             }
         }
@@ -206,7 +212,8 @@ function Invoke-OrigoExpectedBuildFailure {
     param(
         [string]$Project,
         [string]$WorkingDirectory,
-        [string]$Label
+        [string]$Label,
+        [string]$ExpectedDiagnostic
     )
     $result = Invoke-OrigoDotnet -Arguments @(
         'build', $Project, '--configuration', 'Release', '-warnaserror',
@@ -215,9 +222,9 @@ function Invoke-OrigoExpectedBuildFailure {
     if ($result.ExitCode -eq 0) {
         throw ($Label + ' unexpectedly succeeded; kernel compile assets leaked.')
     }
-    if ($result.Output -notmatch 'CS0246') {
+    if ($result.Output -notmatch $ExpectedDiagnostic) {
         Write-Host $result.Output
-        throw ($Label + ' failed without the expected CS0246 diagnostic.')
+        throw ($Label + ' failed without the expected ' + $ExpectedDiagnostic + ' diagnostic.')
     }
 }
 
@@ -230,7 +237,6 @@ try {
 
     $packProjects = @(
         'Origo.Core.Contracts\Origo.Core.Contracts.csproj',
-        'Origo.Core.Kernel\Origo.Core.Kernel.csproj',
         'Origo.Core\Origo.Core.csproj',
         'Origo.GodotAdapter\Origo.GodotAdapter.csproj',
         'Origo.ConsoleBridge\Origo.ConsoleBridge.csproj'
@@ -276,7 +282,7 @@ try {
     if (-not (Test-OrigoAssetsCache $assets.FullName $packages)) {
         throw 'Package restore did not use the isolated NuGet package cache.'
     }
-    foreach ($packageId in @('Origo.Core', 'Origo.GodotAdapter', 'Origo.Core.Contracts', 'Origo.Core.Kernel')) {
+    foreach ($packageId in @('Origo.Core', 'Origo.GodotAdapter', 'Origo.Core.Contracts')) {
         if (-not (Test-OrigoAssetsPackage $assets.FullName $packageId)) {
             throw ('Package restore did not resolve ' + $packageId + '.')
         }
@@ -296,7 +302,7 @@ try {
             throw ('ConsoleBridge consumer restore did not resolve ' + $packageId + '.')
         }
     }
-    foreach ($packageId in @('Origo.Core', 'Origo.Core.Kernel')) {
+    foreach ($packageId in @('Origo.Core')) {
         if (Test-OrigoAssetsPackage $consoleAssets.FullName $packageId) {
             throw ('ConsoleBridge consumer unexpectedly resolved ' + $packageId + '.')
         }
@@ -320,10 +326,10 @@ try {
     Write-Host 'CONSOLE_BRIDGE_PACKAGE_CONSUMER_OK'
 
     Copy-Item -Path (Join-Path $consoleConsumer 'KernelLeakProbe.cs.template') -Destination (Join-Path $consoleConsumer 'KernelLeakProbe.cs') -Force
-    Invoke-OrigoExpectedBuildFailure 'OrigoConsoleBridgePackageConsumer.csproj' $consoleConsumer 'ConsoleBridge kernel leak probe'
+    Invoke-OrigoExpectedBuildFailure 'OrigoConsoleBridgePackageConsumer.csproj' $consoleConsumer 'ConsoleBridge kernel leak probe' 'CS0246'
 
     Copy-Item -Path (Join-Path $probe 'KernelLeakProbe.cs.template') -Destination (Join-Path $probe 'KernelLeakProbe.cs') -Force
-    Invoke-OrigoExpectedBuildFailure 'OrigoShellPackageConsumer.csproj' $probe 'Shell kernel leak probe'
+    Invoke-OrigoExpectedBuildFailure 'OrigoShellPackageConsumer.csproj' $probe 'Shell kernel leak probe' 'CS0122'
 
     Invoke-OrigoDotnet -Arguments @('restore', 'OrigoCorePackageConsumer.csproj', $versionArg) -WorkingDirectory $coreConsumer
     $coreAssets = Get-OrigoAssets $coreConsumer
@@ -331,7 +337,7 @@ try {
     if (-not (Test-OrigoAssetsCache $coreAssets.FullName $packages)) {
         throw 'Core-only consumer restore did not use the isolated NuGet package cache.'
     }
-    foreach ($packageId in @('Origo.Core', 'Origo.Core.Contracts', 'Origo.Core.Kernel')) {
+    foreach ($packageId in @('Origo.Core', 'Origo.Core.Contracts')) {
         if (-not (Test-OrigoAssetsPackage $coreAssets.FullName $packageId)) {
             throw ('Core-only consumer restore did not resolve ' + $packageId + '.')
         }
@@ -353,7 +359,7 @@ try {
     }
     Write-Host 'CORE_CONSUMER_STARTUP_OK'
     Copy-Item -Path (Join-Path $coreConsumer 'KernelLeakProbe.cs.template') -Destination (Join-Path $coreConsumer 'KernelLeakProbe.cs') -Force
-    Invoke-OrigoExpectedBuildFailure 'OrigoCorePackageConsumer.csproj' $coreConsumer 'Core kernel leak probe'
+    Invoke-OrigoExpectedBuildFailure 'OrigoCorePackageConsumer.csproj' $coreConsumer 'Core kernel leak probe' 'CS0122'
 
     $godot = Get-OrigoGodotBinary
     Set-OrigoGodotUserData
@@ -376,7 +382,12 @@ try {
         Write-Host $startup.Output
         throw 'Consumer startup did not complete the authored demo capability scenario.'
     }
+    if ($startup.Output -notmatch 'CONTENT_CONSUMER_OK') {
+        Write-Host $startup.Output
+        throw 'Consumer startup did not exercise the Content facet.'
+    }
     Write-Host 'DEMO_CONSUMER_OK'
+    Write-Host 'CONTENT_CONSUMER_OK'
     Write-Host 'SHELL_CONSUMER_STARTUP_OK'
     Write-Host ''
     Write-Host 'Package consumer smoke: OK'

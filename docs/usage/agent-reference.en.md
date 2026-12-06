@@ -91,7 +91,7 @@ public sealed class HpWatcher : ObserverStrategyBase
             ? (true, value)
             : (false, 0);
         if (found && hp <= 0)
-            ctx.Save.RequestSaveGame("game_over");
+            ctx.Persistence.Save.RequestSaveGame("game_over");
     }
 }
 ```
@@ -103,12 +103,14 @@ are persisted and restored by the framework; do not manually reconnect them in
 ### Invoke an active strategy
 
 Active strategies are indexed services separate from passive lifecycle
-strategies. Typed helpers live in the Core shell; see
-[Core/Snd](../Origo.Core/Snd/README.en.md).
+strategies. Invoke them through `ISndEntity.InvokeStrategy`; see
+[Strategy Testing](strategy-testing.en.md).
 
 ```csharp
-var result = entity.InvokeStrategy<DamageInput, DamageResult>(
-    "game.damage_service", new DamageInput(target, 10));
+// The generic helpers were removed in 0.1.1; serialize/deserialize at the call site.
+var input = JsonSerializer.Serialize(new DamageInput(target, 10));
+var result = entity.InvokeStrategy("game.damage_service", input);
+var damage = result is string json ? JsonSerializer.Deserialize<DamageResult>(json) : null;
 ```
 
 ## Sessions and persistence
@@ -141,19 +143,12 @@ save-slot operations, and help. The authoritative command list is
 
 `ISndContext` exposes capabilities through typed companion properties:
 
-- `Blackboard`
-- `Deferred`
-- `Template`
-- `ConsoleAccess`
-- `StateMachines`
-- `Save`
-- `Lifecycle`
-- `FileAccess`
-- `ArchiveFileAccess`
-- `StateMachineContext`
+- `State` (exposes `Blackboard`, `StateMachines`, and `StateMachineContext`)
+- `Runtime` (exposes `Deferred` and `ConsoleAccess`)
+- `Persistence` (exposes `Save`, `Lifecycle`, `ArchiveFileAccess`, `SaveRootPath`, and `InitialSaveRootPath`)
+- `Content` (exposes `Template`, `FileAccess`, and `EntryConfigPath`)
 
-It also exposes `Bootstrap`, `Shutdown`, `SaveRootPath`,
-`InitialSaveRootPath`, and `EntryConfigPath`. `Shutdown` is idempotent and
+It also exposes `Bootstrap` and `Shutdown`. `Shutdown` is idempotent and
 rejects teardown while a load/save/change-level workflow is in progress or
 while a level-switch teardown owns the session set.
 

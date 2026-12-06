@@ -136,7 +136,6 @@ STAGING_COMMAND = (
 )
 RELEASE_PACK_PROJECTS = (
     "Origo.Core.Contracts/Origo.Core.Contracts.csproj",
-    "Origo.Core.Kernel/Origo.Core.Kernel.csproj",
     "Origo.Core/Origo.Core.csproj",
     "Origo.GodotAdapter/Origo.GodotAdapter.csproj",
     "Origo.ConsoleBridge/Origo.ConsoleBridge.csproj",
@@ -1566,13 +1565,13 @@ def _weekly_snapshot_errors(workflow: dict) -> list[str]:
                 "the weekly check must require a pre-release"
             ),
             'expected_snapshot_assets': (
-                "the weekly check must compare the exact fifteen expected snapshot asset names"
+                "the weekly check must compare the exact fourteen expected snapshot asset names"
             ),
             'LC_ALL=C sort': (
                 "the weekly check must sort asset names in a locale-independent order"
             ),
             '"$assets" == "$expected"': (
-                "the weekly check must require all fifteen expected snapshot assets by name"
+                "the weekly check must require all fourteen expected snapshot assets by name"
             ),
             'Origo.ConsoleBridge.${version}.nupkg': (
                 "the weekly check must expect Origo.ConsoleBridge.${version}.nupkg"
@@ -1582,9 +1581,6 @@ def _weekly_snapshot_errors(workflow: dict) -> list[str]:
             ),
             'Origo.Core.Contracts.${version}.nupkg': (
                 "the weekly check must expect Origo.Core.Contracts.${version}.nupkg"
-            ),
-            'Origo.Core.Kernel.${version}.nupkg': (
-                "the weekly check must expect Origo.Core.Kernel.${version}.nupkg"
             ),
             'Origo.GodotAdapter.${version}.nupkg': (
                 "the weekly check must expect Origo.GodotAdapter.${version}.nupkg"
@@ -2132,13 +2128,13 @@ def main() -> int:
         for project, pack_index in zip(RELEASE_PACK_PROJECTS, pack_indices):
             if pack_index is None:
                 errors.append(
-                    f"release job must pack {project} so the five-package release "
+                    f"release job must pack {project} so the four-package release "
                     "set is complete."
                 )
         package_index = _step_index_with_run(release_steps, PACKAGE_VALIDATOR)
         if package_index is None:
             errors.append(
-                f"release job must run bash {PACKAGE_VALIDATOR} so the five package "
+                f"release job must run bash {PACKAGE_VALIDATOR} so the four package "
                 "identities and shell/kernel pairing are validated."
             )
         else:
@@ -2175,7 +2171,7 @@ def main() -> int:
                 "release job must run the staged artifact-set validator "
                 f"(bash {ARTIFACTS_VALIDATOR}) after source-archive validation and "
                 "before moving the tag so the attached artifact set is exactly the "
-                "documented fifteen names."
+                "documented fourteen names."
             )
         else:
             artifacts_env = release_steps[artifacts_index].get("env")
@@ -2225,7 +2221,7 @@ def main() -> int:
             ("test gate", test_index),
             ("benchmark gate", benchmark_index),
             ("package consumer smoke", package_smoke_index),
-            ("packing the five packages", last_pack_index),
+            ("packing the four packages", last_pack_index),
             ("release package validation", package_index),
             ("the NuGet config copy", nuget_index),
             ("the documentation snapshot", docs_index),

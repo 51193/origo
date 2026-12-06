@@ -90,11 +90,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\powershell\test.ps1
 - **Native paths**: all paths are native Windows paths; there is no
   `cygpath`/MSYS path conversion in this suite.
 
-`package-consumer-smoke.ps1` validates the five-package graph directly from the
+`package-consumer-smoke.ps1` validates the four-package graph directly from the
 `.nupkg` nuspec files, restores the tracked consumer fixtures through a local
 NuGet feed, checks the isolated package cache, runs the ConsoleBridge and Godot
-public entry paths, and verifies that kernel compile assets are not reachable
-from the shell packages. No Bash or shell pipeline is involved.
+public entry paths, and verifies that kernel implementation types are not accessible
+from the shell packages (CS0122 for the Core consumers, CS0246 for the
+ConsoleBridge consumer). No Bash or shell pipeline is involved.
 
 ## CI and Platform Parity
 

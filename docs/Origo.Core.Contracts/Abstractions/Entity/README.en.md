@@ -29,7 +29,7 @@ Defines the abstract interface system for SND entities following ISP. Five capab
 | `TryGetData<T>(name, out value)` | Out-parameter variant of the safe read, supporting the `if (TryGetData("hp", out var hp))` idiom without discarding the found flag |
 | `GetData<T>(name)` | Strong-assertion read; throws `InvalidOperationException` if missing/type-mismatch. For callers that know the data must exist (fail-fast) |
 
-> Data change observation is not on this interface. Reacting to data changes goes through `ObserverStrategyBase.OnDataChanged`, mounted via `ISndObserverStrategyAccess`. See [Snd/Strategy](../../../Origo.Core/Snd/Strategy/README.en.md).
+> Data change observation is not on this interface. Reacting to data changes goes through `ObserverStrategyBase.OnDataChanged`, mounted via `ISndObserverStrategyAccess`. See [Snd/Strategy](../../Snd/Strategy/README.en.md).
 
 ### ISndNodeAccess
 

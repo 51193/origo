@@ -35,7 +35,7 @@ public class EntityKillTests
             Assert.True(session.FindByName("E")!.IsPendingKill);
             Assert.DoesNotContain("before_dead", KillProbeStrategy.Events); // deferred: not triggered yet
 
-            ctx.Runtime.SessionManager.KillPendingAllSessions();
+            ((ISessionManagerFrameDriver)ctx.Runtime.SessionManager).KillPendingAllSessions();
             Assert.Contains("before_dead", KillProbeStrategy.Events);
             Assert.Null(session.FindByName("E"));
         }
@@ -116,7 +116,7 @@ public class EntityKillTests
         foreach (var e in session.GetEntities())
             if (!e.IsPendingKill)
                 session.RequestKillEntity(e.Name);
-        ctx.Runtime.SessionManager.KillPendingAllSessions();
+        ((ISessionManagerFrameDriver)ctx.Runtime.SessionManager).KillPendingAllSessions();
 
         Assert.Null(host.FindByName("A"));
         Assert.Null(host.FindByName("B"));
@@ -132,7 +132,7 @@ public class EntityKillTests
         var session = ctx.Runtime.SessionManager.ForegroundSession!;
         foreach (var e in session.GetEntities())
             session.RequestKillEntity(e.Name);
-        ctx.Runtime.SessionManager.KillPendingAllSessions();
+        ((ISessionManagerFrameDriver)ctx.Runtime.SessionManager).KillPendingAllSessions();
         Assert.Empty(session.GetEntities());
 
         var ex = Record.Exception(() =>
@@ -157,7 +157,7 @@ public class EntityKillTests
         try
         {
             session.RequestKillEntity("E");
-            ctx.Runtime.SessionManager.KillPendingAllSessions();
+            ((ISessionManagerFrameDriver)ctx.Runtime.SessionManager).KillPendingAllSessions();
 
             Assert.Contains("before_dead", KillProbeStrategy.Events);
             Assert.Null(host.FindByName("E"));
@@ -189,7 +189,7 @@ public class EntityKillTests
             session.RequestKillEntity("B");
 
             var ex = Assert.Throws<InvalidOperationException>(
-                () => ctx.Runtime.SessionManager.KillPendingAllSessions());
+                () => ((ISessionManagerFrameDriver)ctx.Runtime.SessionManager).KillPendingAllSessions());
             Assert.Contains("intentional before_dead failure", ex.Message);
 
             Assert.Null(host.FindByName("A"));
@@ -259,7 +259,7 @@ public class EntityKillTests
         var session = ctx.Runtime.SessionManager.ForegroundSession!;
         SpawnEntityWithoutStrategy(session, "E");
 
-        var ex = Record.Exception(() => ctx.Runtime.SessionManager.KillPendingAllSessions());
+        var ex = Record.Exception(() => ((ISessionManagerFrameDriver)ctx.Runtime.SessionManager).KillPendingAllSessions());
         Assert.Null(ex);
         Assert.NotNull(host.FindByName("E"));
     }
@@ -276,7 +276,7 @@ public class EntityKillTests
         session.RequestKillEntity("E");
         Assert.True(host.FindByName("E")!.IsPendingKill);
 
-        ctx.Runtime.SessionManager.KillPendingAllSessions();
+        ((ISessionManagerFrameDriver)ctx.Runtime.SessionManager).KillPendingAllSessions();
 
         Assert.Null(host.FindByName("E"));
     }
@@ -466,10 +466,10 @@ public class EntityKillTests
         Assert.True(session.FindByName("B")!.IsPendingKill);
     }
 
-    // ── Full integration: Process → RequestKill → Flush ────────────────
+    // ── Explicit frame-step sequence: RequestKill → kill sweep ─────────
 
     [Fact]
-    public void FullCycle_ProcessMarksThenFlushRemoves()
+    public void ExplicitFrameSteps_RequestKillThenSweepRemoves()
     {
         var (ctx, host, _) = SetupKillTest();
         var session = ctx.Runtime.SessionManager.ForegroundSession!;
@@ -477,13 +477,11 @@ public class EntityKillTests
 
         var entity = host.FindByName("E");
         Assert.NotNull(entity);
-        entity.SetData("should_kill", true);
 
-        ctx.Runtime.SessionManager.ProcessAllSessions(0.016, includeForeground: true);
         session.RequestKillEntity("E");
         Assert.True(entity.IsPendingKill);
 
-        ctx.Runtime.SessionManager.KillPendingAllSessions();
+        ((ISessionManagerFrameDriver)ctx.Runtime.SessionManager).KillPendingAllSessions();
 
         Assert.Null(host.FindByName("E"));
     }

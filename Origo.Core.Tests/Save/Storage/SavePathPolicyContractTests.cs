@@ -159,7 +159,7 @@ public class SavePathPolicyContractTests
         fs.SeedFile($"root/{policy.GetSaveDirectory("001")}/dummy.txt", "");
 
         // EnumerateSaveIds must use the policy's own slot layout.
-        var ids = ctx.Save.ListSaves();
+        var ids = ((ISndContext)ctx).Persistence.Save.ListSaves();
         Assert.Contains("001", ids);
     }
 
@@ -185,7 +185,7 @@ public class SavePathPolicyContractTests
         var metaRel = policy.GetCustomMetaFile(saveRel);
         fs.SeedFile($"root/{metaRel}", "display_name: Test Save\n");
 
-        var entries = ctx.Save.ListSavesWithMetaData();
+        var entries = ((ISndContext)ctx).Persistence.Save.ListSavesWithMetaData();
         Assert.Single(entries);
         Assert.Equal("002", entries[0].SaveId);
         Assert.True(entries[0].MetaData.ContainsKey("display_name"));

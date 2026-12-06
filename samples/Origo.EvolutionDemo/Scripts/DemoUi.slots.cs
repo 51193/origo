@@ -27,7 +27,7 @@ public partial class DemoUi
         IReadOnlyList<SaveMetaDataEntry> entries;
         try
         {
-            entries = _entry.Context.Save.ListSavesWithMetaData();
+            entries = _entry.Context.Persistence.Save.ListSavesWithMetaData();
         }
         catch (Exception ex)
         {

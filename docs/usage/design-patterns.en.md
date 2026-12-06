@@ -54,10 +54,10 @@ public override void AfterSpawn(ISndEntity entity, ISndContext ctx)
     var node = entity.GetNode("root").GetNativeNode();
     if (node is Node3D node3d)
     {
-        var (fx, gx) = entity.TryGetData<int>("grid_x");
-        var (fz, gz) = entity.TryGetData<int>("grid_z");
+        var (fx, gx) = entity.TryGetData<int>("cell_x");
+        var (fz, gz) = entity.TryGetData<int>("cell_z");
         if (fx && fz)
-            node3d.GlobalPosition = GridToWorld(gx, gz);
+            node3d.GlobalPosition = CellToWorld(gx, gz);
     }
 }
 
@@ -66,10 +66,10 @@ public override void AfterLoad(ISndEntity entity, ISndContext ctx)
     var node = entity.GetNode("root").GetNativeNode();
     if (node is Node3D node3d)
     {
-        var (fx, gx) = entity.TryGetData<int>("grid_x");
-        var (fz, gz) = entity.TryGetData<int>("grid_z");
+        var (fx, gx) = entity.TryGetData<int>("cell_x");
+        var (fz, gz) = entity.TryGetData<int>("cell_z");
         if (fx && fz)
-            node3d.GlobalPosition = GridToWorld(gx, gz);
+            node3d.GlobalPosition = CellToWorld(gx, gz);
     }
 }
 ```
@@ -88,9 +88,6 @@ public sealed class EntityInitStrategy : LifecycleStrategyBase
 {
     public override void AfterSpawn(ISndEntity entity, ISndContext ctx)
     {
-        // Load numeric recipe
-        LoadArchetypeAttributes(entity, ctx);
-
         // Dynamically add runtime strategies
         entity.AddStrategy("game.entity.perception");
         entity.AddStrategy("game.entity.scheduling");
@@ -184,8 +181,11 @@ Applicable scenarios:
 
 ```csharp
 var target = entity.OwningSession.FindByName("TraversabilityManager");
-var path = target.InvokeStrategy<GridPos[], List<GridPos>>(
-    "traversability.find_path", new[] { start, end });
+// `Cell` is a consumer-defined path cell; Origo no longer owns grid types.
+// The generic helpers were removed in 0.1.1; serialize/deserialize at the call site.
+var input = JsonSerializer.Serialize(new { start, end });
+var result = target.InvokeStrategy("traversability.find_path", input);
+var path = result is string json ? JsonSerializer.Deserialize<Cell[]>(json) : null;
 ```
 
 > **Deferred direction**: `InvokeStrategy` currently routes a globally unique index to a single implementation; if many entities share the same interaction verb, evaluate "contract name + per-entity implementation binding" dispatch with multiple implementations per index. Current workarounds are switching on entity fields inside one strategy or calling concrete indices directly. See [#46](https://github.com/51193/origo/issues/46) for the full trade-off.
@@ -270,35 +270,6 @@ Design points:
 - Continuously running subsystems (pathfinding, movement) declare ordering constraints with decision systems (perception, scheduling)
 - Different layers communicate through data keys with no direct coupling
 
-### Scheduling Layer's PlanExecutionStrategyBase
-
-The framework provides [`PlanExecutionStrategyBase`](../Origo.Core.Contracts/Planning/README.en.md) as the standard base class for the scheduling layer. It encapsulates the complete lifecycle of intent → plan → step → action:
-
-- **Subscription wiring**: Auto-manages the RAII closed loop for `intent` and `action_status` data subscriptions
-- **Plan advancement**: Intent change restarts the plan; action completion/failure advances to the next step or terminates
-- **Action lifecycle**: Each step automatically does `AddStrategy(StepToActionIndex(step))`; removal happens on advance/termination
-
-Any step type (idle, patrol, standby, etc.) should be implemented as an independent `LifecycleStrategyBase` Action strategy, registered via `StepToActionIndex`. The base class treats all steps uniformly and does not hardcode any specific behavior.
-
-Users only need to implement two abstract methods:
-
-```csharp
-[StrategyIndex("character.scheduling", After = new[] { "character.perception" }, Before = new[] { "character.action" })]
-public sealed class MySchedulingStrategy : PlanExecutionStrategyBase
-{
-    protected override string IntentKey => "my.intent";
-    protected override string IntentStatusKey => "my.intent_status";
-    protected override string PlanStepKey => "my.plan_step";
-    protected override string ActionKey => "my.action";
-    protected override string ActionStatusKey => "my.action_status";
-
-    protected override string? ResolveNextStep(
-        string intent, string currentStep, bool failed, ISndEntity entity) { ... }
-
-    protected override string? StepToActionIndex(string stepType) { ... }
-}
-```
-
 ---
 
 ## Template Best Practices
@@ -318,32 +289,6 @@ Strategies read data at runtime via `TryGetData<T>("key")`. The interface does n
   }
 }
 ```
-
-### Template vs. Archetype Responsibility Separation
-
-- **Template (entity topology)** — The complete definition of an entity: strategy composition, node bindings, data key declarations and default values. A template is self-sufficient — it can produce a fully functional entity without any external data.
-- **Archetype (numeric recipe)** — A flexible numeric externalization tool: a collection of properties in flat key-value pair form, containing no behavioral definitions.
-
-There is no mandatory correspondence between the two. A template can work without recipes (relying on its own defaults), can load one recipe at creation time to override defaults, or can load multiple recipes on demand during its lifecycle:
-
-```json
-{
-  "strategy": { "lifecycle_indices": ["item.food"] },
-  "data": {
-    "pairs": {
-      "food.archetype": { "type": "String", "data": "berry" }
-    }
-  }
-}
-```
-
-The strategy loads the corresponding numeric recipe file on demand based on the `food.archetype` data key, obtaining property values like `food.hunger_restore`, `food.texture_index` and writing them into entity data.
-
-Usage principles:
-- Different behavioral capabilities (strategy composition changes) → create a new Template
-- Attribute values need external management (avoid hardcoding, enable reuse and tuning) → create a new Archetype
-- Archetype loading timing and quantity are entirely up to the strategy — batch loading at AfterSpawn, on-demand queries during lifecycle (e.g., equipment stat calculation), or no use at all, are all valid
-- Archetype file format is determined by the framework's file abstraction; not limited to specific suffixes
 
 ### Only Declare Initial Strategies
 

@@ -30,7 +30,7 @@ public class SndContextArchiveFileAccessTests
         return new SndContext(new SndContextParameters(runtime, io, metaAccess, pathResolver, "root", "res://initial", "entry.json"));
     }
 
-    private static ISndArchiveFileAccess AsFileAccess(SndContext ctx) => ctx.ArchiveFileAccess;
+    private static ISndArchiveFileAccess AsFileAccess(SndContext ctx) => ((ISndContext)ctx).Persistence.ArchiveFileAccess;
 
     // ── Correct path: ReadFile ──
 
@@ -290,10 +290,10 @@ public class SndContextArchiveFileAccessTests
     }
 
     [Fact]
-    public void ArchiveFileAccess_IsAccessibleThroughRoleInterface()
+    public void ArchiveFileAccess_IsAccessibleThroughPersistenceFacet()
     {
         var ctx = CreateContext(out _, out _);
-        var access = ctx.ArchiveFileAccess;
+        var access = AsFileAccess(ctx);
 
         Assert.False(access.FileExists("anything.json"));
     }

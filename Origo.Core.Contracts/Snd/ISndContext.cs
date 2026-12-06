@@ -1,6 +1,3 @@
-using Origo.Core.Abstractions.Snd;
-using Origo.Core.Abstractions.StateMachine;
-
 namespace Origo.Core.Snd;
 
 /// <summary>
@@ -9,18 +6,12 @@ namespace Origo.Core.Snd;
 ///     through typed companion properties.
 ///     <para>
 ///         Companion properties by responsibility:
-///         <see cref="Blackboard" /> (blackboard access),
-///         <see cref="Deferred" /> (deferred action queue),
-///         <see cref="Template" /> (template cloning),
-///         <see cref="ConsoleAccess" /> (console I/O),
-///         <see cref="StateMachines" /> (state machines),
-///         <see cref="Save" /> (save / level operations),
-///         <see cref="Lifecycle" /> (lifecycle entry points),
-///         <see cref="FileAccess" /> (static resource file access),
-///         <see cref="ArchiveFileAccess" /> (save-internal file access),
-///         <see cref="StateMachineContext" /> (state machine context).
+///         <see cref="Runtime" /> (deferred actions and console access),
+///         <see cref="State" /> (blackboards, state machines, and the state-machine context),
+///         <see cref="Persistence" /> (save operations, lifecycle entry points, save paths, and save-internal file access),
+///         <see cref="Content" /> (template cloning, static file access, and the entry configuration path).
 ///         Strategy hooks receive the full <c>ISndContext ctx</c> parameter and
-///         access capabilities through secondary access like <c>ctx.Blackboard.SystemBlackboard</c>.
+///         access capabilities through secondary access like <c>ctx.State.Blackboard.SystemBlackboard</c>.
 ///     </para>
 /// </summary>
 public interface ISndContext
@@ -43,42 +34,16 @@ public interface ISndContext
     /// </summary>
     void Shutdown();
 
-    /// <summary>Current save root path.</summary>
-    string SaveRootPath { get; }
+    /// <summary>Frame-adjacent runtime capabilities: deferred actions and console access.</summary>
+    ISndContextRuntime Runtime { get; }
 
-    /// <summary>Initial save root path.</summary>
-    string InitialSaveRootPath { get; }
+    /// <summary>State capabilities: blackboards, state machines, and the state-machine context.</summary>
+    ISndContextState State { get; }
 
-    /// <summary>Entry configuration path.</summary>
-    string EntryConfigPath { get; }
+    /// <summary>Persistence capabilities: save operations, lifecycle entry points, save paths, and save-internal file access.</summary>
+    ISndContextPersistence Persistence { get; }
 
-    /// <summary>System-level and progress-level blackboard access.</summary>
-    ISndBlackboardAccess Blackboard { get; }
+    /// <summary>Content capabilities: template cloning, static file access, and the entry configuration path.</summary>
+    ISndContextContent Content { get; }
 
-    /// <summary>Deferred action queue.</summary>
-    ISndDeferredActions Deferred { get; }
-
-    /// <summary>Template cloning.</summary>
-    ISndTemplateAccess Template { get; }
-
-    /// <summary>Console command submission and output subscription.</summary>
-    ISndConsoleAccess ConsoleAccess { get; }
-
-    /// <summary>Progress-level state machine container access.</summary>
-    ISndStateMachineAccess StateMachines { get; }
-
-    /// <summary>Save read/write and level switching.</summary>
-    ISndSaveOperations Save { get; }
-
-    /// <summary>Save lifecycle entry points: continue game, initial save, main menu entry.</summary>
-    ISndLifecycleOperations Lifecycle { get; }
-
-    /// <summary>Static resource file access (strategy scope, paths relative to project config directory).</summary>
-    ISndFileAccess FileAccess { get; }
-
-    /// <summary>Save-internal file access (paths relative to the save's extra/ subdirectory).</summary>
-    ISndArchiveFileAccess ArchiveFileAccess { get; }
-
-    /// <summary>State machine context (blackboard access + deferred actions + session/scene access).</summary>
-    IStateMachineContext StateMachineContext { get; }
 }

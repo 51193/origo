@@ -17,7 +17,7 @@ The Origo framework follows these core design constraints:
 
 ## Project Design
 
-Origo is a **lightweight, engine-agnostic C# game framework** using the SND (Strategy + Node + Data) entity model. It ships as the packages `Origo.Core.Contracts` (stable consumer contracts), `Origo.Core.Kernel` (kernel implementation), `Origo.Core` (consumer shell), `Origo.GodotAdapter` (Godot 4.7.2 adapter layer), and `Origo.ConsoleBridge` (TCP remote console bridge); [Project Structure](#project-structure) lists their directories.
+Origo is a **lightweight, engine-agnostic C# game framework** using the SND (Strategy + Node + Data) entity model. It ships as the packages `Origo.Core.Contracts` (stable consumer contracts), `Origo.Core` (consumer shell with the kernel implementation assembly inside it), `Origo.GodotAdapter` (Godot 4.7.2 adapter layer), and `Origo.ConsoleBridge` (TCP remote console bridge); [Project Structure](#project-structure) lists their directories.
 
 ## Four-Layer Runtime
 
@@ -153,7 +153,7 @@ The only adapter-side exception is the documented last-resort `GodotSndManager._
 | Responsibility | Description |
 |---------------|-------------|
 | **Strategy system** | Strategy base classes, strategy pool, strategy manager, lifecycle hook definitions and firing |
-| **Entity lifecycle orchestration** | `SndEntityFactory.Spawn`/`SpawnMany` (AfterSpawn), `SessionRun` load/save/quit and `KillPending` (via `SessionManager.KillPendingAllSessions`) uniformly orchestrate all hooks |
+| **Entity lifecycle orchestration** | `SndEntityFactory.Spawn`/`SpawnMany` (AfterSpawn), `SessionRun` load/save/quit and `KillPending` (via the kernel frame driver's end-of-frame sweep) uniformly orchestrate all hooks |
 | **Scene host abstraction** | `ISndSceneHost` only defines container operations (create/lookup/remove), without hook semantics |
 | **Deferred action pipeline** | `ActionScheduler` business queue + system queue, `IOrigoFrameDriver.DriveFrame` uniformly flushes |
 | **Startup orchestration** | `SndContext.Bootstrap()` uniformly executes strategy discovery → ordering validation and registration freeze → alias/template loading → entry save loading |
@@ -164,8 +164,8 @@ The only adapter-side exception is the documented last-resort `GodotSndManager._
 Godot._Process
   └── OrigoAutoHost._Process              ← Adapter layer (sole frame entry)
         └── IOrigoFrameDriver.DriveFrame(delta)  ← Core: unified frame boundary
-              ├── SessionManager.ProcessAllSessions(delta, true) ← Core: entity frame processing (includes foreground)
-              ├── FlushEndOfFrameDeferred() ← Core: deferred actions + KillPendingAllSessions
+              ├── ISessionManagerFrameDriver.ProcessAllSessions(delta, true) ← Core: entity frame processing (includes foreground)
+              ├── FlushEndOfFrameDeferred() ← Core: deferred actions + the kernel frame driver's KillPendingAllSessions
               └── Console.ProcessPending() ← Core: console
 ```
 
@@ -178,9 +178,7 @@ Origo.Core.Contracts/ # Stable consumer contracts and shared pure helpers
 ├── Abstractions/     # Interfaces for logging/console/files/node/runtime host/lifecycle/scene/snd/state machine
 ├── Blackboard/       # Shared in-memory blackboard implementation
 ├── DataSource/       # Data node, I/O, file-meta, converter, and registry contracts
-├── Grid/             # GridPos value type
 ├── Logging/          # Logger<T>, LogMessageBuilder, NullLogger
-├── Planning/         # PlanExecutionStrategyBase
 ├── Runtime/          # Console handler/invocation model and argument-validation contracts
 ├── Save/Meta/        # Save-meta contracts
 ├── Serialization/    # TypeStringMapping
@@ -191,7 +189,7 @@ Origo.Core.Contracts/ # Stable consumer contracts and shared pure helpers
 ├── OrigoHostOptions.cs   # Shell host configuration
 └── OrigoMeta.cs      # Framework metadata
 
-Origo.Core.Kernel/    # Kernel implementation package (runtime-only dependency of Core)
+Origo.Core.Kernel/    # Kernel implementation assembly (packaged inside Origo.Core)
 ├── Abstractions/     # Internal entity/node/scene contracts
 ├── Addons/           # External algorithm library (FastNoiseLite)
 ├── DataSource/       # JSON/Map codec, factory, converters, and I/O
@@ -203,9 +201,6 @@ Origo.Core.Kernel/    # Kernel implementation package (runtime-only dependency o
 └── StateMachine/     # Stack state machine and persistence models
 
 Origo.Core/           # Consumer shell package
-├── Grid/             # Grid coordinate system + A* pathfinding
-├── Random/           # Random numbers + noise
-├── Snd/              # SND shell extensions and archetype loader
 └── OrigoHost.cs      # Host facade over internal kernel ports
 
 Origo.SourceGeneration/  # Roslyn source generator

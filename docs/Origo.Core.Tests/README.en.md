@@ -56,9 +56,6 @@ Tests are grouped by **capability under test**, each document corresponding to a
 | Data Observer | [DataObserver.md](DataObserver.en.md) | Subscribe/Unsubscribe/Notify/Multiple subscribers/Re-entrancy safety/Clear |
 | Data Source | [DataSource.md](DataSource.en.md) | DataSourceNode creation/access/lazy expansion, JSON encoding/decoding, Map encoding/decoding, type converter registration, TypedData converters, SndMetaData converters, IDisposable |
 | Logging | [Logging.md](Logging.en.md) | LogMessageBuilder structured construction (prefix/suffix/elapsed) |
-| Grid | [Grid.md](Grid.en.md) | GridCoordinateSystem single/dual-axis conversion, A* pathfinding, GridParser coordinate parsing |
-| Random | [Random.md](Random.en.md) | XorShift128+ seed determinism, noise map generation |
-| Planning | [Planning.md](Planning.en.md) | PlanExecutionStrategyBase: intent-driven plan execution, Action strategy auto plug/unplug, step progression |
 | Type Serialization | [TypeStringMapping.md](TypeStringMapping.en.md) | TypeStringMapping bidirectional mapping, BCL pre-registration, conflict detection |
 | Scheduling | [Scheduling.md](Scheduling.en.md) | ConcurrentActionQueue enqueue/drain/concurrency safety/recursive depth protection |
 | Console | [Console.md](Console.en.md) | Command parser/router/input queue/output channel, built-in Core and adapter command handlers, type inference |
@@ -70,11 +67,10 @@ Tests are grouped by **capability under test**, each document corresponding to a
 | Persistence: Metadata | [Save-Meta.md](Save-Meta.en.md) | ISaveMetaContributor, SaveMetaMerger, meta.map encoding/decoding |
 | SND Entity | [Snd-Entity.md](Snd-Entity.en.md) | SndEntity CRUD, AfterLoad hook, AutoInitializer recovery, batch lifecycle, owning session binding |
 | SND Metadata | [Snd-Metadata.md](Snd-Metadata.en.md) | TypedData struct value semantics and IEquatable, SndMetaData deep copy, SG output verification, Fluent construction, TypedData integration |
-| Performance Benchmarks | [Benchmarks.md](Benchmarks.en.md) | `[Category=Benchmark]` suite (run separately by `benchmark.sh`): TypedData real simulation + Entity lifecycle + Observer topology + DataSourceNode + Blackboard + Save + Concurrent queue + Random + Strategy performance |
+| Performance Benchmarks | [Benchmarks.md](Benchmarks.en.md) | `[Category=Benchmark]` suite (run separately by `benchmark.sh`): TypedData real simulation + Entity lifecycle + Observer topology + DataSourceNode + Blackboard + Save + Concurrent queue + Strategy performance |
 | SND Scene | [Snd-Scene.md](Snd-Scene.en.md) | MemorySndSceneHost and FullMemorySndSceneHost Spawn/FindByName/LoadFromMetaList/ClearAll/CreateEntity/RemoveEntity/RequestKillEntity, NullNodeFactory |
 | SND Strategy | [Snd-Strategy.md](Snd-Strategy.en.md) | Strategy partial ordering, pool reference counting/recycling, entity strategy lifecycle hooks, observer strategies, active strategy Invoke, strategy pool Get/Release and Process scaling performance measurement |
-| SND Context | [Snd-Context.md](Snd-Context.en.md) | SndContext save/load/continue workflow, LevelBuilder, template resolution, Archetype loading |
-| SND Extensions | [Snd-Extensions.md](Snd-Extensions.en.md) | EnsureStrategy lazy strategy attachment (idempotent), TryGetNumeric cross-numeric type read, InvokeStrategy generic invocation with complex nested payload serialization |
+| SND Context | [Snd-Context.md](Snd-Context.en.md) | SndContext save/load/continue workflow, LevelBuilder, template resolution |
 | File Access | [Snd-FileAccess.md](Snd-FileAccess.en.md) | ISndFileAccess DataSourceNode read/write round-trip on SndContext, strongly-typed round-trip, overwrite semantics, error/boundary paths |
 | StrategyTestContext File Access | [StrategyTestContext-FileAccess.md](StrategyTestContext-FileAccess.en.md) | ISndFileAccess in-memory file system behavior on StrategyTestContext, DataSourceNode and strongly-typed round-trips |
 | Archive File Access | [Snd-ArchiveFileAccess.md](Snd-ArchiveFileAccess.en.md) | ISndArchiveFileAccess extra/ subdirectory file operations on SndContext, DeleteFile, path traversal protection, save/load round-trips |

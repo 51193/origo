@@ -1,12 +1,12 @@
 # SND Context Tests
 
 > [↑ Back to Origo.Core.Tests](README.en.md)
-> [↔ Module under test: Origo.Core/Snd](../Origo.Core/Snd/README.en.md)
+> [↔ Module under test: Origo.Core.Contracts/Snd](../Origo.Core.Contracts/Snd/README.en.md)
 > [↔ Behavior under test: usage/snd-entity-model](../usage/snd-entity-model.en.md)
 
 ## Behavior Under Test Overview
 
-Validates the full workflows of SndContext as the central orchestrator of the SND system: save/load/continue operations, console command submission, template cloning, deferred action queues (including shutdown cancellation of queued persistence requests), payload mounts clearing adapter-scene remnants, NullSndContext no-op behavior, TestSupport LevelBuilder level construction, Archetype loading and attribute parsing, entry config startup flow, and template alias resolution and caching.
+Validates the full workflows of SndContext as the central orchestrator of the SND system: save/load/continue operations, console command submission, template cloning, deferred action queues (including shutdown cancellation of queued persistence requests), payload mounts clearing adapter-scene remnants, NullSndContext no-op behavior, TestSupport LevelBuilder level construction, entry config startup flow, and template alias resolution and caching.
 
 ## Test File List
 
@@ -19,7 +19,6 @@ Validates the full workflows of SndContext as the central orchestrator of the SN
 | `SndContextBootstrapTests.cs` | Bootstrap startup flow: order of strategy discovery, ordering validation and registration freeze, alias/template loading, entry save loading, and configuration switches |
 | `PersistenceRequestTrackingTests.cs` | Persistence requests (save/continue/initial/main menu entry/switch level) tracked as pending count until flushed; concurrent auto-save id allocation stays unique; shutdown cancels queued requests, runs their discard accounting, and stays retryable when a discard callback throws |
 | `LevelBuilderExtendedTests.cs` | LevelBuilder building and writing level data |
-| `SndArchetypeLoaderTests.cs` | SndArchetypeLoader.TryLoad parsing and ApplyAttributes type inference |
 | `SndTemplateResolverTests.cs` | Template alias resolution, caching, clone does not affect cache |
 | `TemplateAccessPublicPathTests.cs` | Public `ISndTemplateAccess` path: cloning templates then session spawn, runtime template/alias map loading, JSON entity-list template shorthand resolution |
 
@@ -160,9 +159,9 @@ Validates the full workflows of SndContext as the central orchestrator of the SN
 
 | Test Method | Verified Behavior | Doc Source |
 |---------|-----------|---------|
-| `CloneTemplate_AndSessionSpawn_CreateTemplateEntity` | `ctx.Template.CloneTemplate` clones a template and `ISessionRun.Spawn` creates the entity | ISndTemplateAccess / ISessionRun |
+| `CloneTemplate_AndSessionSpawn_CreateTemplateEntity` | `ctx.Content.Template.CloneTemplate` clones a template and `ISessionRun.Spawn` creates the entity | ISndTemplateAccess / ISessionRun |
 | `LoadTemplates_AndLoadMetaListFromFile_ResolveTemplateShorthand` | Loads a template map at runtime, resolves `templateKey` / `sndName` shorthand from a JSON entity list, then spawns via `SpawnMany` | ISndTemplateAccess / ISessionRun |
-| `LoadSceneAliases_LoadsAliasMap_ThroughPublicTemplateAccess` | Reloads an alias map via `ctx.Template.LoadSceneAliases` and the runtime mapping resolves the new alias | ISndTemplateAccess |
+| `LoadSceneAliases_LoadsAliasMap_ThroughPublicTemplateAccess` | Reloads an alias map via `ctx.Content.Template.LoadSceneAliases` and the runtime mapping resolves the new alias | ISndTemplateAccess |
 
 ## NullSndContext (Test Infrastructure)
 
@@ -260,28 +259,6 @@ Validates the full workflows of SndContext as the central orchestrator of the SN
 | `Shutdown_FromBeforeSaveHookDuringSaveWorkflow_IsRejectedAndSaveIsNotWritten` | A `BeforeSave` hook requests `Shutdown` during `RequestSaveGame` | `InvalidOperationException` naming the BeforeSave hook; no snapshot is written, the foreground session and its entity survive, and a later `Shutdown` is clean |
 | `Shutdown_FromSwitchAfterLoadHook_IsRejectedAndSwitchCompletes` | An `AfterLoad` hook of the level being mounted requests `Shutdown` during `RequestSwitchForegroundLevel` (and catches the rejection) | `InvalidOperationException` naming the in-progress lifecycle workflow; the switch completes, the foreground is the requested level with its entity, the context stays live, and a later `Shutdown` is clean |
 | `Switch_WhenDeferredActionThrows_ReleasesWorkflowGuardForLaterWorkflows` | A deferred level switch fails while loading the target level (scene references an unregistered strategy) | The switch failure propagates without an "already in progress" error; a subsequent switch, save, and clean `Shutdown` all succeed because the workflow guard was released on the failure path |
-
-## SndArchetypeLoaderTests Details
-
-### Correct Paths
-
-| Test Method | Behavior Verified | Documentation Source |
-|-------------|------------------|---------------------|
-| `TryLoad_ValidMapFile_ReturnsAttributes` | Valid map file parsing returns 4 attributes with correct key/value pairs | SndArchetypeLoader.TryLoad |
-| `TryLoad_DisposesReturnedSourceNode` | TryLoad disposes the DataSourceNode from ISndFileAccess after copying attributes | SndArchetypeLoader.TryLoad |
-| `ApplyAttributes_IntString_StoresAsInt` | Integer string "100" stored as int(100) | SndArchetypeLoader.ApplyAttributes |
-| `ApplyAttributes_LargeIntegerString_StoresAsLong` | Large integer string exceeding int.MaxValue stored as long, not float | SndArchetypeLoader.ApplyAttributes |
-| `ApplyAttributes_FloatString_StoresAsFloat` | Float string "3.14" stored as float(3.14f) | SndArchetypeLoader.ApplyAttributes |
-| `ApplyAttributes_BoolString_StoresAsBool` | "true" stored as bool(true) | SndArchetypeLoader.ApplyAttributes |
-| `ApplyAttributes_PlainString_StoresAsString` | Plain string "hero" stored as string | SndArchetypeLoader.ApplyAttributes |
-
-### Boundary Paths
-
-| Test Method | Boundary Condition | Expected Behavior |
-|-------------|-------------------|-------------------|
-| `TryLoad_FileNotExists_ReturnsFalse` | File does not exist | Returns false, attrs is empty |
-| `TryLoad_EmptyObject_ReturnsFalse` | Empty JSON object {} | Returns false, attrs is empty |
-| `TryLoad_NonObjectNode_ReturnsFalse` | JSON value is string, not object | Returns false, attrs is empty |
 
 ## Test Helper Strategies
 

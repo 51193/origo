@@ -16,7 +16,7 @@ namespace Origo.Core.Snd;
 ///     Unified SND entry point for upper-layer game code,
 ///     encapsulating the strategy pool, serialization configuration, and mappings.
 /// </summary>
-public sealed class SndWorld : ISndWorldAccess
+internal sealed class SndWorld : ISndWorldAccess
 {
     /// <summary>
     ///     Creates a world with the given type mapping, logger, converter

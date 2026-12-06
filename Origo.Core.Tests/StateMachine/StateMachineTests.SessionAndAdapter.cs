@@ -7,7 +7,7 @@ using Xunit;
 
 namespace Origo.Core.Tests;
 
-public partial class RandomAndStateMachineTests
+public partial class StateMachineTests
 {
     [Fact]
     public void SessionRun_Dispose_InvokesPopAllOnQuit_TopToBottom()

@@ -1,0 +1,407 @@
+{
+  "schemaVersion": 1,
+  "waivers": [
+    {
+      "id": "grid-utility-0.1.1",
+      "family": "grid-utility",
+      "removalCondition": "R-UTIL",
+      "owner": "51193",
+      "approver": "51193",
+      "approvedAt": "2026-11-30",
+      "mergeTip": "af88fdf131a614a8b3c5a696d0381353a23c2e8a",
+      "release": "0.1.1",
+      "evidence": "No sample, tool, or framework consumer; ledger row grid-utility; search: git grep -nE 'Origo\\.Core\\.Grid|GridPos|GridCoordinateSystem|GridParser|\\bAstar\\b' a127edfa -- samples tools Origo.Core Origo.Core.Contracts Origo.Core.Kernel Origo.GodotAdapter Origo.ConsoleBridge Origo.TestSupport ':!**/*Tests/**' ':!tools/ApiInventoryTool*' ':!Origo.Core/Grid/**' ':!Origo.Core.Contracts/Grid/**'",
+      "approvedBreakLines": [
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Grid.Astar.public static System.Collections.Generic.List<Origo.Core.Grid.GridPos>? FindPath(Origo.Core.Grid.GridPos start, Origo.Core.Grid.GridPos end, int gridSize, System.Func<Origo.Core.Grid.GridPos, bool> isBlocked)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Grid.GridCoordinateSystem.public static (float X, float Z) GridToWorld(Origo.Core.Grid.GridPos pos, float cellSize, int gridSize)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Grid.GridCoordinateSystem.public static Origo.Core.Grid.GridPos WorldToGrid(float worldX, float worldZ, float cellSize, int gridSize, out bool outOfBounds)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Grid.GridCoordinateSystem.public static float GridToWorld(int gridCoord, float cellSize, int gridSize)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Grid.GridCoordinateSystem.public static float WorldToGrid(float worldCoord, float cellSize, int gridSize, out bool outOfBounds)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Grid.GridParser.public static (int X, int Z)? ParseCoords(object? input)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "T:public static Class Origo.Core.Grid.Astar : "
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "T:public static Class Origo.Core.Grid.GridCoordinateSystem : "
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "T:public static Class Origo.Core.Grid.GridParser : "
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Grid.GridPos.public GridPos(int X, int Z)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Grid.GridPos.public bool Equals(Origo.Core.Grid.GridPos other)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Grid.GridPos.public override bool Equals(object obj)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Grid.GridPos.public override int GetHashCode()"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Grid.GridPos.public override string ToString()"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Grid.GridPos.public static bool operator !=(Origo.Core.Grid.GridPos left, Origo.Core.Grid.GridPos right)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Grid.GridPos.public static bool operator ==(Origo.Core.Grid.GridPos left, Origo.Core.Grid.GridPos right)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Grid.GridPos.public void Deconstruct(out int X, out int Z)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "P:Origo.Core.Grid.GridPos.public int X get:public init:public"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "P:Origo.Core.Grid.GridPos.public int Z get:public init:public"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "T:public readonly Struct Origo.Core.Grid.GridPos : System.IEquatable<Origo.Core.Grid.GridPos>"
+        }
+      ],
+      "revisit": "0.2.0"
+    },
+    {
+      "id": "random-noise-0.1.1",
+      "family": "random-noise",
+      "removalCondition": "R-UTIL",
+      "owner": "51193",
+      "approver": "51193",
+      "approvedAt": "2026-11-30",
+      "mergeTip": "3795d3fd323c434ce267c52252ec50a96f08beff",
+      "release": "0.1.1",
+      "evidence": "No sample, tool, or framework consumer; ledger row random-noise; search: git grep -nE 'Origo\\.Core\\.Random|RandomNumberGenerator|NoiseMapGenerator|PersistentRandom' 9fbb8e8d -- samples tools Origo.Core Origo.Core.Contracts Origo.Core.Kernel Origo.GodotAdapter Origo.ConsoleBridge Origo.TestSupport ':!**/*Tests/**' ':!tools/ApiInventoryTool*' ':!Origo.Core/Random/**'",
+      "approvedBreakLines": [
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Random.NoiseMapGenerator.public static float[] GenerateSimplexWorleyBlendMap(int size, int seed = 1337, float frequency = 0.01)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Random.NoiseMapGenerator.public static float[] GenerateSimplexWorleyBlendMap(int size, int seed, float frequency, int octaves, float lacunarity, float gain, float worleyFrequencyMultiplier)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Random.PersistentRandom.public PersistentRandom(Origo.Core.Abstractions.Blackboard.IBlackboard blackboard, string? state1Key = null, string? state2Key = null)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Random.PersistentRandom.public bool TryNextInt32(out int value)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Random.PersistentRandom.public float NextFloat()"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Random.PersistentRandom.public int NextInt32(int minInclusive, int maxExclusive)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Random.PersistentRandom.public void InitSeed(string seed)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Random.RandomNumberGenerator.public static (int value, ulong nextS0, ulong nextS1) NextInt32(ulong s0, ulong s1)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Random.RandomNumberGenerator.public static (long value, ulong nextS0, ulong nextS1) NextInt64(ulong s0, ulong s1)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Random.RandomNumberGenerator.public static (ulong s0, ulong s1) CreateStateFromSeed(string seed)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Random.RandomNumberGenerator.public static (ulong value, ulong nextS0, ulong nextS1) NextUInt64(ulong s0, ulong s1)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "T:public sealed Class Origo.Core.Random.PersistentRandom : "
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "T:public static Class Origo.Core.Random.NoiseMapGenerator : "
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "T:public static Class Origo.Core.Random.RandomNumberGenerator : "
+        }
+      ],
+      "revisit": "0.2.0"
+    },
+    {
+      "id": "archetype-loader-0.1.1",
+      "family": "archetype-loader",
+      "removalCondition": "R-UTIL",
+      "owner": "51193",
+      "approver": "51193",
+      "approvedAt": "2026-12-05",
+      "mergeTip": "178b4e0d4c54decc6779af0e80f60a77f0e480b9",
+      "release": "0.1.1",
+      "evidence": "No sample, tool, or framework consumer; ledger row archetype; search: git grep -nE 'SndArchetypeLoader|Origo\\.Core\\.Snd\\.Archetype' 9c0f0d42 -- samples tools Origo.Core Origo.Core.Contracts Origo.Core.Kernel Origo.GodotAdapter Origo.ConsoleBridge Origo.TestSupport ':!**/*Tests/**' ':!tools/ApiInventoryTool*' ':!Origo.Core/Snd/Archetype/**'",
+      "approvedBreakLines": [
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Snd.Archetype.SndArchetypeLoader.public static bool TryLoad(Origo.Core.Abstractions.Snd.ISndFileAccess fileAccess, string path, out System.Collections.Generic.Dictionary<string, string> attributes)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Snd.Archetype.SndArchetypeLoader.public static void ApplyAttributes(Origo.Core.Abstractions.Entity.ISndEntity entity, System.Collections.Generic.Dictionary<string, string> attributes)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "T:public static Class Origo.Core.Snd.Archetype.SndArchetypeLoader : "
+        }
+      ],
+      "revisit": "0.2.0"
+    },
+    {
+      "id": "plan-execution-0.1.1",
+      "family": "plan-execution",
+      "removalCondition": "R-SND",
+      "owner": "51193",
+      "approver": "51193",
+      "approvedAt": "2026-12-05",
+      "mergeTip": "bf270edab2ae37f6646925ebb8d3a44c3f3c5f2f",
+      "release": "0.1.1",
+      "evidence": "No sample, tool, or framework consumer; ledger row plan-execution; search: git grep -nE 'PlanExecutionStrategyBase|Origo\\.Core\\.Planning' 08c915de -- samples tools Origo.Core Origo.Core.Contracts Origo.Core.Kernel Origo.GodotAdapter Origo.ConsoleBridge Origo.TestSupport ':!**/*Tests/**' ':!tools/ApiInventoryTool*' ':!Origo.Core.Contracts/Planning/**'",
+      "approvedBreakLines": [
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected PlanExecutionStrategyBase()"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected abstract string? ResolveNextStep(string intent, string currentStep, bool failed, Origo.Core.Abstractions.Entity.ISndEntity entity)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected abstract string? StepToActionIndex(string stepType)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnAfterAdd(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnAfterLoad(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnAfterSpawn(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnBeforeDead(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnBeforeQuit(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnBeforeRemove(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnBeforeSave(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnIntentStarted(Origo.Core.Abstractions.Entity.ISndEntity entity, string intent)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnPlanCompleted(Origo.Core.Abstractions.Entity.ISndEntity entity)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnPlanFailed(Origo.Core.Abstractions.Entity.ISndEntity entity)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnProcess(Origo.Core.Abstractions.Entity.ISndEntity entity, double delta, Origo.Core.Snd.ISndContext ctx)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnStepStarted(Origo.Core.Abstractions.Entity.ISndEntity entity, string stepType)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.public override sealed void AfterAdd(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.public override sealed void AfterLoad(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.public override sealed void AfterSpawn(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.public override sealed void BeforeDead(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.public override sealed void BeforeQuit(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.public override sealed void BeforeRemove(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.public override sealed void BeforeSave(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.public override sealed void Process(Origo.Core.Abstractions.Entity.ISndEntity entity, double delta, Origo.Core.Snd.ISndContext ctx)"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected abstract string ActionKey get:protected"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected abstract string ActionStatusKey get:protected"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected abstract string IntentKey get:protected"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected abstract string IntentStatusKey get:protected"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected abstract string PlanStepKey get:protected"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual string ActionStatusCompleted get:protected"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual string ActionStatusExecuting get:protected"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual string ActionStatusFailed get:protected"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual string IntentStatusActive get:protected"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual string IntentStatusCompleted get:protected"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual string IntentStatusFailed get:protected"
+        },
+        {
+          "assembly": "Origo.Core.Contracts",
+          "api": "T:public abstract Class Origo.Core.Planning.PlanExecutionStrategyBase : Origo.Core.Snd.Strategy.LifecycleStrategyBase"
+        }
+      ],
+      "revisit": "0.2.0"
+    },
+    {
+      "id": "snd-extension-helpers-0.1.1",
+      "family": "snd-extension-helpers",
+      "removalCondition": "R-SND",
+      "owner": "51193",
+      "approver": "51193",
+      "approvedAt": "2026-12-05",
+      "mergeTip": "d8ae9fca9136c4abc9c097e8e03ed1352a51d68c",
+      "release": "0.1.1",
+      "evidence": "No sample, tool, or framework consumer; ledger row snd-extension-helpers; search: git grep -nE '\\.(InvokeStrategy<|EnsureStrategy\\(|IsSameEntityAs\\(|TryGetNumeric\\(|GetNumeric\\(|EnsureReplaceableStrategy\\()' 5c8893c2 -- samples tools Origo.Core Origo.Core.Contracts Origo.Core.Kernel Origo.GodotAdapter Origo.ConsoleBridge Origo.TestSupport ':!**/*Tests/**' ':!tools/ApiInventoryTool*' ':!Origo.Core/Snd/**'",
+      "approvedBreakLines": [
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Snd.ActiveStrategyExtensions.public static TOutput? InvokeStrategy<TInput, TOutput>(this Origo.Core.Abstractions.Entity.ISndEntity entity, string strategyIndex, TInput input)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Snd.ActiveStrategyExtensions.public static TOutput? InvokeStrategy<TOutput>(this Origo.Core.Abstractions.Entity.ISndEntity entity, string strategyIndex)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Snd.ActiveStrategyExtensions.public static bool EnsureStrategy(this Origo.Core.Abstractions.Entity.ISndEntity entity, string dataKey, string strategyIndex)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Snd.EntityExtensions.public static bool IsSameEntityAs(this Origo.Core.Abstractions.Entity.ISndEntity a, Origo.Core.Abstractions.Entity.ISndEntity b)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Snd.Strategy.EntityStrategyExtensions.public static bool EnsureReplaceableStrategy(this Origo.Core.Abstractions.Entity.ISndEntity entity, string implKey, string defaultStrategyIndex)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Snd.TryGetNumericExtensions.public static bool TryGetNumeric(this Origo.Core.Abstractions.Entity.ISndDataAccess access, string key, out float value)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "M:Origo.Core.Snd.TryGetNumericExtensions.public static float GetNumeric(this Origo.Core.Abstractions.Entity.ISndDataAccess access, string key, float fallback)"
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "T:public static Class Origo.Core.Snd.ActiveStrategyExtensions : "
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "T:public static Class Origo.Core.Snd.EntityExtensions : "
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "T:public static Class Origo.Core.Snd.Strategy.EntityStrategyExtensions : "
+        },
+        {
+          "assembly": "Origo.Core",
+          "api": "T:public static Class Origo.Core.Snd.TryGetNumericExtensions : "
+        }
+      ],
+      "revisit": "0.2.0"
+    }
+  ]
+}

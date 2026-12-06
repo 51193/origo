@@ -2,7 +2,7 @@
 # Validate the exact asset set attached to a release.
 #
 # The Release workflow publishes `./artifacts/*`; this validator proves the
-# directory contains exactly the documented fifteen assets for the version before
+# directory contains exactly the documented fourteen assets for the version before
 # the tag moves or the GitHub Release is created. It is the formal-release
 # counterpart of the weekly snapshot completeness check.
 set -euo pipefail
@@ -27,7 +27,6 @@ expected=(
     "Origo.ConsoleBridge.${VERSION}.nupkg"
     "Origo.Core.${VERSION}.nupkg"
     "Origo.Core.Contracts.${VERSION}.nupkg"
-    "Origo.Core.Kernel.${VERSION}.nupkg"
     "Origo.GodotAdapter.${VERSION}.nupkg"
     "origo-docs-${VERSION}.tar.gz"
     "origo-docs-${VERSION}.zip"

@@ -19,12 +19,13 @@ The implementation layer of the runtime's four-layer lifecycle. Defines the comp
 | `ProgressRun.Persistence.cs` | Progress-layer persistence delegation (via SaveCoordinator) |
 | `ProgressRun.SessionLoading.cs` | Progress-layer session loading branch (partial class) |
 | `SessionParameters.cs` | Session-layer construction parameters |
-| `SessionManager.cs` | Session manager full implementation (implements `ISessionManager`) |
+| `SessionManager.cs` | Session manager full implementation (implements `ISessionManagerFrameDriver`) |
+| `ISessionManagerFrameDriver.cs` | Kernel-internal frame-step interface over `ISessionManager` (`ProcessAllSessions`/`KillPendingAllSessions`) |
 | `SessionManagerRuntime.cs` | Session manager runtime container |
 | `SessionRun.cs` | Session-level runtime implementation (implements `ISessionRun`) |
 | `SessionTopologyCodec.cs` | Session topology codec (foreground + background session relations) |
 | `SessionStateMachineContext.cs` | internal: session-level state machine context adapter binding SessionBlackboard/SceneAccess to the current session |
-| `EmptySessionManager.cs` | No-op session manager (tests / empty scenarios) |
+| `EmptySessionManager.cs` | No-op session manager implementing `ISessionManagerFrameDriver` (tests / empty scenarios) |
 | `RunStateScope.cs` | Runtime state scope utility |
 | `TopologyInvariant.cs` | internal — topology invariant validation utility |
 
@@ -59,7 +60,7 @@ Each layer container holds its layer's core object references and public access 
 
 ### Run
 
-- Every frame (`OrigoRuntime.DriveFrame`): `SessionManager.ProcessAllSessions()` → business deferred queue → `SessionManager.KillPendingAllSessions()` → system deferred queue → console
+- Every frame (`OrigoRuntime.DriveFrame`): `ISessionManagerFrameDriver.ProcessAllSessions()` → business deferred queue → `ISessionManagerFrameDriver.KillPendingAllSessions()` → system deferred queue → console
 - Console commands are routed by the frame driver to internal `OrigoConsole.ProcessPending()`
 - **Kill-sweep (`KillPending`) exception semantics mirror Dispose**: each pending entity runs through four independent phases (bidirectional observer teardown → `BeforeDead` hooks → strategy/node/data release → physical removal) that do not block each other. When one entity's hook throws, the other entities' cleanup still runs and the failing entity is still removed (never stuck pending); the first failure is rethrown as the original exception after the sweep completes (fail-fast), further failures are logged as warnings. A physical-removal failure (host `RemoveEntity`) propagates immediately.
 
@@ -120,7 +121,7 @@ This ensures every persistence path has explicit semantics and a traceable call 
 
 ### Why a failed load discards the ProgressRun and clears the reference
 
-`ProgressRun.LoadFromPayload` operates on a brand-new `ProgressRun` just created by `SndContext` (create-then-load: `CreateProgressRun` then `LoadFromPayload`), and the on-disk `current/` has already received the complete payload before deserialization. If deserialization or session mounting fails midway, `SndContext` **disposes the ProgressRun and clears the context reference** (the failure path of `MountNewProgressRun`): pool references are returned immediately, `current/` is cleaned up, and read entry points such as `ctx.Blackboard.ProgressBlackboard` and `ctx.StateMachines` fail fast (null / "no active progress run") instead of exposing half-deserialized state. The original failure exception propagates unchanged (cleanup failures are only logged at Warning and never mask the original error). A null `Payload.Levels` is treated as a malformed save and throws `InvalidOperationException` before any session mount, so no partially mounted session is created. The persisted topology and payload level set are also validated as an exact match before any session mounts: a duplicate level ID, a topology-referenced level without a payload, or a payload level not referenced by the topology throws instead of silently dropping or re-keying a session. The next workflow (e.g. re-issuing `RequestLoadGame`) recreates the ProgressRun from a clean state.
+`ProgressRun.LoadFromPayload` operates on a brand-new `ProgressRun` just created by `SndContext` (create-then-load: `CreateProgressRun` then `LoadFromPayload`), and the on-disk `current/` has already received the complete payload before deserialization. If deserialization or session mounting fails midway, `SndContext` **disposes the ProgressRun and clears the context reference** (the failure path of `MountNewProgressRun`): pool references are returned immediately, `current/` is cleaned up, and read entry points such as `ctx.State.Blackboard.ProgressBlackboard` and `ctx.State.StateMachines` fail fast (null / "no active progress run") instead of exposing half-deserialized state. The original failure exception propagates unchanged (cleanup failures are only logged at Warning and never mask the original error). A null `Payload.Levels` is treated as a malformed save and throws `InvalidOperationException` before any session mount, so no partially mounted session is created. The persisted topology and payload level set are also validated as an exact match before any session mounts: a duplicate level ID, a topology-referenced level without a payload, or a payload level not referenced by the topology throws instead of silently dropping or re-keying a session. The next workflow (e.g. re-issuing `RequestLoadGame`) recreates the ProgressRun from a clean state.
 
 Rollback cleanup follows the same "never mask the original exception" discipline: when `SessionRun.LoadFromPayload` fails, `ResetAfterLoadFailure` performs cleanup step by step (state machines, entities, scene host, blackboard), each step with its own try/catch — if a user hook in one step (e.g. `OnUnmounted`) throws, the remaining steps still run, and failures are aggregated into an `AggregateException` logged as Warning while the original load exception still propagates unchanged; `ProgressRun`'s `Clear()` on mount-loop failure follows the same principle (cleanup failures are only logged as Warning).
 

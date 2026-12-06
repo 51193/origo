@@ -30,7 +30,6 @@ package_names() {
         "Origo.ConsoleBridge.${version}.nupkg" \
         "Origo.Core.${version}.nupkg" \
         "Origo.Core.Contracts.${version}.nupkg" \
-        "Origo.Core.Kernel.${version}.nupkg" \
         "Origo.GodotAdapter.${version}.nupkg"
 }
 

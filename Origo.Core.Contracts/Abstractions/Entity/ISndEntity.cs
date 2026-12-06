@@ -12,8 +12,7 @@ public interface ISndEntity : ISndDataAccess, ISndNodeAccess, ISndStrategyAccess
     /// <summary>
     ///     Unique stable name of this entity within its session. Uniqueness is
     ///     enforced by spawn and load orchestration; lookup, observer
-    ///     topology, save recovery, and
-    ///     <c>EntityExtensions.IsSameEntityAs</c> key on the name.
+    ///     topology, and save recovery key on the name.
     /// </summary>
     string Name { get; }
 

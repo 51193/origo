@@ -12,7 +12,7 @@ namespace Origo.Core.Runtime.Console;
 ///     The Core does not retain history; it only broadcasts output to current subscribers.
 /// </summary>
 /// <param name="logger">Optional logger; defaults to <see cref="NullLogger.Instance" />.</param>
-public sealed class ConsoleOutputChannel(ILogger? logger = null) : IConsoleOutputChannel
+internal sealed class ConsoleOutputChannel(ILogger? logger = null) : IConsoleOutputChannel
 {
     private readonly ILogger _logger = logger ?? NullLogger.Instance;
     private readonly Dictionary<long, Action<string>> _listeners = [];

@@ -31,9 +31,9 @@ ISndEntity ─── ISndDataAccess + ISndNodeAccess + ISndStrategyAccess
 
 IEntityLifecycle                (Standalone internal interface, framework-internal, not a sub-interface of ISndEntity)
 
-ISndContext ··· companion properties › ISndBlackboardAccess + ISndDeferredActions
-                + ISndTemplateAccess + ISndConsoleAccess + ISndStateMachineAccess
-                + ISndSaveOperations + ISndLifecycleOperations
+ISndContext ··· typed facets › State (blackboards + state machines)
+                + Runtime (deferred + console) + Persistence (save + lifecycle)
+                + Content (templates + file access + entry path)
                 + ISndFileAccess + ISndArchiveFileAccess
                 + IStateMachineContext
 

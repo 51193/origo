@@ -9,7 +9,7 @@ using Xunit;
 
 namespace Origo.ConsoleBridge.Tests;
 
-public static class ConsoleBridgeTestInfrastructure
+internal static class ConsoleBridgeTestInfrastructure
 {
     public const int CommandTimeoutMs = 2000;
     public const int OutputTimeoutMs = 3000;

@@ -42,30 +42,6 @@ public void Start()
 
 ## Origo.Core
 
-### `Origo.Core.Grid.Astar`
-
-```csharp
-public static class Origo.Core.Grid.Astar
-public static System.Collections.Generic.List<Origo.Core.Grid.GridPos>? FindPath(Origo.Core.Grid.GridPos start, Origo.Core.Grid.GridPos end, int gridSize, System.Func<Origo.Core.Grid.GridPos, bool> isBlocked)
-```
-
-### `Origo.Core.Grid.GridCoordinateSystem`
-
-```csharp
-public static class Origo.Core.Grid.GridCoordinateSystem
-public static (float X, float Z) GridToWorld(Origo.Core.Grid.GridPos pos, float cellSize, int gridSize)
-public static float GridToWorld(int gridCoord, float cellSize, int gridSize)
-public static float WorldToGrid(float worldCoord, float cellSize, int gridSize, out bool outOfBounds)
-public static Origo.Core.Grid.GridPos WorldToGrid(float worldX, float worldZ, float cellSize, int gridSize, out bool outOfBounds)
-```
-
-### `Origo.Core.Grid.GridParser`
-
-```csharp
-public static class Origo.Core.Grid.GridParser
-public static (int X, int Z)? ParseCoords(object? input)
-```
-
 ### `Origo.Core.OrigoHost`
 
 ```csharp
@@ -76,74 +52,6 @@ public static Origo.Core.OrigoHost Create(Origo.Core.OrigoHostOptions options)
 public void Bootstrap()
 public void Dispose()
 public void DriveFrame(double delta)
-```
-
-### `Origo.Core.Random.NoiseMapGenerator`
-
-```csharp
-public static class Origo.Core.Random.NoiseMapGenerator
-public static float[] GenerateSimplexWorleyBlendMap(int size, int seed = 1337, float frequency = 0.01)
-public static float[] GenerateSimplexWorleyBlendMap(int size, int seed, float frequency, int octaves, float lacunarity, float gain, float worleyFrequencyMultiplier)
-```
-
-### `Origo.Core.Random.PersistentRandom`
-
-```csharp
-public sealed class Origo.Core.Random.PersistentRandom
-public bool TryNextInt32(out int value)
-public float NextFloat()
-public int NextInt32(int minInclusive, int maxExclusive)
-public PersistentRandom(Origo.Core.Abstractions.Blackboard.IBlackboard blackboard, string? state1Key = null, string? state2Key = null)
-public void InitSeed(string seed)
-```
-
-### `Origo.Core.Random.RandomNumberGenerator`
-
-```csharp
-public static class Origo.Core.Random.RandomNumberGenerator
-public static (int value, ulong nextS0, ulong nextS1) NextInt32(ulong s0, ulong s1)
-public static (long value, ulong nextS0, ulong nextS1) NextInt64(ulong s0, ulong s1)
-public static (ulong s0, ulong s1) CreateStateFromSeed(string seed)
-public static (ulong value, ulong nextS0, ulong nextS1) NextUInt64(ulong s0, ulong s1)
-```
-
-### `Origo.Core.Snd.ActiveStrategyExtensions`
-
-```csharp
-public static class Origo.Core.Snd.ActiveStrategyExtensions
-public static bool EnsureStrategy(this Origo.Core.Abstractions.Entity.ISndEntity entity, string dataKey, string strategyIndex)
-public static TOutput? InvokeStrategy<TInput, TOutput>(this Origo.Core.Abstractions.Entity.ISndEntity entity, string strategyIndex, TInput input)
-public static TOutput? InvokeStrategy<TOutput>(this Origo.Core.Abstractions.Entity.ISndEntity entity, string strategyIndex)
-```
-
-### `Origo.Core.Snd.Archetype.SndArchetypeLoader`
-
-```csharp
-public static class Origo.Core.Snd.Archetype.SndArchetypeLoader
-public static bool TryLoad(Origo.Core.Abstractions.Snd.ISndFileAccess fileAccess, string path, out System.Collections.Generic.Dictionary<string, string> attributes)
-public static void ApplyAttributes(Origo.Core.Abstractions.Entity.ISndEntity entity, System.Collections.Generic.Dictionary<string, string> attributes)
-```
-
-### `Origo.Core.Snd.EntityExtensions`
-
-```csharp
-public static class Origo.Core.Snd.EntityExtensions
-public static bool IsSameEntityAs(this Origo.Core.Abstractions.Entity.ISndEntity a, Origo.Core.Abstractions.Entity.ISndEntity b)
-```
-
-### `Origo.Core.Snd.Strategy.EntityStrategyExtensions`
-
-```csharp
-public static class Origo.Core.Snd.Strategy.EntityStrategyExtensions
-public static bool EnsureReplaceableStrategy(this Origo.Core.Abstractions.Entity.ISndEntity entity, string implKey, string defaultStrategyIndex)
-```
-
-### `Origo.Core.Snd.TryGetNumericExtensions`
-
-```csharp
-public static class Origo.Core.Snd.TryGetNumericExtensions
-public static bool TryGetNumeric(this Origo.Core.Abstractions.Entity.ISndDataAccess access, string key, out float value)
-public static float GetNumeric(this Origo.Core.Abstractions.Entity.ISndDataAccess access, string key, float fallback)
 ```
 
 ## Origo.Core.Contracts
@@ -271,8 +179,6 @@ Origo.Core.Abstractions.Lifecycle.ISessionRun? ForegroundSession { get; }
 Origo.Core.Abstractions.Lifecycle.ISessionRun? TryGet(string key)
 System.Collections.Generic.IReadOnlyCollection<string> Keys { get; }
 void DestroySession(string key)
-void KillPendingAllSessions()
-void ProcessAllSessions(double delta, bool includeForeground = false)
 ```
 
 ### `Origo.Core.Abstractions.Lifecycle.ISessionRun`
@@ -615,22 +521,6 @@ void DeleteDirectory(string directoryPath)
 void Rename(string sourcePath, string destinationPath)
 ```
 
-### `Origo.Core.Grid.GridPos`
-
-```csharp
-public readonly struct Origo.Core.Grid.GridPos : System.IEquatable<Origo.Core.Grid.GridPos>
-public bool Equals(Origo.Core.Grid.GridPos other)
-public GridPos(int X, int Z)
-public int X { get; init; }
-public int Z { get; init; }
-public override bool Equals(object obj)
-public override int GetHashCode()
-public override string ToString()
-public static bool operator !=(Origo.Core.Grid.GridPos left, Origo.Core.Grid.GridPos right)
-public static bool operator ==(Origo.Core.Grid.GridPos left, Origo.Core.Grid.GridPos right)
-public void Deconstruct(out int X, out int Z)
-```
-
 ### `Origo.Core.Logging.Logger<T>`
 
 ```csharp
@@ -694,46 +584,6 @@ public string Banner { get; init; }
 public string Name { get; init; }
 public string Version { get; init; }
 public void Deconstruct(out string Name, out string Version, out string Banner)
-```
-
-### `Origo.Core.Planning.PlanExecutionStrategyBase`
-
-```csharp
-public abstract class Origo.Core.Planning.PlanExecutionStrategyBase : Origo.Core.Snd.Strategy.LifecycleStrategyBase
-protected abstract string ActionKey { get; }
-protected abstract string ActionStatusKey { get; }
-protected abstract string IntentKey { get; }
-protected abstract string IntentStatusKey { get; }
-protected abstract string PlanStepKey { get; }
-protected abstract string? ResolveNextStep(string intent, string currentStep, bool failed, Origo.Core.Abstractions.Entity.ISndEntity entity)
-protected abstract string? StepToActionIndex(string stepType)
-protected PlanExecutionStrategyBase()
-protected virtual string ActionStatusCompleted { get; }
-protected virtual string ActionStatusExecuting { get; }
-protected virtual string ActionStatusFailed { get; }
-protected virtual string IntentStatusActive { get; }
-protected virtual string IntentStatusCompleted { get; }
-protected virtual string IntentStatusFailed { get; }
-protected virtual void OnAfterAdd(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-protected virtual void OnAfterLoad(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-protected virtual void OnAfterSpawn(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-protected virtual void OnBeforeDead(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-protected virtual void OnBeforeQuit(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-protected virtual void OnBeforeRemove(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-protected virtual void OnBeforeSave(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-protected virtual void OnIntentStarted(Origo.Core.Abstractions.Entity.ISndEntity entity, string intent)
-protected virtual void OnPlanCompleted(Origo.Core.Abstractions.Entity.ISndEntity entity)
-protected virtual void OnPlanFailed(Origo.Core.Abstractions.Entity.ISndEntity entity)
-protected virtual void OnProcess(Origo.Core.Abstractions.Entity.ISndEntity entity, double delta, Origo.Core.Snd.ISndContext ctx)
-protected virtual void OnStepStarted(Origo.Core.Abstractions.Entity.ISndEntity entity, string stepType)
-public override sealed void AfterAdd(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-public override sealed void AfterLoad(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-public override sealed void AfterSpawn(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-public override sealed void BeforeDead(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-public override sealed void BeforeQuit(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-public override sealed void BeforeRemove(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-public override sealed void BeforeSave(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-public override sealed void Process(Origo.Core.Abstractions.Entity.ISndEntity entity, double delta, Origo.Core.Snd.ISndContext ctx)
 ```
 
 ### `Origo.Core.Runtime.Console.CommandInvocation`
@@ -812,21 +662,49 @@ public void RegisterType<T>(string typeName)
 
 ```csharp
 public interface Origo.Core.Snd.ISndContext
-Origo.Core.Abstractions.Snd.ISndArchiveFileAccess ArchiveFileAccess { get; }
-Origo.Core.Abstractions.Snd.ISndBlackboardAccess Blackboard { get; }
-Origo.Core.Abstractions.Snd.ISndConsoleAccess ConsoleAccess { get; }
-Origo.Core.Abstractions.Snd.ISndDeferredActions Deferred { get; }
-Origo.Core.Abstractions.Snd.ISndFileAccess FileAccess { get; }
-Origo.Core.Abstractions.Snd.ISndLifecycleOperations Lifecycle { get; }
-Origo.Core.Abstractions.Snd.ISndSaveOperations Save { get; }
-Origo.Core.Abstractions.Snd.ISndStateMachineAccess StateMachines { get; }
-Origo.Core.Abstractions.Snd.ISndTemplateAccess Template { get; }
-Origo.Core.Abstractions.StateMachine.IStateMachineContext StateMachineContext { get; }
-string EntryConfigPath { get; }
-string InitialSaveRootPath { get; }
-string SaveRootPath { get; }
+Origo.Core.Snd.ISndContextContent Content { get; }
+Origo.Core.Snd.ISndContextPersistence Persistence { get; }
+Origo.Core.Snd.ISndContextRuntime Runtime { get; }
+Origo.Core.Snd.ISndContextState State { get; }
 void Bootstrap()
 void Shutdown()
+```
+
+### `Origo.Core.Snd.ISndContextContent`
+
+```csharp
+public interface Origo.Core.Snd.ISndContextContent
+Origo.Core.Abstractions.Snd.ISndFileAccess FileAccess { get; }
+Origo.Core.Abstractions.Snd.ISndTemplateAccess Template { get; }
+string EntryConfigPath { get; }
+```
+
+### `Origo.Core.Snd.ISndContextPersistence`
+
+```csharp
+public interface Origo.Core.Snd.ISndContextPersistence
+Origo.Core.Abstractions.Snd.ISndArchiveFileAccess ArchiveFileAccess { get; }
+Origo.Core.Abstractions.Snd.ISndLifecycleOperations Lifecycle { get; }
+Origo.Core.Abstractions.Snd.ISndSaveOperations Save { get; }
+string InitialSaveRootPath { get; }
+string SaveRootPath { get; }
+```
+
+### `Origo.Core.Snd.ISndContextRuntime`
+
+```csharp
+public interface Origo.Core.Snd.ISndContextRuntime
+Origo.Core.Abstractions.Snd.ISndConsoleAccess ConsoleAccess { get; }
+Origo.Core.Abstractions.Snd.ISndDeferredActions Deferred { get; }
+```
+
+### `Origo.Core.Snd.ISndContextState`
+
+```csharp
+public interface Origo.Core.Snd.ISndContextState
+Origo.Core.Abstractions.Snd.ISndBlackboardAccess Blackboard { get; }
+Origo.Core.Abstractions.Snd.ISndStateMachineAccess StateMachines { get; }
+Origo.Core.Abstractions.StateMachine.IStateMachineContext StateMachineContext { get; }
 ```
 
 ### `Origo.Core.Snd.Metadata.DataMetaData`

@@ -8,7 +8,7 @@ Investigation date: 2026-09-18; repository observation baseline: `cdba5e4`. This
 
 **Observation:** The manual now separates generated facts from task guidance. [Generated contract API](../../generated/contract-api.en.md) is derived from the shell API baseline; [Agent Reference](../../usage/agent-reference.en.md) stays task-oriented and links to it. [Abstractions/Snd](../../Origo.Core.Contracts/Abstractions/Snd/README.en.md) documents role responsibilities. The generated page is the signature reference; hand-written task pages do not reproduce the complete member set.
 
-A concrete example must not be mislabeled a defect: capability summaries name the typed companion properties, while `ISndContext` also exposes path and lifecycle members. The generated inventory lists the exact surface; a human capability classification does not need to repeat member counts. See [Capabilities](../../usage/capabilities.en.md), [Architecture overview](../overview.en.md), and [ISndContext source](../../../Origo.Core.Contracts/Snd/ISndContext.cs).
+A concrete example must not be mislabeled a defect: capability summaries name the typed facet properties; `ISndContext` itself declares only `Bootstrap()`/`Shutdown()`. The generated inventory lists the exact surface; a human capability classification does not need to repeat member counts. See [Capabilities](../../usage/capabilities.en.md), [Architecture overview](../overview.en.md), and [ISndContext source](../../../Origo.Core.Contracts/Snd/ISndContext.cs).
 
 Another example is [TypedData](../../Origo.Core.Contracts/Snd/Metadata/README.en.md): public accessors such as `TryGetInt32` and conversion operators are generator outputs. Searching handwritten `.cs` files for `public` misses them. Conversely, [generator documentation](../../Origo.SourceGeneration/README.en.md) states that Adapter's entire `TypedDataLayeredExtensions` class is internal; public methods inside it are not game-facing public API. The tool must determine **effective external accessibility**.
 
@@ -43,7 +43,7 @@ The following JSON is a proposed excerpt illustrating a contract, not actual too
   "build": {"tfm": "net10.0", "configuration": "Release"},
   "symbols": [
     {
-      "id": "P:Origo.Core.Snd.ISndContext.Save",
+      "id": "P:Origo.Core.Snd.ISndContext.Persistence.Save",
       "kind": "property",
       "containingType": "Origo.Core.Snd.ISndContext",
       "accessibility": "public",
@@ -51,7 +51,7 @@ The following JSON is a proposed excerpt illustrating a contract, not actual too
       "type": "Origo.Core.Abstractions.Snd.ISndSaveOperations",
       "accessors": {"get": "public"},
       "origin": "source",
-      "source": "Origo.Core/Snd/ISndContext.cs",
+      "source": "Origo.Core.Contracts/Snd/ISndContext.cs",
       "documentation": "docs/Origo.Core.Contracts/Abstractions/Snd/README.en.md"
     }
   ]

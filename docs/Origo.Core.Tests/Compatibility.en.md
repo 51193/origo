@@ -88,7 +88,7 @@ They drive the stable Contracts entry surface (`OrigoHost`, `ISndContext`, `ISes
 | Gap | Impact | Documentation Source |
 |-----|--------|----------------------|
 | The same compatibility scenario does not yet run in a standalone packaged consumer (`PackageReference`) | Package restore and startup paths are covered by issue #42 | [shell-kernel-boundary](../architecture/shell-kernel-boundary.en.md) |
-| No cross-release shell-package × kernel-package binary matrix yet | 0.1.0 promises source/behavior compatibility only; a binary matrix needs released artifacts as input | [shell-kernel-boundary](../architecture/shell-kernel-boundary.en.md) |
+| No cross-release shell-package × kernel-assembly binary matrix yet | 0.1.0 promises source/behavior compatibility only; a binary matrix needs released artifacts as input | [shell-kernel-boundary](../architecture/shell-kernel-boundary.en.md) |
 | Adapter Godot `Node` entry headless behavior is not duplicated here | Covered separately by the Godot integration tests | [Origo.GodotAdapter.Integration.Tests](../Origo.GodotAdapter.Integration.Tests/README.en.md) |
 
 ## Design Decisions

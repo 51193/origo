@@ -11,19 +11,16 @@ Snapshot/RestoreStackWithoutHooks/FlushAfterLoad two-phase recovery,
 StateMachineContainer CreateOrGet/TryGet/serialization round-trip/batch Pop operations,
 StateMachineStrategyBase default hook semantics, StateMachineStrategyContext snapshots, and session Dispose triggering PopAllOnQuit.
 
-`RandomAndStateMachineTests.Random.cs`, though in the same test class partial file, only contains RandomNumberGenerator (XorShift128+) random number tests, belonging to the random number capability, recorded in [Random.en.md](Random.en.md), and not duplicated here.
-
 ## Test File List
 
 | File | Verification Focus |
 |------|-------------------|
 | `StateMachineStrategyBaseTests.cs` | Default hooks do not schedule actions, Push/Pop/Quit/AfterLoad hook triggers, container quit hooks |
 | `StackStateMachineTests.cs` | StackStateMachine atomic operation boundaries: Push/Pop/Peek/Dispose/Restore all scenarios |
-| `RandomAndStateMachineTests.StringStack.cs` | StringStack core operations: Snapshot/Restore round-trip, Push/Pop hook order, FlushAfterLoad |
-| `RandomAndStateMachineTests.Container.cs` | Container: CreateOrGet/serialize/deserialize/batch Pop/atomic replace |
-| `RandomAndStateMachineTests.SessionAndAdapter.cs` | Session Dispose triggers PopAllOnQuit, StateMachineStrategyContext snapshot |
-| `RandomAndStateMachineTests.Random.cs` | RandomNumberGenerator random number tests (see [Random.en.md](Random.en.md), not recorded here) |
-| `RandomAndStateMachineTests.TestStrategies.cs` (helper file, contains 0 `[Fact]`) | Test helper strategy class definitions, see [Test Helper Strategies](#test-helper-strategies) |
+| `StateMachineTests.StringStack.cs` | StringStack core operations: Snapshot/Restore round-trip, Push/Pop hook order, FlushAfterLoad |
+| `StateMachineTests.Container.cs` | Container: CreateOrGet/serialize/deserialize/batch Pop/atomic replace |
+| `StateMachineTests.SessionAndAdapter.cs` | Session Dispose triggers PopAllOnQuit, StateMachineStrategyContext snapshot |
+| `StateMachineTests.TestStrategies.cs` (helper file, contains 0 `[Fact]`) | Test helper strategy class definitions, see [Test Helper Strategies](#test-helper-strategies) |
 
 ## StateMachineStrategyBaseTests Details
 
@@ -142,14 +139,14 @@ StateMachineStrategyBase default hook semantics, StateMachineStrategyContext sna
 
 | Strategy Class | Defined In | Purpose |
 |---------------|-----------|---------|
-| `SmPushStrategy` | RandomAndStateMachineTests.TestStrategies.cs | Push hook: records events in `push:runtime:before->after` and `push:afterload:before->after` formats |
-| `SmPopStrategy` | RandomAndStateMachineTests.TestStrategies.cs | Pop hook: records `pop:runtime:...` and `pop:beforeQuit:...` events |
-| `SmPopOrderProbeStrategy` | RandomAndStateMachineTests.TestStrategies.cs | OnPopBeforeQuit records MachineKey, verifying multi-machine traversal order |
-| `SmThrowOnTopQuitStrategy` | RandomAndStateMachineTests.TestStrategies.cs | Records each quit pop and throws only when the popped top is "boom"; verifies per-level quit-hook isolation and aggregation |
-| `SmPushThenThrowOnQuitStrategy` | RandomAndStateMachineTests.TestStrategies.cs | Pushes an extra level inside the quit hook and then throws on the first "boom" pop; verifies pre-hook snapshot force-pop terminates and does not re-run levels |
-| `SmPushThenReturnOnQuitStrategy` | RandomAndStateMachineTests.TestStrategies.cs | Pushes an extra level inside the quit hook and returns normally on the first "boom" pop; verifies no-progress detection terminates quit with bounded hook invocations |
-| `SwapTestPushStrategy` | RandomAndStateMachineTests.Container.cs | Empty Push hook, used for serialization atomic replace tests |
-| `SwapTestPopStrategy` | RandomAndStateMachineTests.Container.cs | Empty Pop hook, used for serialization atomic replace tests |
+| `SmPushStrategy` | StateMachineTests.TestStrategies.cs | Push hook: records events in `push:runtime:before->after` and `push:afterload:before->after` formats |
+| `SmPopStrategy` | StateMachineTests.TestStrategies.cs | Pop hook: records `pop:runtime:...` and `pop:beforeQuit:...` events |
+| `SmPopOrderProbeStrategy` | StateMachineTests.TestStrategies.cs | OnPopBeforeQuit records MachineKey, verifying multi-machine traversal order |
+| `SmThrowOnTopQuitStrategy` | StateMachineTests.TestStrategies.cs | Records each quit pop and throws only when the popped top is "boom"; verifies per-level quit-hook isolation and aggregation |
+| `SmPushThenThrowOnQuitStrategy` | StateMachineTests.TestStrategies.cs | Pushes an extra level inside the quit hook and then throws on the first "boom" pop; verifies pre-hook snapshot force-pop terminates and does not re-run levels |
+| `SmPushThenReturnOnQuitStrategy` | StateMachineTests.TestStrategies.cs | Pushes an extra level inside the quit hook and returns normally on the first "boom" pop; verifies no-progress detection terminates quit with bounded hook invocations |
+| `SwapTestPushStrategy` | StateMachineTests.Container.cs | Empty Push hook, used for serialization atomic replace tests |
+| `SwapTestPopStrategy` | StateMachineTests.Container.cs | Empty Pop hook, used for serialization atomic replace tests |
 | `SmPushStub` | StackStateMachineTests.cs | Empty StateMachineStrategyBase Push stub, only used to drive stack operations |
 | `SmPopStub` | StackStateMachineTests.cs | Empty StateMachineStrategyBase Pop stub, only used to drive stack operations |
 | `TrackingPushStrategy` | StateMachineStrategyBaseTests.cs | Records OnPushRuntime/OnPushAfterLoad call counts and AfterTop |

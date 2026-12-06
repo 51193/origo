@@ -103,7 +103,7 @@ format-compatibility promise of the in-repository golden v1 save loaded through 
 |-------------|-----------------|-----------|
 | `Save_WritesFormatVersionToMetaMap` | Save writes `origo.format_version: 1` to meta.map | persistence-flow: meta.map |
 | `ListSaves_HidesFrameworkReservedMetaKeys` | ListSaves/EnumerateSavesWithMetaData hide `origo.*` framework-reserved keys | persistence-flow: meta.map |
-| `ListSavesWithMetaData_PublicFacadeReturnsDisplayMetaAndHidesReservedKeys` | `ctx.Save.ListSavesWithMetaData()` returns display metadata through the public facade and hides reserved keys | persistence-flow: meta.map |
+| `ListSavesWithMetaData_PublicFacadeReturnsDisplayMetaAndHidesReservedKeys` | `ctx.Persistence.Save.ListSavesWithMetaData()` returns display metadata through the public facade and hides reserved keys | persistence-flow: meta.map |
 
 ### Error Path
 
@@ -368,8 +368,8 @@ format-compatibility promise of the in-repository golden v1 save loaded through 
 | `SndContext_DefaultStorage_Uses_Injected_SavePathPolicy` | SndContext default storage uses injected ISavePathPolicy | ISavePathPolicy |
 | `SndContext_DefaultInitialStorage_Uses_Injected_SavePathPolicy` | SndContext initial storage uses injected ISavePathPolicy | ISavePathPolicy |
 | `SystemRuntime_DefaultStorage_Uses_Injected_SavePathPolicy` | SystemRuntime default storage uses injected ISavePathPolicy | ISavePathPolicy |
-| `DefaultSaveStorageService_EnumerateSaveIds_Uses_PathPolicy` | Save enumeration under a custom policy, verified through the public `ctx.Save.ListSaves()` pipeline | ISavePathPolicy |
-| `DefaultSaveStorageService_EnumerateSavesWithMetaData_Uses_PathPolicy` | Save-metadata enumeration under a custom policy, verified through the public `ctx.Save.ListSavesWithMetaData()` pipeline | ISavePathPolicy |
+| `DefaultSaveStorageService_EnumerateSaveIds_Uses_PathPolicy` | Save enumeration under a custom policy, verified through the public `ctx.Persistence.Save.ListSaves()` pipeline | ISavePathPolicy |
+| `DefaultSaveStorageService_EnumerateSavesWithMetaData_Uses_PathPolicy` | Save-metadata enumeration under a custom policy, verified through the public `ctx.Persistence.Save.ListSavesWithMetaData()` pipeline | ISavePathPolicy |
 | `DefaultSaveStorageService_WriteSavePayloadToCurrentThenSnapshot_Uses_PathPolicy` | Two-phase write fully passes through policy-assembled paths | ISavePathPolicy |
 | `DefaultSaveStorageService_SnapshotCurrentToSave_Uses_PathPolicy` | SnapshotCurrentToSave assembles snapshot path through policy | ISavePathPolicy |
 | `DefaultSaveStorageService_WriteSavePayloadToCurrent_Uses_PathPolicy` | WriteToCurrent assembles file paths through policy | ISavePathPolicy |
@@ -515,7 +515,7 @@ Per the documented I/O boundary, Core file operations go through `IDataSourceIoG
 
 `DefaultSaveStorageService` is an internal type; its injection into SndContext is verified through the public
 `ISaveStorageService` chain (e.g. `SndContext_DefaultStorage_Uses_Injected_SavePathPolicy`,
-`DefaultSaveStorageService_EnumerateSaveIds_Uses_PathPolicy` via `ctx.Save.ListSaves()`).
+`DefaultSaveStorageService_EnumerateSaveIds_Uses_PathPolicy` via `ctx.Persistence.Save.ListSaves()`).
 
 However, the storage layer's **isolated contract verification** (per-method path assertions under a custom
 `ISavePathPolicy` injection, and read/write round-trips of low-level methods with no public equivalent such as
@@ -523,7 +523,7 @@ However, the storage layer's **isolated contract verification** (per-method path
 `ReadSavePayloadFromCurrent`) cannot be faithfully reproduced through the public pipeline —
 `RequestSaveGame`/`RequestLoadGame` also carries progress files and idempotency logic, making it impossible to
 isolate the storage service itself. `EnumerateSavesWithMetaData` now has the public equivalent
-`ctx.Save.ListSavesWithMetaData()` and must be verified through that path. These cases construct `DefaultSaveStorageService` directly via
+`ctx.Persistence.Save.ListSavesWithMetaData()` and must be verified through that path. These cases construct `DefaultSaveStorageService` directly via
 `InternalsVisibleTo` and are recorded as exemptions under META-TEST whitelist item 7 ("low-level operations
 with no public equivalent").
 

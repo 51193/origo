@@ -1,7 +1,7 @@
 # SND Strategy Tests
 
 > [↑ Back to Origo.Core.Tests](README.en.md)
-> [↔ Module under test: Origo.Core/Snd/Strategy](../Origo.Core/Snd/Strategy/README.en.md)
+> [↔ Module under test: Origo.Core.Contracts/Snd/Strategy](../Origo.Core.Contracts/Snd/Strategy/README.en.md)
 > [↔ Behavior under test: usage/snd-entity-model](../usage/snd-entity-model.en.md)
 
 ## Behavior Under Test Overview
@@ -15,7 +15,7 @@ The three performance tests in `SndStrategyPerformanceTests` use `Stopwatch` + `
 | File | Verification Focus |
 |------|-------------------|
 | `ActiveStrategyTests.cs` | ActiveStrategy Invoke calls, Spawn/Load recovery, Quit/Dead release, dynamic add/remove, serialization, registration validation, Entity/Active mixed scenarios |
-| `ActiveStrategyJsonBaseTests.cs` | ActiveStrategyJsonBase JSON contract: input deserialization/result serialization, invalid input returns err result, bare string results pass through, null input execution, generic extension round-trip |
+| `ActiveStrategyJsonBaseTests.cs` | ActiveStrategyJsonBase JSON contract: input deserialization/result serialization, invalid input returns err result, bare string result serialization, null input execution |
 | `LifecycleStrategyBaseTests.cs` | Default hooks do not mutate data; concurrent semantics of Add/Kill/SelfKill/OtherKill during Process; AfterAdd failure rollback; safe handling of non-existent strategy operations |
 | `ObserverStrategyTests.cs` | Observer registration & statelessness enforcement; Mount/Unmount lifecycle and parameter correctness; data change notifications (correct key/non-observed key/after unmount) and old/new values; multi-key observation; serialization (ObserverIndices population/empty bindings/grouping); Dead/Quit release and OnUnmounted; attribute reflection extraction; cross-entity mount rejection; null/empty/unknown parameter defenses; RecoverBindings fault tolerance; Has/Remove topology queries; Teardown/KillPending/ClearAll cleanup paths |
 | `StrategyOrderingTests.cs` | Complete registry projection, dynamic mutation, save/load/quit/death, startup sealing, invalid declarations and cycle diagnostics |
@@ -83,9 +83,6 @@ The three performance tests in `SndStrategyPerformanceTests` use `Stopwatch` + `
 | `Invoke_NullInput_ExecutesWithDefault` | null input executes with the default value (int default 0, result `"0"`) | Strategy README: ActiveStrategyJsonBase |
 | `Invoke_StringReferenceTypeInput_RoundTrips` | String reference type input round-trips (`"hello"` → `"hello"`) | Strategy README: ActiveStrategyJsonBase |
 | `Invoke_NullJsonInput_ExecutesWithNullReference` | JSON literal `null` input executes with a null reference and serializes as `null` | Strategy README: ActiveStrategyJsonBase |
-| `GenericInvoke_JsonBaseStrategy_RoundTripsThroughExtensions` | Generic InvokeStrategy<TestPayload,TestPayload> round-trips fully through the JSON base class | Snd README: ActiveStrategyExtensions |
-| `GenericInvoke_BareStringResult_ReturnsStringAsIs` | Strategies that return bare strings return them as-is through the generic call without throwing JSON exceptions | Snd README: ActiveStrategyExtensions |
-| `GenericInvoke_ErrorBareString_ReturnsStringAsIs` | Bare string err result (`"err:no gold"`) returned as-is | Snd README: ActiveStrategyExtensions |
 
 ## LifecycleStrategyBaseTests Details
 

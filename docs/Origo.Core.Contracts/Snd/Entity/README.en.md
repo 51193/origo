@@ -2,7 +2,7 @@
 
 > [↑ Back to Snd Contracts](../README.en.md)
 
-Internal entity capability contracts shared by public strategy/planning base classes and the kernel/adapter implementations through `InternalsVisibleTo`.
+Internal entity capability contracts shared by public strategy base classes and the kernel/adapter implementations through `InternalsVisibleTo`.
 
 ## Included Files
 

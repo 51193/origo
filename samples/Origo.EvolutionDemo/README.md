@@ -38,6 +38,33 @@ find food. Sprinting multiplies distance by 1.6x but adds a movement-proportiona
 energy surcharge, so it is a trade-off rather than a free speed boost. If every creature dies, the Extinction panel offers a new pond or an
 earlier save.
 
+## Framework capabilities
+
+The demo is a reference consumer of the framework's public runtime surface.
+Its runtime needs map to the [capability list](../../docs/usage/capabilities.en.md):
+
+| Need | Framework capability |
+|---|---|
+| Host and bootstrap | `OrigoDefaultEntry`, `Context.Bootstrap()`/`Shutdown()` |
+| Strategy discovery and hooks | `[StrategyIndex]` lifecycle strategies, `AfterSpawn`/`AfterLoad`/`Process` |
+| Simulation state | `ISndEntity` data (`SetData`/`TryGetData`) |
+| Sessions, boxes, spawning | `ISessionRun`, `ISessionManager` (`CreateBackgroundSession`/`DestroySession`), `RequestSwapForegroundLevel`, `SpawnMany`, `RequestKillEntity` |
+| Frame-ordered deferred work | `ctx.Runtime.Deferred.EnqueueBusinessDeferred` |
+| Save, load, continue, metadata | `ISndSaveOperations` (`ListSavesWithMetaData`/`SetContinueTarget`), `ISndLifecycleOperations` (`RequestContinueGame`), `ISaveMetaContributor` |
+| Per-box profiles | each box persists its own progression mirror in its save; no process-wide profile |
+| Lifecycle entry points | `IsBootstrapCompleted`, `RequestContinueGame`, main-menu entry reload |
+
+The demo's game content (genome, ecology, content packs) is application-level
+and stays outside the framework. The Analysis tool reads the save payload
+directly because the framework does not expose an offline payload reader; the
+demo's entity scans use the only public query path (`ISessionRun.GetEntities`).
+
+The demo still flushes some UI state before saving (the save-time
+`BeforeSave`/`BeforeQuit` migration is pending), and the content watcher reads
+files through `System.IO` because the context file access has no directory
+enumeration or watch API. The typed account profile from the earlier branch
+was superseded by the per-box profiles and removed in the main integration.
+
 ## Running
 
 The repository script builds and launches the demo, or runs its headless
@@ -272,9 +299,10 @@ Food composition also stages with the unlocks: soft only → tough 15% → tough
 25%/toxic 15% → final tough 40%/toxic 40%. Unlocking an organ seeds up to three
 carriers of the new organ immediately so a purchase is visible without waiting
 for a random mutation (the population cap can reduce the count). Pond expansions apply their radius, population cap, food
-cap/rate, and additional food sources to the active pond. Campaign profiles use
-schema version 2; old schema-1 placeholder profiles are quarantined and start
-fresh rather than carrying the old placeholder point balance.
+cap/rate, and additional food sources to the active pond. Each box's profile is
+stored on its session blackboard and mirrored on the box controller, so it
+persists with the box's save payload; there is no process-wide account
+profile.
 
 For automated playtesting, the smoke runner starts Campaign and uses a named
 **player model** to spend Evolution Points. A fresh benchmark starts from zero
@@ -310,8 +338,9 @@ selected baseline data are documented in [Docs/campaign-baselines.md](Docs/campa
 
 The interactive windowed run is the normal `run-demo.sh` command; Campaign
 mode is selected by default in the New Pond panel. Use a fresh
-`EVOLUTION_DEMO_SMOKE_HOME` for each strategy comparison: the account profile
-persists unlocks and points across runs by design.
+`EVOLUTION_DEMO_SMOKE_HOME` for each strategy comparison: each box's profile is
+stored with its save payload, so a reused home carries the previous run's
+unlocks and progression.
 
 JSON content packs live under `Content/` and are polled by
 `DemoContentWatcher`. A valid pack is merged into the built-in content at a

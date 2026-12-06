@@ -107,7 +107,7 @@ public class ErrorPathIntegrationTests
             var count = entity.GetData<int>("count");
             entity.SetData("count", count + 1);
 
-            ctx.Deferred.EnqueueBusinessDeferred(() =>
+            ctx.Runtime.Deferred.EnqueueBusinessDeferred(() =>
             {
                 if (count > 0)
                     entity.SetData("deferred_ran", true);

@@ -44,8 +44,10 @@ internal static class Program
 
     private static int Generate(CommandOptions options)
     {
-        if (options.ApprovedBreaksPath is not null)
-            return Fail("--approved-breaks is only valid for the compare command.");
+        if (options.ApprovedBreaksPath is not null
+            || options.Release is not null
+            || options.WaiversPath is not null)
+            return Fail("--approved-breaks, --release, and --waivers are only valid for the compare command.");
 
         var result = Build(options);
         if (!result.Succeeded)
@@ -60,8 +62,10 @@ internal static class Program
 
     private static int Verify(CommandOptions options)
     {
-        if (options.ApprovedBreaksPath is not null)
-            return Fail("--approved-breaks is only valid for the compare command.");
+        if (options.ApprovedBreaksPath is not null
+            || options.Release is not null
+            || options.WaiversPath is not null)
+            return Fail("--approved-breaks, --release, and --waivers are only valid for the compare command.");
 
         var result = Build(options);
         if (!result.Succeeded)
@@ -100,21 +104,39 @@ internal static class Program
 
         IReadOnlyList<ApprovedBreak> approvedBreaks = [];
         var approvedBreaksPath = options.ApprovedBreaksPath;
+        var currentRelease = options.Release;
         if (approvedBreaksPath is not null)
         {
+            if (string.IsNullOrWhiteSpace(currentRelease))
+                return Fail("--release <x.y.z> is required with --approved-breaks.");
             var loaded = ApprovedBreaksFile.Load(approvedBreaksPath);
             if (!loaded.Succeeded)
                 return FailWithErrors("Approved shell API breaks file failed validation.", loaded.Errors);
             approvedBreaks = loaded.Breaks;
         }
 
-        var result = ApprovedBreakFilter.Apply(comparison, approvedBreaks);
+        IReadOnlyList<ApiWaiver> waivers = WaiverRegistry.Empty;
+        if (options.WaiversPath is not null)
+        {
+            var loadedWaivers = WaiverRegistry.Load(options.WaiversPath);
+            if (!loadedWaivers.Succeeded)
+                return FailWithErrors("Shell API waiver file failed validation.", loadedWaivers.Errors);
+            waivers = loadedWaivers.Waivers;
+        }
+
+        var result = ApprovedBreakFilter.Apply(
+            comparison,
+            approvedBreaks,
+            waivers,
+            currentRelease ?? "0.0.0");
         if (result.Succeeded)
         {
             var obsoleteCount = result.ObsoleteApprovals.Count;
             Console.WriteLine(approvedBreaksPath is null
                 ? "Previous-package shell API validation: OK."
-                : $"Previous-package shell API validation: OK ({result.AppliedCount} approved break(s), {obsoleteCount} obsolete approval(s) ignored).");
+                : $"Previous-package shell API validation: OK ({result.AppliedCount} approved break(s), " +
+                  $"{result.NoReplacementWaiverCount} no-replacement waiver(s), " +
+                  $"{obsoleteCount} obsolete approval(s) ignored).");
             foreach (var obsolete in result.ObsoleteApprovals)
             {
                 Console.WriteLine(
@@ -168,6 +190,12 @@ internal static class Program
                     break;
                 case "--approved-breaks":
                     options.ApprovedBreaksPath = RequireValue(args, ref i, argument);
+                    break;
+                case "--release":
+                    options.Release = RequireValue(args, ref i, argument);
+                    break;
+                case "--waivers":
+                    options.WaiversPath = RequireValue(args, ref i, argument);
                     break;
                 default:
                     throw new InvalidOperationException($"unknown option '{argument}'.");
@@ -229,7 +257,8 @@ internal static class Program
         Console.WriteLine("  ApiInventoryTool generate --assembly <name>=<path> [--reference-dir <dir>]... [--output <file>]");
         Console.WriteLine("  ApiInventoryTool verify   --assembly <name>=<path> [--reference-dir <dir>]... [--baseline <file>]");
         Console.WriteLine(
-            "  ApiInventoryTool compare  --previous <file> --current <file> [--approved-breaks <file>]");
+            "  ApiInventoryTool compare  --previous <file> --current <file> " +
+            "[--approved-breaks <file> --release <x.y.z>] [--waivers <file>]");
     }
 
     private sealed class CommandOptions
@@ -241,5 +270,7 @@ internal static class Program
         public string? OutputPath { get; set; }
         public string? PreviousBaselinePath { get; set; }
         public string? ApprovedBreaksPath { get; set; }
+        public string? Release { get; set; }
+        public string? WaiversPath { get; set; }
     }
 }

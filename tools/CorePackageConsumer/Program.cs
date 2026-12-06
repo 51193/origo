@@ -51,13 +51,13 @@ try
         throw new InvalidOperationException(
             "The deferred main-menu entry load did not create a foreground session.");
 
-    IReadOnlyList<string> saves = host.Context.Save.ListSaves();
+    IReadOnlyList<string> saves = host.Context.Persistence.Save.ListSaves();
     if (saves.Count != 0)
         throw new InvalidOperationException(
             "A fresh Core host unexpectedly listed existing save slots.");
 
     var deferredRan = false;
-    host.Context.Deferred.EnqueueBusinessDeferred(() => deferredRan = true);
+    host.Context.Runtime.Deferred.EnqueueBusinessDeferred(() => deferredRan = true);
     if (deferredRan)
         throw new InvalidOperationException(
             "The deferred business action ran before the frame boundary.");

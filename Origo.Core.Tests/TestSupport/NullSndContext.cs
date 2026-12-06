@@ -20,7 +20,7 @@ namespace Origo.Core.Tests;
 /// </summary>
 #pragma warning disable CA1822
 #pragma warning disable IDE0060
-public sealed class NullSndContext : ISndContext, ISndBlackboardAccess, ISndDeferredActions,
+public sealed class NullSndContext : ISndContext, ISndContextRuntime, ISndContextState, ISndContextPersistence, ISndContextContent, ISndBlackboardAccess, ISndDeferredActions,
     ISndTemplateAccess, ISndConsoleAccess, ISndStateMachineAccess, ISndSaveOperations,
     ISndLifecycleOperations, IStateMachineContext
 {
@@ -48,6 +48,10 @@ public sealed class NullSndContext : ISndContext, ISndBlackboardAccess, ISndDefe
     public ISndDeferredActions Deferred => this;
     public ISndTemplateAccess Template => this;
     public ISndConsoleAccess ConsoleAccess => this;
+    public ISndContextRuntime Runtime => this;
+    public ISndContextState State => this;
+    public ISndContextPersistence Persistence => this;
+    public ISndContextContent Content => this;
     public ISndStateMachineAccess StateMachines => this;
     public ISndSaveOperations Save => this;
     public ISndLifecycleOperations Lifecycle => this;

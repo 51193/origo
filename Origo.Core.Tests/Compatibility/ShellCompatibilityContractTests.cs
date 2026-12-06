@@ -59,11 +59,11 @@ public class ShellCompatibilityContractTests
             host.DriveFrame(0.016);
             Assert.Contains("process:hero", events);
 
-            host.Context.Save.RequestSaveGame("compat_lifecycle");
+            host.Context.Persistence.Save.RequestSaveGame("compat_lifecycle");
             host.DriveFrame(0.016);
             Assert.Contains("before_save:hero", events);
 
-            host.Context.Save.RequestLoadGame("compat_lifecycle");
+            host.Context.Persistence.Save.RequestLoadGame("compat_lifecycle");
             host.DriveFrame(0.016);
 
             var loadedSession = host.Runtime.SessionManager.ForegroundSession;
@@ -113,12 +113,12 @@ public class ShellCompatibilityContractTests
             target.SetData("hp", 20);
             Assert.Contains("on_data_changed:target:hp", events);
 
-            host.Context.Save.RequestSaveGame("compat_observer");
+            host.Context.Persistence.Save.RequestSaveGame("compat_observer");
             host.DriveFrame(0.016);
 
             // Recovery must re-mount the persisted observer binding after load.
             events.Clear();
-            host.Context.Save.RequestLoadGame("compat_observer");
+            host.Context.Persistence.Save.RequestLoadGame("compat_observer");
             host.DriveFrame(0.016);
 
             var reloadedSession = host.Runtime.SessionManager.ForegroundSession;
@@ -146,17 +146,17 @@ public class ShellCompatibilityContractTests
         var host = CreateHost(fileSystem);
         host.Bootstrap();
         host.DriveFrame(0.016);
-        host.Context.Save.RequestSaveGame("continue_slot");
+        host.Context.Persistence.Save.RequestSaveGame("continue_slot");
         host.DriveFrame(0.016);
 
-        Assert.True(host.Context.Lifecycle.HasContinueData(), "the first host must persist a continue target");
+        Assert.True(host.Context.Persistence.Lifecycle.HasContinueData(), "the first host must persist a continue target");
         Assert.True(fileSystem.Exists("root/system.json"), "the system blackboard must be written under the save root");
 
         var restarted = CreateHost(fileSystem);
         restarted.Bootstrap();
         restarted.DriveFrame(0.016);
 
-        Assert.True(restarted.Context.Lifecycle.HasContinueData(),
+        Assert.True(restarted.Context.Persistence.Lifecycle.HasContinueData(),
             "the continue target must survive Core host recreation through the persisted system blackboard");
     }
 
@@ -173,11 +173,11 @@ public class ShellCompatibilityContractTests
             .Build());
 
         ShutdownOnQuitStrategy.Context = host.Context;
-        host.Context.Lifecycle.RequestLoadMainMenuEntrySave();
+        host.Context.Persistence.Lifecycle.RequestLoadMainMenuEntrySave();
 
         Assert.Throws<InvalidOperationException>(() => host.DriveFrame(0.016));
 
-        Assert.Null(host.Context.Blackboard.ProgressBlackboard);
+        Assert.Null(host.Context.State.Blackboard.ProgressBlackboard);
         Assert.Null(host.Runtime.SessionManager.ForegroundSession);
     }
 
@@ -196,7 +196,7 @@ public class ShellCompatibilityContractTests
 
         // Invalid save and entity operations surface their contract violations
         // on the shell facade instead of silently degrading.
-        Assert.Throws<ArgumentException>(() => host.Context.Save.RequestLoadGame("bad/id"));
+        Assert.Throws<ArgumentException>(() => host.Context.Persistence.Save.RequestLoadGame("bad/id"));
         var session = host.Runtime.SessionManager.ForegroundSession;
         Assert.NotNull(session);
         Assert.Throws<ArgumentNullException>(() => session.Spawn(null!));

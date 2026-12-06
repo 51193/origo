@@ -3,7 +3,7 @@
 #
 # Runs TypedData micro-benchmarks (SG-generated inline vs boxing), core subsystem
 # benchmarks (entity lifecycle, observer topology, DataSourceNode, Blackboard, save
-# persistence, concurrent queue, random, strategy performance), and Godot adapter
+# persistence, concurrent queue, strategy performance), and Godot adapter
 # throughput benchmarks.
 #
 # Tagged [Trait("Category","Benchmark")], these run here only: they are excluded

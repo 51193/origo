@@ -325,7 +325,7 @@ internal sealed class CommitSimulationSystem : IGameplaySystem
                 world.Controller.SetData(
                     DemoKeys.PendingFoodSpawns,
                     ReadInt(world.Controller, DemoKeys.PendingFoodSpawns, 0) + pendingFood);
-            world.SndContext.Deferred.EnqueueBusinessDeferred(() =>
+            world.SndContext.Runtime.Deferred.EnqueueBusinessDeferred(() =>
             {
                 world.Controller.OwningSession.SpawnMany(spawn);
                 if (pendingCreatures > 0)

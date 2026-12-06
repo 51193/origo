@@ -199,7 +199,7 @@ SaveGamePayload {
 }
 ```
 
-> **Node ownership**: Every `DataSourceNode` tree inside a `SaveGamePayload` / `LevelPayload` must be disposed by its owner. The framework releases temporary payloads it creates at internal load/mount and write/snapshot boundaries; payloads returned by public `ISaveStorageService` read methods are owned by the caller, and write methods must consume their node trees during the call.
+> **Node ownership**: Every `DataSourceNode` tree inside a `SaveGamePayload` / `LevelPayload` must be disposed by its owner. The framework releases temporary payloads it creates at internal load/mount and write/snapshot boundaries; payloads returned by the save storage service read methods are owned by the caller, and write methods must consume their node trees during the call.
 
 ## Save API
 
@@ -207,8 +207,8 @@ SaveGamePayload {
 
 ```csharp
 // In a strategy:
-ctx.Save.RequestSaveGame("my_save_id"); // lowercase ASCII letters/digits/._-, no .tmp/.bak suffix
-ctx.Save.RequestSaveGameAuto();  // Auto-generate timestamp ID
+ctx.Persistence.Save.RequestSaveGame("my_save_id"); // lowercase ASCII letters/digits/._-, no .tmp/.bak suffix
+ctx.Persistence.Save.RequestSaveGameAuto();  // Auto-generate timestamp ID
 
 // ProgressRun handles these requests:
 // - Collect Progress blackboard
@@ -221,20 +221,20 @@ ctx.Save.RequestSaveGameAuto();  // Auto-generate timestamp ID
 ### Requesting a Load
 
 ```csharp
-ctx.Save.RequestLoadGame("my_save_id");        // Load a specific slot
-ctx.Lifecycle.RequestContinueGame();           // Try to continue the game
-ctx.Lifecycle.RequestLoadInitialSave();        // Load the initial save
-ctx.Lifecycle.RequestLoadMainMenuEntrySave();  // Load the main menu entry save
+ctx.Persistence.Save.RequestLoadGame("my_save_id");        // Load a specific slot
+ctx.Persistence.Lifecycle.RequestContinueGame();           // Try to continue the game
+ctx.Persistence.Lifecycle.RequestLoadInitialSave();        // Load the initial save
+ctx.Persistence.Lifecycle.RequestLoadMainMenuEntrySave();  // Load the main menu entry save
 ```
 
 ### Enumerating Saves
 
 ```csharp
 // Get all save slot IDs
-var ids = ctx.Save.ListSaves();
+var ids = ctx.Persistence.Save.ListSaves();
 
 // Get save slots + display metadata (for save selection UI)
-var entries = ctx.Save.ListSavesWithMetaData();
+var entries = ctx.Persistence.Save.ListSavesWithMetaData();
 // entries[i].SaveId → "001"
 // entries[i].MetaData → { "play_time": "2h30m", "level": "town" }
 ```
@@ -243,7 +243,7 @@ var entries = ctx.Save.ListSavesWithMetaData();
 
 ```csharp
 // Synchronously delete an inactive slot and its .tmp/.bak remnants
-ctx.Save.DeleteSave("old_slot");
+ctx.Persistence.Save.DeleteSave("old_slot");
 ```
 
 Deletion rejects the save currently backing the current progress run, the continue target, and any state where a persistence request is executing or pending; a missing slot throws `InvalidOperationException` explicitly. Storage-level behavior is provided by `ISaveStorageService.DeleteSave`.
@@ -252,10 +252,10 @@ Deletion rejects the save currently backing the current progress run, the contin
 
 ```csharp
 // Whether a save/load/continue/switch/bootstrap-entry request is executing or pending
-bool persistenceIdle = ctx.Deferred.IsPersistenceIdle;
+bool persistenceIdle = ctx.Runtime.Deferred.IsPersistenceIdle;
 
 // Whether the main-menu entry enqueued by Bootstrap() mounted successfully
-bool bootstrapped = ctx.Lifecycle.IsBootstrapCompleted;
+bool bootstrapped = ctx.Persistence.Lifecycle.IsBootstrapCompleted;
 ```
 
 These properties are observation-only; they provide no wait, flush, or execution entry point. Callers still advance the frame thread through `IOrigoFrameDriver.DriveFrame`. When an entry load fails, `DriveFrame` propagates the exception under fail-fast; `IsBootstrapCompleted` stays false while the request count still returns to zero on the exception path.
@@ -271,7 +271,7 @@ play_time: 2h30m
 player_name: Alice
 ```
 
-Custom metadata is contributed through the `ISaveMetaContributor` interface, registered via `ctx.Save.RegisterSaveMetaContributor(...)`:
+Custom metadata is contributed through the `ISaveMetaContributor` interface, registered via `ctx.Persistence.Save.RegisterSaveMetaContributor(...)`:
 
 ```csharp
 // Contributor implementation
@@ -288,9 +288,9 @@ class MySaveMetaContributor : ISaveMetaContributor
 }
 
 // Registration (in OrigoDefaultEntry.ConfigureSaveMetadataContributors or in a strategy)
-ctx.Save.RegisterSaveMetaContributor(new MySaveMetaContributor());
+ctx.Persistence.Save.RegisterSaveMetaContributor(new MySaveMetaContributor());
 // A delegate overload can also be used:
-ctx.Save.RegisterSaveMetaContributor((context) => new Dictionary<string, string>
+ctx.Persistence.Save.RegisterSaveMetaContributor((context) => new Dictionary<string, string>
 {
     ["custom"] = "value"
 });
@@ -301,7 +301,7 @@ ctx.Save.RegisterSaveMetaContributor((context) => new Dictionary<string, string>
 `ISavePathPolicy` controls directory and file layout. It is a **Kernel-only extension point**: it is not part of the published shell API, no shell/adapter host option accepts a custom policy, and package consumers use the default layout. The shape below documents the repository implementation contract; do not depend on it from package-only game code.
 
 ```csharp
-public interface ISavePathPolicy
+internal interface ISavePathPolicy
 {
     string GetCurrentDirectory();
     string GetSaveDirectory(string saveId);

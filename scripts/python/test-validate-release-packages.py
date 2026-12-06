@@ -3,9 +3,10 @@
 
 Build synthetic but structurally real .nupkg fixtures, then exercise the
 release artifact validator's happy path and its failure modes for missing
-packages, version mismatches, dependency mismatches, analyzer loss, embedded
-kernel assemblies, and unexpected packages. Run from scripts/bash/lint-scripts.sh
-so the release gate is covered by normal CI and local script lint.
+packages, version mismatches, dependency mismatches, analyzer loss, a missing
+or leaked kernel implementation assembly, and unexpected packages. Run from
+scripts/bash/lint-scripts.sh so the release gate is covered by normal CI and
+local script lint.
 """
 
 from __future__ import annotations
@@ -31,12 +32,14 @@ GODOT_SDK_VERSION = subprocess.run(
 ).stdout.strip()
 PACKAGE_IDS = (
     "Origo.Core.Contracts",
-    "Origo.Core.Kernel",
     "Origo.Core",
     "Origo.GodotAdapter",
     "Origo.ConsoleBridge",
 )
 ANALYZER_ASSET = "analyzers/dotnet/cs/Origo.SourceGeneration.dll"
+KERNEL_ASSET = "lib/net10.0/Origo.Core.Kernel.dll"
+REF_KERNEL_ASSET = "ref/net10.0/Origo.Core.Kernel.dll"
+RUNTIME_KERNEL_ASSET = "runtimes/any/lib/net10.0/Origo.Core.Kernel.dll"
 
 
 def fail(message: str) -> None:
@@ -88,16 +91,9 @@ def write_valid_packages(directory: Path) -> None:
     write_package(directory, "Origo.Core.Contracts", include_analyzer=True)
     write_package(
         directory,
-        "Origo.Core.Kernel",
-        dependencies=(("Origo.Core.Contracts", f"[{VERSION}]"),),
-    )
-    write_package(
-        directory,
         "Origo.Core",
-        dependencies=(
-            ("Origo.Core.Contracts", f"[{VERSION}]"),
-            ("Origo.Core.Kernel", f"[{VERSION}]"),
-        ),
+        dependencies=(("Origo.Core.Contracts", f"[{VERSION}]"),),
+        extra_entries=(KERNEL_ASSET,),
     )
     write_package(
         directory,
@@ -113,7 +109,7 @@ def write_valid_packages(directory: Path) -> None:
 
 def expect_success(artifacts: Path, label: str) -> None:
     result = run_validator(artifacts)
-    if result.returncode != 0 or "Release package set OK: 5 packages" not in result.stdout:
+    if result.returncode != 0 or "Release package set OK: 4 packages" not in result.stdout:
         fail(f"{label} should pass:\nstdout={result.stdout}\nstderr={result.stderr}")
 
 
@@ -147,20 +143,26 @@ def main() -> int:
                 f"Origo.Core: package version 9.9.9 != release version {VERSION}",
                 lambda case: (
                     (case / f"Origo.Core.{VERSION}.nupkg").unlink(),
-                    write_package(case, "Origo.Core", version="9.9.9", dependencies=(
-                        ("Origo.Core.Contracts", f"[{VERSION}]"),
-                        ("Origo.Core.Kernel", f"[{VERSION}]"),
-                    )),
+                    write_package(
+                        case,
+                        "Origo.Core",
+                        version="9.9.9",
+                        dependencies=(("Origo.Core.Contracts", f"[{VERSION}]"),),
+                        extra_entries=(KERNEL_ASSET,),
+                    ),
                 ),
             ),
             (
                 "dependency mismatch",
-                "Origo.Core.Kernel: dependency Origo.Core.Contracts version 9.9.9",
+                "Origo.Core: dependency Origo.Core.Contracts version 9.9.9",
                 lambda case: (
-                    (case / f"Origo.Core.Kernel.{VERSION}.nupkg").unlink(),
-                    write_package(case, "Origo.Core.Kernel", dependencies=(
-                        ("Origo.Core.Contracts", "9.9.9"),
-                    )),
+                    (case / f"Origo.Core.{VERSION}.nupkg").unlink(),
+                    write_package(
+                        case,
+                        "Origo.Core",
+                        dependencies=(("Origo.Core.Contracts", "9.9.9"),),
+                        extra_entries=(KERNEL_ASSET,),
+                    ),
                 ),
             ),
             (
@@ -172,7 +174,7 @@ def main() -> int:
                     write_package(
                         case,
                         "Origo.ConsoleBridge",
-                        dependencies=(("Origo.Core", VERSION),),
+                        dependencies=(("Origo.Core", f"[{VERSION}]"),),
                     ),
                 ),
             ),
@@ -185,18 +187,66 @@ def main() -> int:
                 ),
             ),
             (
-                "embedded kernel assembly",
-                "Origo.Core: kernel implementation assembly embedded",
+                "missing kernel assembly",
+                "Origo.Core: kernel implementation assembly is not embedded in lib/.",
                 lambda case: (
                     (case / f"Origo.Core.{VERSION}.nupkg").unlink(),
                     write_package(
                         case,
                         "Origo.Core",
-                        dependencies=(
-                            ("Origo.Core.Contracts", VERSION),
-                            ("Origo.Core.Kernel", VERSION),
-                        ),
-                        extra_entries=("lib/net10.0/Origo.Core.Kernel.dll",),
+                        dependencies=(("Origo.Core.Contracts", f"[{VERSION}]"),),
+                    ),
+                ),
+            ),
+            (
+                "kernel leaked into adapter",
+                "Origo.GodotAdapter: kernel implementation assembly embedded",
+                lambda case: (
+                    (case / f"Origo.GodotAdapter.{VERSION}.nupkg").unlink(),
+                    write_package(
+                        case,
+                        "Origo.GodotAdapter",
+                        dependencies=(("Origo.Core", f"[{VERSION}]"), ("GodotSharp", GODOT_SDK_VERSION)),
+                        extra_entries=(KERNEL_ASSET,),
+                    ),
+                ),
+            ),
+            (
+                "kernel leaked into adapter ref",
+                "Origo.GodotAdapter: kernel implementation assembly embedded",
+                lambda case: (
+                    (case / f"Origo.GodotAdapter.{VERSION}.nupkg").unlink(),
+                    write_package(
+                        case,
+                        "Origo.GodotAdapter",
+                        dependencies=(("Origo.Core", f"[{VERSION}]"), ("GodotSharp", GODOT_SDK_VERSION)),
+                        extra_entries=(REF_KERNEL_ASSET,),
+                    ),
+                ),
+            ),
+            (
+                "kernel leaked into bridge runtimes",
+                "Origo.ConsoleBridge: kernel implementation assembly embedded",
+                lambda case: (
+                    (case / f"Origo.ConsoleBridge.{VERSION}.nupkg").unlink(),
+                    write_package(
+                        case,
+                        "Origo.ConsoleBridge",
+                        dependencies=(("Origo.Core.Contracts", f"[{VERSION}]"),),
+                        extra_entries=(RUNTIME_KERNEL_ASSET,),
+                    ),
+                ),
+            ),
+            (
+                "kernel only under ref in core",
+                "Origo.Core: kernel implementation assembly is not embedded in lib/.",
+                lambda case: (
+                    (case / f"Origo.Core.{VERSION}.nupkg").unlink(),
+                    write_package(
+                        case,
+                        "Origo.Core",
+                        dependencies=(("Origo.Core.Contracts", f"[{VERSION}]"),),
+                        extra_entries=(REF_KERNEL_ASSET,),
                     ),
                 ),
             ),
@@ -208,18 +258,8 @@ def main() -> int:
                     write_package(
                         case,
                         "Origo.GodotAdapter",
-                        dependencies=(("Origo.Core", VERSION), ("GodotSharp", "0.0.1")),
+                        dependencies=(("Origo.Core", f"[{VERSION}]"), ("GodotSharp", "0.0.1")),
                     ),
-                ),
-            ),
-            (
-                "bare Origo dependency",
-                f"Origo.Core.Kernel: dependency Origo.Core.Contracts version {VERSION} != [{VERSION}]",
-                lambda case: (
-                    (case / f"Origo.Core.Kernel.{VERSION}.nupkg").unlink(),
-                    write_package(case, "Origo.Core.Kernel", dependencies=(
-                        ("Origo.Core.Contracts", VERSION),
-                    )),
                 ),
             ),
             (

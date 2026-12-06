@@ -12,7 +12,7 @@ namespace Origo.Core.Snd;
 ///     gateway, and storage wiring, plus optional bootstrap configuration
 ///     (strategy discovery, alias/template maps, custom converters).
 /// </summary>
-public sealed class SndContextParameters
+internal sealed class SndContextParameters
 {
     /// <summary>
     ///     Creates the parameter set from the runtime and the I/O/storage

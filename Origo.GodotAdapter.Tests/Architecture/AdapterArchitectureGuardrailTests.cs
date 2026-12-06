@@ -42,11 +42,11 @@ public class AdapterArchitectureGuardrailTests
         var pathResolver = DataSourceFactory.CreatePathResolver(fs);
         var ctx = new SndContext(new SndContextParameters(runtime, dataSourceIo, metaAccess, pathResolver, "root", "res://initial", "entry.json"));
 
-        var bb = ctx.Blackboard;
+        var bb = ((ISndContext)ctx).State.Blackboard;
         bb.SystemBlackboard.SetValue("k", 1);
         Assert.Equal(1, bb.SystemBlackboard.TryGet<int>("k").value);
 
-        var def = ctx.Deferred;
+        var def = ((ISndContext)ctx).Runtime.Deferred;
         var ran = false;
         def.EnqueueBusinessDeferred(() => ran = true);
         ctx.FlushFrame();
@@ -54,28 +54,28 @@ public class AdapterArchitectureGuardrailTests
 
         Assert.NotNull(ctx.Runtime.SessionManager);
 
-        var save = ctx.Save;
+        var save = ((ISndContext)ctx).Persistence.Save;
         Assert.Empty(save.ListSaves());
 
-        var lifecycle = ctx.Lifecycle;
+        var lifecycle = ((ISndContext)ctx).Persistence.Lifecycle;
         Assert.False(lifecycle.HasContinueData());
 
-        var console = ctx.ConsoleAccess;
+        var console = ((ISndContext)ctx).Runtime.ConsoleAccess;
         Assert.False(console.TrySubmitConsoleCommand(""));
 
-        ISndFileAccess fileAccess = ctx.FileAccess;
+        ISndFileAccess fileAccess = ((ISndContext)ctx).Content.FileAccess;
         Assert.False(fileAccess.FileExists("nonexistent.json"));
 
-        ISndArchiveFileAccess archiveFileAccess = ctx.ArchiveFileAccess;
+        ISndArchiveFileAccess archiveFileAccess = ((ISndContext)ctx).Persistence.ArchiveFileAccess;
         Assert.False(archiveFileAccess.FileExists("nonexistent.json"));
 
-        var template = ctx.Template;
+        var template = ((ISndContext)ctx).Content.Template;
         Assert.NotNull(template);
 
-        var sm = ctx.StateMachines;
+        var sm = ((ISndContext)ctx).State.StateMachines;
         Assert.Null(sm.GetProgressStateMachines());
 
-        var smCtx = ctx.StateMachineContext;
+        var smCtx = ((ISndContext)ctx).State.StateMachineContext;
         Assert.Same(bb.SystemBlackboard, smCtx.SystemBlackboard);
     }
 

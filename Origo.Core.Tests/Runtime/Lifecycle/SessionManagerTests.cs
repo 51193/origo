@@ -182,7 +182,7 @@ public class SessionManagerTests
         stored.Spawn(meta2);
 
         ProcessSpyStrategy.ProcessCalls.Clear();
-        ctx.Runtime.SessionManager.ProcessAllSessions(0.016);
+        ((ISessionManagerFrameDriver)ctx.Runtime.SessionManager).ProcessAllSessions(0.016);
 
         Assert.Contains("entity_synced", ProcessSpyStrategy.ProcessCalls);
         Assert.DoesNotContain("entity_stored", ProcessSpyStrategy.ProcessCalls);
@@ -480,7 +480,7 @@ public class SessionManagerTests
         });
 
         session.RequestKillEntity("doomed");
-        ctx.Runtime.SessionManager.KillPendingAllSessions();
+        ((ISessionManagerFrameDriver)ctx.Runtime.SessionManager).KillPendingAllSessions();
 
         Assert.Null(session.FindByName("doomed"));
     }

@@ -4,7 +4,7 @@
 
 ## Overview
 
-Third-party noise library **FastNoiseLite v1.1.1**, developed by Jordan Peck, MIT license. Provides multiple noise types including OpenSimplex2, Cellular (Worley), Perlin, Value, as well as Domain Warp functionality. This project vendors the upstream C# source with mechanical adaptations only; the algorithm and the public `FastNoiseLite` API are unchanged (see [Upstream adaptation](#upstream-adaptation)).
+Third-party noise library **FastNoiseLite v1.1.1**, developed by Jordan Peck, MIT license. Provides multiple noise types including OpenSimplex2, Cellular (Worley), Perlin, Value, as well as Domain Warp functionality. This project vendors the upstream C# source with mechanical adaptations only; the algorithm and the `FastNoiseLite` member shape are unchanged, and the type is `internal` so the vendored implementation stays off the consumer compile surface (see [Upstream adaptation](#upstream-adaptation)).
 
 ## Included Files
 
@@ -31,7 +31,7 @@ FastNoiseLite is a single-file implementation with zero external dependencies. T
 
 ### Why keep the algorithm unmodified
 
-The upstream algorithm stays behaviorally identical, so upstream traceability, benchmark comparability, and MIT attribution remain intact. Feature logic (e.g., noise map generation) lives in the outer-layer `NoiseMapGenerator` (see [Random](../../../Origo.Core/Random/README.en.md)) instead of the vendored file.
+The upstream algorithm stays behaviorally identical, so upstream traceability, benchmark comparability, and MIT attribution remain intact. The vendored file is self-contained; consumers implement their own noise maps (the former outer-layer `NoiseMapGenerator` was removed in 0.1.1).
 
 ## Upstream adaptation
 

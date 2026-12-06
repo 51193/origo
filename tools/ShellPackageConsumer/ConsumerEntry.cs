@@ -34,9 +34,25 @@ public partial class ConsumerEntry : OrigoDefaultEntry
             _ = default(TypedData).TryGetString(out _);
 
             PumpUntil(() => Runtime.SessionManager.ForegroundSession is not null
-                && Context.Lifecycle.IsBootstrapCompleted
-                && Context.Deferred.IsPersistenceIdle,
+                && Context.Persistence.Lifecycle.IsBootstrapCompleted
+                && Context.Runtime.Deferred.IsPersistenceIdle,
                 "the main-menu entry did not complete bootstrap");
+
+            // Content facet: the only path to the entry config, static files,
+            // and templates. The fixture registers consumer_template.
+            if (!string.Equals(Context.Content.EntryConfigPath, ConfigPath, StringComparison.Ordinal))
+                throw new InvalidOperationException(
+                    "Content.EntryConfigPath did not match the configured entry path.");
+            if (!Context.Content.FileAccess.FileExists(Context.Content.EntryConfigPath))
+                throw new InvalidOperationException(
+                    "Content.FileAccess could not see the entry configuration file.");
+            _ = Context.Content.FileAccess.ReadFile(Context.Content.EntryConfigPath);
+            var cloned = Context.Content.Template.CloneTemplate("consumer_template", "consumer_clone");
+            if (!string.Equals(cloned.Name, "consumer_clone", StringComparison.Ordinal))
+                throw new InvalidOperationException(
+                    "Content.Template did not clone the registered template with the override name.");
+            GD.Print("CONTENT_CONSUMER_OK");
+
             if (!Runtime.SndWorld.IsStrategyRegistered("demo.tick"))
                 throw new InvalidOperationException("The consumer strategy was not discovered and registered.");
 
@@ -56,17 +72,17 @@ public partial class ConsumerEntry : OrigoDefaultEntry
                     $"The authored level entity did not restore hp=42 (found={hpFound}, value={hp}).");
 
             // Save the authored state, mutate it, then load the snapshot back.
-            Context.Save.RequestSaveGame(SaveId);
-            if (Context.Deferred.IsPersistenceIdle)
+            Context.Persistence.Save.RequestSaveGame(SaveId);
+            if (Context.Runtime.Deferred.IsPersistenceIdle)
                 throw new InvalidOperationException("The save request completed before the frame boundary.");
-            PumpUntil(() => Context.Deferred.IsPersistenceIdle,
+            PumpUntil(() => Context.Runtime.Deferred.IsPersistenceIdle,
                 "the save request did not become idle");
-            if (!Context.Save.ListSaves().Contains(SaveId, StringComparer.Ordinal))
+            if (!Context.Persistence.Save.ListSaves().Contains(SaveId, StringComparer.Ordinal))
                 throw new InvalidOperationException($"Save '{SaveId}' was not listed after saving.");
 
             initial.SetData("hp", 1);
-            Context.Save.RequestLoadGame(SaveId);
-            PumpUntil(() => Context.Deferred.IsPersistenceIdle,
+            Context.Persistence.Save.RequestLoadGame(SaveId);
+            PumpUntil(() => Context.Runtime.Deferred.IsPersistenceIdle,
                 "the load request did not become idle");
 
             var restored = RequirePlayer(Runtime.SessionManager.ForegroundSession!);
@@ -83,7 +99,7 @@ public partial class ConsumerEntry : OrigoDefaultEntry
             if (!restored.GetNodeNames().Contains("main", StringComparer.Ordinal))
                 throw new InvalidOperationException("The restored entity lost its authored Godot node.");
 
-            var saveCount = Context.Save.ListSaves().Count;
+            var saveCount = Context.Persistence.Save.ListSaves().Count;
             var kernelLoaded = AppDomain.CurrentDomain.GetAssemblies().Any(assembly =>
                 string.Equals(assembly.GetName().Name, "Origo.Core.Kernel", StringComparison.Ordinal));
             Context.Shutdown();

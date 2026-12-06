@@ -77,7 +77,7 @@ DefaultSaveStorageService.WriteSavePayloadToCurrentThenSnapshot(...)
 
 ## DataSourceNode Ownership
 
-Every `DataSourceNode` tree in a `SaveGamePayload` / `LevelPayload` is owned by its caller and must be disposed when no longer needed. The framework uses `SavePayloadDisposal` at internal load/mount and write/snapshot boundaries to release temporary payloads promptly (including nodes created only to persist progress) instead of relying on GC. Payloads obtained through public `ISaveStorageService` read methods are caller-owned; write methods must fully consume the node trees during the call, so callers may dispose them immediately after the method returns. A strict read that fails after decoding some files disposes the partial progress/state-machine/level node trees before rethrowing, because no payload reaches the caller.
+Every `DataSourceNode` tree in a `SaveGamePayload` / `LevelPayload` is owned by its caller and must be disposed when no longer needed. The framework uses `SavePayloadDisposal` at internal load/mount and write/snapshot boundaries to release temporary payloads promptly (including nodes created only to persist progress) instead of relying on GC. Payloads obtained through the save storage service read methods are caller-owned; write methods must fully consume the node trees during the call, so callers may dispose them immediately after the method returns. A strict read that fails after decoding some files disposes the partial progress/state-machine/level node trees before rethrowing, because no payload reaches the caller.
 
 ---
 [↑ Back to Origo.Core.Kernel](../README.en.md)

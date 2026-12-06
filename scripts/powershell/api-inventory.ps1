@@ -12,6 +12,7 @@ param(
 $root = Get-OrigoRoot
 $baseline = Join-Path $root 'tools\ApiInventoryTool\shell-api-baseline.json'
 $approvedBreaks = Join-Path $root 'tools\ApiInventoryTool\shell-api-approved-breaks.json'
+$waivers = Join-Path $root 'tools\ApiInventoryTool\shell-api-waivers.json'
 
 function Get-OrigoTargetDir {
     param([string]$Project)
@@ -123,7 +124,14 @@ try {
             Invoke-OrigoDotnet -Arguments $generateArgs
             $compareArgs = @('run', '--project', 'tools\ApiInventoryTool', '--', 'compare', '--previous', $previous, '--current', $current)
             if (Test-Path -LiteralPath $approvedBreaks -PathType Leaf) {
-                $compareArgs += @('--approved-breaks', $approvedBreaks)
+                if (-not (Test-Path -LiteralPath $waivers -PathType Leaf)) {
+                    throw "Approved breaks exist but the waiver file is missing: $waivers"
+                }
+                $currentRelease = Get-OrigoVersionBase (Get-OrigoBuildVersion)
+                $compareArgs += @(
+                    '--approved-breaks', $approvedBreaks,
+                    '--release', $currentRelease,
+                    '--waivers', $waivers)
             }
             Invoke-OrigoDotnet -Arguments $compareArgs
         }

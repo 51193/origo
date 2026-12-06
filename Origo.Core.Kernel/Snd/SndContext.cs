@@ -32,11 +32,11 @@ namespace Origo.Core.Snd;
 ///     <para>
 ///         Owns the <see cref="SystemRun" /> for system-level state and
 ///         manages <see cref="ProgressRun" /> lifecycle transitions (create,
-///         load, save, dispose). Exposes ten capability facets as companion
-///         objects, each implementing a dedicated <c>ISnd*</c> interface.
+///         load, save, dispose). Exposes typed capability companions, each
+///         implementing a dedicated <c>ISnd*</c> interface.
 ///     </para>
 /// </summary>
-public sealed class SndContext : ISndContext
+internal sealed class SndContext : ISndContext
 {
     internal readonly SystemRun _systemRun;
     internal readonly List<ISaveMetaContributor> _saveMetaContributors = [];
@@ -90,7 +90,7 @@ public sealed class SndContext : ISndContext
         _systemRun = new SystemRun(systemRuntime);
         _parameters = parameters;
 
-        Runtime.SetSessionManagerProvider(() => _progressRun?.SessionManager ?? EmptySessionManager.Instance);
+        Runtime.SetSessionManagerProvider(() => _progressRun?.SessionManagerFrameDriver ?? EmptySessionManager.Instance);
 
         FileAccess = new SndContextFileAccess(DataSourceIo, MetaAccess, Runtime.SndWorld.ConverterRegistry);
         ArchiveFileAccess = new SndContextArchiveFileAccess(
@@ -356,39 +356,56 @@ public sealed class SndContext : ISndContext
     internal IFileMetaAccess MetaAccess { get; }
     internal IPathResolver PathResolver { get; }
     /// <summary>Root directory for runtime saves.</summary>
-    public string SaveRootPath { get; }
+    internal string SaveRootPath { get; }
 
     /// <summary>Root directory for the initial (res://) saves.</summary>
-    public string InitialSaveRootPath { get; }
+    internal string InitialSaveRootPath { get; }
 
     /// <summary>Path to the entry config file (<c>entry.json</c>).</summary>
-    public string EntryConfigPath { get; }
+    internal string EntryConfigPath { get; }
     internal ISaveStorageService StorageService { get; }
     internal ISaveStorageService InitialStorageService { get; }
     internal ISavePathPolicy SavePathPolicy { get; }
 
-    // ── Capability facets (public, each delegates to a companion object) ──
+    // ── Capability companions (some public via the contracts, some internal; each delegates to a companion object) ──
 
     /// <summary>System and progress-level blackboard access.</summary>
-    public ISndBlackboardAccess Blackboard { get; }
+    internal ISndBlackboardAccess Blackboard { get; }
     /// <summary>Deferred action scheduling (business queue, frame flush, persistence tracking).</summary>
-    public ISndDeferredActions Deferred { get; }
+    internal ISndDeferredActions Deferred { get; }
+
+    private SndContextRuntime? _runtimeFacet;
+    private SndContextState? _stateFacet;
+    private SndContextPersistence? _persistenceFacet;
+    private SndContextContent? _contentFacet;
+
+    /// <inheritdoc />
+    ISndContextRuntime ISndContext.Runtime => _runtimeFacet ??= new SndContextRuntime(this);
+
+    /// <inheritdoc />
+    ISndContextState ISndContext.State => _stateFacet ??= new SndContextState(this);
+
+    /// <inheritdoc />
+    ISndContextPersistence ISndContext.Persistence => _persistenceFacet ??= new SndContextPersistence(this);
+
+    /// <inheritdoc />
+    ISndContextContent ISndContext.Content => _contentFacet ??= new SndContextContent(this);
     /// <summary>Template cloning and metadata resolution.</summary>
-    public ISndTemplateAccess Template { get; }
+    internal ISndTemplateAccess Template { get; }
     /// <summary>Console command submission and output subscription.</summary>
-    public ISndConsoleAccess ConsoleAccess { get; }
+    internal ISndConsoleAccess ConsoleAccess { get; }
     /// <summary>Progress-level state machine container access.</summary>
-    public ISndStateMachineAccess StateMachines { get; }
+    internal ISndStateMachineAccess StateMachines { get; }
     /// <summary>Save game operations (list, load, save, auto-save, continue target).</summary>
-    public ISndSaveOperations Save { get; }
+    internal ISndSaveOperations Save { get; }
     /// <summary>Lifecycle entry points (continue, initial save, main menu).</summary>
-    public ISndLifecycleOperations Lifecycle { get; }
+    internal ISndLifecycleOperations Lifecycle { get; }
     /// <summary>File access for reading/writing DataSourceNode trees and typed objects.</summary>
-    public ISndFileAccess FileAccess { get; }
+    internal ISndFileAccess FileAccess { get; }
     /// <summary>Save-archive-scoped file access with path traversal protection.</summary>
-    public ISndArchiveFileAccess ArchiveFileAccess { get; }
+    internal ISndArchiveFileAccess ArchiveFileAccess { get; }
     /// <summary>State machine context that composes system, progress, and session blackboards.</summary>
-    public IStateMachineContext StateMachineContext { get; }
+    internal IStateMachineContext StateMachineContext { get; }
 
     /// <summary>
     ///     Returns the active <see cref="ProgressRun" />, throwing if none is active.
@@ -805,4 +822,60 @@ public sealed class SndContext : ISndContext
             throw new InvalidOperationException(
                 "SndContext has been shut down; bootstrap and persistence mutations (save, load, delete, continue, level-switch) are no longer accepted.");
     }
+
+    /// <summary>
+    ///     Runtime facet over <see cref="SndContext" />'s deferred and console
+    ///     companions; exposed through <see cref="ISndContext.Runtime" />.
+    /// </summary>
+    private sealed class SndContextRuntime(SndContext owner) : ISndContextRuntime
+    {
+        public ISndDeferredActions Deferred => owner.Deferred;
+
+        public ISndConsoleAccess ConsoleAccess => owner.ConsoleAccess;
+    }
+
+    /// <summary>
+    ///     State facet over <see cref="SndContext" />'s blackboard and state-machine
+    ///     companions; exposed through <see cref="ISndContext.State" />.
+    /// </summary>
+    private sealed class SndContextState(SndContext owner) : ISndContextState
+    {
+        public ISndBlackboardAccess Blackboard => owner.Blackboard;
+
+        public ISndStateMachineAccess StateMachines => owner.StateMachines;
+
+        public IStateMachineContext StateMachineContext => owner.StateMachineContext;
+    }
+
+    /// <summary>
+    ///     Persistence facet over <see cref="SndContext" />'s save, lifecycle,
+    ///     archive-file, and save-path members; exposed through
+    ///     <see cref="ISndContext.Persistence" />.
+    /// </summary>
+    private sealed class SndContextPersistence(SndContext owner) : ISndContextPersistence
+    {
+        public ISndSaveOperations Save => owner.Save;
+
+        public ISndLifecycleOperations Lifecycle => owner.Lifecycle;
+
+        public ISndArchiveFileAccess ArchiveFileAccess => owner.ArchiveFileAccess;
+
+        public string SaveRootPath => owner.SaveRootPath;
+
+        public string InitialSaveRootPath => owner.InitialSaveRootPath;
+    }
+
+    /// <summary>
+    ///     Content facet over <see cref="SndContext" />'s template, file-access,
+    ///     and entry-path members; exposed through <see cref="ISndContext.Content" />.
+    /// </summary>
+    private sealed class SndContextContent(SndContext owner) : ISndContextContent
+    {
+        public ISndTemplateAccess Template => owner.Template;
+
+        public ISndFileAccess FileAccess => owner.FileAccess;
+
+        public string EntryConfigPath => owner.EntryConfigPath;
+    }
+
 }

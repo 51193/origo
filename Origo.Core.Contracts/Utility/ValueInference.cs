@@ -6,8 +6,7 @@ using Origo.Core.Abstractions.Entity;
 namespace Origo.Core.Utility;
 
 /// <summary>
-///     String-to-typed value inference shared by console commands and
-///     archetype loading. The parse order (int → long → float → bool →
+///     String-to-typed value inference shared by console commands. The parse order (int → long → float → bool →
 ///     string) is a single source of truth so every entry point converts
 ///     raw input identically: int is preferred over long, and long over
 ///     float, so integers beyond int range never degrade to float precision.

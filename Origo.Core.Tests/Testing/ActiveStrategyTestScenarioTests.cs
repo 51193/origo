@@ -517,11 +517,11 @@ public class ActiveStrategyTestScenarioTests
     {
         public override object? Invoke(ISndEntity entity, ISndContext ctx, object? input)
         {
-            ctx.Deferred.EnqueueBusinessDeferred(() => { });
+            ctx.Runtime.Deferred.EnqueueBusinessDeferred(() => { });
             var (found, count) = entity.TryGetData<int>("defer_count");
             var times = found ? count : 1;
             for (var i = 1; i < times; i++)
-                ctx.Deferred.EnqueueBusinessDeferred(() => { });
+                ctx.Runtime.Deferred.EnqueueBusinessDeferred(() => { });
             return null;
         }
     }
@@ -531,7 +531,7 @@ public class ActiveStrategyTestScenarioTests
     {
         public override object? Invoke(ISndEntity entity, ISndContext ctx, object? input)
         {
-            ctx.ConsoleAccess.TrySubmitConsoleCommand("test_command arg1");
+            ctx.Runtime.ConsoleAccess.TrySubmitConsoleCommand("test_command arg1");
             return null;
         }
     }
@@ -543,15 +543,15 @@ public class ActiveStrategyTestScenarioTests
         {
             var (found, saveId) = entity.TryGetData<string>("save_id");
             if (found && saveId is not null)
-                ctx.Save.RequestSaveGameAuto(saveId);
+                ctx.Persistence.Save.RequestSaveGameAuto(saveId);
 
             var (loadFound, loadId) = entity.TryGetData<string>("load_id");
             if (loadFound && loadId is not null)
-                ctx.Save.RequestLoadGame(loadId);
+                ctx.Persistence.Save.RequestLoadGame(loadId);
 
             var (switchFound, switchId) = entity.TryGetData<string>("switch_id");
             if (switchFound && switchId is not null)
-                ctx.Save.RequestSwitchForegroundLevel(switchId);
+                ctx.Persistence.Save.RequestSwitchForegroundLevel(switchId);
 
             return null;
         }
@@ -562,7 +562,7 @@ public class ActiveStrategyTestScenarioTests
     {
         public override object? Invoke(ISndEntity entity, ISndContext ctx, object? input)
         {
-            var clone = ctx.Template.CloneTemplate("my_tmpl", "ClonedEntity");
+            var clone = ctx.Content.Template.CloneTemplate("my_tmpl", "ClonedEntity");
             if (clone.DataMetaData is null)
                 return "no_data";
 
@@ -598,10 +598,10 @@ public class ActiveStrategyTestScenarioTests
         public override object? Invoke(ISndEntity entity, ISndContext ctx, object? input)
         {
             var parts = new List<string>();
-            AppendFromBb(ctx.Blackboard.SystemBlackboard, parts, "system_key");
-            AppendFromBb(ctx.Blackboard.SystemBlackboard, parts, "a");
-            AppendFromBb(ctx.Blackboard.ProgressBlackboard!, parts, "progress_key");
-            AppendFromBb(ctx.Blackboard.ProgressBlackboard!, parts, "b");
+            AppendFromBb(ctx.State.Blackboard.SystemBlackboard, parts, "system_key");
+            AppendFromBb(ctx.State.Blackboard.SystemBlackboard, parts, "a");
+            AppendFromBb(ctx.State.Blackboard.ProgressBlackboard!, parts, "progress_key");
+            AppendFromBb(ctx.State.Blackboard.ProgressBlackboard!, parts, "b");
             AppendFromBb(entity.OwningSession.SessionBlackboard, parts, "session_key");
             AppendFromBb(entity.OwningSession.SessionBlackboard, parts, "c");
             return string.Join(",", parts);

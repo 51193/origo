@@ -23,7 +23,7 @@ public class SaveFormatVersionTests
         {
             AutoDiscoverStrategies = false
         });
-        ctx.Save.RegisterSaveMetaContributor(_ =>
+        ((ISndContext)ctx).Persistence.Save.RegisterSaveMetaContributor(_ =>
             new Dictionary<string, string> { ["display_name"] = "version test" });
         fs.SeedFile("entry.json",
             "{ \"levels\": { \"main_menu\": { \"snd_scene\": \"res://levels/main_menu.json\" } }, \"main_menu_level\": \"main_menu\" }");
@@ -32,7 +32,7 @@ public class SaveFormatVersionTests
         ctx.Lifecycle.RequestLoadMainMenuEntrySave();
         ctx.FlushFrame();
 
-        ctx.Save.RequestSaveGame(saveId);
+        ((ISndContext)ctx).Persistence.Save.RequestSaveGame(saveId);
         ctx.FlushFrame();
         return (fs, ctx);
     }
@@ -59,7 +59,7 @@ public class SaveFormatVersionTests
         fs.WriteAllText(metaPath, metaText.Replace(
             "origo.format_version: 1", "origo.format_version: 99"), overwrite: true);
 
-        ctx.Save.RequestLoadGame("ver_slot");
+        ((ISndContext)ctx).Persistence.Save.RequestLoadGame("ver_slot");
         Assert.Throws<InvalidOperationException>(
             () => ctx.FlushFrame());
     }
@@ -76,7 +76,7 @@ public class SaveFormatVersionTests
         fs.WriteAllText(metaPath, metaText.Replace(
             "origo.format_version: 1", $"origo.format_version: {version}"), overwrite: true);
 
-        ctx.Save.RequestLoadGame("ver_slot");
+        ((ISndContext)ctx).Persistence.Save.RequestLoadGame("ver_slot");
         Assert.Throws<InvalidOperationException>(
             () => ctx.FlushFrame());
     }
@@ -92,7 +92,7 @@ public class SaveFormatVersionTests
         var metaText = fs.ReadAllText(metaPath);
         fs.WriteAllText(metaPath, metaText.Replace("origo.format_version: 1", ""), overwrite: true);
 
-        ctx.Save.RequestLoadGame("ver_slot");
+        ((ISndContext)ctx).Persistence.Save.RequestLoadGame("ver_slot");
         ctx.FlushFrame();
         Assert.NotNull(ctx.Runtime.SessionManager.ForegroundSession);
     }
@@ -110,7 +110,7 @@ public class SaveFormatVersionTests
         fs.WriteAllText(metaPath, metaText.Replace(
             "origo.format_version: 1", "origo.format_version: corrupt"), overwrite: true);
 
-        ctx.Save.RequestLoadGame("ver_slot");
+        ((ISndContext)ctx).Persistence.Save.RequestLoadGame("ver_slot");
         Assert.Throws<InvalidOperationException>(
             () => ctx.FlushFrame());
     }
@@ -120,7 +120,7 @@ public class SaveFormatVersionTests
     {
         var (_, ctx) = CreateSavedGame("ver_slot");
 
-        var saves = ctx.Save.ListSaves();
+        var saves = ((ISndContext)ctx).Persistence.Save.ListSaves();
         Assert.Contains("ver_slot", saves);
 
         foreach (var entry in ctx.StorageService.EnumerateSavesWithMetaData())
@@ -134,7 +134,7 @@ public class SaveFormatVersionTests
     {
         var (_, ctx) = CreateSavedGame("ver_slot");
 
-        var entries = ctx.Save.ListSavesWithMetaData();
+        var entries = ((ISndContext)ctx).Persistence.Save.ListSavesWithMetaData();
 
         var entry = Assert.Single(entries);
         Assert.Equal("ver_slot", entry.SaveId);

@@ -25,7 +25,6 @@ import zipfile
 artifacts_dir, version, godot_sdk_version = sys.argv[1], sys.argv[2], sys.argv[3]
 expected = {
     "Origo.Core.Contracts",
-    "Origo.Core.Kernel",
     "Origo.Core",
     "Origo.GodotAdapter",
     "Origo.ConsoleBridge",
@@ -74,8 +73,7 @@ if "Origo.GodotAdapter.Kernel" in packages:
 
 pairing = {
     "Origo.ConsoleBridge": {"Origo.Core.Contracts": version},
-    "Origo.Core": {"Origo.Core.Contracts": version, "Origo.Core.Kernel": version},
-    "Origo.Core.Kernel": {"Origo.Core.Contracts": version},
+    "Origo.Core": {"Origo.Core.Contracts": version},
     "Origo.GodotAdapter": {"Origo.Core": version, "GodotSharp": godot_sdk_version},
 }
 for package_id, requirements in pairing.items():
@@ -95,8 +93,7 @@ for package_id, requirements in pairing.items():
 
 expected_origo_dependencies = {
     "Origo.Core.Contracts": set(),
-    "Origo.Core.Kernel": {"Origo.Core.Contracts"},
-    "Origo.Core": {"Origo.Core.Contracts", "Origo.Core.Kernel"},
+    "Origo.Core": {"Origo.Core.Contracts"},
     "Origo.GodotAdapter": {"Origo.Core"},
     "Origo.ConsoleBridge": {"Origo.Core.Contracts"},
 }
@@ -114,13 +111,23 @@ if "Origo.Core.Contracts" in packages:
         if not any(name == "analyzers/dotnet/cs/Origo.SourceGeneration.dll" for name in package.namelist()):
             failures.append("Origo.Core.Contracts is missing analyzers/dotnet/cs/Origo.SourceGeneration.dll")
 
+kernel_members = {}
 for shell_package in ("Origo.Core", "Origo.GodotAdapter", "Origo.ConsoleBridge"):
     if shell_package not in packages:
         continue
     with zipfile.ZipFile(packages[shell_package][0]) as package:
-        leaked = [n for n in package.namelist() if n.endswith("/Origo.Core.Kernel.dll")]
-        if leaked:
-            failures.append(f"{shell_package}: kernel implementation assembly embedded: {leaked}")
+        kernel_members[shell_package] = [
+            n for n in package.namelist()
+            if n.endswith("/Origo.Core.Kernel.dll")
+        ]
+core_kernel = kernel_members.get("Origo.Core", [])
+if "Origo.Core" in packages and not any(n.startswith("lib/") and n.count("/") >= 2 for n in core_kernel):
+    failures.append("Origo.Core: kernel implementation assembly is not embedded in lib/.")
+for shell_package in ("Origo.GodotAdapter", "Origo.ConsoleBridge"):
+    if kernel_members.get(shell_package):
+        failures.append(
+            f"{shell_package}: kernel implementation assembly embedded: "
+            f"{kernel_members[shell_package]}")
 
 if failures:
     print("Release package validation FAILED:", file=sys.stderr)

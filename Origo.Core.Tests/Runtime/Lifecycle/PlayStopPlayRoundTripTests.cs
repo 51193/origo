@@ -4,6 +4,7 @@ using Origo.Core.Runtime.Lifecycle;
 using Origo.Core.Snd;
 using Xunit;
 using Origo.Core.Abstractions.Entity;
+using Origo.Core.Abstractions.Runtime;
 using Origo.Core.Abstractions.Lifecycle;
 using Origo.Core.Abstractions.FileSystem;
 using Origo.Core.DataSource;
@@ -19,7 +20,7 @@ namespace Origo.Core.Tests;
 ///     <para>
 ///         往返通过公共 <see cref="ISndContext" /> 存读档流程完成：ctx1 存档到共享
 ///         文件系统，ctx2（模拟重启）从同一文件系统读档。会话的 syncProcess 状态
-///         通过 <see cref="ISessionManager.ProcessAllSessions" /> 是否处理该会话的
+///         通过 <see cref="IOrigoFrameDriver.DriveFrame" /> 是否处理该会话的
 ///         探针实体来间接验证，而非直接读取内部属性。
 ///     </para>
 /// </summary>
@@ -71,7 +72,7 @@ public class PlayStopPlayRoundTripTests
 
         // Only the synced background session is processed.
         TickProbeStrategy.Reset();
-        ctx1.Runtime.SessionManager.ProcessAllSessions(0.016, includeForeground: false);
+        ((IOrigoFrameDriver)ctx1.Runtime).DriveFrame(0.016);
         Assert.Contains("bg_level_tick", TickProbeStrategy.Ticked);
         Assert.DoesNotContain("bg_level_store", TickProbeStrategy.Ticked);
 
@@ -91,7 +92,7 @@ public class PlayStopPlayRoundTripTests
 
         // syncProcess is preserved across the round-trip: only bg_tick is processed.
         TickProbeStrategy.Reset();
-        ctx2.Runtime.SessionManager.ProcessAllSessions(0.016, includeForeground: false);
+        ((IOrigoFrameDriver)ctx2.Runtime).DriveFrame(0.016);
         Assert.Contains("bg_level_tick", TickProbeStrategy.Ticked);
         Assert.DoesNotContain("bg_level_store", TickProbeStrategy.Ticked);
     }
@@ -207,7 +208,7 @@ public class PlayStopPlayRoundTripTests
         Assert.False(bgTick.IsFrontSession);
         Assert.False(bgStore.IsFrontSession);
         TickProbeStrategy.Reset();
-        ctx1.Runtime.SessionManager.ProcessAllSessions(0.016, includeForeground: false);
+        ((IOrigoFrameDriver)ctx1.Runtime).DriveFrame(0.016);
         Assert.Contains("sim_level", TickProbeStrategy.Ticked);
         Assert.DoesNotContain("cache_level", TickProbeStrategy.Ticked);
 
@@ -242,7 +243,7 @@ public class PlayStopPlayRoundTripTests
 
         // syncProcess preserved: only sim is processed after restore.
         TickProbeStrategy.Reset();
-        ctx2.Runtime.SessionManager.ProcessAllSessions(0.016, includeForeground: false);
+        ((IOrigoFrameDriver)ctx2.Runtime).DriveFrame(0.016);
         Assert.Contains("sim_level", TickProbeStrategy.Ticked);
         Assert.DoesNotContain("cache_level", TickProbeStrategy.Ticked);
 
@@ -321,7 +322,7 @@ public class PlayStopPlayRoundTripTests
 
         Assert.NotNull(ctx2.Runtime.SessionManager.TryGet("bg_sim"));
         TickProbeStrategy.Reset();
-        ctx2.Runtime.SessionManager.ProcessAllSessions(0.016, includeForeground: false);
+        ((IOrigoFrameDriver)ctx2.Runtime).DriveFrame(0.016);
         Assert.Contains("sim_level", TickProbeStrategy.Ticked);
     }
 
@@ -366,7 +367,7 @@ public class PlayStopPlayRoundTripTests
         Assert.True(ctx2.Blackboard.ProgressBlackboard!.TryGet<string>("second_data").found);
         Assert.NotNull(ctx2.Runtime.SessionManager.TryGet("bg2"));
         TickProbeStrategy.Reset();
-        ctx2.Runtime.SessionManager.ProcessAllSessions(0.016, includeForeground: false);
+        ((IOrigoFrameDriver)ctx2.Runtime).DriveFrame(0.016);
         Assert.Contains("bg2_level", TickProbeStrategy.Ticked);
     }
 

@@ -213,7 +213,7 @@ public sealed class FoodSourceStrategy : LifecycleStrategyBase
                 DemoKeys.PendingFoodSpawns,
                 ReadInt(controller, DemoKeys.PendingFoodSpawns, 0) + foodSpawned);
         var spawn = metas.ToArray();
-        ctx.Deferred.EnqueueBusinessDeferred(() =>
+        ctx.Runtime.Deferred.EnqueueBusinessDeferred(() =>
         {
             session.SpawnMany(spawn);
             if (spawnedCreatures > 0)

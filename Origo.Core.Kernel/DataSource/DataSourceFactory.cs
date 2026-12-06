@@ -11,7 +11,7 @@ namespace Origo.Core.DataSource;
 /// <summary>
 ///     Factory that creates pre-configured <see cref="DataSourceConverterRegistry" /> and codec instances.
 /// </summary>
-public static class DataSourceFactory
+internal static class DataSourceFactory
 {
     /// <summary>
     ///     Creates a converter registry pre-loaded with the default primitive,

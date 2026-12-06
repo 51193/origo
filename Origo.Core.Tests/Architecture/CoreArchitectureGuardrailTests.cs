@@ -104,16 +104,10 @@ public class CoreArchitectureGuardrailTests
 
         var companionProps = new[]
         {
-            nameof(ISndContext.Blackboard),
-            nameof(ISndContext.Deferred),
-            nameof(ISndContext.Template),
-            nameof(ISndContext.ConsoleAccess),
-            nameof(ISndContext.StateMachines),
-            nameof(ISndContext.Save),
-            nameof(ISndContext.Lifecycle),
-            nameof(ISndContext.FileAccess),
-            nameof(ISndContext.ArchiveFileAccess),
-            nameof(ISndContext.StateMachineContext)
+            nameof(ISndContext.State),
+            nameof(ISndContext.Runtime),
+            nameof(ISndContext.Persistence),
+            nameof(ISndContext.Content)
         };
 
         foreach (var prop in companionProps)
@@ -134,16 +128,23 @@ public class CoreArchitectureGuardrailTests
     {
         var type = typeof(ISndContext);
 
-        Assert.NotNull(type.GetProperty(nameof(ISndContext.Blackboard)));
-        Assert.NotNull(type.GetProperty(nameof(ISndContext.Deferred)));
-        Assert.NotNull(type.GetProperty(nameof(ISndContext.Template)));
-        Assert.NotNull(type.GetProperty(nameof(ISndContext.ConsoleAccess)));
-        Assert.NotNull(type.GetProperty(nameof(ISndContext.StateMachines)));
-        Assert.NotNull(type.GetProperty(nameof(ISndContext.Save)));
-        Assert.NotNull(type.GetProperty(nameof(ISndContext.Lifecycle)));
-        Assert.NotNull(type.GetProperty(nameof(ISndContext.FileAccess)));
-        Assert.NotNull(type.GetProperty(nameof(ISndContext.ArchiveFileAccess)));
-        Assert.NotNull(type.GetProperty(nameof(ISndContext.StateMachineContext)));
+        Assert.NotNull(type.GetProperty(nameof(ISndContext.State)));
+        Assert.NotNull(type.GetProperty(nameof(ISndContext.Runtime)));
+        Assert.NotNull(type.GetProperty(nameof(ISndContext.Content)));
+        Assert.NotNull(typeof(ISndContextContent).GetProperty(nameof(ISndContextContent.Template)));
+        Assert.NotNull(typeof(ISndContextContent).GetProperty(nameof(ISndContextContent.FileAccess)));
+        Assert.NotNull(typeof(ISndContextContent).GetProperty(nameof(ISndContextContent.EntryConfigPath)));
+        Assert.NotNull(typeof(ISndContextRuntime).GetProperty(nameof(ISndContextRuntime.Deferred)));
+        Assert.NotNull(typeof(ISndContextRuntime).GetProperty(nameof(ISndContextRuntime.ConsoleAccess)));
+        Assert.NotNull(typeof(ISndContextState).GetProperty(nameof(ISndContextState.Blackboard)));
+        Assert.NotNull(typeof(ISndContextState).GetProperty(nameof(ISndContextState.StateMachines)));
+        Assert.NotNull(typeof(ISndContextState).GetProperty(nameof(ISndContextState.StateMachineContext)));
+        Assert.NotNull(type.GetProperty(nameof(ISndContext.Persistence)));
+        Assert.NotNull(typeof(ISndContextPersistence).GetProperty(nameof(ISndContextPersistence.Save)));
+        Assert.NotNull(typeof(ISndContextPersistence).GetProperty(nameof(ISndContextPersistence.Lifecycle)));
+        Assert.NotNull(typeof(ISndContextPersistence).GetProperty(nameof(ISndContextPersistence.ArchiveFileAccess)));
+        Assert.NotNull(typeof(ISndContextPersistence).GetProperty(nameof(ISndContextPersistence.SaveRootPath)));
+        Assert.NotNull(typeof(ISndContextPersistence).GetProperty(nameof(ISndContextPersistence.InitialSaveRootPath)));
 
         var interfaces = type.GetInterfaces();
         Assert.DoesNotContain(typeof(ISndBlackboardAccess), interfaces);
@@ -188,6 +189,21 @@ public class CoreArchitectureGuardrailTests
             "ProcessPending", BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly));
         Assert.NotNull(typeof(OrigoConsole).GetMethod(
             "ProcessPending", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly));
+    }
+
+    [Fact]
+    public void SessionFrameSteps_ShouldNotBePublicBusinessSurface()
+    {
+        // Session frame steps are kernel orchestration driven by
+        // IOrigoFrameDriver.DriveFrame; the public session contract keeps
+        // lifecycle operations only.
+        var methods = typeof(ISessionManager)
+            .GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
+            .Select(m => m.Name)
+            .ToArray();
+        Assert.DoesNotContain("ProcessAllSessions", methods);
+        Assert.DoesNotContain("KillPendingAllSessions", methods);
+        Assert.False(typeof(ISessionManagerFrameDriver).IsVisible);
     }
 
     [Fact]
@@ -248,33 +264,33 @@ public class CoreArchitectureGuardrailTests
         var pathResolver = DataSourceFactory.CreatePathResolver(fs);
         var ctx = new SndContext(new SndContextParameters(runtime, dataSourceIo, metaAccess, pathResolver, "root", "res://initial", "entry.json"));
 
-        var bb = ctx.Blackboard;
+        var bb = ((ISndContext)ctx).State.Blackboard;
         bb.SystemBlackboard.SetValue("consumer_key", "consumer_value");
         var (found, val) = bb.SystemBlackboard.TryGet<string>("consumer_key");
         Assert.True(found);
         Assert.Equal("consumer_value", val);
 
-        var def = ctx.Deferred;
+        var def = ((ISndContext)ctx).Runtime.Deferred;
         var executed = false;
         def.EnqueueBusinessDeferred(() => executed = true);
         ctx.FlushFrame();
         Assert.True(executed);
 
-        var save = ctx.Save;
+        var save = ((ISndContext)ctx).Persistence.Save;
         Assert.Empty(save.ListSaves());
 
-        var lifecycle = ctx.Lifecycle;
+        var lifecycle = ((ISndContext)ctx).Persistence.Lifecycle;
         Assert.False(lifecycle.HasContinueData());
 
         Assert.NotNull(ctx.Runtime.SessionManager);
 
-        var console = ctx.ConsoleAccess;
+        var console = ((ISndContext)ctx).Runtime.ConsoleAccess;
         Assert.False(console.TrySubmitConsoleCommand(""));
 
         ctx.FlushFrame();
         ctx.FlushFrame();
 
-        ISndFileAccess fileAccess = ctx.FileAccess;
+        ISndFileAccess fileAccess = ((ISndContext)ctx).Content.FileAccess;
         Assert.False(fileAccess.FileExists("nonexistent.json"));
         var writeNode = DataSourceNode.CreateObject();
         writeNode.Add("test_key", DataSourceNode.CreateString("hello"));
@@ -283,7 +299,7 @@ public class CoreArchitectureGuardrailTests
         var readNode = fileAccess.ReadFile("test.json");
         Assert.Equal("hello", readNode["test_key"].AsString());
 
-        ISndArchiveFileAccess archiveFileAccess = ctx.ArchiveFileAccess;
+        ISndArchiveFileAccess archiveFileAccess = ((ISndContext)ctx).Persistence.ArchiveFileAccess;
         Assert.False(archiveFileAccess.FileExists("nonexistent.json"));
         var archiveNode = DataSourceNode.CreateObject();
         archiveNode.Add("archive_key", DataSourceNode.CreateString("world"));
@@ -409,7 +425,7 @@ public class CoreArchitectureGuardrailTests
         ctx.Runtime.SessionManager.DestroySession("side");
         Assert.False(ctx.Runtime.SessionManager.Contains("side"));
 
-        ctx.Runtime.SessionManager.ProcessAllSessions(0.016);
+        ((IOrigoFrameDriver)ctx.Runtime).DriveFrame(0.016);
 
         bg.Dispose();
     }
@@ -451,11 +467,11 @@ public class CoreArchitectureGuardrailTests
         var pathResolver = DataSourceFactory.CreatePathResolver(fs);
         var ctx = new SndContext(new SndContextParameters(runtime, dataSourceIo, metaAccess, pathResolver, "root", "initial", "entry.json"));
 
-        Assert.Same(ctx.Blackboard.SystemBlackboard, ctx.StateMachineContext.SystemBlackboard);
-        Assert.Same(ctx.Blackboard.ProgressBlackboard, ctx.StateMachineContext.ProgressBlackboard);
+        Assert.Same(((ISndContext)ctx).State.Blackboard.SystemBlackboard, ((ISndContext)ctx).State.StateMachineContext.SystemBlackboard);
+        Assert.Same(((ISndContext)ctx).State.Blackboard.ProgressBlackboard, ((ISndContext)ctx).State.StateMachineContext.ProgressBlackboard);
 
         var executed = false;
-        ctx.Deferred.EnqueueBusinessDeferred(() => executed = true);
+        ((ISndContext)ctx).Runtime.Deferred.EnqueueBusinessDeferred(() => executed = true);
         ctx.FlushFrame();
         Assert.True(executed);
     }
@@ -659,7 +675,8 @@ public class ShellRuntimeSurfaceConvergenceTests
     {
         Assert.Null(typeof(IOrigoRuntime).GetProperty("SystemBlackboard"));
         Assert.Null(typeof(ISndWorldAccess).GetMethod("ResolveMetaListFromJsonArray"));
-        Assert.NotNull(typeof(ISndContext).GetProperty("Blackboard"));
+        Assert.NotNull(typeof(ISndContext).GetProperty("State"));
+        Assert.NotNull(typeof(ISndContextState).GetProperty("Blackboard"));
         Assert.NotNull(typeof(ISndTemplateAccess).GetMethod("ResolveMetaListFromJsonArray"));
     }
 }

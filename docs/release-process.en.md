@@ -38,7 +38,11 @@ it.
 **Breaking changes do not get a separate category**: for user-observable
 changes, classify them under `Changed` (behavior change) or `Removed` (API
 removal), prefix the entry with `BREAKING:`, and document the migration path in
-the body. Contributor-only breaking changes go to the maintenance log with the
+the body; the approved-break entry records the same migration as `replacement`
+or `none` with the release that carries the break. A `none` entry also links to
+a family waiver in `tools/ApiInventoryTool/shell-api-waivers.json` with the
+owner, approver, date, merge tip, release, no-consumer evidence, exact lines,
+and revisit point. Contributor-only breaking changes go to the maintenance log with the
 same `BREAKING:` prefix.
 
 ### Baseline and Versions
@@ -111,8 +115,8 @@ same `BREAKING:` prefix.
   snapshot as the repository's Latest release. Only a formal `vx.y.z` tag pushed
   by hand keeps the release state chosen on GitHub.
 - An already-pushed snapshot tag is complete only when its GitHub Release is
-  published (not a draft), marked pre-release, and carries exactly the fifteen
-  expected asset names (five packages, source tar/zip archives, two
+  published (not a draft), marked pre-release, and carries exactly the fourteen
+  expected asset names (four packages, source tar/zip archives, two
   documentation archives, three playable demo archives, the framework
   zip/tar.gz bundles, and `nuget.config`); an extra or misnamed asset is
   incomplete. A run scans all nightly tags for the current
@@ -181,12 +185,13 @@ first; every step below then applies to that tag:
   `scripts/bash/test.sh` (behavior and save contracts), benchmarks, Godot headless
   integration, and `scripts/bash/package-consumer-smoke.sh` (shell-only restore,
   negative compile probe, and startup);
-- Pack `Origo.Core.Contracts`, `Origo.Core.Kernel`, `Origo.Core`,
-  `Origo.GodotAdapter`, and `Origo.ConsoleBridge` as NuGet packages;
+- Pack `Origo.Core.Contracts`, `Origo.Core`, `Origo.GodotAdapter`, and
+  `Origo.ConsoleBridge` as NuGet packages; the `Origo.Core` package embeds the
+  kernel implementation assembly;
 - Run `scripts/python/normalize_package_dependencies.py` on the packed set to
   rewrite every `Origo.*` dependency to the exact `[x.y.z]` range; NuGet's
   project-to-project packing otherwise emits bare minimum versions;
-- Run `scripts/bash/validate-release-packages.sh` to validate the five package
+- Run `scripts/bash/validate-release-packages.sh` to validate the four package
   identities and versions, exact shell/kernel pairing (including the exact
   dependency ranges), dependency direction (including the adapter's
   `GodotSharp` dependency matching the repository's Godot.NET.Sdk pin),
@@ -202,8 +207,8 @@ first; every step below then applies to that tag:
   `51193-origo-<commit>/`, and it cannot be validated before the tag moves.
 - Run the staged `validate-release-artifacts.sh` (fetched from `main` with the
   other validators) on the packed artifact directory after the source-archive
-  validation to assert the exact fifteen
-  attachment names (five packages, the source tar/zip archives, the two
+  validation to assert the exact fourteen
+  attachment names (four packages, the source tar/zip archives, the two
   documentation archives, three playable demo archives, the framework bundle
   zip/tar.gz, and `nuget.config`) with no extras; this check runs before the tag
   moves;
@@ -218,7 +223,7 @@ first; every step below then applies to that tag:
   workflow run -- including a GitHub re-run, whose checkout now uses an
   explicit ref -- resolves the tag's current target first, so a tag already
   moved by this pipeline does not produce a duplicate release commit;
-- Attach the fifteen release artifacts (five packages, the source tar/zip
+- Attach the fourteen release artifacts (four packages, the source tar/zip
   archives, the two documentation archives, three playable demo archives, the
   framework bundle zip/tar.gz, and `nuget.config`) to
   the GitHub Release; pass `prerelease` when the run was started as a snapshot

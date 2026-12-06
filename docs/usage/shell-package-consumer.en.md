@@ -9,7 +9,7 @@
 This smoke is the **package adoption contract** for external projects. It
 answers: can a fresh project restore the published NuGet packages, get the
 expected dependency/assets graph, compile against the public shell surface,
-start the supported entry point, and stay isolated from kernel compile assets?
+start the supported entry point, and keep kernel implementation types inaccessible?
 It uses startup markers and minimal public-surface checks, not engine-behavior assertions; the Core/Adapter fixture additionally exercises a demo-like authored level, custom strategy discovery, node mapping, and save/load so the documented demo path is verified.
 
 Behavior inside a real engine is owned by
@@ -45,23 +45,25 @@ The consumer fixtures are not part of `Origo.sln` and contain no `ProjectReferen
 
 `bash scripts/bash/package-consumer-smoke.sh`:
 
+1. Packs `Origo.Core.Contracts`, `Origo.Core`, `Origo.GodotAdapter`, and `Origo.ConsoleBridge` into a fresh temporary local feed; the `Origo.Core` package embeds the kernel implementation assembly.
+2. Runs `scripts/bash/validate-release-packages.sh` against the same temporary feed; the checks that validator owns are listed under [release pipeline artifacts](../release-process.en.md#release-pipeline-artifacts).
 1. Packs `Origo.Core.Contracts`, `Origo.Core.Kernel`, `Origo.Core`, `Origo.GodotAdapter`, and `Origo.ConsoleBridge` into a fresh temporary local feed.
 2. Normalizes the packed `Origo.*` dependency ranges to exact `[x.y.z]` values with `scripts/python/normalize_package_dependencies.py`, then runs `scripts/bash/validate-release-packages.sh` against the same temporary feed; the checks that validator owns are listed under [release pipeline artifacts](../release-process.en.md#release-pipeline-artifacts).
 3. Copies the Core/Adapter fixture to a temporary directory outside the repository, switches consumer restore/build to a run-owned temporary `NUGET_PACKAGES` cache, writes a `nuget.config` with only the local feed and NuGet.org, and runs `dotnet restore`.
-4. Verifies that `project.assets.json` resolves Core, Adapter, Contracts, and Kernel packages, and that the consumer sources contain no `<ProjectReference>`.
+4. Verifies that `project.assets.json` resolves the Core, Adapter, and Contracts packages, and that the consumer sources contain no `<ProjectReference>`.
 5. Builds the Core/Adapter consumer with `-warnaserror`; the kernel runtime assembly must appear in the build output.
-6. Copies `KernelLeakProbe.cs.template` to `KernelLeakProbe.cs` and builds again; the build must fail with CS0246 because `Origo.Core.Runtime.OrigoRuntime` is unreachable from a shell-only consumer.
-7. Copies `tools/CorePackageConsumer` to a separate temporary directory, restores only the `Origo.Core` package through the same isolated cache, and verifies that `project.assets.json` resolves `Origo.Core`, `Origo.Core.Contracts`, and `Origo.Core.Kernel` but not `Origo.GodotAdapter`, `Origo.ConsoleBridge`, or `GodotSharp`; the fixture source must contain no `<ProjectReference>`.
+6. Copies `KernelLeakProbe.cs.template` to `KernelLeakProbe.cs` and builds again; the build must fail with CS0122 because `Origo.Core.Runtime.OrigoRuntime` is internal and unreachable for an ordinary shell-only consumer (the kernel assembly ships inside the `Origo.Core` package).
+7. Copies `tools/CorePackageConsumer` to a separate temporary directory, restores only the `Origo.Core` package through the same isolated cache, and verifies that `project.assets.json` resolves `Origo.Core` and `Origo.Core.Contracts` but not `Origo.GodotAdapter`, `Origo.ConsoleBridge`, or `GodotSharp`, and that the restored `Origo.Core` package contains the kernel implementation assembly; the fixture source must contain no `<ProjectReference>`.
 8. Builds the Core-only consumer with `-warnaserror` and runs it with `dotnet run`; the console process must print `CORE_CONSUMER_STARTUP_OK` without a Godot engine.
-9. Copies `tools/CorePackageConsumer/KernelLeakProbe.cs.template` and builds the Core-only consumer again; the build must fail with CS0246 because kernel compile assets do not flow through the `Origo.Core` package.
-10. Copies `tools/ConsoleBridgePackageConsumer` to a separate temporary directory, references only the `Origo.ConsoleBridge` package, and restores/builds it with `-warnaserror`; `project.assets.json` must resolve `Origo.ConsoleBridge` and `Origo.Core.Contracts`, must not resolve `Origo.Core` or `Origo.Core.Kernel`, and the sources must contain no `<ProjectReference>`. The build output must not contain Core shell or kernel runtime assemblies.
+9. Copies `tools/CorePackageConsumer/KernelLeakProbe.cs.template` and builds the Core-only consumer again; the build must fail with CS0122 because the kernel type is internal to the assembly embedded in the `Origo.Core` package.
+10. Copies `tools/ConsoleBridgePackageConsumer` to a separate temporary directory, references only the `Origo.ConsoleBridge` package, and restores/builds it with `-warnaserror`; `project.assets.json` must resolve `Origo.ConsoleBridge` and `Origo.Core.Contracts`, must not resolve `Origo.Core`, and the sources must contain no `<ProjectReference>`. The build output must not contain Core shell or kernel runtime assemblies.
 11. Runs the ConsoleBridge consumer: it connects a real `TcpClient` over loopback, verifies that commands reach `IConsoleInputSource` and that `IConsoleOutputChannel` output arrives back at the client, and prints `CONSOLE_BRIDGE_PACKAGE_CONSUMER_OK`.
-12. Copies `tools/ConsoleBridgePackageConsumer/KernelLeakProbe.cs.template` and builds the ConsoleBridge consumer again; the build must fail with CS0246 because `Origo.Core.Runtime.OrigoRuntime` is unreachable, proving kernel compile assets do not leak through the ConsoleBridge package either.
+12. Copies `tools/ConsoleBridgePackageConsumer/KernelLeakProbe.cs.template` and builds the ConsoleBridge consumer again; the build must fail with CS0246 because the ConsoleBridge package does not carry the kernel assembly at all.
 13. Uses `scripts/bash/download-godot.sh` to obtain the Godot engine pinned by `Origo.GodotAdapter.csproj` and runs the Core/Adapter fixture headlessly. The fixture boots through `OrigoDefaultEntry`, discovers its consumer-authored `DemoStrategy`, resolves the authored entity/node from the strategy-facing entity, verifies the authored `hp` and hook data, saves/loads the slot, calls `Context.Shutdown()`, and prints `DEMO_CONSUMER_OK` plus `SHELL_CONSUMER_STARTUP_OK kernel=True foreground=True`; the process must exit 0.
 
 ## Consumer Entry
 
-`tools/CorePackageConsumer/Program.cs` references only the `Origo.Core` package. It creates a temporary workspace with a minimal entry config and SND scene, implements the public `IFileSystem` contract over `System.IO`, starts `OrigoHost` through `OrigoHost.Create`, calls `Bootstrap()`, drives a frame, verifies that the deferred main-menu entry load created a foreground session, calls `Context.Save.ListSaves()`, enqueues a business deferred action and verifies it runs at the frame boundary, prints `CORE_CONSUMER_STARTUP_OK`, and disposes the host. It never references Godot, the adapter, ConsoleBridge, kernel types, or test helpers; the kernel leak probe proves the compile restriction.
+`tools/CorePackageConsumer/Program.cs` references only the `Origo.Core` package. It creates a temporary workspace with a minimal entry config and SND scene, implements the public `IFileSystem` contract over `System.IO`, starts `OrigoHost` through `OrigoHost.Create`, calls `Bootstrap()`, drives a frame, verifies that the deferred main-menu entry load created a foreground session, calls `Context.Persistence.Save.ListSaves()`, enqueues a business deferred action and verifies it runs at the frame boundary, prints `CORE_CONSUMER_STARTUP_OK`, and disposes the host. It never references Godot, the adapter, ConsoleBridge, kernel types, or test helpers; the kernel leak probe proves the compile restriction.
 
 `tools/ShellPackageConsumer/ConsumerEntry.cs` derives from `OrigoDefaultEntry` and uses only stable shell APIs:
 
@@ -69,7 +71,7 @@ The consumer fixtures are not part of `Origo.sln` and contain no `ProjectReferen
 - Calls `default(TypedData).TryGetString(...)` to prove the Contracts package carries generated members;
 - Lets the default auto-discovery register the consumer-authored `DemoStrategy`, drives the public startup pipeline through `Runtime.DriveFrame`, and verifies the configured non-default `main_menu_level` session, the authored entity/node, and the demo strategy data;
 - Resolves the authored node inside `DemoStrategy` through `entity.GetNodeFromSnd<Node2D>("main")` from `Origo.GodotAdapter`, proving the strategy-facing inner entity path;
-- Saves the state through `Context.Save.RequestSaveGame`, mutates data, loads it back through `RequestLoadGame`, and verifies the restored entity and hook data;
+- Saves the state through `Context.Persistence.Save.RequestSaveGame`, mutates data, loads it back through `RequestLoadGame`, and verifies the restored entity and hook data;
 - Calls `Context.Shutdown()`, prints `DEMO_CONSUMER_OK` and the startup marker, and exits.
 
 `tools/ConsoleBridgePackageConsumer/Program.cs` references only the ConsoleBridge package, connects a real `TcpClient` over loopback, verifies command delivery into `IConsoleInputSource` and output delivery through `IConsoleOutputChannel`, and prints `CONSOLE_BRIDGE_PACKAGE_CONSUMER_OK`.
@@ -99,9 +101,9 @@ The Core/Adapter fixture is the reference for a package-only demo:
    `entity.GetNode("main").GetNativeNode()` or
    `entity.GetNodeFromSnd<Node2D>("main")` (namespace `Origo.GodotAdapter`);
    null-check because background sessions have no Godot handle.
-5. **Save/load** — `Context.Save.RequestSaveGame(id)`, pump frames until
-   `Context.Deferred.IsPersistenceIdle`, `Context.Save.ListSaves()`, mutate
-   data, then `Context.Save.RequestLoadGame(id)` and pump again. Restored
+5. **Save/load** — `Context.Persistence.Save.RequestSaveGame(id)`, pump frames until
+   `Context.Runtime.Deferred.IsPersistenceIdle`, `Context.Persistence.Save.ListSaves()`, mutate
+   data, then `Context.Persistence.Save.RequestLoadGame(id)` and pump again. Restored
    entities re-run `AfterLoad`; the foreground session may be replaced.
 
 The fixture keeps these checks minimal: it verifies adoption and the public
@@ -111,10 +113,10 @@ A complete runnable game demo is still tracked separately (#33).
 ### Secondary Levels and New Games
 
 `entry.json` resolves only the configured main-menu level at startup. For a
-second authored level, call `Context.Save.RequestSwitchForegroundLevel(levelId)`
+second authored level, call `Context.Persistence.Save.RequestSwitchForegroundLevel(levelId)`
 and pump the frame until `IsPersistenceIdle`; when that level has no current
 payload the switch mounts an empty session, so load the level's entity file
-through `Context.Template.LoadMetaListFromFile(path)` and spawn it through
+through `Context.Content.Template.LoadMetaListFromFile(path)` and spawn it through
 `ForegroundSession.SpawnMany(...)`. Alternatively start a new game from a
 normal save slot (`RequestSaveGame`) rather than the packaged initial-save path,
 which expects the repository's `save_000` / `default` layout. These are the
@@ -123,7 +125,7 @@ remains a tracked capability (#44/#33).
 
 ## Consuming a release from a consumer project
 
-A formal release attaches the five shell/kernel packages plus `nuget.config`
+A formal release attaches the four shell packages plus `nuget.config`
 (see [release pipeline artifacts](../release-process.en.md#release-pipeline-artifacts)).
 Download the `.nupkg` files for the release tag you use into a local folder,
 then make that folder the package source for your project:
@@ -148,9 +150,9 @@ A Godot consumer adds the adapter package:
 <PackageReference Include="Origo.GodotAdapter" Version="x.y.z" />
 ```
 
-`Origo.Core.Contracts` and `Origo.Core.Kernel` are restored as dependencies of
+`Origo.Core.Contracts` is restored and the kernel implementation assembly ships inside
 `Origo.Core` from the same local feed, and the adapter package supplies the
-Godot runtime assets. Kernel compile assets stay out of the Core-only graph, so
+Godot runtime assets. The kernel assembly ships inside `Origo.Core` but exports no types, so
 the consumer starts through `OrigoHost` and the stable Contracts interfaces.
 These are the package-only paths that the smoke test above verifies on every CI
 run and release.

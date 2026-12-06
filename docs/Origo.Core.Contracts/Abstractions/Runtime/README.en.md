@@ -54,7 +54,7 @@ Defines the frame-driven and stable host/runtime abstractions. `IOrigoFrameDrive
 ### Why the system blackboard has one shell access path
 
 `IOrigoRuntime` does not duplicate the system blackboard; the public entry is
-`ISndContext.Blackboard.SystemBlackboard` (and its `IStateMachineContext` view).
+`ISndContext.State.Blackboard.SystemBlackboard` (and its `IStateMachineContext` view).
 The kernel runtime keeps the same instance internally, so state changes,
 persistence, and lifecycle side effects are implemented once and every view
 observes the same state.
@@ -62,7 +62,7 @@ observes the same state.
 ### Why metadata-list resolution lives only on `ISndTemplateAccess`
 
 `ISndWorldAccess` does not duplicate `ResolveMetaListFromJsonArray`; template and
-entity-list resolution stay on `ISndContext.Template`. The kernel `SndWorld`
+entity-list resolution stay on `ISndContext.Content.Template`. The kernel `SndWorld`
 implementation remains the single underlying implementation rather than a
 second public entry point.
 

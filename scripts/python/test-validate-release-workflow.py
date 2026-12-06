@@ -925,7 +925,6 @@ class ReleaseWorkflowGuardTests(unittest.TestCase):
     def test_missing_pack_steps_are_rejected(self):
         projects = (
             "Origo.Core.Contracts/Origo.Core.Contracts.csproj",
-            "Origo.Core.Kernel/Origo.Core.Kernel.csproj",
             "Origo.Core/Origo.Core.csproj",
             "Origo.GodotAdapter/Origo.GodotAdapter.csproj",
             "Origo.ConsoleBridge/Origo.ConsoleBridge.csproj",

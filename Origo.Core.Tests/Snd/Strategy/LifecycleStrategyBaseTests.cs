@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using Origo.Core.Abstractions.Entity;
+using Origo.Core.Abstractions.Runtime;
 using Origo.Core.Abstractions.Scene;
 using Origo.Core.DataSource;
 using Origo.Core.Snd;
@@ -118,7 +119,7 @@ public class LifecycleStrategyBaseTests
         KillSelfRecordingStrategy.ProcessCalls.Clear();
         ProcessCalledStrategy.Called = false;
 
-        ctx.Runtime.SessionManager.ProcessAllSessions(0.016, includeForeground: true);
+        ((IOrigoFrameDriver)ctx.Runtime).DriveFrame(0.016);
 
         Assert.Single(KillSelfRecordingStrategy.ProcessCalls);
         Assert.True(ProcessCalledStrategy.Called);
@@ -149,7 +150,7 @@ public class LifecycleStrategyBaseTests
 
         // The rolled-back strategy must not run during Process; it would if it
         // had been left half-attached to the entity's strategy list.
-        ctx.Runtime.SessionManager.ProcessAllSessions(0.016, includeForeground: true);
+        ((IOrigoFrameDriver)ctx.Runtime).DriveFrame(0.016);
         Assert.Equal(0, ThrowOnAddStrategy.ProcessCalls);
     }
 

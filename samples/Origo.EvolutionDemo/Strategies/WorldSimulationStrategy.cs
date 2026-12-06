@@ -327,11 +327,11 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
         controller.SetData(DemoKeys.FoodToxicMeals, 0);
         controller.SetData(DemoKeys.Phase, DemoKeys.PhaseStarting);
         controller.SetData(DemoKeys.GenomeVersion, DemoEntry.GenomeVersion);
-        var gameplay = EvolutionGameSession.For(ctx).Runtime;
-        GameplayStateSync.Save(controller, gameplay);
+        var gameplaySession = EvolutionGameSession.For(ctx);
+        GameplayStateSync.Save(controller, gameplaySession.Runtime);
 
         var session = controller.OwningSession;
-        ctx.Deferred.EnqueueBusinessDeferred(() =>
+        ctx.Runtime.Deferred.EnqueueBusinessDeferred(() =>
         {
             session.SpawnMany(metas.ToArray());
             controller.SetData(DemoKeys.Phase, DemoKeys.PhaseRunning);

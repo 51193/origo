@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace ApiInventoryTool;
 
@@ -10,7 +11,9 @@ namespace ApiInventoryTool;
 ///     One reviewed and approved shell API removal or signature change. The
 ///     <see cref="Api" /> value is the exact previous-baseline line that the
 ///     previous-package comparison reports as removed or changed; reviewers use
-///     <see cref="Reason" /> to record why the break is acceptable before 0.1.0.
+///     <see cref="Reason" /> to record why the break is acceptable before 1.0,
+///     and <see cref="Migration" /> to record the replacement or the
+///     no-replacement evidence together with the release that carries the break.
 ///     The entry stays required while the previous formal release still contains
 ///     the line; once a release that carries the new surface becomes the previous
 ///     baseline the entry is obsolete, is reported for cleanup, and no longer
@@ -26,6 +29,60 @@ internal sealed class ApprovedBreak
 
     /// <summary>Why this break was approved by the maintainer; must be non-empty.</summary>
     public string Reason { get; set; } = string.Empty;
+
+    /// <summary>
+    ///     Migration record: a named replacement, or the family waiver id, and
+    ///     the release that carries the break. Required for a file entry; the
+    ///     in-memory filter validates it too.
+    /// </summary>
+    public ApprovedBreakMigration? Migration { get; set; }
+}
+
+/// <summary>Shared validated patterns for approved breaks and waivers.</summary>
+internal static partial class ApprovedBreakPatterns
+{
+    /// <summary>Formal release version, <c>x.y.z</c>.</summary>
+    [GeneratedRegex(@"^\d+\.\d+\.\d+$", RegexOptions.CultureInvariant)]
+    public static partial Regex Release();
+
+    /// <summary>Full commit SHA, pull-request id, or tracked pull-request URL.</summary>
+    [GeneratedRegex(@"^(?:[0-9a-f]{40}|#\d+|https://github\.com/51193/origo/pull/\d+)$", RegexOptions.CultureInvariant)]
+    public static partial Regex MergeTip();
+}
+
+internal static class ApprovedBreakMigrationKinds
+{
+    /// <summary>A named replacement API or package.</summary>
+    public const string Replacement = "replacement";
+
+    /// <summary>No replacement; a family waiver records the no-consumer evidence.</summary>
+    public const string None = "none";
+
+    /// <summary>True when <paramref name="kind" /> is a known migration kind.</summary>
+    public static bool IsKnown(string kind) =>
+        string.Equals(kind, Replacement, StringComparison.Ordinal)
+        || string.Equals(kind, None, StringComparison.Ordinal);
+}
+
+/// <summary>
+///     Migration record for an approved break. <see cref="Kind" /> is
+///     <c>replacement</c> with a named replacement, or <c>none</c> with a
+///     family <see cref="WaiverId" />. <see cref="Release" /> names the release
+///     that carries the break.
+/// </summary>
+internal sealed class ApprovedBreakMigration
+{
+    /// <summary>Migration kind: <c>replacement</c> or <c>none</c>.</summary>
+    public string Kind { get; set; } = string.Empty;
+
+    /// <summary>Replacement API or package when <see cref="Kind" /> is <c>replacement</c>.</summary>
+    public string? Replacement { get; set; }
+
+    /// <summary>Family waiver id when <see cref="Kind" /> is <c>none</c>.</summary>
+    public string? WaiverId { get; set; }
+
+    /// <summary>Release that carries the break.</summary>
+    public string Release { get; set; } = string.Empty;
 }
 
 /// <summary>Serialized approved-breaks document.</summary>
@@ -56,6 +113,50 @@ internal static class ApprovedBreaksFile
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
     };
+
+
+    private static void ValidateMigration(
+        ApprovedBreakMigration? migration,
+        string label,
+        List<string> errors)
+    {
+        if (migration is null)
+        {
+            errors.Add($"{label} must have a migration object.");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(migration.Kind))
+        {
+            errors.Add($"{label} migration must have a kind.");
+            return;
+        }
+
+        if (!ApprovedBreakMigrationKinds.IsKnown(migration.Kind))
+        {
+            errors.Add($"{label} migration kind '{migration.Kind}' must be 'replacement' or 'none'.");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(migration.Release)
+            || !ApprovedBreakPatterns.Release().IsMatch(migration.Release))
+            errors.Add($"{label} migration release '{migration.Release}' must be a formal x.y.z version.");
+
+        if (string.Equals(migration.Kind, ApprovedBreakMigrationKinds.Replacement, StringComparison.Ordinal))
+        {
+            if (string.IsNullOrWhiteSpace(migration.Replacement))
+                errors.Add($"{label} replacement migration must name the replacement.");
+            if (!string.IsNullOrWhiteSpace(migration.WaiverId))
+                errors.Add($"{label} replacement migration must not name a waiver id.");
+        }
+        else
+        {
+            if (string.IsNullOrWhiteSpace(migration.WaiverId))
+                errors.Add($"{label} none migration must name the family waiver id.");
+            if (!string.IsNullOrWhiteSpace(migration.Replacement))
+                errors.Add($"{label} none migration must not name a replacement.");
+        }
+    }
 
     /// <summary>Loads and validates the approved-breaks file at <paramref name="path" />.</summary>
     public static ApprovedBreaksLoadResult Load(string path)
@@ -103,6 +204,7 @@ internal static class ApprovedBreaksFile
                 errors.Add($"{label} has an empty api line.");
             if (string.IsNullOrWhiteSpace(entry.Reason))
                 errors.Add($"{label} must have a non-empty reason.");
+            ValidateMigration(entry.Migration, label, errors);
 
             if (string.IsNullOrWhiteSpace(entry.Assembly) || string.IsNullOrWhiteSpace(entry.Api))
                 continue;
@@ -125,6 +227,7 @@ internal static class ApprovedBreaksFile
 /// <summary>Outcome of applying the approved breaks to a previous-package comparison.</summary>
 /// <param name="Failures">Unapproved failures plus dormant/misattributed approvals.</param>
 /// <param name="AppliedCount">Approvals that matched one removed-or-changed line.</param>
+/// <param name="NoReplacementWaiverCount">Applied breaks whose migration kind is <c>none</c>.</param>
 /// <param name="ObsoleteApprovals">
 ///     Approvals whose line is no longer part of the previous baseline. They are
 ///     ignored (a newer release already absorbed the change) but reported so the
@@ -133,6 +236,7 @@ internal static class ApprovedBreaksFile
 internal sealed record ApprovedBreakResult(
     IReadOnlyList<string> Failures,
     int AppliedCount,
+    int NoReplacementWaiverCount,
     IReadOnlyList<ApiRemoval> ObsoleteApprovals)
 {
     /// <summary>True when no unapproved, dormant, or misattributed approval remains.</summary>
@@ -151,19 +255,34 @@ internal sealed record ApprovedBreakResult(
 /// </summary>
 internal static class ApprovedBreakFilter
 {
+
     /// <summary>Filters <paramref name="comparison" /> failures through the approved breaks.</summary>
     public static ApprovedBreakResult Apply(
         PreviousPackageComparison comparison,
-        IReadOnlyList<ApprovedBreak> approvedBreaks)
+        IReadOnlyList<ApprovedBreak> approvedBreaks,
+        IReadOnlyList<ApiWaiver> waivers,
+        string currentRelease)
     {
         ArgumentNullException.ThrowIfNull(comparison);
         ArgumentNullException.ThrowIfNull(approvedBreaks);
+        ArgumentNullException.ThrowIfNull(waivers);
+        ArgumentException.ThrowIfNullOrWhiteSpace(currentRelease);
 
         var failures = new List<string>();
         foreach (var name in comparison.MissingAssemblies)
             failures.Add($"assembly missing from current packages: {name}");
+        if (!ApprovedBreakPatterns.Release().IsMatch(currentRelease))
+            failures.Add($"current release '{currentRelease}' must be a formal x.y.z version.");
+
+        var validationFailures = new List<string>();
+        foreach (var approved in approvedBreaks)
+            ValidateBreakMigration(approved, validationFailures);
+        validationFailures.AddRange(WaiverRegistry.ValidateLinks(approvedBreaks, waivers, currentRelease));
+        if (validationFailures.Count > 0)
+            return new ApprovedBreakResult(validationFailures, 0, 0, []);
 
         var matched = new bool[approvedBreaks.Count];
+        var waiverCount = 0;
         foreach (var removal in comparison.RemovedOrChanged)
         {
             var matchedIndex = -1;
@@ -182,6 +301,22 @@ internal static class ApprovedBreakFilter
             if (matchedIndex >= 0)
             {
                 matched[matchedIndex] = true;
+                var approved = approvedBreaks[matchedIndex];
+                if (!string.Equals(approved.Migration!.Release, currentRelease, StringComparison.Ordinal))
+                {
+                    failures.Add(
+                        $"approved break release '{approved.Migration.Release}' does not match the current " +
+                        $"source release '{currentRelease}': {approved.Assembly}: {approved.Api}");
+                }
+
+                if (string.Equals(
+                        approved.Migration.Kind,
+                        ApprovedBreakMigrationKinds.None,
+                        StringComparison.Ordinal))
+                {
+                    waiverCount++;
+                }
+
                 continue;
             }
 
@@ -220,7 +355,51 @@ internal static class ApprovedBreakFilter
             obsolete.Add(new ApiRemoval(approved.Assembly, approved.Api));
         }
 
-        return new ApprovedBreakResult(failures, matched.Count(value => value), obsolete);
+        return new ApprovedBreakResult(
+            failures,
+            matched.Count(value => value),
+            waiverCount,
+            obsolete);
+    }
+
+    private static void ValidateBreakMigration(ApprovedBreak approved, List<string> failures)
+    {
+        var migration = approved.Migration;
+        if (migration is null)
+        {
+            failures.Add($"approved break must have a migration record: {approved.Assembly}: {approved.Api}");
+            return;
+        }
+
+        if (!ApprovedBreakMigrationKinds.IsKnown(migration.Kind))
+        {
+            failures.Add(
+                $"approved break migration kind '{migration.Kind}' must be 'replacement' or 'none': " +
+                $"{approved.Assembly}: {approved.Api}");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(migration.Release) || !ApprovedBreakPatterns.Release().IsMatch(migration.Release))
+        {
+            failures.Add(
+                $"approved break migration release '{migration.Release}' must be a formal x.y.z version: " +
+                $"{approved.Assembly}: {approved.Api}");
+        }
+
+        if (string.Equals(migration.Kind, ApprovedBreakMigrationKinds.Replacement, StringComparison.Ordinal))
+        {
+            if (string.IsNullOrWhiteSpace(migration.Replacement))
+                failures.Add($"replacement migration must name the replacement: {approved.Assembly}: {approved.Api}");
+            if (!string.IsNullOrWhiteSpace(migration.WaiverId))
+                failures.Add($"replacement migration must not name a waiver id: {approved.Assembly}: {approved.Api}");
+        }
+        else
+        {
+            if (string.IsNullOrWhiteSpace(migration.WaiverId))
+                failures.Add($"none migration must name the family waiver id: {approved.Assembly}: {approved.Api}");
+            if (!string.IsNullOrWhiteSpace(migration.Replacement))
+                failures.Add($"none migration must not name a replacement: {approved.Assembly}: {approved.Api}");
+        }
     }
 
     private static Dictionary<string, List<string>> BuildAssembliesByLine(

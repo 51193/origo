@@ -8,8 +8,34 @@ Repository-facing maintenance changes that do not change user-visible runtime, p
 
 ### Development and Verification Tooling
 
+- **Benchmark baseline refreshed after the Random/noise removal** — the four
+  `ReportTable|NextInt32`, `NextInt64`, `NextUInt64`, and `Standalone NextUInt64`
+  metrics are gone with the deleted random benchmark, and the current reference
+  run records the remaining 118 metrics in `docs/benchmarks/baseline.json`.
 CI workflow shape, local test/coverage gates, package-consumer fixture smoke coverage, shell-API baseline tooling, PowerShell/Bash parity, and developer-suite commands.
 
+- **Approved API breaks require a migration record** — every entry in
+  `tools/ApiInventoryTool/shell-api-approved-breaks.json` now carries a
+  `migration` object: `kind` is `replacement` with the replacement, or `none`
+  with a family waiver id, plus the release that carries the break. The tool
+  rejects a missing or incomplete record, so a no-replacement removal is an
+  exact, reviewable entry instead of prose in a rolling log.
+- **Family-level waivers gate no-replacement removals** — a `none` migration
+  must link to a record in `tools/ApiInventoryTool/shell-api-waivers.json` with
+  the owner, allowlisted approver, non-future approval date, the approved
+  removal change's full SHA (recorded by a follow-up metadata commit when
+  needed) or tracked PR, release, evidence citing the ledger row and search, exact
+  `{ assembly, api }` lines, and a revisit release after the current one. The
+  compare command now receives `--release` and `--waivers`; an applied break
+  must match the current source release, and an unknown waiver, unknown `R-*`
+  code, missing/duplicate/cross-waiver line, revisit bound, or release mismatch
+  fails.
+- **Shell removal gate loses its 0.y.0 release scope** — the R-* retention
+  conditions no longer say "for the next `0.y.0` release"; they are the default
+  removal gate, with a recorded family waiver as the only exception, so the
+  0.1.1 cycle can carry the five no-replacement family removals recorded in
+  `tools/ApiInventoryTool/shell-api-waivers.json`. The table is no longer a
+  0.2.0-only gate.
 - **Windows package smoke enforces exact Origo ranges** — the PowerShell
   package validator now keeps raw nuspec dependency versions and requires
   `[x.y.z]` for every `Origo.*` edge instead of stripping brackets before

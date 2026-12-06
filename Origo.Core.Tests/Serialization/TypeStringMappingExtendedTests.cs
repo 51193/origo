@@ -156,5 +156,3 @@ public class TypeStringMappingExtendedTests
         Assert.Throws<ArgumentNullException>(() => mapping.GetNameByType(null!));
     }
 }
-
-// ── RandomNumberGenerator additional tests ─────────────────────────────

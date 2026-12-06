@@ -36,7 +36,7 @@ public class TemplateAccessPublicPathTests
         ctx.FlushFrame();
 
         var fg = ctx.Runtime.SessionManager.ForegroundSession!;
-        var hero = fg.Spawn(ctx.Template.CloneTemplate("hero", "Hero_01"));
+        var hero = fg.Spawn(((ISndContext)ctx).Content.Template.CloneTemplate("hero", "Hero_01"));
 
         Assert.Equal("Hero_01", hero.Name);
         var (found, hp) = hero.TryGetData<int>("hp");
@@ -66,8 +66,8 @@ public class TemplateAccessPublicPathTests
         ctx.Bootstrap();
         ctx.FlushFrame();
 
-        ctx.Template.LoadTemplates("res://maps/runtime_templates.map");
-        var metas = ctx.Template.LoadMetaListFromFile("res://levels/late_heroes.json");
+        ((ISndContext)ctx).Content.Template.LoadTemplates("res://maps/runtime_templates.map");
+        var metas = ((ISndContext)ctx).Content.Template.LoadMetaListFromFile("res://levels/late_heroes.json");
 
         Assert.Single(metas);
         Assert.Equal("LateHero_01", metas[0].Name);
@@ -87,7 +87,7 @@ public class TemplateAccessPublicPathTests
         ctx.Bootstrap();
         ctx.FlushFrame();
 
-        ctx.Template.LoadSceneAliases("res://maps/runtime_aliases.map");
+        ((ISndContext)ctx).Content.Template.LoadSceneAliases("res://maps/runtime_aliases.map");
 
         Assert.Equal(
             "res://scenes/hero.tscn",

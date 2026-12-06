@@ -54,7 +54,7 @@ using FNLfloat = float;
 
 namespace Origo.Core.Addons.FastNoiseLite;
 
-public class FastNoiseLite
+internal class FastNoiseLite
 {
     public enum CellularDistanceFunction
     {

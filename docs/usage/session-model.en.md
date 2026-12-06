@@ -28,9 +28,10 @@ member lists live in the `ISessionManager / ISessionRun` section of
   `ISessionManager` for cross-session access; and the entity operations scoped
   to that session (`FindByName`, `GetEntities`, `Spawn`, `SpawnMany`,
   `RequestKillEntity`).
-- `ISessionManager` — the session container: foreground access, background
-  session creation and destruction by key, `ProcessAllSessions` for background
-  iteration, and `KillPendingAllSessions` for frame-end draining.
+- `ISessionManager` — the session container: foreground access, and background
+  session creation and destruction by key. Frame processing and the
+  end-of-frame kill sweep are kernel orchestration driven by
+  `IOrigoFrameDriver.DriveFrame`; the public contract does not expose them.
 
 ## Creating Background Sessions
 
@@ -58,18 +59,18 @@ bg.Spawn(new SndMetaData { Name = "entity" });
 bg.SessionBlackboard.SetValue("data", 1);
 
 // Direct switch; SwitchForeground automatically saves and destroys bg
-ctx.Save.RequestSwitchForegroundLevel("game");
+ctx.Persistence.Save.RequestSwitchForegroundLevel("game");
 ((IOrigoFrameDriver)runtime).DriveFrame(0); // host frame boundary executes deferred requests
 
 // Method 2: Manual control — caller explicitly saves and destroys step by step for finer control
 var bg = sessionManager.CreateBackgroundSession("gen", "game", false);
 bg.Spawn(new SndMetaData { Name = "entity" });
 
-ctx.Save.RequestSaveGameAuto();
+ctx.Persistence.Save.RequestSaveGameAuto();
 ((IOrigoFrameDriver)runtime).DriveFrame(0); // host frame boundary executes deferred requests
 
 sessionManager.DestroySession("gen");
-ctx.Save.RequestSwitchForegroundLevel("game");
+ctx.Persistence.Save.RequestSwitchForegroundLevel("game");
 ((IOrigoFrameDriver)runtime).DriveFrame(0); // host frame boundary executes deferred requests
 ```
 
@@ -125,9 +126,11 @@ Create foreground session:
     → The adapter scene host is only used by the foreground session; background sessions always use FullMemorySndSceneHost
 
 Running:
-  SessionManager.ProcessAllSessions(delta)
-    → Iterate all background sessions with syncProcess=true (and the foreground session)
-    → Drive entity frame processing of SceneHost through SessionRun internally
+  IOrigoFrameDriver.DriveFrame(delta)
+    → ISessionManagerFrameDriver.ProcessAllSessions(delta, true)
+      → Iterate all background sessions with syncProcess=true (and the foreground session)
+      → Drive entity frame processing of SceneHost through SessionRun internally
+    → ISessionManagerFrameDriver.KillPendingAllSessions() at frame end
 
 Level switching:
   RequestSwitchForegroundLevel(newLevelId)

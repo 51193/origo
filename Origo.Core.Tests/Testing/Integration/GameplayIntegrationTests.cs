@@ -253,7 +253,7 @@ public class GameplayIntegrationTests
     private sealed class DeferredProbeStrategy : LifecycleStrategyBase
     {
         public override void Process(ISndEntity entity, double delta, ISndContext ctx) =>
-            ctx.Deferred.EnqueueBusinessDeferred(() => entity.SetData("deferred_ran", true));
+            ctx.Runtime.Deferred.EnqueueBusinessDeferred(() => entity.SetData("deferred_ran", true));
     }
 
     [StrategyIndex(TestStrategyIndices.KillProbeInt)]
@@ -263,7 +263,7 @@ public class GameplayIntegrationTests
     private sealed class ConsoleCommandStrategy : LifecycleStrategyBase
     {
         public override void Process(ISndEntity entity, double delta, ISndContext ctx) =>
-            ctx.ConsoleAccess.TrySubmitConsoleCommand("snd_count");
+            ctx.Runtime.ConsoleAccess.TrySubmitConsoleCommand("snd_count");
     }
 
     [StrategyIndex(TestStrategyIndices.HpObserverInt)]

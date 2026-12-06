@@ -19,7 +19,7 @@ using Origo.Core.Snd.Metadata;
 
 namespace Origo.Core.Tests;
 
-internal sealed class StrategyTestContext : ISndContext, ISndBlackboardAccess, ISndDeferredActions,
+internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISndContextState, ISndContextPersistence, ISndContextContent, ISndBlackboardAccess, ISndDeferredActions,
     ISndTemplateAccess, ISndConsoleAccess, ISndStateMachineAccess, ISndSaveOperations,
     ISndLifecycleOperations, IStateMachineContext
 {
@@ -63,6 +63,10 @@ internal sealed class StrategyTestContext : ISndContext, ISndBlackboardAccess, I
     public ISndDeferredActions Deferred => this;
     public ISndTemplateAccess Template => this;
     public ISndConsoleAccess ConsoleAccess => this;
+    public ISndContextRuntime Runtime => this;
+    public ISndContextState State => this;
+    public ISndContextPersistence Persistence => this;
+    public ISndContextContent Content => this;
     public ISndStateMachineAccess StateMachines => this;
     public ISndSaveOperations Save => this;
     public ISndLifecycleOperations Lifecycle => this;
@@ -375,13 +379,6 @@ internal sealed class TestSessionManager : ISessionManager
 
     public void DestroySession(string key) => _sessions.Remove(key);
 
-    public void ProcessAllSessions(double delta, bool includeForeground = false)
-    {
-    }
-
-    public void KillPendingAllSessions()
-    {
-    }
 }
 
 internal sealed class TestSessionRun : ISessionRun, IDisposable

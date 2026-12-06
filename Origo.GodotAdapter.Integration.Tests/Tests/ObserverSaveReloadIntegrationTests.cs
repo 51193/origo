@@ -207,7 +207,7 @@ public class ObserverSaveReloadIntegrationTests
 
             TrackingObserverEvents.Events.Clear();
             session.RequestKillEntity("godot_kill_observer");
-            context.Runtime.SessionManager.KillPendingAllSessions();
+            ((IOrigoFrameDriver)context.Runtime).DriveFrame(0.016);
 
             IntegrationTestRunner.Assert(
                 TrackingObserverEvents.Events.Exists(e => e == "unmounted:godot_kill_target"),

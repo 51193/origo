@@ -14,7 +14,7 @@ namespace Origo.Core.Save;
 ///     automatically serializes to a specified file path on every mutation.
 ///     All mutation operations are thread-safe via a lock.
 /// </summary>
-public sealed class PersistentBlackboard : IBlackboard
+internal sealed class PersistentBlackboard : IBlackboard
 {
     private readonly IDataSourceIoGateway _dataSourceIo;
     private readonly string _filePath;

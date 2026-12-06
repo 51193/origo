@@ -40,7 +40,6 @@ public static class ShellApiClassificationInventory
     {
         "Origo.Core.Contracts",
         "Origo.Core",
-        "Origo.Core.Kernel",
         "Origo.GodotAdapter",
         "Origo.ConsoleBridge",
         "Origo.TestSupport"

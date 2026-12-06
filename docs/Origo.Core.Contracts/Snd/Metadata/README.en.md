@@ -66,7 +66,7 @@ Aggregates all entity metadata:
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `Name` | `string` | Entity unique identifier name; per-session uniqueness is enforced by spawn/load orchestration (lookup, observer topology, save recovery, and `IsSameEntityAs` key on names) |
+| `Name` | `string` | Entity unique identifier name; per-session uniqueness is enforced by spawn/load orchestration (lookup, observer topology, save recovery, and entity identity (session/name) all key on names) |
 | `NodeMetaData` | `NodeMetaData?` | Node mapping; nullable in raw metadata (used by strict-read detection), but spawn/recovery requires non-null; the builder emits an empty mapping by default |
 | `StrategyMetaData` | `StrategyMetaData?` | Strategy index list |
 | `DataMetaData` | `DataMetaData?` | Data dictionary; defaults to empty container |
@@ -108,10 +108,10 @@ var marketMeta = new SndMetaFluentBuilder("MarketSim")
 session.Spawn(marketMeta);
 ```
 
-The `SndMetaFluentBuilder.From(SndMetaData)` static factory supports fluent data addition after `ctx.Template.CloneTemplate`. `From` preserves the original metadata fields so a missing section in a corrupted template is not masked:
+The `SndMetaFluentBuilder.From(SndMetaData)` static factory supports fluent data addition after `ctx.Content.Template.CloneTemplate`. `From` preserves the original metadata fields so a missing section in a corrupted template is not masked:
 
 ```csharp
-var meta = SndMetaFluentBuilder.From(ctx.Template.CloneTemplate("player_template", "Player"))
+var meta = SndMetaFluentBuilder.From(ctx.Content.Template.CloneTemplate("player_template", "Player"))
     .SetInt("hp", 100)
     .Build();
 ```

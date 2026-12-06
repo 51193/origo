@@ -6,6 +6,11 @@ What Origo provides, by capability area. The framework goal is an RPG
 Maker-style division of labour: describe game content and scenes, and let the
 framework own orchestration and persistence.
 
+The [Evolution Demo](../../samples/Origo.EvolutionDemo/README.md) is the
+reference consumer; its runtime needs are confirmed against this list,
+including the box sessions and the box-preserving foreground swap, the
+per-box profiles, the continue lifecycle, and the save metadata.
+
 ## Host and runtime
 
 | Capability | Description | Documentation |
@@ -15,6 +20,8 @@ framework own orchestration and persistence.
 | Shutdown | Idempotent teardown that runs quit hooks, releases the progress run, and removes the temporary working area | [Generated API](../generated/contract-api.en.md) |
 | Frame ownership | Core owns frame order: entity processing, business deferred queue, pending-kill cleanup, system deferred queue, then console commands | [Architecture](../architecture/overview.en.md) |
 | Deferred scheduling | Thread-safe business/system queues with snapshot-and-drain execution | [Scheduling](../Origo.Core.Kernel/Scheduling/README.en.md) |
+| Persistent system blackboard | System blackboard values write through to `<SaveRootPath>/system.json` on mutation (adapter `SystemBlackboardSaveRoot`) and load before runtime construction, so they survive host recreation and New Game | [Origo.Core](../Origo.Core/README.en.md), [Bootstrap](../Origo.GodotAdapter/Bootstrap/README.en.md) |
+| Startup type registry | `ConfigureStartupRegistry` on `OrigoHostOptions`/`OrigoDefaultEntry` registers type-name mappings and converters before the persisted system blackboard is read, so custom types round-trip | [Origo.Core](../Origo.Core/README.en.md), [Bootstrap](../Origo.GodotAdapter/Bootstrap/README.en.md) |
 
 ## Entities and strategies
 
@@ -27,11 +34,10 @@ framework own orchestration and persistence.
 | TypedData | Generated typed accessors and layered registrations; deserialization preserves the registered type | [SND Entity Model](snd-entity-model.en.md) |
 | Data observation | Observer strategies react to entity data changes; bindings persist across saves and are restored on load | [SND Entity Model](snd-entity-model.en.md) |
 | Cross-entity observation | Mount an observer against a target entity with lifecycle-aware mount/unmount | [SND Entity Model](snd-entity-model.en.md) |
-| Active strategies | Indexed, externally invoked services with typed generic helpers | [Strategy Testing](strategy-testing.en.md) |
+| Active strategies | Indexed, externally invoked services through `ISndActiveStrategyAccess` | [Strategy Testing](strategy-testing.en.md) |
 | Runtime strategy changes | Add/remove passive, active, and observer strategies with orchestrated lifecycle side effects | [Strategy Lifecycle](strategy-lifecycle.en.md) |
 | Metadata builder | `SndMetaFluentBuilder` for entity metadata, lifecycle/active indices, and observer bindings | [Metadata](../Origo.Core.Contracts/Snd/Metadata/README.en.md) |
-| Numeric reads | `TryGetNumeric`/`GetNumeric` bridge compatible numeric types without string serialization | [Core/Snd](../Origo.Core/Snd/README.en.md) |
-| Archetypes and templates | Load key-value entity recipes and clone scene templates through the data-source boundary | [Core/Snd](../Origo.Core/Snd/README.en.md) |
+| Templates | Clone scene templates through the data-source boundary | [Core Contracts](../Origo.Core.Contracts/Snd/README.en.md) |
 
 ## Sessions
 
@@ -41,6 +47,7 @@ framework own orchestration and persistence.
 | Session topology | The active session set, keys, levels, and processing flags are encoded in the progress data | [Session Model](session-model.en.md) |
 | Level identity | A level is held by at most one session; conflicts fail before mounting | [Session Model](session-model.en.md) |
 | Level switching | Foreground switches persist the old level, resolve the target, mount it, and persist the new topology as one ordered operation | [Persistence Flow](persistence-flow.en.md) |
+| Box-preserving foreground swap | `RequestSwapForegroundLevel` persists the old foreground, remounts it as a background session with `syncProcess`, and mounts the target background as the new foreground; both boxes and their state survive the switch | [Runtime/Lifecycle](../Origo.Core.Kernel/Runtime/Lifecycle/README.en.md) |
 
 ## Persistence
 
@@ -51,15 +58,15 @@ framework own orchestration and persistence.
 | Snapshot operations | Enumerate, inspect metadata, delete inactive slots, and choose a continue target | [Persistence Flow](persistence-flow.en.md) |
 | Idempotent writes | Payload hashing avoids rewriting an unchanged snapshot | [Storage](../Origo.Core.Kernel/Save/Storage/README.en.md) |
 | Display metadata | `ISaveMetaContributor` adds display-only metadata without mixing it into gameplay state | [Persistence Flow](persistence-flow.en.md) |
-| Completion observation | `IsPersistenceIdle` and `IsBootstrapCompleted` expose frame-driven completion | [Persistence Flow](persistence-flow.en.md) |
+| Lifecycle entry points | `ISndContext.Persistence.Lifecycle` (`ISndLifecycleOperations`) exposes `IsBootstrapCompleted`, `HasContinueData`, `RequestContinueGame`, `RequestLoadInitialSave`, and `RequestLoadMainMenuEntrySave` | [Persistence Flow](persistence-flow.en.md) |
+| Completion observation | `IsPersistenceIdle` exposes frame-driven persistence completion; `IsBootstrapCompleted` is part of the lifecycle entry points | [Persistence Flow](persistence-flow.en.md) |
 
-## State machines and planning
+## State machines
 
 | Capability | Description | Documentation |
 |---|---|---|
 | String-stack state machine | A stack of identifiers whose behavior is supplied by push/pop strategies | [State Machine](state-machine.en.md) |
 | Lifecycle-aware stack hooks | Runtime, after-load, and before-quit hooks with explicit stack-top context | [State Machine](state-machine.en.md) |
-| Plan execution | `PlanExecutionStrategyBase` runs action sequences with explicit completion/failure and hook teardown | [Planning](../Origo.Core.Contracts/Planning/README.en.md) |
 
 ## Console
 
@@ -90,13 +97,10 @@ framework own orchestration and persistence.
 | Entity bridge | `GodotSndEntity` connects the Core entity lifecycle to Godot nodes without owning lifecycle decisions | [GodotAdapter/Snd](../Origo.GodotAdapter/Snd/README.en.md) |
 | Adapter console | `tree_debug`, `camera_view`, and `press_button` expose engine-side diagnostics | [GodotAdapter/Console](../Origo.GodotAdapter/Console/README.en.md) |
 
-## Random, grid, and utilities
+## Utilities
 
 | Capability | Description | Documentation |
 |---|---|---|
-| Deterministic PRNG | `XorShift128+` and save-safe `PersistentRandom` | [Random](../Origo.Core/Random/README.en.md) |
-| Noise | OpenSimplex2 and Worley-based noise maps for procedural content | [Random](../Origo.Core/Random/README.en.md) |
-| Grid and pathfinding | Grid coordinates, coordinate parsing, and A* pathfinding | [Grid](../Origo.Core/Grid/README.en.md) |
 | Blackboard | Case-sensitive in-memory key-value state with serialization | [Blackboard](../Origo.Core.Contracts/Blackboard/README.en.md) |
 
 ## Design properties

@@ -155,11 +155,135 @@ public class ProgramTests
             var approved = WriteApprovedBreaks(directory, "A", "M:A.Removed()", "pre-0.1 removal");
 
             var (exitCode, output, error) = Capture(() => Program.Main(
-                ["compare", "--previous", previous, "--current", current, "--approved-breaks", approved]));
+                ["compare", "--previous", previous, "--current", current, "--approved-breaks", approved, "--release", "0.1.1"]));
 
             Assert.Equal(0, exitCode);
             Assert.Contains("1 approved break", output, StringComparison.OrdinalIgnoreCase);
             Assert.Empty(error);
+        }
+        finally
+        {
+            TestAssemblyEmitter.TryDelete(directory);
+        }
+    }
+
+    [Fact]
+    public void Compare_NoneMigrationWithWaiver_ReportsWaiverCount()
+    {
+        var directory = TestAssemblyEmitter.CreateDirectory();
+        try
+        {
+            var previous = WriteInventory(directory, "previous.json", "M:A.Gone()");
+            var current = WriteInventory(directory, "current.json");
+            var approved = WriteNoneApprovedBreaks(directory, "A", "M:A.Gone()", "w1");
+            var waivers = WriteWaivers(directory, "w1", "M:A.Gone()");
+
+            var (exitCode, output, error) = Capture(() => Program.Main(
+            [
+                "compare", "--previous", previous, "--current", current,
+                "--approved-breaks", approved, "--release", "0.1.1",
+                "--waivers", waivers,
+            ]));
+
+            Assert.Equal(0, exitCode);
+            Assert.Contains("1 no-replacement waiver", output, StringComparison.OrdinalIgnoreCase);
+            Assert.Empty(error);
+        }
+        finally
+        {
+            TestAssemblyEmitter.TryDelete(directory);
+        }
+    }
+
+    [Fact]
+    public void Compare_RequiresReleaseWithApprovedBreaks()
+    {
+        var directory = TestAssemblyEmitter.CreateDirectory();
+        try
+        {
+            var previous = WriteInventory(directory, "previous.json", "M:A.Gone()");
+            var current = WriteInventory(directory, "current.json");
+            var approved = WriteApprovedBreaks(directory, "A", "M:A.Gone()", "approved");
+
+            var (exitCode, _, error) = Capture(() => Program.Main(
+                ["compare", "--previous", previous, "--current", current, "--approved-breaks", approved]));
+
+            Assert.Equal(1, exitCode);
+            Assert.Contains("--release", error, StringComparison.Ordinal);
+        }
+        finally
+        {
+            TestAssemblyEmitter.TryDelete(directory);
+        }
+    }
+
+    [Fact]
+    public void Compare_InvalidWaiverFile_FailsValidationBeforeComparison()
+    {
+        var directory = TestAssemblyEmitter.CreateDirectory();
+        try
+        {
+            var previous = WriteInventory(directory, "previous.json", "M:A.Gone()");
+            var current = WriteInventory(directory, "current.json");
+            var approved = WriteApprovedBreaks(directory, "A", "M:A.Gone()", "approved");
+            var waivers = Path.Combine(directory, "waivers.json");
+            File.WriteAllText(waivers, "{ not json");
+
+            var (exitCode, _, error) = Capture(() => Program.Main(
+            [
+                "compare", "--previous", previous, "--current", current,
+                "--approved-breaks", approved, "--release", "0.1.1",
+                "--waivers", waivers,
+            ]));
+
+            Assert.Equal(1, exitCode);
+            Assert.Contains("waiver file failed validation", error, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            TestAssemblyEmitter.TryDelete(directory);
+        }
+    }
+
+    [Fact]
+    public void Generate_RejectsWaiversOption()
+    {
+        var directory = TestAssemblyEmitter.CreateDirectory();
+        try
+        {
+            var (exitCode, _, error) = Capture(() => Program.Main(
+            [
+                "generate",
+                "--assembly", "A=/missing/A.dll",
+                "--waivers", Path.Combine(directory, "waivers.json"),
+                "--output", Path.Combine(directory, "baseline.json"),
+            ]));
+
+            Assert.Equal(1, exitCode);
+            Assert.Contains("only valid for the compare", error, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            TestAssemblyEmitter.TryDelete(directory);
+        }
+    }
+
+    [Fact]
+    public void Generate_RejectsReleaseOption()
+    {
+        var directory = TestAssemblyEmitter.CreateDirectory();
+        try
+        {
+            var (exitCode, _, error) = Capture(() => Program.Main(
+            [
+                "generate",
+                "--assembly", "A=/missing/A.dll",
+                "--release", "0.1.1",
+                "--output", Path.Combine(directory, "baseline.json"),
+            ]));
+
+            Assert.Equal(1, exitCode);
+            Assert.Contains("only valid for the compare", error, StringComparison.OrdinalIgnoreCase);
         }
         finally
         {
@@ -180,7 +304,7 @@ public class ProgramTests
             var approved = WriteApprovedBreaks(directory, "A", "M:A.Kept()", "dormant approval");
 
             var (exitCode, _, error) = Capture(() => Program.Main(
-                ["compare", "--previous", previous, "--current", current, "--approved-breaks", approved]));
+                ["compare", "--previous", previous, "--current", current, "--approved-breaks", approved, "--release", "0.1.1"]));
 
             Assert.Equal(1, exitCode);
             Assert.Contains("dormant", error, StringComparison.Ordinal);
@@ -204,7 +328,7 @@ public class ProgramTests
             var approved = WriteApprovedBreaks(directory, "A", "M:A.Gone()", "already released");
 
             var (exitCode, output, error) = Capture(() => Program.Main(
-                ["compare", "--previous", previous, "--current", current, "--approved-breaks", approved]));
+                ["compare", "--previous", previous, "--current", current, "--approved-breaks", approved, "--release", "0.1.1"]));
 
             Assert.Equal(0, exitCode);
             Assert.Contains("1 obsolete approval", output, StringComparison.OrdinalIgnoreCase);
@@ -230,6 +354,7 @@ public class ProgramTests
             [
                 "compare", "--previous", previous, "--current", current,
                 "--approved-breaks", Path.Combine(directory, "missing-approved.json"),
+                "--release", "0.1.1",
             ]));
 
             Assert.Equal(1, exitCode);
@@ -252,10 +377,10 @@ public class ProgramTests
             var approved = Path.Combine(directory, "approved.json");
             File.WriteAllText(
                 approved,
-                """{ "breaks": [ { "assembly": "A", "api": "M:A.Removed()", "reason": "" } ] }""");
+                """{ "breaks": [ { "assembly": "A", "api": "M:A.Removed()", "reason": "", "migration": { "kind": "none", "evidence": "e", "release": "0.1.1" } } ] }""");
 
             var (exitCode, output, error) = Capture(() => Program.Main(
-                ["compare", "--previous", previous, "--current", current, "--approved-breaks", approved]));
+                ["compare", "--previous", previous, "--current", current, "--approved-breaks", approved, "--release", "0.1.1"]));
 
             Assert.Equal(1, exitCode);
             Assert.Contains("failed validation", error, StringComparison.Ordinal);
@@ -288,7 +413,74 @@ public class ProgramTests
         var path = Path.Combine(directory, $"approved-{Guid.NewGuid():N}.json");
         File.WriteAllText(path, JsonSerializer.Serialize(new
         {
-            breaks = new[] { new { assembly, api, reason } },
+            breaks = new[]
+            {
+                new
+                {
+                    assembly,
+                    api,
+                    reason,
+                    migration = new
+                    {
+                        kind = "replacement",
+                        replacement = "test replacement",
+                        release = "0.1.1",
+                    },
+                },
+            },
+        }));
+        return path;
+    }
+
+    private static string WriteNoneApprovedBreaks(string directory, string assembly, string api, string waiverId)
+    {
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, $"approved-none-{Guid.NewGuid():N}.json");
+        File.WriteAllText(path, JsonSerializer.Serialize(new
+        {
+            breaks = new[]
+            {
+                new
+                {
+                    assembly,
+                    api,
+                    reason = "No consumer outside the family",
+                    migration = new
+                    {
+                        kind = "none",
+                        waiverId,
+                        release = "0.1.1",
+                    },
+                },
+            },
+        }));
+        return path;
+    }
+
+    private static string WriteWaivers(string directory, string id, string line)
+    {
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, $"waivers-{Guid.NewGuid():N}.json");
+        File.WriteAllText(path, JsonSerializer.Serialize(new
+        {
+            schemaVersion = 1,
+            waivers = new[]
+            {
+                new
+                {
+                    id,
+                    family = "grid-utility",
+                    removalCondition = "R-UTIL",
+                    owner = "51193",
+                    approver = "51193",
+                    approvedAt = "2026-01-01",
+                    mergeTip = "335c27ab00000000000000000000000000000000",
+                    release = "0.1.1",
+                    evidence = "No consumer; ledger row grid-utility; search: grep -rn Origo.Core.Grid.",
+                    approvedBreakLines = new[] { new { assembly = "A", api = line } },
+                    revisit = "0.2.0",
+                },
+            },
         }));
         return path;
     }

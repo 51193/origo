@@ -1,6 +1,6 @@
 # Snd
 
-> [↑ Back to Origo.GodotAdapter](../README.en.md) · [↔ Core: Snd](../../Origo.Core/Snd/README.en.md)
+> [↑ Back to Origo.GodotAdapter](../README.en.md) · [↔ Core: Snd](../../Origo.Core.Contracts/Snd/README.en.md)
 
 ## Overview
 
@@ -10,7 +10,7 @@ The concrete implementation of the SND entity system in the Godot engine. Bridge
 
 | File | Responsibility |
 |------|------|
-| `GodotSndManager.cs` | internal — Godot scene host: manages the GodotSndEntity collection, implements ISndSceneHost. Entity frame processing is driven uniformly by Core's `SessionManager.ProcessAllSessions` via `SceneHost.ProcessAll` through `IOrigoFrameDriver.DriveFrame` |
+| `GodotSndManager.cs` | internal — Godot scene host: manages the GodotSndEntity collection, implements ISndSceneHost. Entity frame processing is driven uniformly by Core's `ISessionManagerFrameDriver.ProcessAllSessions` via `SceneHost.ProcessAll` through `IOrigoFrameDriver.DriveFrame` |
 | `GodotSndEntity.cs` | internal — Godot entity: binds Core SndEntity to Godot Node lifecycle, delegates all ISndEntity calls |
 | `GodotPackedSceneNodeFactory.cs` | INodeFactory implementation: creates Godot Nodes via PackedScene.Instantiate |
 | `GodotNodeHandle.cs` | INodeHandle implementation: wraps Godot.Node, provides Free / SetVisible / UnsafeGetNode |
@@ -32,7 +32,7 @@ The adapter layer's internal scene-host node, mounted in the Godot scene tree by
 - **Rollback mechanism**: In `RecoverFromMetaList`, if an entity fails to load, the collection rolls back and releases all already-created entities (via the staged list in `SndEntityCollection`)
 - **GetEntities()**: Returns a **snapshot** (not a live view) — consistent with the Core hosts' contract: iterating while the host is mutated does not throw "collection was modified", and the snapshot cannot be downcast to the mutable backing list (no manual mutations bypassing collection management)
 - **BuildMetaList()**: Calls entities' `BuildSndMetaData()` to collect metadata
-- **ProcessAll(delta)**: Implements the unified entry for `ISndSceneHost.ProcessAll`, called by Core's `SessionManager.ProcessAllSessions`, driving frame processing for every entity in the collection. Like `FullMemorySndSceneHost`, any container mutation during processing (e.g. a strategy calling `Spawn` inside `Process`, including an add paired with a remove that leaves the count unchanged) throws `InvalidOperationException` instead of silently skipping or double-processing entities; an entity added during processing is not processed in that frame
+- **ProcessAll(delta)**: Implements the unified entry for `ISndSceneHost.ProcessAll`, called by Core's `ISessionManagerFrameDriver.ProcessAllSessions`, driving frame processing for every entity in the collection. Like `FullMemorySndSceneHost`, any container mutation during processing (e.g. a strategy calling `Spawn` inside `Process`, including an add paired with a remove that leaves the count unchanged) throws `InvalidOperationException` instead of silently skipping or double-processing entities; an entity added during processing is not processed in that frame
 
 ### GodotSndEntity
 
@@ -71,7 +71,7 @@ An internal Godot wrapper for Core `SndEntity`:
 
 ### Why GodotSndManager does not own a _Process loop
 
-Entity frame processing is a Core orchestration responsibility. If `GodotSndManager` held its own `_Process` loop iterating entities and calling `ProcessSnd(delta)`, it would duplicate Core's frame processing logic and bypass the formal processing pipeline. Therefore frame processing is uniformly executed by Core's `SessionManager.ProcessAllSessions(delta)` via `SceneHost.ProcessAll(delta)`, through `IOrigoFrameDriver.DriveFrame(delta)`. `ProcessSnd` is `internal` — lifecycle orchestration can only be triggered via Core's `ISessionRun` and the batch hook pipeline; external code must not call it through the concrete `GodotSndEntity` type.
+Entity frame processing is a Core orchestration responsibility. If `GodotSndManager` held its own `_Process` loop iterating entities and calling `ProcessSnd(delta)`, it would duplicate Core's frame processing logic and bypass the formal processing pipeline. Therefore frame processing is uniformly executed by Core's `ISessionManagerFrameDriver.ProcessAllSessions(delta)` via `SceneHost.ProcessAll(delta)`, through `IOrigoFrameDriver.DriveFrame(delta)`. `ProcessSnd` is `internal` — lifecycle orchestration can only be triggered via Core's `ISessionRun` and the batch hook pipeline; external code must not call it through the concrete `GodotSndEntity` type.
 
 ### Why GodotSndEntity uses lazy creation for the Core Entity
 

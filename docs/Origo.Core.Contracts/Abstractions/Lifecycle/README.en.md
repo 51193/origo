@@ -24,8 +24,8 @@ Defines abstract interfaces for session management. `ISessionManager` and `ISess
 | `Contains(key)` | Check if session exists |
 | `CreateBackgroundSession(key, levelId, syncProcess)` | Create background level session |
 | `DestroySession(key)` | Dispose and remove session |
-| `ProcessAllSessions(delta, includeForeground)` | Frame update on Process-participating sessions |
-| `KillPendingAllSessions()` | Trigger observer unbind + BeforeDead hooks + physical removal for all sessions |
+
+Frame processing and the end-of-frame kill sweep are kernel-internal (`ISessionManagerFrameDriver`) and are driven by `IOrigoFrameDriver.DriveFrame`; they are not part of the public session contract.
 
 ## ISessionRun Members
 

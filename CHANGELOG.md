@@ -13,6 +13,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 ### Added
 
+- **`ISndContextContent` facet** — `ISndContext.Content` exposes template
+  cloning, static file access, and the entry configuration path;
+  `ctx.Content.Template` / `.FileAccess` / `.EntryConfigPath` replace the
+  former flat members. `ISndContext` now exposes only `Bootstrap()`,
+  `Shutdown()`, and the four typed facets.
+
+- **`ISndContextPersistence` facet** — `ISndContext.Persistence` exposes save
+  operations, save-related lifecycle entry points, save-internal file access,
+  and the save root paths; `ctx.Persistence.Save` / `.Lifecycle` /
+  `.ArchiveFileAccess` / `.SaveRootPath` / `.InitialSaveRootPath` replace the
+  former flat members.
+
+- **`ISndContextState` facet** — `ISndContext.State` exposes the blackboards,
+  progress state machines, and the state-machine context;
+  `ctx.State.Blackboard` / `.StateMachines` / `.StateMachineContext` replace
+  the former flat members.
+
+- **`ISndContextRuntime` facet** — `ISndContext.Runtime` exposes the deferred
+  action queue and console submission; `ctx.Runtime.Deferred` /
+  `ctx.Runtime.ConsoleAccess` replace the former flat members.
+
 - **Evolution Demo swaps ecology boxes instead of deleting the old foreground** —
   `RequestSwapForegroundLevel` persists the old foreground, remounts it as a
   background session with `syncProcess`, and mounts the target background as
@@ -148,8 +169,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   predation/defense, FoodTypeVision, enrichment, and six pond-expansion tiers.
   Organ unlocks seed up to three live innovators; pond expansions grow the active
   pond and add food sources. Sandbox mode preserves the full benchmark
-  ecosystem, and the profile schema is bumped to version 2 with old placeholder
-  profiles quarantined.
+  ecosystem.
 - **Evolution Demo adds a heritable food-type vision organ** — the
   `FoodTypeVision` organ exposes `FoodSoft`, `FoodTough`, and `FoodToxic`
   sensor ports carrying the best proximity of each food type in sense range.
@@ -193,7 +213,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   change simulation behavior.
 - **Release bundles for the framework and playable demo** — each release
   publishes one-download `origo-framework-<version>.zip` and `.tar.gz` bundles
-  with the five framework packages and `nuget.config`, plus platform playable
+  with the four framework packages and `nuget.config`, plus platform playable
   demo archives.
   Source trees are published as both `.tar.gz` and `.zip` with an
   `origo-<version>/` root; GitHub's auto-generated source archive is not used
@@ -221,6 +241,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **BREAKING: the kernel implementation ships inside `Origo.Core`** — the
+  `Origo.Core.Kernel` package is removed; its assembly is packaged inside
+  `Origo.Core`, exports no public types, and keeps no consumer compatibility
+  promise. Consumers reference `Origo.Core.Contracts` and `Origo.Core`; a
+  kernel type stays inaccessible to ordinary consumer compilation (CS0122), and the
+  ConsoleBridge-only consumer still sees no kernel assembly (CS0246).
 - **Typed data fallback dispatch no longer allocates per read** — the
   layered adapter registry caches each registered fallback chain instead of
   calling `Delegate.GetInvocationList()` on every resolution. Public
@@ -418,6 +444,70 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Removed
 
+- **BREAKING: `ISndContext` content members move to the content facet** —
+  `Template`, `FileAccess`, and `EntryConfigPath` are no longer flat; use
+  `ISndContext.Content.*`. The three removed members are recorded as approved
+  replacement breaks.
+
+- **BREAKING: `ISndContext` persistence members move to the persistence
+  facet** — `Save`, `Lifecycle`, `ArchiveFileAccess`, `SaveRootPath`, and
+  `InitialSaveRootPath` are no longer flat; use `ISndContext.Persistence.*`.
+  The five removed members are recorded as approved replacement breaks.
+
+- **BREAKING: `ISndContext` state members move to the state facet** —
+  `Blackboard`, `StateMachines`, and `StateMachineContext` are no longer flat
+  on `ISndContext`; use `ISndContext.State.*`. The three removed members are
+  recorded as approved replacement breaks.
+
+- **BREAKING: `ISndContext` runtime members move to the runtime facet** —
+  `Deferred` and `ConsoleAccess` are no longer flat on `ISndContext`; use
+  `ISndContext.Runtime.Deferred` / `.ConsoleAccess`. The two removed members
+  are recorded as approved replacement breaks in
+  `tools/ApiInventoryTool/shell-api-approved-breaks.json`.
+
+- **BREAKING: Grid utilities and `GridPos` are removed** — the shell no
+  longer exposes `GridPos`, `Astar`, `GridCoordinateSystem`, or `GridParser`.
+  No sample, tool, or framework consumer used them, and no replacement
+  package exists; the `grid-utility` family waiver is recorded in
+  `tools/ApiInventoryTool/shell-api-waivers.json`. Consumers must carry
+  their own grid types and pathfinding.
+
+- **BREAKING: Random and noise utilities are removed** — `RandomNumberGenerator`,
+  `NoiseMapGenerator`, and `PersistentRandom` are no longer part of the shell.
+  No sample, tool, or framework consumer used them, and no replacement package
+  exists; the `random-noise` family waiver records the no-replacement decision
+  in `tools/ApiInventoryTool/shell-api-waivers.json`. Consumers carry their own
+  deterministic PRNG and noise generation.
+
+- **BREAKING: Archetype map loading is removed** — `SndArchetypeLoader` is no
+  longer part of the shell. No sample, tool, or framework consumer used it, and
+  no replacement package exists; the `archetype-loader` family waiver records
+  the no-replacement decision. Consumers parse their own attribute maps.
+
+- **BREAKING: `PlanExecutionStrategyBase` is removed** — the shell no longer
+  provides the intent→plan→step→action strategy base. No sample, tool, or
+  framework consumer used it, and no replacement package exists; the
+  `plan-execution` family waiver records the no-replacement decision.
+  Consumers implement their own scheduling strategy over
+  `LifecycleStrategyBase`.
+
+- **BREAKING: SND convenience extensions are removed** — `ActiveStrategyExtensions`,
+  `EntityExtensions`, `EntityStrategyExtensions`, and `TryGetNumericExtensions`
+  are no longer part of the shell. No sample, tool, or framework consumer used
+  them; the raw access interfaces (`ISndActiveStrategyAccess`, `ISndDataAccess`,
+  `ISndStrategyAccess`) remain. The `snd-extension-helpers` family waiver
+  records the no-replacement decision; consumers serialize JSON, compare
+  session/name, and read numeric values directly.
+
+- **BREAKING: `ISessionManager` no longer exposes frame steps** — the public
+  session contract keeps lifecycle operations; `ProcessAllSessions` and
+  `KillPendingAllSessions` move to the kernel-internal
+  `ISessionManagerFrameDriver`. Public hosts drive frames through
+  `IOrigoFrameDriver.DriveFrame`; the two methods are recorded as approved
+  replacement breaks in `tools/ApiInventoryTool/shell-api-approved-breaks.json`.
+  `DriveFrame` always processes the foreground and runs the deferred/console
+  steps, so it is not a drop-in for the removed standalone methods.
+
 - **BREAKING: Evolution Demo account-wide progression profile removed** — the
   demo no longer reads or writes `user://gameplay_profile.json`, and the public
   `GameplayProfile`/`GameplayProfileCodec` API is removed. Progression and
@@ -582,7 +672,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Cyclic `DataSourceNode` graphs fail instead of looping/overflowing** — canonical hashing and JSON encoding detect cycles; shared acyclic children remain supported.
 - **`press_button` stays inside the entity subtree and `camera_view` reports visible entities correctly** — absolute/`..` NodePaths cannot press unrelated buttons, and the no-visible-node branch is reachable and counts entities independently.
 - **Console input is bounded and drained fairly** — input lines have a configurable limit, the pending queue drops the oldest command at its bound, and the console executes a bounded number of commands per frame.
-- **Weekly snapshots require the exact fifteen release asset names** — completeness no longer accepts an arbitrary count of unrelated assets.
+- **Weekly snapshots require the exact fourteen release asset names** — completeness no longer accepts an arbitrary count of unrelated assets.
 - **Snapshot paths are normalized across host separator styles** — `SaveFileHandle.GetRelativePath` now normalizes `\`/`/` and scheme roots, and fails explicitly when a path is outside the save root instead of embedding an absolute path. Staged snapshots must contain the progress pair before the swap, so a broken copy cannot replace a valid slot.
 - **Case-variant legacy slots cannot be overwritten or deleted** — write/delete/load/snapshot paths and level payload writes reject a directory that differs only by case, with a migration instruction.
 - **A\* heuristic no longer overflows for large valid coordinates** — the heuristic is computed in `double`; a 46341-cell straight-line path no longer degenerates into a NaN-priority search.

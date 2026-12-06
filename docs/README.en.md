@@ -77,7 +77,6 @@ SND is split across layers rather than owned by one directory:
   strategy bases, and role interfaces.
 - [Kernel/Snd](Origo.Core.Kernel/Snd/README.en.md) — context, world, entity,
   scene host, strategy pool, and observer topology.
-- [Core/Snd](Origo.Core/Snd/README.en.md) — consumer shell helpers.
 
 ## Test documentation
 
@@ -94,7 +93,7 @@ The source version is defined by `<Version>` in
 the exact release version on the tag-only release commit. The bounded 0.1.x
 shell compatibility promise is documented in
 [shell-kernel-boundary](architecture/shell-kernel-boundary.en.md); the kernel
-implementation package makes no consumer compatibility promise.
+implementation assembly makes no consumer compatibility promise.
 
 ## Documentation tooling
 

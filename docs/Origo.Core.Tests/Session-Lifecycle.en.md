@@ -9,7 +9,7 @@
 Validates the complete lifecycle of the Origo session model: SessionRun/ProgressRun creation and destruction, Dispose semantics (idempotent, no auto-persist, BeforeQuit hook, exception safety),
 interface and behavioral consistency of foreground and background sessions (ISessionRun), IsFrontSession flag, foreground uniqueness constraint, session topology codec,
 level switching (SwitchForeground), save→switch→load round-trip, session decoupling (independent Blackboard/SceneHost),
-full SessionManager API (create/find/destroy/enumerate/ProcessAll/KillPending), and persistence round-trip of ProgressRun with background sessions.
+session manager lifecycle API (create/find/destroy/enumerate) and the kernel-internal frame driver (ProcessAll/KillPending), and persistence round-trip of ProgressRun with background sessions.
 
 ## Test File List
 
@@ -26,7 +26,7 @@ full SessionManager API (create/find/destroy/enumerate/ProcessAll/KillPending), 
 | `SaveAndSwitchForegroundTests.cs` | Combined save + switch level operations, collision handling, deferred queue orchestration, old foreground auto-persist (incl. progress) |
 | `SaveAndSwitchForegroundIntegrationTests.cs` | Scene host contract boundary: FindByName hook intermediate state + save background→switch entity/blackboard/level conflicts |
 | `SessionDecouplingTests.cs` | Sessions run independently without interference (SessionStateMachineContext, SceneHost, path policy) |
-| `SessionManagerTests.cs` | ISessionManager: create/find/destroy/enumerate/ProcessAll/KillPending, and `Clear` multi-failure isolation (all sessions removed, first failure rethrown, later failures logged) |
+| `SessionManagerTests.cs` | Session lifecycle API + kernel-internal frame driver: create/find/destroy/enumerate/ProcessAll/KillPending, and `Clear` multi-failure isolation (all sessions removed, first failure rethrown, later failures logged) |
 | `SessionTopologyCodecTests.cs` | SessionTopology codec round-trip |
 | `TopologyInvariantTests.cs` | Topology invariant validation: EnsureActiveLevel happy/missing/empty/whitespace/mismatched topologies (fail-fast) |
 | `BackgroundSessionTests.cs` | Independent background session tests (entities/Process/serialization/persistence round-trip) |
@@ -321,7 +321,7 @@ full SessionManager API (create/find/destroy/enumerate/ProcessAll/KillPending), 
 | `TryGet_ForegroundKey_ReturnsForegroundSession` | TryGet(ForegroundKey) returns foreground session | ISessionManager |
 | `Contains_ForegroundKey_TrueWhenSessionActive` | Contains(ForegroundKey) true when foreground exists | ISessionManager |
 | `Keys_IncludesForegroundAndBackground` | Keys includes both foreground and background keys | ISessionManager |
-| `ProcessAllSessions_OnlyProcessesSyncedSessions` | ProcessAllSessions only processes sessions with syncProcess=true | ISessionManager |
+| `ProcessAllSessions_OnlyProcessesSyncedSessions` | Internal frame driver only processes sessions with syncProcess=true | ISessionManagerFrameDriver |
 | `SwitchForeground_AutoHandlesBackgroundSessionCollision` | SwitchForeground auto-handles background levelId collision | ISessionManager |
 | `CreateForegroundSession_DifferentLevelId_Succeeds` | Background with different levelId can be created then switch foreground | ISessionManager |
 | `CreateForegroundSession_SameLevelId_ReplacesExistingForeground` | Creating a foreground session with the same levelId replaces the existing foreground and disposes it | ISessionManager |
@@ -330,7 +330,7 @@ full SessionManager API (create/find/destroy/enumerate/ProcessAll/KillPending), 
 | `SessionRun_Spawn_CreatesEntity` | ISessionRun.Spawn creates entity | ISessionRun |
 | `SessionRun_SpawnMany_CreatesMultipleEntities` | ISessionRun.SpawnMany creates multiple entities | ISessionRun |
 | `SessionRun_RequestKillEntity_MarksEntityPending` | RequestKillEntity marks IsPendingKill | ISessionRun |
-| `KillPendingAllSessions_ProcessesForegroundPendingKill` | KillPendingAllSessions executes cleanup of pending-kill entities | ISessionRun |
+| `KillPendingAllSessions_ProcessesForegroundPendingKill` | Internal frame driver executes cleanup of pending-kill entities | ISessionManagerFrameDriver |
 | `Clear_WithTwoFailingSessions_RemovesAllAndRethrowsFirstFailure` | Two background sessions' `BeforeQuit` hooks both throw during `SessionManager.Clear`: every session (including the foreground) is removed, the first background failure propagates, and the later failure is logged as a warning | ISessionManager |
 
 ### Error Path
@@ -415,7 +415,7 @@ full SessionManager API (create/find/destroy/enumerate/ProcessAll/KillPending), 
 | `SessionContext_OwningSession_CorrectlyBoundToBackgroundSession` | Strategy Process OwningSession.LevelId is background session levelId | session-model |
 | `OwnSessionBlackboard_IsolatedFromForeground` | Background blackboard data not visible to foreground | session-model |
 | `OwnEntities_IsolatedFromForeground` | Background entities not visible to foreground | session-model |
-| `KillAllEntities_FireBeforeDead` | RequestKillEntity + KillPendingAllSessions triggers BeforeDead for all entities | ISessionRun |
+| `KillAllEntities_FireBeforeDead` | RequestKillEntity + frame-end kill sweep triggers BeforeDead for all entities | ISessionManagerFrameDriver |
 | `Spawn_AddsEntity` | FullMemorySndSceneHost.CreateEntity adds entity and can find it | ISndSceneHost |
 | `SpawnMany_AddsAll` | All multiple created entities exist | ISndSceneHost |
 | `DeadByName_RemovesEntity_FiresBeforeDead` | RemoveEntity removes entity and triggers BeforeDead | ISndSceneHost |
@@ -430,7 +430,7 @@ full SessionManager API (create/find/destroy/enumerate/ProcessAll/KillPending), 
 | `Save_AfterDispose_DoesNotWriteDisposedSessionFiles` | Save after Dispose does not produce level files | session-model |
 | `Save_AfterDispose_ExcludesDisposedSessionLevelFiles` | Save after Dispose does not produce level files of the disposed session | session-model |
 | `CreateBackgroundSession_ThenLoadSessionFromPayload_RestoresState` | After save, session contains entities and blackboard data | session-model |
-| `ProcessAllSessions_FiresProcess_OnBackgroundEntity` | ProcessAllSessions triggers the Process strategy when processing a background session | ISessionManager |
+| `ProcessAllSessions_FiresProcess_OnBackgroundEntity` | Internal frame driver triggers the Process strategy when processing a background session | ISessionManagerFrameDriver |
 | `FullMemorySndSceneHost_LoadFromMetaList_ClearsAndLoads` | RemoveAllEntities + RecoverFromMetaList + FireAfterLoadHooks | ISndSceneHost |
 | `BuildSavePayload_IncludesBackgroundSessionsInPayload` | BuildSavePayload includes background level data | session-model |
 | `SaveAndLoad_RoundTrips_BackgroundSessions` | Foreground/background save→Dispose→reload full round-trip | session-model |
@@ -571,7 +571,7 @@ full SessionManager API (create/find/destroy/enumerate/ProcessAll/KillPending), 
 | `NoOpPopStrategy` | SessionDecouplingTests.cs | Empty Pop strategy (placeholder, paired with BlackboardProbeStrategy/SceneAccessProbeStrategy) |
 | `PrefixedSavePathPolicy` | SessionDecouplingTests.cs | ISavePathPolicy implementation: all path segments prefixed, verifying policy injection capability |
 | `TrackingSaveStorageService` | SessionDecouplingTests.cs | ISaveStorageService decorator: records WriteLevelPayloadOnly call count and last Payload |
-| `TickProbeStrategy` | PlayStopPlayRoundTripTests.cs | LifecycleStrategyBase: On Process, records OwningSession.LevelId to AsyncLocal collection for indirectly verifying syncProcess (which sessions are processed by ProcessAllSessions) |
+| `TickProbeStrategy` | PlayStopPlayRoundTripTests.cs | LifecycleStrategyBase: On Process, records OwningSession.LevelId to AsyncLocal collection for the `DriveFrame` verification that only syncProcess sessions are processed |
 
 ## Known Coverage Gaps
 

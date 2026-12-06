@@ -15,9 +15,10 @@
 #    of HEAD; releases before the baseline tool exists skip this comparison with
 #    an explicit message. Baseline resolution is fail-closed: formal release tags
 #    that exist but cannot be resolved as a usable previous baseline abort the
-#    gate instead of silently disabling the comparison. Reviewed pre-0.1 breaks
+#    gate instead of silently disabling the comparison. Reviewed pre-1.0 breaks
 #    are declared in tools/ApiInventoryTool/shell-api-approved-breaks.json and
-#    passed to the compare command when that file exists.
+#    passed to the compare command when that file exists; family no-replacement
+#    waivers live in tools/ApiInventoryTool/shell-api-waivers.json.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
@@ -25,6 +26,7 @@ source "$ROOT/scripts/bash/dotnet-env.sh"
 
 BASELINE="$ROOT/tools/ApiInventoryTool/shell-api-baseline.json"
 APPROVED_BREAKS="$ROOT/tools/ApiInventoryTool/shell-api-approved-breaks.json"
+WAIVERS="$ROOT/tools/ApiInventoryTool/shell-api-waivers.json"
 MODE="${1:-verify}"
 
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
@@ -104,7 +106,17 @@ if [[ -n "$PREVIOUS" ]]; then
     "${ASSEMBLY_ARGS[@]}" "${REFERENCE_ARGS[@]}" --output "$CURRENT"
   COMPARE_ARGS=(--previous "$PREVIOUS" --current "$CURRENT")
   if [[ -f "$APPROVED_BREAKS" ]]; then
-    COMPARE_ARGS+=(--approved-breaks "$APPROVED_BREAKS")
+    [[ -f "$WAIVERS" ]] || {
+      echo "ERROR: approved breaks exist but the waiver file is missing: $WAIVERS" >&2
+      exit 1
+    }
+    SOURCE_VERSION="$(dotnet msbuild Origo.Core/Origo.Core.csproj -getProperty:Version -p:Configuration=Release -nologo | tr -d '\r')"
+    RELEASE="${SOURCE_VERSION%%-*}"
+    if [[ ! "$RELEASE" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+      echo "ERROR: source version '$SOURCE_VERSION' has no usable x.y.z form." >&2
+      exit 1
+    fi
+    COMPARE_ARGS+=(--approved-breaks "$APPROVED_BREAKS" --release "$RELEASE" --waivers "$WAIVERS")
   fi
   dotnet run --project tools/ApiInventoryTool -- compare "${COMPARE_ARGS[@]}"
 else

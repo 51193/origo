@@ -28,12 +28,12 @@ namespace Origo.Core.Runtime;
 ///         main thread (or the single-threaded game main loop).
 ///     </para>
 /// </summary>
-public sealed class OrigoRuntime : IOrigoRuntime
+internal sealed class OrigoRuntime : IOrigoRuntime
 {
     private readonly ActionScheduler _businessDeferredScheduler;
     private readonly ActionScheduler _systemDeferredScheduler;
     private readonly ISndSceneHost _adapterSceneHost;
-    private Func<ISessionManager> _sessionManagerProvider = static () => EmptySessionManager.Instance;
+    private Func<ISessionManagerFrameDriver> _sessionManagerProvider = static () => EmptySessionManager.Instance;
 
     /// <summary>
     ///     Creates the runtime and wires the SND world over the given scene host
@@ -161,13 +161,15 @@ public sealed class OrigoRuntime : IOrigoRuntime
         _systemDeferredScheduler.Enqueue(action, onDiscard);
 
     /// <summary>
-    ///     Injects a provider for the current session manager.
-    ///     Frame driver and session-scoped operations resolve <see cref="ISessionManager" />
-    ///     through this, ensuring the Runtime only reaches SessionManager (which in turn resolves
-    ///     SessionRun) without directly touching any SceneHost.
+    ///     Injects a provider for the current session manager's frame-driver view.
+    ///     Frame driver and session-scoped operations resolve
+    ///     <see cref="ISessionManagerFrameDriver" /> through this, ensuring the Runtime
+    ///     only reaches SessionManager (which in turn resolves SessionRun) without
+    ///     directly touching any SceneHost. The public
+    ///     <see cref="ISessionManager" /> property upcasts this view.
     ///     Injected by <see cref="Snd.SndContext" /> during bootstrap.
     /// </summary>
-    internal void SetSessionManagerProvider(Func<ISessionManager> provider)
+    internal void SetSessionManagerProvider(Func<ISessionManagerFrameDriver> provider)
     {
         ArgumentNullException.ThrowIfNull(provider);
         _sessionManagerProvider = provider;

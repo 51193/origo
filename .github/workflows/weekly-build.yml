@@ -128,7 +128,6 @@ jobs:
               "Origo.ConsoleBridge.${version}.nupkg" \
               "Origo.Core.${version}.nupkg" \
               "Origo.Core.Contracts.${version}.nupkg" \
-              "Origo.Core.Kernel.${version}.nupkg" \
               "Origo.GodotAdapter.${version}.nupkg" \
               "origo-docs-${version}.tar.gz" \
               "origo-docs-${version}.zip" \
@@ -151,7 +150,7 @@ jobs:
               IFS=$'\t' read -r draft prerelease assets <<< "$state"
               # softprops creates the prerelease before uploading; a failed
               # upload can leave a published prerelease with only some assets.
-              # Check the exact identities, not just the count: fifteen unrelated
+              # Check the exact identities, not just the count: fourteen unrelated
               # assets would otherwise mark a release complete.
               [[ "$draft" == "false" && "$prerelease" == "true" && "$assets" == "$expected" ]]
               return

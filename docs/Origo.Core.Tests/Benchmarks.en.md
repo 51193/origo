@@ -9,8 +9,7 @@ This benchmark suite covers throughput and allocation characteristics of Origo f
 TypedData-related benchmarks compare source-generated `TypedData` (inline storage + Kind dispatch) against
 an unoptimized "boxed into `Dictionary<string, object>`" implementation on paths close to real usage;
 remaining benchmarks measure performance characteristics of entity lifecycle, Observer topology,
-DataSourceNode tree construction/traversal, Blackboard read/write, Save persistence, concurrent queues,
-random number generation, and Strategy pool subsystems.
+DataSourceNode tree construction/traversal, Blackboard read/write, Save persistence, concurrent queues, and Strategy pool subsystems.
 
 Benchmarks are marked `[Trait("Category","Benchmark")]`, excluded from `test.sh`'s full test run via
 `--filter "Category!=Benchmark"`, and instead run as a separate step by `scripts/bash/benchmark.sh`.
@@ -32,7 +31,6 @@ and [Godot adapter benchmarks](../Origo.GodotAdapter.Tests/Serialization.en.md) 
 | `Benchmarks/BlackboardBenchmarkTests.cs` | In-memory Blackboard SetValue/TryGet bulk throughput, SerializeAll+DeserializeAll round-trip |
 | `Benchmarks/SavePayloadBenchmarkTests.cs` | SavePayload hash computation, WriteToCurrent+ReadFromCurrent round-trip, snapshot write and read timings |
 | `Benchmarks/ConcurrentActionQueueBenchmarkTests.cs` | ConcurrentActionQueue Enqueue+ExecuteAll scaling, Enqueue throughput |
-| `Benchmarks/RandomGeneratorBenchmarkTests.cs` | XorShift128+ NextUInt64/NextInt64/NextInt32 throughput |
 | `Snd/Strategy/SndStrategyPerformanceTests.cs` | Strategy pool Get/Release round-trip, Process frame handling scaling, TriggerAll allocation |
 | `Origo.TestSupport/Reporting/PerfReporter.cs` | Performance comparison table outputter (`Report`, `CompareTable`, `ReportTable`), writes to both console and xUnit test output; duplicate `BENCH` metric keys within one process throw `InvalidOperationException` |
 | `TestSupport/PerfReporterMetricKeyUniquenessTests.cs` | Pins the PerfReporter metric-key uniqueness guard: duplicate keys must fail immediately |
@@ -51,7 +49,7 @@ and [Godot adapter benchmarks](../Origo.GodotAdapter.Tests/Serialization.en.md) 
 |-----------------|---------------------|-------------------|
 | `DictLookup_TryExtract_vs_BoxedDict` | `SndDataManager.TryGetData<T>`: dictionary lookup hit then extract via `TryGetXxx` | `Dictionary<string,TypedData>` + `TryGetXxx` vs `Dictionary<string,object>` + `is T` |
 | `DictInsert_FactoryCreate_vs_BoxedDict` | `SndDataManager.SetData<T>`: construct value and write to dictionary | Generated factory `Create` / implicit conversion + insert vs boxed insert |
-| `MultiTypeExtractionChain_Generated_vs_Boxed` | `TryGetNumeric` cross-numeric type sequential try-read | Generated `TryGetSingle→TryGetInt32→TryGetInt64→TryGetDouble` chain vs `is float→is int→is long→is double` chain |
+| `MultiTypeExtractionChain_Generated_vs_Boxed` | Cross-numeric type sequential try-read | Generated `TryGetSingle→TryGetInt32→TryGetInt64→TryGetDouble` chain vs `is float→is int→is long→is double` chain |
 | `ObserverNotify_Generated_vs_Boxed` | Observer callback passing old/new values with type check | Passing `(TypedData, TypedData)` + `TryGetString` vs passing `(object?, object?)` + `is string` |
 | `HeterogeneousDictIteration_GeneratedData_vs_BoxedDict` | Iterating heterogeneous data dictionary, converting each entry to `object` via `TypedDataObjectConverter.ToObject` | Generated `ToObject` (object-ification) vs pure `object` pass-through |
 
@@ -100,13 +98,6 @@ and [Godot adapter benchmarks](../Origo.GodotAdapter.Tests/Serialization.en.md) 
 |-----------------|-------------|
 | `EnqueueAndExecuteAll_ScalingByActionCount` | 100/1000/10000 action `Enqueue`+`ExecuteAll` throughput |
 | `EnqueueThroughput_BulkInsert` | 1000/10000/50000 action `Enqueue` bulk throughput |
-
-### RandomGeneratorBenchmarkTests
-
-| Benchmark Method | Test Content |
-|-----------------|-------------|
-| `NextUInt64_Throughput` | 10M `NextUInt64` throughput |
-| `NextFunctions_ThroughputComparison` | 5M `NextUInt64`/`NextInt64`/`NextInt32` comparison |
 
 ### SndStrategyPerformanceTests
 
