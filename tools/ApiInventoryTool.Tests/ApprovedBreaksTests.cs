@@ -755,11 +755,13 @@ public class ApprovedBreaksTests
     {
         var propsPath = Path.Combine(FindRepoRoot(), "Directory.Build.props");
         var text = File.ReadAllText(propsPath);
-        var match = System.Text.RegularExpressions.Regex.Match(
-            text, @"<Version>([^<]+)</Version>");
-        if (!match.Success)
+        const string open = "<Version>";
+        const string close = "</Version>";
+        var start = text.IndexOf(open, StringComparison.Ordinal);
+        var end = text.IndexOf(close, start, StringComparison.Ordinal);
+        if (start < 0 || end < 0)
             throw new InvalidOperationException($"Directory.Build.props has no <Version>: {propsPath}");
-        return match.Groups[1].Value.Split('-')[0];
+        return text[(start + open.Length)..end].Split('-')[0];
     }
 
     private static string FindRepoRoot()
