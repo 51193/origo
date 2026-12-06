@@ -218,7 +218,7 @@ public sealed class StrategyTestScenarioBuilder<T> : BaseStrategyTestScenarioBui
         entity.OwningSession = context.SessionManager.ForegroundSession!;
 
         var strategy = new T();
-        strategy.AfterSpawn(entity, context);
+        strategy.AfterSpawn(entity, context.Strategy());
 
         return new StrategyTestHarness(strategy, entity, context);
     }
@@ -276,7 +276,7 @@ public sealed class ActiveStrategyTestScenarioBuilder<T> : BaseStrategyTestScena
         entity.OwningSession = context.SessionManager.ForegroundSession!;
 
         var strategy = new T();
-        entity.InvokeStrategyHandler = (index, input) => strategy.Invoke(entity, context, input);
+        entity.InvokeStrategyHandler = (index, input) => strategy.Invoke(entity, context.Strategy(), input);
 
         return new ActiveStrategyTestHarness(strategy, entity, context, _strategyIndex);
     }

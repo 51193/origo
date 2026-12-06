@@ -24,14 +24,14 @@ public sealed class FoodSourceStrategy : LifecycleStrategyBase
     private const string SourceKind = "food_source";
 
     /// <inheritdoc/>
-    public override void AfterSpawn(ISndEntity entity, ISndContext ctx)
+    public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx)
     {
         ArgumentNullException.ThrowIfNull(entity);
         EnsureDefaults(entity);
     }
 
     /// <inheritdoc/>
-    public override void AfterLoad(ISndEntity entity, ISndContext ctx)
+    public override void AfterLoad(ISndEntity entity, IStrategyContext ctx)
     {
         ArgumentNullException.ThrowIfNull(entity);
         EnsureDefaults(entity);
@@ -40,7 +40,7 @@ public sealed class FoodSourceStrategy : LifecycleStrategyBase
     /// <summary>Runs every food source exactly once for one simulation tick.</summary>
     internal static void TickAll(
         ISndEntity controller,
-        ISndContext ctx,
+        IStrategyContext ctx,
         SensorGrid grid,
         int foodCount,
         int pendingFood,
@@ -64,7 +64,7 @@ public sealed class FoodSourceStrategy : LifecycleStrategyBase
     private static void TickSource(
         ISndEntity entity,
         ISndEntity controller,
-        ISndContext ctx,
+        IStrategyContext ctx,
         SensorGrid grid,
         int foodCount,
         int pendingFood,
@@ -213,7 +213,7 @@ public sealed class FoodSourceStrategy : LifecycleStrategyBase
                 DemoKeys.PendingFoodSpawns,
                 ReadInt(controller, DemoKeys.PendingFoodSpawns, 0) + foodSpawned);
         var spawn = metas.ToArray();
-        ctx.Runtime.Deferred.EnqueueBusinessDeferred(() =>
+        ctx.EnqueueBusinessDeferred(() =>
         {
             session.SpawnMany(spawn);
             if (spawnedCreatures > 0)

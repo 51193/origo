@@ -109,6 +109,6 @@ public class GodotSndManagerIntegrationTests
 
         public static void Bind(int seed) => _processCalls.Value = seed;
 
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) => _processCalls.Value++;
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) => _processCalls.Value++;
     }
 }

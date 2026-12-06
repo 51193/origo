@@ -646,13 +646,13 @@ public class EntityKillTests
         private static readonly AsyncLocal<List<string>?> _events = new();
         public static List<string>? Events { get => _events.Value; set => _events.Value = value; }
 
-        public override void BeforeDead(ISndEntity entity, ISndContext ctx) => Events?.Add("before_dead");
+        public override void BeforeDead(ISndEntity entity, IStrategyContext ctx) => Events?.Add("before_dead");
     }
 
     [StrategyIndex("kill.test.throw_before_dead")]
     private sealed class ThrowingBeforeDeadStrategy : LifecycleStrategyBase
     {
-        public override void BeforeDead(ISndEntity entity, ISndContext ctx)
+        public override void BeforeDead(ISndEntity entity, IStrategyContext ctx)
             => throw new InvalidOperationException("intentional before_dead failure");
     }
 
@@ -662,6 +662,6 @@ public class EntityKillTests
         private static readonly AsyncLocal<List<string>?> _events = new();
         public static List<string>? Events { get => _events.Value; set => _events.Value = value; }
 
-        public override void BeforeQuit(ISndEntity entity, ISndContext ctx) => Events?.Add("before_quit");
+        public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) => Events?.Add("before_quit");
     }
 }

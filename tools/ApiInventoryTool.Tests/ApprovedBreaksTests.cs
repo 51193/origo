@@ -49,7 +49,7 @@ public class ApprovedBreaksTests
                       "migration": {
                         "kind": "replacement",
                         "replacement": "IBlackboard.TryGet<T> returning (bool found, T? value)",
-                        "release": "0.1.1"
+                        "release": "0.2.0"
                       }
                     }
                   ]
@@ -65,7 +65,7 @@ public class ApprovedBreaksTests
             Assert.Equal("Pre-1.0 nullable annotation correction", entry.Reason);
             Assert.Equal("replacement", entry.Migration!.Kind);
             Assert.Equal("IBlackboard.TryGet<T> returning (bool found, T? value)", entry.Migration.Replacement);
-            Assert.Equal("0.1.1", entry.Migration.Release);
+            Assert.Equal(CurrentSourceRelease(), entry.Migration.Release);
         }
         finally
         {
@@ -91,7 +91,7 @@ public class ApprovedBreaksTests
                         "kind": "none",
                         "waiverId": "test-waiver",
                         "evidence": "No sample, tool, or framework consumer; tests and docs are removed in the same change.",
-                        "release": "0.1.1"
+                        "release": "0.2.0"
                       }
                     }
                   ]
@@ -104,7 +104,7 @@ public class ApprovedBreaksTests
             var entry = Assert.Single(result.Breaks);
             Assert.Equal("none", entry.Migration!.Kind);
             Assert.Equal("test-waiver", entry.Migration.WaiverId);
-            Assert.Equal("0.1.1", entry.Migration.Release);
+            Assert.Equal(CurrentSourceRelease(), entry.Migration.Release);
             Assert.Null(entry.Migration.Replacement);
         }
         finally
@@ -660,7 +660,7 @@ public class ApprovedBreaksTests
         {
             if (entry.Migration!.Kind == ApprovedBreakMigrationKinds.Replacement)
             {
-                Assert.Equal("0.1.1", entry.Migration.Release);
+                Assert.Equal(CurrentSourceRelease(), entry.Migration.Release);
             }
             else
             {
@@ -749,6 +749,19 @@ public class ApprovedBreaksTests
         var path = Path.Combine(directory, name);
         File.WriteAllText(path, content);
         return path;
+    }
+
+    private static string CurrentSourceRelease()
+    {
+        var propsPath = Path.Combine(FindRepoRoot(), "Directory.Build.props");
+        var text = File.ReadAllText(propsPath);
+        const string open = "<Version>";
+        const string close = "</Version>";
+        var start = text.IndexOf(open, StringComparison.Ordinal);
+        var end = text.IndexOf(close, start, StringComparison.Ordinal);
+        if (start < 0 || end < 0)
+            throw new InvalidOperationException($"Directory.Build.props has no <Version>: {propsPath}");
+        return text[(start + open.Length)..end].Split('-')[0];
     }
 
     private static string FindRepoRoot()

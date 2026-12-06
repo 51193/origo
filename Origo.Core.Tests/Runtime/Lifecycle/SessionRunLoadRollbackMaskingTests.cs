@@ -205,7 +205,7 @@ public class SessionRunLoadRollbackMaskingTests
     [ObserveData("any.key")]
     private sealed class UnmountBoomObserver : ObserverStrategyBase
     {
-        public override void OnUnmounted(ISndEntity entity, ISndContext ctx, ISndEntity target) =>
+        public override void OnUnmounted(ISndEntity entity, IStrategyContext ctx, ISndEntity target) =>
             throw new InvalidOperationException("UNMOUNT_BOOM");
     }
 
@@ -247,8 +247,8 @@ public class SessionRunLoadRollbackMaskingTests
 
         public ISndEntity CreateEntity(SndMetaData metaData)
         {
-            _topology!.BindContext(_context!);
-            var entity = _world!.CreateEntity(new TestNodeFactory(), _context!, _logger, _topology);
+            _topology!.BindContext(_context!.Strategy());
+            var entity = _world!.CreateEntity(new TestNodeFactory(), _context!.Hooks(), _logger, _topology);
             entity.Name = metaData.Name;
             _entities.Add(entity);
             ((IEntityLifecycle)entity).RecoverForLifecycle(metaData);

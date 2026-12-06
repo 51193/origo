@@ -201,7 +201,7 @@ public class ActiveStrategyIntegrationTests
     [StrategyIndex("test.int.active.self_invoke")]
     private sealed class SelfInvokeStrategy : LifecycleStrategyBase
     {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
             var result = entity.InvokeStrategy(TestStrategyIndices.EchoActive, 5);
             entity.SetData("invoke_result", result);
@@ -211,7 +211,7 @@ public class ActiveStrategyIntegrationTests
     [StrategyIndex("test.int.active.peer_invoke")]
     private sealed class PeerInvokeStrategy : LifecycleStrategyBase
     {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
             var peer = entity.OwningSession.FindByName("target");
             if (peer is not null)

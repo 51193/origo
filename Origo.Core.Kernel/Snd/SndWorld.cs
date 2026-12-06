@@ -154,12 +154,12 @@ internal sealed class SndWorld : ISndWorldAccess
 
     internal SndEntity CreateEntity(
         INodeFactory nodeFactory,
-        ISndContext context,
+        SndHookContexts contexts,
         ILogger logger,
         ObserverTopology observerTopology)
     {
         ArgumentNullException.ThrowIfNull(logger);
-        return new SndEntity(nodeFactory, StrategyPool, Mappings.ResolveSceneAlias, context, logger, observerTopology);
+        return new SndEntity(nodeFactory, StrategyPool, Mappings.ResolveSceneAlias, contexts, logger, observerTopology);
     }
 
     /// <summary>Serializes a single entity metadata into a data source node.</summary>

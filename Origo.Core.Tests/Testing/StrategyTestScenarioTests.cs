@@ -62,18 +62,6 @@ public class StrategyTestScenarioTests
         Assert.Contains("test_save", harness.SaveRequests);
     }
 
-    [Fact]
-    public void LoadRequest_IsRecorded()
-    {
-        var harness = StrategyTestScenario
-            .For<LoadRequestStrategy>("test.load_request")
-            .Build();
-
-        harness.RunFrame();
-
-        Assert.Single(harness.LoadRequests);
-        Assert.Contains("slot_1", harness.LoadRequests);
-    }
 
     [Fact]
     public void SystemBlackboardConfig_IsAccessible()
@@ -171,31 +159,7 @@ public class StrategyTestScenarioTests
         Assert.Equal(3, harness.GetEntityData<int>("hook_count"));
     }
 
-    [Fact]
-    public void LevelSwitchRequest_IsRecorded()
-    {
-        var harness = StrategyTestScenario
-            .For<LevelSwitchStrategy>("test.level_switch")
-            .Build();
 
-        harness.RunFrame();
-
-        Assert.Single(harness.LevelSwitchRequests);
-        Assert.Contains("level_02", harness.LevelSwitchRequests);
-    }
-
-    [Fact]
-    public void ConsoleCommand_IsRecorded()
-    {
-        var harness = StrategyTestScenario
-            .For<ConsoleLogStrategy>("test.console")
-            .Build();
-
-        harness.RunFrame();
-
-        Assert.Single(harness.ConsoleCommands);
-        Assert.Contains("echo hello", harness.ConsoleCommands);
-    }
 
     [Fact]
     public void MultipleFrames_AccumulateCorrectly()
@@ -279,7 +243,7 @@ public class StrategyTestScenarioTests
     [StrategyIndex("test.damage")]
     private sealed class DamageStrategy : LifecycleStrategyBase
     {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
             var (foundHp, hp) = entity.TryGetData<int>("hp");
             if (!foundHp) return;
@@ -292,42 +256,37 @@ public class StrategyTestScenarioTests
     [StrategyIndex("test.deferred")]
     private sealed class DeferredActionStrategy : LifecycleStrategyBase
     {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) =>
-            ctx.Runtime.Deferred.EnqueueBusinessDeferred(() => entity.SetData("deferred_flag", 42));
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) =>
+            ctx.EnqueueBusinessDeferred(() => entity.SetData("deferred_flag", 42));
     }
 
     [StrategyIndex(TestStrategyIndices.AfterSpawnInit)]
     private sealed class AfterSpawnInitStrategy : LifecycleStrategyBase
     {
-        public override void AfterSpawn(ISndEntity entity, ISndContext ctx) => entity.SetData("max_hp", 200);
+        public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx) => entity.SetData("max_hp", 200);
     }
 
     [StrategyIndex("test.save_on_low")]
     private sealed class SaveOnLowHpStrategy : LifecycleStrategyBase
     {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
             var (_, hp) = entity.TryGetData<int>("hp");
             var (_, dps) = entity.TryGetData<int>("dps");
             hp -= dps;
             entity.SetData("hp", hp);
             if (hp <= 0)
-                ctx.Persistence.Save.RequestSaveGame("test_save");
+                ctx.RequestSaveGame("test_save");
         }
     }
 
-    [StrategyIndex("test.load_request")]
-    private sealed class LoadRequestStrategy : LifecycleStrategyBase
-    {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) => ctx.Persistence.Save.RequestLoadGame("slot_1");
-    }
 
     [StrategyIndex(TestStrategyIndices.BlackboardReader)]
     private sealed class BlackboardReaderStrategy : LifecycleStrategyBase
     {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
-            var (found, difficulty) = ctx.State.Blackboard.SystemBlackboard.TryGet<string>("game.difficulty");
+            var (found, difficulty) = ctx.SystemBlackboard.TryGet<string>("game.difficulty");
             if (found)
                 entity.SetData("difficulty", difficulty);
         }
@@ -336,9 +295,9 @@ public class StrategyTestScenarioTests
     [StrategyIndex("test.progress_reader")]
     private sealed class ProgressBlackboardReaderStrategy : LifecycleStrategyBase
     {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
-            var (found, level) = ctx.State.Blackboard.ProgressBlackboard!.TryGet<int>("level");
+            var (found, level) = ctx.ProgressBlackboard!.TryGet<int>("level");
             if (found)
                 entity.SetData("current_level", level);
         }
@@ -347,7 +306,7 @@ public class StrategyTestScenarioTests
     [StrategyIndex("test.session_reader")]
     private sealed class SessionBlackboardReaderStrategy : LifecycleStrategyBase
     {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
             var (found, paused) = entity.OwningSession.SessionBlackboard.TryGet<bool>("paused");
             if (found)
@@ -358,9 +317,9 @@ public class StrategyTestScenarioTests
     [StrategyIndex("test.template_clone")]
     private sealed class TemplateCloneStrategy : LifecycleStrategyBase
     {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
-            var clone = ctx.Content.Template.CloneTemplate("enemy_template", "GoblinKing");
+            var clone = ctx.Content.CloneTemplate("enemy_template", "GoblinKing");
             entity.SetData("cloned_name", clone.Name);
             var (found, type) = clone.DataMetaData!.Pairs.TryGetValue("type", out var td)
                 ? (true, td.TryGetString(out var s) ? s : null)
@@ -373,43 +332,31 @@ public class StrategyTestScenarioTests
     [StrategyIndex(TestStrategyIndices.Lifecycle)]
     private sealed class LifecycleRecordingStrategy : LifecycleStrategyBase
     {
-        public override void AfterLoad(ISndEntity entity, ISndContext ctx)
+        public override void AfterLoad(ISndEntity entity, IStrategyContext ctx)
         {
             var (found, count) = entity.TryGetData<int>("hook_count");
             entity.SetData("hook_count", found ? count + 1 : 1);
         }
 
-        public override void BeforeSave(ISndEntity entity, ISndContext ctx)
+        public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx)
         {
             var (found, count) = entity.TryGetData<int>("hook_count");
             entity.SetData("hook_count", found ? count + 1 : 1);
         }
 
-        public override void BeforeQuit(ISndEntity entity, ISndContext ctx)
+        public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx)
         {
             var (found, count) = entity.TryGetData<int>("hook_count");
             entity.SetData("hook_count", found ? count + 1 : 1);
         }
     }
 
-    [StrategyIndex("test.level_switch")]
-    private sealed class LevelSwitchStrategy : LifecycleStrategyBase
-    {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) =>
-            ctx.Persistence.Save.RequestSwitchForegroundLevel("level_02");
-    }
 
-    [StrategyIndex("test.console")]
-    private sealed class ConsoleLogStrategy : LifecycleStrategyBase
-    {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) =>
-            ctx.Runtime.ConsoleAccess.TrySubmitConsoleCommand("echo hello");
-    }
 
     [StrategyIndex(TestStrategyIndices.FrameCounter)]
     private sealed class FrameCounterStrategy : LifecycleStrategyBase
     {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
             var (found, count) = entity.TryGetData<int>("frame_count");
             entity.SetData("frame_count", found ? count + 1 : 1);

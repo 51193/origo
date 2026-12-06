@@ -122,13 +122,13 @@ public class ActiveStrategyJsonBaseTests
     private sealed class EchoStrategy : ActiveStrategyJsonBase<TestPayload>
     {
         protected override object? Execute(
-            Origo.Core.Abstractions.Entity.ISndEntity entity, ISndContext ctx, TestPayload? input) => input;
+            Origo.Core.Abstractions.Entity.ISndEntity entity, IStrategyContext ctx, TestPayload? input) => input;
     }
 
     private sealed class StringResultStrategy : ActiveStrategyJsonBase<TestPayload>
     {
         protected override object? Execute(
-            Origo.Core.Abstractions.Entity.ISndEntity entity, ISndContext ctx, TestPayload? input)
+            Origo.Core.Abstractions.Entity.ISndEntity entity, IStrategyContext ctx, TestPayload? input)
         {
             return input is { Value: >= 0 }
                 ? ActiveStrategyResults.Ok()
@@ -139,19 +139,19 @@ public class ActiveStrategyJsonBaseTests
     private sealed class NullResultStrategy : ActiveStrategyJsonBase<TestPayload>
     {
         protected override object? Execute(
-            Origo.Core.Abstractions.Entity.ISndEntity entity, ISndContext ctx, TestPayload? input) => null;
+            Origo.Core.Abstractions.Entity.ISndEntity entity, IStrategyContext ctx, TestPayload? input) => null;
     }
 
 
     private sealed class IntResultStrategy : ActiveStrategyJsonBase<int>
     {
         protected override object? Execute(
-            Origo.Core.Abstractions.Entity.ISndEntity entity, ISndContext ctx, int input) => input;
+            Origo.Core.Abstractions.Entity.ISndEntity entity, IStrategyContext ctx, int input) => input;
     }
 
     private sealed class EchoStringStrategy : ActiveStrategyJsonBase<string>
     {
         protected override object? Execute(
-            Origo.Core.Abstractions.Entity.ISndEntity entity, ISndContext ctx, string input) => input;
+            Origo.Core.Abstractions.Entity.ISndEntity entity, IStrategyContext ctx, string input) => input;
     }
 }

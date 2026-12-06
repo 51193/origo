@@ -241,6 +241,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **BREAKING: strategy hooks receive capability-scoped contexts** —
+  `LifecycleStrategyBase`, `ObserverStrategyBase`, `ActiveStrategyBase`, and
+  `ActiveStrategyJsonBase` now pass `IStrategyContext` to runtime hooks,
+  `IBeforeSaveContext` to `BeforeSave`, and `IBeforeQuitContext` to
+  `BeforeQuit`. Hooks no longer reach `Bootstrap`/`Shutdown`, the full
+  save/lifecycle facade, `ConsoleAccess`, or static resource writes; a
+  `BeforeQuit` hook cannot request a save. Use `ctx.SystemBlackboard`,
+  `ctx.ProgressBlackboard`, `ctx.EnqueueBusinessDeferred`,
+  `ctx.ProgressStateMachines`, `ctx.Content`, `ctx.ArchiveFiles`, and
+  `ctx.RequestSaveGame`. Save-scoped archive writes are limited to
+  `BeforeSave`, so a save is installed as one consistent snapshot. Host/UI
+  code keeps `ISndContext`.
 - **BREAKING: the kernel implementation ships inside `Origo.Core`** — the
   `Origo.Core.Kernel` package is removed; its assembly is packaged inside
   `Origo.Core`, exports no public types, and keeps no consumer compatibility

@@ -128,7 +128,7 @@ public class SndStrategyPerformanceTests(ITestOutputHelper output)
 
             var observerTopology = new ObserverTopology(world.StrategyPool, new TestLogger());
             observerTopology.BindContext(NullSndContext.Instance);
-            var entity = world.CreateEntity(new NullNodeFactory(), NullSndContext.Instance, new TestLogger(), observerTopology);
+            var entity = world.CreateEntity(new NullNodeFactory(), NullSndContext.Instance.Hooks(), new TestLogger(), observerTopology);
             ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta("E", BuildIndices(sc)));
 
             GC.Collect();
@@ -195,7 +195,7 @@ public class SndStrategyPerformanceTests(ITestOutputHelper output)
 
     private abstract class PerfProcessBase : LifecycleStrategyBase
     {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) { }
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) { }
     }
 
     [StrategyIndex(_process1Idx)] private sealed class PerfProcess1Strategy : PerfProcessBase { }

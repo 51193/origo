@@ -16,7 +16,7 @@ namespace ShellPackageConsumer;
 public sealed class DemoStrategy : LifecycleStrategyBase
 {
     /// <inheritdoc/>
-    public override void AfterSpawn(ISndEntity entity, ISndContext ctx)
+    public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx)
     {
         var node = entity.GetNodeFromSnd<Node2D>("main")
             ?? throw new InvalidOperationException(
@@ -28,11 +28,11 @@ public sealed class DemoStrategy : LifecycleStrategyBase
     }
 
     /// <inheritdoc/>
-    public override void BeforeSave(ISndEntity entity, ISndContext ctx) =>
+    public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx) =>
         entity.SetData("saved_by_hook", "yes");
 
     /// <inheritdoc/>
-    public override void AfterLoad(ISndEntity entity, ISndContext ctx)
+    public override void AfterLoad(ISndEntity entity, IStrategyContext ctx)
     {
         var node = entity.GetNodeFromSnd<Node2D>("main")
             ?? throw new InvalidOperationException(

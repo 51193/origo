@@ -76,25 +76,25 @@ internal sealed class SndStrategyManager
         _strategies.Clear();
     }
 
-    internal void TriggerAfterSpawn(ISndEntity entity, ISndContext ctx)
+    internal void TriggerAfterSpawn(ISndEntity entity, IStrategyContext ctx)
         => TriggerAll((s, e, c) => s.AfterSpawn(e, c), entity, ctx);
 
-    internal void TriggerAfterLoad(ISndEntity entity, ISndContext ctx)
+    internal void TriggerAfterLoad(ISndEntity entity, IStrategyContext ctx)
         => TriggerAll((s, e, c) => s.AfterLoad(e, c), entity, ctx);
 
-    internal void TriggerBeforeSave(ISndEntity entity, ISndContext ctx)
+    internal void TriggerBeforeSave(ISndEntity entity, IBeforeSaveContext ctx)
         => TriggerAll((s, e, c) => s.BeforeSave(e, c), entity, ctx);
 
-    internal void TriggerBeforeQuit(ISndEntity entity, ISndContext ctx)
+    internal void TriggerBeforeQuit(ISndEntity entity, IBeforeQuitContext ctx)
         => TriggerAll((s, e, c) => s.BeforeQuit(e, c), entity, ctx);
 
-    internal void TriggerBeforeDead(ISndEntity entity, ISndContext ctx)
+    internal void TriggerBeforeDead(ISndEntity entity, IStrategyContext ctx)
         => TriggerAll((s, e, c) => s.BeforeDead(e, c), entity, ctx);
 
-    private void TriggerAll(
-        Action<LifecycleStrategyBase, ISndEntity, ISndContext> hook,
+    private void TriggerAll<TCtx>(
+        Action<LifecycleStrategyBase, ISndEntity, TCtx> hook,
         ISndEntity entity,
-        ISndContext ctx)
+        TCtx ctx)
     {
         foreach (var s in _strategies.ToArray()) hook(s.Strategy, entity, ctx);
     }
@@ -103,7 +103,7 @@ internal sealed class SndStrategyManager
 
     internal bool HasMounted(string index) => _strategies.Any(s => s.Index == index);
 
-    public void Add(ISndEntity entity, string index, ISndContext ctx)
+    public void Add(ISndEntity entity, string index, IStrategyContext ctx)
     {
         if (_strategies.Any(s => s.Index == index))
             throw new InvalidOperationException(
@@ -142,7 +142,7 @@ internal sealed class SndStrategyManager
     ///     Removing a strategy that is not mounted throws.
     /// </summary>
     /// <exception cref="InvalidOperationException">Thrown when <paramref name="index" /> is not mounted on the entity.</exception>
-    public void Remove(ISndEntity entity, string index, ISndContext ctx)
+    public void Remove(ISndEntity entity, string index, IStrategyContext ctx)
     {
         var i = _strategies.FindLastIndex(s => s.Index == index);
         if (i < 0)
@@ -159,7 +159,7 @@ internal sealed class SndStrategyManager
             .Build("Strategy removed."));
     }
 
-    public void Process(ISndEntity entity, double delta, ISndContext ctx)
+    public void Process(ISndEntity entity, double delta, IStrategyContext ctx)
     {
         _processBuffer.Clear();
         _processBuffer.AddRange(_strategies);

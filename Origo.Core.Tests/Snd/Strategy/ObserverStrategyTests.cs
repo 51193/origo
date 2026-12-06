@@ -51,7 +51,7 @@ public class ObserverStrategyTests : IDisposable
         // the counter advanced by OnMounted is the mutable state the guard rejects.
         var (entity, ctx, _) = SetupWithTopology();
         var strategy = new StatefulObserver();
-        strategy.OnMounted(entity, ctx, entity);
+        strategy.OnMounted(entity, ctx.Strategy(), entity);
         Assert.Equal(1, strategy.Counter);
     }
 
@@ -168,8 +168,8 @@ public class ObserverStrategyTests : IDisposable
         var pathResolver = TestFactory.CreatePathResolver(fs);
         var ctx = new SndContext(new SndContextParameters(runtime, io, metaAccess, pathResolver, "root", "initial", "entry.json"));
         var topology = new ObserverTopology(runtime.SndWorld.StrategyPool, logger);
-        topology.BindContext(ctx);
-        var entity = runtime.SndWorld.CreateEntity(new TestNodeFactory(), ctx, logger, topology);
+        topology.BindContext(ctx.Strategy());
+        var entity = runtime.SndWorld.CreateEntity(new TestNodeFactory(), ctx.Hooks(), logger, topology);
 
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta()); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
         entity.MountObserverStrategy(entity.Name, _throwOnUnmountIdx);
@@ -191,8 +191,8 @@ public class ObserverStrategyTests : IDisposable
     {
         var (observer, ctx, topology) = SetupWithTopology();
         var factory = new TestNodeFactory();
-        var targetA = ctx.Runtime.SndWorld.CreateEntity(factory, ctx, ctx.Runtime.Logger, topology);
-        var targetB = ctx.Runtime.SndWorld.CreateEntity(factory, ctx, ctx.Runtime.Logger, topology);
+        var targetA = ctx.Runtime.SndWorld.CreateEntity(factory, ctx.Hooks(), ctx.Runtime.Logger, topology);
+        var targetB = ctx.Runtime.SndWorld.CreateEntity(factory, ctx.Hooks(), ctx.Runtime.Logger, topology);
 
         ((IEntityLifecycle)observer).RecoverForLifecycle(CreateMeta("observer"));
         ((IEntityLifecycle)observer).FireAfterSpawnHooks();
@@ -220,9 +220,9 @@ public class ObserverStrategyTests : IDisposable
     {
         var (observer, ctx, topology) = SetupWithTopology();
         var factory = new TestNodeFactory();
-        var targetA = ctx.Runtime.SndWorld.CreateEntity(factory, ctx, ctx.Runtime.Logger, topology);
-        var targetB = ctx.Runtime.SndWorld.CreateEntity(factory, ctx, ctx.Runtime.Logger, topology);
-        var targetC = ctx.Runtime.SndWorld.CreateEntity(factory, ctx, ctx.Runtime.Logger, topology);
+        var targetA = ctx.Runtime.SndWorld.CreateEntity(factory, ctx.Hooks(), ctx.Runtime.Logger, topology);
+        var targetB = ctx.Runtime.SndWorld.CreateEntity(factory, ctx.Hooks(), ctx.Runtime.Logger, topology);
+        var targetC = ctx.Runtime.SndWorld.CreateEntity(factory, ctx.Hooks(), ctx.Runtime.Logger, topology);
 
         ((IEntityLifecycle)observer).RecoverForLifecycle(CreateMeta("observer"));
         ((IEntityLifecycle)observer).FireAfterSpawnHooks();
@@ -878,8 +878,8 @@ public class ObserverStrategyTests : IDisposable
         var ctx = new SndContext(new SndContextParameters(runtime, io, metaAccess, pathResolver, "root", "initial", "entry.json"));
         var nodeFactory = new TestNodeFactory();
         var topology = new ObserverTopology(runtime.SndWorld.StrategyPool, logger);
-        topology.BindContext(ctx);
-        var entity = runtime.SndWorld.CreateEntity(nodeFactory, ctx, logger, topology);
+        topology.BindContext(ctx.Strategy());
+        var entity = runtime.SndWorld.CreateEntity(nodeFactory, ctx.Hooks(), logger, topology);
         return (entity, ctx, topology);
     }
 
@@ -954,7 +954,7 @@ public class ObserverStrategyTests : IDisposable
         private static readonly AsyncLocal<List<DataCall>> _dataChangedCalls = new();
         public static List<DataCall> DataChangedCalls => _dataChangedCalls.Value ??= [];
 
-        public override void OnDataChanged(ISndEntity entity, ISndContext ctx, ISndEntity target,
+        public override void OnDataChanged(ISndEntity entity, IStrategyContext ctx, ISndEntity target,
             string dataKey, TypedData oldValue, TypedData newValue)
         {
             DataChangedCalls.Add(new DataCall
@@ -987,7 +987,7 @@ public class ObserverStrategyTests : IDisposable
         public static List<string> HpChangedCalls => _hpChangedCalls.Value ??= [];
         public static List<string> MpChangedCalls => _mpChangedCalls.Value ??= [];
 
-        public override void OnDataChanged(ISndEntity entity, ISndContext ctx, ISndEntity target,
+        public override void OnDataChanged(ISndEntity entity, IStrategyContext ctx, ISndEntity target,
             string dataKey, TypedData oldValue, TypedData newValue)
         {
             if (dataKey == "character.hp")
@@ -1010,9 +1010,9 @@ public class ObserverStrategyTests : IDisposable
         public static List<MountCall> MountedCalls => _mountedCalls.Value ??= [];
         public static List<MountCall> UnmountedCalls => _unmountedCalls.Value ??= [];
 
-        public override void OnMounted(ISndEntity entity, ISndContext ctx, ISndEntity target) => MountedCalls.Add(new MountCall(entity, target));
+        public override void OnMounted(ISndEntity entity, IStrategyContext ctx, ISndEntity target) => MountedCalls.Add(new MountCall(entity, target));
 
-        public override void OnUnmounted(ISndEntity entity, ISndContext ctx, ISndEntity target) => UnmountedCalls.Add(new MountCall(entity, target));
+        public override void OnUnmounted(ISndEntity entity, IStrategyContext ctx, ISndEntity target) => UnmountedCalls.Add(new MountCall(entity, target));
 
         public sealed class MountCall(ISndEntity entity, ISndEntity target)
         {
@@ -1030,7 +1030,7 @@ public class ObserverStrategyTests : IDisposable
 
         public int Counter => _counter;
 
-        public override void OnMounted(ISndEntity entity, ISndContext ctx, ISndEntity target) => _counter++;
+        public override void OnMounted(ISndEntity entity, IStrategyContext ctx, ISndEntity target) => _counter++;
     }
 
     private sealed class UnannotatedObserver : ObserverStrategyBase
@@ -1044,9 +1044,9 @@ public class ObserverStrategyTests : IDisposable
         private static readonly AsyncLocal<List<string>> _dataChangedCalls = new();
         public static List<string> DataChangedCalls => _dataChangedCalls.Value ??= [];
 
-        public override void OnMounted(ISndEntity entity, ISndContext ctx, ISndEntity target) => throw new InvalidOperationException("OnMounted boom");
+        public override void OnMounted(ISndEntity entity, IStrategyContext ctx, ISndEntity target) => throw new InvalidOperationException("OnMounted boom");
 
-        public override void OnDataChanged(ISndEntity entity, ISndContext ctx, ISndEntity target,
+        public override void OnDataChanged(ISndEntity entity, IStrategyContext ctx, ISndEntity target,
             string dataKey, TypedData oldValue, TypedData newValue) => DataChangedCalls.Add(dataKey);
     }
 
@@ -1054,7 +1054,7 @@ public class ObserverStrategyTests : IDisposable
     [ObserveData("character.hp")]
     private sealed class ThrowOnUnmountObserver : ObserverStrategyBase
     {
-        public override void OnUnmounted(ISndEntity entity, ISndContext ctx, ISndEntity target) =>
+        public override void OnUnmounted(ISndEntity entity, IStrategyContext ctx, ISndEntity target) =>
             throw new InvalidOperationException("OnUnmounted boom");
     }
 

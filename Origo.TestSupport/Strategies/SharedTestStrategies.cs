@@ -12,11 +12,11 @@ namespace Origo.TestSupport;
 public abstract class SharedFrameCounterStrategy : LifecycleStrategyBase
 {
     /// <inheritdoc/>
-    public override void AfterSpawn(ISndEntity entity, ISndContext ctx) =>
+    public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx) =>
         entity.SetData("count", 0);
 
     /// <inheritdoc/>
-    public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+    public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
     {
         var count = entity.GetData<int>("count");
         entity.SetData("count", count + 1);
@@ -27,7 +27,7 @@ public abstract class SharedFrameCounterStrategy : LifecycleStrategyBase
 public abstract class SharedEchoActiveStrategy : ActiveStrategyBase
 {
     /// <inheritdoc/>
-    public override object? Invoke(ISndEntity entity, ISndContext ctx, object? input) =>
+    public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input) =>
         input is int i ? i * 2 : input;
 }
 
@@ -47,7 +47,7 @@ public abstract class SharedKillProbeStrategy : LifecycleStrategyBase
     }
 
     /// <inheritdoc/>
-    public override void BeforeDead(ISndEntity entity, ISndContext ctx) =>
+    public override void BeforeDead(ISndEntity entity, IStrategyContext ctx) =>
         Events?.Add("before_dead");
 }
 

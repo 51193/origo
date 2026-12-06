@@ -175,7 +175,7 @@ public class StrategyPoolTypeSafetyAndExtensionTests
     [StrategyIndex("pool.active_for_entity")]
     private sealed class PoolActiveStrategy : ActiveStrategyBase
     {
-        public override object? Invoke(ISndEntity entity, ISndContext ctx, object? input) => null;
+        public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input) => null;
     }
 }
 

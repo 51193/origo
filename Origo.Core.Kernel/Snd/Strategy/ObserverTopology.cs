@@ -29,7 +29,7 @@ internal sealed class ObserverTopology
     private readonly ILogger _logger;
     private readonly Dictionary<string, List<ObserverBindingEntry>> _outgoing = new(StringComparer.Ordinal);
     private readonly SndStrategyPool _pool;
-    private ISndContext? _context;
+    private IStrategyContext? _context;
 
     public ObserverTopology(SndStrategyPool pool, ILogger logger)
     {
@@ -39,7 +39,7 @@ internal sealed class ObserverTopology
         _logger = logger;
     }
 
-    internal void BindContext(ISndContext context)
+    internal void BindContext(IStrategyContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
         _context = context;
@@ -405,7 +405,7 @@ internal sealed class ObserverTopology
             failures);
     }
 
-    private ISndContext RequireContext()
+    private IStrategyContext RequireContext()
     {
         return _context
                ?? throw new InvalidOperationException(

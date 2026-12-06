@@ -21,7 +21,8 @@ namespace Origo.Core.Tests;
 
 internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISndContextState, ISndContextPersistence, ISndContextContent, ISndBlackboardAccess, ISndDeferredActions,
     ISndTemplateAccess, ISndConsoleAccess, ISndStateMachineAccess, ISndSaveOperations,
-    ISndLifecycleOperations, IStateMachineContext
+    ISndLifecycleOperations, IStateMachineContext,
+    IStrategyContext, IBeforeSaveContext, IBeforeQuitContext, IStrategyContentReadAccess, ISndHookContextSource
 {
     private readonly List<string> _consoleCommands = [];
     private readonly List<string> _consoleOutput = [];
@@ -73,6 +74,28 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
     public ISndFileAccess FileAccess { get; }
     public ISndArchiveFileAccess ArchiveFileAccess { get; }
     public IStateMachineContext StateMachineContext => this;
+    IStateMachineContainer? IStrategyContext.ProgressStateMachines => GetProgressStateMachines();
+
+    IStrategyArchiveReadAccess IStrategyContext.ArchiveFiles => (IStrategyArchiveReadAccess)ArchiveFileAccess;
+    IStrategyContentReadAccess IStrategyContext.Content => this;
+    void IStrategyContext.RequestSaveGame(string newSaveId) => RequestSaveGame(newSaveId);
+
+    ISndArchiveFileAccess IBeforeSaveContext.ArchiveFiles => ArchiveFileAccess;
+    IStrategyContentReadAccess IBeforeSaveContext.Content => this;
+
+    IStrategyArchiveReadAccess IBeforeQuitContext.ArchiveFiles => (IStrategyArchiveReadAccess)ArchiveFileAccess;
+    IStrategyContentReadAccess IBeforeQuitContext.Content => this;
+
+    SndHookContexts ISndHookContextSource.HookContexts => new(this, this, this);
+
+    DataSourceNode IStrategyContentReadAccess.ReadFile(string path) => FileAccess.ReadFile(path);
+
+    bool IStrategyContentReadAccess.FileExists(string path) => FileAccess.FileExists(path);
+
+    T IStrategyContentReadAccess.ReadObject<T>(string path) => FileAccess.ReadObject<T>(path);
+
+    SndMetaData IStrategyContentReadAccess.CloneTemplate(string templateKey, string? overrideName) =>
+        CloneTemplate(templateKey, overrideName);
 
     public List<string> SaveRequests { get; } = [];
 
@@ -237,7 +260,7 @@ internal sealed class StrategyFileAccess(
 internal sealed class StrategyArchiveFileAccess(
     IDataSourceIoGateway dataSourceIo,
     IFileMetaAccess metaAccess,
-    DataSourceConverterRegistry converterRegistry) : ISndArchiveFileAccess
+    DataSourceConverterRegistry converterRegistry) : ISndArchiveFileAccess, IStrategyArchiveReadAccess
 {
     private readonly IDataSourceIoGateway _dataSourceIo = dataSourceIo;
     private readonly IFileMetaAccess _metaAccess = metaAccess;

@@ -31,6 +31,7 @@ per-box profiles, the continue lifecycle, and the save metadata.
 | Strategy hooks | `AfterSpawn`, `AfterLoad`, `AfterAdd`, `Process`, `BeforeRemove`, `BeforeSave`, `BeforeQuit`, `BeforeDead` | [Strategy Lifecycle](strategy-lifecycle.en.md) |
 | Strategy pool | Stateless shared strategies, validated at registration and released by reference counting | [Kernel/Snd/Strategy](../Origo.Core.Kernel/Snd/Strategy/README.en.md) |
 | Strategy ordering | Relative `Before`/`After` ordering projected over the complete registry | [Architecture](../architecture/overview.en.md) |
+| Strategy hook contexts | `IStrategyContext` (runtime), `IBeforeSaveContext` (save write window), and `IBeforeQuitContext` (teardown); host orchestration stays on `ISndContext` | [Strategy Lifecycle](strategy-lifecycle.en.md) |
 | TypedData | Generated typed accessors and layered registrations; deserialization preserves the registered type | [SND Entity Model](snd-entity-model.en.md) |
 | Data observation | Observer strategies react to entity data changes; bindings persist across saves and are restored on load | [SND Entity Model](snd-entity-model.en.md) |
 | Cross-entity observation | Mount an observer against a target entity with lifecycle-aware mount/unmount | [SND Entity Model](snd-entity-model.en.md) |

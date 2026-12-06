@@ -194,20 +194,20 @@ public class BackgroundSaveHookTests
     [StrategyIndex(_backgroundProgressStrategy)]
     private sealed class BackgroundProgressBeforeSaveStrategy : LifecycleStrategyBase
     {
-        public override void BeforeSave(Abstractions.Entity.ISndEntity entity, ISndContext ctx) =>
-            ((ISndContext)ctx).State.Blackboard.ProgressBlackboard!.SetValue("bg_before_save", 1);
+        public override void BeforeSave(Abstractions.Entity.ISndEntity entity, IBeforeSaveContext ctx) =>
+            ctx.ProgressBlackboard!.SetValue("bg_before_save", 1);
     }
 
     [StrategyIndex(_backgroundAppendTopologyStrategy)]
     private sealed class BackgroundAppendingTopologyBeforeSaveStrategy : LifecycleStrategyBase
     {
-        public override void BeforeSave(Abstractions.Entity.ISndEntity entity, ISndContext ctx)
+        public override void BeforeSave(Abstractions.Entity.ISndEntity entity, IBeforeSaveContext ctx)
         {
-            ((ISndContext)ctx).State.Blackboard.ProgressBlackboard!.SetValue("bg_topology_append_hook", 1);
-            var (found, topology) = ((ISndContext)ctx).State.Blackboard.ProgressBlackboard!
+            ctx.ProgressBlackboard!.SetValue("bg_topology_append_hook", 1);
+            var (found, topology) = ctx.ProgressBlackboard!
                 .TryGet<string>(WellKnownKeys.SessionTopology);
             if (found && !string.IsNullOrEmpty(topology))
-                ((ISndContext)ctx).State.Blackboard.ProgressBlackboard.SetValue(
+                ctx.ProgressBlackboard!.SetValue(
                     WellKnownKeys.SessionTopology, $"{topology},bogus=bogus_level=true");
         }
     }
@@ -215,10 +215,10 @@ public class BackgroundSaveHookTests
     [StrategyIndex(_backgroundMalformedTopologyStrategy)]
     private sealed class BackgroundMalformedTopologyBeforeSaveStrategy : LifecycleStrategyBase
     {
-        public override void BeforeSave(Abstractions.Entity.ISndEntity entity, ISndContext ctx)
+        public override void BeforeSave(Abstractions.Entity.ISndEntity entity, IBeforeSaveContext ctx)
         {
-            ((ISndContext)ctx).State.Blackboard.ProgressBlackboard!.SetValue("bg_topology_malformed_hook", 1);
-            ((ISndContext)ctx).State.Blackboard.ProgressBlackboard.SetValue(
+            ctx.ProgressBlackboard!.SetValue("bg_topology_malformed_hook", 1);
+            ctx.ProgressBlackboard!.SetValue(
                 WellKnownKeys.SessionTopology, "evil=evil=true");
         }
     }
@@ -226,9 +226,9 @@ public class BackgroundSaveHookTests
     [StrategyIndex(_backgroundThrowingTopologyStrategy)]
     private sealed class BackgroundThrowingTopologyBeforeSaveStrategy : LifecycleStrategyBase
     {
-        public override void BeforeSave(Abstractions.Entity.ISndEntity entity, ISndContext ctx)
+        public override void BeforeSave(Abstractions.Entity.ISndEntity entity, IBeforeSaveContext ctx)
         {
-            ((ISndContext)ctx).State.Blackboard.ProgressBlackboard!.SetValue(
+            ctx.ProgressBlackboard!.SetValue(
                 WellKnownKeys.SessionTopology, "evil=evil=true");
             throw new InvalidOperationException("background topology hook failed");
         }

@@ -19,7 +19,7 @@ internal sealed class ObserverBindingEntry
 
     public ISndEntity? TargetEntity { get; init; }
 
-    internal void FullCleanup(ISndEntity entity, ISndContext ctx, SndStrategyPool pool)
+    internal void FullCleanup(ISndEntity entity, IStrategyContext ctx, SndStrategyPool pool)
     {
         if (TargetEntity is null)
             throw new InvalidOperationException(

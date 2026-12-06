@@ -312,9 +312,9 @@ public class OrigoHostTests
     {
         internal const string Index = "test.host_probe";
 
-        public override void AfterSpawn(ISndEntity entity, ISndContext ctx) => Increment(entity);
+        public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx) => Increment(entity);
 
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) => Increment(entity);
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) => Increment(entity);
 
         private static void Increment(ISndEntity entity)
         {

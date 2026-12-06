@@ -41,8 +41,8 @@ public class SndEntityAfterLoadTests
         var meta = registry.Read<SndMetaData>(node);
 
         var observerTopology = new ObserverTopology(runtime.SndWorld.StrategyPool, logger);
-        observerTopology.BindContext(ctx);
-        var entity = runtime.SndWorld.CreateEntity(nodeFactory, ctx, logger, observerTopology);
+        observerTopology.BindContext(ctx.Strategy());
+        var entity = runtime.SndWorld.CreateEntity(nodeFactory, ctx.Hooks(), logger, observerTopology);
 
         var ex = Record.Exception(() => { ((IEntityLifecycle)entity).RecoverForLifecycle(meta); ((IEntityLifecycle)entity).FireAfterLoadHooks(); });
         Assert.Null(ex);
@@ -75,8 +75,8 @@ public class SndEntityAfterLoadTests
         var meta = registry.Read<SndMetaData>(node);
 
         var observerTopology = new ObserverTopology(runtime.SndWorld.StrategyPool, logger);
-        observerTopology.BindContext(ctx);
-        var entity = runtime.SndWorld.CreateEntity(nodeFactory, ctx, logger, observerTopology);
+        observerTopology.BindContext(ctx.Strategy());
+        var entity = runtime.SndWorld.CreateEntity(nodeFactory, ctx.Hooks(), logger, observerTopology);
 
         Assert.Throws<InvalidOperationException>(() => { ((IEntityLifecycle)entity).RecoverForLifecycle(meta); ((IEntityLifecycle)entity).FireAfterLoadHooks(); });
     }
@@ -113,8 +113,8 @@ public class SndEntityAfterLoadTests
             var meta = registry.Read<SndMetaData>(node);
 
             var observerTopology = new ObserverTopology(runtime.SndWorld.StrategyPool, logger);
-            observerTopology.BindContext(ctx);
-            var entity = runtime.SndWorld.CreateEntity(nodeFactory, ctx, logger, observerTopology);
+            observerTopology.BindContext(ctx.Strategy());
+            var entity = runtime.SndWorld.CreateEntity(nodeFactory, ctx.Hooks(), logger, observerTopology);
             ((IEntityLifecycle)entity).RecoverForLifecycle(meta); ((IEntityLifecycle)entity).FireAfterLoadHooks();
 
             Assert.Equal(new[] { "afterload:a", "afterload:b" }, AfterLoadProbeAStrategy.Events);
@@ -131,20 +131,20 @@ public class SndEntityAfterLoadTests
         private static readonly AsyncLocal<List<string>?> _events = new();
         public static List<string>? Events { get => _events.Value; set => _events.Value = value; }
 
-        public override void AfterLoad(ISndEntity entity, ISndContext ctx) => Events?.Add("afterload:a");
+        public override void AfterLoad(ISndEntity entity, IStrategyContext ctx) => Events?.Add("afterload:a");
     }
 
     [StrategyIndex(_bIndex)]
     private sealed class AfterLoadProbeBStrategy : LifecycleStrategyBase
     {
-        public override void AfterLoad(ISndEntity entity, ISndContext ctx) =>
+        public override void AfterLoad(ISndEntity entity, IStrategyContext ctx) =>
             AfterLoadProbeAStrategy.Events?.Add("afterload:b");
     }
 
     [StrategyIndex("test.afterload.throwing")]
     private sealed class ThrowingAfterLoadStrategy : LifecycleStrategyBase
     {
-        public override void AfterLoad(ISndEntity entity, ISndContext ctx) =>
+        public override void AfterLoad(ISndEntity entity, IStrategyContext ctx) =>
             throw new InvalidOperationException("afterload failure");
     }
 }

@@ -108,7 +108,7 @@ public class ProgressRunLoadRollbackMaskingTests
     [StrategyIndex(QuitThrowIdx)]
     private sealed class QuitThrowStrategy : LifecycleStrategyBase
     {
-        public override void BeforeQuit(ISndEntity entity, ISndContext ctx) =>
+        public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) =>
             throw new InvalidOperationException("QUIT_BOOM");
     }
 
@@ -132,8 +132,8 @@ public class ProgressRunLoadRollbackMaskingTests
         public ISndEntity CreateEntity(SndMetaData metaData)
         {
             var topology = new ObserverTopology(_world!.StrategyPool, _logger);
-            topology.BindContext(_context!);
-            var entity = _world.CreateEntity(new TestNodeFactory(), _context!, _logger, topology);
+            topology.BindContext(_context!.Strategy());
+            var entity = _world.CreateEntity(new TestNodeFactory(), _context!.Hooks(), _logger, topology);
             entity.Name = metaData.Name;
             _entities.Add(entity);
             ((IEntityLifecycle)entity).RecoverForLifecycle(metaData);

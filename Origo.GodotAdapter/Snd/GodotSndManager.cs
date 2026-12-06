@@ -38,6 +38,8 @@ internal partial class GodotSndManager
     internal ILogger SharedLogger { get; private set; } = null!;
     internal ISndContext? Context { get; private set; }
 
+    private SndHookContexts? _hookContexts;
+
     /// <summary>
     ///     Creates an empty manager. Runtime dependencies and context binding are
     ///     framework-orchestrated startup wiring (driven by the bootstrap flow
@@ -66,8 +68,12 @@ internal partial class GodotSndManager
 
         if (!_runtimeDepsBound) throw new InvalidOperationException("Call BindRuntimeDependencies before BindContext.");
 
+        if (context is not ISndHookContextSource source)
+            throw new InvalidOperationException(
+                "The bound context does not expose strategy hook contexts; bind the Origo SndContext.");
         Context = context;
-        _observerTopology!.BindContext(context);
+        _hookContexts = source.HookContexts;
+        _observerTopology!.BindContext(source.HookContexts.Strategy);
     }
 
     /// <inheritdoc/>
@@ -159,7 +165,7 @@ internal partial class GodotSndManager
     private GodotSndEntity CreateSndEntity()
     {
         EnsureReadyForSpawn();
-        var entity = GodotSndEntity.Create(SharedWorld, Context!, SharedLogger, _observerTopology!,
+        var entity = GodotSndEntity.Create(SharedWorld, _hookContexts!.Value, SharedLogger, _observerTopology!,
             factoryParent => new GodotPackedSceneNodeFactory(factoryParent));
         AddChild(entity);
         return entity;

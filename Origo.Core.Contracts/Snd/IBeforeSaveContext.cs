@@ -1,0 +1,18 @@
+using Origo.Core.Abstractions.Snd;
+
+namespace Origo.Core.Snd;
+
+/// <summary>
+///     Context passed to <c>BeforeSave</c> hooks while the save workflow owns
+///     the progress run. The save-scoped extra/ files are writable here so the
+///     save is written as one consistent unit; a new save request and progress
+///     state-machine mutation are not exposed.
+/// </summary>
+public interface IBeforeSaveContext : ISndBlackboardAccess, ISndDeferredActions
+{
+    /// <summary>Save-scoped extra/ file access, including writes for this snapshot.</summary>
+    ISndArchiveFileAccess ArchiveFiles { get; }
+
+    /// <summary>Read-only static content access and template cloning.</summary>
+    IStrategyContentReadAccess Content { get; }
+}

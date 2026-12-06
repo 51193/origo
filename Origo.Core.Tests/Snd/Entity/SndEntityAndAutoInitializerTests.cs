@@ -28,8 +28,8 @@ public class SndEntityAndAutoInitializerTests
         var context = CreateContext(logger);
         var nodeFactory = new TestNodeFactory();
         var observerTopology = new ObserverTopology(context.Runtime.SndWorld.StrategyPool, logger);
-        observerTopology.BindContext(context);
-        var entity = context.Runtime.SndWorld.CreateEntity(nodeFactory, context, logger, observerTopology);
+        observerTopology.BindContext(context.Strategy());
+        var entity = context.Runtime.SndWorld.CreateEntity(nodeFactory, context.Hooks(), logger, observerTopology);
 
         ((IEntityLifecycle)entity).RecoverForLifecycle(new SndMetaData
         {
@@ -56,8 +56,8 @@ public class SndEntityAndAutoInitializerTests
         context.Runtime.SndWorld.RegisterStrategy(() => new LifecycleStrategy());
 
         var observerTopology = new ObserverTopology(context.Runtime.SndWorld.StrategyPool, logger);
-        observerTopology.BindContext(context);
-        var entity = context.Runtime.SndWorld.CreateEntity(nodeFactory, context, logger, observerTopology);
+        observerTopology.BindContext(context.Strategy());
+        var entity = context.Runtime.SndWorld.CreateEntity(nodeFactory, context.Hooks(), logger, observerTopology);
         ((IEntityLifecycle)entity).RecoverForLifecycle(new SndMetaData
         { Name = "E", NodeMetaData = new NodeMetaData(), StrategyMetaData = new StrategyMetaData() });
         ((IEntityLifecycle)entity).FireAfterSpawnHooks();
@@ -79,8 +79,8 @@ public class SndEntityAndAutoInitializerTests
         var context = CreateContext(logger);
         var nodeFactory = new TestNodeFactory();
         var observerTopology = new ObserverTopology(context.Runtime.SndWorld.StrategyPool, logger);
-        observerTopology.BindContext(context);
-        var entity = context.Runtime.SndWorld.CreateEntity(nodeFactory, context, logger, observerTopology);
+        observerTopology.BindContext(context.Strategy());
+        var entity = context.Runtime.SndWorld.CreateEntity(nodeFactory, context.Hooks(), logger, observerTopology);
         ((IEntityLifecycle)entity).RecoverForLifecycle(new SndMetaData
         { Name = "E", NodeMetaData = new NodeMetaData(), StrategyMetaData = new StrategyMetaData() });
         ((IEntityLifecycle)entity).FireAfterSpawnHooks();
@@ -95,8 +95,8 @@ public class SndEntityAndAutoInitializerTests
         var context = CreateContext(logger);
         var nodeFactory = new TestNodeFactory();
         var observerTopology = new ObserverTopology(context.Runtime.SndWorld.StrategyPool, logger);
-        observerTopology.BindContext(context);
-        var entity = context.Runtime.SndWorld.CreateEntity(nodeFactory, context, logger, observerTopology);
+        observerTopology.BindContext(context.Strategy());
+        var entity = context.Runtime.SndWorld.CreateEntity(nodeFactory, context.Hooks(), logger, observerTopology);
         ((IEntityLifecycle)entity).RecoverForLifecycle(new SndMetaData
         { Name = "E", NodeMetaData = new NodeMetaData(), StrategyMetaData = new StrategyMetaData() });
         ((IEntityLifecycle)entity).FireAfterSpawnHooks();
@@ -209,15 +209,15 @@ public class SndEntityAndAutoInitializerTests
 
         public static void Bind(List<string> events) => _eventSink.Value = events;
 
-        public override void AfterSpawn(ISndEntity entity, ISndContext ctx) => EventSink?.Add("AfterSpawn");
+        public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx) => EventSink?.Add("AfterSpawn");
 
-        public override void AfterAdd(ISndEntity entity, ISndContext ctx) => EventSink?.Add("AfterAdd");
+        public override void AfterAdd(ISndEntity entity, IStrategyContext ctx) => EventSink?.Add("AfterAdd");
 
-        public override void BeforeRemove(ISndEntity entity, ISndContext ctx) => EventSink?.Add("BeforeRemove");
+        public override void BeforeRemove(ISndEntity entity, IStrategyContext ctx) => EventSink?.Add("BeforeRemove");
 
-        public override void BeforeSave(ISndEntity entity, ISndContext ctx) => EventSink?.Add("BeforeSave");
+        public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx) => EventSink?.Add("BeforeSave");
 
-        public override void BeforeQuit(ISndEntity entity, ISndContext ctx) => EventSink?.Add("BeforeQuit");
+        public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) => EventSink?.Add("BeforeQuit");
     }
 }
 

@@ -171,12 +171,12 @@ public class StrategyOrderingTests
     {
         protected abstract string Tag { get; }
         private void Record(string stage) => _events.Value!.Add($"{Tag}:{stage}");
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) => Record("process");
-        public override void AfterSpawn(ISndEntity entity, ISndContext ctx) => Record("spawn");
-        public override void AfterLoad(ISndEntity entity, ISndContext ctx) => Record("load");
-        public override void BeforeSave(ISndEntity entity, ISndContext ctx) => Record("save");
-        public override void BeforeQuit(ISndEntity entity, ISndContext ctx) => Record("quit");
-        public override void BeforeDead(ISndEntity entity, ISndContext ctx) => Record("dead");
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) => Record("process");
+        public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx) => Record("spawn");
+        public override void AfterLoad(ISndEntity entity, IStrategyContext ctx) => Record("load");
+        public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx) => Record("save");
+        public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) => Record("quit");
+        public override void BeforeDead(ISndEntity entity, IStrategyContext ctx) => Record("dead");
     }
 
     [StrategyIndex(_producer, Before = new[] { _bridge, _bridge })]
@@ -188,7 +188,7 @@ public class StrategyOrderingTests
     [StrategyIndex("order.unknown", Before = new[] { "order.missing" })]
     private sealed class MissingTarget : LifecycleStrategyBase { }
     [StrategyIndex("order.active")]
-    private sealed class ActiveTarget : ActiveStrategyBase { public override object? Invoke(ISndEntity entity, ISndContext ctx, object? input) => input; }
+    private sealed class ActiveTarget : ActiveStrategyBase { public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input) => input; }
     [StrategyIndex("order.references_active", After = new[] { "order.active" })]
     private sealed class ReferencesActive : LifecycleStrategyBase { }
     [StrategyIndex("cycle.a", Before = new[] { "cycle.b" })]
@@ -208,5 +208,5 @@ public class StrategyOrderingTests
     [StrategyIndex("invalid.null", After = null!)]
     private sealed class NullReference : LifecycleStrategyBase { }
     [StrategyIndex("invalid.active", Before = new[] { _producer })]
-    private sealed class OrderedActive : ActiveStrategyBase { public override object? Invoke(ISndEntity entity, ISndContext ctx, object? input) => input; }
+    private sealed class OrderedActive : ActiveStrategyBase { public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input) => input; }
 }

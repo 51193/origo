@@ -19,7 +19,6 @@ public class ActiveStrategyTestScenarioTests
     private const string _inputStrategyIndex = "active_test.with_input";
     private const string _dataWriteStrategyIndex = "active_test.data_write";
     private const string _deferredActionStrategyIndex = "active_test.deferred";
-    private const string _consoleCommandStrategyIndex = "active_test.console";
     private const string _saveRequestStrategyIndex = "active_test.save_request";
     private const string _templateCloneStrategyIndex = "active_test.template";
     private const string _complexStrategyIndex = "active_test.complex";
@@ -317,19 +316,6 @@ public class ActiveStrategyTestScenarioTests
 
     // ── Console command tracking ────────────────────────────────────────
 
-    [Fact]
-    public void Strategy_SubmitConsoleCommand_TracksInList()
-    {
-        var harness = StrategyTestScenario
-            .ForActive<ConsoleCommandStrategy>(_consoleCommandStrategyIndex)
-            .Build();
-
-        Assert.Empty(harness.ConsoleCommands);
-
-        harness.Invoke();
-
-        Assert.Contains("test_command arg1", harness.ConsoleCommands);
-    }
 
     // ── Save / load / level switch request tracking ─────────────────────
 
@@ -348,31 +334,7 @@ public class ActiveStrategyTestScenarioTests
         Assert.Contains("slot_001", harness.SaveRequests);
     }
 
-    [Fact]
-    public void Strategy_RequestLoad_TracksRequest()
-    {
-        var harness = StrategyTestScenario
-            .ForActive<SaveRequestStrategy>(_saveRequestStrategyIndex)
-            .WithData("load_id", "slot_002")
-            .Build();
 
-        harness.Invoke();
-
-        Assert.Contains("slot_002", harness.LoadRequests);
-    }
-
-    [Fact]
-    public void Strategy_RequestSwitchLevel_TracksRequest()
-    {
-        var harness = StrategyTestScenario
-            .ForActive<SaveRequestStrategy>(_saveRequestStrategyIndex)
-            .WithData("switch_id", "dungeon")
-            .Build();
-
-        harness.Invoke();
-
-        Assert.Contains("dungeon", harness.LevelSwitchRequests);
-    }
 
     // ── Template registration ───────────────────────────────────────────
 
@@ -491,19 +453,19 @@ public class ActiveStrategyTestScenarioTests
     [StrategyIndex(_simpleStrategyIndex)]
     private sealed class SimpleAnswerStrategy : ActiveStrategyBase
     {
-        public override object? Invoke(ISndEntity entity, ISndContext ctx, object? input) => 42;
+        public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input) => 42;
     }
 
     [StrategyIndex(_inputStrategyIndex)]
     private sealed class EchoInputStrategy : ActiveStrategyBase
     {
-        public override object? Invoke(ISndEntity entity, ISndContext ctx, object? input) => input;
+        public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input) => input;
     }
 
     [StrategyIndex(_dataWriteStrategyIndex)]
     private sealed class DataWritingStrategy : ActiveStrategyBase
     {
-        public override object? Invoke(ISndEntity entity, ISndContext ctx, object? input)
+        public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input)
         {
             var (found, count) = entity.TryGetData<int>("invoke_count");
             entity.SetData("invoke_count", found ? count + 1 : 1);
@@ -515,43 +477,28 @@ public class ActiveStrategyTestScenarioTests
     [StrategyIndex(_deferredActionStrategyIndex)]
     private sealed class BusinessDeferredStrategy : ActiveStrategyBase
     {
-        public override object? Invoke(ISndEntity entity, ISndContext ctx, object? input)
+        public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input)
         {
-            ctx.Runtime.Deferred.EnqueueBusinessDeferred(() => { });
+            ctx.EnqueueBusinessDeferred(() => { });
             var (found, count) = entity.TryGetData<int>("defer_count");
             var times = found ? count : 1;
             for (var i = 1; i < times; i++)
-                ctx.Runtime.Deferred.EnqueueBusinessDeferred(() => { });
+                ctx.EnqueueBusinessDeferred(() => { });
             return null;
         }
     }
 
-    [StrategyIndex(_consoleCommandStrategyIndex)]
-    private sealed class ConsoleCommandStrategy : ActiveStrategyBase
-    {
-        public override object? Invoke(ISndEntity entity, ISndContext ctx, object? input)
-        {
-            ctx.Runtime.ConsoleAccess.TrySubmitConsoleCommand("test_command arg1");
-            return null;
-        }
-    }
 
     [StrategyIndex(_saveRequestStrategyIndex)]
     private sealed class SaveRequestStrategy : ActiveStrategyBase
     {
-        public override object? Invoke(ISndEntity entity, ISndContext ctx, object? input)
+        public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input)
         {
             var (found, saveId) = entity.TryGetData<string>("save_id");
             if (found && saveId is not null)
-                ctx.Persistence.Save.RequestSaveGameAuto(saveId);
+                ctx.RequestSaveGame(saveId);
 
-            var (loadFound, loadId) = entity.TryGetData<string>("load_id");
-            if (loadFound && loadId is not null)
-                ctx.Persistence.Save.RequestLoadGame(loadId);
 
-            var (switchFound, switchId) = entity.TryGetData<string>("switch_id");
-            if (switchFound && switchId is not null)
-                ctx.Persistence.Save.RequestSwitchForegroundLevel(switchId);
 
             return null;
         }
@@ -560,9 +507,9 @@ public class ActiveStrategyTestScenarioTests
     [StrategyIndex(_templateCloneStrategyIndex)]
     private sealed class TemplateCloneStrategy : ActiveStrategyBase
     {
-        public override object? Invoke(ISndEntity entity, ISndContext ctx, object? input)
+        public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input)
         {
-            var clone = ctx.Content.Template.CloneTemplate("my_tmpl", "ClonedEntity");
+            var clone = ctx.Content.CloneTemplate("my_tmpl", "ClonedEntity");
             if (clone.DataMetaData is null)
                 return "no_data";
 
@@ -576,7 +523,7 @@ public class ActiveStrategyTestScenarioTests
     [StrategyIndex(_complexStrategyIndex)]
     private sealed class DataReadingStrategy : ActiveStrategyBase
     {
-        public override object? Invoke(ISndEntity entity, ISndContext ctx, object? input)
+        public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input)
         {
             var parts = new List<string>();
             AppendIfFound(entity, parts, "counter", "counter");
@@ -595,13 +542,13 @@ public class ActiveStrategyTestScenarioTests
     [StrategyIndex(_complexStrategyIndex)]
     private sealed class BlackboardReadingStrategy : ActiveStrategyBase
     {
-        public override object? Invoke(ISndEntity entity, ISndContext ctx, object? input)
+        public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input)
         {
             var parts = new List<string>();
-            AppendFromBb(ctx.State.Blackboard.SystemBlackboard, parts, "system_key");
-            AppendFromBb(ctx.State.Blackboard.SystemBlackboard, parts, "a");
-            AppendFromBb(ctx.State.Blackboard.ProgressBlackboard!, parts, "progress_key");
-            AppendFromBb(ctx.State.Blackboard.ProgressBlackboard!, parts, "b");
+            AppendFromBb(ctx.SystemBlackboard, parts, "system_key");
+            AppendFromBb(ctx.SystemBlackboard, parts, "a");
+            AppendFromBb(ctx.ProgressBlackboard!, parts, "progress_key");
+            AppendFromBb(ctx.ProgressBlackboard!, parts, "b");
             AppendFromBb(entity.OwningSession.SessionBlackboard, parts, "session_key");
             AppendFromBb(entity.OwningSession.SessionBlackboard, parts, "c");
             return string.Join(",", parts);
@@ -625,19 +572,19 @@ public class ActiveStrategyTestScenarioTests
     [StrategyIndex(_complexStrategyIndex)]
     private sealed class EntityNameStrategy : ActiveStrategyBase
     {
-        public override object? Invoke(ISndEntity entity, ISndContext ctx, object? input) => entity.Name;
+        public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input) => entity.Name;
     }
 
     [StrategyIndex(_complexStrategyIndex)]
     private sealed class NullReturnStrategy : ActiveStrategyBase
     {
-        public override object? Invoke(ISndEntity entity, ISndContext ctx, object? input) => null;
+        public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input) => null;
     }
 
     [StrategyIndex(_complexStrategyIndex)]
     private sealed class FoodKeyGeneratorStrategy : ActiveStrategyBase
     {
-        public override object? Invoke(ISndEntity entity, ISndContext ctx, object? input)
+        public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input)
         {
             var (foundId, nextId) = entity.TryGetData<int>("food.next_id");
             if (!foundId || nextId <= 0)

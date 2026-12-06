@@ -221,7 +221,7 @@ public class SwitchForegroundCleanupTests
 
         public static void Bind(List<string> events) => _events.Value = events;
 
-        public override void BeforeQuit(ISndEntity entity, ISndContext ctx) =>
+        public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) =>
             _events.Value?.Add($"BeforeQuit:{entity.Name}");
     }
 
@@ -233,10 +233,10 @@ public class SwitchForegroundCleanupTests
 
         public static void Bind(List<string> events) => _events.Value = events;
 
-        public override void OnMounted(ISndEntity entity, ISndContext ctx, ISndEntity target) =>
+        public override void OnMounted(ISndEntity entity, IStrategyContext ctx, ISndEntity target) =>
             _events.Value?.Add($"OnMounted:{entity.Name}->{target.Name}");
 
-        public override void OnUnmounted(ISndEntity entity, ISndContext ctx, ISndEntity target) =>
+        public override void OnUnmounted(ISndEntity entity, IStrategyContext ctx, ISndEntity target) =>
             _events.Value?.Add($"OnUnmounted:{entity.Name}->{target.Name}");
     }
 }
