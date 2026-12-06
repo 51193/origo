@@ -9,7 +9,7 @@
       "approver": "51193",
       "approvedAt": "2026-11-30",
       "mergeTip": "af88fdf131a614a8b3c5a696d0381353a23c2e8a",
-      "release": "0.1.1",
+      "release": "0.2.0",
       "evidence": "No sample, tool, or framework consumer; ledger row grid-utility; search: git grep -nE 'Origo\\.Core\\.Grid|GridPos|GridCoordinateSystem|GridParser|\\bAstar\\b' a127edfa -- samples tools Origo.Core Origo.Core.Contracts Origo.Core.Kernel Origo.GodotAdapter Origo.ConsoleBridge Origo.TestSupport ':!**/*Tests/**' ':!tools/ApiInventoryTool*' ':!Origo.Core/Grid/**' ':!Origo.Core.Contracts/Grid/**'",
       "approvedBreakLines": [
         {
@@ -93,7 +93,7 @@
           "api": "T:public readonly Struct Origo.Core.Grid.GridPos : System.IEquatable<Origo.Core.Grid.GridPos>"
         }
       ],
-      "revisit": "0.2.0"
+      "revisit": "0.3.0"
     },
     {
       "id": "random-noise-0.1.1",
@@ -103,7 +103,7 @@
       "approver": "51193",
       "approvedAt": "2026-11-30",
       "mergeTip": "3795d3fd323c434ce267c52252ec50a96f08beff",
-      "release": "0.1.1",
+      "release": "0.2.0",
       "evidence": "No sample, tool, or framework consumer; ledger row random-noise; search: git grep -nE 'Origo\\.Core\\.Random|RandomNumberGenerator|NoiseMapGenerator|PersistentRandom' 9fbb8e8d -- samples tools Origo.Core Origo.Core.Contracts Origo.Core.Kernel Origo.GodotAdapter Origo.ConsoleBridge Origo.TestSupport ':!**/*Tests/**' ':!tools/ApiInventoryTool*' ':!Origo.Core/Random/**'",
       "approvedBreakLines": [
         {
@@ -163,7 +163,7 @@
           "api": "T:public static Class Origo.Core.Random.RandomNumberGenerator : "
         }
       ],
-      "revisit": "0.2.0"
+      "revisit": "0.3.0"
     },
     {
       "id": "archetype-loader-0.1.1",
@@ -173,7 +173,7 @@
       "approver": "51193",
       "approvedAt": "2026-12-05",
       "mergeTip": "178b4e0d4c54decc6779af0e80f60a77f0e480b9",
-      "release": "0.1.1",
+      "release": "0.2.0",
       "evidence": "No sample, tool, or framework consumer; ledger row archetype; search: git grep -nE 'SndArchetypeLoader|Origo\\.Core\\.Snd\\.Archetype' 9c0f0d42 -- samples tools Origo.Core Origo.Core.Contracts Origo.Core.Kernel Origo.GodotAdapter Origo.ConsoleBridge Origo.TestSupport ':!**/*Tests/**' ':!tools/ApiInventoryTool*' ':!Origo.Core/Snd/Archetype/**'",
       "approvedBreakLines": [
         {
@@ -189,7 +189,7 @@
           "api": "T:public static Class Origo.Core.Snd.Archetype.SndArchetypeLoader : "
         }
       ],
-      "revisit": "0.2.0"
+      "revisit": "0.3.0"
     },
     {
       "id": "plan-execution-0.1.1",
@@ -199,7 +199,7 @@
       "approver": "51193",
       "approvedAt": "2026-12-05",
       "mergeTip": "bf270edab2ae37f6646925ebb8d3a44c3f3c5f2f",
-      "release": "0.1.1",
+      "release": "0.2.0",
       "evidence": "No sample, tool, or framework consumer; ledger row plan-execution; search: git grep -nE 'PlanExecutionStrategyBase|Origo\\.Core\\.Planning' 08c915de -- samples tools Origo.Core Origo.Core.Contracts Origo.Core.Kernel Origo.GodotAdapter Origo.ConsoleBridge Origo.TestSupport ':!**/*Tests/**' ':!tools/ApiInventoryTool*' ':!Origo.Core.Contracts/Planning/**'",
       "approvedBreakLines": [
         {
@@ -343,7 +343,7 @@
           "api": "T:public abstract Class Origo.Core.Planning.PlanExecutionStrategyBase : Origo.Core.Snd.Strategy.LifecycleStrategyBase"
         }
       ],
-      "revisit": "0.2.0"
+      "revisit": "0.3.0"
     },
     {
       "id": "snd-extension-helpers-0.1.1",
@@ -353,7 +353,7 @@
       "approver": "51193",
       "approvedAt": "2026-12-05",
       "mergeTip": "d8ae9fca9136c4abc9c097e8e03ed1352a51d68c",
-      "release": "0.1.1",
+      "release": "0.2.0",
       "evidence": "No sample, tool, or framework consumer; ledger row snd-extension-helpers; search: git grep -nE '\\.(InvokeStrategy<|EnsureStrategy\\(|IsSameEntityAs\\(|TryGetNumeric\\(|GetNumeric\\(|EnsureReplaceableStrategy\\()' 5c8893c2 -- samples tools Origo.Core Origo.Core.Contracts Origo.Core.Kernel Origo.GodotAdapter Origo.ConsoleBridge Origo.TestSupport ':!**/*Tests/**' ':!tools/ApiInventoryTool*' ':!Origo.Core/Snd/**'",
       "approvedBreakLines": [
         {
@@ -401,7 +401,7 @@
           "api": "T:public static Class Origo.Core.Snd.TryGetNumericExtensions : "
         }
       ],
-      "revisit": "0.2.0"
+      "revisit": "0.3.0"
     }
   ]
 }

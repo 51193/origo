@@ -88,10 +88,10 @@ public class BackgroundSessionTests
 
         using var bg = (SessionRun)ctx.Runtime.SessionManager.CreateBackgroundSession("bg", "bg");
 
-        ((ISndContext)ctx).State.Blackboard.ProgressBlackboard!.SetValue("shared_key", 42);
+        ctx.Blackboard.ProgressBlackboard!.SetValue("shared_key", 42);
 
         // Background session shares the same ProgressBlackboard via SndContext.
-        var (found, value) = ((ISndContext)ctx).State.Blackboard.ProgressBlackboard!.TryGet<int>("shared_key");
+        var (found, value) = ctx.Blackboard.ProgressBlackboard!.TryGet<int>("shared_key");
         Assert.True(found);
         Assert.Equal(42, value);
     }
@@ -102,9 +102,9 @@ public class BackgroundSessionTests
         var (ctx, _) = CreateForegroundContext();
 
         using var bg = (SessionRun)ctx.Runtime.SessionManager.CreateBackgroundSession("bg", "bg");
-        ((ISndContext)ctx).State.Blackboard.ProgressBlackboard!.SetValue("from_bg", "hello");
+        ctx.Blackboard.ProgressBlackboard!.SetValue("from_bg", "hello");
 
-        var (found, value) = ((ISndContext)ctx).State.Blackboard.ProgressBlackboard!.TryGet<string>("from_bg");
+        var (found, value) = ctx.Blackboard.ProgressBlackboard!.TryGet<string>("from_bg");
         Assert.True(found);
         Assert.Equal("hello", value);
     }
@@ -409,8 +409,8 @@ public class BackgroundSessionTests
         bg.SessionBlackboard.SetValue("patrol_route", "north");
 
         // Write to ProgressBlackboard (shared with foreground).
-        ((ISndContext)ctx).State.Blackboard.ProgressBlackboard!.SetValue("generated_level_ready", true);
-        var (ready, _) = ((ISndContext)ctx).State.Blackboard.ProgressBlackboard!.TryGet<bool>("generated_level_ready");
+        ctx.Blackboard.ProgressBlackboard!.SetValue("generated_level_ready", true);
+        var (ready, _) = ctx.Blackboard.ProgressBlackboard!.TryGet<bool>("generated_level_ready");
         Assert.True(ready);
 
         // Save via ISndContext.
@@ -728,7 +728,7 @@ public class BackgroundSessionTests
         Assert.True(payload.Levels.ContainsKey("bg_level"));
 
         // Session topology should be persisted in progress blackboard.
-        var (found, bgIds) = ((ISndContext)ctx).State.Blackboard.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology);
+        var (found, bgIds) = ctx.Blackboard.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology);
         Assert.True(found);
         Assert.Contains("bg1=bg_level", bgIds);
     }
@@ -772,7 +772,7 @@ public class BackgroundSessionTests
         var (ctx, _) = CreateForegroundContext();
 
         // Set a stale but valid topology value (includes foreground + stale background).
-        ((ISndContext)ctx).State.Blackboard.ProgressBlackboard!.SetValue(
+        ctx.Blackboard.ProgressBlackboard!.SetValue(
             WellKnownKeys.SessionTopology,
             $"{ISessionManager.ForegroundKey}=test_level=false,stale=old=false");
 
@@ -780,7 +780,7 @@ public class BackgroundSessionTests
         ctx.FlushFrame();
 
         // SessionTopology should always include foreground session.
-        var (found, bgIds) = ((ISndContext)ctx).State.Blackboard.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology);
+        var (found, bgIds) = ctx.Blackboard.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology);
         Assert.True(found);
         Assert.Contains($"{ISessionManager.ForegroundKey}=test_level=false", bgIds);
 
@@ -799,7 +799,7 @@ public class BackgroundSessionTests
         ctx.Save.RequestSaveGame("save_sync_test");
         ctx.FlushFrame();
 
-        var (found, bgIds) = ((ISndContext)ctx).State.Blackboard.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology);
+        var (found, bgIds) = ctx.Blackboard.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology);
         Assert.True(found);
         Assert.Contains("bg_sync=bg_sync_level=true", bgIds);
         Assert.Contains("bg_nosync=bg_nosync_level=false", bgIds);
@@ -831,7 +831,7 @@ public class BackgroundSessionTests
         // Verify via another save: the persisted format records the correct flags.
         ctx.Save.RequestSaveGame("save_sync_rt2");
         ctx.FlushFrame();
-        var (found2, bgIds2) = ((ISndContext)ctx).State.Blackboard.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology);
+        var (found2, bgIds2) = ctx.Blackboard.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology);
         Assert.True(found2);
         Assert.Contains("bg_sync=bg_sync_level=true", bgIds2);
         Assert.Contains("bg_nosync=bg_nosync_level=false", bgIds2);
@@ -859,7 +859,7 @@ public class BackgroundSessionTests
         // The progress blackboard topology must reflect the full live session
         // set (foreground + restored background), not a foreground-only
         // value written while background sessions were still unmounting.
-        var (found, topology) = ((ISndContext)ctx).State.Blackboard.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology);
+        var (found, topology) = ctx.Blackboard.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology);
         Assert.True(found);
         Assert.Contains($"{ISessionManager.ForegroundKey}=test_level=false", topology);
         Assert.Contains("sim1=bg_sim=true", topology);
@@ -1019,25 +1019,25 @@ public class BackgroundSessionTests
 
         public static void Bind(List<string> events) => _events.Value = events;
 
-        public override void AfterSpawn(ISndEntity entity, ISndContext ctx) =>
+        public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx) =>
             _events.Value?.Add($"AfterSpawn:{entity.Name}");
 
-        public override void AfterLoad(ISndEntity entity, ISndContext ctx) =>
+        public override void AfterLoad(ISndEntity entity, IStrategyContext ctx) =>
             _events.Value?.Add($"AfterLoad:{entity.Name}");
 
-        public override void AfterAdd(ISndEntity entity, ISndContext ctx) =>
+        public override void AfterAdd(ISndEntity entity, IStrategyContext ctx) =>
             _events.Value?.Add($"AfterAdd:{entity.Name}");
 
-        public override void BeforeRemove(ISndEntity entity, ISndContext ctx) =>
+        public override void BeforeRemove(ISndEntity entity, IStrategyContext ctx) =>
             _events.Value?.Add($"BeforeRemove:{entity.Name}");
 
-        public override void BeforeSave(ISndEntity entity, ISndContext ctx) =>
+        public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx) =>
             _events.Value?.Add($"BeforeSave:{entity.Name}");
 
-        public override void BeforeQuit(ISndEntity entity, ISndContext ctx) =>
+        public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) =>
             _events.Value?.Add($"BeforeQuit:{entity.Name}");
 
-        public override void BeforeDead(ISndEntity entity, ISndContext ctx) =>
+        public override void BeforeDead(ISndEntity entity, IStrategyContext ctx) =>
             _events.Value?.Add($"BeforeDead:{entity.Name}");
     }
 
@@ -1048,7 +1048,7 @@ public class BackgroundSessionTests
 
         public static void Bind(List<string> events) => _events.Value = events;
 
-        public override void BeforeSave(ISndEntity entity, ISndContext ctx)
+        public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx)
         {
             entity.SetData("flushed_flag", true);
             _events.Value?.Add($"BeforeSaveWrite:{entity.Name}");
@@ -1058,10 +1058,10 @@ public class BackgroundSessionTests
     [StrategyIndex(_topologyOverwriteStrategyIndex)]
     private sealed class TopologyOverwriteStrategy : LifecycleStrategyBase
     {
-        public override void BeforeSave(ISndEntity entity, ISndContext ctx)
+        public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx)
         {
             // Deliberately attempts to corrupt the framework-owned topology key.
-            ((ISndContext)ctx).State.Blackboard.ProgressBlackboard!.SetValue(
+            ctx.ProgressBlackboard!.SetValue(
                 WellKnownKeys.SessionTopology, "__foreground__=corrupted_level=false");
         }
     }
@@ -1069,14 +1069,14 @@ public class BackgroundSessionTests
     [StrategyIndex(_sessionCreateBeforeSaveStrategyIndex)]
     private sealed class CreateSessionBeforeSaveStrategy : LifecycleStrategyBase
     {
-        public override void BeforeSave(ISndEntity entity, ISndContext ctx) =>
+        public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx) =>
             entity.OwningSession.SessionManager.CreateBackgroundSession("hook_background_session", "hook_background_session");
     }
 
     [StrategyIndex(_sessionDestroyBeforeSaveStrategyIndex)]
     private sealed class DestroySessionBeforeSaveStrategy : LifecycleStrategyBase
     {
-        public override void BeforeSave(ISndEntity entity, ISndContext ctx) =>
+        public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx) =>
             entity.OwningSession.SessionManager.DestroySession(ISessionManager.ForegroundKey);
     }
 
@@ -1087,7 +1087,7 @@ public class BackgroundSessionTests
 
         public static void Bind(Action onProcess) => _onProcess.Value = onProcess;
 
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) =>
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) =>
             _onProcess.Value?.Invoke();
     }
 
@@ -1098,6 +1098,6 @@ public class BackgroundSessionTests
 
         public static void Bind(List<string> seen) => _seen.Value = seen;
 
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) => _seen.Value?.Add(entity.OwningSession.LevelId);
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) => _seen.Value?.Add(entity.OwningSession.LevelId);
     }
 }

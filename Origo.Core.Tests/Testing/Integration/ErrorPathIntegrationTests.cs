@@ -100,14 +100,14 @@ public class ErrorPathIntegrationTests
     [StrategyIndex("test.int.err.deferred_counter")]
     private sealed class DeferredCounterStrategy : LifecycleStrategyBase
     {
-        public override void AfterSpawn(ISndEntity entity, ISndContext ctx) => entity.SetData("count", 0);
+        public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx) => entity.SetData("count", 0);
 
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
             var count = entity.GetData<int>("count");
             entity.SetData("count", count + 1);
 
-            ctx.Runtime.Deferred.EnqueueBusinessDeferred(() =>
+            ctx.EnqueueBusinessDeferred(() =>
             {
                 if (count > 0)
                     entity.SetData("deferred_ran", true);

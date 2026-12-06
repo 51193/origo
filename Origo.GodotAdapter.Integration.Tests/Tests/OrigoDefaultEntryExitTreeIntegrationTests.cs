@@ -98,6 +98,6 @@ public partial class OrigoDefaultEntryExitTreeIntegrationTests : IDeferredTestFi
     {
         public static int BeforeQuitCalls;
 
-        public override void BeforeQuit(ISndEntity entity, ISndContext ctx) => BeforeQuitCalls++;
+        public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) => BeforeQuitCalls++;
     }
 }

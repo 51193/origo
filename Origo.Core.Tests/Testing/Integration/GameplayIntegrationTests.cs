@@ -146,19 +146,6 @@ public class GameplayIntegrationTests
         }
     }
 
-    [Fact]
-    public void ConsoleCommand_DuringFrame()
-    {
-        var harness = GameplaySimulationHarness.Create()
-            .WithStrategy(() => new ConsoleCommandStrategy())
-            .Build();
-
-        harness.SpawnEntity("logger", [TestStrategyIndices.ConsoleCmd]);
-
-        harness.DriveFrame();
-
-        Assert.Contains(harness.ConsoleOutput, s => s.Contains("Snd count:"));
-    }
 
     [Fact]
     public void FullGameLoopRoundTrip_SaveDisposeReload()
@@ -219,7 +206,7 @@ public class GameplayIntegrationTests
     [StrategyIndex(TestStrategyIndices.PeerLookup)]
     private sealed class PeerLookupStrategy : LifecycleStrategyBase
     {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
             var peer = entity.OwningSession.FindByName("peer");
             if (peer is not null)
@@ -234,14 +221,14 @@ public class GameplayIntegrationTests
     [StrategyIndex(TestStrategyIndices.BlackboardWriter)]
     private sealed class BbWriterStrategy : LifecycleStrategyBase
     {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) =>
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) =>
             entity.OwningSession.SessionBlackboard.SetValue("bridge_value", "from_writer");
     }
 
     [StrategyIndex(TestStrategyIndices.BlackboardReader)]
     private sealed class BbReaderStrategy : LifecycleStrategyBase
     {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
             var (found, value) = entity.OwningSession.SessionBlackboard.TryGet<string>("bridge_value");
             if (found)
@@ -252,19 +239,13 @@ public class GameplayIntegrationTests
     [StrategyIndex(TestStrategyIndices.DeferredProbe)]
     private sealed class DeferredProbeStrategy : LifecycleStrategyBase
     {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) =>
-            ctx.Runtime.Deferred.EnqueueBusinessDeferred(() => entity.SetData("deferred_ran", true));
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) =>
+            ctx.EnqueueBusinessDeferred(() => entity.SetData("deferred_ran", true));
     }
 
     [StrategyIndex(TestStrategyIndices.KillProbeInt)]
     private sealed class KillProbeIntegrationStrategy : SharedKillProbeStrategy { }
 
-    [StrategyIndex(TestStrategyIndices.ConsoleCmd)]
-    private sealed class ConsoleCommandStrategy : LifecycleStrategyBase
-    {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) =>
-            ctx.Runtime.ConsoleAccess.TrySubmitConsoleCommand("snd_count");
-    }
 
     [StrategyIndex(TestStrategyIndices.HpObserverInt)]
     [ObserveData("hp")]

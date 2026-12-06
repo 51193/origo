@@ -143,13 +143,13 @@ public class InvokeStrategyCommandHandlerTests
     [StrategyIndex(_queryNameIndex)]
     private sealed class QueryNameStrategy : ActiveStrategyBase
     {
-        public override object? Invoke(ISndEntity entity, ISndContext ctx, object? input) => entity.Name;
+        public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input) => entity.Name;
     }
 
     [StrategyIndex(_cmdWithInputIndex)]
     private sealed class CmdWithInputStrategy : ActiveStrategyBase
     {
-        public override object? Invoke(ISndEntity entity, ISndContext ctx, object? input) => $"received input: {input}";
+        public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input) => $"received input: {input}";
     }
 
     // ── Test output channel ────────────────────────────────────────────

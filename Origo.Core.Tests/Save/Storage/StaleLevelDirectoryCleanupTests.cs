@@ -111,8 +111,8 @@ public class StaleLevelDirectoryCleanupTests
 
         public ISndEntity CreateEntity(SndMetaData metaData)
         {
-            _topology!.BindContext(_context!);
-            var entity = _world!.CreateEntity(new TestNodeFactory(), _context!, _logger, _topology);
+            _topology!.BindContext(_context!.Strategy());
+            var entity = _world!.CreateEntity(new TestNodeFactory(), _context!.Hooks(), _logger, _topology);
             entity.Name = metaData.Name;
             _entities.Add(entity);
             ((IEntityLifecycle)entity).RecoverForLifecycle(metaData);

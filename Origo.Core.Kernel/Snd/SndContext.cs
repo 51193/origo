@@ -36,20 +36,46 @@ namespace Origo.Core.Snd;
 ///         implementing a dedicated <c>ISnd*</c> interface.
 ///     </para>
 /// </summary>
-internal sealed class SndContext : ISndContext
+internal sealed class SndContext : ISndContext, ISndHookContextSource
 {
     internal readonly SystemRun _systemRun;
     internal readonly List<ISaveMetaContributor> _saveMetaContributors = [];
-    private bool _bootstrapped;
-    private bool _switchTeardownInProgress;
-    private bool _bootstrapCompleted;
+    private enum SndBootstrapPhase
+    {
+        Created,
+        Bootstrapped,
+        Completed,
+    }
+
+    private enum SndBlockingPhase
+    {
+        Workflow,
+        BeforeSave,
+        SwitchTeardown,
+    }
+
+    /// <summary>
+    ///     Shutdown transition table: the first active phase in this order
+    ///     rejects Shutdown with its message. Session processing is checked
+    ///     after these blocking phases.
+    /// </summary>
+    private static readonly (SndBlockingPhase Phase, string Message)[] _shutdownBlockers =
+    [
+        (SndBlockingPhase.SwitchTeardown,
+            "SndContext.Shutdown cannot run while a level switch is tearing down the foreground."),
+        (SndBlockingPhase.BeforeSave,
+            "SndContext.Shutdown cannot run while a BeforeSave hook is executing."),
+        (SndBlockingPhase.Workflow,
+            "SndContext.Shutdown cannot run while a lifecycle workflow (load/save/change-level) is in progress."),
+    ];
+
     private readonly SndContextParameters _parameters;
     private readonly SndShutdownState _shutdownState = new();
     private readonly Lock _persistenceGate = new();
     internal int _pendingPersistenceRequests;
     internal ProgressRun? _progressRun;
-    private bool _workflowInProgress;
-    private int _beforeSaveSessionMutationGuardDepth;
+    private readonly List<SndBlockingPhase> _blockingPhases = [];
+    private SndBootstrapPhase _bootstrapPhase;
 
     /// <summary>
     ///     Constructs the SND context and initializes all companion objects,
@@ -136,11 +162,11 @@ internal sealed class SndContext : ISndContext
     public void Bootstrap()
     {
         ThrowIfShutdown();
-        if (_bootstrapped)
+        if (_bootstrapPhase != SndBootstrapPhase.Created)
             throw new InvalidOperationException(
                 "SndContext.Bootstrap has already been executed. Bootstrap must be called exactly once.");
 
-        _bootstrapped = true;
+        _bootstrapPhase = SndBootstrapPhase.Bootstrapped;
         EnsureSceneHostReady();
 
         _parameters.ConfigureConverters?.Invoke(Runtime.SndWorld.ConverterRegistry);
@@ -179,36 +205,12 @@ internal sealed class SndContext : ISndContext
             return;
         }
 
-        if (_switchTeardownInProgress)
-            throw new InvalidOperationException(
-                "SndContext.Shutdown cannot run while a level switch is tearing down the foreground.");
+        // The blocking-phase table owns the rejection precedence. A level
+        // switch teardown outranks a nested BeforeSave, which outranks the
+        // workflow body; session processing is checked after the workflow.
+        if (FirstBlockingPhase() is { } blockingPhase)
+            throw new InvalidOperationException(ShutdownBlockerMessage(blockingPhase));
 
-
-        // A BeforeSave hook runs inside the session-mutation guard. Tearing the
-        // progress run down here would remove sessions/current while the save
-        // workflow is still active; reject the call before any cleanup instead.
-        // Kept before the workflow-body guard so a BeforeSave hook receives the
-        // more specific message.
-        if (IsSessionSetMutationForbidden)
-            throw new InvalidOperationException(
-                "SndContext.Shutdown cannot run while a BeforeSave hook is executing.");
-
-        // A lifecycle workflow body (load / save / change-level) still owns the
-        // progress run it is creating or serializing. Tearing it down here would
-        // let the workflow continue against a disposed run; reject instead and
-        // let the workflow complete or fail on its own terms. Nested shutdown
-        // requests from quit hooks during workflow teardown hit the
-        // shutdown-attempt branch above and are resolved by the workflow
-        // owner after its cleanup attempt, so this guard cannot break that path.
-        if (_workflowInProgress)
-            throw new InvalidOperationException(
-                "SndContext.Shutdown cannot run while a lifecycle workflow " +
-                "(load/save/change-level) is in progress.");
-
-        // A strategy/hook running inside the frame's session processing or kill
-        // sweep still owns the scene host iteration. Disposing the progress run
-        // here would empty the host mid-iteration and make the count guard or
-        // physical removal throw after the terminal state was committed.
         if (_progressRun is { IsSessionOperationInProgress: true })
             throw new InvalidOperationException(
                 "SndContext.Shutdown cannot run while session entities are being " +
@@ -390,6 +392,16 @@ internal sealed class SndContext : ISndContext
 
     /// <inheritdoc />
     ISndContextContent ISndContext.Content => _contentFacet ??= new SndContextContent(this);
+    private SndHookContexts? _hookContexts;
+
+    /// <summary>Entity-facing capability views; each hook phase receives only its view.</summary>
+    internal SndHookContexts HookContexts => _hookContexts ??= new SndHookContexts(
+        new SndStrategyContext(this),
+        new SndBeforeSaveContext(this),
+        new SndBeforeQuitContext(this));
+
+    /// <inheritdoc />
+    SndHookContexts ISndHookContextSource.HookContexts => HookContexts;
     /// <summary>Template cloning and metadata resolution.</summary>
     internal ISndTemplateAccess Template { get; }
     /// <summary>Console command submission and output subscription.</summary>
@@ -430,10 +442,10 @@ internal sealed class SndContext : ISndContext
     }
 
     /// <summary>True while a lifecycle workflow (load/save/change-level) is executing.</summary>
-    internal bool IsWorkflowInProgress => _workflowInProgress;
+    internal bool IsWorkflowInProgress => HasBlockingPhase(SndBlockingPhase.Workflow);
 
     /// <summary>True after the bootstrap entry-load workflow has mounted successfully.</summary>
-    internal bool IsBootstrapCompleted => _bootstrapCompleted;
+    internal bool IsBootstrapCompleted => _bootstrapPhase == SndBootstrapPhase.Completed;
 
     /// <summary>
     ///     Enter a lifecycle workflow guard. Ensures only one workflow
@@ -444,15 +456,15 @@ internal sealed class SndContext : ISndContext
     /// </exception>
     internal void BeginWorkflow()
     {
-        if (_workflowInProgress)
+        if (HasBlockingPhase(SndBlockingPhase.Workflow))
             throw new InvalidOperationException(
                 "A lifecycle workflow (load/save/change-level) is already in progress. " +
                 "Concurrent workflow operations are not supported.");
-        _workflowInProgress = true;
+        PushBlockingPhase(SndBlockingPhase.Workflow);
     }
 
     /// <summary>Exit the lifecycle workflow guard.</summary>
-    internal void EndWorkflow() => _workflowInProgress = false;
+    internal void EndWorkflow() => PopBlockingPhase(SndBlockingPhase.Workflow);
 
     /// <summary>
     ///     True while BeforeSave hooks are executing. Session-set mutation
@@ -460,16 +472,38 @@ internal sealed class SndContext : ISndContext
     ///     SaveCoordinator already snapshotted the topology and session list
     ///     that will be serialized.
     /// </summary>
-    internal bool IsSessionSetMutationForbidden => _beforeSaveSessionMutationGuardDepth > 0;
+    internal bool IsSessionSetMutationForbidden => HasBlockingPhase(SndBlockingPhase.BeforeSave);
 
-    internal void EnterBeforeSaveSessionMutationGuard() => _beforeSaveSessionMutationGuardDepth++;
+    internal void EnterBeforeSaveSessionMutationGuard() => PushBlockingPhase(SndBlockingPhase.BeforeSave);
 
-    internal void ExitBeforeSaveSessionMutationGuard()
+    internal void ExitBeforeSaveSessionMutationGuard() => PopBlockingPhase(SndBlockingPhase.BeforeSave);
+
+    private bool HasBlockingPhase(SndBlockingPhase phase) => _blockingPhases.Contains(phase);
+
+    private void PushBlockingPhase(SndBlockingPhase phase) => _blockingPhases.Add(phase);
+
+    private void PopBlockingPhase(SndBlockingPhase phase)
     {
-        if (_beforeSaveSessionMutationGuardDepth == 0)
+        if (_blockingPhases.Count == 0 || _blockingPhases[^1] != phase)
             throw new InvalidOperationException(
-                "BeforeSave session-mutation guard is not active.");
-        _beforeSaveSessionMutationGuardDepth--;
+                $"Lifecycle phase '{phase}' is not the active blocking phase.");
+        _blockingPhases.RemoveAt(_blockingPhases.Count - 1);
+    }
+
+    private SndBlockingPhase? FirstBlockingPhase()
+    {
+        foreach (var (phase, _) in _shutdownBlockers)
+            if (HasBlockingPhase(phase))
+                return phase;
+        return null;
+    }
+
+    private static string ShutdownBlockerMessage(SndBlockingPhase phase)
+    {
+        foreach (var (candidate, message) in _shutdownBlockers)
+            if (candidate == phase)
+                return message;
+        throw new InvalidOperationException($"No shutdown blocker message for '{phase}'.");
     }
 
     private void CancelPendingDeferredRequests(ref Exception? failure)
@@ -650,8 +684,8 @@ internal sealed class SndContext : ISndContext
                     Runtime.Logger);
             });
 
-            if (_bootstrapped)
-                _bootstrapCompleted = true;
+            if (_bootstrapPhase != SndBootstrapPhase.Created)
+                _bootstrapPhase = SndBootstrapPhase.Completed;
         });
     }
 
@@ -812,9 +846,9 @@ internal sealed class SndContext : ISndContext
         }
     }
 
-    internal void BeginSwitchTeardown() => _switchTeardownInProgress = true;
+    internal void BeginSwitchTeardown() => PushBlockingPhase(SndBlockingPhase.SwitchTeardown);
 
-    internal void EndSwitchTeardown() => _switchTeardownInProgress = false;
+    internal void EndSwitchTeardown() => PopBlockingPhase(SndBlockingPhase.SwitchTeardown);
 
     internal void ThrowIfShutdown()
     {
@@ -878,4 +912,96 @@ internal sealed class SndContext : ISndContext
         public string EntryConfigPath => owner.EntryConfigPath;
     }
 
+    /// <summary>Runtime hook view: game state, deferred work, progress state machines, reads, and a save request.</summary>
+    private sealed class SndStrategyContext(SndContext owner) : IStrategyContext
+    {
+        private SndArchiveReadAccess? _archive;
+        private SndContentReadContext? _content;
+
+        public IBlackboard SystemBlackboard => owner.Blackboard.SystemBlackboard;
+
+        public IBlackboard? ProgressBlackboard => owner.Blackboard.ProgressBlackboard;
+
+        public void EnqueueBusinessDeferred(Action action) => owner.Deferred.EnqueueBusinessDeferred(action);
+
+        public int GetPendingPersistenceRequestCount() => owner.Deferred.GetPendingPersistenceRequestCount();
+
+        public bool IsPersistenceIdle => owner.Deferred.IsPersistenceIdle;
+
+        public IStateMachineContainer? ProgressStateMachines => owner.StateMachines.GetProgressStateMachines();
+
+        public IStrategyArchiveReadAccess ArchiveFiles =>
+            _archive ??= new SndArchiveReadAccess(owner.ArchiveFileAccess);
+
+        public IStrategyContentReadAccess Content =>
+            _content ??= new SndContentReadContext(owner.FileAccess, owner.Template);
+
+        public void RequestSaveGame(string newSaveId) => owner.Save.RequestSaveGame(newSaveId);
+    }
+
+    /// <summary>BeforeSave hook view: the save workflow owns the write; extra files are writable for this snapshot.</summary>
+    private sealed class SndBeforeSaveContext(SndContext owner) : IBeforeSaveContext
+    {
+        private SndContentReadContext? _content;
+
+        public IBlackboard SystemBlackboard => owner.Blackboard.SystemBlackboard;
+
+        public IBlackboard? ProgressBlackboard => owner.Blackboard.ProgressBlackboard;
+
+        public void EnqueueBusinessDeferred(Action action) => owner.Deferred.EnqueueBusinessDeferred(action);
+
+        public int GetPendingPersistenceRequestCount() => owner.Deferred.GetPendingPersistenceRequestCount();
+
+        public bool IsPersistenceIdle => owner.Deferred.IsPersistenceIdle;
+
+        public ISndArchiveFileAccess ArchiveFiles => owner.ArchiveFileAccess;
+
+        public IStrategyContentReadAccess Content =>
+            _content ??= new SndContentReadContext(owner.FileAccess, owner.Template);
+    }
+
+    /// <summary>BeforeQuit hook view: teardown is read-only for save files and cannot request a save.</summary>
+    private sealed class SndBeforeQuitContext(SndContext owner) : IBeforeQuitContext
+    {
+        private SndArchiveReadAccess? _archive;
+        private SndContentReadContext? _content;
+
+        public IBlackboard SystemBlackboard => owner.Blackboard.SystemBlackboard;
+
+        public IBlackboard? ProgressBlackboard => owner.Blackboard.ProgressBlackboard;
+
+        public void EnqueueBusinessDeferred(Action action) => owner.Deferred.EnqueueBusinessDeferred(action);
+
+        public int GetPendingPersistenceRequestCount() => owner.Deferred.GetPendingPersistenceRequestCount();
+
+        public bool IsPersistenceIdle => owner.Deferred.IsPersistenceIdle;
+
+        public IStrategyArchiveReadAccess ArchiveFiles =>
+            _archive ??= new SndArchiveReadAccess(owner.ArchiveFileAccess);
+
+        public IStrategyContentReadAccess Content =>
+            _content ??= new SndContentReadContext(owner.FileAccess, owner.Template);
+    }
+
+    private sealed class SndArchiveReadAccess(ISndArchiveFileAccess archive) : IStrategyArchiveReadAccess
+    {
+        public DataSourceNode ReadFile(string relativePath) => archive.ReadFile(relativePath);
+
+        public bool FileExists(string relativePath) => archive.FileExists(relativePath);
+
+        public T ReadObject<T>(string relativePath) => archive.ReadObject<T>(relativePath);
+    }
+
+    private sealed class SndContentReadContext(ISndFileAccess files, ISndTemplateAccess templates)
+        : IStrategyContentReadAccess
+    {
+        public DataSourceNode ReadFile(string path) => files.ReadFile(path);
+
+        public bool FileExists(string path) => files.FileExists(path);
+
+        public T ReadObject<T>(string path) => files.ReadObject<T>(path);
+
+        public SndMetaData CloneTemplate(string templateKey, string? overrideName = null) =>
+            templates.CloneTemplate(templateKey, overrideName);
+    }
 }

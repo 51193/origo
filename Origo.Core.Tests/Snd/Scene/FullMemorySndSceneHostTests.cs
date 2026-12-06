@@ -68,7 +68,7 @@ public class FullMemorySndSceneHostTests
 
         var ex = Assert.Throws<InvalidOperationException>(() =>
             host.CreateEntity(CreateMeta("E")));
-        Assert.Contains("ISndContext", ex.Message);
+        Assert.Contains("hook contexts", ex.Message);
     }
 
     [Fact]

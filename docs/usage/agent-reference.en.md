@@ -58,12 +58,12 @@ behavior and `ObserverStrategyBase` for data observation.
 [StrategyIndex("game.health")]
 public sealed class HealthStrategy : LifecycleStrategyBase
 {
-    public override void AfterSpawn(ISndEntity entity, ISndContext ctx)
+    public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx)
     {
         entity.SetData("hp", 100);
     }
 
-    public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+    public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
     {
         var (found, hp) = entity.TryGetData<int>("hp");
         if (found && hp <= 0)
@@ -84,14 +84,14 @@ public sealed class HealthStrategy : LifecycleStrategyBase
 public sealed class HpWatcher : ObserverStrategyBase
 {
     public override void OnDataChanged(
-        ISndEntity entity, ISndContext ctx, ISndEntity target,
+        ISndEntity entity, IStrategyContext ctx, ISndEntity target,
         string dataKey, TypedData oldValue, TypedData newValue)
     {
         var (found, hp) = newValue.TryGetInt32(out var value)
             ? (true, value)
             : (false, 0);
         if (found && hp <= 0)
-            ctx.Persistence.Save.RequestSaveGame("game_over");
+            ctx.RequestSaveGame("game_over");
     }
 }
 ```
@@ -141,16 +141,22 @@ save-slot operations, and help. The authoritative command list is
 
 ## Contract surface
 
-`ISndContext` exposes capabilities through typed companion properties:
+Strategy hooks receive a capability-scoped view, not the host facade:
 
-- `State` (exposes `Blackboard`, `StateMachines`, and `StateMachineContext`)
-- `Runtime` (exposes `Deferred` and `ConsoleAccess`)
-- `Persistence` (exposes `Save`, `Lifecycle`, `ArchiveFileAccess`, `SaveRootPath`, and `InitialSaveRootPath`)
-- `Content` (exposes `Template`, `FileAccess`, and `EntryConfigPath`)
+| Hook(s) | Context | Capabilities |
+|---|---|---|
+| `Process`, `AfterSpawn`, `AfterLoad`, `AfterAdd`, `BeforeRemove`, `BeforeDead`, observer hooks, active `Invoke` | `IStrategyContext` | blackboards, deferred work, progress state machines, read-only archive/content, `RequestSaveGame` |
+| `BeforeSave` | `IBeforeSaveContext` | blackboards, deferred work, read-only content, save-scoped archive writes; no save request or state machines |
+| `BeforeQuit` | `IBeforeQuitContext` | blackboards, deferred work, read-only content/archive; no writes, save request, or state machines |
 
-It also exposes `Bootstrap` and `Shutdown`. `Shutdown` is idempotent and
-rejects teardown while a load/save/change-level workflow is in progress or
-while a level-switch teardown owns the session set.
+A save is written as one consistent snapshot: only `BeforeSave` may write
+save-scoped `extra/` files, and the save workflow installs the snapshot.
+Hooks cannot call `Bootstrap`, `Shutdown`, load/continue/delete/level-switch,
+submit console commands, or write static resources.
+
+`ISndContext` remains the host/UI facade: `Bootstrap`, `Shutdown`, and the
+four companion facets (`State`, `Runtime`, `Persistence`, `Content`). See
+[Strategy Lifecycle](strategy-lifecycle.en.md) for the hook-side contract.
 
 Interface declarations, member signatures, package ownership, and overloads:
 [generated contract API](../generated/contract-api.en.md).

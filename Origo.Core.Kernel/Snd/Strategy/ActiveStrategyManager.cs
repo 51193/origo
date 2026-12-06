@@ -68,7 +68,7 @@ internal sealed class ActiveStrategyManager
     }
 
     /// <summary>Invokes the strategy actively and returns the result.</summary>
-    public object? Invoke(ISndEntity entity, ISndContext ctx, string index, object? input)
+    public object? Invoke(ISndEntity entity, IStrategyContext ctx, string index, object? input)
     {
         if (!_active.TryGetValue(index, out var active))
             throw new InvalidOperationException(

@@ -27,14 +27,14 @@ public class LifecycleStrategyBaseTests
         entity.SetData("score", 7);
         ISndContext ctx = NullSndContext.Instance;
 
-        strategy.Process(entity, 0.016, ctx);
-        strategy.AfterSpawn(entity, ctx);
-        strategy.AfterLoad(entity, ctx);
-        strategy.AfterAdd(entity, ctx);
-        strategy.BeforeRemove(entity, ctx);
-        strategy.BeforeSave(entity, ctx);
-        strategy.BeforeQuit(entity, ctx);
-        strategy.BeforeDead(entity, ctx);
+        strategy.Process(entity, 0.016, ctx.Strategy());
+        strategy.AfterSpawn(entity, ctx.Strategy());
+        strategy.AfterLoad(entity, ctx.Strategy());
+        strategy.AfterAdd(entity, ctx.Strategy());
+        strategy.BeforeRemove(entity, ctx.Strategy());
+        strategy.BeforeSave(entity, ctx.BeforeSave());
+        strategy.BeforeQuit(entity, ctx.BeforeQuit());
+        strategy.BeforeDead(entity, ctx.Strategy());
 
         Assert.Equal(7, entity.GetData<int>("score"));
     }
@@ -46,7 +46,7 @@ public class LifecycleStrategyBaseTests
         var entity = new StubSndEntity("e");
         ISndContext ctx = NullSndContext.Instance;
 
-        var ex = Record.Exception(() => strategy.Process(entity, 0.016, ctx));
+        var ex = Record.Exception(() => strategy.Process(entity, 0.016, ctx.Strategy()));
         Assert.Null(ex);
     }
 
@@ -70,7 +70,7 @@ public class LifecycleStrategyBaseTests
         var entity = session.Spawn(new SndMetaData { Name = "e" });
 
         var strategy = new TestLifecycleStrategyKillSelf();
-        strategy.Process(entity, 0.016, ctx);
+        strategy.Process(entity, 0.016, ctx.Strategy());
 
         Assert.True(entity.IsPendingKill);
     }
@@ -96,7 +96,7 @@ public class LifecycleStrategyBaseTests
         session.Spawn(new SndMetaData { Name = "B" });
 
         var strategy = new TestLifecycleStrategyKillOther();
-        strategy.Process(entityA, 0.016, ctx);
+        strategy.Process(entityA, 0.016, ctx.Strategy());
 
         Assert.False(entityA.IsPendingKill);
         var entityB = session.FindByName("B");
@@ -158,7 +158,7 @@ public class LifecycleStrategyBaseTests
     [StrategyIndex(_selfRemoveThenThrowIdx)]
     private sealed class SelfRemoveThenThrowStrategy : LifecycleStrategyBase
     {
-        public override void AfterAdd(ISndEntity entity, ISndContext ctx)
+        public override void AfterAdd(ISndEntity entity, IStrategyContext ctx)
         {
             // Removes itself through the public API (which already releases
             // the pool reference), then fails: the Add rollback must not
@@ -206,9 +206,9 @@ public class LifecycleStrategyBaseTests
         private static readonly AsyncLocal<int> _processCalls = new();
         public static int ProcessCalls { get => _processCalls.Value; set => _processCalls.Value = value; }
 
-        public override void AfterAdd(ISndEntity entity, ISndContext ctx) => throw new InvalidOperationException("AfterAdd boom");
+        public override void AfterAdd(ISndEntity entity, IStrategyContext ctx) => throw new InvalidOperationException("AfterAdd boom");
 
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) => ProcessCalls++;
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) => ProcessCalls++;
     }
 
     private sealed class TestLifecycleStrategy : LifecycleStrategyBase
@@ -217,17 +217,17 @@ public class LifecycleStrategyBaseTests
 
     private sealed class TestLifecycleStrategyWithAdd : LifecycleStrategyBase
     {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) => entity.AddStrategy("some.new.strategy");
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) => entity.AddStrategy("some.new.strategy");
     }
 
     private sealed class TestLifecycleStrategyKillSelf : LifecycleStrategyBase
     {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) => entity.OwningSession.RequestKillEntity(entity.Name);
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) => entity.OwningSession.RequestKillEntity(entity.Name);
     }
 
     private sealed class TestLifecycleStrategyKillOther : LifecycleStrategyBase
     {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) => entity.OwningSession.RequestKillEntity("B");
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) => entity.OwningSession.RequestKillEntity("B");
     }
 
     [StrategyIndex(_killSelfIdx)]
@@ -236,7 +236,7 @@ public class LifecycleStrategyBaseTests
         private static readonly AsyncLocal<List<string>> _processCalls = new();
         public static List<string> ProcessCalls => _processCalls.Value ??= [];
 
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
             ProcessCalls.Add($"kill_self:{entity.Name}");
             entity.OwningSession.RequestKillEntity(entity.Name);
@@ -249,7 +249,7 @@ public class LifecycleStrategyBaseTests
         private static readonly AsyncLocal<bool> _called = new();
         public static bool Called { get => _called.Value; set => _called.Value = value; }
 
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) => Called = true;
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) => Called = true;
     }
 
     private static (FullMemorySndSceneHost host, SndContext ctx) CreateHost(Action<SndWorld> configureWorld)
@@ -290,7 +290,7 @@ public class LifecycleStrategyBaseTests
     [StrategyIndex(_spawnInProcessIdx)]
     private sealed class SpawnInProcessStrategy : LifecycleStrategyBase
     {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
             => entity.OwningSession.Spawn(new SndMetaData
             {
                 Name = "spawned_in_process",
@@ -311,7 +311,7 @@ public class LifecycleStrategyBaseTests
     {
         public static bool ChildProcessed { get; set; }
 
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
             // The child stops after one generation: on the pre-fix host it is
             // processed in the same frame, which is the regression. A fully
@@ -333,14 +333,14 @@ public class LifecycleStrategyBaseTests
     {
         public static bool Processed { get; set; }
 
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
             => Processed = true;
     }
 
     [StrategyIndex(_balancedMutationIdx)]
     private sealed class BalancedMutationStrategy : LifecycleStrategyBase
     {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
             => _processMutation?.Invoke();
     }
 

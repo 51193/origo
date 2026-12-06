@@ -8,6 +8,11 @@ Repository-facing maintenance changes that do not change user-visible runtime, p
 
 ### Development and Verification Tooling
 
+- **`SndContext` lifecycle phases are explicit** — the boolean flags and the
+  ordered `Shutdown` guard chain were replaced by a bootstrap phase, a blocking
+  phase stack, and a shutdown transition table. Hook-initiated `Shutdown`,
+  load/level-switch, and console-command tests were removed because the new
+  hook contexts no longer expose those operations.
 - **Demo continue smoke uses a fresh user-data home** — the Bash and
   PowerShell gates ran the continue acceptance smoke in the benchmark
   smoke's home, so the "no save slot" branch still saw the benchmark

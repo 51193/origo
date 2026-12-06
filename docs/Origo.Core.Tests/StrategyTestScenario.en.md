@@ -26,15 +26,12 @@ Ensures that the framework's Harness correctly simulates EntityStrategy's Proces
 | `RunFrame_ExecutesDeferredActions` | RunFrame executes deferred actions | strategy-testing: Deferred actions |
 | `Build_CallsAfterSpawn` | Build automatically triggers AfterSpawn → max_hp=200 | strategy-testing: Phase 1 |
 | `SaveRequest_IsRecorded` | SaveRequests list records save requests | strategy-testing: Phase 3 |
-| `LoadRequest_IsRecorded` | LoadRequests list records load requests | strategy-testing: Phase 3 |
 | `SystemBlackboardConfig_IsAccessible` | After WithSystemConfig, strategy can read SystemBlackboard | strategy-testing |
 | `ProgressBlackboardConfig_IsAccessible` | After WithProgressConfig, strategy can read ProgressBlackboard | strategy-testing |
 | `SessionBlackboardConfig_IsAccessible` | After WithSessionConfig, strategy can read SessionBlackboard | strategy-testing |
 | `EntityName_DefaultsAndCanBeOverridden` | Default __test_entity__; WithEntityName("MyPlayer") overrides | strategy-testing |
 | `Template_CanBeRegisteredAndCloned` | After WithTemplate, strategy can Clone to get template data | strategy-testing |
 | `TriggerLifecycleHooks_ExecuteStrategyHooks` | After 3 hooks triggered, hook_count=3 | strategy-testing |
-| `LevelSwitchRequest_IsRecorded` | LevelSwitchRequests list records level switches | strategy-testing |
-| `ConsoleCommand_IsRecorded` | ConsoleCommands list records console commands | strategy-testing |
 | `MultipleFrames_AccumulateCorrectly` | After 100 frames, frame_count=100 | strategy-testing |
 | `TryGetEntityData_ReturnsTrueForExistingKey` | TryGetEntityData returns (true, value) for existing key | strategy-testing |
 
@@ -75,10 +72,7 @@ Ensures that the framework's Harness correctly simulates EntityStrategy's Proces
 | `CustomEntityName_PassedToStrategy` | After WithEntityName("MyCustomEntity"), strategy gets it via entity.Name | strategy-testing: ActiveStrategy |
 | `Strategy_EnqueueBusinessDeferred_TracksCount` | Invoke → FlushDeferredActions; DeferredActionCount=1 | strategy-testing: Deferred actions |
 | `Strategy_MultipleDeferredActions_TracksAll` | WithData("defer_count", 3) → Invoke → Flush; count=3 | strategy-testing: Deferred actions |
-| `Strategy_SubmitConsoleCommand_TracksInList` | After Invoke, ConsoleCommands contains "test_command arg1" | strategy-testing: Console |
 | `Strategy_RequestSave_TracksRequest` | After Invoke, SaveRequests contains "slot_001" | strategy-testing: ActiveStrategy |
-| `Strategy_RequestLoad_TracksRequest` | After Invoke, LoadRequests contains "slot_002" | strategy-testing: ActiveStrategy |
-| `Strategy_RequestSwitchLevel_TracksRequest` | After Invoke, LevelSwitchRequests contains "dungeon" | strategy-testing: ActiveStrategy |
 | `WithTemplate_RegistersTemplateForCloning` | After WithTemplate, CloneTemplate gets template data and concatenates into return string | strategy-testing: Templates |
 | `Entity_AfterBuild_IsAccessible` | After Build, Entity is non-null; Name is __test_entity__ | strategy-testing: ActiveStrategy |
 | `FoodKeyGeneration_Invoke_GeneratesSequentialKeys` | 3 Invokes produce Food_xxxx ascending keys; next_id=4 | strategy-testing: ActiveStrategy |

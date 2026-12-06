@@ -360,8 +360,8 @@ public class ActiveStrategyTests
         var ctx = new SndContext(new SndContextParameters(runtime, io, metaAccess, pathResolver, "root", "initial", "entry.json"));
         var nodeFactory = new TestNodeFactory();
         var observerTopology = new ObserverTopology(runtime.SndWorld.StrategyPool, logger);
-        observerTopology.BindContext(ctx);
-        var entity = runtime.SndWorld.CreateEntity(nodeFactory, ctx, logger, observerTopology);
+        observerTopology.BindContext(ctx.Strategy());
+        var entity = runtime.SndWorld.CreateEntity(nodeFactory, ctx.Hooks(), logger, observerTopology);
         return (entity, ctx, logger);
     }
 
@@ -380,8 +380,8 @@ public class ActiveStrategyTests
         var ctx = new SndContext(new SndContextParameters(runtime, io, metaAccess, pathResolver, "root", "initial", "entry.json"));
         var nodeFactory = new TestNodeFactory();
         var observerTopology = new ObserverTopology(runtime.SndWorld.StrategyPool, logger);
-        observerTopology.BindContext(ctx);
-        var entity = runtime.SndWorld.CreateEntity(nodeFactory, ctx, logger, observerTopology);
+        observerTopology.BindContext(ctx.Strategy());
+        var entity = runtime.SndWorld.CreateEntity(nodeFactory, ctx.Hooks(), logger, observerTopology);
         return (entity, ctx, logger, observerTopology);
     }
 
@@ -425,7 +425,7 @@ public class ActiveStrategyTests
     [StrategyIndex(_queryHpIndex)]
     private sealed class QueryHpStrategy : ActiveStrategyBase
     {
-        public override object? Invoke(ISndEntity entity, ISndContext ctx, object? input)
+        public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input)
         {
             if (input is string s && s == "get_name")
                 return entity.Name;
@@ -436,7 +436,7 @@ public class ActiveStrategyTests
     [StrategyIndex(_cmdDamageIndex)]
     private sealed class CmdDamageStrategy : ActiveStrategyBase
     {
-        public override object? Invoke(ISndEntity entity, ISndContext ctx, object? input)
+        public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input)
         {
             var dmg = input is int i ? i : 0;
             return $"dealt {dmg} damage";
@@ -453,7 +453,7 @@ public class ActiveStrategyTests
     {
         private int _counter;
 
-        public override object? Invoke(ISndEntity entity, ISndContext ctx, object? input) => _counter++;
+        public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input) => _counter++;
     }
 
     [StrategyIndex(IndexConst)]
@@ -461,11 +461,11 @@ public class ActiveStrategyTests
     {
         public const string IndexConst = "active.stateless.auto";
 
-        public override object? Invoke(ISndEntity entity, ISndContext ctx, object? input) => null;
+        public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input) => null;
     }
 
     private sealed class UnannotatedActiveStrategy : ActiveStrategyBase
     {
-        public override object? Invoke(ISndEntity entity, ISndContext ctx, object? input) => null;
+        public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input) => null;
     }
 }

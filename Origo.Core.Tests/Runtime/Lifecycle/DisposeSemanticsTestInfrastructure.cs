@@ -85,7 +85,7 @@ internal static class DisposeSemanticsTestInfrastructure
 
         public static void Bind(List<string> events) => _events.Value = events;
 
-        public override void BeforeSave(ISndEntity entity, ISndContext ctx) =>
+        public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx) =>
             _events.Value?.Add($"BeforeSave:{entity.Name}");
     }
 
@@ -96,7 +96,7 @@ internal static class DisposeSemanticsTestInfrastructure
 
         public static void Bind(List<string> events) => _events.Value = events;
 
-        public override void BeforeQuit(ISndEntity entity, ISndContext ctx) =>
+        public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) =>
             _events.Value?.Add($"BeforeQuit:{entity.Name}");
     }
 
@@ -107,7 +107,7 @@ internal static class DisposeSemanticsTestInfrastructure
 
         public static void Bind(List<string> events) => _events.Value = events;
 
-        public override void BeforeQuit(ISndEntity entity, ISndContext ctx)
+        public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx)
         {
             var session = entity.OwningSession;
             if (session == null) return;
@@ -137,14 +137,14 @@ internal static class DisposeSemanticsTestInfrastructure
     [StrategyIndex(ThrowingQuitStrategyIndex)]
     public sealed class ThrowingQuitStrategy : LifecycleStrategyBase
     {
-        public override void BeforeQuit(ISndEntity entity, ISndContext ctx) =>
+        public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) =>
             throw new InvalidOperationException("Intentional BeforeQuit failure for testing.");
     }
 
     [StrategyIndex(BeforeQuitCreatesSessionStrategyIndex)]
     public sealed class BeforeQuitCreatesSessionStrategy : LifecycleStrategyBase
     {
-        public override void BeforeQuit(ISndEntity entity, ISndContext ctx) =>
+        public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) =>
             entity.OwningSession.SessionManager.CreateBackgroundSession("late_session", "late_level");
     }
 

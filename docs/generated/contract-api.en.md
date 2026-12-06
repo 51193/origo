@@ -658,6 +658,22 @@ public TypeStringMapping()
 public void RegisterType<T>(string typeName)
 ```
 
+### `Origo.Core.Snd.IBeforeQuitContext`
+
+```csharp
+public interface Origo.Core.Snd.IBeforeQuitContext : Origo.Core.Abstractions.Snd.ISndBlackboardAccess, Origo.Core.Abstractions.Snd.ISndDeferredActions
+Origo.Core.Snd.IStrategyArchiveReadAccess ArchiveFiles { get; }
+Origo.Core.Snd.IStrategyContentReadAccess Content { get; }
+```
+
+### `Origo.Core.Snd.IBeforeSaveContext`
+
+```csharp
+public interface Origo.Core.Snd.IBeforeSaveContext : Origo.Core.Abstractions.Snd.ISndBlackboardAccess, Origo.Core.Abstractions.Snd.ISndDeferredActions
+Origo.Core.Abstractions.Snd.ISndArchiveFileAccess ArchiveFiles { get; }
+Origo.Core.Snd.IStrategyContentReadAccess Content { get; }
+```
+
 ### `Origo.Core.Snd.ISndContext`
 
 ```csharp
@@ -705,6 +721,35 @@ public interface Origo.Core.Snd.ISndContextState
 Origo.Core.Abstractions.Snd.ISndBlackboardAccess Blackboard { get; }
 Origo.Core.Abstractions.Snd.ISndStateMachineAccess StateMachines { get; }
 Origo.Core.Abstractions.StateMachine.IStateMachineContext StateMachineContext { get; }
+```
+
+### `Origo.Core.Snd.IStrategyArchiveReadAccess`
+
+```csharp
+public interface Origo.Core.Snd.IStrategyArchiveReadAccess
+bool FileExists(string relativePath)
+Origo.Core.DataSource.DataSourceNode ReadFile(string relativePath)
+T ReadObject<T>(string relativePath)
+```
+
+### `Origo.Core.Snd.IStrategyContentReadAccess`
+
+```csharp
+public interface Origo.Core.Snd.IStrategyContentReadAccess
+bool FileExists(string path)
+Origo.Core.DataSource.DataSourceNode ReadFile(string path)
+Origo.Core.Snd.Metadata.SndMetaData CloneTemplate(string templateKey, string? overrideName = null)
+T ReadObject<T>(string path)
+```
+
+### `Origo.Core.Snd.IStrategyContext`
+
+```csharp
+public interface Origo.Core.Snd.IStrategyContext : Origo.Core.Abstractions.Snd.ISndBlackboardAccess, Origo.Core.Abstractions.Snd.ISndDeferredActions
+Origo.Core.Abstractions.StateMachine.IStateMachineContainer? ProgressStateMachines { get; }
+Origo.Core.Snd.IStrategyArchiveReadAccess ArchiveFiles { get; }
+Origo.Core.Snd.IStrategyContentReadAccess Content { get; }
+void RequestSaveGame(string newSaveId)
 ```
 
 ### `Origo.Core.Snd.Metadata.DataMetaData`
@@ -830,16 +875,16 @@ public System.Type DataType { get; }
 ```csharp
 public abstract class Origo.Core.Snd.Strategy.ActiveStrategyBase : Origo.Core.Snd.Strategy.BaseStrategy
 protected ActiveStrategyBase()
-public abstract object? Invoke(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx, object? input)
+public abstract object? Invoke(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.IStrategyContext ctx, object? input)
 ```
 
 ### `Origo.Core.Snd.Strategy.ActiveStrategyJsonBase<TInput>`
 
 ```csharp
 public abstract class Origo.Core.Snd.Strategy.ActiveStrategyJsonBase<TInput> : Origo.Core.Snd.Strategy.ActiveStrategyBase
-protected abstract object? Execute(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx, TInput input)
+protected abstract object? Execute(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.IStrategyContext ctx, TInput input)
 protected ActiveStrategyJsonBase()
-public override sealed object? Invoke(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx, object? input)
+public override sealed object? Invoke(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.IStrategyContext ctx, object? input)
 ```
 
 ### `Origo.Core.Snd.Strategy.ActiveStrategyResults`
@@ -862,14 +907,14 @@ protected BaseStrategy()
 ```csharp
 public abstract class Origo.Core.Snd.Strategy.LifecycleStrategyBase : Origo.Core.Snd.Strategy.BaseStrategy
 protected LifecycleStrategyBase()
-public virtual void AfterAdd(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-public virtual void AfterLoad(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-public virtual void AfterSpawn(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-public virtual void BeforeDead(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-public virtual void BeforeQuit(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-public virtual void BeforeRemove(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-public virtual void BeforeSave(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)
-public virtual void Process(Origo.Core.Abstractions.Entity.ISndEntity entity, double delta, Origo.Core.Snd.ISndContext ctx)
+public virtual void AfterAdd(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.IStrategyContext ctx)
+public virtual void AfterLoad(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.IStrategyContext ctx)
+public virtual void AfterSpawn(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.IStrategyContext ctx)
+public virtual void BeforeDead(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.IStrategyContext ctx)
+public virtual void BeforeQuit(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.IBeforeQuitContext ctx)
+public virtual void BeforeRemove(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.IStrategyContext ctx)
+public virtual void BeforeSave(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.IBeforeSaveContext ctx)
+public virtual void Process(Origo.Core.Abstractions.Entity.ISndEntity entity, double delta, Origo.Core.Snd.IStrategyContext ctx)
 ```
 
 ### `Origo.Core.Snd.Strategy.ObserveDataAttribute`
@@ -885,9 +930,9 @@ public string DataKey { get; }
 ```csharp
 public abstract class Origo.Core.Snd.Strategy.ObserverStrategyBase : Origo.Core.Snd.Strategy.BaseStrategy
 protected ObserverStrategyBase()
-public virtual void OnDataChanged(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx, Origo.Core.Abstractions.Entity.ISndEntity target, string dataKey, Origo.Core.Snd.Metadata.TypedData oldValue, Origo.Core.Snd.Metadata.TypedData newValue)
-public virtual void OnMounted(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx, Origo.Core.Abstractions.Entity.ISndEntity target)
-public virtual void OnUnmounted(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx, Origo.Core.Abstractions.Entity.ISndEntity target)
+public virtual void OnDataChanged(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.IStrategyContext ctx, Origo.Core.Abstractions.Entity.ISndEntity target, string dataKey, Origo.Core.Snd.Metadata.TypedData oldValue, Origo.Core.Snd.Metadata.TypedData newValue)
+public virtual void OnMounted(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.IStrategyContext ctx, Origo.Core.Abstractions.Entity.ISndEntity target)
+public virtual void OnUnmounted(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.IStrategyContext ctx, Origo.Core.Abstractions.Entity.ISndEntity target)
 ```
 
 ### `Origo.Core.Snd.Strategy.StrategyIndexAttribute`

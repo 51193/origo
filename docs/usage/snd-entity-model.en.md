@@ -47,7 +47,7 @@ Declare keys to observe:
 [ObserveData("character.intent_status")]
 public sealed class IntentWatcher : ObserverStrategyBase
 {
-    public override void OnDataChanged(ISndEntity entity, ISndContext ctx,
+    public override void OnDataChanged(ISndEntity entity, IStrategyContext ctx,
         ISndEntity target, string dataKey,
         TypedData oldValue, TypedData newValue)
     {
@@ -93,7 +93,7 @@ Hooks listed in execution order:
 [StrategyIndex("my_game.damage_tick")]
 public sealed class DamageTickStrategy : LifecycleStrategyBase
 {
-    public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+    public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
     {
         var (found, hp) = entity.TryGetData<float>("hp");
         if (!found) return;
@@ -101,7 +101,7 @@ public sealed class DamageTickStrategy : LifecycleStrategyBase
         entity.SetData("hp", hp - 5f * (float)delta);
 
         if (hp <= 0)
-            ctx.Persistence.Save.RequestSaveGame("player_died");
+            ctx.RequestSaveGame("player_died");
     }
 }
 ```
@@ -130,7 +130,7 @@ objects (strings / bool / POCOs):
 [StrategyIndex("shop.buy")]
 public sealed class ShopBuyStrategy : ActiveStrategyJsonBase<int>
 {
-    protected override object? Execute(ISndEntity entity, ISndContext ctx, int? slot)
+    protected override object? Execute(ISndEntity entity, IStrategyContext ctx, int? slot)
     {
         if (slot is null || slot < 0)
             return ActiveStrategyResults.Err("Invalid request");
@@ -216,12 +216,12 @@ Data changes are responded to via `ObserverStrategyBase`'s `OnDataChanged` callb
 [ObserveData("hp")]
 public sealed class HpWatcher : ObserverStrategyBase
 {
-    public override void OnDataChanged(ISndEntity entity, ISndContext ctx,
+    public override void OnDataChanged(ISndEntity entity, IStrategyContext ctx,
         ISndEntity target, string dataKey,
         TypedData oldValue, TypedData newValue)
     {
         if (newValue.TryGetInt32(out var hp) && hp <= 0)
-            ctx.Persistence.Save.RequestSaveGame("entity_died");
+            ctx.RequestSaveGame("entity_died");
     }
 }
 ```

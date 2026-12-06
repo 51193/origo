@@ -231,10 +231,10 @@ internal sealed class GodotTrackingObserver : ObserverStrategyBase
 {
     public const string Index = "test.godot.obs.track";
 
-    public override void OnDataChanged(ISndEntity entity, ISndContext ctx, ISndEntity target,
+    public override void OnDataChanged(ISndEntity entity, IStrategyContext ctx, ISndEntity target,
         string dataKey, TypedData oldValue, TypedData newValue)
         => TrackingObserverEvents.Events?.Add($"changed:{dataKey}");
 
-    public override void OnUnmounted(ISndEntity entity, ISndContext ctx, ISndEntity target)
+    public override void OnUnmounted(ISndEntity entity, IStrategyContext ctx, ISndEntity target)
         => TrackingObserverEvents.Events?.Add($"unmounted:{target.Name}");
 }

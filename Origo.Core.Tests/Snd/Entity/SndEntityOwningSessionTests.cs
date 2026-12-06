@@ -145,7 +145,7 @@ public class SndEntityOwningSessionTests
     {
         private readonly List<string>? _events = events;
 
-        public override void AfterSpawn(ISndEntity entity, ISndContext ctx) => _events?.Add($"AfterSpawn:{entity.Name}");
+        public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx) => _events?.Add($"AfterSpawn:{entity.Name}");
     }
 
     private sealed class StubSessionRun : ISessionRun, IDisposable

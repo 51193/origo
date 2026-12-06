@@ -21,21 +21,21 @@ public sealed class OvergrowthStrategy : LifecycleStrategyBase
 {
 
     /// <inheritdoc/>
-    public override void AfterSpawn(ISndEntity entity, ISndContext ctx)
+    public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx)
     {
         ArgumentNullException.ThrowIfNull(entity);
         EnsureDefaults(entity);
     }
 
     /// <inheritdoc/>
-    public override void AfterLoad(ISndEntity entity, ISndContext ctx)
+    public override void AfterLoad(ISndEntity entity, IStrategyContext ctx)
     {
         ArgumentNullException.ThrowIfNull(entity);
         EnsureDefaults(entity);
     }
 
     /// <inheritdoc/>
-    public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+    public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(ctx);
@@ -50,7 +50,7 @@ public sealed class OvergrowthStrategy : LifecycleStrategyBase
         }
     }
 
-    private static void ProcessWithSettings(ISndEntity entity, ISndContext ctx)
+    private static void ProcessWithSettings(ISndEntity entity, IStrategyContext ctx)
     {
         if (entity.TryGetData<string>(DemoKeys.ConfigJson) is { found: true, value: { Length: > 0 } config })
             DemoSettings.Current = DemoSettings.FromJson(config);
@@ -206,7 +206,7 @@ public sealed class OvergrowthStrategy : LifecycleStrategyBase
 
         entity.SetData(DemoKeys.OvergrowthCount, ReadInt(entity, DemoKeys.OvergrowthCount, 0) + 1);
         entity.SetData(DemoKeys.PendingCreatureSpawns, pendingCreatureSpawns + 1);
-        ctx.Runtime.Deferred.EnqueueBusinessDeferred(() =>
+        ctx.EnqueueBusinessDeferred(() =>
         {
             session.SpawnMany(child);
             entity.SetData(

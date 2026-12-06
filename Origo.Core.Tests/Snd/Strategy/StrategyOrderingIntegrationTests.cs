@@ -45,28 +45,28 @@ public class StrategyOrderingIntegrationTests
     [StrategyIndex("ordering.alpha")]
     private sealed class OrderingAlpha : LifecycleStrategyBase
     {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) =>
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) =>
             entity.SetData("execution", entity.GetData<string>("execution") + "A");
-        public override void AfterSpawn(ISndEntity entity, ISndContext ctx) => entity.SetData("execution", "");
+        public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx) => entity.SetData("execution", "");
     }
 
     [StrategyIndex("ordering.zulu")]
     private sealed class OrderingZulu : LifecycleStrategyBase
     {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) =>
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) =>
             entity.SetData("execution", entity.GetData<string>("execution") + "Z");
-        public override void AfterSpawn(ISndEntity entity, ISndContext ctx) => entity.SetData("execution", "");
+        public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx) => entity.SetData("execution", "");
     }
 
     [StrategyIndex("ordering.remover")]
     private sealed class OrderingRemover : LifecycleStrategyBase
     {
-        public override void BeforeRemove(ISndEntity entity, ISndContext ctx)
+        public override void BeforeRemove(ISndEntity entity, IStrategyContext ctx)
         {
             entity.RemoveStrategy("ordering.zulu");
             entity.AddStrategy("ordering.alpha");
         }
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) =>
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) =>
             entity.SetData("execution", entity.GetData<string>("execution") + "R");
     }
 }
