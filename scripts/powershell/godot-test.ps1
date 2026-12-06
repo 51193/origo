@@ -12,7 +12,8 @@ function Invoke-OrigoDemoAcceptanceSmoke {
     Write-Host 'Building Evolution Demo for the headless acceptance smoke...'
     Invoke-OrigoDotnet -Arguments @('build', $demoProject, '--configuration', 'Debug', '--nologo', '--verbosity', 'quiet')
     $smokeHome = Join-Path ([System.IO.Path]::GetTempPath()) ('origo-demo-smoke-' + [guid]::NewGuid().ToString('N'))
-    New-Item -ItemType Directory -Force -Path (Join-Path $smokeHome 'AppData/Roaming'), (Join-Path $smokeHome 'AppData/Local') | Out-Null
+    $continueHome = Join-Path ([System.IO.Path]::GetTempPath()) ('origo-demo-continue-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Force -Path (Join-Path $smokeHome 'AppData/Roaming'), (Join-Path $smokeHome 'AppData/Local'), (Join-Path $continueHome 'AppData/Roaming'), (Join-Path $continueHome 'AppData/Local') | Out-Null
     $environmentNames = @(
         'APPDATA',
         'LOCALAPPDATA',
@@ -57,6 +58,33 @@ function Invoke-OrigoDemoAcceptanceSmoke {
             Write-Host $smoke.Output
             throw 'Evolution Demo acceptance smoke did not produce the two expected checkpoints.'
         }
+
+        # The Continue path needs a fresh user-data home: with a benchmark save
+        # slot the runner takes the benchmark branch and skips Continue, and a
+        # reused home would leave the benchmark saves visible to the policy.
+        $env:APPDATA = Join-Path $continueHome 'AppData/Roaming'
+        $env:LOCALAPPDATA = Join-Path $continueHome 'AppData/Local'
+        $env:HOME = $continueHome
+        $env:ORIGO_DEMO_SMOKE_SAVE_SLOT = ''
+        $continueSmoke = Invoke-OrigoNative -FilePath $GodotBinary -Arguments @(
+            '--headless', '--path', $demoRoot, '--quit-after', '60000'
+        ) -WorkingDirectory $root -AllowFailure -TimeoutSeconds 300
+        if ($continueSmoke.ExitCode -ne 0) {
+            Write-Host $continueSmoke.Output
+            throw ('Evolution Demo continue smoke failed with exit code ' + $continueSmoke.ExitCode + '.')
+        }
+        if ($continueSmoke.Output -notmatch 'DEMO_SMOKE_OK') {
+            Write-Host $continueSmoke.Output
+            throw 'Evolution Demo continue smoke did not report DEMO_SMOKE_OK.'
+        }
+        if ($continueSmoke.Output -notmatch 'DEMO_CONTINUE_OK') {
+            Write-Host $continueSmoke.Output
+            throw 'Evolution Demo continue smoke did not report DEMO_CONTINUE_OK.'
+        }
+        if ($continueSmoke.Output -notmatch 'DEMO_ITERATE_CHECKPOINTS count=2(\s|$)') {
+            Write-Host $continueSmoke.Output
+            throw 'Evolution Demo continue smoke did not produce the two expected checkpoints.'
+        }
     }
     finally {
         foreach ($name in $environmentNames) {
@@ -69,6 +97,7 @@ function Invoke-OrigoDemoAcceptanceSmoke {
             }
         }
         Remove-OrigoPath $smokeHome
+        Remove-OrigoPath $continueHome
     }
 }
 $adapterSdk = Get-OrigoGodotSdkVersion

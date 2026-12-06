@@ -8,6 +8,11 @@ Repository-facing maintenance changes that do not change user-visible runtime, p
 
 ### Development and Verification Tooling
 
+- **Demo continue smoke uses a fresh user-data home** — the Bash and
+  PowerShell gates ran the continue acceptance smoke in the benchmark
+  smoke's home, so the "no save slot" branch still saw the benchmark
+  saves. Each gate now creates a separate temporary home for the
+  continue run and removes both.
 - **Benchmark baseline refreshed after the Random/noise removal** — the four
   `ReportTable|NextInt32`, `NextInt64`, `NextUInt64`, and `Standalone NextUInt64`
   metrics are gone with the deleted random benchmark, and the current reference

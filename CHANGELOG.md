@@ -442,6 +442,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   destroy another (including the active slot). Rename any existing suffix-named
   slot before upgrading. The default atomic-write layout is unchanged.
 
+- **Evolution Demo**: Continue prefers the autosave; otherwise it prefers the
+  non-checkpoint class — newest by exact `demo.savedUtc`, or the last
+  non-checkpoint in list order when none has an exact time. Only when no
+  non-checkpoint save exists does it use the checkpoint class: newest by exact
+  `demo.savedUtc`, else the highest numbered legacy checkpoint (`iterate_120`
+  over `iterate_60`), else the last entry in list order.
+  A non-checkpoint save wins over a checkpoint even when the checkpoint has a
+  newer exact time. The selected slot is set as the framework continue target
+  and loaded through `RequestContinueGame`.
+
 ### Removed
 
 - **BREAKING: `ISndContext` content members move to the content facet** —

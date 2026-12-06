@@ -830,7 +830,6 @@ public partial class DemoUi : CanvasLayer
                 FinishLoad();
                 break;
             case PendingWork.SaveAfterRequest:
-                context.Persistence.Save.SetContinueTarget(_pendingSaveSlot);
                 if (_resumeAfterCheckpointSave)
                 {
                     _resumeAfterCheckpointSave = false;
@@ -1104,6 +1103,8 @@ public partial class DemoUi : CanvasLayer
     internal void SaveSmokeGame(string id) => SaveTo(id);
 
     internal void LoadSmokeGame(string id) => LoadSave(id);
+
+    internal void ContinueSmokeGame() => ContinueGame();
 
     internal (int creatures, int food, int generation, float time, string phase) SmokeStats()
     {
