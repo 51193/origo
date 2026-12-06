@@ -96,17 +96,17 @@ A recorded `none` family waiver is the **only** exception to the R-* default gat
 | Background sessions | `ProgressRun.SessionLoading` restores background sessions as a production kernel path | Framework dependency |
 | Save/load, save metadata, continue | Demo save UI and smoke assert save/load; `SaveMetadata` and continue paths are exercised by Core tests | Proven |
 | Deferred actions and lifecycle | Demo and Shell fixture drive `IOrigoFrameDriver.DriveFrame`; Core tests assert ordering | Proven |
-| System blackboard | Demo profile smoke (`DEMO_PROFILE_BLACKBOARD_OK`) reads and writes through `IBlackboard` | Proven |
+| System blackboard | The adapter host persists and reloads it through `SystemBlackboardSaveRoot`; `HostConstruction.CreateSystemBlackboard` constructs it; the demo configures the root path only | Proven (adapter) |
 | Host, adapter, logging | Core, Adapter, and ConsoleBridge package fixtures construct and run the public entry paths | Proven |
 | Context runtime facet | Demo and package fixtures use `Context.Runtime.Deferred`; the package-consumer smoke is the acceptance path | Proven |
-| Context state facet | Demo `Context.State.Blackboard` and adapter `GodotSndManager` use the state facet; demo and Godot integration tests are the acceptance path | Proven |
+| Context state facet | Adapter `GodotSndManager` reads `Context.State.Blackboard.ProgressBlackboard`; the demo does not use the state facet; Godot integration tests are the acceptance path | Proven (adapter) |
 | Context persistence facet | Demo and package fixtures use `Context.Persistence.Save`; the package-consumer smoke is the acceptance path | Proven |
 | Context content facet | `ShellPackageConsumer` reads `Context.Content.EntryConfigPath`, reads the entry file through `Context.Content.FileAccess`, and clones `consumer_template` through `Context.Content.Template`; the package smoke asserts `CONTENT_CONSUMER_OK` | Proven |
 | Blackboard | Kernel `HostConstruction.CreateSystemBlackboard` constructs it; session paths consume it | Framework dependency |
 | State machine | Save payloads and session state use the container/state records | Framework dependency |
 | Console abstractions | ConsoleBridge package fixture connects a real client and round-trips commands/output | Proven |
 | Console tooling contracts | `ConsoleCommandRouter` and `CommandHandlerBase` are the framework routing path; built-in commands are kernel-internal | Framework dependency |
-| Template and alias configuration | Demo and Shell fixture configure strategy maps through the template API | Proven |
+| Template and alias configuration | The Shell package fixture registers and clones `consumer_template` through `Context.Content.Template`; the demo points `SndTemplateMapPath` at an empty map and does not call the template API | Proven (fixture) |
 | Strategy file access | Documented strategy I/O surface; no in-repo consumer, retained under `R-SAVE` for consumer use | Retained |
 | DataSource shell contracts | `DataSourceNode`, `DataSourceConverterRegistry`, and `StateMachineContainer` are the framework data-source path | Framework dependency |
 | Grid/`GridPos`, A*, `GridParser`, `GridCoordinateSystem` | No sample, tool, or framework consumer; tests and docs were the only references; the `R-UTIL` replacement does not exist; removed via the recorded family waiver | Removed in 0.1.1 (waiver `grid-utility-0.1.1`) |
@@ -117,6 +117,8 @@ A recorded `none` family waiver is the **only** exception to the R-* default gat
 | `Logger<T>` | No in-repo consumer, but documented as a consumer extension under `R-CONSOLE` | Retained |
 
 **Consequences.** R-* remains the default removal gate; no classification value, baseline schema, or generated table changes. A no-replacement removal requires a recorded family waiver and the approved break; the waiver's `evidence` cites the ledger row and the search/inventory used. Do not remove `Logger<T>`, `Blackboard`, Observer/Active, DataSource/state machine, console, templates, or strategy file access on the current evidence.
+
+Evidence attribution is exact: `Proven` names the consumer that exercises the row, while `Proven (adapter)` and `Proven (fixture)` are not demo usage. A row must not cite a marker, path, or API that the named consumer does not have.
 
 ## Complete exported-type inventory
 
@@ -176,7 +178,7 @@ A recorded `none` family waiver is the **only** exception to the R-* default gat
 | <code>Origo.Core.Serialization.TypeStringMapping</code> | Origo.Core.Contracts | Tooling extension | Origo.Core.Contracts | data-tooling | Shared Contracts tooling type for data-source registration and type-name mapping; both shell tooling and kernel services use the documented consumer extension path. | core-tooling; R-DATA |
 | <code>Origo.Core.Snd.ISndContext</code> | Origo.Core.Contracts | Shell contract | Origo.Core.Contracts | snd-context | Stable consumer contract in the SND context facade capability group; shell consumers compile against this abstraction while implementations remain in kernel or adapter packages. | core-shell; R-SND |
 | <code>Origo.Core.Snd.ISndContextRuntime</code> | Origo.Core.Contracts | Shell contract | Origo.Core.Contracts | snd-context | Frame-adjacent runtime facet (deferred actions and console access); the demo and package fixtures use `Context.Runtime.Deferred` through the shell package. | core-shell; R-SND |
-| <code>Origo.Core.Snd.ISndContextState</code> | Origo.Core.Contracts | Shell contract | Origo.Core.Contracts | snd-context | State facet (blackboards, state machines, state-machine context); the demo and adapter access `Context.State.Blackboard` through the shell package. | core-shell; R-SND |
+| <code>Origo.Core.Snd.ISndContextState</code> | Origo.Core.Contracts | Shell contract | Origo.Core.Contracts | snd-context | State facet (blackboards, state machines, state-machine context); the adapter accesses `Context.State.Blackboard` through the shell package; the demo does not use the state facet. | core-shell; R-SND |
 | <code>Origo.Core.Snd.ISndContextPersistence</code> | Origo.Core.Contracts | Shell contract | Origo.Core.Contracts | snd-context | Persistence facet (save, lifecycle, save-internal files, save paths); the demo and package fixtures use `Context.Persistence.Save` through the shell package. | core-shell; R-SND |
 | <code>Origo.Core.Snd.ISndContextContent</code> | Origo.Core.Contracts | Shell contract | Origo.Core.Contracts | snd-context | Content facet (templates, static file access, entry config path); the ShellPackageConsumer reads `Context.Content.EntryConfigPath`/`FileAccess` and clones a registered template, asserted by the package-consumer smoke. | core-shell; R-SND |
 | <code>Origo.Core.Snd.Metadata.DataMetaData</code> | Origo.Core.Contracts | Shell contract | Origo.Core.Contracts | metadata | Stable pure data model for metadata; it crosses consumer, generated-accessor, and save-format boundaries. | core-shell; R-DATA |

@@ -903,7 +903,7 @@
     {
       "assembly": "Origo.Core.Contracts",
       "api": "P:Origo.Core.Snd.ISndContext.Origo.Core.Abstractions.Snd.ISndBlackboardAccess Blackboard get:public",
-      "reason": "State capabilities move to the ISndContextState facet; the demo and adapter use ISndContext.State.Blackboard.",
+      "reason": "State capabilities move to the ISndContextState facet; the adapter uses ISndContext.State.Blackboard and the demo does not use the state facet.",
       "migration": {
         "kind": "replacement",
         "replacement": "ISndContext.State.Blackboard",

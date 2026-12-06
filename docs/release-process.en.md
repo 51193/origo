@@ -188,17 +188,10 @@ first; every step below then applies to that tag:
 - Pack `Origo.Core.Contracts`, `Origo.Core`, `Origo.GodotAdapter`, and
   `Origo.ConsoleBridge` as NuGet packages; the `Origo.Core` package embeds the
   kernel implementation assembly;
-- Run `scripts/bash/validate-release-packages.sh` to validate the four package
-  identities and versions, exact shell/kernel pairing, dependency direction
-  (including the adapter's `GodotSharp` dependency matching the repository's
-  Godot.NET.Sdk pin), analyzer assets, and kernel isolation; any missing,
-  unexpected, or mismatched package aborts the release;
-- Pack `Origo.Core.Contracts`, `Origo.Core.Kernel`, `Origo.Core`,
-  `Origo.GodotAdapter`, and `Origo.ConsoleBridge` as NuGet packages;
 - Run `scripts/python/normalize_package_dependencies.py` on the packed set to
   rewrite every `Origo.*` dependency to the exact `[x.y.z]` range; NuGet's
   project-to-project packing otherwise emits bare minimum versions;
-- Run `scripts/bash/validate-release-packages.sh` to validate the five package
+- Run `scripts/bash/validate-release-packages.sh` to validate the four package
   identities and versions, exact shell/kernel pairing (including the exact
   dependency ranges), dependency direction (including the adapter's
   `GodotSharp` dependency matching the repository's Godot.NET.Sdk pin),

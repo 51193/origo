@@ -169,9 +169,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   predation/defense, FoodTypeVision, enrichment, and six pond-expansion tiers.
   Organ unlocks seed up to three live innovators; pond expansions grow the active
   pond and add food sources. Sandbox mode preserves the full benchmark
-  ecosystem. The account profile is stored in the framework persistent system
-  blackboard (schema version 2); a corrupt profile fails host startup instead
-  of being quarantined.
+  ecosystem.
 - **Evolution Demo adds a heritable food-type vision organ** — the
   `FoodTypeVision` organ exposes `FoodSoft`, `FoodTough`, and `FoodToxic`
   sensor ports carrying the best proximity of each food type in sense range.

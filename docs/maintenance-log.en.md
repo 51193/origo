@@ -30,6 +30,12 @@ CI workflow shape, local test/coverage gates, package-consumer fixture smoke cov
   must match the current source release, and an unknown waiver, unknown `R-*`
   code, missing/duplicate/cross-waiver line, revisit bound, or release mismatch
   fails.
+- **Shell removal gate loses its 0.y.0 release scope** — the R-* retention
+  conditions no longer say "for the next `0.y.0` release"; they are the default
+  removal gate, with a recorded family waiver as the only exception, so the
+  0.1.1 cycle can carry the five no-replacement family removals recorded in
+  `tools/ApiInventoryTool/shell-api-waivers.json`. The table is no longer a
+  0.2.0-only gate.
 - **Windows package smoke enforces exact Origo ranges** — the PowerShell
   package validator now keeps raw nuspec dependency versions and requires
   `[x.y.z]` for every `Origo.*` edge instead of stripping brackets before

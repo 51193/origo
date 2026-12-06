@@ -299,9 +299,10 @@ Food composition also stages with the unlocks: soft only → tough 15% → tough
 25%/toxic 15% → final tough 40%/toxic 40%. Unlocking an organ seeds up to three
 carriers of the new organ immediately so a purchase is visible without waiting
 for a random mutation (the population cap can reduce the count). Pond expansions apply their radius, population cap, food
-cap/rate, and additional food sources to the active pond. Campaign profiles use
-schema version 2; old schema-1 placeholder profiles are quarantined and start
-fresh rather than carrying the old placeholder point balance.
+cap/rate, and additional food sources to the active pond. Each box's profile is
+stored on its session blackboard and mirrored on the box controller, so it
+persists with the box's save payload; there is no process-wide account
+profile.
 
 For automated playtesting, the smoke runner starts Campaign and uses a named
 **player model** to spend Evolution Points. A fresh benchmark starts from zero
@@ -337,8 +338,9 @@ selected baseline data are documented in [Docs/campaign-baselines.md](Docs/campa
 
 The interactive windowed run is the normal `run-demo.sh` command; Campaign
 mode is selected by default in the New Pond panel. Use a fresh
-`EVOLUTION_DEMO_SMOKE_HOME` for each strategy comparison: the account profile
-persists unlocks and points across runs by design.
+`EVOLUTION_DEMO_SMOKE_HOME` for each strategy comparison: each box's profile is
+stored with its save payload, so a reused home carries the previous run's
+unlocks and progression.
 
 JSON content packs live under `Content/` and are polled by
 `DemoContentWatcher`. A valid pack is merged into the built-in content at a
