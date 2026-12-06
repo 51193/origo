@@ -50,3 +50,29 @@ grep -Fq 'require_demo_acceptance_markers "$DEMO_EXIT" "$DEMO_OUTPUT" 2 || exit 
     || FAIL "godot-test.sh does not apply the Evolution Demo acceptance markers or does not propagate their failure"
 
 echo "Demo acceptance gate tests: OK"
+
+good_continue='DEMO_SMOKE_OK population=10 time=150.0
+DEMO_CONTINUE_OK slot_time=150.0
+DEMO_ITERATE_CHECKPOINTS count=2 first=60 second=120'
+
+require_demo_continue_markers 0 "$good_continue" 2 >/dev/null 2>&1 \
+    || FAIL "the complete continue output was rejected"
+
+for bad in \
+    "DEMO_CONTINUE_OK
+DEMO_ITERATE_CHECKPOINTS count=2" \
+    "DEMO_SMOKE_OK
+DEMO_ITERATE_CHECKPOINTS count=2" \
+    "DEMO_SMOKE_OK
+DEMO_CONTINUE_OK" \
+    "DEMO_SMOKE_OK
+DEMO_CONTINUE_OK
+DEMO_ITERATE_CHECKPOINTS count=1"; do
+    if require_demo_continue_markers 0 "$bad" 2 >/dev/null 2>&1; then
+        FAIL "incomplete continue output was accepted: $bad"
+    fi
+done
+
+if require_demo_continue_markers 1 "$good_continue" 2 >/dev/null 2>&1; then
+    FAIL "a non-zero continue exit was accepted"
+fi

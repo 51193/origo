@@ -20,6 +20,8 @@ public partial class DemoEntry : OrigoDefaultEntry
 {
     public const string SaveRoot = "user://evolution_demo_saves";
     public const string AutoSaveId = "auto";
+
+    internal const string SavedUtcKey = "demo.savedUtc";
     public const string IterateCheckpointSlotPrefix = "iterate_";
 
     /// <summary>Current genome/save schema version produced by the demo.</summary>
@@ -130,6 +132,7 @@ public partial class DemoEntry : OrigoDefaultEntry
         metadata["demo.mutation"] = $"{ReadFloat(controller, DemoKeys.MutationRate) * 100d:0.0}%";
         metadata["demo.seed"] = ReadInt(controller, DemoKeys.Seed).ToString(CultureInfo.InvariantCulture);
         metadata["demo.saved"] = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+        metadata[SavedUtcKey] = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
         metadata["demo.genomeVersion"] = ReadInt(controller, DemoKeys.GenomeVersion).ToString(CultureInfo.InvariantCulture);
         return metadata;
     }

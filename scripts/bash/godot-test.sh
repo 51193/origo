@@ -117,7 +117,8 @@ if [[ $EXIT_CODE -eq 0 ]]; then
     # camera fit, checkpoint provenance and save/load). Run it in the same CI
     # gate so those integration-level assertions cannot rot outside CI.
     DEMO_SMOKE_HOME="$(mktemp -d "${TMPDIR:-/tmp}/origo-demo-smoke.XXXXXX")"
-    trap 'rm -rf "$DEMO_SMOKE_HOME"' EXIT
+    DEMO_CONTINUE_HOME="$(mktemp -d "${TMPDIR:-/tmp}/origo-demo-continue.XXXXXX")"
+    trap 'rm -rf "$DEMO_SMOKE_HOME" "$DEMO_CONTINUE_HOME"' EXIT
     echo ""
     echo "Building Evolution Demo for the headless acceptance smoke..."
     dotnet build "$ROOT/samples/Origo.EvolutionDemo/Origo.EvolutionDemo.csproj"         --configuration Debug --nologo --verbosity quiet
@@ -128,6 +129,17 @@ if [[ $EXIT_CODE -eq 0 ]]; then
     set -e
     printf '%s\n' "$DEMO_OUTPUT"
     require_demo_acceptance_markers "$DEMO_EXIT" "$DEMO_OUTPUT" 2 || exit 1
+
+    # The Continue path needs a fresh user-data home: with a benchmark save
+    # slot the runner takes the benchmark branch and never reaches Continue,
+    # and a reused home would leave the benchmark saves visible to the policy.
+    echo "Running Evolution Demo continue acceptance smoke..."
+    set +e
+    DEMO_CONTINUE_OUTPUT=$(EVOLUTION_DEMO_SMOKE_HOME="$DEMO_CONTINUE_HOME"         ORIGO_DEMO_CAMPAIGN_AUTOPLAY=1         bash "$ROOT/samples/Origo.EvolutionDemo/run-demo.sh" --no-build --headless         --seconds 2 --fast-forward 150 --checkpoint-interval 60 2>&1)
+    DEMO_CONTINUE_EXIT=$?
+    set -e
+    printf '%s\n' "$DEMO_CONTINUE_OUTPUT"
+    require_demo_continue_markers "$DEMO_CONTINUE_EXIT" "$DEMO_CONTINUE_OUTPUT" 2 || exit 1
 fi
 
 exit $EXIT_CODE

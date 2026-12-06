@@ -643,7 +643,16 @@ motion remains smooth. The HUD shows both accelerated `Sim` time and wall-clock
 Save/load is handled entirely by Origo. `DemoEntry.ConfigureSaveMetadataContributors`
 adds population, generation, lineage count, mutation rate, seed, pond time, and
 timestamp to each save's display metadata. `DemoUi` uses the public
-`ISndSaveOperations` API; no save files are written by demo code directly.
+`ISndSaveOperations` and `ISndLifecycleOperations` (continue) APIs; no save
+files are written by demo code directly. Continue prefers the autosave;
+otherwise it prefers the non-checkpoint class — newest by exact
+`demo.savedUtc`, or the last non-checkpoint in list order when none has an
+exact time. Only when no non-checkpoint save exists does it use the checkpoint
+class: newest by exact `demo.savedUtc`, else the highest numbered legacy
+checkpoint (`iterate_120` over `iterate_60`), else the last entry in list
+order. A non-checkpoint save wins over a checkpoint even when the
+checkpoint has a newer exact time. The selected slot is set through
+`SetContinueTarget` and loaded with `RequestContinueGame`.
 Timed-iteration checkpoints are ordinary slots written through the same pipeline
 and appear next to manual saves in the Load Game panel.
 

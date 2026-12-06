@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using Godot;
@@ -69,6 +70,9 @@ public partial class DemoSmokeRunner : Node
     private bool _purchaseLogStarted;
     private string? _campaignConfigurationError;
     private int _verifiedCheckpoints;
+    private float _continueTargetTime;
+    private float _fastForwardedTime;
+    private int _expectedCheckpoints;
     private string? _configurationError;
     private readonly DateTime _runStartedUtc = DateTime.UtcNow;
 
@@ -269,6 +273,26 @@ public partial class DemoSmokeRunner : Node
                 $"Food {stats.food} exceeds the cap {Tuning.FoodCap}.");
     }
 
+    private float ReadContinueTargetTime()
+    {
+        var entries = _entry.Context.Persistence.Save.ListSavesWithMetaData();
+        var candidates = entries
+            .Select(entry => new ContinueTargetCandidate(
+                entry.SaveId,
+                entry.MetaData.TryGetValue(DemoEntry.SavedUtcKey, out var savedUtc) ? savedUtc : null))
+            .ToList();
+        var target = ContinueTargetPolicy.Pick(
+            candidates, DemoEntry.AutoSaveId, DemoEntry.IterateCheckpointSlotPrefix)
+            ?? throw new InvalidOperationException("No continue target save exists.");
+        var entry = entries.First(candidate => string.Equals(candidate.SaveId, target, StringComparison.Ordinal));
+        if (!entry.MetaData.TryGetValue("demo.time", out var timeText))
+            throw new InvalidOperationException(
+                $"Continue target '{target}' has no demo.time metadata.");
+        if (!float.TryParse(timeText, CultureInfo.InvariantCulture, out var time))
+            throw new InvalidOperationException(
+                $"Continue target '{target}' has an unparseable demo.time metadata value.");
+        return time;
+    }
     private void AssertCameraFit()
     {
         var viewport = GetViewport().GetVisibleRect().Size;
@@ -600,6 +624,8 @@ public partial class DemoSmokeRunner : Node
                 if (_switchSmokePhase == 0 && fastForwarded.time < _fastForwardStartTime + 2f)
                     throw new InvalidOperationException("Timed iteration did not advance simulation time.");
                 var expectedCheckpoints = _checkpointsVerified ? _verifiedCheckpoints : VerifyIterateCheckpoints();
+                _expectedCheckpoints = expectedCheckpoints;
+                _fastForwardedTime = fastForwarded.time;
                 if (!RunForegroundSwitchSmoke())
                     break;
                 RunManualBoxSmoke();
@@ -617,12 +643,29 @@ public partial class DemoSmokeRunner : Node
                 RunMigrationSmoke();
                 ValidateMigratedAfterLoad();
                 ValidateBoxTopology();
+                _continueTargetTime = ReadContinueTargetTime();
+                ui.ContinueSmokeGame();
+                _state = 21;
+                _frame = 0;
+                break;
+
+            case 21:
+                _frame++;
+                if (_frame > StartupFrameLimit * 4)
+                    throw new InvalidOperationException("Continue did not complete.");
+                if (ui.IsBusyForSmoke)
+                    break;
+                var continued = ui.SmokeStats();
+                if (Math.Abs(continued.time - _continueTargetTime) > 1.5f)
+                    throw new InvalidOperationException(
+                        $"Continue loaded the wrong save (expected t={_continueTargetTime:0.0}, found t={continued.time:0.0}).");
+                GD.Print($"DEMO_CONTINUE_OK slot_time={continued.time:0.0}");
                 PrintCampaignSummary();
                 GD.Print($"DEMO_SMOKE_OK population={_restoredCreatures} saved_population={_savedPopulation} " +
                     $"generation={_restoredGeneration} time={_restoredTime:0.0} food={_restoredFood} " +
-                    $"reset_population={_resetPopulation} fast_forward_time={fastForwarded.time:0.0} " +
+                    $"reset_population={_resetPopulation} fast_forward_time={_fastForwardedTime:0.0} " +
                     $"purchases={_campaignPurchases} " +
-                    $"checkpoints={expectedCheckpoints}");
+                    $"checkpoints={_expectedCheckpoints}");
                 GetTree().Quit(0);
                 break;
 
