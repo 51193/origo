@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "waivers": [
     {
-      "id": "grid-utility-0.1.1",
+      "id": "grid-utility-0.2.0",
       "family": "grid-utility",
       "removalCondition": "R-UTIL",
       "owner": "51193",
@@ -96,7 +96,7 @@
       "revisit": "0.3.0"
     },
     {
-      "id": "random-noise-0.1.1",
+      "id": "random-noise-0.2.0",
       "family": "random-noise",
       "removalCondition": "R-UTIL",
       "owner": "51193",
@@ -166,7 +166,7 @@
       "revisit": "0.3.0"
     },
     {
-      "id": "archetype-loader-0.1.1",
+      "id": "archetype-loader-0.2.0",
       "family": "archetype-loader",
       "removalCondition": "R-UTIL",
       "owner": "51193",
@@ -192,7 +192,7 @@
       "revisit": "0.3.0"
     },
     {
-      "id": "plan-execution-0.1.1",
+      "id": "plan-execution-0.2.0",
       "family": "plan-execution",
       "removalCondition": "R-SND",
       "owner": "51193",
@@ -346,7 +346,7 @@
       "revisit": "0.3.0"
     },
     {
-      "id": "snd-extension-helpers-0.1.1",
+      "id": "snd-extension-helpers-0.2.0",
       "family": "snd-extension-helpers",
       "removalCondition": "R-SND",
       "owner": "51193",

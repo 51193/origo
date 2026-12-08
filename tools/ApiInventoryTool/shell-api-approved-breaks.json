@@ -33,830 +33,830 @@
     {
       "assembly": "Origo.Core",
       "api": "M:Origo.Core.Grid.Astar.public static System.Collections.Generic.List<Origo.Core.Grid.GridPos>? FindPath(Origo.Core.Grid.GridPos start, Origo.Core.Grid.GridPos end, int gridSize, System.Func<Origo.Core.Grid.GridPos, bool> isBlocked)",
-      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "grid-utility-0.1.1",
+        "waiverId": "grid-utility-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "M:Origo.Core.Grid.GridCoordinateSystem.public static (float X, float Z) GridToWorld(Origo.Core.Grid.GridPos pos, float cellSize, int gridSize)",
-      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "grid-utility-0.1.1",
+        "waiverId": "grid-utility-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "M:Origo.Core.Grid.GridCoordinateSystem.public static Origo.Core.Grid.GridPos WorldToGrid(float worldX, float worldZ, float cellSize, int gridSize, out bool outOfBounds)",
-      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "grid-utility-0.1.1",
+        "waiverId": "grid-utility-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "M:Origo.Core.Grid.GridCoordinateSystem.public static float GridToWorld(int gridCoord, float cellSize, int gridSize)",
-      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "grid-utility-0.1.1",
+        "waiverId": "grid-utility-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "M:Origo.Core.Grid.GridCoordinateSystem.public static float WorldToGrid(float worldCoord, float cellSize, int gridSize, out bool outOfBounds)",
-      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "grid-utility-0.1.1",
+        "waiverId": "grid-utility-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "M:Origo.Core.Grid.GridParser.public static (int X, int Z)? ParseCoords(object? input)",
-      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "grid-utility-0.1.1",
+        "waiverId": "grid-utility-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "T:public static Class Origo.Core.Grid.Astar : ",
-      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "grid-utility-0.1.1",
+        "waiverId": "grid-utility-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "T:public static Class Origo.Core.Grid.GridCoordinateSystem : ",
-      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "grid-utility-0.1.1",
+        "waiverId": "grid-utility-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "T:public static Class Origo.Core.Grid.GridParser : ",
-      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "grid-utility-0.1.1",
+        "waiverId": "grid-utility-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "M:Origo.Core.Grid.GridPos.public GridPos(int X, int Z)",
-      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "grid-utility-0.1.1",
+        "waiverId": "grid-utility-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "M:Origo.Core.Grid.GridPos.public bool Equals(Origo.Core.Grid.GridPos other)",
-      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "grid-utility-0.1.1",
+        "waiverId": "grid-utility-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "M:Origo.Core.Grid.GridPos.public override bool Equals(object obj)",
-      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "grid-utility-0.1.1",
+        "waiverId": "grid-utility-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "M:Origo.Core.Grid.GridPos.public override int GetHashCode()",
-      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "grid-utility-0.1.1",
+        "waiverId": "grid-utility-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "M:Origo.Core.Grid.GridPos.public override string ToString()",
-      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "grid-utility-0.1.1",
+        "waiverId": "grid-utility-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "M:Origo.Core.Grid.GridPos.public static bool operator !=(Origo.Core.Grid.GridPos left, Origo.Core.Grid.GridPos right)",
-      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "grid-utility-0.1.1",
+        "waiverId": "grid-utility-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "M:Origo.Core.Grid.GridPos.public static bool operator ==(Origo.Core.Grid.GridPos left, Origo.Core.Grid.GridPos right)",
-      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "grid-utility-0.1.1",
+        "waiverId": "grid-utility-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "M:Origo.Core.Grid.GridPos.public void Deconstruct(out int X, out int Z)",
-      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "grid-utility-0.1.1",
+        "waiverId": "grid-utility-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "P:Origo.Core.Grid.GridPos.public int X get:public init:public",
-      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "grid-utility-0.1.1",
+        "waiverId": "grid-utility-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "P:Origo.Core.Grid.GridPos.public int Z get:public init:public",
-      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "grid-utility-0.1.1",
+        "waiverId": "grid-utility-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "T:public readonly Struct Origo.Core.Grid.GridPos : System.IEquatable<Origo.Core.Grid.GridPos>",
-      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver grid-utility-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "grid-utility-0.1.1",
+        "waiverId": "grid-utility-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "M:Origo.Core.Random.NoiseMapGenerator.public static float[] GenerateSimplexWorleyBlendMap(int size, int seed = 1337, float frequency = 0.01)",
-      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "random-noise-0.1.1",
+        "waiverId": "random-noise-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "M:Origo.Core.Random.NoiseMapGenerator.public static float[] GenerateSimplexWorleyBlendMap(int size, int seed, float frequency, int octaves, float lacunarity, float gain, float worleyFrequencyMultiplier)",
-      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "random-noise-0.1.1",
+        "waiverId": "random-noise-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "M:Origo.Core.Random.PersistentRandom.public PersistentRandom(Origo.Core.Abstractions.Blackboard.IBlackboard blackboard, string? state1Key = null, string? state2Key = null)",
-      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "random-noise-0.1.1",
+        "waiverId": "random-noise-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "M:Origo.Core.Random.PersistentRandom.public bool TryNextInt32(out int value)",
-      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "random-noise-0.1.1",
+        "waiverId": "random-noise-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "M:Origo.Core.Random.PersistentRandom.public float NextFloat()",
-      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "random-noise-0.1.1",
+        "waiverId": "random-noise-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "M:Origo.Core.Random.PersistentRandom.public int NextInt32(int minInclusive, int maxExclusive)",
-      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "random-noise-0.1.1",
+        "waiverId": "random-noise-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "M:Origo.Core.Random.PersistentRandom.public void InitSeed(string seed)",
-      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "random-noise-0.1.1",
+        "waiverId": "random-noise-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "M:Origo.Core.Random.RandomNumberGenerator.public static (int value, ulong nextS0, ulong nextS1) NextInt32(ulong s0, ulong s1)",
-      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "random-noise-0.1.1",
+        "waiverId": "random-noise-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "M:Origo.Core.Random.RandomNumberGenerator.public static (long value, ulong nextS0, ulong nextS1) NextInt64(ulong s0, ulong s1)",
-      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "random-noise-0.1.1",
+        "waiverId": "random-noise-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "M:Origo.Core.Random.RandomNumberGenerator.public static (ulong s0, ulong s1) CreateStateFromSeed(string seed)",
-      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "random-noise-0.1.1",
+        "waiverId": "random-noise-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "M:Origo.Core.Random.RandomNumberGenerator.public static (ulong value, ulong nextS0, ulong nextS1) NextUInt64(ulong s0, ulong s1)",
-      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "random-noise-0.1.1",
+        "waiverId": "random-noise-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "T:public sealed Class Origo.Core.Random.PersistentRandom : ",
-      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "random-noise-0.1.1",
+        "waiverId": "random-noise-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "T:public static Class Origo.Core.Random.NoiseMapGenerator : ",
-      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "random-noise-0.1.1",
+        "waiverId": "random-noise-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "T:public static Class Origo.Core.Random.RandomNumberGenerator : ",
-      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver random-noise-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "random-noise-0.1.1",
+        "waiverId": "random-noise-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "M:Origo.Core.Snd.Archetype.SndArchetypeLoader.public static bool TryLoad(Origo.Core.Abstractions.Snd.ISndFileAccess fileAccess, string path, out System.Collections.Generic.Dictionary<string, string> attributes)",
-      "reason": "No sample, tool, or framework consumer; family waiver archetype-loader-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver archetype-loader-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "archetype-loader-0.1.1",
+        "waiverId": "archetype-loader-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "M:Origo.Core.Snd.Archetype.SndArchetypeLoader.public static void ApplyAttributes(Origo.Core.Abstractions.Entity.ISndEntity entity, System.Collections.Generic.Dictionary<string, string> attributes)",
-      "reason": "No sample, tool, or framework consumer; family waiver archetype-loader-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver archetype-loader-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "archetype-loader-0.1.1",
+        "waiverId": "archetype-loader-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "T:public static Class Origo.Core.Snd.Archetype.SndArchetypeLoader : ",
-      "reason": "No sample, tool, or framework consumer; family waiver archetype-loader-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver archetype-loader-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "archetype-loader-0.1.1",
+        "waiverId": "archetype-loader-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected PlanExecutionStrategyBase()",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected abstract string? ResolveNextStep(string intent, string currentStep, bool failed, Origo.Core.Abstractions.Entity.ISndEntity entity)",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected abstract string? StepToActionIndex(string stepType)",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnAfterAdd(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnAfterLoad(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnAfterSpawn(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnBeforeDead(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnBeforeQuit(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnBeforeRemove(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnBeforeSave(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnIntentStarted(Origo.Core.Abstractions.Entity.ISndEntity entity, string intent)",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnPlanCompleted(Origo.Core.Abstractions.Entity.ISndEntity entity)",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnPlanFailed(Origo.Core.Abstractions.Entity.ISndEntity entity)",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnProcess(Origo.Core.Abstractions.Entity.ISndEntity entity, double delta, Origo.Core.Snd.ISndContext ctx)",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual void OnStepStarted(Origo.Core.Abstractions.Entity.ISndEntity entity, string stepType)",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.public override sealed void AfterAdd(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.public override sealed void AfterLoad(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.public override sealed void AfterSpawn(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.public override sealed void BeforeDead(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.public override sealed void BeforeQuit(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.public override sealed void BeforeRemove(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.public override sealed void BeforeSave(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.ISndContext ctx)",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "M:Origo.Core.Planning.PlanExecutionStrategyBase.public override sealed void Process(Origo.Core.Abstractions.Entity.ISndEntity entity, double delta, Origo.Core.Snd.ISndContext ctx)",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected abstract string ActionKey get:protected",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected abstract string ActionStatusKey get:protected",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected abstract string IntentKey get:protected",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected abstract string IntentStatusKey get:protected",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected abstract string PlanStepKey get:protected",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual string ActionStatusCompleted get:protected",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual string ActionStatusExecuting get:protected",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual string ActionStatusFailed get:protected",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual string IntentStatusActive get:protected",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual string IntentStatusCompleted get:protected",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "P:Origo.Core.Planning.PlanExecutionStrategyBase.protected virtual string IntentStatusFailed get:protected",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core.Contracts",
       "api": "T:public abstract Class Origo.Core.Planning.PlanExecutionStrategyBase : Origo.Core.Snd.Strategy.LifecycleStrategyBase",
-      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver plan-execution-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "plan-execution-0.1.1",
+        "waiverId": "plan-execution-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "M:Origo.Core.Snd.ActiveStrategyExtensions.public static TOutput? InvokeStrategy<TInput, TOutput>(this Origo.Core.Abstractions.Entity.ISndEntity entity, string strategyIndex, TInput input)",
-      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "snd-extension-helpers-0.1.1",
+        "waiverId": "snd-extension-helpers-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "M:Origo.Core.Snd.ActiveStrategyExtensions.public static TOutput? InvokeStrategy<TOutput>(this Origo.Core.Abstractions.Entity.ISndEntity entity, string strategyIndex)",
-      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "snd-extension-helpers-0.1.1",
+        "waiverId": "snd-extension-helpers-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "M:Origo.Core.Snd.ActiveStrategyExtensions.public static bool EnsureStrategy(this Origo.Core.Abstractions.Entity.ISndEntity entity, string dataKey, string strategyIndex)",
-      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "snd-extension-helpers-0.1.1",
+        "waiverId": "snd-extension-helpers-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "M:Origo.Core.Snd.EntityExtensions.public static bool IsSameEntityAs(this Origo.Core.Abstractions.Entity.ISndEntity a, Origo.Core.Abstractions.Entity.ISndEntity b)",
-      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "snd-extension-helpers-0.1.1",
+        "waiverId": "snd-extension-helpers-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "M:Origo.Core.Snd.Strategy.EntityStrategyExtensions.public static bool EnsureReplaceableStrategy(this Origo.Core.Abstractions.Entity.ISndEntity entity, string implKey, string defaultStrategyIndex)",
-      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "snd-extension-helpers-0.1.1",
+        "waiverId": "snd-extension-helpers-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "M:Origo.Core.Snd.TryGetNumericExtensions.public static bool TryGetNumeric(this Origo.Core.Abstractions.Entity.ISndDataAccess access, string key, out float value)",
-      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "snd-extension-helpers-0.1.1",
+        "waiverId": "snd-extension-helpers-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "M:Origo.Core.Snd.TryGetNumericExtensions.public static float GetNumeric(this Origo.Core.Abstractions.Entity.ISndDataAccess access, string key, float fallback)",
-      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "snd-extension-helpers-0.1.1",
+        "waiverId": "snd-extension-helpers-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "T:public static Class Origo.Core.Snd.ActiveStrategyExtensions : ",
-      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "snd-extension-helpers-0.1.1",
+        "waiverId": "snd-extension-helpers-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "T:public static Class Origo.Core.Snd.EntityExtensions : ",
-      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "snd-extension-helpers-0.1.1",
+        "waiverId": "snd-extension-helpers-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "T:public static Class Origo.Core.Snd.Strategy.EntityStrategyExtensions : ",
-      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "snd-extension-helpers-0.1.1",
+        "waiverId": "snd-extension-helpers-0.2.0",
         "release": "0.2.0"
       }
     },
     {
       "assembly": "Origo.Core",
       "api": "T:public static Class Origo.Core.Snd.TryGetNumericExtensions : ",
-      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.1.1.",
+      "reason": "No sample, tool, or framework consumer; family waiver snd-extension-helpers-0.2.0.",
       "migration": {
         "kind": "none",
-        "waiverId": "snd-extension-helpers-0.1.1",
+        "waiverId": "snd-extension-helpers-0.2.0",
         "release": "0.2.0"
       }
     },

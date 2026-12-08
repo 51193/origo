@@ -65,6 +65,9 @@ public sealed class NullSndContext : ISndContext, ISndContextRuntime, ISndContex
     IStrategyContentReadAccess IStrategyContext.Content => NullContentReadAccess.Instance;
     void IStrategyContext.RequestSaveGame(string newSaveId) => RequestSaveGame(newSaveId);
 
+    string IStrategyContext.RequestSaveGameAuto(string? newSaveId) =>
+        RequestSaveGameAuto(newSaveId);
+
     ISndArchiveFileAccess IBeforeSaveContext.ArchiveFiles => ArchiveFileAccess;
     IStrategyContentReadAccess IBeforeSaveContext.Content => NullContentReadAccess.Instance;
 
@@ -214,6 +217,12 @@ public sealed class NullSndContext : ISndContext, ISndContextRuntime, ISndContex
         public T ReadObject<T>(string path) => NullFileAccess.Instance.ReadObject<T>(path);
 
         public SndMetaData CloneTemplate(string templateKey, string? overrideName = null) =>
+            throw new InvalidOperationException("NullSndContext does not support templates.");
+
+        public IReadOnlyList<SndMetaData> ResolveMetaListFromJsonArray(DataSourceNode root) =>
+            throw new InvalidOperationException("NullSndContext does not support templates.");
+
+        public IReadOnlyList<SndMetaData> LoadMetaListFromFile(string filePath) =>
             throw new InvalidOperationException("NullSndContext does not support templates.");
     }
 

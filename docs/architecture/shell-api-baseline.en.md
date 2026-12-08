@@ -56,7 +56,7 @@ Pre-1.0 breaking changes are allowed when the maintainer approves them, but they
       "migration": {
         "kind": "replacement",
         "replacement": "IBlackboard.TryGet<T> returning (bool found, T? value)",
-        "release": "0.1.1"
+        "release": "0.2.0"
       }
     }
   ]
@@ -74,8 +74,8 @@ Pre-1.0 breaking changes are allowed when the maintainer approves them, but they
       "reason": "No sample, tool, or framework consumer; family waiver grid-utility.",
       "migration": {
         "kind": "none",
-        "waiverId": "grid-utility-0.1.1",
-        "release": "0.1.1"
+        "waiverId": "grid-utility-0.2.0",
+        "release": "0.2.0"
       }
     }
   ]
@@ -87,19 +87,19 @@ Pre-1.0 breaking changes are allowed when the maintainer approves them, but they
   "schemaVersion": 1,
   "waivers": [
     {
-      "id": "grid-utility-0.1.1",
+      "id": "grid-utility-0.2.0",
       "family": "grid-utility",
       "removalCondition": "R-UTIL",
       "owner": "51193",
       "approver": "51193",
       "approvedAt": "2026-11-30",
       "mergeTip": "0123456789abcdef0123456789abcdef01234567",
-      "release": "0.1.1",
+      "release": "0.2.0",
       "evidence": "No consumer; ledger row grid-utility; search: git grep -nE 'Origo\\.Core\\.Grid|GridPos' a127edfa -- samples tools Origo.Core Origo.Core.Contracts ':!**/*Tests/**'.",
       "approvedBreakLines": [
         { "assembly": "Origo.Core", "api": "T:Origo.Core.Grid.Astar" }
       ],
-      "revisit": "0.2.0"
+      "revisit": "0.3.0"
     }
   ]
 }
@@ -216,7 +216,7 @@ Every entry is reviewed as part of the same change as the API break, and `verify
 | `Apply_InvalidReleaseFormat_Fails` | A non-`x.y.z` migration release fails explicitly. |
 | `Apply_InvalidCurrentRelease_Fails` | A non-`x.y.z` current release fails explicitly. |
 | `Apply_NoneMigrationWithReplacement_Fails` | A `none` migration that names a replacement fails explicitly. |
-| `TrackedApprovedBreaksFile_IsValid` | The tracked approved-breaks and waiver files load, every tracked replacement has release `0.1.1`, every `none` entry names a waiver id, and the links are valid. |
+| `TrackedApprovedBreaksFile_IsValid` | The tracked approved-breaks and waiver files load, every tracked replacement has release `0.2.0`, every `none` entry names a waiver id, and the links are valid. |
 | `Apply_WrongAssemblyApprovedBreak_Fails` | An entry whose line belongs to another shell assembly fails with the owning assembly named. |
 | `Apply_OneApprovalMatchesOnlyOneFailure` | One entry cannot suppress two identical failures. |
 | `Apply_MissingAssemblyFailure_CannotBeApproved` | Missing-assembly failures stay; an unmatched approval whose line is still in the previous baseline is dormant. |

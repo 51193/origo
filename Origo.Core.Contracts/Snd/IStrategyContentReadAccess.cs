@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Origo.Core.DataSource;
 using Origo.Core.Snd.Metadata;
 
@@ -21,4 +22,13 @@ public interface IStrategyContentReadAccess
 
     /// <summary>Clone a template and optionally override the name, for batch entity creation.</summary>
     SndMetaData CloneTemplate(string templateKey, string? overrideName = null);
+
+    /// <summary>
+    ///     Resolves a JSON array into entity metadata, expanding template
+    ///     shorthand entries. Pair with <c>ISessionRun.SpawnMany</c>.
+    /// </summary>
+    IReadOnlyList<SndMetaData> ResolveMetaListFromJsonArray(DataSourceNode root);
+
+    /// <summary>Reads a JSON array file and resolves it into entity metadata.</summary>
+    IReadOnlyList<SndMetaData> LoadMetaListFromFile(string filePath);
 }

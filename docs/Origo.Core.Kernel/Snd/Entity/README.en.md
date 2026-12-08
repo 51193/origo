@@ -21,7 +21,7 @@ Strategy lifecycle hooks are triggered via phased methods exposed by the `IEntit
 
 > The `internal` raw data subscription interface `ISndEntityRawSubscription` (`SubscribeDataRaw` / `UnsubscribeDataRaw`) lives in [Origo.Core.Contracts/Snd/Entity](../../../Origo.Core.Contracts/Snd/Entity/README.en.md). `ObserverTopology` uses it in internal pipelines to operate directly on the target entity's `SndDataManager`, wiring observer strategies into data changes.
 
-> Numeric values use the declared type: read `SetData("k", 5)` with `TryGetData<int>("k")`. The former `TryGetNumeric` / `GetNumeric` cross-type coercion extensions were removed in 0.1.1; consumers that stored a different numeric type must read that type or coerce explicitly.
+> Numeric values use the declared type: read `SetData("k", 5)` with `TryGetData<int>("k")`. The former `TryGetNumeric` / `GetNumeric` cross-type coercion extensions were removed in 0.2.0; consumers that stored a different numeric type must read that type or coerce explicitly.
 
 ## Module Details
 

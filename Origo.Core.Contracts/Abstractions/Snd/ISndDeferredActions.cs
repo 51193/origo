@@ -3,9 +3,10 @@ using System;
 namespace Origo.Core.Abstractions.Snd;
 
 /// <summary>
-///     Deferred action queue access.
-///     Consumed by both <see cref="Origo.Core.Snd.ISndContext" /> and
-///     <see cref="Origo.Core.Abstractions.StateMachine.IStateMachineContext" />.
+///     Deferred action queue access. Consumed by
+///     <see cref="Origo.Core.Snd.ISndContext" />,
+///     <see cref="Origo.Core.Abstractions.StateMachine.IStateMachineContext" />,
+///     and the capability-scoped strategy hook views.
 /// </summary>
 public interface ISndDeferredActions
 {

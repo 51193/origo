@@ -8,11 +8,18 @@ Repository-facing maintenance changes that do not change user-visible runtime, p
 
 ### Development and Verification Tooling
 
+- **The development baseline advances to 0.2.0 for the hook-context break** —
+  the strategy-hook capability contexts are breaking shell changes, so the next
+  formal release is retargeted from `0.1.1` to `0.2.0`: `Directory.Build.props`
+  carries `0.2.0-dev`, the approved-break and waiver `release` fields name
+  `0.2.0`, and the five no-replacement waiver ids are renamed to
+  `*-0.2.0` so the record and the carrying release agree.
 - **`SndContext` lifecycle phases are explicit** — the boolean flags and the
   ordered `Shutdown` guard chain were replaced by a bootstrap phase, a blocking
-  phase stack, and a shutdown transition table. Hook-initiated `Shutdown`,
-  load/level-switch, and console-command tests were removed because the new
-  hook contexts no longer expose those operations.
+  phase stack, and a shutdown transition table. The shutdown guard tests remain
+  and reach host `Shutdown` through a test-only captured full context; the
+  load/level-switch and console-command harness tests were removed because the
+  production hook views no longer expose those operations.
 - **Demo continue smoke uses a fresh user-data home** — the Bash and
   PowerShell gates ran the continue acceptance smoke in the benchmark
   smoke's home, so the "no save slot" branch still saw the benchmark
@@ -43,7 +50,7 @@ CI workflow shape, local test/coverage gates, package-consumer fixture smoke cov
 - **Shell removal gate loses its 0.y.0 release scope** — the R-* retention
   conditions no longer say "for the next `0.y.0` release"; they are the default
   removal gate, with a recorded family waiver as the only exception, so the
-  0.1.1 cycle can carry the five no-replacement family removals recorded in
+  0.2.0 cycle can carry the five no-replacement family removals recorded in
   `tools/ApiInventoryTool/shell-api-waivers.json`. The table is no longer a
   0.2.0-only gate.
 - **Windows package smoke enforces exact Origo ranges** — the PowerShell

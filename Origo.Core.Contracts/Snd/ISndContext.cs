@@ -1,17 +1,19 @@
 namespace Origo.Core.Snd;
 
 /// <summary>
-///     Unified business facade interface for strategies and the game layer.
-///     Does not inherit any role interfaces; all capabilities are accessed
-///     through typed companion properties.
+///     Unified host/UI facade for the game layer. Does not inherit any role
+///     interfaces; all capabilities are accessed through typed companion
+///     properties.
 ///     <para>
 ///         Companion properties by responsibility:
 ///         <see cref="Runtime" /> (deferred actions and console access),
 ///         <see cref="State" /> (blackboards, state machines, and the state-machine context),
 ///         <see cref="Persistence" /> (save operations, lifecycle entry points, save paths, and save-internal file access),
 ///         <see cref="Content" /> (template cloning, static file access, and the entry configuration path).
-///         Strategy hooks receive the full <c>ISndContext ctx</c> parameter and
-///         access capabilities through secondary access like <c>ctx.State.Blackboard.SystemBlackboard</c>.
+///         Strategy hooks receive one of the capability-scoped
+///         <see cref="IStrategyContext" />, <see cref="IBeforeSaveContext" />,
+///         or <see cref="IBeforeQuitContext" /> views instead of this full
+///         facade.
 ///     </para>
 /// </summary>
 public interface ISndContext

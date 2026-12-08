@@ -10,7 +10,11 @@ namespace Origo.Core.Snd;
 /// </summary>
 public interface IBeforeSaveContext : ISndBlackboardAccess, ISndDeferredActions
 {
-    /// <summary>Save-scoped extra/ file access, including writes for this snapshot.</summary>
+    /// <summary>
+    ///     Save-scoped extra/ file access. Writes are accepted only while the
+    ///     BeforeSave hook is executing; a retained view cannot write after the
+    ///     snapshot is installed.
+    /// </summary>
     ISndArchiveFileAccess ArchiveFiles { get; }
 
     /// <summary>Read-only static content access and template cloning.</summary>

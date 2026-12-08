@@ -7,9 +7,9 @@ namespace Origo.Core.Snd;
 ///     Context passed to runtime strategy hooks (process, spawn, load, add,
 ///     remove, dead, observer, and active invocation). It exposes game state,
 ///     deferred scheduling, progress state machines, read-only content and
-///     archive access, and a save request. Host orchestration (bootstrap,
-///     shutdown, load/continue/delete, console submission, static resource
-///     writes) is deliberately absent.
+///     archive access, template/entity-list resolution, and save requests.
+///     Host orchestration (bootstrap, shutdown, load/continue/delete, console
+///     submission, static resource writes) is deliberately absent.
 /// </summary>
 public interface IStrategyContext : ISndBlackboardAccess, ISndDeferredActions
 {
@@ -24,4 +24,11 @@ public interface IStrategyContext : ISndBlackboardAccess, ISndDeferredActions
 
     /// <summary>Request a full save write. The save workflow owns the write and snapshot.</summary>
     void RequestSaveGame(string newSaveId);
+
+    /// <summary>
+    ///     Request a full save write with an auto-generated ID when
+    ///     <paramref name="newSaveId" /> is null or whitespace. Returns the
+    ///     effective save ID.
+    /// </summary>
+    string RequestSaveGameAuto(string? newSaveId = null);
 }

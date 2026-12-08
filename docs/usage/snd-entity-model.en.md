@@ -152,7 +152,7 @@ The `ISndEntity` a strategy receives (the inner `SndEntity`) and the entities re
 `ISessionRun.GetEntities()` (adapter wrappers such as `GodotSndEntity`) are **not guaranteed
 to be the same reference**, so `ReferenceEquals` is unreliable. Compare the owning session
 and name instead; unbound entities degenerate to name comparison. The former
-`IsSameEntityAs()` helper was removed in 0.1.1; implement the dual check in consumer code and
+`IsSameEntityAs()` helper was removed in 0.2.0; implement the dual check in consumer code and
 guard the unbound case.
 
 > Unique entity names within a session are enforced by the framework (spawn and load
@@ -202,7 +202,7 @@ public readonly partial struct TypedData : IEquatable<TypedData>
 var (found, hp) = entity.TryGetData<int>("hp");
 if (found) { /* use hp */ }
 
-// Read the declared numeric type; the former cross-type coercion helper was removed in 0.1.1.
+// Read the declared numeric type; the former cross-type coercion helper was removed in 0.2.0.
 var (foundSpeed, speed) = entity.TryGetData<float>("speed");
 if (foundSpeed) { /* use speed */ }
 ```

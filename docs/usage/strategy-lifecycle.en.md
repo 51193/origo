@@ -22,15 +22,19 @@ available to strategies.
 
 | Hook(s) | Context | Save-file writes | Save request | Progress state machines |
 |---|---|---|---|---|
-| `Process`, `AfterSpawn`, `AfterLoad`, `AfterAdd`, `BeforeRemove`, `BeforeDead`, observer hooks, active `Invoke` | `IStrategyContext` | no | `RequestSaveGame` | yes |
+| `Process`, `AfterSpawn`, `AfterLoad`, `AfterAdd`, `BeforeRemove`, `BeforeDead`, observer hooks, active `Invoke` | `IStrategyContext` | no | `RequestSaveGame` / `RequestSaveGameAuto` | yes |
 | `BeforeSave` | `IBeforeSaveContext` | yes (save-scoped `extra/`) | no | no |
 | `BeforeQuit` | `IBeforeQuitContext` | no (read-only) | no | no |
 
 All three expose `SystemBlackboard`/`ProgressBlackboard`,
 `EnqueueBusinessDeferred`, `IsPersistenceIdle`, and `Content`
-(read-only files plus `CloneTemplate`); `ArchiveFiles` is read-only except in
-`BeforeSave`. A save is written as one consistent snapshot: `BeforeSave` is
-the only write window, and the save workflow installs the snapshot.
+(read-only files, `CloneTemplate`, and template/entity-list resolution);
+`ArchiveFiles` is read-only except in `BeforeSave`. A save is written as one
+consistent snapshot: `BeforeSave` is the only write window, and the save
+workflow installs the snapshot. Writes are accepted only while the hook is
+executing; retaining the context and writing after the hook throws instead of
+silently mutating `current/` after the snapshot. Queue business work for other
+side effects, but perform archive writes synchronously inside `BeforeSave`.
 
 ## Design Principles
 

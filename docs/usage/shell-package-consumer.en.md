@@ -32,7 +32,7 @@ dependency ranges.
 
 | Item | Value | Authority |
 |------|-------|-----------|
-| Package version | Current source version (for example `0.1.1-dev` on `main` or `0.1.1` on a release tag) | `<Version>` in `Directory.Build.props` |
+| Package version | Current source version (for example `0.2.0-dev` on `main` or `0.2.0` on a release tag) | `<Version>` in `Directory.Build.props` |
 | .NET | `net10.0` | SDK pinned by `global.json` |
 | Godot.NET.Sdk | `4.7.2` | `Origo.GodotAdapter.csproj`; the Core/Adapter fixture must match and the script compares both |
 | Core-only package reference | `Origo.Core` | `tools/CorePackageConsumer/OrigoCorePackageConsumer.csproj` |

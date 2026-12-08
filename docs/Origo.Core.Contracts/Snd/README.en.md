@@ -6,7 +6,8 @@
 
 SND contract layer. It contains the TypedData inline-storage/access model,
 the entity metadata model, the stable strategy base classes, internal entity
-capability contracts, and the `ISndContext` unified business facade interface.
+capability contracts, the host/UI `ISndContext` facade, and the
+capability-scoped strategy hook views.
 
 ## Sub-modules
 
@@ -20,11 +21,16 @@ capability contracts, and the `ISndContext` unified business facade interface.
 
 | File | Responsibility |
 |------|----------------|
-| `ISndContext.cs` | Unified SND business facade: Bootstrap + Shutdown + four typed facets |
+| `ISndContext.cs` | Host/UI SND facade: Bootstrap + Shutdown + four typed facets |
 | `ISndContextRuntime.cs` | Runtime facet: deferred actions + console access |
 | `ISndContextState.cs` | State facet: blackboards + state machines + state-machine context |
 | `ISndContextPersistence.cs` | Persistence facet: save + lifecycle + save-internal files + save paths |
 | `ISndContextContent.cs` | Content facet: templates + static file access + entry config path |
+| `IStrategyContext.cs` | Runtime hook view: game state, deferred work, progress state machines, read-only archive/content, and save requests |
+| `IBeforeSaveContext.cs` | BeforeSave hook view: read-only content and save-scoped archive writes during the hook window |
+| `IBeforeQuitContext.cs` | BeforeQuit hook view: read-only content and archive files |
+| `IStrategyArchiveReadAccess.cs` | Read-only save `extra/` file access for strategy hooks |
+| `IStrategyContentReadAccess.cs` | Read-only static content, template cloning, and template/entity-list resolution for strategy hooks |
 
 This directory also contains the Entity, Metadata, and Strategy sub-directories.
 

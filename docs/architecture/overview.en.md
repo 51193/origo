@@ -11,7 +11,7 @@ The Origo framework follows these core design constraints:
 - **Interface Segregation (ISP)**: `ISndContext` exposes capabilities through typed companion properties; `ISessionRun` returns an abstract `IStateMachineContainer`
 - **Unidirectional dependency**: `Origo.GodotAdapter` → `Origo.Core` → `Origo.Core.Kernel` → `Origo.Core.Contracts`, with `Origo.ConsoleBridge` → `Origo.Core.Contracts`; reverse is strictly forbidden
 - **public whitelist**: Every public interface must have a clear cross-assembly consumer
-- **Strategy as first-class citizen**: Strategies receive the full `ISndContext` facade, so game code can reach framework capabilities without bypassing the orchestration interfaces
+- **Strategy as first-class citizen**: Strategies receive capability-scoped hook contexts (`IStrategyContext`, `IBeforeSaveContext`, `IBeforeQuitContext`) that expose game state, save requests, and read-only content without the host/UI orchestration facade
 - **Single-threaded frame model**: One frame = one logical atomic boundary
 - **Single access path**: Every capability has exactly one external path; bypasses skip the orchestrated side effects (hooks, validation, lifecycle) and are extremely hard to diagnose
 

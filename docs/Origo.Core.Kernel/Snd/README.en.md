@@ -18,7 +18,10 @@ strategy/observer machinery, and their internal file companions.
 
 | File | Responsibility |
 |------|----------------|
-| `SndContext.cs` | Unified SND runtime context facade: owns `SystemRun` and `ProgressRun` lifecycle transitions and exposes the `Runtime`/`State`/`Persistence`/`Content` typed facets to strategies; the flat companions are kernel-internal |
+| `SndContext.cs` | Host/UI SND runtime context: owns `SystemRun` and `ProgressRun` lifecycle transitions, exposes the `Runtime`/`State`/`Persistence`/`Content` typed facets, and projects the three strategy hook views |
+| `SndHookContexts.cs` | `internal` carrier for the runtime, BeforeSave, and BeforeQuit hook views handed to a spawned entity |
+| `ISndHookContextSource.cs` | `internal` context-to-scene-host port that supplies the hook views during entity creation |
+| `SndBeforeSaveArchiveAccess.cs` | `internal` BeforeSave-only writable archive view; reads delegate, writes fail outside the hook window |
 | `SndContextArchiveFileAccess.cs` | `internal` save-archive file access companion: resolves relative paths into the current save's `extra/` subdirectory and rejects path traversal |
 | `SndContextFileAccess.cs` | `internal` static-resource file access companion: tree I/O through `IDataSourceIoGateway`, existence checks through `IFileMetaAccess`, typed conversion through `DataSourceConverterRegistry` |
 | `SndContextParameters.cs` | Construction parameters for `SndContext`: runtime, I/O gateway, storage wiring, and optional bootstrap configuration (strategy discovery, alias/template maps, custom converters) |

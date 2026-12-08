@@ -44,13 +44,7 @@ public abstract class BaseStrategyTestHarness
 
     public IReadOnlyList<string> SaveRequests => Context.SaveRequests;
 
-    public IReadOnlyList<string> LoadRequests => Context.LoadRequests;
-
-    public IReadOnlyList<string> LevelSwitchRequests => Context.LevelSwitchRequests;
-
     public int DeferredActionCount => Context.DeferredActionCount;
-
-    public IReadOnlyList<string> ConsoleCommands => Context.ConsoleCommands;
 
     public TValue GetEntityData<TValue>(string key)
     {

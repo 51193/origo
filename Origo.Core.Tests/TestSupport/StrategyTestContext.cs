@@ -24,8 +24,6 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
     ISndLifecycleOperations, IStateMachineContext,
     IStrategyContext, IBeforeSaveContext, IBeforeQuitContext, IStrategyContentReadAccess, ISndHookContextSource
 {
-    private readonly List<string> _consoleCommands = [];
-    private readonly List<string> _consoleOutput = [];
     private readonly Queue<Action> _deferred = new();
     private readonly Dictionary<string, SndMetaData> _templates = new(StringComparer.Ordinal);
     private readonly IFileMetaAccess _metaAccess;
@@ -80,6 +78,9 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
     IStrategyContentReadAccess IStrategyContext.Content => this;
     void IStrategyContext.RequestSaveGame(string newSaveId) => RequestSaveGame(newSaveId);
 
+    string IStrategyContext.RequestSaveGameAuto(string? newSaveId) =>
+        RequestSaveGameAuto(newSaveId);
+
     ISndArchiveFileAccess IBeforeSaveContext.ArchiveFiles => ArchiveFileAccess;
     IStrategyContentReadAccess IBeforeSaveContext.Content => this;
 
@@ -97,21 +98,15 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
     SndMetaData IStrategyContentReadAccess.CloneTemplate(string templateKey, string? overrideName) =>
         CloneTemplate(templateKey, overrideName);
 
+    IReadOnlyList<SndMetaData> IStrategyContentReadAccess.ResolveMetaListFromJsonArray(DataSourceNode root) =>
+        ResolveMetaListFromJsonArray(root);
+
+    IReadOnlyList<SndMetaData> IStrategyContentReadAccess.LoadMetaListFromFile(string filePath) =>
+        LoadMetaListFromFile(filePath);
+
     public List<string> SaveRequests { get; } = [];
 
-    public List<string> DeleteRequests { get; } = [];
-
-    public List<string> LoadRequests { get; } = [];
-
-    public List<string> LevelSwitchRequests { get; } = [];
-
-    public List<string> LevelSwapRequests { get; } = [];
-
     public int DeferredActionCount { get; private set; }
-
-    public IReadOnlyList<string> ConsoleCommands => _consoleCommands;
-
-    public IReadOnlyList<string> ConsoleOutput => _consoleOutput;
 
     public IBlackboard SystemBlackboard { get; } = new Blackboard.Blackboard();
 
@@ -160,17 +155,17 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
     public void LoadSceneAliases(string mapFilePath) =>
         throw new NotSupportedException("StrategyTestContext does not support scene alias loading.");
 
-    public bool TrySubmitConsoleCommand(string commandLine)
-    {
-        _consoleCommands.Add(commandLine);
-        return true;
-    }
+    public bool TrySubmitConsoleCommand(string commandLine) =>
+        throw new NotSupportedException(
+            "StrategyTestContext does not expose console submission; it is host-only.");
 
-    public long SubscribeConsoleOutput(Action<string> onLine) => 0L;
+    public long SubscribeConsoleOutput(Action<string> onLine) =>
+        throw new NotSupportedException(
+            "StrategyTestContext does not expose console output; it is host-only.");
 
-    public void UnsubscribeConsoleOutput(long subscriptionId)
-    {
-    }
+    public void UnsubscribeConsoleOutput(long subscriptionId) =>
+        throw new NotSupportedException(
+            "StrategyTestContext does not expose console output; it is host-only.");
 
     public IStateMachineContainer? GetProgressStateMachines() => null;
 
@@ -178,9 +173,13 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
 
     public IReadOnlyList<SaveMetaDataEntry> ListSavesWithMetaData() => [];
 
-    public void DeleteSave(string saveId) => DeleteRequests.Add(saveId);
+    public void DeleteSave(string saveId) =>
+        throw new NotSupportedException(
+            "StrategyTestContext does not expose save deletion; it is host-only.");
 
-    public void RequestLoadGame(string saveId) => LoadRequests.Add(saveId);
+    public void RequestLoadGame(string saveId) =>
+        throw new NotSupportedException(
+            "StrategyTestContext does not expose load requests; they are host-only.");
 
     public void RequestSaveGame(string newSaveId) => SaveRequests.Add(newSaveId);
 
@@ -195,9 +194,13 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
     {
     }
 
-    public void RequestSwitchForegroundLevel(string newLevelId) => LevelSwitchRequests.Add(newLevelId);
+    public void RequestSwitchForegroundLevel(string newLevelId) =>
+        throw new NotSupportedException(
+            "StrategyTestContext does not expose level switches; they are host-only.");
 
-    public void RequestSwapForegroundLevel(string newLevelId) => LevelSwapRequests.Add(newLevelId);
+    public void RequestSwapForegroundLevel(string newLevelId) =>
+        throw new NotSupportedException(
+            "StrategyTestContext does not expose level swaps; they are host-only.");
 
     public bool IsBootstrapCompleted => false;
     public bool HasContinueData() => false;

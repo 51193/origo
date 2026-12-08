@@ -739,6 +739,8 @@ public interface Origo.Core.Snd.IStrategyContentReadAccess
 bool FileExists(string path)
 Origo.Core.DataSource.DataSourceNode ReadFile(string path)
 Origo.Core.Snd.Metadata.SndMetaData CloneTemplate(string templateKey, string? overrideName = null)
+System.Collections.Generic.IReadOnlyList<Origo.Core.Snd.Metadata.SndMetaData> LoadMetaListFromFile(string filePath)
+System.Collections.Generic.IReadOnlyList<Origo.Core.Snd.Metadata.SndMetaData> ResolveMetaListFromJsonArray(Origo.Core.DataSource.DataSourceNode root)
 T ReadObject<T>(string path)
 ```
 
@@ -749,6 +751,7 @@ public interface Origo.Core.Snd.IStrategyContext : Origo.Core.Abstractions.Snd.I
 Origo.Core.Abstractions.StateMachine.IStateMachineContainer? ProgressStateMachines { get; }
 Origo.Core.Snd.IStrategyArchiveReadAccess ArchiveFiles { get; }
 Origo.Core.Snd.IStrategyContentReadAccess Content { get; }
+string RequestSaveGameAuto(string? newSaveId = null)
 void RequestSaveGame(string newSaveId)
 ```
 

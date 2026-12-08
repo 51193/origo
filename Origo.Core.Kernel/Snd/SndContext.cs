@@ -25,10 +25,12 @@ using Origo.Core.Snd.Scene;
 namespace Origo.Core.Snd;
 
 /// <summary>
-///     Unified SND runtime context. Serves as the primary facade through which
-///     strategies interact with the framework: blackboard access, deferred
-///     actions, template resolution, console I/O, state machines, file I/O,
-///     save/load operations, and lifecycle orchestration.
+///     Host/UI SND runtime context: blackboard access, deferred actions,
+///     template resolution, console I/O, state machines, file I/O, save/load
+///     operations, and lifecycle orchestration. Strategy hooks receive the
+///     capability-scoped <see cref="IStrategyContext" />,
+///     <see cref="IBeforeSaveContext" />, or <see cref="IBeforeQuitContext" />
+///     views instead of this full facade.
 ///     <para>
 ///         Owns the <see cref="SystemRun" /> for system-level state and
 ///         manages <see cref="ProgressRun" /> lifecycle transitions (create,
@@ -466,13 +468,16 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource
     /// <summary>Exit the lifecycle workflow guard.</summary>
     internal void EndWorkflow() => PopBlockingPhase(SndBlockingPhase.Workflow);
 
+    /// <summary>True while a BeforeSave hook is executing.</summary>
+    internal bool IsBeforeSaveHookActive => HasBlockingPhase(SndBlockingPhase.BeforeSave);
+
     /// <summary>
     ///     True while BeforeSave hooks are executing. Session-set mutation
     ///     (create/destroy session) is forbidden during that window because
     ///     SaveCoordinator already snapshotted the topology and session list
     ///     that will be serialized.
     /// </summary>
-    internal bool IsSessionSetMutationForbidden => HasBlockingPhase(SndBlockingPhase.BeforeSave);
+    internal bool IsSessionSetMutationForbidden => IsBeforeSaveHookActive;
 
     internal void EnterBeforeSaveSessionMutationGuard() => PushBlockingPhase(SndBlockingPhase.BeforeSave);
 
@@ -937,11 +942,18 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource
             _content ??= new SndContentReadContext(owner.FileAccess, owner.Template);
 
         public void RequestSaveGame(string newSaveId) => owner.Save.RequestSaveGame(newSaveId);
+
+        public string RequestSaveGameAuto(string? newSaveId = null) =>
+            owner.Save.RequestSaveGameAuto(newSaveId);
     }
 
-    /// <summary>BeforeSave hook view: the save workflow owns the write; extra files are writable for this snapshot.</summary>
+    /// <summary>
+    ///     BeforeSave hook view: the save workflow owns the write; extra files
+    ///     are writable only while the hook is executing.
+    /// </summary>
     private sealed class SndBeforeSaveContext(SndContext owner) : IBeforeSaveContext
     {
+        private SndBeforeSaveArchiveAccess? _archive;
         private SndContentReadContext? _content;
 
         public IBlackboard SystemBlackboard => owner.Blackboard.SystemBlackboard;
@@ -954,7 +966,8 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource
 
         public bool IsPersistenceIdle => owner.Deferred.IsPersistenceIdle;
 
-        public ISndArchiveFileAccess ArchiveFiles => owner.ArchiveFileAccess;
+        public ISndArchiveFileAccess ArchiveFiles =>
+            _archive ??= new SndBeforeSaveArchiveAccess(owner.ArchiveFileAccess, owner);
 
         public IStrategyContentReadAccess Content =>
             _content ??= new SndContentReadContext(owner.FileAccess, owner.Template);
@@ -1003,5 +1016,11 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource
 
         public SndMetaData CloneTemplate(string templateKey, string? overrideName = null) =>
             templates.CloneTemplate(templateKey, overrideName);
+
+        public IReadOnlyList<SndMetaData> ResolveMetaListFromJsonArray(DataSourceNode root) =>
+            templates.ResolveMetaListFromJsonArray(root);
+
+        public IReadOnlyList<SndMetaData> LoadMetaListFromFile(string filePath) =>
+            templates.LoadMetaListFromFile(filePath);
     }
 }

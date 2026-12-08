@@ -13,14 +13,37 @@ Validates the full workflows of SndContext as the central orchestrator of the SN
 | File | Verification Focus |
 |------|-------------------|
 | `SndContextWorkflowTests.cs` | SndContext save/load/continue/switch full-chain workflows |
-| `SndContextShutdownFailureTests.cs` | Failed cleanup/retry behavior when unloading the old ProgressRun throws; failed `current/` cleanup remains retryable; a deferred level-switch failure releases the workflow guard for later workflows |
+| `SndContextShutdownFailureTests.cs` | Cleanup invariant when unloading the old ProgressRun throws: both the ProgressRun reference and the foreground session are cleared; failed `current/` cleanup remains retryable without replaying hooks; nested `Shutdown` from a quit hook cannot commit terminal state before the outer cleanup; a quit hook that queues a persistence request and then requests shutdown during workflow teardown has that queued work cancelled before the terminal flag, including a cross-thread request racing the final clear; `Shutdown` requested from a load/save/level-switch workflow hook or from a `BeforeSave` hook is rejected without tearing the run down; a throwing deferred switch releases the lifecycle-workflow guard for later workflows |
+| `SndContextShutdownGuardTests.cs` | Shutdown raised from a frame's session processing, kill sweep, or spawn is rejected before the progress run can empty the host; the scene stays intact, `BeforeQuit` does not run after `BeforeDead`, and an `AfterSpawn` shutdown rolls the entity back. The tests bind the full context through `ShutdownTestContext` because the production hook view intentionally omits `Shutdown`. |
 | `SndContextEntryFlowTests.cs` | SndContext workflow starting from entry configuration |
 | `SndContextBootstrapTests.cs` | Bootstrap startup flow: order of strategy discovery, ordering validation and registration freeze, alias/template loading, entry save loading, and configuration switches |
 | `PersistenceRequestTrackingTests.cs` | Persistence requests (save/continue/initial/main menu entry/switch level) tracked as pending count until flushed; concurrent auto-save id allocation stays unique; shutdown cancels queued requests, runs their discard accounting, and stays retryable when a discard callback throws |
 | `LevelBuilderExtendedTests.cs` | LevelBuilder building and writing level data |
 | `SndTemplateResolverTests.cs` | Template alias resolution, caching, clone does not affect cache |
 | `TemplateAccessPublicPathTests.cs` | Public `ISndTemplateAccess` path: cloning templates then session spawn, runtime template/alias map loading, JSON entity-list template shorthand resolution |
+| `HookContextViewTests.cs` | Real `SndContext` hook views: save requests (explicit and auto), progress state machines, read-only content/archive, template meta-list resolution, and BeforeQuit reads |
+| `BeforeSaveArchiveWriteWindowTests.cs` | Direct `BeforeSave` archive write is included in the snapshot; a retained view's deferred write after the hook fails fast and does not mutate `current/` |
 
+## SndContextShutdownGuardTests Details
+
+### Error Paths
+
+| Test Method | Triggered Error | Expected Behavior |
+|-------------|-----------------|-------------------|
+| `DriveFrame_ShutdownFromProcess_IsRejectedWithoutCorruptingScene` | A strategy calls the captured full `Shutdown` from `Process` during a real `DriveFrame` | `InvalidOperationException` naming session processing; the context and scene host remain live, and a later frame runs normally once the strategy stops requesting shutdown |
+| `DriveFrame_ShutdownFromBeforeDead_IsRejectedAndBeforeQuitDoesNotRun` | A strategy calls the captured full `Shutdown` from `BeforeDead` during the end-of-frame kill sweep | `InvalidOperationException` naming the kill sweep; the entity is still removed, `BeforeQuit` is not fired after `BeforeDead`, and the next frame runs normally |
+| `Spawn_ShutdownFromAfterSpawn_IsRejectedAndEntityIsRolledBack` | A strategy calls the captured full `Shutdown` from `AfterSpawn` during a direct `ISessionRun.Spawn` | `InvalidOperationException` naming spawning; the spawned entity is rolled back and the context stays live |
+
+## Hook Context View and Save Write Window Details
+
+| Test Method | Trigger | Expected Behavior |
+|-------------|---------|-------------------|
+| `ProcessHook_RequestSaveGame_IsApplied` | A real `IStrategyContext` Process hook requests an explicit save | The save is written and listed |
+| `ProcessHook_RequestSaveGameAuto_IsApplied` | The same hook requests an auto-ID save | The save is written under the requested ID |
+| `ProcessHook_ReadCapabilities_AreAvailable` | A Process hook reads progress state machines, blackboards, content, a template list, and the read-only archive | The view delegates correctly (`ok`) |
+| `BeforeQuitHook_ReadCapabilities_AreAvailable` | A BeforeQuit hook reads content/archive | The read-only view remains usable during teardown |
+| `BeforeSave_DirectArchiveWrite_IsInSnapshot` | A BeforeSave hook writes an extra file synchronously | The file appears in `current/extra` and the snapshot |
+| `BeforeSave_RetainedContextWrite_AfterSnapshot_ThrowsAndDoesNotWrite` | A BeforeSave hook queues a deferred archive write using the retained view | The next frame throws; neither `current/extra` nor the snapshot contains the file |
 
 ## SndContextWorkflowTests Details
 
@@ -240,7 +263,14 @@ Validates the full workflows of SndContext as the central orchestrator of the SN
 |------------|-----------------|-------------------|
 | `Workflow_WhenOldProgressDisposeThrows_ClearsProgressRunReference` | The old ProgressRun's session state machine throws from its quit-time pop hook during unload | The original exception propagates; `ForegroundSession` is null; the `_progressRun` reference is cleared (internal invariant asserted via InternalsVisibleTo) |
 | `Shutdown_WhenCurrentDeleteFails_RetriesCleanupWithoutReplayingHooks` | `current/` deletion fails during shutdown | The first call throws; the progress run is gone, the retry deletes `current/`, and the context becomes terminal without replaying quit hooks |
+| `Shutdown_ReenteredFromQuitHook_DoesNotCommitTerminalStateBeforeOuterCleanup` | A quit-hook strategy calls `Shutdown` while the outer shutdown is disposing the progress run, and `current/` deletion fails | The nested call is a no-op; the outer failure keeps the retry record and the next `Shutdown` deletes `current/` |
 | `Shutdown_DuringSwitchTeardown_ThrowsBeforeTouchingProgress` | `Shutdown` is requested while the level-switch foreground teardown guard is active | `InvalidOperationException` before any progress cleanup; the context is not torn down |
+| `Workflow_ShutdownFromQuitHook_WhenCurrentDeleteFails_RemainsRetryable` | A main-menu reload disposes the old progress run, its BeforeQuit hook requests shutdown, and `current/` deletion fails | The workflow throws, `current/` remains, and a later `Dispose`/`Shutdown` retries the delete without replaying hooks |
+| `Workflow_QuitHookQueuesRequestThenShutdown_CancelsQueuedWorkBeforeTerminalState` | A quit hook queues `RequestSaveGameAuto` and then requests shutdown while the workflow tears the old progress run down | The workflow cancels the queued request before committing shutdown: pending count 0, `IsPersistenceIdle` true, no save snapshot is written, the following frame does not throw, and persistence mutations are rejected as terminal |
+| `WorkflowNestedShutdown_RacingEnqueue_RejectsLateRequest` | A quit hook requests nested shutdown and queues a system action whose discard callback pauses the workflow's final queue clear; a worker then calls `RequestSaveGame` after its pre-check | The late enqueue throws `InvalidOperationException`, pending count is 0, and `IsPersistenceIdle` is true |
+| `Shutdown_FromAfterSpawnHookDuringWorkflow_IsRejectedAndDoesNotTearDownWorkflow` | An entry-workflow AfterSpawn hook requests `Shutdown` while the lifecycle workflow body owns the new ProgressRun | `InvalidOperationException` naming the in-progress lifecycle workflow; the workflow aborts and cleans up, the context does not commit shutdown (persistence mutations still accepted), and a later `Shutdown` is clean |
+| `Shutdown_FromBeforeSaveHookDuringSaveWorkflow_IsRejectedAndSaveIsNotWritten` | A `BeforeSave` hook requests `Shutdown` during `RequestSaveGame` | `InvalidOperationException` naming the BeforeSave hook; no snapshot is written, the foreground session and its entity survive, and a later `Shutdown` is clean |
+| `Shutdown_FromSwitchAfterLoadHook_IsRejectedAndSwitchCompletes` | An `AfterLoad` hook of the level being mounted requests `Shutdown` during `RequestSwitchForegroundLevel` (and catches the rejection) | `InvalidOperationException` naming the in-progress lifecycle workflow; the switch completes, the foreground is the requested level with its entity, the context stays live, and a later `Shutdown` is clean |
 | `Switch_WhenDeferredActionThrows_ReleasesWorkflowGuardForLaterWorkflows` | A deferred level switch fails while loading the target level (scene references an unregistered strategy) | The switch failure propagates without an "already in progress" error; a subsequent switch, save, and clean `Shutdown` all succeed because the workflow guard was released on the failure path |
 
 ## Test Helper Strategies
@@ -248,6 +278,9 @@ Validates the full workflows of SndContext as the central orchestrator of the SN
 | Strategy Class | Defined In | Purpose |
 |----------------|-----------|---------|
 | `NullMetaConverter` | SndTemplateResolverTests.cs | Converter that returns null, for verifying null detection |
+| `ShutdownOnProcessStrategy` | SndContextShutdownGuardTests.cs | Calls `Shutdown` from `Process` once armed, for the frame-iteration guard |
+| `ShutdownOnBeforeDeadStrategy` | SndContextShutdownGuardTests.cs | Calls `Shutdown` from `BeforeDead` and records `BeforeQuit` ordering |
+| `ShutdownOnAfterSpawnStrategy` | SndContextShutdownGuardTests.cs | Calls `Shutdown` from `AfterSpawn`, for the spawn-rollback guard |
 
 ## Known Coverage Gaps
 

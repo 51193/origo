@@ -107,7 +107,7 @@ strategies. Invoke them through `ISndEntity.InvokeStrategy`; see
 [Strategy Testing](strategy-testing.en.md).
 
 ```csharp
-// The generic helpers were removed in 0.1.1; serialize/deserialize at the call site.
+// The generic helpers were removed in 0.2.0; serialize/deserialize at the call site.
 var input = JsonSerializer.Serialize(new DamageInput(target, 10));
 var result = entity.InvokeStrategy("game.damage_service", input);
 var damage = result is string json ? JsonSerializer.Deserialize<DamageResult>(json) : null;
@@ -145,12 +145,13 @@ Strategy hooks receive a capability-scoped view, not the host facade:
 
 | Hook(s) | Context | Capabilities |
 |---|---|---|
-| `Process`, `AfterSpawn`, `AfterLoad`, `AfterAdd`, `BeforeRemove`, `BeforeDead`, observer hooks, active `Invoke` | `IStrategyContext` | blackboards, deferred work, progress state machines, read-only archive/content, `RequestSaveGame` |
-| `BeforeSave` | `IBeforeSaveContext` | blackboards, deferred work, read-only content, save-scoped archive writes; no save request or state machines |
+| `Process`, `AfterSpawn`, `AfterLoad`, `AfterAdd`, `BeforeRemove`, `BeforeDead`, observer hooks, active `Invoke` | `IStrategyContext` | blackboards, deferred work, progress state machines, read-only archive/content and template/entity-list resolution, `RequestSaveGame`/`RequestSaveGameAuto` |
+| `BeforeSave` | `IBeforeSaveContext` | blackboards, deferred work, read-only content; save-scoped archive writes only while the hook runs; no save request or state machines |
 | `BeforeQuit` | `IBeforeQuitContext` | blackboards, deferred work, read-only content/archive; no writes, save request, or state machines |
 
 A save is written as one consistent snapshot: only `BeforeSave` may write
-save-scoped `extra/` files, and the save workflow installs the snapshot.
+save-scoped `extra/` files, writes outside the hook window throw, and the save
+workflow installs the snapshot.
 Hooks cannot call `Bootstrap`, `Shutdown`, load/continue/delete/level-switch,
 submit console commands, or write static resources.
 

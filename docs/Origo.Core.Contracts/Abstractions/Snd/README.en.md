@@ -64,7 +64,7 @@ Decomposing the interface into narrow interfaces (the Snd role interfaces plus `
 - Code that only needs save operations depends on `ISndSaveOperations`
 - etc.
 
-Strategy hooks receive one of three capability-scoped views rather than the full facade: `IStrategyContext` for runtime hooks, `IBeforeSaveContext` for the save write window, and `IBeforeQuitContext` for teardown. `ISndContext` remains the host/UI facade and is not passed to strategies.
+Strategy hooks receive one of three capability-scoped views rather than the full facade: `IStrategyContext` for runtime hooks (including save requests and read-only template/entity-list resolution), `IBeforeSaveContext` for the save write window, and `IBeforeQuitContext` for teardown. `ISndContext` remains the host/UI facade and is not passed to strategies. A `BeforeSave` archive view is writable only while the hook is executing; retaining it and writing later throws.
 
 ### Why companion properties rather than interface inheritance
 Eliminates naming conflicts between role interfaces (e.g., multiple `Clear()`) and provides clearer call semantics (`ctx.Persistence.Save.RequestLoadGame(...)`).

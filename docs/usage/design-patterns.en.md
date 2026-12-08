@@ -182,7 +182,7 @@ Applicable scenarios:
 ```csharp
 var target = entity.OwningSession.FindByName("TraversabilityManager");
 // `Cell` is a consumer-defined path cell; Origo no longer owns grid types.
-// The generic helpers were removed in 0.1.1; serialize/deserialize at the call site.
+// The generic helpers were removed in 0.2.0; serialize/deserialize at the call site.
 var input = JsonSerializer.Serialize(new { start, end });
 var result = target.InvokeStrategy("traversability.find_path", input);
 var path = result is string json ? JsonSerializer.Deserialize<Cell[]>(json) : null;
