@@ -64,7 +64,13 @@ Decomposing the interface into narrow interfaces (the Snd role interfaces plus `
 - Code that only needs save operations depends on `ISndSaveOperations`
 - etc.
 
-Strategy hooks receive one of three capability-scoped views rather than the full facade: `IStrategyContext` for runtime hooks (including save requests and read-only template/entity-list resolution), `IBeforeSaveContext` for the save write window, and `IBeforeQuitContext` for teardown. `ISndContext` remains the host/UI facade and is not passed to strategies. A `BeforeSave` archive view is writable only while the hook is executing; retaining it and writing later throws.
+Strategy hooks receive one of three capability-scoped views rather than the full facade: `IStrategyContext` for runtime hooks (game state, deferred work, progress state machines, read-only template/entity-list resolution), `IBeforeSaveContext` for the save write window, and `IBeforeQuitContext` for teardown. `ISndContext` remains the host/UI facade and is not passed to strategies; save/load/switch/delete/continue orchestration is host/UI-only. A `BeforeSave` archive view is writable only while the hook is executing; retaining it and writing later throws.
+
+### Why save/quit hook views exclude progress state machines
+
+`BeforeSave` and `BeforeQuit` are persistence/teardown phases, not simulation. Progress state machines are game logic; letting a save/quit hook mutate them would make gameplay behavior depend on save/quit timing. The save workflow serializes the progress state-machine container after `BeforeSave` hooks, so runtime hooks must keep the machines current during normal frames. `BeforeSave` may still flush entity data and the progress blackboard; only the runtime `IStrategyContext` exposes `ProgressStateMachines`.
+
+The same ownership rule applies to save/load/switch/delete/continue: they are host/UI orchestration, not hook capabilities. A hook that needs one signals the host through a session/progress blackboard or a host-owned request queue.
 
 ### Why companion properties rather than interface inheritance
 Eliminates naming conflicts between role interfaces (e.g., multiple `Clear()`) and provides clearer call semantics (`ctx.Persistence.Save.RequestLoadGame(...)`).

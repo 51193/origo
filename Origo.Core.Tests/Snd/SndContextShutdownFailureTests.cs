@@ -117,16 +117,18 @@ public class SndContextShutdownFailureTests
     }
 
     [Fact]
-    public void Workflow_QuitHookQueuesRequestThenShutdown_CancelsQueuedWorkBeforeTerminalState()
+    public void Workflow_QuitHookQueuesTrackedWorkThenShutdown_CancelsQueuedWorkBeforeTerminalState()
     {
-        // A quit hook can queue deferred work and then request shutdown while
-        // the workflow tears the old progress run down. The workflow commits the
-        // terminal state after teardown, so it must cancel that queued work
-        // first: otherwise a later frame runs the request against the terminal
-        // context and the persistence counter never drains.
+        // A quit hook can queue tracked persistence work and then request
+        // shutdown while the workflow tears the old progress run down. The
+        // workflow commits the terminal state after teardown, so it must cancel
+        // that queued work first: otherwise a later frame runs it against the
+        // terminal context and the persistence counter never drains. Hook save
+        // requests are intentionally host-only, so the test enqueues the
+        // tracked work through the kernel API to exercise the cancellation.
         var fs = new TestMemoryFileSystem();
         var ctx = CreateEntryContext(fs);
-        ctx.Runtime.SndWorld.RegisterStrategy(() => new QueueSaveThenShutdownOnQuitStrategy());
+        ctx.Runtime.SndWorld.RegisterStrategy(() => new QueueTrackedPersistenceThenShutdownOnQuitStrategy());
         ShutdownTestContext.Set(ctx);
         ((ISndContext)ctx).Persistence.Lifecycle.RequestLoadMainMenuEntrySave();
         ctx.FlushFrame();
@@ -134,7 +136,7 @@ public class SndContextShutdownFailureTests
         var foreground = ctx.Runtime.SessionManager.ForegroundSession
             ?? throw new InvalidOperationException("Test setup failed: no foreground session after entry load.");
         foreground.Spawn(new SndMetaFluentBuilder("queue_then_shutdown_probe")
-            .AddLifecycleStrategy(QueueSaveThenShutdownOnQuitStrategy.Index)
+            .AddLifecycleStrategy(QueueTrackedPersistenceThenShutdownOnQuitStrategy.Index)
             .Build());
 
         ((ISndContext)ctx).Persistence.Lifecycle.RequestLoadMainMenuEntrySave();
@@ -517,15 +519,15 @@ public class SndContextShutdownFailureTests
             ShutdownTestContext.Require().Shutdown();
     }
 
-    [StrategyIndex("shutdown.queue_save_then_shutdown")]
-    private sealed class QueueSaveThenShutdownOnQuitStrategy : LifecycleStrategyBase
+    [StrategyIndex("shutdown.queue_tracked_persistence_then_shutdown")]
+    private sealed class QueueTrackedPersistenceThenShutdownOnQuitStrategy : LifecycleStrategyBase
     {
-        public const string Index = "shutdown.queue_save_then_shutdown";
+        public const string Index = "shutdown.queue_tracked_persistence_then_shutdown";
 
         public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx)
         {
             var context = ShutdownTestContext.Require();
-            _ = context.Persistence.Save.RequestSaveGameAuto("queued_after_quit");
+            ((SndContext)context).EnqueueTrackedSystemDeferred(static () => { });
             context.Shutdown();
         }
     }

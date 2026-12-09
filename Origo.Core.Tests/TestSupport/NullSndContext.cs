@@ -63,11 +63,6 @@ public sealed class NullSndContext : ISndContext, ISndContextRuntime, ISndContex
 
     IStrategyArchiveReadAccess IStrategyContext.ArchiveFiles => NullArchiveReadAccess.Instance;
     IStrategyContentReadAccess IStrategyContext.Content => NullContentReadAccess.Instance;
-    void IStrategyContext.RequestSaveGame(string newSaveId) => RequestSaveGame(newSaveId);
-
-    string IStrategyContext.RequestSaveGameAuto(string? newSaveId) =>
-        RequestSaveGameAuto(newSaveId);
-
     IStrategyArchiveWriteAccess IBeforeSaveContext.ArchiveFiles => NullArchiveFileAccess.Instance;
     IStrategyContentReadAccess IBeforeSaveContext.Content => NullContentReadAccess.Instance;
 

@@ -11,7 +11,7 @@ The Origo framework follows these core design constraints:
 - **Interface Segregation (ISP)**: `ISndContext` exposes capabilities through typed companion properties; `ISessionRun` returns an abstract `IStateMachineContainer`
 - **Unidirectional dependency**: `Origo.GodotAdapter` → `Origo.Core` → `Origo.Core.Kernel` → `Origo.Core.Contracts`, with `Origo.ConsoleBridge` → `Origo.Core.Contracts`; reverse is strictly forbidden
 - **public whitelist**: Every public interface must have a clear cross-assembly consumer
-- **Strategy as first-class citizen**: Strategies receive capability-scoped hook contexts (`IStrategyContext`, `IBeforeSaveContext`, `IBeforeQuitContext`) that expose game state, save requests, and read-only content without the host/UI orchestration facade
+- **Strategy as first-class citizen**: Strategies receive capability-scoped hook contexts (`IStrategyContext`, `IBeforeSaveContext`, `IBeforeQuitContext`) that expose game state, deferred work, and read-only content, while persistence/lifecycle orchestration stays on the host/UI facade
 - **Single-threaded frame model**: One frame = one logical atomic boundary
 - **Single access path**: Every capability has exactly one external path; bypasses skip the orchestrated side effects (hooks, validation, lifecycle) and are extremely hard to diagnose
 
@@ -128,7 +128,7 @@ The Core layer follows the Interface Segregation Principle (ISP); `ISndContext` 
 
 Additionally, `ISessionManager` and `ISessionRun` live in the Abstractions layer. `ISessionRun.GetSessionStateMachines()` returns `IStateMachineContainer` (Abstractions layer interface) rather than a concrete `StateMachineContainer`, ensuring the interface layer is fully decoupled from the Runtime implementation.
 
-Strategy hooks do not receive this facade. The kernel projects three capability views from the bound context — `IStrategyContext` for runtime hooks, `IBeforeSaveContext` for the save write window, and `IBeforeQuitContext` for teardown — and hands them to the entity at creation time. The views expose game state, deferred work, save requests, read-only content/archive access, and (only in `BeforeSave`) save-scoped archive writes; `Bootstrap`, `Shutdown`, console submission, and the full save/lifecycle/static-write facade stay on `ISndContext` for host/UI code.
+Strategy hooks do not receive this facade. The kernel projects three capability views from the bound context — `IStrategyContext` for runtime hooks, `IBeforeSaveContext` for the save write window, and `IBeforeQuitContext` for teardown — and hands them to the entity at creation time. The views expose game state, deferred work, read-only content/archive access, and (only in `BeforeSave`) save-scoped archive writes; `Bootstrap`, `Shutdown`, save/load/switch/delete/continue, console submission, and the full static-write facade stay on `ISndContext` for host/UI code.
 
 ### Adapter Layer Responsibilities (Only Two)
 

@@ -43,7 +43,7 @@ internal sealed class FullMemorySndSceneHost
     public void BindContext(ISndContext context, SndHookContexts hookContexts)
     {
         ArgumentNullException.ThrowIfNull(context);
-        ArgumentNullException.ThrowIfNull(hookContexts.Strategy);
+        hookContexts.Validate();
         _hookContexts = hookContexts;
         _observerTopology?.BindContext(hookContexts.Strategy);
     }

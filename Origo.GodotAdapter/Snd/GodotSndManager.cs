@@ -65,7 +65,7 @@ internal partial class GodotSndManager
     void ISndContextAttachableSceneHost.BindContext(ISndContext context, SndHookContexts hookContexts)
     {
         ArgumentNullException.ThrowIfNull(context);
-        ArgumentNullException.ThrowIfNull(hookContexts.Strategy);
+        hookContexts.Validate();
 
         if (!_runtimeDepsBound) throw new InvalidOperationException("Call BindRuntimeDependencies before BindContext.");
 

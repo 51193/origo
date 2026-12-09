@@ -760,8 +760,6 @@ public interface Origo.Core.Snd.IStrategyContext : Origo.Core.Abstractions.Snd.I
 Origo.Core.Abstractions.StateMachine.IStateMachineContainer? ProgressStateMachines { get; }
 Origo.Core.Snd.IStrategyArchiveReadAccess ArchiveFiles { get; }
 Origo.Core.Snd.IStrategyContentReadAccess Content { get; }
-string RequestSaveGameAuto(string? newSaveId = null)
-void RequestSaveGame(string newSaveId)
 ```
 
 ### `Origo.Core.Snd.Metadata.DataMetaData`

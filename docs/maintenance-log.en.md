@@ -18,8 +18,8 @@ Repository-facing maintenance changes that do not change user-visible runtime, p
   ordered `Shutdown` guard chain were replaced by a bootstrap phase, a blocking
   phase stack, and a shutdown transition table. The shutdown guard tests remain
   and reach host `Shutdown` through a test-only captured full context; the
-  load/level-switch and console-command harness tests were removed because the
-  production hook views no longer expose those operations.
+  load/level-switch, save-request, and console-command harness tests were removed
+  because the production hook views no longer expose those operations.
 - **Strategy hook views are projected from one internal surface** — the three
   view implementations moved to `SndHookContextViews.cs` behind a shared
   delegation base, the internal scene-host port binds `SndHookContexts`

@@ -49,19 +49,19 @@ public class StrategyTestScenarioTests
         Assert.Equal(200, harness.GetEntityData<int>("max_hp"));
     }
 
+
     [Fact]
-    public void SaveRequest_IsRecorded()
+    public void HookViews_AreDistinctPhaseProjections()
     {
-        var harness = StrategyTestScenario
-            .For<SaveOnLowHpStrategy>("test.save_on_low")
-            .WithData("hp", 5)
-            .WithData("dps", 10)
-            .Build();
+        var harness = StrategyTestScenario.For<NopStrategy>("test.nop").Build();
+        var views = harness.HookViews;
 
-        harness.RunFrame(1.0);
-
-        Assert.Single(harness.SaveRequests);
-        Assert.Contains("test_save", harness.SaveRequests);
+        Assert.False(views.BeforeSave is IStrategyContext);
+        Assert.False(views.BeforeQuit is IStrategyContext);
+        Assert.False(views.Strategy is IBeforeSaveContext);
+        Assert.False(views.BeforeQuit is IBeforeSaveContext);
+        Assert.False(views.Strategy is IBeforeQuitContext);
+        Assert.False(views.BeforeSave is IBeforeQuitContext);
     }
 
     [Fact]
@@ -290,19 +290,6 @@ public class StrategyTestScenarioTests
         public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx) => entity.SetData("max_hp", 200);
     }
 
-    [StrategyIndex("test.save_on_low")]
-    private sealed class SaveOnLowHpStrategy : LifecycleStrategyBase
-    {
-        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
-        {
-            var (_, hp) = entity.TryGetData<int>("hp");
-            var (_, dps) = entity.TryGetData<int>("dps");
-            hp -= dps;
-            entity.SetData("hp", hp);
-            if (hp <= 0)
-                ctx.RequestSaveGame("test_save");
-        }
-    }
 
     [StrategyIndex(TestStrategyIndices.BlackboardReader)]
     private sealed class BlackboardReaderStrategy : LifecycleStrategyBase

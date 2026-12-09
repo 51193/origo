@@ -35,7 +35,7 @@ format-compatibility promise of the in-repository golden v1 save loaded through 
 | `SaveFormatGoldenTests.cs` | Golden v1 snapshot (`Save/Golden/v1/save_goldenv1/`): current-format load through `OrigoHost`, direct load from a complete `.bak` snapshot, save missing the format-version key, and future-version rejection without a partial mount |
 | `SaveSnapshotMarkerTests.cs` | Snapshot integrity: no .write_in_progress residue in snapshot directory |
 | `StaleLevelDirectoryCleanupTests.cs` | Verifies that after a full save `current/` is consistent with the payload's level set — level directories of destroyed background sessions are cleaned up, not leaked into subsequent snapshots |
-| `Runtime/Lifecycle/BackgroundSaveHookTests.cs` | Verifies background BeforeSave progress writes are captured, foreground/background topology writes are overridden or restored, and topology/payload mismatches (unreferenced level, duplicate level ID) are rejected on load |
+| `Runtime/Lifecycle/BackgroundSaveHookTests.cs` | Verifies background BeforeSave progress-blackboard writes are captured, foreground/background topology writes are overridden or restored, and topology/payload mismatches (unreferenced level, duplicate level ID) are rejected on load |
 
 ## SaveStorageContractTests Details
 

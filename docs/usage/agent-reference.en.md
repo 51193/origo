@@ -91,7 +91,7 @@ public sealed class HpWatcher : ObserverStrategyBase
             ? (true, value)
             : (false, 0);
         if (found && hp <= 0)
-            ctx.RequestSaveGame("game_over");
+            entity.SetData("game.over", true); // the host owns save/load orchestration
     }
 }
 ```
@@ -145,15 +145,18 @@ Strategy hooks receive a capability-scoped view, not the host facade:
 
 | Hook(s) | Context | Capabilities |
 |---|---|---|
-| `Process`, `AfterSpawn`, `AfterLoad`, `AfterAdd`, `BeforeRemove`, `BeforeDead`, observer hooks, active `Invoke` | `IStrategyContext` | blackboards, deferred work, progress state machines, read-only archive/content and template/entity-list resolution, `RequestSaveGame`/`RequestSaveGameAuto` |
-| `BeforeSave` | `IBeforeSaveContext` | blackboards, deferred work, read-only content; `IStrategyArchiveWriteAccess` archive writes only while the hook runs; no save request or state machines |
-| `BeforeQuit` | `IBeforeQuitContext` | blackboards, deferred work, read-only content/archive; no writes, save request, or state machines |
+| `Process`, `AfterSpawn`, `AfterLoad`, `AfterAdd`, `BeforeRemove`, `BeforeDead`, observer hooks, active `Invoke` | `IStrategyContext` | blackboards, deferred work, progress state machines, read-only archive/content, and template/entity-list resolution |
+| `BeforeSave` | `IBeforeSaveContext` | blackboards, deferred work, read-only content; `IStrategyArchiveWriteAccess` archive writes only while the hook runs; no state machines |
+| `BeforeQuit` | `IBeforeQuitContext` | blackboards, deferred work, read-only content/archive; no writes or state machines |
 
 A save is written as one consistent snapshot: only `BeforeSave` may write
 save-scoped `extra/` files, writes outside the hook window throw, and the save
 workflow installs the snapshot.
-Hooks cannot call `Bootstrap`, `Shutdown`, load/continue/delete/level-switch,
-submit console commands, or write static resources.
+Hooks cannot call `Bootstrap`, `Shutdown`, save/load/continue/delete/level-switch,
+submit console commands, or write static resources. Persistence and lifecycle
+orchestration are host/UI operations on `ISndContext.Persistence`; gameplay
+signals the host through a session/progress blackboard or a host-owned request
+queue (see [Strategy Lifecycle](strategy-lifecycle.en.md#host-owned-persistence-and-lifecycle)).
 
 `ISndContext` remains the host/UI facade: `Bootstrap`, `Shutdown`, and the
 four companion facets (`State`, `Runtime`, `Persistence`, `Content`). See

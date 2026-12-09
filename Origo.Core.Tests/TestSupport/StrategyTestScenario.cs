@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Origo.Core.Abstractions.Blackboard;
 using Origo.Core.Abstractions.Entity;
+using Origo.Core.Snd;
 using Origo.Core.Snd.Metadata;
 using Origo.Core.Snd.Strategy;
 
@@ -42,9 +43,9 @@ public abstract class BaseStrategyTestHarness
 
     public IBlackboard SessionBlackboard => Context.SessionManager.ForegroundSession!.SessionBlackboard;
 
-    public IReadOnlyList<string> SaveRequests => Context.SaveRequests;
-
     public int DeferredActionCount => Context.DeferredActionCount;
+
+    internal SndHookContexts HookViews => Context.Hooks();
 
     public TValue GetEntityData<TValue>(string key)
     {
@@ -70,7 +71,7 @@ public sealed class StrategyTestHarness : BaseStrategyTestHarness
 
     public void RunFrame(double delta = 0.016)
     {
-        Strategy.Process(Entity, delta, Context);
+        Strategy.Process(Entity, delta, Context.Strategy());
         Context.FlushDeferredActionsForCurrentFrame();
     }
 
@@ -80,20 +81,20 @@ public sealed class StrategyTestHarness : BaseStrategyTestHarness
             RunFrame(delta);
     }
 
-    public void TriggerAfterSpawn() => Strategy.AfterSpawn(Entity, Context);
+    public void TriggerAfterSpawn() => Strategy.AfterSpawn(Entity, Context.Strategy());
 
-    public void TriggerAfterLoad() => Strategy.AfterLoad(Entity, Context);
+    public void TriggerAfterLoad() => Strategy.AfterLoad(Entity, Context.Strategy());
 
-    public void TriggerAfterAdd() => Strategy.AfterAdd(Entity, Context);
+    public void TriggerAfterAdd() => Strategy.AfterAdd(Entity, Context.Strategy());
 
-    public void TriggerBeforeRemove() => Strategy.BeforeRemove(Entity, Context);
+    public void TriggerBeforeRemove() => Strategy.BeforeRemove(Entity, Context.Strategy());
 
     public void TriggerBeforeSave()
     {
         Context.EnterBeforeSaveWindow();
         try
         {
-            Strategy.BeforeSave(Entity, Context);
+            Strategy.BeforeSave(Entity, Context.BeforeSave());
         }
         finally
         {
@@ -101,9 +102,9 @@ public sealed class StrategyTestHarness : BaseStrategyTestHarness
         }
     }
 
-    public void TriggerBeforeQuit() => Strategy.BeforeQuit(Entity, Context);
+    public void TriggerBeforeQuit() => Strategy.BeforeQuit(Entity, Context.BeforeQuit());
 
-    public void TriggerBeforeDead() => Strategy.BeforeDead(Entity, Context);
+    public void TriggerBeforeDead() => Strategy.BeforeDead(Entity, Context.Strategy());
 }
 
 public sealed class ActiveStrategyTestHarness : BaseStrategyTestHarness
@@ -123,7 +124,7 @@ public sealed class ActiveStrategyTestHarness : BaseStrategyTestHarness
 
     internal ActiveStrategyBase Strategy { get; }
 
-    public object? Invoke(object? input = null) => Strategy.Invoke(Entity, Context, input);
+    public object? Invoke(object? input = null) => Strategy.Invoke(Entity, Context.Strategy(), input);
 
     public void FlushDeferredActions() => Context.FlushDeferredActionsForCurrentFrame();
 

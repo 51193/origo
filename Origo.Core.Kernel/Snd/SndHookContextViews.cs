@@ -15,7 +15,7 @@ namespace Origo.Core.Snd;
 /// </summary>
 internal abstract class SndHookContextViewBase
 {
-    private SndContentReadContext? _content;
+    private SndContentReadAccess? _content;
 
     protected SndHookContextViewBase(SndContext owner)
     {
@@ -27,7 +27,7 @@ internal abstract class SndHookContextViewBase
 
     /// <summary>Read-only static content and template/entity-list resolution shared by all views.</summary>
     protected IStrategyContentReadAccess ContentView =>
-        _content ??= new SndContentReadContext(Owner.FileAccess, Owner.Template);
+        _content ??= new SndContentReadAccess(Owner.FileAccess, Owner.Template);
 
     public IBlackboard SystemBlackboard => Owner.Blackboard.SystemBlackboard;
 
@@ -42,7 +42,7 @@ internal abstract class SndHookContextViewBase
 
 /// <summary>
 ///     Runtime hook view: game state, deferred work, progress state machines,
-///     read-only content/archive access, and save requests.
+///     and read-only content/archive access.
 /// </summary>
 internal sealed class SndStrategyContext(SndContext owner) : SndHookContextViewBase(owner), IStrategyContext
 {
@@ -54,10 +54,6 @@ internal sealed class SndStrategyContext(SndContext owner) : SndHookContextViewB
         _archive ??= new SndArchiveReadAccess(Owner.ArchiveFileAccess);
 
     public IStrategyContentReadAccess Content => ContentView;
-
-    public void RequestSaveGame(string newSaveId) => Owner.Save.RequestSaveGame(newSaveId);
-
-    public string RequestSaveGameAuto(string? newSaveId = null) => Owner.Save.RequestSaveGameAuto(newSaveId);
 }
 
 /// <summary>
@@ -99,7 +95,7 @@ internal sealed class SndArchiveReadAccess(ISndArchiveFileAccess archive) : IStr
 }
 
 /// <summary>Read-only projection over static content and template/entity-list resolution.</summary>
-internal sealed class SndContentReadContext(ISndFileAccess files, ISndTemplateAccess templates)
+internal sealed class SndContentReadAccess(ISndFileAccess files, ISndTemplateAccess templates)
     : IStrategyContentReadAccess
 {
     public DataSourceNode ReadFile(string path) => files.ReadFile(path);

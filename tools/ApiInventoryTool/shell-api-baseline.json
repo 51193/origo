@@ -256,8 +256,6 @@
         "M:Origo.Core.Snd.IStrategyContentReadAccess.System.Collections.Generic.IReadOnlyList\u003COrigo.Core.Snd.Metadata.SndMetaData\u003E ResolveMetaListFromJsonArray(Origo.Core.DataSource.DataSourceNode root)",
         "M:Origo.Core.Snd.IStrategyContentReadAccess.T ReadObject\u003CT\u003E(string path)",
         "M:Origo.Core.Snd.IStrategyContentReadAccess.bool FileExists(string path)",
-        "M:Origo.Core.Snd.IStrategyContext.string RequestSaveGameAuto(string? newSaveId = null)",
-        "M:Origo.Core.Snd.IStrategyContext.void RequestSaveGame(string newSaveId)",
         "M:Origo.Core.Snd.Metadata.DataMetaData.public DataMetaData()",
         "M:Origo.Core.Snd.Metadata.NodeMetaData.public NodeMetaData()",
         "M:Origo.Core.Snd.Metadata.SndInlineTypesAttribute.public SndInlineTypesAttribute(int startKind, params System.Type[] types)",

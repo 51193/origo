@@ -59,9 +59,7 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
         ArgumentNullException.ThrowIfNull(nodeFactory);
         ArgumentNullException.ThrowIfNull(strategyPool);
         ArgumentNullException.ThrowIfNull(sceneAliasResolver);
-        ArgumentNullException.ThrowIfNull(contexts.Strategy);
-        ArgumentNullException.ThrowIfNull(contexts.BeforeSave);
-        ArgumentNullException.ThrowIfNull(contexts.BeforeQuit);
+        contexts.Validate();
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(observerTopology);
         _contexts = contexts;

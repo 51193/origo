@@ -15,26 +15,77 @@ Strategy lifecycle hooks use a **paired closed-loop** design, similar to the RAI
 
 ## Hook Context Views
 
-Each hook receives only the capabilities its phase owns. Host orchestration
-(`Bootstrap`, `Shutdown`, full save/load/continue/level-switch, console
-submission, static resource writes) stays on `ISndContext` and is not
-available to strategies.
+Each hook receives only the capabilities its phase owns. Persistence and
+lifecycle orchestration (`Bootstrap`, `Shutdown`, save, load/continue, delete,
+level switch/swap, console submission, static resource writes) stays on
+`ISndContext` for host/UI code and is not available to strategies.
 
 | Hook(s) | Context | Save-file writes | Save request | Progress state machines |
 |---|---|---|---|---|
-| `Process`, `AfterSpawn`, `AfterLoad`, `AfterAdd`, `BeforeRemove`, `BeforeDead`, observer hooks, active `Invoke` | `IStrategyContext` | no | `RequestSaveGame` / `RequestSaveGameAuto` | yes |
+| `Process`, `AfterSpawn`, `AfterLoad`, `AfterAdd`, `BeforeRemove`, `BeforeDead`, observer hooks, active `Invoke` | `IStrategyContext` | no | no | yes |
 | `BeforeSave` | `IBeforeSaveContext` | yes (`IStrategyArchiveWriteAccess`, save-scoped `extra/`) | no | no |
 | `BeforeQuit` | `IBeforeQuitContext` | no (read-only) | no | no |
 
 All three expose `SystemBlackboard`/`ProgressBlackboard`,
 `EnqueueBusinessDeferred`, `IsPersistenceIdle`, and `Content`
 (read-only files, `CloneTemplate`, and template/entity-list resolution);
-`ArchiveFiles` is `IStrategyArchiveReadAccess` except in `BeforeSave`, where it is the writable `IStrategyArchiveWriteAccess` derived from it. A save is written as one
-consistent snapshot: `BeforeSave` is the only write window, and the save
-workflow installs the snapshot. Writes are accepted only while the hook is
-executing; retaining the context and writing after the hook throws instead of
-silently mutating `current/` after the snapshot. Queue business work for other
-side effects, but perform archive writes synchronously inside `BeforeSave`.
+`ArchiveFiles` is `IStrategyArchiveReadAccess` except in `BeforeSave`, where it
+is the writable `IStrategyArchiveWriteAccess` derived from it. A save is
+written as one consistent snapshot: `BeforeSave` is the only write window, and
+the save workflow installs the snapshot. Writes are accepted only while a
+`BeforeSave` hook is executing (the window is context-wide); retaining the
+context and writing after the hook throws instead of silently mutating
+`current/` after the snapshot. Queue business work for other side effects, but
+perform archive writes synchronously inside `BeforeSave`. Save/load/switch/
+delete/continue are never exposed by a hook view; gameplay signals the host,
+which owns the orchestration.
+
+### Host-Owned Persistence and Lifecycle
+
+Every persistence/lifecycle entry point is called on the host/UI `ISndContext`
+([`OrigoHost.Context`](../Origo.Core/README.en.md) or
+`OrigoDefaultEntry.Context`) and is queued as system deferred work executed by
+the next frame:
+
+| Operation | Host API |
+|---|---|
+| Save | `Persistence.Save.RequestSaveGame` / `RequestSaveGameAuto` |
+| Load | `Persistence.Save.RequestLoadGame` |
+| Continue | `Persistence.Save.SetContinueTarget` then `Persistence.Lifecycle.RequestContinueGame` |
+| Initial / main-menu entry | `Persistence.Lifecycle.RequestLoadInitialSave` / `RequestLoadMainMenuEntrySave` |
+| Delete a slot | `Persistence.Save.DeleteSave` |
+| Foreground switch | `Persistence.Save.RequestSwitchForegroundLevel` / `RequestSwapForegroundLevel` |
+
+After enqueueing, advance the frame and observe `IsPersistenceIdle` or
+`GetPendingPersistenceRequestCount`; errors surface from the frame. The
+Evolution Demo is the reference host: `DemoUi.saveload.cs` drives load/save/
+continue/delete, `DemoUi.cs` drives foreground box switching and autosave, and
+`DemoSmokeRunner.cs` drives the headless switch check.
+
+Game logic that must request a save or a transition signals the host instead of
+calling a persistence API. A session/entity/progress blackboard request read by
+the host is the simplest pattern:
+
+```csharp
+// Runtime hook: publish intent, do not call persistence.
+entity.OwningSession.SessionBlackboard.SetValue("game.request.level", "forest_02");
+
+// Host/UI: apply at a frame boundary and clear the request.
+var session = host.Runtime.SessionManager.ForegroundSession;
+if (session is not null
+    && session.SessionBlackboard.TryGet<string>("game.request.level")
+        is { found: true, value: { Length: > 0 } target })
+{
+    session.SessionBlackboard.SetValue("game.request.level", string.Empty);
+    host.Context.Persistence.Save.RequestSwitchForegroundLevel(target);
+}
+```
+
+Blackboards and entity data are serialized, so use a host-owned in-memory
+request queue for transient requests (for example save-on-death) that must not
+survive a save or must outlive the requesting entity. The host owns save
+policy, save slots, loading screens, and pause; the same signal-and-apply
+pattern covers save, load, and switch.
 
 ## Design Principles
 

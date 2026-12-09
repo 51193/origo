@@ -21,7 +21,8 @@ Validates the full workflows of SndContext as the central orchestrator of the SN
 | `LevelBuilderExtendedTests.cs` | LevelBuilder building and writing level data |
 | `SndTemplateResolverTests.cs` | Template alias resolution, caching, clone does not affect cache |
 | `TemplateAccessPublicPathTests.cs` | Public `ISndTemplateAccess` path: cloning templates then session spawn, runtime template/alias map loading, JSON entity-list template shorthand resolution |
-| `HookContextViewTests.cs` | Real `SndContext` hook views: explicit, auto-ID, and generated-ID save requests, progress state machines, read-only content/archive, template meta-list resolution, and BeforeQuit reads |
+| `HookContextViewTests.cs` | Real `SndContext` hook views: progress state machines, read-only content/archive, template meta-list resolution, and BeforeQuit reads |
+| `HookContextsValidationTests.cs` | `SndHookContexts.Validate` and scene-host bind reject a null runtime/BeforeSave/BeforeQuit view at the boundary |
 | `BeforeSaveArchiveWriteWindowTests.cs` | Direct and background-session `BeforeSave` archive writes are included in the snapshot; a retained view's deferred write, `WriteObject`, and `DeleteFile` after the hook fail fast; retained reads keep working. The level-switch window is covered by `SwitchForeground_BeforeSaveArchiveWrite_IsAccepted` in [Session-Lifecycle](Session-Lifecycle.en.md) |
 
 ## SndContextShutdownGuardTests Details
@@ -38,15 +39,12 @@ Validates the full workflows of SndContext as the central orchestrator of the SN
 
 | Test Method | Trigger | Expected Behavior |
 |-------------|---------|-------------------|
-| `ProcessHook_RequestSaveGame_IsApplied` | A real `IStrategyContext` Process hook requests an explicit save | The save is written and listed |
-| `ProcessHook_RequestSaveGameAuto_IsApplied` | The same hook requests an auto-ID save | The save is written under the requested ID |
-| `ProcessHook_RequestSaveGameAuto_WithNullId_GeneratesId` | A hook calls `RequestSaveGameAuto()` with no id | A generated id is returned and the save is listed under it |
 | `ProcessHook_ReadCapabilities_AreAvailable` | A Process hook reads progress state machines, blackboards, content, a template list, and the read-only archive | The view delegates correctly (`ok`) |
 | `BeforeQuitHook_ReadCapabilities_AreAvailable` | A BeforeQuit hook reads content/archive | The read-only view remains usable during teardown |
 | `BeforeSave_DirectArchiveWrite_IsInSnapshot` | A BeforeSave hook writes an extra file synchronously | The file appears in `current/extra` and the snapshot |
 | `BeforeSave_RetainedContextWrite_AfterSnapshot_ThrowsAndDoesNotWrite` | A BeforeSave hook queues a deferred archive write using the retained view | The next frame throws; neither `current/extra` nor the snapshot contains the file |
 | `BeforeSave_RetainedWriteObject_AndDelete_AfterWindow_Throw` | A retained BeforeSave view calls `WriteObject` and `DeleteFile` after the window closes | Both throw the write-window error and the existing extra file is preserved |
-| `BeforeSave_BackgroundSessionArchiveWrite_IsInSnapshot` | A background session's BeforeSave hook writes an extra file | The file appears in the snapshot; the per-session window is active |
+| `BeforeSave_BackgroundSessionArchiveWrite_IsInSnapshot` | A background session's BeforeSave hook writes an extra file | The file appears in the snapshot; the context-wide window is open while the hook runs |
 | `BeforeSave_RetainedViewRead_AfterWindow_IsAllowed` | A retained BeforeSave view reads an extra file after the window closes | The read succeeds and the value is observable in entity data |
 
 ## SndContextWorkflowTests Details
@@ -270,7 +268,7 @@ Validates the full workflows of SndContext as the central orchestrator of the SN
 | `Shutdown_ReenteredFromQuitHook_DoesNotCommitTerminalStateBeforeOuterCleanup` | A quit-hook strategy calls `Shutdown` while the outer shutdown is disposing the progress run, and `current/` deletion fails | The nested call is a no-op; the outer failure keeps the retry record and the next `Shutdown` deletes `current/` |
 | `Shutdown_DuringSwitchTeardown_ThrowsBeforeTouchingProgress` | `Shutdown` is requested while the level-switch foreground teardown guard is active | `InvalidOperationException` before any progress cleanup; the context is not torn down |
 | `Workflow_ShutdownFromQuitHook_WhenCurrentDeleteFails_RemainsRetryable` | A main-menu reload disposes the old progress run, its BeforeQuit hook requests shutdown, and `current/` deletion fails | The workflow throws, `current/` remains, and a later `Dispose`/`Shutdown` retries the delete without replaying hooks |
-| `Workflow_QuitHookQueuesRequestThenShutdown_CancelsQueuedWorkBeforeTerminalState` | A quit hook queues `RequestSaveGameAuto` and then requests shutdown while the workflow tears the old progress run down | The workflow cancels the queued request before committing shutdown: pending count 0, `IsPersistenceIdle` true, no save snapshot is written, the following frame does not throw, and persistence mutations are rejected as terminal |
+| `Workflow_QuitHookQueuesTrackedWorkThenShutdown_CancelsQueuedWorkBeforeTerminalState` | A quit hook queues tracked persistence work (the public hook save API is host-only) and then requests shutdown while the workflow tears the old progress run down | The workflow cancels the queued work before committing shutdown: pending count 0, `IsPersistenceIdle` true, no save snapshot is written, the following frame does not throw, and persistence mutations are rejected as terminal |
 | `WorkflowNestedShutdown_RacingEnqueue_RejectsLateRequest` | A quit hook requests nested shutdown and queues a system action whose discard callback pauses the workflow's final queue clear; a worker then calls `RequestSaveGame` after its pre-check | The late enqueue throws `InvalidOperationException`, pending count is 0, and `IsPersistenceIdle` is true |
 | `Shutdown_FromAfterSpawnHookDuringWorkflow_IsRejectedAndDoesNotTearDownWorkflow` | An entry-workflow AfterSpawn hook requests `Shutdown` while the lifecycle workflow body owns the new ProgressRun | `InvalidOperationException` naming the in-progress lifecycle workflow; the workflow aborts and cleans up, the context does not commit shutdown (persistence mutations still accepted), and a later `Shutdown` is clean |
 | `Shutdown_FromBeforeSaveHookDuringSaveWorkflow_IsRejectedAndSaveIsNotWritten` | A `BeforeSave` hook requests `Shutdown` during `RequestSaveGame` | `InvalidOperationException` naming the BeforeSave hook; no snapshot is written, the foreground session and its entity survive, and a later `Shutdown` is clean |

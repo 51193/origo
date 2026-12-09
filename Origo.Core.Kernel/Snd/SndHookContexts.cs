@@ -1,3 +1,5 @@
+using System;
+
 namespace Origo.Core.Snd;
 
 /// <summary>
@@ -8,4 +10,17 @@ namespace Origo.Core.Snd;
 internal readonly record struct SndHookContexts(
     IStrategyContext Strategy,
     IBeforeSaveContext BeforeSave,
-    IBeforeQuitContext BeforeQuit);
+    IBeforeQuitContext BeforeQuit)
+{
+    /// <summary>
+    ///     Fails fast when any view is missing. Scene-host binding and entity
+    ///     creation share this check so a partially populated carrier is
+    ///     rejected at the bind/creation boundary instead of at the first hook.
+    /// </summary>
+    internal void Validate()
+    {
+        ArgumentNullException.ThrowIfNull(Strategy);
+        ArgumentNullException.ThrowIfNull(BeforeSave);
+        ArgumentNullException.ThrowIfNull(BeforeQuit);
+    }
+}

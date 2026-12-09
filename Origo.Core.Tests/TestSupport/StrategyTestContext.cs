@@ -80,10 +80,6 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
     IStrategyArchiveReadAccess IStrategyContext.ArchiveFiles =>
         _readArchiveFileAccess ??= new StrategyArchiveReadAccess(ArchiveFileAccess);
     IStrategyContentReadAccess IStrategyContext.Content => this;
-    void IStrategyContext.RequestSaveGame(string newSaveId) => RequestSaveGame(newSaveId);
-
-    string IStrategyContext.RequestSaveGameAuto(string? newSaveId) =>
-        RequestSaveGameAuto(newSaveId);
 
     IStrategyArchiveWriteAccess IBeforeSaveContext.ArchiveFiles =>
         _beforeSaveArchiveAccess ??= new StrategyBeforeSaveArchiveAccess(ArchiveFileAccess, this);
@@ -94,7 +90,12 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
         _readArchiveFileAccess ??= new StrategyArchiveReadAccess(ArchiveFileAccess);
     IStrategyContentReadAccess IBeforeQuitContext.Content => this;
 
-    SndHookContexts ISndHookContextSource.HookContexts => new(this, this, this);
+    private SndHookContexts? _hookContexts;
+
+    SndHookContexts ISndHookContextSource.HookContexts => _hookContexts ??= new(
+        new StrategyRuntimeHookView(this),
+        new StrategyBeforeSaveHookView(this),
+        new StrategyBeforeQuitHookView(this));
 
     internal bool IsBeforeSaveWindowOpen => _beforeSaveWindowDepth > 0;
 
@@ -121,8 +122,6 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
 
     IReadOnlyList<SndMetaData> IStrategyContentReadAccess.LoadMetaListFromFile(string filePath) =>
         LoadMetaListFromFile(filePath);
-
-    public List<string> SaveRequests { get; } = [];
 
     public int DeferredActionCount { get; private set; }
 
@@ -199,14 +198,13 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
         throw new NotSupportedException(
             "StrategyTestContext does not expose load requests; they are host-only.");
 
-    public void RequestSaveGame(string newSaveId) => SaveRequests.Add(newSaveId);
+    public void RequestSaveGame(string newSaveId) =>
+        throw new NotSupportedException(
+            "StrategyTestContext does not expose save requests; persistence orchestration is host-only.");
 
-    public string RequestSaveGameAuto(string? newSaveId = null)
-    {
-        var id = newSaveId ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture);
-        SaveRequests.Add(id);
-        return id;
-    }
+    public string RequestSaveGameAuto(string? newSaveId = null) =>
+        throw new NotSupportedException(
+            "StrategyTestContext does not expose save requests; persistence orchestration is host-only.");
 
     public void SetContinueTarget(string saveId)
     {

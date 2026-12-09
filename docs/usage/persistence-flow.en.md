@@ -208,11 +208,13 @@ SaveGamePayload {
 
 ### Requesting a Save
 
-```csharp
-// In a strategy hook (IStrategyContext):
-ctx.RequestSaveGame("my_save_id"); // lowercase ASCII letters/digits/._-, no .tmp/.bak suffix
-ctx.RequestSaveGameAuto();        // Auto-generate timestamp ID
+Persistence is a host/UI operation: strategy hooks, including runtime hooks,
+do not expose save/load/switch/delete requests. Gameplay signals the host
+through a session/progress blackboard or a host-owned request queue; the host
+calls the persistence API at a frame boundary (see
+[Host-Owned Persistence and Lifecycle](strategy-lifecycle.en.md#host-owned-persistence-and-lifecycle)).
 
+```csharp
 // Host/UI code holding the full ISndContext:
 ctx.Persistence.Save.RequestSaveGame("my_save_id");
 ctx.Persistence.Save.RequestSaveGameAuto();
@@ -268,6 +270,10 @@ bool persistenceIdle = ctx.Runtime.Deferred.IsPersistenceIdle;
 // Whether the main-menu entry enqueued by Bootstrap() mounted successfully
 bool bootstrapped = ctx.Persistence.Lifecycle.IsBootstrapCompleted;
 ```
+
+Strategy hooks can observe the same state without orchestrating it:
+`ctx.IsPersistenceIdle` and `ctx.GetPendingPersistenceRequestCount()` are on
+`ISndDeferredActions` and remain available on all three hook views.
 
 These properties are observation-only; they provide no wait, flush, or execution entry point. Callers still advance the frame thread through `IOrigoFrameDriver.DriveFrame`. When an entry load fails, `DriveFrame` propagates the exception under fail-fast; `IsBootstrapCompleted` stays false while the request count still returns to zero on the exception path.
 

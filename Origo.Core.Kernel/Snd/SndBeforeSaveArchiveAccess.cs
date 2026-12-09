@@ -6,9 +6,9 @@ namespace Origo.Core.Snd;
 
 /// <summary>
 ///     BeforeSave-only writable view over the save archive. Reads are always
-///     available; writes and deletes require the BeforeSave hook window, so a
-///     retained context cannot mutate the live <c>current/</c> directory after
-///     the save snapshot has been installed.
+///     available; writes and deletes require the context-wide BeforeSave hook
+///     window, so a retained view cannot mutate the live <c>current/</c>
+///     directory after the save snapshot has been installed.
 /// </summary>
 internal sealed class SndBeforeSaveArchiveAccess : IStrategyArchiveWriteAccess
 {

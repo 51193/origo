@@ -26,7 +26,7 @@ capability-scoped strategy hook views.
 | `ISndContextState.cs` | State facet: blackboards + state machines + state-machine context |
 | `ISndContextPersistence.cs` | Persistence facet: save + lifecycle + save-internal files + save paths |
 | `ISndContextContent.cs` | Content facet: templates + static file access + entry config path |
-| `IStrategyContext.cs` | Runtime hook view: game state, deferred work, progress state machines, read-only archive/content, and save requests |
+| `IStrategyContext.cs` | Runtime hook view: game state, deferred work, progress state machines, and read-only archive/content; persistence/lifecycle orchestration stays on the host/UI `ISndContext` |
 | `IBeforeSaveContext.cs` | BeforeSave hook view: read-only content and `IStrategyArchiveWriteAccess` during the hook window |
 | `IBeforeQuitContext.cs` | BeforeQuit hook view: read-only content and archive files |
 | `IStrategyArchiveReadAccess.cs` | Read-only save `extra/` file access for strategy hooks |

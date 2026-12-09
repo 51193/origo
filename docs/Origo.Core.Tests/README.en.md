@@ -33,6 +33,7 @@ Test support comes from `Origo.TestSupport`, the test project's own `TestSupport
 | `DummySndEntity` | `ISndEntity` implementation | In-memory entity implementation, provides SetData/GetData/TryGetData |
 | `NullSndContext` | `ISndContext` null object implementation | Null context for runtime-only unit tests; also implements the three hook views and the internal hook-context source; queries return empty objects, mutation operations (save/load/level switch, etc.) explicitly throw for fail-fast |
 | `HookContextTestExtensions` | Static hook-view projection | Projects a full context onto `SndHookContexts` for tests that invoke a hook directly; delegates to the internal source resolver |
+| `StrategyHookViews.cs` | Phase-specific view projections | `StrategyRuntimeHookView`, `StrategyBeforeSaveHookView`, and `StrategyBeforeQuitHookView` project `StrategyTestContext` so the harness hands each hook only its phase interface and cross-view casts fail like production |
 | `ShutdownTestContext` | AsyncLocal full-context capture | Lets a hook exercise host-level `Shutdown`; `Require()` fails explicitly when a test forgot to bind the context |
 | `StrategyStateTestsDefinition` | xUnit `[CollectionDefinition]` | Defines `StrategyStateTests` serial collection (`DisableParallelization`), for strategy test classes with static mutable state to run serially, preventing cross-test pollution |
 | `TestFactory` | Static factory class | Quickly creates commonly used compositions: OrigoRuntime / SndWorld / ProgressRun / ConverterRegistry, etc. |

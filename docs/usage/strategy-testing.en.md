@@ -62,8 +62,11 @@ var (hasDifficulty, difficulty) = harness.SystemBlackboard.TryGet<string>("diffi
 var (hasScore, score) = harness.SessionBlackboard.TryGet<int>("score");
 
 // Side-effect inspection
-harness.SaveRequests.Count;       // Number of save requests
 harness.DeferredActionCount;      // Number of deferred actions executed
+
+// Persistence orchestration (save/load/switch/delete) is host-only; the
+// strategy harness records no persistence requests. See
+// [Host-Owned Persistence and Lifecycle](strategy-lifecycle.en.md#host-owned-persistence-and-lifecycle).
 ```
 
 ## ActiveStrategy Testing
@@ -147,17 +150,16 @@ public void DamageCalc_Invoke_AppliesModifier()
 
 ```csharp
 [Test]
-public void AutoSaveStrategy_EnqueuesSave()
+public void DeferredStrategy_EnqueuesAction()
 {
     var harness = StrategyTestScenario
-        .ForActive<AutoSaveStrategy>("system.auto_save")
-        .WithProgressConfig("auto_save_interval", 300)
+        .ForActive<DeferredProbeStrategy>("system.deferred_probe")
         .Build();
 
     harness.Invoke();
     harness.FlushDeferredActions();
 
-    Assert.That(harness.SaveRequests, Has.Count.EqualTo(1));
+    Assert.That(harness.DeferredActionCount, Is.EqualTo(1));
 }
 ```
 
@@ -200,22 +202,9 @@ public void DamageStrategy_ReducesHp_EachFrame()
 }
 ```
 
-### Save Request Test
-
-```csharp
-[Test]
-public void HealthStrategy_RequestsSave_WhenHpReachesZero()
-{
-    var harness = StrategyTestScenario
-        .For<DeathCheckStrategy>("core.death_check")
-        .WithData("hp", 5f)
-        .Build();
-
-    harness.RunFrames(10);
-
-    Assert.That(harness.SaveRequests.Count, Is.GreaterThan(0));
-}
-```
+> **Persistence is host-only.** Strategies cannot request a save/load/switch;
+> those calls live on `ISndContext.Persistence`. Use `GameplaySimulationHarness`
+> or `OrigoHost` for host-side persistence tests, not the strategy harness.
 
 ## Limitations
 
@@ -226,8 +215,9 @@ public void HealthStrategy_RequestsSave_WhenHpReachesZero()
 - EntityStrategy: the full strategy lifecycle hooks + Process frame update
 - ActiveStrategy: Invoke invocation + delegation verification via entity InvokeStrategy
 - Deferred actions (BusinessDeferred)
-- Persistence request recording (Save)
 - Template registration
+- No persistence orchestration (save/load/switch/delete); those are host/UI
+  operations and are covered by `GameplaySimulationHarness` / `OrigoHost` tests
 
 ### Unsupported Capabilities
 

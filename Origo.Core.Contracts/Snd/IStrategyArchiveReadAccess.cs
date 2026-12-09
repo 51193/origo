@@ -3,8 +3,9 @@ using Origo.Core.DataSource;
 namespace Origo.Core.Snd;
 
 /// <summary>
-///     Read-only access to the active save's <c>extra/</c> files. Writes are
-///     reserved for the save workflow so a snapshot is written as one
+///     Read-only access to the active save's <c>extra/</c> files. Writes go
+///     through the save workflow's <see cref="IStrategyArchiveWriteAccess" />
+///     during the BeforeSave hook window so a snapshot is written as one
 ///     consistent unit.
 /// </summary>
 public interface IStrategyArchiveReadAccess

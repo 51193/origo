@@ -19,7 +19,6 @@ public class ActiveStrategyTestScenarioTests
     private const string _inputStrategyIndex = "active_test.with_input";
     private const string _dataWriteStrategyIndex = "active_test.data_write";
     private const string _deferredActionStrategyIndex = "active_test.deferred";
-    private const string _saveRequestStrategyIndex = "active_test.save_request";
     private const string _templateCloneStrategyIndex = "active_test.template";
     private const string _complexStrategyIndex = "active_test.complex";
 
@@ -314,22 +313,6 @@ public class ActiveStrategyTestScenarioTests
         Assert.Equal(3, harness.DeferredActionCount);
     }
 
-    // ── Save request tracking ────────────────────────────────────────────
-
-    [Fact]
-    public void Strategy_RequestSave_TracksRequest()
-    {
-        var harness = StrategyTestScenario
-            .ForActive<SaveRequestStrategy>(_saveRequestStrategyIndex)
-            .WithData("save_id", "slot_001")
-            .Build();
-
-        Assert.Empty(harness.SaveRequests);
-
-        harness.Invoke();
-
-        Assert.Contains("slot_001", harness.SaveRequests);
-    }
 
     // ── Template registration ───────────────────────────────────────────
 
@@ -483,18 +466,6 @@ public class ActiveStrategyTestScenarioTests
         }
     }
 
-    [StrategyIndex(_saveRequestStrategyIndex)]
-    private sealed class SaveRequestStrategy : ActiveStrategyBase
-    {
-        public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input)
-        {
-            var (found, saveId) = entity.TryGetData<string>("save_id");
-            if (found && saveId is not null)
-                ctx.RequestSaveGame(saveId);
-
-            return null;
-        }
-    }
 
     [StrategyIndex(_templateCloneStrategyIndex)]
     private sealed class TemplateCloneStrategy : ActiveStrategyBase

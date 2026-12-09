@@ -84,7 +84,7 @@ Hooks listed in execution order:
 | `Process(entity, delta, ctx)` | Every frame | Continuous logic (movement, timers, etc.) |
 | `BeforeRemove(entity, ctx)` | Before strategy is removed | Clean up subscriptions/resources |
 | `BeforeSave(entity, ctx)` | Before saving for serialization | Flush pending write data |
-| `BeforeQuit(entity, ctx)` | Entity normal exit | Release runtime resources; save requests are not available here |
+| `BeforeQuit(entity, ctx)` | Entity normal exit | Release runtime resources; persistence orchestration is host/UI-only |
 | `BeforeDead(entity, ctx)` | Before entity destruction (batch RemoveAllEntities does not fire; fired uniformly by upper layer) | Death effects, drops, etc. |
 
 ### Writing Strategies
@@ -101,7 +101,7 @@ public sealed class DamageTickStrategy : LifecycleStrategyBase
         entity.SetData("hp", hp - 5f * (float)delta);
 
         if (hp <= 0)
-            ctx.RequestSaveGame("player_died");
+            entity.SetData("game.player_died", true); // the host owns save orchestration
     }
 }
 ```
@@ -221,7 +221,7 @@ public sealed class HpWatcher : ObserverStrategyBase
         TypedData oldValue, TypedData newValue)
     {
         if (newValue.TryGetInt32(out var hp) && hp <= 0)
-            ctx.RequestSaveGame("entity_died");
+            entity.SetData("game.entity_died", true); // the host owns save orchestration
     }
 }
 ```

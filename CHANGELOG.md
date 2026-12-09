@@ -245,20 +245,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `LifecycleStrategyBase`, `ObserverStrategyBase`, `ActiveStrategyBase`, and
   `ActiveStrategyJsonBase` now pass `IStrategyContext` to runtime hooks,
   `IBeforeSaveContext` to `BeforeSave`, and `IBeforeQuitContext` to
-  `BeforeQuit`. Hooks no longer reach `Bootstrap`/`Shutdown`, the full
-  save/lifecycle facade, `ConsoleAccess`, or static resource writes; a
-  `BeforeQuit` hook cannot request a save. Use `ctx.SystemBlackboard`,
-  `ctx.ProgressBlackboard`, `ctx.EnqueueBusinessDeferred`,
-  `ctx.ProgressStateMachines`, `ctx.Content`, `ctx.ArchiveFiles`,
-  `ctx.RequestSaveGame`, and `ctx.RequestSaveGameAuto`. Save-scoped archive
-  writes are limited to the `BeforeSave` hook window through
-  `IStrategyArchiveWriteAccess` (a writable extension of the read-only
-  `IStrategyArchiveReadAccess`); a retained `IBeforeSaveContext` view throws
-  after the hook instead of mutating `current/` after the snapshot, so a save
-  is installed as one consistent snapshot. `BeforeSave` and `BeforeQuit` do not expose progress state machines;
-  mutate them from a runtime hook instead. `ctx.Content` also keeps the
-  read-only `ResolveMetaListFromJsonArray` and `LoadMetaListFromFile`
-  template/entity-list resolution helpers. Host/UI code keeps `ISndContext`.
+  `BeforeQuit`. Hooks keep game state, deferred scheduling, progress state
+  machines (runtime hooks only), read-only content, and save-scoped archive
+  reads; `BeforeSave` additionally has the save write window. Persistence and
+  lifecycle orchestration stays on `ISndContext` for host/UI code: save,
+  load/continue, delete, level switch/swap, `Bootstrap`/`Shutdown`, console
+  submission, and static resource writes. A hook cannot request a save, load,
+  switch, delete, or continue. This removes the hook-side save/load/continue/
+  delete/switch/swap calls, save listing and continue-target selection,
+  save-metadata registration, `Bootstrap`/`Shutdown`, console submission,
+  template-map/scene-alias loading, and static resource writes. Use
+  `ctx.SystemBlackboard`, `ctx.ProgressBlackboard`,
+  `ctx.EnqueueBusinessDeferred`, `ctx.ProgressStateMachines`, `ctx.Content`,
+  and `ctx.ArchiveFiles`. Save-scoped archive writes are limited to the
+  `BeforeSave` hook window through `IStrategyArchiveWriteAccess` (a writable
+  extension of the read-only `IStrategyArchiveReadAccess`); a retained
+  `IBeforeSaveContext` view throws after the hook instead of mutating
+  `current/` after the snapshot, so a save is installed as one consistent
+  snapshot. `BeforeSave` and `BeforeQuit` do not expose progress state
+  machines; mutate them from a runtime hook instead. Host/UI code drives
+  persistence through `ISndContext.Persistence`; gameplay that needs a
+  checkpoint or transition signals the host through a session/progress
+  blackboard or a host-owned request queue, and the host applies it at a frame
+  boundary (the Evolution Demo triggers save/load/switch from `DemoUi` and its
+  headless runner). `ctx.Content` also keeps the read-only
+  `ResolveMetaListFromJsonArray` and `LoadMetaListFromFile` helpers.
 - **BREAKING: the kernel implementation ships inside `Origo.Core`** — the
   `Origo.Core.Kernel` package is removed; its assembly is packaged inside
   `Origo.Core`, exports no public types, and keeps no consumer compatibility

@@ -672,10 +672,11 @@ public class SndContractsIdentityTests
     public void StrategyHookContexts_ShouldExposeOnlyPhaseCapabilities()
     {
         // The exact declared member set pins the capability model: host
-        // orchestration (Bootstrap, Shutdown, save/lifecycle/console/static
-        // writes) must never be added without failing this guard.
+        // orchestration (Bootstrap, Shutdown, save/load/switch/delete/continue,
+        // console submission, static writes) must never be added without
+        // failing this guard.
         Assert.Equal(
-            ["ArchiveFiles", "Content", "ProgressStateMachines", "RequestSaveGame", "RequestSaveGameAuto"],
+            ["ArchiveFiles", "Content", "ProgressStateMachines"],
             DeclaredMemberNames(typeof(IStrategyContext)));
         Assert.Equal(["ArchiveFiles", "Content"], DeclaredMemberNames(typeof(IBeforeSaveContext)));
         Assert.Equal(["ArchiveFiles", "Content"], DeclaredMemberNames(typeof(IBeforeQuitContext)));
@@ -702,6 +703,21 @@ public class SndContractsIdentityTests
         Assert.True(
             typeof(IStrategyArchiveReadAccess).IsAssignableFrom(typeof(IStrategyArchiveWriteAccess)),
             "The BeforeSave archive view must remain a read-only archive view.");
+
+        // Concrete internal views must implement only their phase interface and
+        // the shared role interfaces; a view that implements ISndContext would
+        // reopen the host facade through a downcast.
+        AssertViewInterfaces(typeof(SndStrategyContext), typeof(IStrategyContext));
+        AssertViewInterfaces(typeof(SndBeforeSaveContext), typeof(IBeforeSaveContext));
+        AssertViewInterfaces(typeof(SndBeforeQuitContext), typeof(IBeforeQuitContext));
+    }
+
+    private static void AssertViewInterfaces(Type implementation, Type viewInterface)
+    {
+        var expected = new[] { typeof(ISndBlackboardAccess), typeof(ISndDeferredActions), viewInterface }
+            .OrderBy(candidate => candidate.Name, StringComparer.Ordinal);
+        Assert.Equal(expected, InheritedInterfaces(implementation));
+        Assert.DoesNotContain(typeof(ISndContext), implementation.GetInterfaces());
     }
 
     private static IEnumerable<string> DeclaredMemberNames(Type type) =>

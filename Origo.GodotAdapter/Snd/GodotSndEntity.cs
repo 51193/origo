@@ -71,9 +71,7 @@ internal partial class GodotSndEntity : Node, ISndEntity, IEntityLifecycle, ISnd
         Func<GodotSndEntity, INodeFactory> nodeFactoryCreator)
     {
         ArgumentNullException.ThrowIfNull(world);
-        ArgumentNullException.ThrowIfNull(contexts.Strategy);
-        ArgumentNullException.ThrowIfNull(contexts.BeforeSave);
-        ArgumentNullException.ThrowIfNull(contexts.BeforeQuit);
+        contexts.Validate();
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(observerTopology);
         ArgumentNullException.ThrowIfNull(nodeFactoryCreator);

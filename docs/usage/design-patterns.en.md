@@ -126,7 +126,7 @@ public sealed class FoodManagerStrategy : LifecycleStrategyBase
 [StrategyIndex("food.find_nearest")]
 public sealed class FoodFindNearestStrategy : ActiveStrategyBase
 {
-    public override object? Execute(ISndEntity entity, object? input, IStrategyContext ctx)
+    public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input)
     {
         // Read food registry from entity Data, compute nearest food
         // Return result

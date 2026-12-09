@@ -464,7 +464,11 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource
     /// <summary>Exit the lifecycle workflow guard.</summary>
     internal void EndWorkflow() => PopBlockingPhase(SndBlockingPhase.Workflow);
 
-    /// <summary>True while a BeforeSave hook is executing.</summary>
+    /// <summary>
+    ///     True while any session's BeforeSave hooks are executing. The write
+    ///     window is context-wide, not per session: a retained view can write
+    ///     while any BeforeSave hook in this context is running.
+    /// </summary>
     internal bool IsBeforeSaveHookActive => HasBlockingPhase(SndBlockingPhase.BeforeSave);
 
     /// <summary>
