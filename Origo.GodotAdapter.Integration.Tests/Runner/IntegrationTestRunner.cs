@@ -17,7 +17,7 @@ public partial class IntegrationTestRunner : Node
     // otherwise reduce the total while still exiting 0. Update this floor and
     // docs/Origo.GodotAdapter.Integration.Tests/README.en.md when tests are
     // intentionally added or removed.
-    private const int _minimumTestCount = 105;
+    private const int _minimumTestCount = 107;
 
     private List<TestResult> _results = [];
     private readonly Queue<DeferredTestEntry> _deferredQueue = new();

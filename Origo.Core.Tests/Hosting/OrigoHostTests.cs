@@ -361,6 +361,9 @@ public class AdapterHostKernelPortTests
 
         Assert.Same(context, sceneHost.BoundContext);
         Assert.True(sceneHost.ContextBound, "the port must bind the SND context to the scene host");
+        Assert.NotNull(sceneHost.BoundHookContexts.Strategy);
+        Assert.NotNull(sceneHost.BoundHookContexts.BeforeSave);
+        Assert.NotNull(sceneHost.BoundHookContexts.BeforeQuit);
     }
 
     [Fact]

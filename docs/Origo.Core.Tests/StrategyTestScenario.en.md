@@ -49,6 +49,7 @@ Ensures that the framework's Harness correctly simulates EntityStrategy's Proces
 | Test Method | Boundary Condition | Expected Behavior |
 |-------------|-------------------|-------------------|
 | `WithEntityName_EmptyString_UsesDefault` | "  " whitespace name | Falls back to __test_entity__ |
+| `TriggerBeforeSave_EnforcesArchiveWriteWindow` | BeforeSave archive writes inside `TriggerBeforeSave`, then the retained view writes after the hook | All three writes succeed inside the window; delayed writes/deletes throw `InvalidOperationException` |
 
 ## ActiveStrategyTestScenarioTests Details
 

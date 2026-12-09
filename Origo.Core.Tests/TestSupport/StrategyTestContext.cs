@@ -31,6 +31,7 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
     private readonly DataSourceConverterRegistry _converterRegistry;
     private int _beforeSaveWindowDepth;
     private StrategyBeforeSaveArchiveAccess? _beforeSaveArchiveAccess;
+    private StrategyArchiveReadAccess? _readArchiveFileAccess;
 
     public StrategyTestContext()
     {
@@ -76,7 +77,8 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
     public IStateMachineContext StateMachineContext => this;
     IStateMachineContainer? IStrategyContext.ProgressStateMachines => GetProgressStateMachines();
 
-    IStrategyArchiveReadAccess IStrategyContext.ArchiveFiles => (IStrategyArchiveReadAccess)ArchiveFileAccess;
+    IStrategyArchiveReadAccess IStrategyContext.ArchiveFiles =>
+        _readArchiveFileAccess ??= new StrategyArchiveReadAccess(ArchiveFileAccess);
     IStrategyContentReadAccess IStrategyContext.Content => this;
     void IStrategyContext.RequestSaveGame(string newSaveId) => RequestSaveGame(newSaveId);
 
@@ -88,7 +90,8 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
 
     IStrategyContentReadAccess IBeforeSaveContext.Content => this;
 
-    IStrategyArchiveReadAccess IBeforeQuitContext.ArchiveFiles => (IStrategyArchiveReadAccess)ArchiveFileAccess;
+    IStrategyArchiveReadAccess IBeforeQuitContext.ArchiveFiles =>
+        _readArchiveFileAccess ??= new StrategyArchiveReadAccess(ArchiveFileAccess);
     IStrategyContentReadAccess IBeforeQuitContext.Content => this;
 
     SndHookContexts ISndHookContextSource.HookContexts => new(this, this, this);
@@ -278,7 +281,7 @@ internal sealed class StrategyFileAccess(
 internal sealed class StrategyArchiveFileAccess(
     IDataSourceIoGateway dataSourceIo,
     IFileMetaAccess metaAccess,
-    DataSourceConverterRegistry converterRegistry) : ISndArchiveFileAccess, IStrategyArchiveReadAccess
+    DataSourceConverterRegistry converterRegistry) : ISndArchiveFileAccess
 {
     private readonly IDataSourceIoGateway _dataSourceIo = dataSourceIo;
     private readonly IFileMetaAccess _metaAccess = metaAccess;
@@ -319,6 +322,15 @@ internal sealed class StrategyArchiveFileAccess(
             throw new ArgumentException("Path traversal '..' is not allowed.", nameof(relativePath));
         return $"extra/{relativePath}";
     }
+}
+
+internal sealed class StrategyArchiveReadAccess(ISndArchiveFileAccess inner) : IStrategyArchiveReadAccess
+{
+    public DataSourceNode ReadFile(string relativePath) => inner.ReadFile(relativePath);
+
+    public bool FileExists(string relativePath) => inner.FileExists(relativePath);
+
+    public T ReadObject<T>(string relativePath) => inner.ReadObject<T>(relativePath);
 }
 
 internal sealed class StrategyBeforeSaveArchiveAccess(

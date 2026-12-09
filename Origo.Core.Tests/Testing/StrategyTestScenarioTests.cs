@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using Origo.Core.Abstractions.Entity;
+using Origo.Core.DataSource;
 using Origo.Core.Snd;
 using Origo.Core.Snd.Metadata;
 using Origo.Core.Snd.Strategy;
@@ -60,6 +62,27 @@ public class StrategyTestScenarioTests
 
         Assert.Single(harness.SaveRequests);
         Assert.Contains("test_save", harness.SaveRequests);
+    }
+
+    [Fact]
+    public void TriggerBeforeSave_EnforcesArchiveWriteWindow()
+    {
+        BeforeSaveWindowStrategy.Reset();
+        var harness = StrategyTestScenario
+            .For<BeforeSaveWindowStrategy>("test.before_save_window")
+            .Build();
+
+        harness.TriggerBeforeSave();
+
+        Assert.True(BeforeSaveWindowStrategy.WroteInsideWindow);
+        var retained = BeforeSaveWindowStrategy.Retained
+                       ?? throw new InvalidOperationException("No retained BeforeSave view.");
+        Assert.Throws<InvalidOperationException>(() =>
+            retained.ArchiveFiles.WriteFile("late.json", DataSourceNode.CreateObject()));
+        Assert.Throws<InvalidOperationException>(() =>
+            retained.ArchiveFiles.WriteObject("late_obj.json", 42));
+        Assert.Throws<InvalidOperationException>(() =>
+            retained.ArchiveFiles.DeleteFile("window.json"));
     }
 
     [Fact]
@@ -360,5 +383,31 @@ public class StrategyTestScenarioTests
     [StrategyIndex(TestStrategyIndices.Noop)]
     private sealed class NopStrategy : LifecycleStrategyBase
     {
+    }
+
+    [StrategyIndex("test.before_save_window")]
+    private sealed class BeforeSaveWindowStrategy : LifecycleStrategyBase
+    {
+        private static readonly AsyncLocal<IBeforeSaveContext?> _retained = new();
+        private static readonly AsyncLocal<bool> _wroteInsideWindow = new();
+
+        public static IBeforeSaveContext? Retained => _retained.Value;
+
+        public static bool WroteInsideWindow => _wroteInsideWindow.Value;
+
+        public static void Reset()
+        {
+            _retained.Value = null;
+            _wroteInsideWindow.Value = false;
+        }
+
+        public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx)
+        {
+            _retained.Value = ctx;
+            ctx.ArchiveFiles.WriteFile("window.json", DataSourceNode.CreateObject());
+            ctx.ArchiveFiles.WriteObject("window_obj.json", 42);
+            ctx.ArchiveFiles.DeleteFile("window.json");
+            _wroteInsideWindow.Value = true;
+        }
     }
 }

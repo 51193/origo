@@ -38,7 +38,7 @@ The adapter layer's internal scene-host node, mounted in the Godot scene tree by
 
 An internal Godot wrapper for Core `SndEntity`:
 
-> **Internal type limitation**: `GodotSndEntity` is internal with an internal-only five-parameter constructor and no parameterless constructor — it cannot be created manually in the editor, instantiated from a `.tscn`, or discovered as an editor script type. Entities must be created via `GodotSndManager` (`CreateEntity`). This is deliberate: `GodotSndEntity`'s dependencies (`SndWorld`, `ISndContext`, logger, observer topology) can only be injected by the framework.
+> **Internal type limitation**: `GodotSndEntity` is internal with an internal-only five-parameter constructor and no parameterless constructor — it cannot be created manually in the editor, instantiated from a `.tscn`, or discovered as an editor script type. Entities must be created via `GodotSndManager` (`CreateEntity`). This is deliberate: `GodotSndEntity`'s dependencies (`SndWorld`, `SndHookContexts`, logger, observer topology) can only be injected by the framework.
 
 - **Lazy initialization**: `_entity` is created on first access via `SndWorld.CreateEntity`
 - **Lifecycle separation**: `DetachFromManager()` sets the released flag and nulls the entity reference; engine-level release (`RemoveChild`/`Free`) is performed by the GodotSndManager `DetachAndFree` callback (the `SndEntityCollection` "engine work delegated via callback" contract)

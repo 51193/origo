@@ -93,11 +93,11 @@ All file operations go through three base interfaces — `IDataSourceIoGateway` 
 - `ReadObject<T>` / `WriteObject<T>` → Gateway plus `DataSourceConverterRegistry` → strongly-typed objects
 - `FileExists` → `IFileMetaAccess.FileExists`
 
-Strategies must not call `IFileSystem` directly (it is a host/adapter-layer extension point, removed from the strategy-layer surface) or parse raw JSON/Map text themselves — suffix routing, codec policy, and I/O error semantics are governed on the Gateway side. Path concatenation (`CombinePath`, `GetParentDirectory`) and directory checks (`DirectoryExists`) come from the framework-internal `IPathResolver` and `IFileMetaAccess`, and are not exposed to strategies through `ISndFileAccess`.
+Host/UI code must not call `IFileSystem` directly (it is a host/adapter-layer extension point); strategies also cannot reach it, and instead receive the read-only `IStrategyContentReadAccess` / `IStrategyArchiveReadAccess` views (plus `IStrategyArchiveWriteAccess` only inside `BeforeSave`). Neither surface parses raw JSON/Map text — suffix routing, codec policy, and I/O error semantics are governed on the Gateway side. Path concatenation (`CombinePath`, `GetParentDirectory`) and directory checks (`DirectoryExists`) come from the framework-internal `IPathResolver` and `IFileMetaAccess`, and are not exposed through `ISndFileAccess`.
 
 ### Why WriteFile does not restrict paths
 
-`ISndFileAccess.WriteFile` is a deliberately open file-write capability: strategies are trusted game code, and the framework does not adjudicate which paths business code may write. Framework save writes never go through this path (they are orchestrated by `SaveCoordinator` / `SaveStorageFacade` with write markers and atomic swapping), so the open write path cannot bypass the framework's persistence guarantees — but a strategy that writes framework-owned paths such as `current/*` is responsible for the consequences itself. Scoped write access (e.g. the in-save `extra/` directory) is provided by `ISndArchiveFileAccess`.
+`ISndFileAccess.WriteFile` is a deliberately open file-write capability for host/UI code; the framework does not adjudicate which paths business code may write. Framework save writes never go through this path (they are orchestrated by `SaveCoordinator` / `SaveStorageFacade` with write markers and atomic swapping), so the open write path cannot bypass the framework's persistence guarantees. Strategies do not receive this open write capability; scoped write access (the in-save `extra/` directory) is provided by `IStrategyArchiveWriteAccess` during `BeforeSave`, and by `ISndArchiveFileAccess` for host/UI code.
 
 ---
 [↑ Back to Abstractions](../README.en.md)

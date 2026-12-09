@@ -7,7 +7,7 @@ using Origo.EvolutionDemo.Logic.Gameplay;
 
 namespace Origo.EvolutionDemo;
 
-/// <summary>Per-context gameplay host owning all ecology boxes.</summary>
+/// <summary>Per-progress-run gameplay host owning all ecology boxes.</summary>
 public sealed class EvolutionGameSession
 {
     private static readonly ConditionalWeakTable<ISessionRun, EvolutionGameSession> RunSessions = [];

@@ -225,6 +225,7 @@ ctx.Persistence.Save.RequestSaveGameAuto();
 ### Requesting a Load
 
 ```csharp
+// Host/UI code holding the full ISndContext:
 ctx.Persistence.Save.RequestLoadGame("my_save_id");        // Load a specific slot
 ctx.Persistence.Lifecycle.RequestContinueGame();           // Try to continue the game
 ctx.Persistence.Lifecycle.RequestLoadInitialSave();        // Load the initial save
@@ -234,6 +235,7 @@ ctx.Persistence.Lifecycle.RequestLoadMainMenuEntrySave();  // Load the main menu
 ### Enumerating Saves
 
 ```csharp
+// Host/UI code holding the full ISndContext:
 // Get all save slot IDs
 var ids = ctx.Persistence.Save.ListSaves();
 
@@ -246,6 +248,7 @@ var entries = ctx.Persistence.Save.ListSavesWithMetaData();
 ### Deleting a Save
 
 ```csharp
+// Host/UI code holding the full ISndContext:
 // Synchronously delete an inactive slot and its .tmp/.bak remnants
 ctx.Persistence.Save.DeleteSave("old_slot");
 ```

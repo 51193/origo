@@ -49,6 +49,36 @@ public class GodotSndEntityIntegrationTests
             "null context should throw");
     }
 
+    [IntegrationTest(Description = "Constructor with null BeforeSave context throws ArgumentNullException")]
+    public void Constructor_NullBeforeSaveContext_Throws()
+    {
+        using var harness = new IntegrationTestHarness();
+        harness.BindRuntimeDependencies();
+        harness.BindContext();
+        var contexts = SndHookContextSource.Require(harness.SndManager.Context!);
+        var incomplete = new SndHookContexts(contexts.Strategy, null!, contexts.BeforeQuit);
+        IntegrationTestRunner.AssertThrows<ArgumentNullException>(
+            () => GodotSndEntity.Create(
+                harness.SndWorld, incomplete, harness.Logger,
+                harness.SndManager.GetObserverTopology(), _ => new StubNodeFactory()),
+            "null BeforeSave context should throw");
+    }
+
+    [IntegrationTest(Description = "Constructor with null BeforeQuit context throws ArgumentNullException")]
+    public void Constructor_NullBeforeQuitContext_Throws()
+    {
+        using var harness = new IntegrationTestHarness();
+        harness.BindRuntimeDependencies();
+        harness.BindContext();
+        var contexts = SndHookContextSource.Require(harness.SndManager.Context!);
+        var incomplete = new SndHookContexts(contexts.Strategy, contexts.BeforeSave, null!);
+        IntegrationTestRunner.AssertThrows<ArgumentNullException>(
+            () => GodotSndEntity.Create(
+                harness.SndWorld, incomplete, harness.Logger,
+                harness.SndManager.GetObserverTopology(), _ => new StubNodeFactory()),
+            "null BeforeQuit context should throw");
+    }
+
     [IntegrationTest(Description = "Constructor with null logger throws ArgumentNullException")]
     public void Constructor_NullLogger_Throws()
     {
