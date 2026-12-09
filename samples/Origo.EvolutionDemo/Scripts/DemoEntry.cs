@@ -28,7 +28,7 @@ public partial class DemoEntry : OrigoDefaultEntry
     public const int GenomeVersion = 7;
     public const string ControllerName = "world_controller";
 
-    /// <summary>Per-context gameplay services.</summary>
+    /// <summary>Per-entry gameplay services.</summary>
     public EvolutionGameSession Session { get; private set; } = null!;
 
     /// <summary>Account/world progression persistence boundary.</summary>

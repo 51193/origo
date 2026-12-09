@@ -12,7 +12,7 @@ namespace Origo.GodotAdapter.Integration.Tests.Runner;
 [GlobalClass]
 public partial class IntegrationTestRunner : Node
 {
-    // The full suite currently contains 105 tests. A silent discovery loss
+    // The full suite currently contains 107 tests. A silent discovery loss
     // (for example a class made non-public or an attribute dropped) would
     // otherwise reduce the total while still exiting 0. Update this floor and
     // docs/Origo.GodotAdapter.Integration.Tests/README.en.md when tests are

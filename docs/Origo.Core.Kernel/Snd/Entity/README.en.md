@@ -27,7 +27,7 @@ Strategy lifecycle hooks are triggered via phased methods exposed by the `IEntit
 
 ### SndEntity (Aggregate Root)
 
-The **constructor** requires injection of `INodeFactory`, `SndStrategyPool`, `Func<string, string> sceneAliasResolver`, `ISndContext`, `ILogger`, and `ObserverTopology`. No parameterless constructor is exposed. `sceneAliasResolver` is a scene alias resolution function (extracted from `SndMappings.ResolveSceneAlias`), avoiding passing the entire `SndMappings` object into the entity layer. `ObserverTopology` is the core observer binding topology, held by the scene host and shared across entities.
+The **constructor** requires injection of `INodeFactory`, `SndStrategyPool`, `Func<string, string> sceneAliasResolver`, `SndHookContexts`, `ILogger`, and `ObserverTopology`. The entity receives the three capability views, not the host facade. No parameterless constructor is exposed. `sceneAliasResolver` is a scene alias resolution function (extracted from `SndMappings.ResolveSceneAlias`), avoiding passing the entire `SndMappings` object into the entity layer. `ObserverTopology` is the core observer binding topology, held by the scene host and shared across entities.
 
 **Observer wiring**:
 

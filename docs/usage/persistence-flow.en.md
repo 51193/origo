@@ -258,6 +258,7 @@ Deletion rejects the save currently backing the current progress run, the contin
 ### Observing Persistence Completion
 
 ```csharp
+// Host/UI code holding the full ISndContext:
 // Whether a save/load/continue/switch/bootstrap-entry request is executing or pending
 bool persistenceIdle = ctx.Runtime.Deferred.IsPersistenceIdle;
 

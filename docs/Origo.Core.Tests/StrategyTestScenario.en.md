@@ -49,7 +49,7 @@ Ensures that the framework's Harness correctly simulates EntityStrategy's Proces
 | Test Method | Boundary Condition | Expected Behavior |
 |-------------|-------------------|-------------------|
 | `WithEntityName_EmptyString_UsesDefault` | "  " whitespace name | Falls back to __test_entity__ |
-| `TriggerBeforeSave_EnforcesArchiveWriteWindow` | BeforeSave archive writes inside `TriggerBeforeSave`, then the retained view writes after the hook | All three writes succeed inside the window; delayed writes/deletes throw `InvalidOperationException` |
+| `TriggerBeforeSave_EnforcesArchiveWriteWindow` | BeforeSave archive writes inside `TriggerBeforeSave`, then the retained view writes after the hook | `WriteFile`, `WriteObject`, and `DeleteFile` succeed inside the window; delayed calls throw `InvalidOperationException` |
 
 ## ActiveStrategyTestScenarioTests Details
 
@@ -105,6 +105,7 @@ Ensures that the framework's Harness correctly simulates EntityStrategy's Proces
 | `DeferredActionStrategy` | `StrategyTestScenarioTests.cs` | EnqueueBusinessDeferred during Process |
 | `AfterSpawnInitStrategy` | `StrategyTestScenarioTests.cs` | Sets max_hp=200 in AfterSpawn |
 | `SaveOnLowHpStrategy` | `StrategyTestScenarioTests.cs` | RequestSaveGame when hp≤0 |
+| `BeforeSaveWindowStrategy` | `StrategyTestScenarioTests.cs` | Exercises the harness BeforeSave archive window and retains the view for post-window checks |
 | `BlackboardReaderStrategy` | `StrategyTestScenarioTests.cs` | Reads SystemBlackboard to entity data |
 | `ProgressBlackboardReaderStrategy` | `StrategyTestScenarioTests.cs` | Reads ProgressBlackboard |
 | `SessionBlackboardReaderStrategy` | `StrategyTestScenarioTests.cs` | Reads SessionBlackboard |

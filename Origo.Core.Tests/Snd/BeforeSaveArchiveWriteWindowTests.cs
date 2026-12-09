@@ -20,6 +20,7 @@ public class BeforeSaveArchiveWriteWindowTests
     private const string _directWriteIndex = "test.before_save.archive_direct";
     private const string _deferredWriteIndex = "test.before_save.archive_deferred";
     private const string _retainedReadIndex = "test.before_save.archive_retained_read";
+    private const string _guardedWriteIndex = "test.before_save.archive_guarded";
 
     [Fact]
     public void BeforeSave_DirectArchiveWrite_IsInSnapshot()
@@ -110,6 +111,30 @@ public class BeforeSaveArchiveWriteWindowTests
         Assert.Equal("ok", harness.GetEntityData<string>("retained_probe", "retained_read"));
     }
 
+    [Fact]
+    public void BeforeSave_RetainedWriteObject_AndDelete_AfterWindow_Throw()
+    {
+        GuardedArchiveWriteStrategy.Reset();
+        var harness = GameplaySimulationHarness.Create()
+            .WithStrategy(() => new GuardedArchiveWriteStrategy())
+            .Build();
+        harness.SpawnEntity("guarded_probe", [_guardedWriteIndex]);
+
+        harness.Context.Save.RequestSaveGame("guarded_save");
+        harness.Context.FlushFrame();
+        Assert.True(harness.FileSystem.Exists("root/save_guarded_save/extra/guarded.json"));
+
+        var retained = GuardedArchiveWriteStrategy.Retained
+                       ?? throw new InvalidOperationException("No retained BeforeSave view.");
+        var writeEx = Assert.Throws<InvalidOperationException>(() =>
+            retained.ArchiveFiles.WriteObject("late_obj.json", 42));
+        Assert.Contains("BeforeSave hook", writeEx.Message, StringComparison.Ordinal);
+        var deleteEx = Assert.Throws<InvalidOperationException>(() =>
+            retained.ArchiveFiles.DeleteFile("guarded.json"));
+        Assert.Contains("BeforeSave hook", deleteEx.Message, StringComparison.Ordinal);
+        Assert.True(harness.FileSystem.Exists("root/current/extra/guarded.json"));
+    }
+
     [StrategyIndex(_retainedReadIndex)]
     private sealed class RetainedReadStrategy : LifecycleStrategyBase
     {
@@ -132,6 +157,22 @@ public class BeforeSaveArchiveWriteWindowTests
                 "retained_read",
                 retained.ArchiveFiles.FileExists("retained.json") ? "ok" : "missing");
             _retained.Value = null;
+        }
+    }
+
+    [StrategyIndex(_guardedWriteIndex)]
+    private sealed class GuardedArchiveWriteStrategy : LifecycleStrategyBase
+    {
+        private static readonly AsyncLocal<IBeforeSaveContext?> _retained = new();
+
+        public static IBeforeSaveContext? Retained => _retained.Value;
+
+        public static void Reset() => _retained.Value = null;
+
+        public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx)
+        {
+            _retained.Value = ctx;
+            ctx.ArchiveFiles.WriteFile("guarded.json", DataSourceNode.CreateObject());
         }
     }
 }

@@ -77,12 +77,16 @@ public class StrategyTestScenarioTests
         Assert.True(BeforeSaveWindowStrategy.WroteInsideWindow);
         var retained = BeforeSaveWindowStrategy.Retained
                        ?? throw new InvalidOperationException("No retained BeforeSave view.");
-        Assert.Throws<InvalidOperationException>(() =>
+        AssertWindowClosed(() =>
             retained.ArchiveFiles.WriteFile("late.json", DataSourceNode.CreateObject()));
-        Assert.Throws<InvalidOperationException>(() =>
-            retained.ArchiveFiles.WriteObject("late_obj.json", 42));
-        Assert.Throws<InvalidOperationException>(() =>
-            retained.ArchiveFiles.DeleteFile("window.json"));
+        AssertWindowClosed(() => retained.ArchiveFiles.WriteObject("late_obj.json", 42));
+        AssertWindowClosed(() => retained.ArchiveFiles.DeleteFile("keep.json"));
+    }
+
+    private static void AssertWindowClosed(Action action)
+    {
+        var ex = Assert.Throws<InvalidOperationException>(action);
+        Assert.Contains("BeforeSave hook", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -405,6 +409,7 @@ public class StrategyTestScenarioTests
         {
             _retained.Value = ctx;
             ctx.ArchiveFiles.WriteFile("window.json", DataSourceNode.CreateObject());
+            ctx.ArchiveFiles.WriteFile("keep.json", DataSourceNode.CreateObject());
             ctx.ArchiveFiles.WriteObject("window_obj.json", 42);
             ctx.ArchiveFiles.DeleteFile("window.json");
             _wroteInsideWindow.Value = true;

@@ -84,7 +84,7 @@ Hooks listed in execution order:
 | `Process(entity, delta, ctx)` | Every frame | Continuous logic (movement, timers, etc.) |
 | `BeforeRemove(entity, ctx)` | Before strategy is removed | Clean up subscriptions/resources |
 | `BeforeSave(entity, ctx)` | Before saving for serialization | Flush pending write data |
-| `BeforeQuit(entity, ctx)` | Entity normal exit | Save progress, cleanup |
+| `BeforeQuit(entity, ctx)` | Entity normal exit | Release runtime resources; save requests are not available here |
 | `BeforeDead(entity, ctx)` | Before entity destruction (batch RemoveAllEntities does not fire; fired uniformly by upper layer) | Death effects, drops, etc. |
 
 ### Writing Strategies
