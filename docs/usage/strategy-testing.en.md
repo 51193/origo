@@ -48,6 +48,8 @@ harness.TriggerBeforeQuit();
 
 Hook trigger methods: `TriggerAfterSpawn` / `TriggerAfterLoad` / `TriggerAfterAdd` / `TriggerBeforeRemove` / `TriggerBeforeSave` / `TriggerBeforeQuit` / `TriggerBeforeDead`
 
+`TriggerBeforeSave` opens and closes the same save-scoped archive write window as the production save workflow: `ctx.ArchiveFiles` writes succeed inside the hook and throw after it returns, so a test cannot accidentally rely on writes outside `BeforeSave`.
+
 ### Phase 3: Inspect
 
 ```csharp
@@ -61,10 +63,7 @@ var (hasScore, score) = harness.SessionBlackboard.TryGet<int>("score");
 
 // Side-effect inspection
 harness.SaveRequests.Count;       // Number of save requests
-harness.LoadRequests.Count;       // Number of load requests
-harness.LevelSwitchRequests;      // List of level switch requests
 harness.DeferredActionCount;      // Number of deferred actions executed
-harness.ConsoleCommands;          // Console command records
 ```
 
 ## ActiveStrategy Testing
@@ -227,8 +226,7 @@ public void HealthStrategy_RequestsSave_WhenHpReachesZero()
 - EntityStrategy: the full strategy lifecycle hooks + Process frame update
 - ActiveStrategy: Invoke invocation + delegation verification via entity InvokeStrategy
 - Deferred actions (BusinessDeferred)
-- Persistence request recording (Save/Load/LevelSwitch)
-- Console command input/output
+- Persistence request recording (Save)
 - Template registration
 
 ### Unsupported Capabilities

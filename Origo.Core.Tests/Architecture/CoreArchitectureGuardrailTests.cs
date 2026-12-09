@@ -1,5 +1,6 @@
 using Origo.Core.Runtime.Lifecycle;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Origo.Core.Abstractions.Entity;
@@ -666,6 +667,51 @@ public class SndContractsIdentityTests
         Assert.Equal("Origo.Core.Contracts",
             typeof(Origo.Core.Snd.ISndContext).Assembly.GetName().Name);
     }
+
+    [Fact]
+    public void StrategyHookContexts_ShouldExposeOnlyPhaseCapabilities()
+    {
+        // The exact declared member set pins the capability model: host
+        // orchestration (Bootstrap, Shutdown, save/lifecycle/console/static
+        // writes) must never be added without failing this guard.
+        Assert.Equal(
+            ["ArchiveFiles", "Content", "ProgressStateMachines", "RequestSaveGame", "RequestSaveGameAuto"],
+            DeclaredMemberNames(typeof(IStrategyContext)));
+        Assert.Equal(["ArchiveFiles", "Content"], DeclaredMemberNames(typeof(IBeforeSaveContext)));
+        Assert.Equal(["ArchiveFiles", "Content"], DeclaredMemberNames(typeof(IBeforeQuitContext)));
+
+        Assert.Equal(
+            [typeof(ISndBlackboardAccess), typeof(ISndDeferredActions)],
+            InheritedInterfaces(typeof(IStrategyContext)));
+        Assert.Equal(
+            [typeof(ISndBlackboardAccess), typeof(ISndDeferredActions)],
+            InheritedInterfaces(typeof(IBeforeSaveContext)));
+        Assert.Equal(
+            [typeof(ISndBlackboardAccess), typeof(ISndDeferredActions)],
+            InheritedInterfaces(typeof(IBeforeQuitContext)));
+
+        Assert.Equal(
+            typeof(IStrategyArchiveReadAccess),
+            typeof(IStrategyContext).GetProperty(nameof(IStrategyContext.ArchiveFiles))!.PropertyType);
+        Assert.Equal(
+            typeof(IStrategyArchiveReadAccess),
+            typeof(IBeforeQuitContext).GetProperty(nameof(IBeforeQuitContext.ArchiveFiles))!.PropertyType);
+        Assert.Equal(
+            typeof(IStrategyArchiveWriteAccess),
+            typeof(IBeforeSaveContext).GetProperty(nameof(IBeforeSaveContext.ArchiveFiles))!.PropertyType);
+        Assert.True(
+            typeof(IStrategyArchiveReadAccess).IsAssignableFrom(typeof(IStrategyArchiveWriteAccess)),
+            "The BeforeSave archive view must remain a read-only archive view.");
+    }
+
+    private static IEnumerable<string> DeclaredMemberNames(Type type) =>
+        type.GetMembers(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Where(member => member is not MethodInfo { IsSpecialName: true })
+            .Select(member => member.Name)
+            .OrderBy(name => name, StringComparer.Ordinal);
+
+    private static IEnumerable<Type> InheritedInterfaces(Type type) =>
+        type.GetInterfaces().OrderBy(candidate => candidate.Name, StringComparer.Ordinal);
 }
 
 public class ShellRuntimeSurfaceConvergenceTests

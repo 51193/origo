@@ -117,7 +117,7 @@ public class SndContextShutdownGuardTests
             if (!_armed.Value)
                 return;
             _armed.Value = false;
-            ShutdownTestContext.Current?.Shutdown();
+            ShutdownTestContext.Require().Shutdown();
         }
     }
 
@@ -143,7 +143,7 @@ public class SndContextShutdownGuardTests
             if (!_armed.Value)
                 return;
             _armed.Value = false;
-            ShutdownTestContext.Current?.Shutdown();
+            ShutdownTestContext.Require().Shutdown();
         }
 
         public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) => _beforeQuitCount.Value++;
@@ -155,6 +155,6 @@ public class SndContextShutdownGuardTests
         public const string Index = "shutdown.guard.after_spawn";
 
         public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx) =>
-            ShutdownTestContext.Current?.Shutdown();
+            ShutdownTestContext.Require().Shutdown();
     }
 }

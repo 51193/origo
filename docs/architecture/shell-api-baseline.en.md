@@ -216,7 +216,7 @@ Every entry is reviewed as part of the same change as the API break, and `verify
 | `Apply_InvalidReleaseFormat_Fails` | A non-`x.y.z` migration release fails explicitly. |
 | `Apply_InvalidCurrentRelease_Fails` | A non-`x.y.z` current release fails explicitly. |
 | `Apply_NoneMigrationWithReplacement_Fails` | A `none` migration that names a replacement fails explicitly. |
-| `TrackedApprovedBreaksFile_IsValid` | The tracked approved-breaks and waiver files load, every tracked replacement has release `0.2.0`, every `none` entry names a waiver id, and the links are valid. |
+| `TrackedApprovedBreaksFile_IsValid` | The tracked approved-breaks and waiver files load, every tracked replacement names the current development release, every `none` entry names a waiver id, and the links are valid. |
 | `Apply_WrongAssemblyApprovedBreak_Fails` | An entry whose line belongs to another shell assembly fails with the owning assembly named. |
 | `Apply_OneApprovalMatchesOnlyOneFailure` | One entry cannot suppress two identical failures. |
 | `Apply_MissingAssemblyFailure_CannotBeApproved` | Missing-assembly failures stay; an unmatched approval whose line is still in the previous baseline is dormant. |

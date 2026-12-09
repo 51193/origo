@@ -40,14 +40,12 @@ internal sealed class FullMemorySndSceneHost
         _observerTopology ?? throw new InvalidOperationException(
             "ObserverTopology is not available. Call BindWorld before accessing the observer topology.");
 
-    public void BindContext(ISndContext context)
+    public void BindContext(ISndContext context, SndHookContexts hookContexts)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (context is not ISndHookContextSource source)
-            throw new InvalidOperationException(
-                "The bound context does not expose strategy hook contexts; bind the Origo SndContext.");
-        _hookContexts = source.HookContexts;
-        _observerTopology?.BindContext(source.HookContexts.Strategy);
+        ArgumentNullException.ThrowIfNull(hookContexts.Strategy);
+        _hookContexts = hookContexts;
+        _observerTopology?.BindContext(hookContexts.Strategy);
     }
 
     public void SetOwningSession(ISessionRun session)

@@ -17,7 +17,7 @@ public class GodotSndEntityIntegrationTests
         harness.BindContext();
         var entity = GodotSndEntity.Create(
             harness.SndWorld,
-            ((ISndHookContextSource)harness.SndManager.Context!).HookContexts,
+            SndHookContextSource.Require(harness.SndManager.Context!),
             harness.Logger,
             harness.SndManager.GetObserverTopology(),
             _ => new StubNodeFactory());
@@ -32,7 +32,7 @@ public class GodotSndEntityIntegrationTests
         harness.BindContext();
         IntegrationTestRunner.AssertThrows<ArgumentNullException>(
             () => GodotSndEntity.Create(
-                null!, ((ISndHookContextSource)harness.SndManager.Context!).HookContexts, harness.Logger,
+                null!, SndHookContextSource.Require(harness.SndManager.Context!), harness.Logger,
                 harness.SndManager.GetObserverTopology(), _ => new StubNodeFactory()),
             "null world should throw");
     }
@@ -57,7 +57,7 @@ public class GodotSndEntityIntegrationTests
         harness.BindContext();
         IntegrationTestRunner.AssertThrows<ArgumentNullException>(
             () => GodotSndEntity.Create(
-                harness.SndWorld, ((ISndHookContextSource)harness.SndManager.Context!).HookContexts, null!,
+                harness.SndWorld, SndHookContextSource.Require(harness.SndManager.Context!), null!,
                 harness.SndManager.GetObserverTopology(), _ => new StubNodeFactory()),
             "null logger should throw");
     }
@@ -70,7 +70,7 @@ public class GodotSndEntityIntegrationTests
         harness.BindContext();
         IntegrationTestRunner.AssertThrows<ArgumentNullException>(
             () => GodotSndEntity.Create(
-                harness.SndWorld, ((ISndHookContextSource)harness.SndManager.Context!).HookContexts, harness.Logger,
+                harness.SndWorld, SndHookContextSource.Require(harness.SndManager.Context!), harness.Logger,
                 null!, _ => new StubNodeFactory()),
             "null observer topology should throw");
     }

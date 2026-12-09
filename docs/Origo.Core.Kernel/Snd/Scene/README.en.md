@@ -13,7 +13,7 @@ SND scene host implementation layer. Provides the full in-memory `ISndSceneHost`
 | `SndEntityFactory.cs` | Internal static utility: `Spawn(host, meta)` = `host.CreateEntity` + trigger AfterSpawn (rolls the entity back — remove from host + teardown observer bindings + release strategies/nodes — when the hook throws); `SpawnMany(host, metas)` = two-phase (create all first, then uniformly trigger AfterSpawn; staging-phase and hook-phase failures both roll back every entity whose AfterSpawn never fired) |
 | `SndEntityNamePolicy.cs` | Single source of truth for entity-name uniqueness validation: shared by runtime `SndEntityFactory` and load-time `SndSceneSerializer`; rejects blank names, duplicate names within a batch, and names already present in the host |
 | `FullMemorySndSceneHost.cs` | Full in-memory scene host, creates real SndEntity, holds per-scene-host observer topology, supports owning session binding |
-| `ISndContextAttachableSceneHost.cs` | Internal interface: allows binding `ISndContext` to the host during session construction (`BindContext`) |
+| `ISndContextAttachableSceneHost.cs` | Internal interface: binds the full `ISndContext` and its `SndHookContexts` to the host during session construction (`BindContext`); a one-argument convenience binder resolves the views through the single internal source |
 | `IObserverTopologyHost.cs` | `internal` interface: exposes the host's per-scene-host observer topology (`ObserverTopology`), used by `SessionRun`/`SessionManager` to orchestrate cross-entity observer binding teardown and load-time recovery |
 | `NullNodeFactory.cs` | In-memory node factory, creates no-op handles |
 
@@ -42,7 +42,7 @@ The default scene host for background sessions. Key characteristics:
 - Creates full `SndEntity` via `SndWorld.CreateEntity` (not a simple in-memory entity)
 - Implements `IObserverTopologyHost`: creates per-scene-host `ObserverTopology` on `BindWorld` and injects it into every entity it creates; all observer bindings for entities within this host are centralized in this topology
 - Implements `IOwningSessionBindable`: during `SessionRun` construction, the owning session is bound via `SetOwningSession`; thereafter, every entity created by `CreateEntity` is auto-bound to that session's `OwningSession` via `entity.BindSession` after `RecoverForLifecycle`
-- Implements `ISndContextAttachableSceneHost`: `ISndContext` is injected via `BindContext` during session construction
+- Implements `ISndContextAttachableSceneHost`: `ISndContext` and its three hook views (`SndHookContexts`) are injected via `BindContext` during session construction; entity creation receives only the views
 - Requires deferred binding of `SndWorld` and `ISndContext` (accommodating `OrigoRuntime`'s two-phase construction)
 - **Entity container management**: only responsible for creating, finding, and removing entities; does not trigger any strategy hooks
 - **CreateEntity**: creates entity, recovers data/strategies/nodes (via `RecoverForLifecycle`), binds owning session; does not trigger AfterSpawn hooks

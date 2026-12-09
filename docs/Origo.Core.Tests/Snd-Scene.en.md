@@ -55,7 +55,7 @@ SndEntityFactory spawn orchestration and ProcessAll frame processing are covered
 |-------------|----------------|-------------------|
 | `CreateEntity_NullMeta_ThrowsArgumentNull` | null metadata (paramName="metaData") | ArgumentNullException |
 | `CreateEntity_BeforeBindWorld_ThrowsInvalidOperation` | BindWorld not yet called | InvalidOperationException, message contains "SndWorld" |
-| `CreateEntity_BeforeBindContext_ThrowsInvalidOperation` | BindContext not yet called | InvalidOperationException, message contains "ISndContext" |
+| `CreateEntity_BeforeBindContext_ThrowsInvalidOperation` | BindContext not yet called | InvalidOperationException, message contains "hook contexts" |
 | `RemoveEntity_NonexistentName_ThrowsInvalidOperation` | Non-existent entity name | InvalidOperationException, message contains entity name |
 | `RequestKillEntity_DoubleRequest_ThrowsInvalidOperation` | Duplicate RequestKillEntity call | InvalidOperationException, message contains "already pending kill" |
 | `CreateEntity_EmptyName_Throws` | Empty entity name in metadata | ArgumentException (paramName="metaData") |

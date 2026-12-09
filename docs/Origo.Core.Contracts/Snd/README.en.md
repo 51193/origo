@@ -27,9 +27,10 @@ capability-scoped strategy hook views.
 | `ISndContextPersistence.cs` | Persistence facet: save + lifecycle + save-internal files + save paths |
 | `ISndContextContent.cs` | Content facet: templates + static file access + entry config path |
 | `IStrategyContext.cs` | Runtime hook view: game state, deferred work, progress state machines, read-only archive/content, and save requests |
-| `IBeforeSaveContext.cs` | BeforeSave hook view: read-only content and save-scoped archive writes during the hook window |
+| `IBeforeSaveContext.cs` | BeforeSave hook view: read-only content and `IStrategyArchiveWriteAccess` during the hook window |
 | `IBeforeQuitContext.cs` | BeforeQuit hook view: read-only content and archive files |
 | `IStrategyArchiveReadAccess.cs` | Read-only save `extra/` file access for strategy hooks |
+| `IStrategyArchiveWriteAccess.cs` | Writable save `extra/` file access for the BeforeSave hook window; extends the read-only interface |
 | `IStrategyContentReadAccess.cs` | Read-only static content, template cloning, and template/entity-list resolution for strategy hooks |
 
 This directory also contains the Entity, Metadata, and Strategy sub-directories.

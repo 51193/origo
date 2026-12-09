@@ -62,18 +62,16 @@ internal partial class GodotSndManager
     }
 
     /// <inheritdoc/>
-    void ISndContextAttachableSceneHost.BindContext(ISndContext context)
+    void ISndContextAttachableSceneHost.BindContext(ISndContext context, SndHookContexts hookContexts)
     {
         ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(hookContexts.Strategy);
 
         if (!_runtimeDepsBound) throw new InvalidOperationException("Call BindRuntimeDependencies before BindContext.");
 
-        if (context is not ISndHookContextSource source)
-            throw new InvalidOperationException(
-                "The bound context does not expose strategy hook contexts; bind the Origo SndContext.");
         Context = context;
-        _hookContexts = source.HookContexts;
-        _observerTopology!.BindContext(source.HookContexts.Strategy);
+        _hookContexts = hookContexts;
+        _observerTopology!.BindContext(hookContexts.Strategy);
     }
 
     /// <inheritdoc/>

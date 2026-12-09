@@ -57,8 +57,7 @@ public partial class DemoEntry : OrigoDefaultEntry
         SystemBlackboardSaveRoot = "user://evolution_demo_system";
 
         base._Ready();
-        Session = new EvolutionGameSession(Context, () => Runtime.SessionManager);
-        EvolutionGameSession.Register(Session);
+        Session = new EvolutionGameSession(() => Runtime.SessionManager);
         if (Runtime.SessionManager.ForegroundSession is null)
             Runtime.DriveFrame(0d);
         var profile = BoxUnlockProfile.All(gameplayRuntime.Content);

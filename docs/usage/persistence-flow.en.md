@@ -206,9 +206,13 @@ SaveGamePayload {
 ### Requesting a Save
 
 ```csharp
-// In a strategy:
-ctx.Persistence.Save.RequestSaveGame("my_save_id"); // lowercase ASCII letters/digits/._-, no .tmp/.bak suffix
-ctx.Persistence.Save.RequestSaveGameAuto();  // Auto-generate timestamp ID
+// In a strategy hook (IStrategyContext):
+ctx.RequestSaveGame("my_save_id"); // lowercase ASCII letters/digits/._-, no .tmp/.bak suffix
+ctx.RequestSaveGameAuto();        // Auto-generate timestamp ID
+
+// Host/UI code holding the full ISndContext:
+ctx.Persistence.Save.RequestSaveGame("my_save_id");
+ctx.Persistence.Save.RequestSaveGameAuto();
 
 // ProgressRun handles these requests:
 // - Collect Progress blackboard
@@ -287,7 +291,7 @@ class MySaveMetaContributor : ISaveMetaContributor
     }
 }
 
-// Registration (in OrigoDefaultEntry.ConfigureSaveMetadataContributors or in a strategy)
+// Registration (host setup, for example OrigoDefaultEntry.ConfigureSaveMetadataContributors)
 ctx.Persistence.Save.RegisterSaveMetaContributor(new MySaveMetaContributor());
 // A delegate overload can also be used:
 ctx.Persistence.Save.RegisterSaveMetaContributor((context) => new Dictionary<string, string>

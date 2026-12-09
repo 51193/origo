@@ -514,7 +514,7 @@ public class SndContextShutdownFailureTests
         public const string Index = "shutdown.quit_shutdown";
 
         public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) =>
-            ShutdownTestContext.Current?.Shutdown();
+            ShutdownTestContext.Require().Shutdown();
     }
 
     [StrategyIndex("shutdown.queue_save_then_shutdown")]
@@ -524,8 +524,7 @@ public class SndContextShutdownFailureTests
 
         public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx)
         {
-            var context = ShutdownTestContext.Current
-                          ?? throw new InvalidOperationException("Test context was not bound.");
+            var context = ShutdownTestContext.Require();
             _ = context.Persistence.Save.RequestSaveGameAuto("queued_after_quit");
             context.Shutdown();
         }
@@ -540,8 +539,7 @@ public class SndContextShutdownFailureTests
 
         public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx)
         {
-            var context = ShutdownTestContext.Current
-                          ?? throw new InvalidOperationException("Test context was not bound.");
+            var context = ShutdownTestContext.Require();
             context.Shutdown();
             ((SndContext)context).Runtime.EnqueueSystemDeferred(
                 static () => { },
@@ -557,7 +555,7 @@ public class SndContextShutdownFailureTests
     private sealed class ShutdownOnAfterSpawnStrategy : LifecycleStrategyBase
     {
         public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx) =>
-            ShutdownTestContext.Current?.Shutdown();
+            ShutdownTestContext.Require().Shutdown();
     }
 
     [StrategyIndex("shutdown.before_save")]
@@ -566,7 +564,7 @@ public class SndContextShutdownFailureTests
         public const string Index = "shutdown.before_save";
 
         public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx) =>
-            ShutdownTestContext.Current?.Shutdown();
+            ShutdownTestContext.Require().Shutdown();
     }
 
     /// <summary>
@@ -588,7 +586,7 @@ public class SndContextShutdownFailureTests
         {
             try
             {
-                ShutdownTestContext.Current?.Shutdown();
+                ShutdownTestContext.Require().Shutdown();
             }
             catch (InvalidOperationException ex)
             {

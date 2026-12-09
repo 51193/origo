@@ -198,22 +198,28 @@ public class SessionRunHookIterationTests
         private readonly List<ISndEntity> _entities = [];
         private readonly HashSet<string> _pendingKill = [];
         private SndWorld? _world;
-        private ISndContext? _context;
+        private SndHookContexts? _hookContexts;
         private ISessionRun? _session;
 
         internal LiveViewSndSceneHost(ILogger logger) => _logger = logger;
 
         internal void BindWorld(SndWorld world) => _world = world;
 
-        public void BindContext(ISndContext context) => _context = context;
+        public void BindContext(ISndContext context, SndHookContexts hookContexts)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+            _hookContexts = hookContexts;
+        }
 
         public void SetOwningSession(ISessionRun session) => _session = session;
 
         public ISndEntity CreateEntity(SndMetaData metaData)
         {
             var topology = new ObserverTopology(_world!.StrategyPool, _logger);
-            topology.BindContext(_context!.Strategy());
-            var entity = _world.CreateEntity(new TestNodeFactory(), _context!.Hooks(), _logger, topology);
+            var contexts = _hookContexts
+                           ?? throw new InvalidOperationException("Strategy hook contexts are not bound.");
+            topology.BindContext(contexts.Strategy);
+            var entity = _world.CreateEntity(new TestNodeFactory(), contexts, _logger, topology);
             entity.Name = metaData.Name;
             _entities.Add(entity);
             ((IEntityLifecycle)entity).RecoverForLifecycle(metaData);

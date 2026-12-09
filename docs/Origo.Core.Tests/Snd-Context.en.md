@@ -21,8 +21,8 @@ Validates the full workflows of SndContext as the central orchestrator of the SN
 | `LevelBuilderExtendedTests.cs` | LevelBuilder building and writing level data |
 | `SndTemplateResolverTests.cs` | Template alias resolution, caching, clone does not affect cache |
 | `TemplateAccessPublicPathTests.cs` | Public `ISndTemplateAccess` path: cloning templates then session spawn, runtime template/alias map loading, JSON entity-list template shorthand resolution |
-| `HookContextViewTests.cs` | Real `SndContext` hook views: save requests (explicit and auto), progress state machines, read-only content/archive, template meta-list resolution, and BeforeQuit reads |
-| `BeforeSaveArchiveWriteWindowTests.cs` | Direct `BeforeSave` archive write is included in the snapshot; a retained view's deferred write after the hook fails fast and does not mutate `current/` |
+| `HookContextViewTests.cs` | Real `SndContext` hook views: explicit, auto-ID, and generated-ID save requests, progress state machines, read-only content/archive, template meta-list resolution, and BeforeQuit reads |
+| `BeforeSaveArchiveWriteWindowTests.cs` | Direct and background-session `BeforeSave` archive writes are included in the snapshot; a retained view's deferred write after the hook fails fast; retained reads keep working. The level-switch window is covered by `SwitchForeground_BeforeSaveArchiveWrite_IsAccepted` in [Session-Lifecycle](Session-Lifecycle.en.md) |
 
 ## SndContextShutdownGuardTests Details
 
@@ -40,10 +40,13 @@ Validates the full workflows of SndContext as the central orchestrator of the SN
 |-------------|---------|-------------------|
 | `ProcessHook_RequestSaveGame_IsApplied` | A real `IStrategyContext` Process hook requests an explicit save | The save is written and listed |
 | `ProcessHook_RequestSaveGameAuto_IsApplied` | The same hook requests an auto-ID save | The save is written under the requested ID |
+| `ProcessHook_RequestSaveGameAuto_WithNullId_GeneratesId` | A hook calls `RequestSaveGameAuto()` with no id | A generated id is returned and the save is listed under it |
 | `ProcessHook_ReadCapabilities_AreAvailable` | A Process hook reads progress state machines, blackboards, content, a template list, and the read-only archive | The view delegates correctly (`ok`) |
 | `BeforeQuitHook_ReadCapabilities_AreAvailable` | A BeforeQuit hook reads content/archive | The read-only view remains usable during teardown |
 | `BeforeSave_DirectArchiveWrite_IsInSnapshot` | A BeforeSave hook writes an extra file synchronously | The file appears in `current/extra` and the snapshot |
 | `BeforeSave_RetainedContextWrite_AfterSnapshot_ThrowsAndDoesNotWrite` | A BeforeSave hook queues a deferred archive write using the retained view | The next frame throws; neither `current/extra` nor the snapshot contains the file |
+| `BeforeSave_BackgroundSessionArchiveWrite_IsInSnapshot` | A background session's BeforeSave hook writes an extra file | The file appears in the snapshot; the per-session window is active |
+| `BeforeSave_RetainedViewRead_AfterWindow_IsAllowed` | A retained BeforeSave view reads an extra file after the window closes | The read succeeds and the value is observable in entity data |
 
 ## SndContextWorkflowTests Details
 

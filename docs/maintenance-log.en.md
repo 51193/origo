@@ -20,6 +20,13 @@ Repository-facing maintenance changes that do not change user-visible runtime, p
   and reach host `Shutdown` through a test-only captured full context; the
   load/level-switch and console-command harness tests were removed because the
   production hook views no longer expose those operations.
+- **Strategy hook views are projected from one internal surface** — the three
+  view implementations moved to `SndHookContextViews.cs` behind a shared
+  delegation base, the internal scene-host port binds `SndHookContexts`
+  explicitly instead of downcasting the facade, and the BeforeSave archive
+  capability is the read-only-derived `IStrategyArchiveWriteAccess`. The test
+  harness now enforces the same BeforeSave write window, and the shutdown test
+  channel fails explicitly when a test forgets to bind its context.
 - **Demo continue smoke uses a fresh user-data home** — the Bash and
   PowerShell gates ran the continue acceptance smoke in the benchmark
   smoke's home, so the "no save slot" branch still saw the benchmark

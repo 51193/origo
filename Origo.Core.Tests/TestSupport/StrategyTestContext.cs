@@ -29,6 +29,8 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
     private readonly IFileMetaAccess _metaAccess;
     private readonly IDataSourceIoGateway _dataSourceIo;
     private readonly DataSourceConverterRegistry _converterRegistry;
+    private int _beforeSaveWindowDepth;
+    private StrategyBeforeSaveArchiveAccess? _beforeSaveArchiveAccess;
 
     public StrategyTestContext()
     {
@@ -81,13 +83,26 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
     string IStrategyContext.RequestSaveGameAuto(string? newSaveId) =>
         RequestSaveGameAuto(newSaveId);
 
-    ISndArchiveFileAccess IBeforeSaveContext.ArchiveFiles => ArchiveFileAccess;
+    IStrategyArchiveWriteAccess IBeforeSaveContext.ArchiveFiles =>
+        _beforeSaveArchiveAccess ??= new StrategyBeforeSaveArchiveAccess(ArchiveFileAccess, this);
+
     IStrategyContentReadAccess IBeforeSaveContext.Content => this;
 
     IStrategyArchiveReadAccess IBeforeQuitContext.ArchiveFiles => (IStrategyArchiveReadAccess)ArchiveFileAccess;
     IStrategyContentReadAccess IBeforeQuitContext.Content => this;
 
     SndHookContexts ISndHookContextSource.HookContexts => new(this, this, this);
+
+    internal bool IsBeforeSaveWindowOpen => _beforeSaveWindowDepth > 0;
+
+    internal void EnterBeforeSaveWindow() => _beforeSaveWindowDepth++;
+
+    internal void ExitBeforeSaveWindow()
+    {
+        if (_beforeSaveWindowDepth <= 0)
+            throw new InvalidOperationException("The test BeforeSave window is not open.");
+        _beforeSaveWindowDepth--;
+    }
 
     DataSourceNode IStrategyContentReadAccess.ReadFile(string path) => FileAccess.ReadFile(path);
 
@@ -303,6 +318,45 @@ internal sealed class StrategyArchiveFileAccess(
         if (relativePath.Contains(".."))
             throw new ArgumentException("Path traversal '..' is not allowed.", nameof(relativePath));
         return $"extra/{relativePath}";
+    }
+}
+
+internal sealed class StrategyBeforeSaveArchiveAccess(
+    ISndArchiveFileAccess inner,
+    StrategyTestContext owner) : IStrategyArchiveWriteAccess
+{
+    public DataSourceNode ReadFile(string relativePath) => inner.ReadFile(relativePath);
+
+    public bool FileExists(string relativePath) => inner.FileExists(relativePath);
+
+    public T ReadObject<T>(string relativePath) => inner.ReadObject<T>(relativePath);
+
+    public void WriteFile(string relativePath, DataSourceNode node, bool overwrite = true)
+    {
+        ThrowIfWriteWindowClosed();
+        inner.WriteFile(relativePath, node, overwrite);
+    }
+
+    public void WriteObject<T>(string relativePath, T value, bool overwrite = true)
+    {
+        ThrowIfWriteWindowClosed();
+        inner.WriteObject(relativePath, value, overwrite);
+    }
+
+    public void DeleteFile(string relativePath)
+    {
+        ThrowIfWriteWindowClosed();
+        inner.DeleteFile(relativePath);
+    }
+
+    private void ThrowIfWriteWindowClosed()
+    {
+        if (owner.IsBeforeSaveWindowOpen)
+            return;
+
+        throw new InvalidOperationException(
+            "Save archive writes are only allowed while a BeforeSave hook is executing. " +
+            "A retained IBeforeSaveContext cannot write after the save snapshot is installed.");
     }
 }
 

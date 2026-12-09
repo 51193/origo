@@ -10,7 +10,7 @@ namespace Origo.Core.Snd;
 ///     retained context cannot mutate the live <c>current/</c> directory after
 ///     the save snapshot has been installed.
 /// </summary>
-internal sealed class SndBeforeSaveArchiveAccess : ISndArchiveFileAccess
+internal sealed class SndBeforeSaveArchiveAccess : IStrategyArchiveWriteAccess
 {
     private readonly ISndArchiveFileAccess _inner;
     private readonly SndContext _owner;

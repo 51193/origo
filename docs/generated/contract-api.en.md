@@ -670,7 +670,7 @@ Origo.Core.Snd.IStrategyContentReadAccess Content { get; }
 
 ```csharp
 public interface Origo.Core.Snd.IBeforeSaveContext : Origo.Core.Abstractions.Snd.ISndBlackboardAccess, Origo.Core.Abstractions.Snd.ISndDeferredActions
-Origo.Core.Abstractions.Snd.ISndArchiveFileAccess ArchiveFiles { get; }
+Origo.Core.Snd.IStrategyArchiveWriteAccess ArchiveFiles { get; }
 Origo.Core.Snd.IStrategyContentReadAccess Content { get; }
 ```
 
@@ -730,6 +730,15 @@ public interface Origo.Core.Snd.IStrategyArchiveReadAccess
 bool FileExists(string relativePath)
 Origo.Core.DataSource.DataSourceNode ReadFile(string relativePath)
 T ReadObject<T>(string relativePath)
+```
+
+### `Origo.Core.Snd.IStrategyArchiveWriteAccess`
+
+```csharp
+public interface Origo.Core.Snd.IStrategyArchiveWriteAccess : Origo.Core.Snd.IStrategyArchiveReadAccess
+void DeleteFile(string relativePath)
+void WriteFile(string relativePath, Origo.Core.DataSource.DataSourceNode node, bool overwrite = true)
+void WriteObject<T>(string relativePath, T value, bool overwrite = true)
 ```
 
 ### `Origo.Core.Snd.IStrategyContentReadAccess`

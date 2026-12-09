@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using Origo.Core.Abstractions.Lifecycle;
-using Origo.Core.Snd;
 using Origo.EvolutionDemo.Logic.Gameplay;
 
 namespace Origo.EvolutionDemo;
@@ -11,7 +10,6 @@ namespace Origo.EvolutionDemo;
 /// <summary>Per-context gameplay host owning all ecology boxes.</summary>
 public sealed class EvolutionGameSession
 {
-    private static readonly ConditionalWeakTable<ISndContext, EvolutionGameSession> Sessions = [];
     private static readonly ConditionalWeakTable<ISessionRun, EvolutionGameSession> RunSessions = [];
     private readonly Func<ISessionManager> _sessionsProvider;
     private readonly BoxUnlockProfile _defaultProfile;
@@ -19,19 +17,15 @@ public sealed class EvolutionGameSession
     private EcologyBox? _foreground;
     private int _nextRootBase = 1_000_000;
 
-    /// <summary>Creates a host bound to the live session manager of its context.</summary>
-    /// <param name="context">Owning SND context.</param>
+    /// <summary>Creates a host bound to the live session manager of its progress run.</summary>
     /// <param name="sessionsProvider">Returns the current progress run's session manager.</param>
-    public EvolutionGameSession(ISndContext context, Func<ISessionManager> sessionsProvider)
+    public EvolutionGameSession(Func<ISessionManager> sessionsProvider)
     {
-        Context = context;
         _sessionsProvider = sessionsProvider;
         var content = GameplayRuntime.CreateDefault([new CoreEvolutionModule()], GameplayMode.Profile).Content;
         _defaultProfile = BoxUnlockProfile.All(content);
     }
 
-    /// <summary>Owning SND context.</summary>
-    public ISndContext Context { get; }
     private ISessionManager LiveSessions => _sessionsProvider();
     /// <summary>All registered boxes, including loaded background sessions.</summary>
     public IReadOnlyList<EcologyBox> Boxes => _boxes;
@@ -45,14 +39,6 @@ public sealed class EvolutionGameSession
         ?? throw new InvalidOperationException("No foreground ecology box is registered.");
     internal SimulationProfiler Profiler { get; } = SimulationProfiler.CreateFromEnvironment();
 
-    /// <summary>Registers a host for frame-time lookup by context.</summary>
-    /// <param name="session">Host to register.</param>
-    public static void Register(EvolutionGameSession session)
-    {
-        ArgumentNullException.ThrowIfNull(session);
-        Sessions.AddOrUpdate(session.Context, session);
-    }
-
     /// <summary>Binds a session to its owning box host.</summary>
     /// <param name="run">Mounted session.</param>
     /// <param name="session">Owning host.</param>
@@ -61,16 +47,6 @@ public sealed class EvolutionGameSession
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(session);
         RunSessions.AddOrUpdate(run, session);
-    }
-
-    /// <summary>Resolves the host registered for a context.</summary>
-    /// <param name="context">Owning SND context.</param>
-    public static EvolutionGameSession For(ISndContext context)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        return Sessions.TryGetValue(context, out var session)
-            ? session
-            : throw new InvalidOperationException("No evolution gameplay session is registered for this SND context.");
     }
 
     /// <summary>Resolves the host registered for a session.</summary>

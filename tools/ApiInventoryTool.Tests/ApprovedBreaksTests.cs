@@ -673,7 +673,7 @@ public class ApprovedBreaksTests
         Assert.True(File.Exists(waiverPath), $"Waiver file not found: {waiverPath}");
         var waivers = WaiverRegistry.Load(waiverPath);
         Assert.True(waivers.Succeeded, string.Join('\n', waivers.Errors));
-        Assert.Empty(WaiverRegistry.ValidateLinks(result.Breaks, waivers.Waivers, "0.1.1"));
+        Assert.Empty(WaiverRegistry.ValidateLinks(result.Breaks, waivers.Waivers, CurrentSourceRelease()));
     }
 
     /// <summary>

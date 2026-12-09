@@ -487,6 +487,7 @@ session manager lifecycle API (create/find/destroy/enumerate) and the kernel-int
 |-------------|-----------------|-----------|
 | `SwitchForeground_RunsFullDisposalSemantics_ForOldForegroundEntities` | Switching runs full disposal semantics for old foreground entities: BeforeQuit fires, observer bindings torn down bidirectionally, no strategy pool leaks | session-model: Level Switch |
 | `SwitchForeground_BackToPreviousLevel_RemountsObserverBindings` | Switching back to a previous level re-mounts persisted observer bindings (OnMounted fires) | session-model: Level Switch |
+| `SwitchForeground_BeforeSaveArchiveWrite_IsAccepted` | The outgoing foreground's BeforeSave hook writes a save-scoped extra file during a switch; the write is accepted inside the hook window and the file remains in `current/extra` | strategy-lifecycle: BeforeSave write window |
 
 ### Error Path
 

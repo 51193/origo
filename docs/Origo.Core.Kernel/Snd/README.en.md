@@ -18,10 +18,11 @@ strategy/observer machinery, and their internal file companions.
 
 | File | Responsibility |
 |------|----------------|
-| `SndContext.cs` | Host/UI SND runtime context: owns `SystemRun` and `ProgressRun` lifecycle transitions, exposes the `Runtime`/`State`/`Persistence`/`Content` typed facets, and projects the three strategy hook views |
+| `SndContext.cs` | Host/UI SND runtime context: owns `SystemRun` and `ProgressRun` lifecycle transitions, exposes the `Runtime`/`State`/`Persistence`/`Content` typed facets, and creates the three strategy hook views |
+| `SndHookContextViews.cs` | `internal` runtime, BeforeSave, and BeforeQuit view implementations plus the read-only archive/content projections; shared delegation lives in an internal base |
 | `SndHookContexts.cs` | `internal` carrier for the runtime, BeforeSave, and BeforeQuit hook views handed to a spawned entity |
-| `ISndHookContextSource.cs` | `internal` context-to-scene-host port that supplies the hook views during entity creation |
-| `SndBeforeSaveArchiveAccess.cs` | `internal` BeforeSave-only writable archive view; reads delegate, writes fail outside the hook window |
+| `ISndHookContextSource.cs` | `internal` capability source plus the fail-fast resolver used by scene-host binding |
+| `SndBeforeSaveArchiveAccess.cs` | `internal` `IStrategyArchiveWriteAccess` view; reads delegate, writes and deletes fail outside the BeforeSave hook window |
 | `SndContextArchiveFileAccess.cs` | `internal` save-archive file access companion: resolves relative paths into the current save's `extra/` subdirectory and rejects path traversal |
 | `SndContextFileAccess.cs` | `internal` static-resource file access companion: tree I/O through `IDataSourceIoGateway`, existence checks through `IFileMetaAccess`, typed conversion through `DataSourceConverterRegistry` |
 | `SndContextParameters.cs` | Construction parameters for `SndContext`: runtime, I/O gateway, storage wiring, and optional bootstrap configuration (strategy discovery, alias/template maps, custom converters) |

@@ -146,7 +146,7 @@ Strategy hooks receive a capability-scoped view, not the host facade:
 | Hook(s) | Context | Capabilities |
 |---|---|---|
 | `Process`, `AfterSpawn`, `AfterLoad`, `AfterAdd`, `BeforeRemove`, `BeforeDead`, observer hooks, active `Invoke` | `IStrategyContext` | blackboards, deferred work, progress state machines, read-only archive/content and template/entity-list resolution, `RequestSaveGame`/`RequestSaveGameAuto` |
-| `BeforeSave` | `IBeforeSaveContext` | blackboards, deferred work, read-only content; save-scoped archive writes only while the hook runs; no save request or state machines |
+| `BeforeSave` | `IBeforeSaveContext` | blackboards, deferred work, read-only content; `IStrategyArchiveWriteAccess` archive writes only while the hook runs; no save request or state machines |
 | `BeforeQuit` | `IBeforeQuitContext` | blackboards, deferred work, read-only content/archive; no writes, save request, or state machines |
 
 A save is written as one consistent snapshot: only `BeforeSave` may write

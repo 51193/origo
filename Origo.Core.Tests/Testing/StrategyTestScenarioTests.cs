@@ -62,7 +62,6 @@ public class StrategyTestScenarioTests
         Assert.Contains("test_save", harness.SaveRequests);
     }
 
-
     [Fact]
     public void SystemBlackboardConfig_IsAccessible()
     {
@@ -158,8 +157,6 @@ public class StrategyTestScenarioTests
 
         Assert.Equal(3, harness.GetEntityData<int>("hook_count"));
     }
-
-
 
     [Fact]
     public void MultipleFrames_AccumulateCorrectly()
@@ -280,7 +277,6 @@ public class StrategyTestScenarioTests
         }
     }
 
-
     [StrategyIndex(TestStrategyIndices.BlackboardReader)]
     private sealed class BlackboardReaderStrategy : LifecycleStrategyBase
     {
@@ -350,8 +346,6 @@ public class StrategyTestScenarioTests
             entity.SetData("hook_count", found ? count + 1 : 1);
         }
     }
-
-
 
     [StrategyIndex(TestStrategyIndices.FrameCounter)]
     private sealed class FrameCounterStrategy : LifecycleStrategyBase

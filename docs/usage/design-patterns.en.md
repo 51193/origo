@@ -241,7 +241,7 @@ public sealed class MainMenuStrategy : LifecycleStrategyBase
 // Helper: pure UI operations
 internal static class MenuBuilder
 {
-    internal static void BuildMainMenu(Control container, ISndContext ctx)
+    internal static void BuildMainMenu(Control container, IStrategyContext ctx)
     {
         // Godot node operations...
     }

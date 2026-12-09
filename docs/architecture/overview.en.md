@@ -102,7 +102,7 @@ Business modules → DataSourceNode → IDataSourceIoGateway / IFileMetaAccess /
 
 Suffix routing, codec strategy, and I/O error semantics are centrally governed on the Gateway side. Raw text files like `.sha` and `.write_in_progress` also go through the codec route via `RawStringDataSourceCodec` — there is no direct read/write bypass. The Gateway uses a fail-fast strategy: when codec decoding fails (e.g., `.map` file format error), the Gateway wraps the exception as an `InvalidOperationException` containing the file path and immediately throws — it does not swallow errors.
 
-`IDataSourceIoGateway` is the framework's hard I/O content boundary: **any module within the system (including strategies) should access file content through this boundary**. File metadata operations (existence checks, directory management, etc.) go through `IFileMetaAccess`, and path operations through `IPathResolver`. The file operations exposed to strategies via `ISndFileAccess` and `ISndArchiveFileAccess` delegate to the above three interfaces; strategies do not need to handle raw text parsing or platform path differences themselves.
+`IDataSourceIoGateway` is the framework's hard I/O content boundary: **any module within the system (including strategies) should access file content through this boundary**. File metadata operations (existence checks, directory management, etc.) go through `IFileMetaAccess`, and path operations through `IPathResolver`. Strategy hooks reach file content through the read-only `IStrategyContentReadAccess` and `IStrategyArchiveReadAccess` projections (and, only inside `BeforeSave`, the writable `IStrategyArchiveWriteAccess`); those projections delegate to the same three interfaces, so strategies do not handle raw text parsing or platform path differences themselves.
 
 > **Deferred direction**: Mount the local file system, save directories, and network resources as `DataSourceNode` tree roots, replacing several file APIs with navigation such as `path -> to -> file -> entity -> health_point`. Synchronous tree reads are sufficient for local files today, but remote nodes would block the frame, so this is deferred. See [#44](https://github.com/51193/origo/issues/44) for the full trade-off.
 
@@ -127,6 +127,8 @@ The Core layer follows the Interface Segregation Principle (ISP); `ISndContext` 
 | `ISndArchiveFileAccess` | In-save file access (paths relative to the save's active `extra/` subdirectory, following save lifecycle) |
 
 Additionally, `ISessionManager` and `ISessionRun` live in the Abstractions layer. `ISessionRun.GetSessionStateMachines()` returns `IStateMachineContainer` (Abstractions layer interface) rather than a concrete `StateMachineContainer`, ensuring the interface layer is fully decoupled from the Runtime implementation.
+
+Strategy hooks do not receive this facade. The kernel projects three capability views from the bound context — `IStrategyContext` for runtime hooks, `IBeforeSaveContext` for the save write window, and `IBeforeQuitContext` for teardown — and hands them to the entity at creation time. The views expose game state, deferred work, save requests, read-only content/archive access, and (only in `BeforeSave`) save-scoped archive writes; `Bootstrap`, `Shutdown`, console submission, and the full save/lifecycle/static-write facade stay on `ISndContext` for host/UI code.
 
 ### Adapter Layer Responsibilities (Only Two)
 

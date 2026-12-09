@@ -88,7 +88,18 @@ public sealed class StrategyTestHarness : BaseStrategyTestHarness
 
     public void TriggerBeforeRemove() => Strategy.BeforeRemove(Entity, Context);
 
-    public void TriggerBeforeSave() => Strategy.BeforeSave(Entity, Context);
+    public void TriggerBeforeSave()
+    {
+        Context.EnterBeforeSaveWindow();
+        try
+        {
+            Strategy.BeforeSave(Entity, Context);
+        }
+        finally
+        {
+            Context.ExitBeforeSaveWindow();
+        }
+    }
 
     public void TriggerBeforeQuit() => Strategy.BeforeQuit(Entity, Context);
 

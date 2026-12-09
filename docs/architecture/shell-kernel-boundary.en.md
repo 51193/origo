@@ -95,8 +95,8 @@ capability groups:
   active, observer, and state-machine strategy base classes,
   `StrategyIndexAttribute`, `ObserveDataAttribute`, `IStrategyContext`,
   `IBeforeSaveContext`, `IBeforeQuitContext`,
-  `IStrategyContentReadAccess`, `IStrategyArchiveReadAccess`, and strategy
-  extensions;
+  `IStrategyContentReadAccess`, `IStrategyArchiveReadAccess`,
+  `IStrategyArchiveWriteAccess`, and strategy extensions;
 - data and metadata: `TypedData`, `SndMetaData`, node/strategy/data metadata,
   `SndMetaFluentBuilder`, `DataSourceNode`, and data-source contracts;
 - persistence and files: `ISndSaveOperations`, `ISndLifecycleOperations`,

@@ -68,7 +68,7 @@ public sealed class NullSndContext : ISndContext, ISndContextRuntime, ISndContex
     string IStrategyContext.RequestSaveGameAuto(string? newSaveId) =>
         RequestSaveGameAuto(newSaveId);
 
-    ISndArchiveFileAccess IBeforeSaveContext.ArchiveFiles => ArchiveFileAccess;
+    IStrategyArchiveWriteAccess IBeforeSaveContext.ArchiveFiles => NullArchiveFileAccess.Instance;
     IStrategyContentReadAccess IBeforeSaveContext.Content => NullContentReadAccess.Instance;
 
     IStrategyArchiveReadAccess IBeforeQuitContext.ArchiveFiles => NullArchiveReadAccess.Instance;
@@ -184,7 +184,7 @@ public sealed class NullSndContext : ISndContext, ISndContextRuntime, ISndContex
             throw new InvalidOperationException("NullSndContext does not support file access.");
     }
 
-    private sealed class NullArchiveFileAccess : ISndArchiveFileAccess
+    private sealed class NullArchiveFileAccess : ISndArchiveFileAccess, IStrategyArchiveWriteAccess
     {
         public static readonly NullArchiveFileAccess Instance = new();
 

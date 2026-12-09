@@ -314,10 +314,7 @@ public class ActiveStrategyTestScenarioTests
         Assert.Equal(3, harness.DeferredActionCount);
     }
 
-    // ── Console command tracking ────────────────────────────────────────
-
-
-    // ── Save / load / level switch request tracking ─────────────────────
+    // ── Save request tracking ────────────────────────────────────────────
 
     [Fact]
     public void Strategy_RequestSave_TracksRequest()
@@ -333,8 +330,6 @@ public class ActiveStrategyTestScenarioTests
 
         Assert.Contains("slot_001", harness.SaveRequests);
     }
-
-
 
     // ── Template registration ───────────────────────────────────────────
 
@@ -488,7 +483,6 @@ public class ActiveStrategyTestScenarioTests
         }
     }
 
-
     [StrategyIndex(_saveRequestStrategyIndex)]
     private sealed class SaveRequestStrategy : ActiveStrategyBase
     {
@@ -497,8 +491,6 @@ public class ActiveStrategyTestScenarioTests
             var (found, saveId) = entity.TryGetData<string>("save_id");
             if (found && saveId is not null)
                 ctx.RequestSaveGame(saveId);
-
-
 
             return null;
         }

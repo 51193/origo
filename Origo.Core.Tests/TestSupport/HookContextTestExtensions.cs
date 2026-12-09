@@ -1,4 +1,3 @@
-using System;
 using Origo.Core.Snd;
 
 namespace Origo.Core.Tests;
@@ -10,14 +9,8 @@ namespace Origo.Core.Tests;
 internal static class HookContextTestExtensions
 {
     /// <summary>Returns the entity-facing hook views for the full context.</summary>
-    public static SndHookContexts Hooks(this ISndContext context)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        return context is ISndHookContextSource source
-            ? source.HookContexts
-            : throw new InvalidOperationException(
-                $"Context '{context.GetType().Name}' does not expose strategy hook contexts.");
-    }
+    public static SndHookContexts Hooks(this ISndContext context) =>
+        SndHookContextSource.Require(context);
 
     /// <summary>Runtime hook view for direct hook invocation in tests.</summary>
     public static IStrategyContext Strategy(this ISndContext context) => context.Hooks().Strategy;

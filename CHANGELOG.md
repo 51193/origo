@@ -251,12 +251,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `ctx.ProgressBlackboard`, `ctx.EnqueueBusinessDeferred`,
   `ctx.ProgressStateMachines`, `ctx.Content`, `ctx.ArchiveFiles`,
   `ctx.RequestSaveGame`, and `ctx.RequestSaveGameAuto`. Save-scoped archive
-  writes are limited to the `BeforeSave` hook window; a retained
-  `IBeforeSaveContext` view throws after the hook instead of mutating
-  `current/` after the snapshot, so a save is installed as one consistent
-  snapshot. `ctx.Content` also keeps the read-only
-  `ResolveMetaListFromJsonArray` and `LoadMetaListFromFile` template/entity-list
-  resolution helpers. Host/UI code keeps `ISndContext`.
+  writes are limited to the `BeforeSave` hook window through
+  `IStrategyArchiveWriteAccess` (a writable extension of the read-only
+  `IStrategyArchiveReadAccess`); a retained `IBeforeSaveContext` view throws
+  after the hook instead of mutating `current/` after the snapshot, so a save
+  is installed as one consistent snapshot. `BeforeSave` and `BeforeQuit` do not expose progress state machines;
+  mutate them from a runtime hook instead. `ctx.Content` also keeps the
+  read-only `ResolveMetaListFromJsonArray` and `LoadMetaListFromFile`
+  template/entity-list resolution helpers. Host/UI code keeps `ISndContext`.
 - **BREAKING: the kernel implementation ships inside `Origo.Core`** — the
   `Origo.Core.Kernel` package is removed; its assembly is packaged inside
   `Origo.Core`, exports no public types, and keeps no consumer compatibility

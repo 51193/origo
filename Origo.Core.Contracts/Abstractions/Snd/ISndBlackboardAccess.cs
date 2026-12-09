@@ -6,8 +6,9 @@ namespace Origo.Core.Abstractions.Snd;
 ///     Access to the system-level and progress-level blackboards. The
 ///     returned <see cref="IBlackboard" /> instances are mutable; "access"
 ///     here refers to the capability facet, not a read-only view.
-///     Consumed by both <see cref="Origo.Core.Snd.ISndContext" /> and
-///     <see cref="Origo.Core.Abstractions.StateMachine.IStateMachineContext" />.
+///     Consumed by <see cref="Origo.Core.Snd.ISndContext" />,
+///     <see cref="Origo.Core.Abstractions.StateMachine.IStateMachineContext" />,
+///     and the capability-scoped strategy hook views.
 /// </summary>
 public interface ISndBlackboardAccess
 {

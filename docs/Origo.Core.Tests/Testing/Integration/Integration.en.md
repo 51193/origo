@@ -207,7 +207,6 @@ the four-layer runtime, with real `SndEntity` entities and strategies participat
 | `BbWriterStrategy` | `GameplayIntegrationTests.cs` | Writes bridge_value to OwningSession.SessionBlackboard during Process |
 | `BbReaderStrategy` | `GameplayIntegrationTests.cs` | Reads bridge_value from OwningSession.SessionBlackboard during Process and stores it in entity data |
 | `DeferredProbeStrategy` | `GameplayIntegrationTests.cs` | EnqueueBusinessDeferred during Process; sets deferred_ran=true |
-| `ConsoleCommandStrategy` | `GameplayIntegrationTests.cs` | TrySubmitConsoleCommand("snd_count") during Process; verifies command is handled through DriveFrame processing |
 | `HpObserverIntegrationStrategy` | `GameplayIntegrationTests.cs` | ObserverStrategyBase: OnDataChanged records "changed:{dataKey}"; verifies observer Mount/Notify mechanism |
 | `DataObserverIntegrationStrategy` | `AdvancedGameplayIntegrationTests.cs` | ObserverStrategyBase: ObserveData("count"), OnDataChanged records "changed:{dataKey}"; used for multi-strategy combination tests |
 | `BatchFrameCounterStrategy` | `AdvancedGameplayIntegrationTests.cs` | SharedFrameCounterStrategy subclass; batch spawn/kill frame counting |

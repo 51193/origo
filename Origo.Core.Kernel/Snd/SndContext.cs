@@ -1,14 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Runtime.ExceptionServices;
 using System.Threading;
-using Origo.Core.Abstractions.Blackboard;
 using Origo.Core.Abstractions.FileSystem;
 using Origo.Core.Abstractions.Logging;
 using Origo.Core.Abstractions.Snd;
 using Origo.Core.Abstractions.StateMachine;
-using Origo.Core.Abstractions.Lifecycle;
 using Origo.Core.DataSource;
 using Origo.Core.Logging;
 using Origo.Core.Runtime;
@@ -19,7 +16,6 @@ using Origo.Core.Save;
 using Origo.Core.Save.Meta;
 using Origo.Core.Save.Storage;
 using Origo.Core.Snd.Companions;
-using Origo.Core.Snd.Metadata;
 using Origo.Core.Snd.Scene;
 
 namespace Origo.Core.Snd;
@@ -78,6 +74,7 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource
     internal ProgressRun? _progressRun;
     private readonly List<SndBlockingPhase> _blockingPhases = [];
     private SndBootstrapPhase _bootstrapPhase;
+    private SndHookContexts? _hookContexts;
 
     /// <summary>
     ///     Constructs the SND context and initializes all companion objects,
@@ -210,8 +207,8 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource
         // The blocking-phase table owns the rejection precedence. A level
         // switch teardown outranks a nested BeforeSave, which outranks the
         // workflow body; session processing is checked after the workflow.
-        if (FirstBlockingPhase() is { } blockingPhase)
-            throw new InvalidOperationException(ShutdownBlockerMessage(blockingPhase));
+        if (FirstActiveShutdownBlocker() is { } blocker)
+            throw new InvalidOperationException(blocker.Message);
 
         if (_progressRun is { IsSessionOperationInProgress: true })
             throw new InvalidOperationException(
@@ -394,7 +391,6 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource
 
     /// <inheritdoc />
     ISndContextContent ISndContext.Content => _contentFacet ??= new SndContextContent(this);
-    private SndHookContexts? _hookContexts;
 
     /// <summary>Entity-facing capability views; each hook phase receives only its view.</summary>
     internal SndHookContexts HookContexts => _hookContexts ??= new SndHookContexts(
@@ -495,20 +491,12 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource
         _blockingPhases.RemoveAt(_blockingPhases.Count - 1);
     }
 
-    private SndBlockingPhase? FirstBlockingPhase()
+    private (SndBlockingPhase Phase, string Message)? FirstActiveShutdownBlocker()
     {
-        foreach (var (phase, _) in _shutdownBlockers)
-            if (HasBlockingPhase(phase))
-                return phase;
+        foreach (var blocker in _shutdownBlockers)
+            if (HasBlockingPhase(blocker.Phase))
+                return blocker;
         return null;
-    }
-
-    private static string ShutdownBlockerMessage(SndBlockingPhase phase)
-    {
-        foreach (var (candidate, message) in _shutdownBlockers)
-            if (candidate == phase)
-                return message;
-        throw new InvalidOperationException($"No shutdown blocker message for '{phase}'.");
     }
 
     private void CancelPendingDeferredRequests(ref Exception? failure)
@@ -915,112 +903,5 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource
         public ISndFileAccess FileAccess => owner.FileAccess;
 
         public string EntryConfigPath => owner.EntryConfigPath;
-    }
-
-    /// <summary>Runtime hook view: game state, deferred work, progress state machines, reads, and a save request.</summary>
-    private sealed class SndStrategyContext(SndContext owner) : IStrategyContext
-    {
-        private SndArchiveReadAccess? _archive;
-        private SndContentReadContext? _content;
-
-        public IBlackboard SystemBlackboard => owner.Blackboard.SystemBlackboard;
-
-        public IBlackboard? ProgressBlackboard => owner.Blackboard.ProgressBlackboard;
-
-        public void EnqueueBusinessDeferred(Action action) => owner.Deferred.EnqueueBusinessDeferred(action);
-
-        public int GetPendingPersistenceRequestCount() => owner.Deferred.GetPendingPersistenceRequestCount();
-
-        public bool IsPersistenceIdle => owner.Deferred.IsPersistenceIdle;
-
-        public IStateMachineContainer? ProgressStateMachines => owner.StateMachines.GetProgressStateMachines();
-
-        public IStrategyArchiveReadAccess ArchiveFiles =>
-            _archive ??= new SndArchiveReadAccess(owner.ArchiveFileAccess);
-
-        public IStrategyContentReadAccess Content =>
-            _content ??= new SndContentReadContext(owner.FileAccess, owner.Template);
-
-        public void RequestSaveGame(string newSaveId) => owner.Save.RequestSaveGame(newSaveId);
-
-        public string RequestSaveGameAuto(string? newSaveId = null) =>
-            owner.Save.RequestSaveGameAuto(newSaveId);
-    }
-
-    /// <summary>
-    ///     BeforeSave hook view: the save workflow owns the write; extra files
-    ///     are writable only while the hook is executing.
-    /// </summary>
-    private sealed class SndBeforeSaveContext(SndContext owner) : IBeforeSaveContext
-    {
-        private SndBeforeSaveArchiveAccess? _archive;
-        private SndContentReadContext? _content;
-
-        public IBlackboard SystemBlackboard => owner.Blackboard.SystemBlackboard;
-
-        public IBlackboard? ProgressBlackboard => owner.Blackboard.ProgressBlackboard;
-
-        public void EnqueueBusinessDeferred(Action action) => owner.Deferred.EnqueueBusinessDeferred(action);
-
-        public int GetPendingPersistenceRequestCount() => owner.Deferred.GetPendingPersistenceRequestCount();
-
-        public bool IsPersistenceIdle => owner.Deferred.IsPersistenceIdle;
-
-        public ISndArchiveFileAccess ArchiveFiles =>
-            _archive ??= new SndBeforeSaveArchiveAccess(owner.ArchiveFileAccess, owner);
-
-        public IStrategyContentReadAccess Content =>
-            _content ??= new SndContentReadContext(owner.FileAccess, owner.Template);
-    }
-
-    /// <summary>BeforeQuit hook view: teardown is read-only for save files and cannot request a save.</summary>
-    private sealed class SndBeforeQuitContext(SndContext owner) : IBeforeQuitContext
-    {
-        private SndArchiveReadAccess? _archive;
-        private SndContentReadContext? _content;
-
-        public IBlackboard SystemBlackboard => owner.Blackboard.SystemBlackboard;
-
-        public IBlackboard? ProgressBlackboard => owner.Blackboard.ProgressBlackboard;
-
-        public void EnqueueBusinessDeferred(Action action) => owner.Deferred.EnqueueBusinessDeferred(action);
-
-        public int GetPendingPersistenceRequestCount() => owner.Deferred.GetPendingPersistenceRequestCount();
-
-        public bool IsPersistenceIdle => owner.Deferred.IsPersistenceIdle;
-
-        public IStrategyArchiveReadAccess ArchiveFiles =>
-            _archive ??= new SndArchiveReadAccess(owner.ArchiveFileAccess);
-
-        public IStrategyContentReadAccess Content =>
-            _content ??= new SndContentReadContext(owner.FileAccess, owner.Template);
-    }
-
-    private sealed class SndArchiveReadAccess(ISndArchiveFileAccess archive) : IStrategyArchiveReadAccess
-    {
-        public DataSourceNode ReadFile(string relativePath) => archive.ReadFile(relativePath);
-
-        public bool FileExists(string relativePath) => archive.FileExists(relativePath);
-
-        public T ReadObject<T>(string relativePath) => archive.ReadObject<T>(relativePath);
-    }
-
-    private sealed class SndContentReadContext(ISndFileAccess files, ISndTemplateAccess templates)
-        : IStrategyContentReadAccess
-    {
-        public DataSourceNode ReadFile(string path) => files.ReadFile(path);
-
-        public bool FileExists(string path) => files.FileExists(path);
-
-        public T ReadObject<T>(string path) => files.ReadObject<T>(path);
-
-        public SndMetaData CloneTemplate(string templateKey, string? overrideName = null) =>
-            templates.CloneTemplate(templateKey, overrideName);
-
-        public IReadOnlyList<SndMetaData> ResolveMetaListFromJsonArray(DataSourceNode root) =>
-            templates.ResolveMetaListFromJsonArray(root);
-
-        public IReadOnlyList<SndMetaData> LoadMetaListFromFile(string filePath) =>
-            templates.LoadMetaListFromFile(filePath);
     }
 }

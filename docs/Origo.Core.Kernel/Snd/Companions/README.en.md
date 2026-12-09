@@ -29,7 +29,7 @@ The companion object layer for `SndContext`. Each companion is `internal sealed 
 `SndContext` aggregates 10+ role capabilities. Companion objects keep `ISndContext` clean — it only exposes companion properties without inheriting any role interface. Most companions hold a back-reference to access framework internal state; the two file-access companions inject their I/O dependencies directly (no `SndContext` reference).
 
 ### Why companions are internal
-Framework implementation details. Strategies access via `ISndContext` companion properties; marking as `internal` prevents hard dependencies on concrete implementation types.
+Framework implementation details. Host/UI code accesses via `ISndContext` companion properties; strategy hooks receive the capability views from `SndContext`, not the companions. Marking companions `internal` prevents hard dependencies on concrete implementation types.
 
 ### Why companions back-reference SndContext
 Companions need access to `SndContext` internal state (`_systemRun`, `_progressRun`, etc.). Direct reference avoids exposing internals as public interface members.

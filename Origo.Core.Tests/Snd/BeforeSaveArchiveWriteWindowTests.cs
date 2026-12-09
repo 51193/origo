@@ -1,7 +1,9 @@
 using System;
+using System.Threading;
 using Origo.Core.Abstractions.Entity;
 using Origo.Core.DataSource;
 using Origo.Core.Snd;
+using Origo.Core.Snd.Metadata;
 using Origo.Core.Snd.Strategy;
 using Xunit;
 
@@ -17,6 +19,7 @@ public class BeforeSaveArchiveWriteWindowTests
 {
     private const string _directWriteIndex = "test.before_save.archive_direct";
     private const string _deferredWriteIndex = "test.before_save.archive_deferred";
+    private const string _retainedReadIndex = "test.before_save.archive_retained_read";
 
     [Fact]
     public void BeforeSave_DirectArchiveWrite_IsInSnapshot()
@@ -67,6 +70,68 @@ public class BeforeSaveArchiveWriteWindowTests
         {
             ctx.EnqueueBusinessDeferred(() =>
                 ctx.ArchiveFiles.WriteFile("late.json", DataSourceNode.CreateObject()));
+        }
+    }
+
+    [Fact]
+    public void BeforeSave_BackgroundSessionArchiveWrite_IsInSnapshot()
+    {
+        var harness = GameplaySimulationHarness.Create()
+            .WithStrategy(() => new DirectArchiveWriteStrategy())
+            .Build();
+        var background = harness.CreateBackgroundSession("bg_probe", "bg_probe_level");
+        background.Spawn(new SndMetaFluentBuilder("bg_probe_entity")
+            .AddLifecycleStrategy(_directWriteIndex)
+            .Build());
+
+        harness.Context.Save.RequestSaveGame("bg_save");
+        harness.Context.FlushFrame();
+
+        Assert.True(harness.FileSystem.Exists("root/save_bg_save/extra/during.json"));
+        Assert.True(harness.FileSystem.Exists("root/current/extra/during.json"));
+    }
+
+    [Fact]
+    public void BeforeSave_RetainedViewRead_AfterWindow_IsAllowed()
+    {
+        RetainedReadStrategy.Reset();
+        var harness = GameplaySimulationHarness.Create()
+            .WithStrategy(() => new RetainedReadStrategy())
+            .Build();
+        harness.SpawnEntity("retained_probe", [_retainedReadIndex]);
+
+        harness.Context.Save.RequestSaveGame("retained_save");
+        harness.Context.FlushFrame();
+        Assert.True(harness.FileSystem.Exists("root/save_retained_save/extra/retained.json"));
+
+        // The write window is closed, but reads stay available through the
+        // retained BeforeSave view.
+        harness.DriveFrame();
+        Assert.Equal("ok", harness.GetEntityData<string>("retained_probe", "retained_read"));
+    }
+
+    [StrategyIndex(_retainedReadIndex)]
+    private sealed class RetainedReadStrategy : LifecycleStrategyBase
+    {
+        private static readonly AsyncLocal<IBeforeSaveContext?> _retained = new();
+
+        public static void Reset() => _retained.Value = null;
+
+        public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx)
+        {
+            _retained.Value = ctx;
+            ctx.ArchiveFiles.WriteFile("retained.json", DataSourceNode.CreateObject());
+        }
+
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
+        {
+            if (_retained.Value is not { } retained)
+                return;
+
+            entity.SetData(
+                "retained_read",
+                retained.ArchiveFiles.FileExists("retained.json") ? "ok" : "missing");
+            _retained.Value = null;
         }
     }
 }

@@ -417,6 +417,7 @@ public class AdapterHostKernelPortTests
         public bool RuntimeBound { get; private set; }
         public bool ContextBound { get; private set; }
         public ISndContext? BoundContext { get; private set; }
+        public SndHookContexts BoundHookContexts { get; private set; }
 
         public void BindRuntimeDependencies(SndWorld world, ILogger logger)
         {
@@ -425,10 +426,11 @@ public class AdapterHostKernelPortTests
             RuntimeBound = true;
         }
 
-        public void BindContext(ISndContext context)
+        public void BindContext(ISndContext context, SndHookContexts hookContexts)
         {
             ArgumentNullException.ThrowIfNull(context);
             BoundContext = context;
+            BoundHookContexts = hookContexts;
             ContextBound = true;
         }
 

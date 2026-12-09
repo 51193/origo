@@ -31,7 +31,9 @@ Test support comes from `Origo.TestSupport`, the test project's own `TestSupport
 | `TestLogger` | `ILogger` implementation | Collects logs into lists, supports categorized queries by level (Debug/Info/Warning/Error) |
 | `TestNodeFactory` | `INodeFactory` implementation | Node factory capable of injecting failing resources |
 | `DummySndEntity` | `ISndEntity` implementation | In-memory entity implementation, provides SetData/GetData/TryGetData |
-| `NullSndContext` | `ISndContext` null object implementation | Null context for runtime-only unit tests; queries return empty objects, mutation operations (save/load/level switch, etc.) explicitly throw for fail-fast |
+| `NullSndContext` | `ISndContext` null object implementation | Null context for runtime-only unit tests; also implements the three hook views and the internal hook-context source; queries return empty objects, mutation operations (save/load/level switch, etc.) explicitly throw for fail-fast |
+| `HookContextTestExtensions` | Static hook-view projection | Projects a full context onto `SndHookContexts` for tests that invoke a hook directly; delegates to the internal source resolver |
+| `ShutdownTestContext` | AsyncLocal full-context capture | Lets a hook exercise host-level `Shutdown`; `Require()` fails explicitly when a test forgot to bind the context |
 | `StrategyStateTestsDefinition` | xUnit `[CollectionDefinition]` | Defines `StrategyStateTests` serial collection (`DisableParallelization`), for strategy test classes with static mutable state to run serially, preventing cross-test pollution |
 | `TestFactory` | Static factory class | Quickly creates commonly used compositions: OrigoRuntime / SndWorld / ProgressRun / ConverterRegistry, etc. |
 | `GameplaySimulationHarness` | Fluent Builder + Harness | One-click creation of complete frame-driven game simulation environment: OrigoRuntime + SndContext + background game session (syncProcess=true), supports DriveFrame/RunFrames/SpawnEntity/GetEntityData/SaveAndReload |

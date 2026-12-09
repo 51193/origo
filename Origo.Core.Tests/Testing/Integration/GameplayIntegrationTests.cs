@@ -146,7 +146,6 @@ public class GameplayIntegrationTests
         }
     }
 
-
     [Fact]
     public void FullGameLoopRoundTrip_SaveDisposeReload()
     {
@@ -245,7 +244,6 @@ public class GameplayIntegrationTests
 
     [StrategyIndex(TestStrategyIndices.KillProbeInt)]
     private sealed class KillProbeIntegrationStrategy : SharedKillProbeStrategy { }
-
 
     [StrategyIndex(TestStrategyIndices.HpObserverInt)]
     [ObserveData("hp")]

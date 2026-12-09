@@ -7,7 +7,7 @@
 
 Validates the correctness of the StrategyTestScenario test framework itself. This framework resides in `Origo.Core.Tests/TestSupport/` and is part of the test infrastructure (outlined in [Tests README](README.en.md)), with no corresponding production module.
 
-Ensures that the framework's Harness correctly simulates EntityStrategy's Process/RunFrames/lifecycle hooks and ActiveStrategy's Invoke calls, and correctly records side effects (Save/Load/LevelSwitch/ControlConsole/DeferredAction).
+Ensures that the framework's Harness correctly simulates EntityStrategy's Process/RunFrames/lifecycle hooks and ActiveStrategy's Invoke calls, and correctly records side effects (Save/DeferredAction).
 
 ## Test File List
 
@@ -100,32 +100,30 @@ Ensures that the framework's Harness correctly simulates EntityStrategy's Proces
 
 | Strategy Class | Defined In | Purpose |
 |----------------|-----------|---------|
-| `DamageStrategy` | StrategyTestScenarioTests.cs:280 | Deducts hp each frame via Process; verifies multi-frame accumulation |
-| `DeferredActionStrategy` | StrategyTestScenarioTests.cs:292 | EnqueueBusinessDeferred during Process |
-| `AfterSpawnInitStrategy` | StrategyTestScenarioTests.cs:299 | Sets max_hp=200 in AfterSpawn |
-| `SaveOnLowHpStrategy` | StrategyTestScenarioTests.cs:305 | RequestSaveGame when hp≤0 |
-| `LoadRequestStrategy` | StrategyTestScenarioTests.cs:319 | RequestLoadGame during Process |
-| `BlackboardReaderStrategy` | StrategyTestScenarioTests.cs:325 | Reads SystemBlackboard to entity data |
-| `ProgressBlackboardReaderStrategy` | StrategyTestScenarioTests.cs:336 | Reads ProgressBlackboard |
-| `SessionBlackboardReaderStrategy` | StrategyTestScenarioTests.cs:347 | Reads SessionBlackboard |
-| `TemplateCloneStrategy` | StrategyTestScenarioTests.cs:358 | CloneTemplate to obtain template data |
-| `LifecycleRecordingStrategy` | StrategyTestScenarioTests.cs:373 | Increments hook_count across 3 hooks |
-| `LevelSwitchStrategy` | StrategyTestScenarioTests.cs:395 | RequestSwitchForegroundLevel during Process |
-| `ConsoleLogStrategy` | StrategyTestScenarioTests.cs:402 | TrySubmitConsoleCommand during Process |
-| `FrameCounterStrategy` | StrategyTestScenarioTests.cs:409 | Increments frame_count each frame |
-| `NopStrategy` | StrategyTestScenarioTests.cs:419 | Empty strategy for default value verification |
-| `SimpleAnswerStrategy` | ActiveStrategyTestScenarioTests.cs:486 | Invoke returns 42 |
-| `EchoInputStrategy` | ActiveStrategyTestScenarioTests.cs:492 | Invoke returns input |
-| `DataWritingStrategy` | ActiveStrategyTestScenarioTests.cs:498 | Writes entity data during Invoke |
-| `BusinessDeferredStrategy` | ActiveStrategyTestScenarioTests.cs:510 | EnqueueBusinessDeferred 1 or defer_count times |
-| `ConsoleCommandStrategy` | ActiveStrategyTestScenarioTests.cs:524 | TrySubmitConsoleCommand |
-| `SaveRequestStrategy` | ActiveStrategyTestScenarioTests.cs:533 | RequestSaveGame/Load/SwitchLevel |
-| `TemplateCloneStrategy` | ActiveStrategyTestScenarioTests.cs:555 | CloneTemplate and serialize data |
-| `DataReadingStrategy` | ActiveStrategyTestScenarioTests.cs:571 | Reads entity data and concatenates string |
-| `BlackboardReadingStrategy` | ActiveStrategyTestScenarioTests.cs:590 | Reads from three blackboard layers |
-| `EntityNameStrategy` | ActiveStrategyTestScenarioTests.cs:613 | Returns entity.Name |
-| `NullReturnStrategy` | ActiveStrategyTestScenarioTests.cs:619 | Invoke returns null |
-| `FoodKeyGeneratorStrategy` | ActiveStrategyTestScenarioTests.cs:625 | Generates Food_xxxx format keys |
+| `DamageStrategy` | `StrategyTestScenarioTests.cs` | Deducts hp each frame via Process; verifies multi-frame accumulation |
+| `DeferredActionStrategy` | `StrategyTestScenarioTests.cs` | EnqueueBusinessDeferred during Process |
+| `AfterSpawnInitStrategy` | `StrategyTestScenarioTests.cs` | Sets max_hp=200 in AfterSpawn |
+| `SaveOnLowHpStrategy` | `StrategyTestScenarioTests.cs` | RequestSaveGame when hp≤0 |
+| `BlackboardReaderStrategy` | `StrategyTestScenarioTests.cs` | Reads SystemBlackboard to entity data |
+| `ProgressBlackboardReaderStrategy` | `StrategyTestScenarioTests.cs` | Reads ProgressBlackboard |
+| `SessionBlackboardReaderStrategy` | `StrategyTestScenarioTests.cs` | Reads SessionBlackboard |
+| `TemplateCloneStrategy` | `StrategyTestScenarioTests.cs` | CloneTemplate to obtain template data |
+| `LifecycleRecordingStrategy` | `StrategyTestScenarioTests.cs` | Increments hook_count across 3 hooks |
+| `FrameCounterStrategy` | `StrategyTestScenarioTests.cs` | Increments frame_count each frame |
+| `NopStrategy` | `StrategyTestScenarioTests.cs` | Empty strategy for default value verification |
+| `SimpleAnswerStrategy` | `ActiveStrategyTestScenarioTests.cs` | Invoke returns 42 |
+| `EchoInputStrategy` | `ActiveStrategyTestScenarioTests.cs` | Invoke returns input |
+| `DataWritingStrategy` | `ActiveStrategyTestScenarioTests.cs` | Writes entity data during Invoke |
+| `BusinessDeferredStrategy` | `ActiveStrategyTestScenarioTests.cs` | EnqueueBusinessDeferred 1 or defer_count times |
+| `SaveRequestStrategy` | `ActiveStrategyTestScenarioTests.cs` | RequestSaveGame during Invoke |
+| `TemplateCloneStrategy` | `ActiveStrategyTestScenarioTests.cs` | CloneTemplate and serialize data |
+| `DataReadingStrategy` | `ActiveStrategyTestScenarioTests.cs` | Reads entity data and concatenates string |
+| `BlackboardReadingStrategy` | `ActiveStrategyTestScenarioTests.cs` | Reads from three blackboard layers |
+| `EntityNameStrategy` | `ActiveStrategyTestScenarioTests.cs` | Returns entity.Name |
+| `NullReturnStrategy` | `ActiveStrategyTestScenarioTests.cs` | Invoke returns null |
+| `FoodKeyGeneratorStrategy` | `ActiveStrategyTestScenarioTests.cs` | Generates Food_xxxx format keys |
+
+`TriggerBeforeSave` opens the production-equivalent archive write window around the hook; writes after it returns throw, so the harness does not mask a lifecycle misuse.
 
 ## Known Coverage Gaps
 

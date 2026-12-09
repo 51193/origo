@@ -17,6 +17,7 @@ public class HookContextViewTests
 {
     private const string _saveIndex = "test.hook_context.request_save";
     private const string _autoSaveIndex = "test.hook_context.request_save_auto";
+    private const string _autoNullSaveIndex = "test.hook_context.request_save_auto_null";
     private const string _readIndex = "test.hook_context.read_capabilities";
     private const string _quitReadIndex = "test.hook_context.quit_read";
 
@@ -44,6 +45,21 @@ public class HookContextViewTests
         harness.DriveFrame();
 
         Assert.Contains("hook_auto_save", harness.Context.Save.ListSaves());
+    }
+
+    [Fact]
+    public void ProcessHook_RequestSaveGameAuto_WithNullId_GeneratesId()
+    {
+        var harness = GameplaySimulationHarness.Create()
+            .WithStrategy(() => new RequestSaveAutoNullStrategy())
+            .Build();
+        harness.SpawnEntity("auto_null_probe", [_autoNullSaveIndex]);
+
+        harness.DriveFrame();
+
+        var saves = harness.Context.Save.ListSaves();
+        var saveId = Assert.Single(saves);
+        Assert.Equal(saveId, harness.GetEntityData<string>("auto_null_probe", "auto_save_id"));
     }
 
     [Fact]
@@ -139,6 +155,20 @@ public class HookContextViewTests
                             && !ctx.ArchiveFiles.FileExists("missing.json")
                 ? "ok"
                 : "failed";
+        }
+    }
+
+    [StrategyIndex(_autoNullSaveIndex)]
+    private sealed class RequestSaveAutoNullStrategy : LifecycleStrategyBase
+    {
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
+        {
+            var (requested, _) = entity.TryGetData<bool>("save_requested");
+            if (requested)
+                return;
+
+            entity.SetData("save_requested", true);
+            entity.SetData("auto_save_id", ctx.RequestSaveGameAuto());
         }
     }
 }
