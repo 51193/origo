@@ -21,9 +21,10 @@ Validates the full workflows of SndContext as the central orchestrator of the SN
 | `LevelBuilderExtendedTests.cs` | LevelBuilder building and writing level data |
 | `SndTemplateResolverTests.cs` | Template alias resolution, caching, clone does not affect cache |
 | `TemplateAccessPublicPathTests.cs` | Public `ISndTemplateAccess` path: cloning templates then session spawn, runtime template/alias map loading, JSON entity-list template shorthand resolution |
-| `HookContextViewTests.cs` | Real `SndContext` hook views: progress state machines, read-only content/archive, template meta-list resolution, and BeforeQuit reads |
+| `HookContextViewTests.cs` | Real `SndContext` hook views: progress state machines, typed content/archive reads, template cloning and meta-list resolution, persistence observation, and BeforeQuit reads |
 | `HookContextsValidationTests.cs` | `SndHookContexts.Validate` and scene-host bind reject a null runtime/BeforeSave/BeforeQuit view at the boundary |
-| `BeforeSaveArchiveWriteWindowTests.cs` | Direct and background-session `BeforeSave` archive writes are included in the snapshot; a retained view's deferred write, `WriteObject`, and `DeleteFile` after the hook fail fast; retained reads keep working. The level-switch window is covered by `SwitchForeground_BeforeSaveArchiveWrite_IsAccepted` in [Session-Lifecycle](Session-Lifecycle.en.md) |
+| `ProgressStateMachinePhaseGuardTests.cs` | A retained runtime view may read progress state machines during `BeforeSave`/`BeforeQuit`, but container and cached-machine mutations throw; session-level state machines use the same guard; normal runtime mutation still works |
+| `BeforeSaveArchiveWriteWindowTests.cs` | Direct and background-session `BeforeSave` archive writes are included in the snapshot; content/typed archive read-write and successful object/delete paths work; a retained view's deferred write, `WriteObject`, and `DeleteFile` after the window fail fast, and a view retained into a later save is rejected. The level-switch window is covered by `SwitchForeground_BeforeSaveArchiveWrite_IsAccepted` in [Session-Lifecycle](Session-Lifecycle.en.md) |
 
 ## SndContextShutdownGuardTests Details
 
@@ -39,13 +40,30 @@ Validates the full workflows of SndContext as the central orchestrator of the SN
 
 | Test Method | Trigger | Expected Behavior |
 |-------------|---------|-------------------|
-| `ProcessHook_ReadCapabilities_AreAvailable` | A Process hook reads progress state machines, blackboards, content, a template list, and the read-only archive | The view delegates correctly (`ok`) |
-| `BeforeQuitHook_ReadCapabilities_AreAvailable` | A BeforeQuit hook reads content/archive | The read-only view remains usable during teardown |
+| `ProcessHook_ReadCapabilities_AreAvailable` | A Process hook reads progress state machines, blackboards, typed content, a template list, a cloned template, typed archive files, and persistence observation | The view delegates correctly (`ok`) |
+| `BeforeQuitHook_ReadCapabilities_AreAvailable` | A BeforeQuit hook reads typed content/archive | The read-only view remains usable during teardown |
 | `BeforeSave_DirectArchiveWrite_IsInSnapshot` | A BeforeSave hook writes an extra file synchronously | The file appears in `current/extra` and the snapshot |
 | `BeforeSave_RetainedContextWrite_AfterSnapshot_ThrowsAndDoesNotWrite` | A BeforeSave hook queues a deferred archive write using the retained view | The next frame throws; neither `current/extra` nor the snapshot contains the file |
 | `BeforeSave_RetainedWriteObject_AndDelete_AfterWindow_Throw` | A retained BeforeSave view calls `WriteObject` and `DeleteFile` after the window closes | Both throw the write-window error and the existing extra file is preserved |
-| `BeforeSave_BackgroundSessionArchiveWrite_IsInSnapshot` | A background session's BeforeSave hook writes an extra file | The file appears in the snapshot; the context-wide window is open while the hook runs |
+| `BeforeSave_BackgroundSessionArchiveWrite_IsInSnapshot` | A background session's BeforeSave hook writes an extra file | The file appears in the snapshot; the save-scoped window is open while the hook runs |
 | `BeforeSave_RetainedViewRead_AfterWindow_IsAllowed` | A retained BeforeSave view reads an extra file after the window closes | The read succeeds and the value is observable in entity data |
+| `BeforeSave_RetainedViewWrite_InLaterSaveWindow_Throws` | A view retained from save 1 is used during save 2 | The write is rejected and no stale file reaches the second snapshot |
+| `BeforeSave_ContentAndArchiveReadWrite_AreAvailable` | A BeforeSave hook uses content clone/resolve/read plus archive read/write/delete | The values round-trip, the deleted file is absent, and the typed write is in the snapshot |
+
+## ProgressStateMachinePhaseGuardTests Details
+
+| Test Method | Trigger | Expected Behavior |
+|-------------|---------|-------------------|
+| `BeforeSave_CreateOrGetThroughRetainedRuntimeView_Throws` | A runtime view retained from `Process` calls `CreateOrGet` in `BeforeSave` | `InvalidOperationException`; no state-machine mutation |
+| `BeforeSave_TryGetThroughRetainedRuntimeView_IsAllowed` | A runtime view retained from `Process` calls `TryGet` in `BeforeSave` | The machine is found and the save completes |
+| `BeforeSave_CachedMachinePush_Throws` | A runtime view caches an `IStateMachine` and calls `Push` in `BeforeSave` | `InvalidOperationException`; the machine wrapper enforces the phase |
+| `BeforeSave_ContainerRemoveAndClearThroughRetainedRuntimeView_Throw` | A retained runtime view calls `Remove` and `Clear` in `BeforeSave` | Both throw; the machine remains |
+| `BeforeSave_CachedMachinePopAndFlush_Throw` | A cached `IStateMachine` calls `TryPopRuntime`, `TryPopOnQuit`, and `FlushAfterLoad` in `BeforeSave` | All three throw; `Peek` remains available |
+| `BeforeQuit_CreateOrGetThroughRetainedRuntimeView_Throws` | A runtime view retained from `Process` calls `CreateOrGet` in `BeforeQuit` | `InvalidOperationException`; shutdown completes without mutation |
+| `BeforeQuit_ObserverOnUnmountedProgressMutation_Throws` | An observer's `OnUnmounted` calls `CreateOrGet` during shutdown teardown | `InvalidOperationException`; the quit phase covers observer teardown |
+| `BeforeSave_SessionStateMachineMutation_Throws` | A BeforeSave hook mutates the session container through `entity.OwningSession` | `InvalidOperationException` naming the Session scope |
+| `BeforeSave_SessionStateMachineTryGet_IsAllowed` | A BeforeSave hook reads the session container after runtime creation | `TryGet` succeeds and the save completes |
+| `BeforeQuit_SessionStateMachineMutation_Throws` | A BeforeQuit hook mutates the session container | `InvalidOperationException`; shutdown completes without mutation |
 
 ## SndContextWorkflowTests Details
 

@@ -21,6 +21,9 @@ public class BeforeSaveArchiveWriteWindowTests
     private const string _deferredWriteIndex = "test.before_save.archive_deferred";
     private const string _retainedReadIndex = "test.before_save.archive_retained_read";
     private const string _guardedWriteIndex = "test.before_save.archive_guarded";
+    private const string _retainedWriteIndex = "test.before_save.archive_retained_write";
+    private const string _lateWriterIndex = "test.before_save.archive_late_writer";
+    private const string _capabilityIndex = "test.before_save.capability_probe";
 
     [Fact]
     public void BeforeSave_DirectArchiveWrite_IsInSnapshot()
@@ -173,6 +176,102 @@ public class BeforeSaveArchiveWriteWindowTests
         {
             _retained.Value = ctx;
             ctx.ArchiveFiles.WriteFile("guarded.json", DataSourceNode.CreateObject());
+        }
+    }
+
+    [Fact]
+    public void BeforeSave_RetainedViewWrite_InLaterSaveWindow_Throws()
+    {
+        RetainedWriteStrategy.Reset();
+        var harness = GameplaySimulationHarness.Create()
+            .WithStrategy(() => new RetainedWriteStrategy())
+            .WithStrategy(() => new LateWriterStrategy())
+            .Build();
+        harness.SpawnEntity("holder", [_retainedWriteIndex]);
+
+        harness.Context.Save.RequestSaveGame("first_save");
+        harness.Context.FlushFrame();
+
+        harness.RequestKillEntity("holder");
+        harness.DriveFrame();
+
+        harness.SpawnEntity("late_writer", [_lateWriterIndex]);
+        harness.Context.Save.RequestSaveGame("second_save");
+        var ex = Assert.Throws<InvalidOperationException>(() => harness.Context.FlushFrame());
+        Assert.Contains("BeforeSave hook", ex.Message, StringComparison.Ordinal);
+        Assert.False(harness.FileSystem.Exists("root/save_second_save/extra/stale.json"));
+    }
+
+    [Fact]
+    public void BeforeSave_ContentAndArchiveReadWrite_AreAvailable()
+    {
+        var harness = GameplaySimulationHarness.Create()
+            .WithStrategy(() => new CapabilityProbeStrategy())
+            .Build();
+        harness.FileSystem.SeedFile("res://maps/hook_templates.map", "probe: res://templates/probe.json");
+        harness.FileSystem.SeedFile("res://templates/probe.json", """
+            {
+                "name": "ProbeTemplate",
+                "node": { "pairs": {} },
+                "strategy": { "lifecycle_indices": [] },
+                "data": { "pairs": {} }
+            }
+            """);
+        harness.FileSystem.SeedFile("res://levels/hook_meta.json", "[]");
+        ((ISndContext)harness.Context).Content.Template.LoadTemplates("res://maps/hook_templates.map");
+        harness.SpawnEntity("capability_probe", [_capabilityIndex]);
+
+        harness.Context.Save.RequestSaveGame("capability_save");
+        harness.Context.FlushFrame();
+
+        Assert.Equal("ok", harness.GetEntityData<string>("capability_probe", "capability_result"));
+        Assert.True(harness.FileSystem.Exists("root/save_capability_save/extra/typed.json"));
+        Assert.False(harness.FileSystem.Exists("root/save_capability_save/extra/during.json"));
+    }
+
+    [StrategyIndex(_retainedWriteIndex)]
+    private sealed class RetainedWriteStrategy : LifecycleStrategyBase
+    {
+        private static readonly AsyncLocal<IBeforeSaveContext?> _retained = new();
+
+        public static IBeforeSaveContext? Retained => _retained.Value;
+
+        public static void Reset() => _retained.Value = null;
+
+        public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx) => _retained.Value = ctx;
+    }
+
+    [StrategyIndex(_lateWriterIndex)]
+    private sealed class LateWriterStrategy : LifecycleStrategyBase
+    {
+        public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx) =>
+            RetainedWriteStrategy.Retained!.ArchiveFiles.WriteFile("stale.json", DataSourceNode.CreateObject());
+    }
+
+    [StrategyIndex(_capabilityIndex)]
+    private sealed class CapabilityProbeStrategy : LifecycleStrategyBase
+    {
+        public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx)
+        {
+            ctx.ArchiveFiles.WriteFile("during.json", DataSourceNode.CreateObject());
+            ctx.ArchiveFiles.WriteObject("typed.json", 42);
+            using var written = ctx.ArchiveFiles.ReadFile("during.json");
+            var typed = ctx.ArchiveFiles.ReadObject<int>("typed.json");
+            var clone = ctx.Content.CloneTemplate("probe", "Cloned");
+            using var listNode = ctx.Content.ReadFile("res://levels/hook_meta.json");
+            var resolved = ctx.Content.ResolveMetaListFromJsonArray(listNode);
+            var loaded = ctx.Content.LoadMetaListFromFile("res://levels/hook_meta.json");
+            ctx.ArchiveFiles.DeleteFile("during.json");
+
+            entity.SetData(
+                "capability_result",
+                written.Kind == DataSourceNodeKind.Map
+                && typed == 42
+                && clone.Name == "Cloned"
+                && resolved.Count == 0
+                && loaded.Count == 0
+                    ? "ok"
+                    : "failed");
         }
     }
 }

@@ -128,7 +128,7 @@ The Core layer follows the Interface Segregation Principle (ISP); `ISndContext` 
 
 Additionally, `ISessionManager` and `ISessionRun` live in the Abstractions layer. `ISessionRun.GetSessionStateMachines()` returns `IStateMachineContainer` (Abstractions layer interface) rather than a concrete `StateMachineContainer`, ensuring the interface layer is fully decoupled from the Runtime implementation.
 
-Strategy hooks do not receive this facade. The kernel projects three capability views from the bound context — `IStrategyContext` for runtime hooks, `IBeforeSaveContext` for the save write window, and `IBeforeQuitContext` for teardown — and hands them to the entity at creation time. The views expose game state, deferred work, read-only content/archive access, and (only in `BeforeSave`) save-scoped archive writes; `Bootstrap`, `Shutdown`, save/load/switch/delete/continue, console submission, and the full static-write facade stay on `ISndContext` for host/UI code.
+Strategy hooks do not receive this facade. The kernel projects three capability views from the bound context — `IStrategyContext` for runtime hooks, `IBeforeSaveContext` for the save write window, and `IBeforeQuitContext` for teardown — and hands them to the entity at creation time. The views expose game state, deferred work, read-only content/archive access, and (only in `BeforeSave`) save-scoped archive writes bound to the window that created the view; progress state-machine mutation is phase-checked for a retained runtime view. `Bootstrap`, `Shutdown`, save/load/switch/delete/continue, console submission, and the full static-write facade stay on `ISndContext` for host/UI code.
 
 ### Adapter Layer Responsibilities (Only Two)
 

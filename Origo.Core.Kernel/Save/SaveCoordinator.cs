@@ -123,7 +123,7 @@ internal sealed class SaveCoordinator
 
             progressSmNode =
                 ((StateMachineContainer)_progressStateMachines).SerializeToNode(_progressRuntime.ConverterRegistry);
-            sessionSmNode = ((StateMachineContainer)fgSession.GetSessionStateMachines())
+            sessionSmNode = ((SessionRun)fgSession).GetSessionStateMachines()
                 .SerializeToNode(_progressRuntime.ConverterRegistry);
 
             payload = saveContext.SaveGame(

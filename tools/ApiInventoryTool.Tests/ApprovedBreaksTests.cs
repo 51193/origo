@@ -65,7 +65,7 @@ public class ApprovedBreaksTests
             Assert.Equal("Pre-1.0 nullable annotation correction", entry.Reason);
             Assert.Equal("replacement", entry.Migration!.Kind);
             Assert.Equal("IBlackboard.TryGet<T> returning (bool found, T? value)", entry.Migration.Replacement);
-            Assert.Equal(CurrentSourceRelease(), entry.Migration.Release);
+            Assert.Equal("0.2.0", entry.Migration.Release);
         }
         finally
         {
@@ -104,7 +104,7 @@ public class ApprovedBreaksTests
             var entry = Assert.Single(result.Breaks);
             Assert.Equal("none", entry.Migration!.Kind);
             Assert.Equal("test-waiver", entry.Migration.WaiverId);
-            Assert.Equal(CurrentSourceRelease(), entry.Migration.Release);
+            Assert.Equal("0.2.0", entry.Migration.Release);
             Assert.Null(entry.Migration.Replacement);
         }
         finally

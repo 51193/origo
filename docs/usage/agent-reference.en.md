@@ -146,12 +146,16 @@ Strategy hooks receive a capability-scoped view, not the host facade:
 | Hook(s) | Context | Capabilities |
 |---|---|---|
 | `Process`, `AfterSpawn`, `AfterLoad`, `AfterAdd`, `BeforeRemove`, `BeforeDead`, observer hooks, active `Invoke` | `IStrategyContext` | blackboards, deferred work, progress state machines, read-only archive/content, and template/entity-list resolution |
-| `BeforeSave` | `IBeforeSaveContext` | blackboards, deferred work, read-only content; `IStrategyArchiveWriteAccess` archive writes only while the hook runs; no state machines |
-| `BeforeQuit` | `IBeforeQuitContext` | blackboards, deferred work, read-only content/archive; no writes or state machines |
+| `BeforeSave` | `IBeforeSaveContext` | blackboards, deferred work, read-only content; `IStrategyArchiveWriteAccess` archive writes only during the window that created the view; no progress or session state-machine mutation |
+| `BeforeQuit` | `IBeforeQuitContext` | blackboards, deferred work, read-only content/archive; no writes or progress/session state-machine mutation |
 
 A save is written as one consistent snapshot: only `BeforeSave` may write
-save-scoped `extra/` files, writes outside the hook window throw, and the save
-workflow installs the snapshot.
+save-scoped `extra/` files, writes outside the save window that created the
+context throw (including a view retained from an earlier save), and the save
+workflow installs the snapshot. A runtime `IStrategyContext` retained into
+`BeforeSave`/`BeforeQuit` may read progress state machines, and session-level
+state machines reached through `entity.OwningSession` stay readable, but
+container and machine mutations throw in both cases.
 Hooks cannot call `Bootstrap`, `Shutdown`, save/load/continue/delete/level-switch,
 submit console commands, or write static resources. Persistence and lifecycle
 orchestration are host/UI operations on `ISndContext.Persistence`; gameplay

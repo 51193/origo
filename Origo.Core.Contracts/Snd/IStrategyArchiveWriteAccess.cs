@@ -6,7 +6,7 @@ namespace Origo.Core.Snd;
 ///     Writable save-scoped archive access for <c>BeforeSave</c> hooks. It
 ///     extends the read-only <see cref="IStrategyArchiveReadAccess" /> so a
 ///     read helper can be shared across hook phases, while writes and deletes
-///     are accepted only while a <c>BeforeSave</c> hook is executing.
+///     are accepted only during the save window that created the view.
 /// </summary>
 public interface IStrategyArchiveWriteAccess : IStrategyArchiveReadAccess
 {

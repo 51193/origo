@@ -6,21 +6,23 @@ namespace Origo.Core.Snd;
 
 /// <summary>
 ///     BeforeSave-only writable view over the save archive. Reads are always
-///     available; writes and deletes require the context-wide BeforeSave hook
-///     window, so a retained view cannot mutate the live <c>current/</c>
-///     directory after the save snapshot has been installed.
+///     available; writes and deletes require the save-scoped BeforeSave hook
+///     window that created this view, so a view retained from an earlier save
+///     cannot mutate the live <c>current/</c> directory.
 /// </summary>
 internal sealed class SndBeforeSaveArchiveAccess : IStrategyArchiveWriteAccess
 {
     private readonly ISndArchiveFileAccess _inner;
     private readonly SndContext _owner;
+    private readonly long _windowId;
 
-    internal SndBeforeSaveArchiveAccess(ISndArchiveFileAccess inner, SndContext owner)
+    internal SndBeforeSaveArchiveAccess(ISndArchiveFileAccess inner, SndContext owner, long windowId)
     {
         ArgumentNullException.ThrowIfNull(inner);
         ArgumentNullException.ThrowIfNull(owner);
         _inner = inner;
         _owner = owner;
+        _windowId = windowId;
     }
 
     /// <inheritdoc />
@@ -55,11 +57,12 @@ internal sealed class SndBeforeSaveArchiveAccess : IStrategyArchiveWriteAccess
 
     private void ThrowIfWriteWindowClosed()
     {
-        if (_owner.IsBeforeSaveHookActive)
+        if (_owner.IsBeforeSaveWindowActive(_windowId))
             return;
 
         throw new InvalidOperationException(
-            "Save archive writes are only allowed while a BeforeSave hook is executing. " +
-            "A retained IBeforeSaveContext cannot write after the save snapshot is installed.");
+            "Save archive writes are only allowed during the BeforeSave hook window that " +
+            "received this context. A retained IBeforeSaveContext cannot write after its " +
+            "save snapshot is installed or into a later save.");
     }
 }

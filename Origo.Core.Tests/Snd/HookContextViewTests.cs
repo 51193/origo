@@ -28,6 +28,18 @@ public class HookContextViewTests
             .WithStrategy(() => new ReadCapabilitiesStrategy())
             .Build();
         harness.FileSystem.SeedFile("res://levels/hook_context_list.json", "[]");
+        harness.FileSystem.SeedFile("res://levels/hook_context_typed.json", "42");
+        harness.FileSystem.SeedFile("res://maps/hook_templates.map", "probe: res://templates/probe.json");
+        harness.FileSystem.SeedFile("res://templates/probe.json", """
+            {
+                "name": "ProbeTemplate",
+                "node": { "pairs": {} },
+                "strategy": { "lifecycle_indices": [] },
+                "data": { "pairs": {} }
+            }
+            """);
+        harness.FileSystem.SeedFile("root/current/extra/runtime.json", "42");
+        ((ISndContext)harness.Context).Content.Template.LoadTemplates("res://maps/hook_templates.map");
         harness.SpawnEntity("read_probe", [_readIndex]);
 
         harness.DriveFrame();
@@ -41,6 +53,7 @@ public class HookContextViewTests
         var harness = GameplaySimulationHarness.Create()
             .WithStrategy(() => new QuitReadStrategy())
             .Build();
+        harness.FileSystem.SeedFile("root/current/extra/quit.json", "42");
         harness.SpawnEntity("quit_probe", [_quitReadIndex]);
 
         harness.Context.Shutdown();
@@ -61,12 +74,25 @@ public class HookContextViewTests
 
             using var node = ctx.Content.ReadFile("entry.json");
             var metaList = ctx.Content.LoadMetaListFromFile("res://levels/hook_context_list.json");
+            using var listNode = ctx.Content.ReadFile("res://levels/hook_context_list.json");
+            var resolved = ctx.Content.ResolveMetaListFromJsonArray(listNode);
+            var staticTyped = ctx.Content.ReadObject<int>("res://levels/hook_context_typed.json");
+            var clone = ctx.Content.CloneTemplate("probe", "Cloned");
+            using var archiveNode = ctx.ArchiveFiles.ReadFile("runtime.json");
+            var archiveTyped = ctx.ArchiveFiles.ReadObject<int>("runtime.json");
             var ok = ctx.ProgressStateMachines is not null
                      && ctx.SystemBlackboard is not null
                      && ctx.ProgressBlackboard is not null
                      && ctx.Content.FileExists("entry.json")
                      && node.Kind == DataSourceNodeKind.Map
                      && metaList.Count == 0
+                     && resolved.Count == 0
+                     && staticTyped == 42
+                     && clone.Name == "Cloned"
+                     && archiveNode.As<int>() == 42
+                     && archiveTyped == 42
+                     && ctx.GetPendingPersistenceRequestCount() == 0
+                     && ctx.IsPersistenceIdle
                      && !ctx.ArchiveFiles.FileExists("missing.json");
             entity.SetData("hook_context_done", true);
             entity.SetData("hook_context_read", ok ? "ok" : "failed");
@@ -83,8 +109,12 @@ public class HookContextViewTests
         public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx)
         {
             using var node = ctx.Content.ReadFile("entry.json");
+            using var archiveNode = ctx.ArchiveFiles.ReadFile("quit.json");
+            var archiveTyped = ctx.ArchiveFiles.ReadObject<int>("quit.json");
             _result.Value = node.Kind == DataSourceNodeKind.Map
                             && ctx.Content.FileExists("entry.json")
+                            && archiveNode.As<int>() == 42
+                            && archiveTyped == 42
                             && !ctx.ArchiveFiles.FileExists("missing.json")
                 ? "ok"
                 : "failed";

@@ -32,35 +32,44 @@ All three expose `SystemBlackboard`/`ProgressBlackboard`,
 `ArchiveFiles` is `IStrategyArchiveReadAccess` except in `BeforeSave`, where it
 is the writable `IStrategyArchiveWriteAccess` derived from it. A save is
 written as one consistent snapshot: `BeforeSave` is the only write window, and
-the save workflow installs the snapshot. Writes are accepted only while a
-`BeforeSave` hook is executing (the window is context-wide); retaining the
-context and writing after the hook throws instead of silently mutating
-`current/` after the snapshot. Queue business work for other side effects, but
-perform archive writes synchronously inside `BeforeSave`. Save/load/switch/
-delete/continue are never exposed by a hook view; gameplay signals the host,
-which owns the orchestration.
+the save workflow installs the snapshot. Writes are accepted only during the
+save window that created the `IBeforeSaveContext`; a view retained from an
+earlier save is rejected, so it can neither mutate `current/` after its
+snapshot nor write into a later save. Reads stay available. Queue business work
+for other side effects, but perform archive writes synchronously inside
+`BeforeSave`. Save/load/switch/delete/continue are never exposed by a hook
+view; gameplay signals the host, which owns the orchestration.
+
+The hook parameter is phase-scoped, and the runtime view is also phase-checked:
+a runtime `IStrategyContext` retained into `BeforeSave` or `BeforeQuit` may
+read progress state machines but mutating the container or a machine throws.
+Session-level state machines reached through `entity.OwningSession` are
+phase-checked the same way: reads stay available, while container and machine
+mutation throws. Mutate state machines from a normal runtime hook instead.
 
 ### Host-Owned Persistence and Lifecycle
 
-Every persistence/lifecycle entry point is called on the host/UI `ISndContext`
+Persistence/lifecycle entry points are called on the host/UI `ISndContext`
 ([`OrigoHost.Context`](../Origo.Core/README.en.md) or
-`OrigoDefaultEntry.Context`) and is queued as system deferred work executed by
-the next frame:
+`OrigoDefaultEntry.Context`). Queued operations execute on the next frame;
+synchronous operations run and throw at the call site:
 
-| Operation | Host API |
-|---|---|
-| Save | `Persistence.Save.RequestSaveGame` / `RequestSaveGameAuto` |
-| Load | `Persistence.Save.RequestLoadGame` |
-| Continue | `Persistence.Save.SetContinueTarget` then `Persistence.Lifecycle.RequestContinueGame` |
-| Initial / main-menu entry | `Persistence.Lifecycle.RequestLoadInitialSave` / `RequestLoadMainMenuEntrySave` |
-| Delete a slot | `Persistence.Save.DeleteSave` |
-| Foreground switch | `Persistence.Save.RequestSwitchForegroundLevel` / `RequestSwapForegroundLevel` |
+| Operation | Host API | Execution |
+|---|---|---|
+| Save | `Persistence.Save.RequestSaveGame` / `RequestSaveGameAuto` | queued |
+| Load | `Persistence.Save.RequestLoadGame` | queued |
+| Continue | `Persistence.Save.SetContinueTarget` then `Persistence.Lifecycle.RequestContinueGame` | synchronous then queued |
+| Initial / main-menu entry | `Persistence.Lifecycle.RequestLoadInitialSave` / `RequestLoadMainMenuEntrySave` | queued |
+| Delete a slot | `Persistence.Save.DeleteSave` | synchronous |
+| Foreground switch | `Persistence.Save.RequestSwitchForegroundLevel` / `RequestSwapForegroundLevel` | queued |
+| Save listing | `Persistence.Save.ListSaves` / `ListSavesWithMetaData` | synchronous |
 
 After enqueueing, advance the frame and observe `IsPersistenceIdle` or
-`GetPendingPersistenceRequestCount`; errors surface from the frame. The
-Evolution Demo is the reference host: `DemoUi.saveload.cs` drives load/save/
-continue/delete, `DemoUi.cs` drives foreground box switching and autosave, and
-`DemoSmokeRunner.cs` drives the headless switch check.
+`GetPendingPersistenceRequestCount`; asynchronous errors surface from the
+frame, while `DeleteSave`, `SetContinueTarget`, and the list methods throw
+immediately. The Evolution Demo is the reference host: `DemoUi.saveload.cs`
+drives load/save/continue/delete, `DemoUi.cs` drives foreground box switching
+and autosave, and `DemoSmokeRunner.cs` drives the headless switch check.
 
 Game logic that must request a save or a transition signals the host instead of
 calling a persistence API. A session/entity/progress blackboard request read by

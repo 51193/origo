@@ -258,12 +258,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `ctx.SystemBlackboard`, `ctx.ProgressBlackboard`,
   `ctx.EnqueueBusinessDeferred`, `ctx.ProgressStateMachines`, `ctx.Content`,
   and `ctx.ArchiveFiles`. Save-scoped archive writes are limited to the
-  `BeforeSave` hook window through `IStrategyArchiveWriteAccess` (a writable
-  extension of the read-only `IStrategyArchiveReadAccess`); a retained
-  `IBeforeSaveContext` view throws after the hook instead of mutating
-  `current/` after the snapshot, so a save is installed as one consistent
-  snapshot. `BeforeSave` and `BeforeQuit` do not expose progress state
-  machines; mutate them from a runtime hook instead. Host/UI code drives
+  `BeforeSave` hook window that received the context through
+  `IStrategyArchiveWriteAccess` (a writable extension of the read-only
+  `IStrategyArchiveReadAccess`); a view retained from an earlier save is
+  rejected instead of mutating `current/` after the snapshot or during a later
+  save, so a save is installed as one consistent snapshot. `BeforeSave` and
+  `BeforeQuit` do not expose progress state machines; the runtime view and
+  `entity.OwningSession` are also phase-checked, so mutating a progress or
+  session state-machine container or machine from those phases throws while
+  reads remain available. Host/UI code drives
   persistence through `ISndContext.Persistence`; gameplay that needs a
   checkpoint or transition signals the host through a session/progress
   blackboard or a host-owned request queue, and the host applies it at a frame

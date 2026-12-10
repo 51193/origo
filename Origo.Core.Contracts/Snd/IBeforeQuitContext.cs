@@ -5,8 +5,9 @@ namespace Origo.Core.Snd;
 /// <summary>
 ///     Context passed to <c>BeforeQuit</c> hooks during entity teardown. It is
 ///     read-only for save-scoped files and exposes no persistence/lifecycle
-///     orchestration or progress state-machine mutation; host/UI code owns
-///     those operations.
+///     orchestration or progress state-machine mutation. Persistence/lifecycle
+///     orchestration stays host/UI-only; progress state machines are owned by
+///     the runtime hook view and are not available to this hook.
 /// </summary>
 public interface IBeforeQuitContext : ISndBlackboardAccess, ISndDeferredActions
 {

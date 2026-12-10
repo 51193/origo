@@ -5,17 +5,19 @@ namespace Origo.Core.Snd;
 /// <summary>
 ///     Context passed to <c>BeforeSave</c> hooks while the save workflow owns
 ///     the progress run. The save-scoped extra/ files are writable here so the
-///     save is written as one consistent unit; save requests, progress
-///     state-machine mutation, and other persistence/lifecycle orchestration
-///     stay host/UI-only.
+///     save is written as one consistent unit. Save requests and other
+///     persistence/lifecycle orchestration stay host/UI-only; progress
+///     state machines are owned by the runtime hook view and are not available
+///     to this hook.
 /// </summary>
 public interface IBeforeSaveContext : ISndBlackboardAccess, ISndDeferredActions
 {
     /// <summary>
     ///     Save-scoped extra/ file access. Reads stay available; writes are
-    ///     accepted only while a BeforeSave hook is executing (the window is
-    ///     context-wide), so a retained view cannot write after the snapshot is
-    ///     installed.
+    ///     accepted only during the save window that created this context.
+    ///     A view retained from an earlier save is rejected, so it cannot
+    ///     mutate <c>current/</c> after its snapshot is installed or during a
+    ///     later save.
     /// </summary>
     IStrategyArchiveWriteAccess ArchiveFiles { get; }
 

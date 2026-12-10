@@ -48,7 +48,7 @@ harness.TriggerBeforeQuit();
 
 Hook trigger methods: `TriggerAfterSpawn` / `TriggerAfterLoad` / `TriggerAfterAdd` / `TriggerBeforeRemove` / `TriggerBeforeSave` / `TriggerBeforeQuit` / `TriggerBeforeDead`
 
-`TriggerBeforeSave` opens and closes the same save-scoped archive write window as the production save workflow: `ctx.ArchiveFiles` writes succeed inside the hook and throw after it returns, so a test cannot accidentally rely on writes outside `BeforeSave`.
+`TriggerBeforeSave` opens and closes a save-scoped archive write window equivalent to the production save workflow (the harness models it with a depth counter): `ctx.ArchiveFiles` writes succeed inside the hook and throw after it returns, so a test cannot accidentally rely on writes outside `BeforeSave`.
 
 ### Phase 3: Inspect
 

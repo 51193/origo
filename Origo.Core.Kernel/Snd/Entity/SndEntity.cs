@@ -247,6 +247,12 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
 
     void IEntityLifecycle.FireBeforeSaveHooks() => _strategyManager.TriggerBeforeSave(this, _contexts.BeforeSave);
 
+    void IEntityLifecycle.FireBeforeSaveHooks(IBeforeSaveContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        _strategyManager.TriggerBeforeSave(this, context);
+    }
+
     void IEntityLifecycle.FireBeforeQuitHooks() => _strategyManager.TriggerBeforeQuit(this, _contexts.BeforeQuit);
 
     void IEntityLifecycle.FireBeforeDeadHooks() => _strategyManager.TriggerBeforeDead(this, _contexts.Strategy);

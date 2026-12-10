@@ -1,3 +1,4 @@
+using Origo.Core.Snd;
 using Origo.Core.Snd.Metadata;
 
 namespace Origo.Core.Abstractions.Entity;
@@ -32,7 +33,16 @@ internal interface IEntityLifecycle
     void FireAfterLoadHooks();
 
     /// <summary>
-    ///     Phase 2: Fire BeforeSave hooks on entity strategies.
+    ///     Phase 2: Fire BeforeSave hooks on entity strategies using the
+    ///     save-scoped context supplied by the session run.
+    /// </summary>
+    void FireBeforeSaveHooks(IBeforeSaveContext context);
+
+    /// <summary>
+    ///     Phase 2: Fire BeforeSave hooks with the entity's shared fallback
+    ///     context. Reserved for direct entity tests; the save workflow uses
+    ///     <see cref="FireBeforeSaveHooks(IBeforeSaveContext)" /> so a detached
+    ///     shared view cannot write.
     /// </summary>
     void FireBeforeSaveHooks();
 

@@ -552,6 +552,7 @@ public class SndEntityFactoryRollbackTests
         public void RecoverForLifecycle(SndMetaData metaData) => throw new NotSupportedException();
         public void FireAfterSpawnHooks() => throw new InvalidOperationException("Intentional AfterSpawn failure.");
         public void FireAfterLoadHooks() => ThrowIfDetached();
+        public void FireBeforeSaveHooks(IBeforeSaveContext context) => ThrowIfDetached();
         public void FireBeforeSaveHooks() => ThrowIfDetached();
         public void FireBeforeQuitHooks() => ThrowIfDetached();
         public void FireBeforeDeadHooks() => ThrowIfDetached();
@@ -694,6 +695,7 @@ public class SndEntityFactoryRollbackTests
         public void RecoverForLifecycle(SndMetaData metaData) => throw new NotSupportedException();
         public void FireAfterSpawnHooks() => throw new InvalidOperationException("Intentional AfterSpawn failure.");
         public void FireAfterLoadHooks() => throw new NotSupportedException();
+        public void FireBeforeSaveHooks(IBeforeSaveContext context) => throw new NotSupportedException();
         public void FireBeforeSaveHooks() => throw new NotSupportedException();
         public void FireBeforeQuitHooks() => throw new NotSupportedException();
         public void FireBeforeDeadHooks() => throw new NotSupportedException();

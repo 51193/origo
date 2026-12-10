@@ -25,8 +25,21 @@ Repository-facing maintenance changes that do not change user-visible runtime, p
   delegation base, the internal scene-host port binds `SndHookContexts`
   explicitly instead of downcasting the facade, and the BeforeSave archive
   capability is the read-only-derived `IStrategyArchiveWriteAccess`. The test
-  harness now enforces the same BeforeSave write window, and the shutdown test
+  harness now enforces an equivalent BeforeSave write window, and the shutdown test
   channel fails explicitly when a test forgets to bind its context.
+- **Retained hook views are phase-checked** — `SessionRun` now gives each
+  BeforeSave pass a save-scoped context with a window id, so a view retained
+  from an earlier save is rejected; `IEntityLifecycle` carries the context
+  through an internal overload while the parameterless form remains for direct
+  entity tests. The runtime view wraps progress state-machine containers and
+  machines (progress and session) in phase-aware proxies: reads stay available
+  during `BeforeSave` and `BeforeQuit`, while mutations throw; observer
+  `OnUnmounted` during quit runs under the same quit phase guard.
+- **Approved-break parsing fixtures are decoupled from the source release** —
+  the two fixture-based parsing tests assert their own `0.2.0` literal, while
+  the tracked-file test keeps deriving the current development release from
+  `Directory.Build.props`. This avoids breaking unrelated parsing tests at the
+  next baseline advance.
 - **Demo continue smoke uses a fresh user-data home** — the Bash and
   PowerShell gates ran the continue acceptance smoke in the benchmark
   smoke's home, so the "no save slot" branch still saw the benchmark

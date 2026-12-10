@@ -21,6 +21,12 @@ using Origo.Core.Snd.Scene;
 namespace Origo.Core.Snd;
 
 /// <summary>
+///     A single save-scoped BeforeSave hook window: the side-effect-free id
+///     that authorizes writes and the phase-specific context bound to it.
+/// </summary>
+internal readonly record struct SndBeforeSaveHookWindow(long Id, IBeforeSaveContext Context);
+
+/// <summary>
 ///     Host/UI SND runtime context: blackboard access, deferred actions,
 ///     template resolution, console I/O, state machines, file I/O, save/load
 ///     operations, and lifecycle orchestration. Strategy hooks receive the
@@ -49,6 +55,7 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource
     {
         Workflow,
         BeforeSave,
+        BeforeQuit,
         SwitchTeardown,
     }
 
@@ -63,6 +70,8 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource
             "SndContext.Shutdown cannot run while a level switch is tearing down the foreground."),
         (SndBlockingPhase.BeforeSave,
             "SndContext.Shutdown cannot run while a BeforeSave hook is executing."),
+        (SndBlockingPhase.BeforeQuit,
+            "SndContext.Shutdown cannot run while a BeforeQuit hook is executing."),
         (SndBlockingPhase.Workflow,
             "SndContext.Shutdown cannot run while a lifecycle workflow (load/save/change-level) is in progress."),
     ];
@@ -73,8 +82,10 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource
     internal int _pendingPersistenceRequests;
     internal ProgressRun? _progressRun;
     private readonly List<SndBlockingPhase> _blockingPhases = [];
+    private readonly List<long> _beforeSaveWindowIds = [];
     private SndBootstrapPhase _bootstrapPhase;
     private SndHookContexts? _hookContexts;
+    private long _nextBeforeSaveWindowId;
 
     /// <summary>
     ///     Constructs the SND context and initializes all companion objects,
@@ -395,7 +406,7 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource
     /// <summary>Entity-facing capability views; each hook phase receives only its view.</summary>
     internal SndHookContexts HookContexts => _hookContexts ??= new SndHookContexts(
         new SndStrategyContext(this),
-        new SndBeforeSaveContext(this),
+        new SndBeforeSaveContext(this, windowId: 0),
         new SndBeforeQuitContext(this));
 
     /// <inheritdoc />
@@ -465,11 +476,15 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource
     internal void EndWorkflow() => PopBlockingPhase(SndBlockingPhase.Workflow);
 
     /// <summary>
-    ///     True while any session's BeforeSave hooks are executing. The write
-    ///     window is context-wide, not per session: a retained view can write
-    ///     while any BeforeSave hook in this context is running.
+    ///     True while any session's BeforeSave hooks are executing. Session-set
+    ///     mutation (create/destroy session) is forbidden during that window
+    ///     because SaveCoordinator already snapshotted the topology and session
+    ///     list that will be serialized.
     /// </summary>
     internal bool IsBeforeSaveHookActive => HasBlockingPhase(SndBlockingPhase.BeforeSave);
+
+    /// <summary>True while any session's BeforeQuit hooks are executing.</summary>
+    internal bool IsBeforeQuitHookActive => HasBlockingPhase(SndBlockingPhase.BeforeQuit);
 
     /// <summary>
     ///     True while BeforeSave hooks are executing. Session-set mutation
@@ -479,9 +494,53 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource
     /// </summary>
     internal bool IsSessionSetMutationForbidden => IsBeforeSaveHookActive;
 
-    internal void EnterBeforeSaveSessionMutationGuard() => PushBlockingPhase(SndBlockingPhase.BeforeSave);
+    /// <summary>
+    ///     Opens one save-scoped BeforeSave hook window and returns the
+    ///     phase-specific context bound to its id. A view retained from an
+    ///     earlier window is rejected by <see cref="IsBeforeSaveWindowActive" />.
+    /// </summary>
+    internal SndBeforeSaveHookWindow BeginBeforeSaveHookWindow()
+    {
+        PushBlockingPhase(SndBlockingPhase.BeforeSave);
+        var id = ++_nextBeforeSaveWindowId;
+        _beforeSaveWindowIds.Add(id);
+        return new SndBeforeSaveHookWindow(id, new SndBeforeSaveContext(this, id));
+    }
 
-    internal void ExitBeforeSaveSessionMutationGuard() => PopBlockingPhase(SndBlockingPhase.BeforeSave);
+    /// <summary>Closes the active save-scoped BeforeSave hook window.</summary>
+    internal void EndBeforeSaveHookWindow(long windowId)
+    {
+        if (_beforeSaveWindowIds.Count == 0 || _beforeSaveWindowIds[^1] != windowId)
+            throw new InvalidOperationException(
+                $"BeforeSave hook window '{windowId}' is not the active window.");
+        _beforeSaveWindowIds.RemoveAt(_beforeSaveWindowIds.Count - 1);
+        PopBlockingPhase(SndBlockingPhase.BeforeSave);
+    }
+
+    /// <summary>True while the given save-scoped BeforeSave write window is active.</summary>
+    internal bool IsBeforeSaveWindowActive(long windowId) =>
+        windowId != 0 && _beforeSaveWindowIds.Contains(windowId);
+
+    /// <summary>Enters the BeforeQuit hook phase for state-machine mutation guards.</summary>
+    internal void EnterBeforeQuitHookGuard() => PushBlockingPhase(SndBlockingPhase.BeforeQuit);
+
+    /// <summary>Exits the BeforeQuit hook phase.</summary>
+    internal void ExitBeforeQuitHookGuard() => PopBlockingPhase(SndBlockingPhase.BeforeQuit);
+
+    /// <summary>
+    ///     Rejects state-machine mutation while a save/quit hook phase is
+    ///     active. A retained view must not drive game logic from those phases;
+    ///     reads remain available.
+    /// </summary>
+    /// <param name="scope">The state-machine scope named in the error.</param>
+    internal void ThrowIfStateMachineMutationForbidden(string scope)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(scope);
+        if (IsBeforeSaveHookActive || IsBeforeQuitHookActive)
+            throw new InvalidOperationException(
+                $"{scope} state machines cannot be mutated from a BeforeSave or BeforeQuit hook. " +
+                "Mutate them from a runtime hook instead.");
+    }
 
     private bool HasBlockingPhase(SndBlockingPhase phase) => _blockingPhases.Contains(phase);
 
