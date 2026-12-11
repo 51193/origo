@@ -265,8 +265,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   save, so a save is installed as one consistent snapshot. `BeforeSave` and
   `BeforeQuit` do not expose progress state machines; the runtime view and
   `entity.OwningSession` are also phase-checked, so mutating a progress or
-  session state-machine container or machine from those phases throws while
-  reads remain available. Host/UI code drives
+  session state-machine container or machine while those phases are active
+  throws while reads remain available. The restriction is phase-wide: runtime
+  hooks invoked from a save/quit hook (for example a spawned entity's
+  `AfterSpawn`, `AfterAdd`, or an active `Invoke`) are also rejected, and
+  state-machine `OnPopBeforeQuit` hooks run under the same quit guard. Save/quit
+  work must not drive game logic. Host/UI code drives
   persistence through `ISndContext.Persistence`; gameplay that needs a
   checkpoint or transition signals the host through a session/progress
   blackboard or a host-owned request queue, and the host applies it at a frame

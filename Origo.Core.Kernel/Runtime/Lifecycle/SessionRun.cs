@@ -224,7 +224,14 @@ internal sealed class SessionRun : ISessionRun, IDisposable
 
             try
             {
-                _sessionScope.StateMachines.PopAllOnQuit();
+                // State-machine quit hooks are quit-time code too; run them
+                // under the BeforeQuit guard so a retained runtime view cannot
+                // mutate progress/session state machines while the framework is
+                // popping the stacks.
+                if (_sndContext is SndContext quitGuard)
+                    quitGuard.RunBeforeQuitHookPhase(_sessionScope.StateMachines.PopAllOnQuit);
+                else
+                    _sessionScope.StateMachines.PopAllOnQuit();
             }
             finally
             {

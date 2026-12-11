@@ -23,7 +23,7 @@ Validates the full workflows of SndContext as the central orchestrator of the SN
 | `TemplateAccessPublicPathTests.cs` | Public `ISndTemplateAccess` path: cloning templates then session spawn, runtime template/alias map loading, JSON entity-list template shorthand resolution |
 | `HookContextViewTests.cs` | Real `SndContext` hook views: progress state machines, typed content/archive reads, template cloning and meta-list resolution, persistence observation, and BeforeQuit reads |
 | `HookContextsValidationTests.cs` | `SndHookContexts.Validate` and scene-host bind reject a null runtime/BeforeSave/BeforeQuit view at the boundary |
-| `ProgressStateMachinePhaseGuardTests.cs` | A retained runtime view may read progress state machines during `BeforeSave`/`BeforeQuit`, but container and cached-machine mutations throw; session-level state machines use the same guard; normal runtime mutation still works |
+| `ProgressStateMachinePhaseGuardTests.cs` | The phase guard is phase-wide: a retained or fresh runtime view may read progress state machines during `BeforeSave`/`BeforeQuit`, but container and cached-machine mutations throw, including from runtime hooks invoked by a save/quit hook (spawned entity `AfterSpawn`, active `Invoke`, observer callbacks) and from progress/session state-machine `OnPopBeforeQuit` hooks; session-level state machines use the same guard; normal runtime mutation still works |
 | `BeforeSaveArchiveWriteWindowTests.cs` | Direct and background-session `BeforeSave` archive writes are included in the snapshot; content/typed archive read-write and successful object/delete paths work; a retained view's deferred write, `WriteObject`, and `DeleteFile` after the window fail fast, and a view retained into a later save is rejected. The level-switch window is covered by `SwitchForeground_BeforeSaveArchiveWrite_IsAccepted` in [Session-Lifecycle](Session-Lifecycle.en.md) |
 
 ## SndContextShutdownGuardTests Details
@@ -64,6 +64,9 @@ Validates the full workflows of SndContext as the central orchestrator of the SN
 | `BeforeSave_SessionStateMachineMutation_Throws` | A BeforeSave hook mutates the session container through `entity.OwningSession` | `InvalidOperationException` naming the Session scope |
 | `BeforeSave_SessionStateMachineTryGet_IsAllowed` | A BeforeSave hook reads the session container after runtime creation | `TryGet` succeeds and the save completes |
 | `BeforeQuit_SessionStateMachineMutation_Throws` | A BeforeQuit hook mutates the session container | `InvalidOperationException`; shutdown completes without mutation |
+| `BeforeSave_SpawnedEntityAfterSpawnMutation_Throws` | A BeforeSave hook spawns an entity whose `AfterSpawn` calls `CreateOrGet` | `InvalidOperationException` naming the active save phase; the save is not written; the spawned entity is rolled back |
+| `BeforeQuit_ProgressStateMachineOnPopMutation_Throws` | A progress state machine's `OnPopBeforeQuit` uses a captured runtime view to create another machine | The quit phase guard rejects it; shutdown completes without mutation |
+| `BeforeQuit_SessionStateMachineOnPopMutation_Throws` | A session state machine's `OnPopBeforeQuit` uses a captured session view to create another machine | The quit phase guard rejects it; shutdown completes without mutation |
 
 ## SndContextWorkflowTests Details
 

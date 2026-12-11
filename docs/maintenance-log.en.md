@@ -27,14 +27,19 @@ Repository-facing maintenance changes that do not change user-visible runtime, p
   capability is the read-only-derived `IStrategyArchiveWriteAccess`. The test
   harness now enforces an equivalent BeforeSave write window, and the shutdown test
   channel fails explicitly when a test forgets to bind its context.
-- **Retained hook views are phase-checked** — `SessionRun` now gives each
-  BeforeSave pass a save-scoped context with a window id, so a view retained
-  from an earlier save is rejected; `IEntityLifecycle` carries the context
-  through an internal overload while the parameterless form remains for direct
-  entity tests. The runtime view wraps progress state-machine containers and
-  machines (progress and session) in phase-aware proxies: reads stay available
-  during `BeforeSave` and `BeforeQuit`, while mutations throw; observer
-  `OnUnmounted` during quit runs under the same quit phase guard.
+- **Save/quit phases use phase-wide state-machine guards** — `SessionRun` now
+  gives each BeforeSave pass a save-scoped context with a window id, so a view
+  retained from an earlier save is rejected; `IEntityLifecycle` carries the
+  context through an internal overload while the parameterless form remains for
+  direct entity tests. The runtime view wraps progress state-machine containers
+  and machines (progress and session) in phase-aware proxies: reads stay
+  available while a `BeforeSave`/`BeforeQuit` phase is active, while mutations
+  throw. The guard is phase-wide, so runtime hooks invoked from a save/quit hook
+  (spawned entity `AfterSpawn`, `AfterAdd`, active `Invoke`, observer
+  `OnMounted`/`OnDataChanged`/`OnUnmounted`) are covered too; progress/session
+  state-machine `OnPopBeforeQuit` hooks run under the same quit guard. The
+  strategy harness projects a separate read-only `Content` object so a test
+  cannot cast the phase view to the host `ISndTemplateAccess`.
 - **Approved-break parsing fixtures are decoupled from the source release** —
   the two fixture-based parsing tests assert their own `0.2.0` literal, while
   the tracked-file test keeps deriving the current development release from

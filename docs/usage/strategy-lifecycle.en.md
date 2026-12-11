@@ -41,11 +41,15 @@ for other side effects, but perform archive writes synchronously inside
 view; gameplay signals the host, which owns the orchestration.
 
 The hook parameter is phase-scoped, and the runtime view is also phase-checked:
-a runtime `IStrategyContext` retained into `BeforeSave` or `BeforeQuit` may
-read progress state machines but mutating the container or a machine throws.
-Session-level state machines reached through `entity.OwningSession` are
-phase-checked the same way: reads stay available, while container and machine
-mutation throws. Mutate state machines from a normal runtime hook instead.
+while a `BeforeSave` or `BeforeQuit` phase is active, mutating a progress or
+session state-machine container or machine throws while reads remain
+available. The restriction is phase-wide: a runtime hook invoked from a
+save/quit hook is covered too — for example a spawned entity's `AfterSpawn`,
+`AddStrategy`/`AfterAdd`, an active `Invoke`, or observer callbacks. Save/quit
+must not drive game logic, so a `BeforeSave` hook that spawns an entity whose
+`AfterSpawn` initializes a state machine fails the save intentionally. Mutate
+state machines only from normal runtime hooks outside save/quit; state-machine
+`OnPopBeforeQuit` hooks run under the same quit guard.
 
 ### Host-Owned Persistence and Lifecycle
 

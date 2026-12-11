@@ -34,7 +34,7 @@ Frame processing and the end-of-frame kill sweep are kernel-internal (`ISessionM
 | `SessionBlackboard` | Session-level blackboard |
 | `LevelId` | Level unique identifier |
 | `IsFrontSession` | Whether this is the foreground session |
-| `GetSessionStateMachines()` | Session-level state machine container; mutations are phase-checked during `BeforeSave`/`BeforeQuit` |
+| `GetSessionStateMachines()` | Session-level state machine container; mutations are phase-checked while a `BeforeSave`/`BeforeQuit` phase is active |
 | `SessionManager` | Owning ISessionManager for cross-session access |
 | `FindByName(name)` | Find entity by name in current session |
 | `GetEntities()` | All alive entities in current session |
@@ -48,7 +48,7 @@ Frame processing and the end-of-frame kill sweep are kernel-internal (`ISessionM
 Defined here so `ISndEntity.OwningSession` can reference `ISessionRun` without depending on Runtime layer. Concrete implementations remain in Runtime.
 
 ### Why GetSessionStateMachines() returns IStateMachineContainer
-Returns the Abstractions-layer interface, not concrete `StateMachineContainer`, maintaining abstraction consistency. The interface implementation returns a phase-checked proxy: reads stay available during `BeforeSave`/`BeforeQuit`, while container and machine mutations throw. `SaveCoordinator` uses the internal concrete accessor to serialize the session container after the hooks.
+Returns the Abstractions-layer interface, not concrete `StateMachineContainer`, maintaining abstraction consistency. The interface implementation returns a phase-checked proxy: while a `BeforeSave`/`BeforeQuit` phase is active, including runtime hooks invoked from that phase, reads stay available while container and machine mutations throw. State-machine quit hooks (`OnPopBeforeQuit`) run under the same guard. `SaveCoordinator` uses the internal concrete accessor to serialize the session container after the hooks.
 
 ### Why CanCreateSessions property
 `EmptySessionManager` (Null Object) violates LSP when its `CreateBackgroundSession` throws. `CanCreateSessions` lets consumers check capability first.

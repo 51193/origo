@@ -528,9 +528,32 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource
     internal void ExitBeforeQuitHookGuard() => PopBlockingPhase(SndBlockingPhase.BeforeQuit);
 
     /// <summary>
+    ///     Runs quit-time work under the BeforeQuit phase guard. State-machine
+    ///     quit hooks are quit-time code too, so a view retained by such a hook
+    ///     must not mutate progress or session state machines while the framework
+    ///     is popping the stacks.
+    /// </summary>
+    /// <param name="action">The quit-time work to run.</param>
+    internal void RunBeforeQuitHookPhase(Action action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        EnterBeforeQuitHookGuard();
+        try
+        {
+            action();
+        }
+        finally
+        {
+            ExitBeforeQuitHookGuard();
+        }
+    }
+
+    /// <summary>
     ///     Rejects state-machine mutation while a save/quit hook phase is
-    ///     active. A retained view must not drive game logic from those phases;
-    ///     reads remain available.
+    ///     active. The restriction is phase-wide: runtime hooks invoked from a
+    ///     BeforeSave/BeforeQuit hook (for example a spawned entity's AfterSpawn,
+    ///     AfterAdd, an active Invoke, or observer teardown) are covered too.
+    ///     Read access remains available.
     /// </summary>
     /// <param name="scope">The state-machine scope named in the error.</param>
     internal void ThrowIfStateMachineMutationForbidden(string scope)
@@ -538,8 +561,9 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource
         ArgumentException.ThrowIfNullOrWhiteSpace(scope);
         if (IsBeforeSaveHookActive || IsBeforeQuitHookActive)
             throw new InvalidOperationException(
-                $"{scope} state machines cannot be mutated from a BeforeSave or BeforeQuit hook. " +
-                "Mutate them from a runtime hook instead.");
+                $"{scope} state machines cannot be mutated while a BeforeSave or BeforeQuit hook phase is active " +
+                "(including runtime hooks invoked from that phase). " +
+                "Mutate them from a normal runtime hook outside save/quit.");
     }
 
     private bool HasBlockingPhase(SndBlockingPhase phase) => _blockingPhases.Contains(phase);

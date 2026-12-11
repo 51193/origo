@@ -7,7 +7,9 @@ namespace Origo.Core.Snd;
 ///     read-only for save-scoped files and exposes no persistence/lifecycle
 ///     orchestration or progress state-machine mutation. Persistence/lifecycle
 ///     orchestration stays host/UI-only; progress state machines are owned by
-///     the runtime hook view and are not available to this hook.
+///     the runtime hook view and are not available to this hook. The
+///     state-machine mutation ban is phase-wide: runtime hooks invoked from this
+///     quit phase are also rejected.
 /// </summary>
 public interface IBeforeQuitContext : ISndBlackboardAccess, ISndDeferredActions
 {

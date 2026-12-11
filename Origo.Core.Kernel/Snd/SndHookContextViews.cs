@@ -95,8 +95,9 @@ internal sealed class SndBeforeQuitContext(SndContext owner) : SndHookContextVie
 /// <summary>
 ///     Phase-aware state-machine container exposed to hook views (progress or
 ///     session). Reads stay available; mutations are rejected while a BeforeSave
-///     or BeforeQuit hook phase is active, so a retained view cannot drive
-///     save/quit-time game logic.
+///     or BeforeQuit hook phase is active. The restriction is phase-wide: it
+///     also covers runtime hooks invoked from a save/quit hook, so save/quit
+///     work cannot drive game logic through a retained or fresh view.
 /// </summary>
 internal sealed class SndPhaseCheckedStateMachineAccess(
     SndContext owner,

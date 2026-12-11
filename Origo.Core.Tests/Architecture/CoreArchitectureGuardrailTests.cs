@@ -11,6 +11,7 @@ using Origo.Core.Abstractions.StateMachine;
 using Origo.Core.DataSource;
 using Origo.Core.Runtime;
 using Origo.Core.Runtime.Console;
+using Origo.Core.Runtime.StateMachine;
 using Origo.Core.Snd;
 using Origo.Core.Snd.Entity;
 using Origo.Core.Snd.Scene;
@@ -710,6 +711,15 @@ public class SndContractsIdentityTests
         AssertViewInterfaces(typeof(SndStrategyContext), typeof(IStrategyContext));
         AssertViewInterfaces(typeof(SndBeforeSaveContext), typeof(IBeforeSaveContext));
         AssertViewInterfaces(typeof(SndBeforeQuitContext), typeof(IBeforeQuitContext));
+
+        // The nested projections/proxies returned by the view properties are
+        // part of the same boundary: none may implement a host write surface.
+        Assert.False(typeof(ISndArchiveFileAccess).IsAssignableFrom(typeof(SndArchiveReadAccess)));
+        Assert.False(typeof(ISndTemplateAccess).IsAssignableFrom(typeof(SndContentReadAccess)));
+        Assert.False(typeof(ISndArchiveFileAccess).IsAssignableFrom(typeof(SndBeforeSaveArchiveAccess)));
+        Assert.True(typeof(IStrategyArchiveWriteAccess).IsAssignableFrom(typeof(SndBeforeSaveArchiveAccess)));
+        Assert.False(typeof(StateMachineContainer).IsAssignableFrom(typeof(SndPhaseCheckedStateMachineAccess)));
+        Assert.False(typeof(StateMachineContainer).IsAssignableFrom(typeof(SndStateMachineAccess)));
     }
 
     private static void AssertViewInterfaces(Type implementation, Type viewInterface)

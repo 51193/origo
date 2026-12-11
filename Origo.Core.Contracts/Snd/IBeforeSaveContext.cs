@@ -8,7 +8,9 @@ namespace Origo.Core.Snd;
 ///     save is written as one consistent unit. Save requests and other
 ///     persistence/lifecycle orchestration stay host/UI-only; progress
 ///     state machines are owned by the runtime hook view and are not available
-///     to this hook.
+///     to this hook. The state-machine mutation ban is phase-wide: runtime hooks
+///     invoked from this save phase (for example a spawned entity's
+///     <c>AfterSpawn</c>) are also rejected.
 /// </summary>
 public interface IBeforeSaveContext : ISndBlackboardAccess, ISndDeferredActions
 {

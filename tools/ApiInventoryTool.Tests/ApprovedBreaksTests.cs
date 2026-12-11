@@ -758,9 +758,11 @@ public class ApprovedBreaksTests
         const string open = "<Version>";
         const string close = "</Version>";
         var start = text.IndexOf(open, StringComparison.Ordinal);
-        var end = text.IndexOf(close, start, StringComparison.Ordinal);
-        if (start < 0 || end < 0)
+        if (start < 0)
             throw new InvalidOperationException($"Directory.Build.props has no <Version>: {propsPath}");
+        var end = text.IndexOf(close, start, StringComparison.Ordinal);
+        if (end < 0)
+            throw new InvalidOperationException($"Directory.Build.props has no </Version>: {propsPath}");
         return text[(start + open.Length)..end].Split('-')[0];
     }
 

@@ -26,6 +26,7 @@ Ensures that the framework's Harness correctly simulates EntityStrategy's Proces
 | `RunFrame_ExecutesDeferredActions` | RunFrame executes deferred actions | strategy-testing: Deferred actions |
 | `Build_CallsAfterSpawn` | Build automatically triggers AfterSpawn → max_hp=200 | strategy-testing: Phase 1 |
 | `HookViews_AreDistinctPhaseProjections` | The harness passes distinct runtime/BeforeSave/BeforeQuit views; cross-view casts fail | capability model |
+| `HookViews_ContentIsReadOnlyProjection` | The phase views expose a read-only content projection; the harness `Content` cannot be cast to the host `ISndTemplateAccess` | capability model |
 | `SystemBlackboardConfig_IsAccessible` | After WithSystemConfig, strategy can read SystemBlackboard | strategy-testing |
 | `ProgressBlackboardConfig_IsAccessible` | After WithProgressConfig, strategy can read ProgressBlackboard | strategy-testing |
 | `SessionBlackboardConfig_IsAccessible` | After WithSessionConfig, strategy can read SessionBlackboard | strategy-testing |

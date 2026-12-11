@@ -125,7 +125,8 @@ ISndEntity:
 
 IEntityLifecycle (explicit interface implementation):
   RecoverForLifecycle / FireAfterSpawnHooks / FireAfterLoadHooks
-  FireBeforeSaveHooks / FireBeforeQuitHooks / FireBeforeDeadHooks
+  FireBeforeSaveHooks(IBeforeSaveContext) / FireBeforeSaveHooks (direct entity tests)
+  FireBeforeQuitHooks / FireBeforeDeadHooks
   ReleaseStrategiesOnly / TeardownOnly / TeardownObserverBindings / BuildMetaData
 
 ISndEntityRawSubscription (explicit interface implementation):

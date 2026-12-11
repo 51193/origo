@@ -1,8 +1,10 @@
 using System;
 using System.Threading;
 using Origo.Core.Abstractions.Entity;
+using Origo.Core.Abstractions.Lifecycle;
 using Origo.Core.Abstractions.StateMachine;
 using Origo.Core.Snd;
+using Origo.Core.Snd.Metadata;
 using Origo.Core.Snd.Strategy;
 using Origo.Core.StateMachine;
 using Xunit;
@@ -10,9 +12,11 @@ using Xunit;
 namespace Origo.Core.Tests;
 
 /// <summary>
-///     Phase guard coverage for the runtime strategy hook view: a retained
-///     IStrategyContext must not drive progress state machines from BeforeSave
-///     or BeforeQuit, while reads remain available.
+///     Phase guard coverage for the runtime strategy hook view: while a
+///     BeforeSave/BeforeQuit phase is active, a retained or fresh runtime view
+///     must not mutate progress or session state machines; reads remain
+///     available. The guard is phase-wide, so runtime hooks invoked from a
+///     save/quit hook and state-machine quit hooks are covered too.
 /// </summary>
 public class ProgressStateMachinePhaseGuardTests
 {
@@ -25,6 +29,12 @@ public class ProgressStateMachinePhaseGuardTests
     private const string _sessionMutationIndex = "phase_guard.session_mutation";
     private const string _sessionReadIndex = "phase_guard.session_read";
     private const string _quitSessionMutationIndex = "phase_guard.quit_session_mutation";
+    private const string _nestedSpawnIndex = "phase_guard.nested_spawn";
+    private const string _nestedChildIndex = "phase_guard.nested_child";
+    private const string _quitStateMachineSeedIndex = "phase_guard.quit_state_machine_seed";
+    private const string _quitStateMachinePopIndex = "phase_guard.quit_state_machine_pop";
+    private const string _quitSessionStateMachineSeedIndex = "phase_guard.quit_session_state_machine_seed";
+    private const string _quitSessionStateMachinePopIndex = "phase_guard.quit_session_state_machine_pop";
 
     [Fact]
     public void BeforeSave_CreateOrGetThroughRetainedRuntimeView_Throws()
@@ -133,6 +143,50 @@ public class ProgressStateMachinePhaseGuardTests
     }
 
     [Fact]
+    public void BeforeSave_SpawnedEntityAfterSpawnMutation_Throws()
+    {
+        var harness = GameplaySimulationHarness.Create()
+            .WithStrategy(() => new NestedSpawnStrategy())
+            .WithStrategy(() => new NestedChildStrategy())
+            .WithStrategy(() => new ProbePushStrategy())
+            .WithStrategy(() => new ProbePopStrategy())
+            .Build();
+        harness.SpawnEntity("nested_spawner", [_nestedSpawnIndex]);
+
+        harness.Context.Save.RequestSaveGame("phase_guard_nested_save");
+        var ex = Assert.Throws<InvalidOperationException>(() => harness.Context.FlushFrame());
+        Assert.Contains("while a BeforeSave or BeforeQuit hook phase is active", ex.Message, StringComparison.Ordinal);
+
+        harness.Context.Shutdown();
+    }
+
+    [Fact]
+    public void BeforeQuit_ProgressStateMachineOnPopMutation_Throws()
+    {
+        QuitStateMachinePopStrategy.Reset();
+        var harness = CreateHarness();
+        harness.SpawnEntity("quit_state_machine", [_quitStateMachineSeedIndex]);
+        harness.DriveFrame();
+
+        harness.Context.Shutdown();
+
+        Assert.Equal("blocked", QuitStateMachinePopStrategy.Result);
+    }
+
+    [Fact]
+    public void BeforeQuit_SessionStateMachineOnPopMutation_Throws()
+    {
+        QuitSessionStateMachinePopStrategy.Reset();
+        var harness = CreateHarness();
+        harness.SpawnEntity("quit_session_state_machine", [_quitSessionStateMachineSeedIndex]);
+        harness.DriveFrame();
+
+        harness.Context.Shutdown();
+
+        Assert.Equal("blocked", QuitSessionStateMachinePopStrategy.Result);
+    }
+
+    [Fact]
     public void BeforeSave_ContainerRemoveAndClearThroughRetainedRuntimeView_Throw()
     {
         ContainerMutationStrategy.Reset();
@@ -175,6 +229,10 @@ public class ProgressStateMachinePhaseGuardTests
             .WithStrategy(() => new SessionMutationStrategy())
             .WithStrategy(() => new SessionReadStrategy())
             .WithStrategy(() => new QuitSessionMutationStrategy())
+            .WithStrategy(() => new QuitStateMachineSeedStrategy())
+            .WithStrategy(() => new QuitStateMachinePopStrategy())
+            .WithStrategy(() => new QuitSessionStateMachineSeedStrategy())
+            .WithStrategy(() => new QuitSessionStateMachinePopStrategy())
             .Build();
 
     private static void CreateProbeMachine(IStrategyContext ctx) =>
@@ -427,6 +485,125 @@ public class ProgressStateMachinePhaseGuardTests
             catch (InvalidOperationException ex)
             {
                 _result.Value = ex.Message.Contains("Session state machines cannot be mutated", StringComparison.Ordinal)
+                    ? "blocked"
+                    : ex.Message;
+            }
+        }
+    }
+
+    [StrategyIndex(_nestedSpawnIndex)]
+    private sealed class NestedSpawnStrategy : LifecycleStrategyBase
+    {
+        public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx)
+        {
+            var meta = new SndMetaData
+            {
+                Name = "nested_child",
+                NodeMetaData = new NodeMetaData(),
+                StrategyMetaData = new StrategyMetaData
+                {
+                    LifecycleIndices = [NestedChildStrategy.Index]
+                },
+                DataMetaData = new DataMetaData()
+            };
+            entity.OwningSession.Spawn(meta);
+        }
+    }
+
+    [StrategyIndex(_nestedChildIndex)]
+    private sealed class NestedChildStrategy : LifecycleStrategyBase
+    {
+        public const string Index = _nestedChildIndex;
+
+        public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx) =>
+            ctx.ProgressStateMachines!.CreateOrGet("phase_guard.nested_child", _pushIndex, _popIndex);
+    }
+
+    [StrategyIndex(_quitStateMachineSeedIndex)]
+    private sealed class QuitStateMachineSeedStrategy : LifecycleStrategyBase
+    {
+        private static readonly AsyncLocal<IStrategyContext?> _runtime = new();
+
+        public static IStrategyContext? Runtime => _runtime.Value;
+
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
+        {
+            _runtime.Value = ctx;
+            var machine = ctx.ProgressStateMachines!.CreateOrGet(
+                "phase_guard.quit_state_machine", _pushIndex, _quitStateMachinePopIndex);
+            if (machine.Snapshot().Count == 0)
+                machine.Push("top");
+        }
+    }
+
+    [StrategyIndex(_quitStateMachinePopIndex)]
+    private sealed class QuitStateMachinePopStrategy : StateMachineStrategyBase
+    {
+        private static readonly AsyncLocal<string?> _result = new();
+
+        public static void Reset() => _result.Value = null;
+
+        public static string? Result => _result.Value;
+
+        public override void OnPopBeforeQuit(
+            StateMachineStrategyContext context, IStateMachineContext ctx)
+        {
+            try
+            {
+                QuitStateMachineSeedStrategy.Runtime!.ProgressStateMachines!.CreateOrGet(
+                    "phase_guard.quit_state_machine.second", _pushIndex, _quitStateMachinePopIndex);
+                _result.Value = "allowed";
+            }
+            catch (InvalidOperationException ex)
+            {
+                _result.Value = ex.Message.Contains(
+                    "while a BeforeSave or BeforeQuit hook phase is active", StringComparison.Ordinal)
+                    ? "blocked"
+                    : ex.Message;
+            }
+        }
+    }
+
+    [StrategyIndex(_quitSessionStateMachineSeedIndex)]
+    private sealed class QuitSessionStateMachineSeedStrategy : LifecycleStrategyBase
+    {
+        private static readonly AsyncLocal<ISessionRun?> _session = new();
+
+        public static ISessionRun? Session => _session.Value;
+
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
+        {
+            _session.Value = entity.OwningSession;
+            var machine = entity.OwningSession.GetSessionStateMachines().CreateOrGet(
+                "phase_guard.quit_session_state_machine", _pushIndex, _quitSessionStateMachinePopIndex);
+            if (machine.Snapshot().Count == 0)
+                machine.Push("top");
+        }
+    }
+
+    [StrategyIndex(_quitSessionStateMachinePopIndex)]
+    private sealed class QuitSessionStateMachinePopStrategy : StateMachineStrategyBase
+    {
+        private static readonly AsyncLocal<string?> _result = new();
+
+        public static void Reset() => _result.Value = null;
+
+        public static string? Result => _result.Value;
+
+        public override void OnPopBeforeQuit(
+            StateMachineStrategyContext context, IStateMachineContext ctx)
+        {
+            try
+            {
+                QuitSessionStateMachineSeedStrategy.Session!.GetSessionStateMachines().CreateOrGet(
+                    "phase_guard.quit_session_state_machine.second",
+                    _pushIndex, _quitSessionStateMachinePopIndex);
+                _result.Value = "allowed";
+            }
+            catch (InvalidOperationException ex)
+            {
+                _result.Value = ex.Message.Contains(
+                    "while a BeforeSave or BeforeQuit hook phase is active", StringComparison.Ordinal)
                     ? "blocked"
                     : ex.Message;
             }

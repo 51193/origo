@@ -31,8 +31,9 @@ public interface ISessionRun
 
     /// <summary>
     ///     Session-level state machine container. Mutations are phase-checked:
-    ///     a view retained into a BeforeSave or BeforeQuit hook can read the
-    ///     container and its machines but cannot mutate them.
+    ///     while a BeforeSave or BeforeQuit hook phase is active, including
+    ///     runtime hooks invoked from that phase, the container and its machines
+    ///     are read-only.
     /// </summary>
     IStateMachineContainer GetSessionStateMachines();
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using Origo.Core.Abstractions.Entity;
+using Origo.Core.Abstractions.Snd;
 using Origo.Core.DataSource;
 using Origo.Core.Snd;
 using Origo.Core.Snd.Metadata;
@@ -62,6 +63,20 @@ public class StrategyTestScenarioTests
         Assert.False(views.BeforeQuit is IBeforeSaveContext);
         Assert.False(views.Strategy is IBeforeQuitContext);
         Assert.False(views.BeforeSave is IBeforeQuitContext);
+    }
+
+    [Fact]
+    public void HookViews_ContentIsReadOnlyProjection()
+    {
+        var harness = StrategyTestScenario.For<NopStrategy>("test.nop").Build();
+        var views = harness.HookViews;
+
+        Assert.False(views.Strategy.Content is ISndTemplateAccess);
+        Assert.False(views.BeforeSave.Content is ISndTemplateAccess);
+        Assert.False(views.BeforeQuit.Content is ISndTemplateAccess);
+        Assert.IsType<StrategyContentReadAccess>(views.Strategy.Content);
+        Assert.IsType<StrategyContentReadAccess>(views.BeforeSave.Content);
+        Assert.IsType<StrategyContentReadAccess>(views.BeforeQuit.Content);
     }
 
     [Fact]

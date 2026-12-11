@@ -14,7 +14,12 @@ namespace Origo.Core.Snd;
 /// </summary>
 public interface IStrategyContext : ISndBlackboardAccess, ISndDeferredActions
 {
-    /// <summary>Progress-level string-stack state machine container; null when no progress run is active.</summary>
+    /// <summary>
+    ///     Progress-level string-stack state machine container; null when no
+    ///     progress run is active. Container and machine mutations are rejected
+    ///     while a BeforeSave or BeforeQuit hook phase is active, including
+    ///     runtime hooks invoked from that phase; reads remain available.
+    /// </summary>
     IStateMachineContainer? ProgressStateMachines { get; }
 
     /// <summary>Read-only access to the active save's extra/ files.</summary>

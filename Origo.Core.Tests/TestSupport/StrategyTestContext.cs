@@ -32,6 +32,7 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
     private int _beforeSaveWindowDepth;
     private StrategyBeforeSaveArchiveAccess? _beforeSaveArchiveAccess;
     private StrategyArchiveReadAccess? _readArchiveFileAccess;
+    private StrategyContentReadAccess? _contentReadAccess;
 
     public StrategyTestContext()
     {
@@ -79,16 +80,16 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
 
     IStrategyArchiveReadAccess IStrategyContext.ArchiveFiles =>
         _readArchiveFileAccess ??= new StrategyArchiveReadAccess(ArchiveFileAccess);
-    IStrategyContentReadAccess IStrategyContext.Content => this;
+    IStrategyContentReadAccess IStrategyContext.Content => ContentReadAccess;
 
     IStrategyArchiveWriteAccess IBeforeSaveContext.ArchiveFiles =>
         _beforeSaveArchiveAccess ??= new StrategyBeforeSaveArchiveAccess(ArchiveFileAccess, this);
 
-    IStrategyContentReadAccess IBeforeSaveContext.Content => this;
+    IStrategyContentReadAccess IBeforeSaveContext.Content => ContentReadAccess;
 
     IStrategyArchiveReadAccess IBeforeQuitContext.ArchiveFiles =>
         _readArchiveFileAccess ??= new StrategyArchiveReadAccess(ArchiveFileAccess);
-    IStrategyContentReadAccess IBeforeQuitContext.Content => this;
+    IStrategyContentReadAccess IBeforeQuitContext.Content => ContentReadAccess;
 
     private SndHookContexts? _hookContexts;
 
@@ -98,6 +99,9 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
         new StrategyBeforeQuitHookView(this));
 
     internal bool IsBeforeSaveWindowOpen => _beforeSaveWindowDepth > 0;
+
+    private IStrategyContentReadAccess ContentReadAccess =>
+        _contentReadAccess ??= new StrategyContentReadAccess(this);
 
     internal void EnterBeforeSaveWindow() => _beforeSaveWindowDepth++;
 
@@ -329,6 +333,30 @@ internal sealed class StrategyArchiveReadAccess(ISndArchiveFileAccess inner) : I
     public bool FileExists(string relativePath) => inner.FileExists(relativePath);
 
     public T ReadObject<T>(string relativePath) => inner.ReadObject<T>(relativePath);
+}
+
+/// <summary>
+///     Test-only phase projection over static content. Unlike the full
+///     <see cref="StrategyTestContext" />, it does not implement
+///     <see cref="ISndTemplateAccess" />, so a test hook cannot cast the view to
+///     the host template mutation surface.
+/// </summary>
+internal sealed class StrategyContentReadAccess(StrategyTestContext owner) : IStrategyContentReadAccess
+{
+    public DataSourceNode ReadFile(string path) => owner.FileAccess.ReadFile(path);
+
+    public bool FileExists(string path) => owner.FileAccess.FileExists(path);
+
+    public T ReadObject<T>(string path) => owner.FileAccess.ReadObject<T>(path);
+
+    public SndMetaData CloneTemplate(string templateKey, string? overrideName = null) =>
+        owner.CloneTemplate(templateKey, overrideName);
+
+    public IReadOnlyList<SndMetaData> ResolveMetaListFromJsonArray(DataSourceNode root) =>
+        owner.ResolveMetaListFromJsonArray(root);
+
+    public IReadOnlyList<SndMetaData> LoadMetaListFromFile(string filePath) =>
+        owner.LoadMetaListFromFile(filePath);
 }
 
 internal sealed class StrategyBeforeSaveArchiveAccess(

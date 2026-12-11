@@ -152,10 +152,13 @@ Strategy hooks receive a capability-scoped view, not the host facade:
 A save is written as one consistent snapshot: only `BeforeSave` may write
 save-scoped `extra/` files, writes outside the save window that created the
 context throw (including a view retained from an earlier save), and the save
-workflow installs the snapshot. A runtime `IStrategyContext` retained into
-`BeforeSave`/`BeforeQuit` may read progress state machines, and session-level
-state machines reached through `entity.OwningSession` stay readable, but
-container and machine mutations throw in both cases.
+workflow installs the snapshot. While a `BeforeSave`/`BeforeQuit` phase is
+active, progress and session state-machine containers/machines are readable but
+cannot be mutated; the restriction is phase-wide and also covers runtime hooks
+invoked from that phase (a spawned entity's `AfterSpawn`, `AddStrategy`/
+`AfterAdd`, an active `Invoke`, observer callbacks). Save-time spawns whose
+`AfterSpawn` initializes a state machine therefore fail the save by design;
+mutate state machines from normal runtime hooks outside save/quit.
 Hooks cannot call `Bootstrap`, `Shutdown`, save/load/continue/delete/level-switch,
 submit console commands, or write static resources. Persistence and lifecycle
 orchestration are host/UI operations on `ISndContext.Persistence`; gameplay

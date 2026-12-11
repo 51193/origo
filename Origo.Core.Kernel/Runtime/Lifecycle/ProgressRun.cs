@@ -134,7 +134,14 @@ internal sealed partial class ProgressRun : IDisposable
             // rethrown after every step has run.
             try
             {
-                ProgressScope.StateMachines.PopAllOnQuit();
+                // State-machine quit hooks are quit-time code too; run them
+                // under the BeforeQuit guard so a retained runtime view cannot
+                // mutate progress/session state machines while the framework is
+                // popping the stacks.
+                if (_progressRuntime.SndContext is SndContext quitGuard)
+                    quitGuard.RunBeforeQuitHookPhase(ProgressScope.StateMachines.PopAllOnQuit);
+                else
+                    ProgressScope.StateMachines.PopAllOnQuit();
             }
             catch (Exception ex)
             {
