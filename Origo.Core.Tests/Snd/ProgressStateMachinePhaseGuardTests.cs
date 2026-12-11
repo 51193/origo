@@ -156,6 +156,8 @@ public class ProgressStateMachinePhaseGuardTests
         harness.Context.Save.RequestSaveGame("phase_guard_nested_save");
         var ex = Assert.Throws<InvalidOperationException>(() => harness.Context.FlushFrame());
         Assert.Contains("while a BeforeSave or BeforeQuit hook phase is active", ex.Message, StringComparison.Ordinal);
+        Assert.Null(harness.FindEntity("nested_child"));
+        Assert.False(harness.FileSystem.Exists("root/save_phase_guard_nested_save"));
 
         harness.Context.Shutdown();
     }

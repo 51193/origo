@@ -698,7 +698,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Save text with unpaired UTF-16 surrogates fails fast** — JSON/`.map`/raw-text
   writers and the payload idempotency hash reject ill-formed UTF-16 instead of
   silently persisting U+FFFD and treating changed content as unchanged.
-- **`Shutdown` is rejected inside an active lifecycle workflow and from `BeforeSave`**
+- **`Shutdown` is rejected inside an active lifecycle workflow and from `BeforeSave` or `BeforeQuit` hooks**
   — a hook can no longer tear down the progress run that the load/save/level-change
   operation owns, and the workflow's state is not partially committed.
 - **Data-change notifications never reach an observer after its unmount** — a
