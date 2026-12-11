@@ -1,7 +1,9 @@
 using System;
 using System.Threading;
 using Origo.Core.Abstractions.Entity;
+using Origo.Core.Abstractions.Snd;
 using Origo.Core.DataSource;
+using Origo.Core.Runtime.StateMachine;
 using Origo.Core.Snd;
 using Origo.Core.Snd.Strategy;
 using Xunit;
@@ -17,6 +19,20 @@ public class HookContextViewTests
 {
     private const string _readIndex = "test.hook_context.read_capabilities";
     private const string _quitReadIndex = "test.hook_context.quit_read";
+    private const string _castIndex = "test.hook_context.cast_probe";
+
+    [Fact]
+    public void ProcessHook_CapabilityCasts_AreReadOnly()
+    {
+        var harness = GameplaySimulationHarness.Create()
+            .WithStrategy(() => new CastProbeStrategy())
+            .Build();
+        harness.SpawnEntity("cast_probe", [_castIndex]);
+
+        harness.DriveFrame();
+
+        Assert.Equal("ok", harness.GetEntityData<string>("cast_probe", "cast_probe_result"));
+    }
 
 
 
@@ -96,6 +112,20 @@ public class HookContextViewTests
                      && !ctx.ArchiveFiles.FileExists("missing.json");
             entity.SetData("hook_context_done", true);
             entity.SetData("hook_context_read", ok ? "ok" : "failed");
+        }
+    }
+
+    [StrategyIndex(_castIndex)]
+    private sealed class CastProbeStrategy : LifecycleStrategyBase
+    {
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
+        {
+            var contentIsHost = ctx.Content is ISndTemplateAccess;
+            var archiveIsHost = ctx.ArchiveFiles is ISndArchiveFileAccess;
+            var machineIsHost = ctx.ProgressStateMachines is StateMachineContainer;
+            entity.SetData(
+                "cast_probe_result",
+                !contentIsHost && !archiveIsHost && !machineIsHost ? "ok" : "leak");
         }
     }
 

@@ -22,7 +22,7 @@ namespace Origo.Core.Tests;
 internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISndContextState, ISndContextPersistence, ISndContextContent, ISndBlackboardAccess, ISndDeferredActions,
     ISndTemplateAccess, ISndConsoleAccess, ISndStateMachineAccess, ISndSaveOperations,
     ISndLifecycleOperations, IStateMachineContext,
-    IStrategyContext, IBeforeSaveContext, IBeforeQuitContext, IStrategyContentReadAccess, ISndHookContextSource
+    IStrategyContext, IBeforeSaveContext, IBeforeQuitContext, ISndHookContextSource
 {
     private readonly Queue<Action> _deferred = new();
     private readonly Dictionary<string, SndMetaData> _templates = new(StringComparer.Ordinal);
@@ -111,21 +111,6 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
             throw new InvalidOperationException("The test BeforeSave window is not open.");
         _beforeSaveWindowDepth--;
     }
-
-    DataSourceNode IStrategyContentReadAccess.ReadFile(string path) => FileAccess.ReadFile(path);
-
-    bool IStrategyContentReadAccess.FileExists(string path) => FileAccess.FileExists(path);
-
-    T IStrategyContentReadAccess.ReadObject<T>(string path) => FileAccess.ReadObject<T>(path);
-
-    SndMetaData IStrategyContentReadAccess.CloneTemplate(string templateKey, string? overrideName) =>
-        CloneTemplate(templateKey, overrideName);
-
-    IReadOnlyList<SndMetaData> IStrategyContentReadAccess.ResolveMetaListFromJsonArray(DataSourceNode root) =>
-        ResolveMetaListFromJsonArray(root);
-
-    IReadOnlyList<SndMetaData> IStrategyContentReadAccess.LoadMetaListFromFile(string filePath) =>
-        LoadMetaListFromFile(filePath);
 
     public int DeferredActionCount { get; private set; }
 

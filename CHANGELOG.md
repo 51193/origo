@@ -266,7 +266,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `BeforeQuit` do not expose progress state machines; the runtime view and
   `entity.OwningSession` are also phase-checked, so mutating a progress or
   session state-machine container or machine while those phases are active
-  throws while reads remain available. The restriction is phase-wide: runtime
+  throws; reads remain available. The restriction is phase-wide: runtime
   hooks invoked from a save/quit hook (for example a spawned entity's
   `AfterSpawn`, `AfterAdd`, or an active `Invoke`) are also rejected, and
   state-machine `OnPopBeforeQuit` hooks run under the same quit guard. Save/quit
