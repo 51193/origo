@@ -41,6 +41,7 @@ Validates the full workflows of SndContext as the central orchestrator of the SN
 | Test Method | Trigger | Expected Behavior |
 |-------------|---------|-------------------|
 | `ProcessHook_ReadCapabilities_AreAvailable` | A Process hook reads progress state machines, blackboards, typed content, a template list, a cloned template, typed archive files, and persistence observation | The view delegates correctly (`ok`) |
+| `ProcessHook_CapabilityCasts_AreReadOnly` | A Process hook casts `Content`, `ArchiveFiles`, and `ProgressStateMachines` to the host template/archive/state-machine types | All casts are false; the view exposes only the phase capability interfaces |
 | `BeforeQuitHook_ReadCapabilities_AreAvailable` | A BeforeQuit hook reads typed content/archive | The read-only view remains usable during teardown |
 | `BeforeSave_DirectArchiveWrite_IsInSnapshot` | A BeforeSave hook writes an extra file synchronously | The file appears in `current/extra` and the snapshot |
 | `BeforeSave_RetainedContextWrite_AfterSnapshot_ThrowsAndDoesNotWrite` | A BeforeSave hook queues a deferred archive write using the retained view | The next frame throws; neither `current/extra` nor the snapshot contains the file |
