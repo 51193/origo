@@ -158,14 +158,14 @@ public class ArchitectureGuardNegativeControlTests
     private static void WithModifiedTable(Action<List<string>> mutate, Action<string> verify)
     {
         var sourcePath = Path.Combine(
-            FindRepositoryRoot(), "docs", "architecture", "shell-api-classification.en.md");
+            FindRepositoryRoot(), "docs", "architecture", "shell-api-classification.md");
         var lines = File.ReadAllLines(sourcePath).ToList();
         mutate(lines);
 
         var directory = Path.Combine(
             Path.GetTempPath(), "origo-classification-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
-        var tablePath = Path.Combine(directory, "shell-api-classification.en.md");
+        var tablePath = Path.Combine(directory, "shell-api-classification.md");
         try
         {
             File.WriteAllLines(tablePath, lines);

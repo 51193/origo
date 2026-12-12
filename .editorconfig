@@ -51,7 +51,7 @@ dotnet_diagnostic.IDE0051.severity = error
 dotnet_diagnostic.IDE0052.severity = error
 
 # Test projects and test support: flat namespace for cross-directory type access.
-# Intentional design — see docs/Origo.Core.Tests/META-TEST.en.md
+# Intentional design — see docs/Origo.Core.Tests/META-TEST.md
 # (and the recorded Integration.Tests Runner/TestSupport deviation there).
 # CA1062 (validate public parameters): suppressed — parameters are supplied by the framework.
 [{Origo.Core.Tests,Origo.GodotAdapter.Tests,Origo.GodotAdapter.Integration.Tests,Origo.ConsoleBridge.Tests,Origo.SourceGeneration.Tests,Origo.TestSupport,tools/ApiInventoryTool.Tests}/**/*.cs]

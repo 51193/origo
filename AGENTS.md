@@ -2,29 +2,32 @@
 
 > **Language**: reply in the user's current language; ask once only if it is
 > ambiguous. This file is the single authoritative entry point, injected every
-> session. Gates stay inline; procedure lives in linked docs; on conflict this
-> file wins and the other must be corrected in the same change.
->
-> Must-read: this file, `docs/META.*`, `docs/release-process.*`,
-> `docs/review-process.*`, module docs.
+> session. Hard gates stay inline; detailed procedures live in linked docs; on
+> conflict this file wins and the other must be corrected in the same change.
 
-## 0. Pre-work Gate (Mandatory Reading)
+## 0. Pre-work Gate (Mandatory Reading & Task Routing)
 
-Before reading or modifying source, read in full:
+Before reading or modifying source, always read:
 
-1. **This file**.
-2. **`docs/META.en.md`** — English documentation, commits, and buffer rules.
-3. **`docs/release-process.en.md`** — release and Changelog rules.
-4. **`docs/review-process.en.md`** — review rounds, blind audit,
-   pull-request units, and merge rules.
-5. **English module docs** for the change plus upstream/downstream/related
-   facilities (§1.3): the `docs/<mirror-path>/` manual entry.
-6. **`_origo_local/README.md` when present** — single-book buffer; read the
-   root README and numbered chapters. Full protocol: `docs/META.en.md`
+1. **This file** (`AGENTS.md`).
+2. **Target and collaborator module docs (§1.3)**: the `docs/<subsystem>/` manual
+   entry for the target plus upstream, downstream, and related facilities,
+   followed by file git history (§1.8).
+3. **`_origo_local/README.md` and numbered chapters when `_origo_local/` is
+   present** — single-book buffer; full protocol in `docs/META.md`
    §Local Agent Work Buffer.
 
-`docs/` contains the English manual and module rationale. Read docs first, then
-follow the chain into source; manual rationale is required context.
+Read the authoritative procedure documents **on demand when the task touches
+their scope** (do not preload unrelated release or review manuals for routine
+code/game work):
+
+| Task scope | Required authority |
+|------------|--------------------|
+| Authoring/updating docs, commit/PR text, SDK bootstrap, or `_origo_local/` | [docs/META.md](docs/META.md) |
+| Writing/updating tests, test doubles, or using `InternalsVisibleTo` | [docs/Origo.Core.Tests/META-TEST.md](docs/Origo.Core.Tests/META-TEST.md) |
+| Editing `CHANGELOG.md`, version stamps, or cutting a release | [docs/release-process.md](docs/release-process.md) |
+| Running a review round, blind audit, multi-PR remediation, or opening/merging a PR | [docs/review-process.md](docs/review-process.md) |
+| Building gameplay or sample demos on Origo shell contracts | [docs/usage/agent-reference.md](docs/usage/agent-reference.md), [docs/generated/contract-api.md](docs/generated/contract-api.md), and `samples/<Demo>/Docs/` |
 
 ## 1. Core Principles
 
@@ -36,11 +39,11 @@ follow the chain into source; manual rationale is required context.
 
 ### 1.2 Early Development — No Backward-Compatibility Burden
 
-This project is in early development and does not promise API stability, except the bounded 0.1.x shell contract in `docs/architecture/shell-kernel-boundary.*`; the kernel assembly keeps this rule.
+This project is in early development and does not promise API stability, except the bounded 0.1.x shell contract in [shell-kernel-boundary](docs/architecture/shell-kernel-boundary.md); the kernel assembly keeps this rule.
 
 - **Forbidden**: compatibility shims, deprecation layers, dual-track APIs, migration shells, evolution traces, dead code, and markers such as `since v0.x`, `legacy`, or `new`.
 - Make a clean breaking change and bring code plus docs to the current correct state. Record breaking changes per §4, prefixed with `BREAKING:`.
-- **Forbidden**: public/internal properties or methods added solely for test convenience. Production code is written as if tests do not exist; tests use `InternalsVisibleTo`, reflection, or `TestFactory`-style infrastructure.
+- **Forbidden**: public/internal properties or methods added solely for test convenience. Production code is written as if tests do not exist; tests use `InternalsVisibleTo`, reflection, or `Origo.TestSupport` infrastructure.
 
 ### 1.3 Full-Chain Understanding — Eliminating False-Positive Tech Debt Fixes
 
@@ -66,29 +69,24 @@ collaboration contracts.
 ### 1.5 Consistent Code Format — Local Equals CI
 
 - All C# must pass `dotnet format --verify-no-changes --severity info`; `scripts/bash/format.sh` runs analyzer dead-code checks. Format is the first gate on C# code.
-- `.editorconfig` defines whitespace, `var`, and analyzer severities. Private-field `_camelCase` naming is enforced by architecture tests in `Origo.Core.Tests`, `Origo.GodotAdapter.Tests`, `Origo.ConsoleBridge.Tests`, and `Origo.SourceGeneration.Tests`.
-- Test projects use flat namespaces (`Origo.Core.Tests`, not nested); IDE0130 is suppressed for test paths. See `docs/Origo.Core.Tests/META-TEST.en.md`.
+- `.editorconfig` defines whitespace, `var`, and analyzer severities. Private-field `_camelCase` naming is enforced by architecture tests in `Origo.Core.Tests`, `Origo.GodotAdapter.Tests`, `Origo.GodotAdapter.Integration.Tests`, `Origo.ConsoleBridge.Tests`, and `Origo.SourceGeneration.Tests`.
+- Test projects use flat namespaces (`Origo.Core.Tests`, not nested); IDE0130 is suppressed for test paths. See `docs/Origo.Core.Tests/META-TEST.md`.
 - Do not disable `.editorconfig` rules to bypass the gate.
 
 ### 1.6 English Documentation — Co-located with Source
 
 `docs/` is maintained as an English manual alongside the source tree.
 
-- Update the relevant manual entry when an interface, design decision, usage
-  contract, or module structure changes.
-- Keep links pointed at existing English manual entries and root files.
-- Documentation is reviewed and tested through the normal format, test, and CI
-  gates; generated docs are committed and docs-gated.
-- Demo docs: read `samples/<Demo>/Docs/` — design/playtest, not API.
+- English documentation focuses on architectural boundaries, cross-module contracts, usage flows, and `Why / Why not` design decisions; `docs/generated/contract-api.md` owns public shell signatures and C# source owns `[Fact]`/`[Theory]` test method inventories.
+- Keep links and local anchors valid across English manual entries and root files.
+- Documentation is checked through `scripts/bash/docs.sh check` and the normal CI gates; generated docs are committed and docs-gated.
+- Demo design/playtest docs live separately under `samples/<Demo>/Docs/`, not under `docs/`.
 
 ### 1.7 Source Code Comments — English Only, IntelliSense-Ready
 
 - Every `public`/`protected` type/member has an English `<summary>`; `<inheritdoc />` is accepted for implementations/overrides whose base declaration carries the contract.
 - `internal` classes implementing public interfaces should have English comments for role and non-trivial contracts (constructor preconditions, disposal, thread safety).
-- Non-English XML comments on public API are defects and must be translated;
-  non-public comments should trend English. Tests and vendored upstream source
-  (currently `Origo.Core.Kernel/Addons/FastNoiseLite/FastNoiseLite.cs`, rationale in
-  its manual entry) are exempt.
+- Non-English XML comments on public API are defects and must be translated; non-public comments should trend English. Tests and vendored upstream source (currently `Origo.Core.Kernel/Addons/FastNoiseLite/FastNoiseLite.cs`) are exempt.
 - DocFX/Sandcastle-style API generation is forbidden; `docs/` is the reference.
 
 ### 1.8 Git History Awareness — File History Informs Changes
@@ -116,14 +114,13 @@ collaboration contracts.
 > If a scan/review/design session finds work it cannot finish, or nears its context limit, write the finding and full context into `_origo_local/` before ending.
 
 `_origo_local/` is git-ignored and must never be committed or staged. It uses
-**single-book mode**: root `README.md` is the live index/status holder; numbered
-chapters belong to one work item. Full tracked protocol:
-`docs/META.en.md` §Local Agent Work Buffer.
+**single-book mode**: root README (`_origo_local/README.md`) is the live
+index/status holder; each numbered chapter belongs to the same work item. Full
+tracked protocol: `docs/META.md` §Local Agent Work Buffer.
 
-- **Producer**: create/update the book's root status (`inbox`/`in-progress`/`blocked`/`done`/`superseded`), owner/date/baseline commit, evidence, full §1.3 chain context, scope/acceptance criteria, commands run.
-- **Consumer**: claim only after re-reading and revalidating context; set the root `in-progress`. Never delete or rewrite another agent's `in-progress` work.
-- Close only after the §2 loop; record the commit hash and durable docs location. If blocked, leave an exact handoff: worktree state, changed files, commands run, failures, next action.
-- Never store secrets. Stale content is marked `superseded` with a replacement pointer, not deleted for cleanliness. Durable conclusions must be migrated into tracked docs, tests, or `CHANGELOG.md`.
+- **Producer**: record status (`inbox`/`in-progress`/`blocked`/`done`/`superseded`), owner/date/baseline commit, evidence, full §1.3 chain context, scope/acceptance criteria, and commands run.
+- **Consumer**: claim only after re-reading and revalidating context; set `in-progress`; never delete or rewrite another agent's `in-progress` work.
+- **Closeout**: close only after §2 passes; record the commit hash and durable docs location. Never store secrets; mark stale items `superseded` rather than deleting them; migrate durable conclusions into `docs/`, tests, or `CHANGELOG.md`.
 
 ## 2. Development Loop (Mandatory Order)
 
@@ -132,113 +129,53 @@ chapters belong to one work item. Full tracked protocol:
 1. **Develop source** — satisfy §0/§1; read target history and collaborators first (§1.8/§1.3).
 2. **Extend/adapt tests** — behavior tests for new public API; red-first real-path regression for bug fixes (§3); sync behavior-change tests.
 3. **Iterate with tests** — use `bash scripts/bash/check.sh quick` or `bash scripts/bash/check.sh affected`; before commit run `bash scripts/bash/test.sh` (full coverage).
-4. **Changelog alignment** — update `CHANGELOG.md` `[Unreleased]` per §4.
-5. **Documentation** — update the relevant English manual entries.
+4. **Changelog alignment** — update `CHANGELOG.md` `[Unreleased]` for user-observable changes per §4 (or state inapplicability in the commit message for repository-only changes).
+5. **Documentation** — update affected English manual entries and run `bash scripts/bash/docs.sh generate` when shell APIs change (§5).
 6. **Commit** — source, tests, Changelog, and documentation together.
 7. **Post-commit full CI** — run `bash scripts/bash/ci.sh` (lint-scripts → format → API baseline → test → benchmark → Godot → package consumer smoke). Fix/amend, then rerun.
-8. **Commit lint** — run `bash scripts/bash/lint-commits.sh`; the local pre-push hook repeats it. Remote CI does not enforce commit lint.
+8. **Commit lint** — run `bash scripts/bash/lint-commits.sh`; the local pre-push hook repeats it (`git config core.hooksPath .githooks`). Remote CI does not enforce commit lint.
 
-State any inapplicable step in the commit message. **Partial
-completion is forbidden.** If closing an `_origo_local` book, apply §1.11
-after steps 1–8.
-
-Every pull request carries one module or one cohesive behavior; review rounds and
-remediation additionally follow `docs/review-process.en.md` (blind audit, split
-delivery, test expansion, evidence recheck).
-
-- `lint-commits.sh` prefers `origin/main`; when unavailable it falls back to `HEAD~1` and reports it. Explicit ranges: `bash scripts/bash/lint-commits.sh <base> <head>`.
-- Enable hooks with `git config core.hooksPath .githooks`; the pre-push hook runs commit lint locally. CI adds the OS matrix, not commit lint.
+State any inapplicable step in the commit message. **Partial completion is
+forbidden.** Every pull request carries one module or one cohesive behavior;
+review rounds, blind audits, and PR merges follow `docs/review-process.md`.
 
 ## 3. Test Requirements
 
-| Change type | Test requirement |
-|-------------|------------------|
-| New public API | Behavior tests. |
-| Bug fix | Regression test (red → green). |
-| Behavior change | Update existing tests. |
-| Refactoring | Existing tests pass; no new tests required. |
-
-**Red-first, real-path fixes**: write the regression test through a real,
-reachable user/business path (real hosts, strategies, save payloads, deferred
-queue, or a faithful same-contract stand-in); confirm it fails on unmodified
-code for the bug's own symptom; fix the source and confirm the same test passes
-unchanged; check sibling paths. A test that passes through a different code
-path is a blind spot, not a regression test. Details:
-`docs/Origo.Core.Tests/META-TEST.en.md`.
-
-- Test projects: `Origo.Core.Tests`, `Origo.GodotAdapter.Tests`, `Origo.ConsoleBridge.Tests`, `Origo.SourceGeneration.Tests`, `tools/ApiInventoryTool.Tests`, and `Origo.GodotAdapter.Integration.Tests` (Godot headless through `scripts/bash/godot-test.sh`); `Origo.TestSupport` is a support library.
-- Coverlet enforces ≥90% line coverage for measured xUnit projects in `scripts/bash/test.sh`; the Godot integration runner is separate and outside that gate.
-- Use `test.sh` during iteration; run `ci.sh` after commit per §2.
+- **New public API**: behavior tests. **Bug fix**: red-first real-path regression test (verify failure on unmodified code for the bug's own symptom, fix source, verify green unchanged, check sibling paths — see `docs/Origo.Core.Tests/META-TEST.md`). **Behavior change**: update existing tests. **Refactoring**: existing tests pass.
+- Coverlet enforces ≥ 90% line coverage across the five measured projects (`Origo.Core.Tests`, `Origo.GodotAdapter.Tests`, `Origo.ConsoleBridge.Tests`, `Origo.SourceGeneration.Tests`, `tools/ApiInventoryTool.Tests`) in `scripts/bash/test.sh`, which also runs `samples/Origo.EvolutionDemo.Logic.Tests` and `samples/Origo.EvolutionDemo.Analysis.Tests`.
+- `scripts/bash/godot-test.sh` runs `Origo.GodotAdapter.Integration.Tests` and the Evolution Demo headless acceptance smoke; `Origo.TestSupport` is the shared support library.
 
 ## 4. Changelog Conventions
 
-Full rules (categories, baselines, snapshots, maintenance log, writing) are in
-`docs/release-process.en.md`.
+Full rules live in `docs/release-process.md`.
 
-- User-facing changes go under `[Unreleased]`; repository-only changes go to
-  `docs/maintenance-log.en.md`.
-- Breaking changes: no separate category; user-observable under `Changed` / `Removed` with `BREAKING:`, contributor-only in the maintenance log.
-- Baseline = last formal release tag; nightly/alpha/preview are not versions/baselines. Do not record intra-version churn; record only the final state.
-- §1.3 applies: do not mis-record deliberate cross-module designs as `Fixed`.
+- User-observable changes go under `CHANGELOG.md` `[Unreleased]`; repository-only tooling/docs/workflow changes stay in git commit and pull-request history (not `CHANGELOG.md`).
+- Breaking changes use `Changed` / `Removed` prefixed with `BREAKING:` (plus migration path); contributor-only breaks update the owning docs and carry `BREAKING CHANGE:` in the commit/PR body.
+- Baseline = last formal release tag (`vx.y.z`); record final state only, never intra-version churn or §1.3 deliberate cross-module designs as `Fixed`.
 
 ## 5. Documentation Rules
 
-`docs/` documents the source. Update it when:
+Update `docs/` in the same change when:
 
-| Source change | Docs action |
-|---------------|-------------|
-| Directory add/delete/rename | Update the relevant English module entry. |
-| Any `.cs` add/rename/delete | Update the relevant file list when it is part of the documented module surface. |
-| Public interface/method add/delete/rename | Update the relevant interface list. |
-| Design decision change | Update the design-decisions section. |
-| Config key/command change | Update the relevant README / `docs/usage/`. |
-| Inter-module dependency change | Update module README links. |
-| Test capability/method change | Update the corresponding test capability docs. |
+- **Public shell API changes**: update `shell-api-baseline.json`, `docs/architecture/shell-api-classification.md` (when exported types change), and regenerate `docs/generated/contract-api.md` (`bash scripts/bash/docs.sh generate`).
+- **Subsystem boundaries, collaboration contracts, or `Why / Why not` design decisions change**: update the owning `docs/<subsystem>/README.md` or `docs/architecture/` entry.
+- **Consumer workflows, config keys, or console commands change**: update `docs/usage/`.
+- **Test harnesses, coverage boundaries, `InternalsVisibleTo` rules, or `IntegrationTestRunner` class counts change**: update `docs/Origo.*.Tests/` or `docs/benchmarks/`.
+- **Sample gameplay, balance, or player-model baselines change**: update `samples/<Demo>/Docs/`.
 
-Internal implementation changes do not require prose updates unless they alter
-documented design intent. Keep interface lists, links, design decisions, and
-usage/test guidance accurate.
-
-- Checklist: relevant module entry updated, links valid, design decisions
-  current, usage/test docs cover new scenarios.
-- Full rules: `docs/META.en.md`.
+Internal helper additions/renames that do not alter documented contracts or design decisions, and ordinary xUnit `[Fact]`/`[Theory]` method additions/renames, require no manual Markdown table sync. Full rules: `docs/META.md`.
 
 ## 6. Release Process
 
-Full details: `docs/release-process.en.md`. Pre-tag summary:
-
-1. Choose formal `x.y.z`; move `[Unreleased]` to `## [x.y.z] - YYYY-MM-DD` and clear it.
-2. Advance the development baseline in `Directory.Build.props` to the next planned version with a `-dev` suffix and matching numeric `AssemblyVersion` / `FileVersion`; never commit the release version on `main`. The Release workflow stamps `x.y.z` on the tag-only release commit.
-3. Move analyzer rules to `AnalyzerReleases.Shipped.md` with `## Release x.y.z`; leave no unshipped rules in `AnalyzerReleases.Unshipped.md`.
-4. Commit all release metadata and documentation changes together.
-5. Run `bash scripts/bash/release-check.sh x.y.z` on that commit (rejects a stale HEAD baseline or a target that is not newer than the latest formal `vx.y.z` tag, then verifies the Changelog, analyzer, and stamps in a temporary worktree). `docs/README.en.md` refers to the build stamp instead of copying the version.
-6. Run `bash scripts/bash/ci.sh` and `bash scripts/bash/lint-commits.sh` on that commit; amend and rerun if either fails.
-7. Tag `vx.y.z` on the verified commit and push it; a formal tag must point at a commit reachable from `main`, or at the metadata-only release commit from an earlier run. The Release workflow verifies provenance, creates a metadata-only release commit, runs the gates, moves only the tag, and attaches the fourteen validated release artifacts to the GitHub Release; `main` is not written. Packages are not pushed to nuget.org.
+- `main` always carries the next `-dev` baseline in `Directory.Build.props` and never a formal release version; the Release workflow stamps `x.y.z` on a tag-only release commit.
+- Before tagging `vx.y.z` on `main`, follow the full checklist in `docs/release-process.md` (`CHANGELOG.md`, `Directory.Build.props` next `-dev` bump, `AnalyzerReleases.Shipped.md`, `bash scripts/bash/release-check.sh x.y.z`, post-commit `ci.sh`, and `lint-commits.sh`).
 
 ## 7. Document Index
 
-- Manual: [English](docs/README.en.md).
-- Rules: [META](docs/META.en.md), [release process](docs/release-process.en.md), [review process](docs/review-process.en.md).
-- Tests: [META-TEST](docs/Origo.Core.Tests/META-TEST.en.md).
-- Modules: English entries under `docs/<module>/` and [usage](docs/usage/README.en.md).
-- Changes and tools: [CHANGELOG.md](CHANGELOG.md),
-  [maintenance log](docs/maintenance-log.en.md), `_origo_local/README.md`,
-  [.editorconfig](.editorconfig), [.github/dependabot.yml](.github/dependabot.yml),
-  [.github/workflows/](.github/workflows/),
-  [scripts/README.md](scripts/README.md), [ci.sh](scripts/bash/ci.sh).
+- Manual & usage: [Manual](docs/README.md), [usage](docs/usage/README.md), [generated API](docs/generated/contract-api.md).
+- Process & tests: [META](docs/META.md), [release process](docs/release-process.md), [review process](docs/review-process.md), [META-TEST](docs/Origo.Core.Tests/META-TEST.md).
+- Changes & scripts: [CHANGELOG.md](CHANGELOG.md), [scripts/README.md](scripts/README.md), [ci.sh](scripts/bash/ci.sh), [.editorconfig](.editorconfig), [.github/dependabot.yml](.github/dependabot.yml).
 
 ## Agent skills
 
-### Issue tracker
-
-GitHub `51193/origo` and local `.scratch/issues/`; issue bodies use
-English-only docs and current gates, and stale blockers are re-triaged before
-work starts. See [issue-tracker.md](docs/agents/issue-tracker.md).
-
-### Triage labels
-
-Five default roles; see [triage-labels.md](docs/agents/triage-labels.md).
-
-### Domain docs
-
-Single-context English manual; see [domain.md](docs/agents/domain.md).
+External skill bindings under `docs/agents/`: [issue-tracker.md](docs/agents/issue-tracker.md) (`51193/origo` GitHub Issues + `.scratch/issues/`), [triage-labels.md](docs/agents/triage-labels.md) (five state roles + category labels), and [domain.md](docs/agents/domain.md) (single-context manual routing).
