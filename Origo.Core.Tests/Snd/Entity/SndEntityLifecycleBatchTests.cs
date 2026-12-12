@@ -25,7 +25,10 @@ public class SndEntityLifecycleBatchTests
     private const string _addDuringProcessIdx = "batch.perf.add_during";
     private const string _selfRemoveIdx = "batch.perf.self_remove";
 
-    private static FullMemorySndSceneHost CreateHost(Action<SndWorld> configureWorld)
+    private static FullMemorySndSceneHost CreateHost(Action<SndWorld> configureWorld) =>
+        CreateHostWithContext(configureWorld).Host;
+
+    private static (FullMemorySndSceneHost Host, SndContext Context) CreateHostWithContext(Action<SndWorld> configureWorld)
     {
         var logger = new TestLogger();
         var host = new FullMemorySndSceneHost(logger);
@@ -42,7 +45,7 @@ public class SndEntityLifecycleBatchTests
         var ctx = new SndContext(new SndContextParameters(runtime, io, metaAccess, pathResolver, "root", "res://initial",
             "res://entry/entry.json"));
         host.BindContext(ctx);
-        return host;
+        return (host, ctx);
     }
 
     private static SndMetaData CreateMeta(string name, string[]? lifecycleIndices = null,
@@ -456,7 +459,7 @@ public class SndEntityLifecycleBatchTests
     public void BatchSave_BeforeSave_FiresBeforeAnySerialization()
     {
         ProbeStrategy.Events.Clear();
-        var host = CreateHost(w => { w.RegisterStrategy(() => new ProbeStrategy()); });
+        var (host, ctx) = CreateHostWithContext(w => { w.RegisterStrategy(() => new ProbeStrategy()); });
 
         host.RecoverFromMetaList(
         [
@@ -470,7 +473,7 @@ public class SndEntityLifecycleBatchTests
 
         foreach (var e in host.GetEntities())
             if (e is IEntityLifecycle lc)
-                lc.FireBeforeSaveHooks();
+                lc.FireBeforeSaveHooks(ctx.BeforeSave());
 
         Assert.Equal(new[] { "before_save:A", "before_save:B" }, ProbeStrategy.Events);
 

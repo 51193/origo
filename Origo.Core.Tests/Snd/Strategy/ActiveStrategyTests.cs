@@ -223,10 +223,10 @@ public class ActiveStrategyTests
     [Fact]
     public void SerializeMetaData_IncludesActiveIndices()
     {
-        var (entity, _, _) = Setup();
+        var (entity, ctx, _) = Setup();
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMetaWithActive([_queryHpIndex, _cmdDamageIndex])); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
 
-        ((IEntityLifecycle)entity).FireBeforeSaveHooks();
+        ((IEntityLifecycle)entity).FireBeforeSaveHooks(ctx.BeforeSave());
         var meta = ((IEntityLifecycle)entity).BuildMetaData();
         var activeIndices = meta.StrategyMetaData!.ActiveIndices;
 
@@ -237,10 +237,10 @@ public class ActiveStrategyTests
     [Fact]
     public void SerializeMetaData_EntityAndActive_Separated()
     {
-        var (entity, _, _) = Setup();
+        var (entity, ctx, _) = Setup();
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta([_entityOnlyIndex], [_queryHpIndex])); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
 
-        ((IEntityLifecycle)entity).FireBeforeSaveHooks();
+        ((IEntityLifecycle)entity).FireBeforeSaveHooks(ctx.BeforeSave());
         var meta = ((IEntityLifecycle)entity).BuildMetaData();
 
         Assert.Contains(_entityOnlyIndex, meta.StrategyMetaData!.LifecycleIndices);
@@ -252,11 +252,11 @@ public class ActiveStrategyTests
     [Fact]
     public void SerializeMetaData_DynamicAdd_Then_Serialized()
     {
-        var (entity, _, _) = Setup();
+        var (entity, ctx, _) = Setup();
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta([])); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
         entity.AddActiveStrategy(_queryHpIndex);
 
-        ((IEntityLifecycle)entity).FireBeforeSaveHooks();
+        ((IEntityLifecycle)entity).FireBeforeSaveHooks(ctx.BeforeSave());
         var meta = ((IEntityLifecycle)entity).BuildMetaData();
 
         Assert.Contains(_queryHpIndex, meta.StrategyMetaData!.ActiveIndices);
@@ -265,11 +265,11 @@ public class ActiveStrategyTests
     [Fact]
     public void SerializeMetaData_DynamicRemove_NotSerialized()
     {
-        var (entity, _, _) = Setup();
+        var (entity, ctx, _) = Setup();
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMetaWithActive([_queryHpIndex])); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
         entity.RemoveActiveStrategy(_queryHpIndex);
 
-        ((IEntityLifecycle)entity).FireBeforeSaveHooks();
+        ((IEntityLifecycle)entity).FireBeforeSaveHooks(ctx.BeforeSave());
         var meta = ((IEntityLifecycle)entity).BuildMetaData();
 
         Assert.Empty(meta.StrategyMetaData!.ActiveIndices);

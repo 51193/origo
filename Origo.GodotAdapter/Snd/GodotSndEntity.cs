@@ -184,8 +184,6 @@ internal partial class GodotSndEntity : Node, ISndEntity, IEntityLifecycle, ISnd
 
     void IEntityLifecycle.FireAfterLoadHooks() => ((IEntityLifecycle)Entity).FireAfterLoadHooks();
 
-    void IEntityLifecycle.FireBeforeSaveHooks() => ((IEntityLifecycle)Entity).FireBeforeSaveHooks();
-
     void IEntityLifecycle.FireBeforeSaveHooks(IBeforeSaveContext context) =>
         ((IEntityLifecycle)Entity).FireBeforeSaveHooks(context);
 

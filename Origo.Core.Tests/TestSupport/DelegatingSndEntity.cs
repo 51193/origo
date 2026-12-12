@@ -81,8 +81,6 @@ internal sealed class DelegatingSndEntity : ISndEntity, ISndEntityRawSubscriptio
 
     void IEntityLifecycle.FireAfterLoadHooks() => ((IEntityLifecycle)_inner).FireAfterLoadHooks();
 
-    void IEntityLifecycle.FireBeforeSaveHooks() => ((IEntityLifecycle)_inner).FireBeforeSaveHooks();
-
     void IEntityLifecycle.FireBeforeSaveHooks(IBeforeSaveContext context) =>
         ((IEntityLifecycle)_inner).FireBeforeSaveHooks(context);
 

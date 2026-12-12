@@ -23,7 +23,6 @@ Framework-internal SND entity lifecycle contract. `IEntityLifecycle` is an `inte
 | `FireAfterSpawnHooks()` | Phase 2 | Trigger AfterSpawn |
 | `FireAfterLoadHooks()` | Phase 2 | Trigger AfterLoad |
 | `FireBeforeSaveHooks(context)` | Phase 2 | Trigger BeforeSave with the save-scoped context supplied by `SessionRun`; a retained view from an earlier save is rejected |
-| `FireBeforeSaveHooks()` | Phase 2 | Trigger BeforeSave with the entity's shared fallback context; reserved for direct entity tests (detached write views cannot write) |
 | `FireBeforeQuitHooks()` | Phase 2 | Trigger BeforeQuit |
 | `FireBeforeDeadHooks()` | Phase 2 | Trigger BeforeDead |
 | `ReleaseStrategiesOnly()` | Phase 3 | Release passive + active + observer strategy references (no hooks fired) |

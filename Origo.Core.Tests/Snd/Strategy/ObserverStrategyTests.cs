@@ -401,11 +401,11 @@ public class ObserverStrategyTests : IDisposable
     [Fact]
     public void BuildMetaData_IncludesObserverBindings()
     {
-        var (entity, _) = Setup();
+        var (entity, ctx) = Setup();
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta()); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
         entity.MountObserverStrategy(entity.Name, _selfWatchIdx);
 
-        ((IEntityLifecycle)entity).FireBeforeSaveHooks();
+        ((IEntityLifecycle)entity).FireBeforeSaveHooks(ctx.BeforeSave());
         var meta = ((IEntityLifecycle)entity).BuildMetaData();
 
         Assert.NotNull(meta.StrategyMetaData);
@@ -417,10 +417,10 @@ public class ObserverStrategyTests : IDisposable
     [Fact]
     public void BuildMetaData_EmptyBindings_WhenNoObservers()
     {
-        var (entity, _) = Setup();
+        var (entity, ctx) = Setup();
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta()); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
 
-        ((IEntityLifecycle)entity).FireBeforeSaveHooks();
+        ((IEntityLifecycle)entity).FireBeforeSaveHooks(ctx.BeforeSave());
         var meta = ((IEntityLifecycle)entity).BuildMetaData();
 
         Assert.NotNull(meta.StrategyMetaData);
@@ -430,12 +430,12 @@ public class ObserverStrategyTests : IDisposable
     [Fact]
     public void BuildMetaData_MultipleTargets_GroupedCorrectly()
     {
-        var (entity, _) = Setup();
+        var (entity, ctx) = Setup();
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta()); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
         entity.MountObserverStrategy(entity.Name, _selfWatchIdx);
         entity.MountObserverStrategy(entity.Name, _multiKeyIdx);
 
-        ((IEntityLifecycle)entity).FireBeforeSaveHooks();
+        ((IEntityLifecycle)entity).FireBeforeSaveHooks(ctx.BeforeSave());
         var meta = ((IEntityLifecycle)entity).BuildMetaData();
 
         Assert.Single(meta.StrategyMetaData!.ObserverIndices);
@@ -548,11 +548,11 @@ public class ObserverStrategyTests : IDisposable
     [Fact]
     public void DeepClone_PreservesObserverBindings()
     {
-        var (entity, _) = Setup();
+        var (entity, ctx) = Setup();
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta()); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
         entity.MountObserverStrategy(entity.Name, _selfWatchIdx);
 
-        ((IEntityLifecycle)entity).FireBeforeSaveHooks();
+        ((IEntityLifecycle)entity).FireBeforeSaveHooks(ctx.BeforeSave());
         var meta = ((IEntityLifecycle)entity).BuildMetaData();
         var clone = meta.DeepClone();
 
@@ -566,11 +566,11 @@ public class ObserverStrategyTests : IDisposable
     [Fact]
     public void SaveSingle_ThenRecover_PreservesObserverBindings()
     {
-        var (entity, _) = Setup();
+        var (entity, ctx) = Setup();
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta()); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
         entity.MountObserverStrategy(entity.Name, _selfWatchIdx);
 
-        ((IEntityLifecycle)entity).FireBeforeSaveHooks();
+        ((IEntityLifecycle)entity).FireBeforeSaveHooks(ctx.BeforeSave());
         var meta = ((IEntityLifecycle)entity).BuildMetaData();
 
         var (entity2, _, topology2) = SetupWithTopology();
@@ -820,12 +820,12 @@ public class ObserverStrategyTests : IDisposable
     [Fact]
     public void BuildObserverBindings_TwoTargets_GroupsCorrectly()
     {
-        var (entity, _) = Setup();
+        var (entity, ctx) = Setup();
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta("self")); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
         entity.MountObserverStrategy("self", _selfWatchIdx);
         entity.MountObserverStrategy("self", _multiKeyIdx);
 
-        ((IEntityLifecycle)entity).FireBeforeSaveHooks();
+        ((IEntityLifecycle)entity).FireBeforeSaveHooks(ctx.BeforeSave());
         var meta = ((IEntityLifecycle)entity).BuildMetaData();
         var bindings = meta.StrategyMetaData!.ObserverIndices;
 

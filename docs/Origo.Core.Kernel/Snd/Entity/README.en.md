@@ -51,7 +51,6 @@ These methods are used by the framework layer for batch orchestration; business 
 | `FireAfterSpawnHooks()` | Phase 2: Hooks | Trigger strategy AfterSpawn in partial order |
 | `FireAfterLoadHooks()` | Phase 2: Hooks | Trigger strategy AfterLoad in partial order |
 | `FireBeforeSaveHooks(context)` | Phase 2: Hooks | Trigger strategy BeforeSave with the per-save window context |
-| `FireBeforeSaveHooks()` | Phase 2: Hooks | Trigger strategy BeforeSave with the shared fallback context (direct entity tests) |
 | `FireBeforeQuitHooks()` | Phase 2: Hooks | Trigger strategy BeforeQuit in partial order |
 | `FireBeforeDeadHooks()` | Phase 2: Hooks | Trigger strategy BeforeDead in partial order |
 | `ReleaseStrategiesOnly()` | Phase 3: Teardown | Release passive + active + observer strategy references (no hooks triggered) |

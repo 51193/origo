@@ -29,9 +29,9 @@ Repository-facing maintenance changes that do not change user-visible runtime, p
   channel fails explicitly when a test forgets to bind its context.
 - **Save/quit phases use phase-wide state-machine guards** — `SessionRun` now
   gives each BeforeSave pass a save-scoped context with a window id, so a view
-  retained from an earlier save is rejected; `IEntityLifecycle` carries the
-  context through an internal overload while the parameterless form remains for
-  direct entity tests. The runtime view wraps progress state-machine containers
+  retained from an earlier save is rejected; `IEntityLifecycle.FireBeforeSaveHooks`
+  requires that explicit `IBeforeSaveContext`. The runtime view wraps progress
+  state-machine containers
   and machines (progress and session) in phase-aware proxies: reads stay
   available while a `BeforeSave`/`BeforeQuit` phase is active, while mutations
   throw. The guard is phase-wide, so runtime hooks invoked from a save/quit hook

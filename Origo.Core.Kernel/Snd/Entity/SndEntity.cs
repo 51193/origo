@@ -245,8 +245,6 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
             new LogMessageBuilder().AddContext("entityName", Name).Build("Entity loaded (hooks)."));
     }
 
-    void IEntityLifecycle.FireBeforeSaveHooks() => _strategyManager.TriggerBeforeSave(this, _contexts.BeforeSave);
-
     void IEntityLifecycle.FireBeforeSaveHooks(IBeforeSaveContext context)
     {
         ArgumentNullException.ThrowIfNull(context);

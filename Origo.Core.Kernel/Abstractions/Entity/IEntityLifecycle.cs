@@ -39,14 +39,6 @@ internal interface IEntityLifecycle
     void FireBeforeSaveHooks(IBeforeSaveContext context);
 
     /// <summary>
-    ///     Phase 2: Fire BeforeSave hooks with the entity's shared fallback
-    ///     context. Reserved for direct entity tests; the save workflow uses
-    ///     <see cref="FireBeforeSaveHooks(IBeforeSaveContext)" /> so a detached
-    ///     shared view cannot write.
-    /// </summary>
-    void FireBeforeSaveHooks();
-
-    /// <summary>
     ///     Phase 2: Fire BeforeQuit hooks on entity strategies.
     /// </summary>
     void FireBeforeQuitHooks();
