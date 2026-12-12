@@ -4,9 +4,9 @@ All notable user-observable changes to this project will be documented in this f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-> See [AGENTS.md](AGENTS.md) for the development loop and [docs/release-process.en.md](docs/release-process.en.md) for Changelog and release rules. Changes are recorded only after passing the full loop (source -> tests -> run/fix/retest -> changelog -> documentation -> commit -> post-commit `scripts/bash/ci.sh` -> post-commit `scripts/bash/lint-commits.sh`).
+> See [AGENTS.md](AGENTS.md) for the development loop and [docs/release-process.md](docs/release-process.md) for Changelog and release rules. Changes are recorded only after passing the full loop (source -> tests -> run/fix/retest -> changelog -> documentation -> commit -> post-commit `scripts/bash/ci.sh` -> post-commit `scripts/bash/lint-commits.sh`).
 >
-> Repository-only tooling changes are recorded in [the maintenance log](docs/maintenance-log.en.md).
+> Repository-only tooling, documentation, and contributor-workflow changes are tracked in git commit and pull-request history rather than this file.
 
 ---
 

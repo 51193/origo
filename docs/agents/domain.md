@@ -6,12 +6,13 @@ takes precedence over this skill configuration.
 
 ## Before exploring code or writing a ticket
 
-1. Read `AGENTS.md`, `docs/META.en.md`, `docs/release-process.en.md`, and
-   `docs/review-process.en.md` as required there.
-2. Start at `docs/README.en.md` and follow the relevant
+1. Read `AGENTS.md` and follow its Pre-work Gate task routing (`docs/META.md`,
+   `docs/Origo.Core.Tests/META-TEST.md`, `docs/release-process.md`, and
+   `docs/review-process.md` when the task touches their scope).
+2. Start at `docs/README.md` and follow the relevant
    module README chain, including upstream, downstream, and related
    facilities.
-3. Read `docs/architecture/overview.en.md` for the system
+3. Read `docs/architecture/overview.md` for the system
    model, plus relevant decisions under `docs/architecture/`.
 4. Use `docs/usage/` for consumer behavior and the matching module
    and test documents for implementation and verification.

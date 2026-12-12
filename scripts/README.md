@@ -1,7 +1,7 @@
 # Repository Scripts
 
 > [↑ Back to AGENTS.md](../AGENTS.md)
-> [Manual](../docs/README.en.md) · [Environment Bootstrap](../docs/META.en.md#environment-bootstrap)
+> [Manual](../docs/README.md) · [Environment Bootstrap](../docs/META.md#environment-bootstrap)
 
 This directory is grouped by implementation language. Pick the entry point for
 the host OS; do not call a script from another platform's directory.

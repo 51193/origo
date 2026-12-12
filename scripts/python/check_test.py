@@ -17,8 +17,8 @@ SPEC.loader.exec_module(MODULE)
 
 class PlannerTests(unittest.TestCase):
     def test_parse_name_status_keeps_both_rename_paths(self):
-        changes = MODULE.parse_name_status("R100\tdocs/old.en.md\tdocs/new.en.md\n")
-        self.assertEqual([change.path for change in changes], ["docs/old.en.md", "docs/new.en.md"])
+        changes = MODULE.parse_name_status("R100\tdocs/old.md\tdocs/new.md\n")
+        self.assertEqual([change.path for change in changes], ["docs/old.md", "docs/new.md"])
 
     def test_reverse_test_closure_uses_evaluated_edges(self):
         graph = {"a": set(), "b.Tests.csproj": {"a"}, "c.Tests.csproj": {"b.Tests.csproj"}, "d": set()}
@@ -56,7 +56,7 @@ class PlannerTests(unittest.TestCase):
                 MODULE.project_files = lambda _root: projects
                 MODULE.evaluated_references = lambda _root, _projects: {name: set() for name in projects}
                 MODULE.fingerprint = lambda *_args: "test"
-                plan = MODULE.classify(root, [MODULE.Change("M", "docs/META.en.md")], "base")
+                plan = MODULE.classify(root, [MODULE.Change("M", "docs/META.md")], "base")
             finally:
                 MODULE.project_files = original_project_files
                 MODULE.evaluated_references = original_evaluated

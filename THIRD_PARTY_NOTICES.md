@@ -23,6 +23,6 @@ Copyright (c) 2023 Contributors
 - The vendored copy is mechanically adapted to this repository (namespace,
   private-field naming required by the architecture guard, formatter/analyzer
   style); the algorithm and public API are unchanged. The adaptation policy is
-  recorded in `docs/Origo.Core.Kernel/Addons/FastNoiseLite/README.en.md`.
+  recorded in `docs/Origo.Core.Kernel/Addons/FastNoiseLite/README.md`.
 - This notice is provided for repository-level attribution and downstream
   redistribution clarity.

@@ -56,7 +56,7 @@ public static class ShellApiClassificationInventory
         ArgumentNullException.ThrowIfNull(assembly);
         return FindViolations(
             assembly,
-            Path.Combine(FindRepositoryRoot(), "docs", "architecture", "shell-api-classification.en.md"));
+            Path.Combine(FindRepositoryRoot(), "docs", "architecture", "shell-api-classification.md"));
     }
 
     /// <summary>

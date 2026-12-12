@@ -263,6 +263,57 @@ class DocsGenerateTests(unittest.TestCase):
         self.assertEqual(MODULE.check_generated(), [])
         self.assertEqual(MODULE.validate_generated_registry(), [])
         self.assertEqual(MODULE.validate_links(), [])
+        self.assertEqual(MODULE.validate_no_orphan_docs(), [])
+        self.assertEqual(MODULE.validate_no_language_suffix_docs(), [])
+
+    def test_validate_no_orphan_docs_rejects_unlinked_doc(self):
+        original = MODULE.ROOT
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "docs").mkdir()
+            (root / "docs/README.md").write_text(
+                "# Manual\n\n[linked](linked.md)\n", encoding="utf-8"
+            )
+            (root / "docs/linked.md").write_text("# Linked\n", encoding="utf-8")
+            (root / "docs/orphan.md").write_text("# Orphan\n", encoding="utf-8")
+            MODULE.ROOT = root
+            try:
+                errors = MODULE.validate_no_orphan_docs()
+                self.assertEqual(len(errors), 1)
+                self.assertIn("docs/orphan.md", errors[0])
+            finally:
+                MODULE.ROOT = original
+
+    def test_validate_no_orphan_docs_fails_closed_when_entry_missing(self):
+        original = MODULE.ROOT
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "docs").mkdir()
+            (root / "docs/stray.md").write_text("# Stray\n", encoding="utf-8")
+            MODULE.ROOT = root
+            try:
+                errors = MODULE.validate_no_orphan_docs()
+                self.assertEqual(len(errors), 1)
+                self.assertIn("docs/README.md: manual entry point is missing", errors[0])
+            finally:
+                MODULE.ROOT = original
+
+    def test_validate_no_language_suffix_docs_rejects_en_and_zh_suffixes(self):
+        original = MODULE.ROOT
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "docs").mkdir()
+            (root / "docs/README.md").write_text("# Manual\n", encoding="utf-8")
+            (root / "docs/legacy.en.md").write_text("# Legacy EN\n", encoding="utf-8")
+            (root / "docs/legacy.zh.md").write_text("# Legacy ZH\n", encoding="utf-8")
+            MODULE.ROOT = root
+            try:
+                errors = MODULE.validate_no_language_suffix_docs()
+                self.assertEqual(len(errors), 2)
+                self.assertIn("docs/legacy.en.md", errors[0])
+                self.assertIn("docs/legacy.zh.md", errors[1])
+            finally:
+                MODULE.ROOT = original
 
     def test_current_contractual_counts(self):
         self.assertEqual(MODULE.validate_counts(), [])
@@ -381,9 +432,9 @@ class DocsGenerateTests(unittest.TestCase):
             root = Path(directory)
             (root / "docs").mkdir()
             (root / "README.md").write_text(
-                "[generic](docs/README.en.md#iloggertcategory)\n", encoding="utf-8"
+                "[generic](docs/README.md#iloggertcategory)\n", encoding="utf-8"
             )
-            (root / "docs/README.en.md").write_text(
+            (root / "docs/README.md").write_text(
                 "### ILogger\\<TCategory\\>\n", encoding="utf-8"
             )
             MODULE.ROOT = root
@@ -398,9 +449,9 @@ class DocsGenerateTests(unittest.TestCase):
             root = Path(directory)
             (root / "docs").mkdir()
             (root / "README.md").write_text(
-                "[lines](docs/README.en.md#L10-L20)\n", encoding="utf-8"
+                "[lines](docs/README.md#L10-L20)\n", encoding="utf-8"
             )
-            (root / "docs/README.en.md").write_text("# Manual\n", encoding="utf-8")
+            (root / "docs/README.md").write_text("# Manual\n", encoding="utf-8")
             MODULE.ROOT = root
             try:
                 self.assertEqual(MODULE.validate_links(), [])
@@ -414,11 +465,11 @@ class DocsGenerateTests(unittest.TestCase):
             (root / "docs").mkdir()
             (root / "README.md").write_text(
                 "# Title\n\n## Repeat\n\n## Repeat\n\n"
-                "[same](#repeat-1) [other](docs/README.en.md#section-two) "
-                "[encoded](docs/README.en.md#section%2Dtwo)\n",
+                "[same](#repeat-1) [other](docs/README.md#section-two) "
+                "[encoded](docs/README.md#section%2Dtwo)\n",
                 encoding="utf-8",
             )
-            (root / "docs/README.en.md").write_text(
+            (root / "docs/README.md").write_text(
                 "# Manual\n\n## Section Two\n", encoding="utf-8"
             )
             MODULE.ROOT = root
@@ -433,10 +484,10 @@ class DocsGenerateTests(unittest.TestCase):
             root = Path(directory)
             (root / "docs").mkdir()
             (root / "README.md").write_text(
-                "# Title\n\n[bad](docs/README.en.md#missing-heading)\n",
+                "# Title\n\n[bad](docs/README.md#missing-heading)\n",
                 encoding="utf-8",
             )
-            (root / "docs/README.en.md").write_text("# Manual\n", encoding="utf-8")
+            (root / "docs/README.md").write_text("# Manual\n", encoding="utf-8")
             MODULE.ROOT = root
             try:
                 errors = MODULE.validate_links()
@@ -482,16 +533,16 @@ class DocsGenerateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "docs").mkdir()
-            (root / "docs/README.en.md").write_text("# Manual\n", encoding="utf-8")
+            (root / "docs/README.md").write_text("# Manual\n", encoding="utf-8")
             (root / "AGENTS.md").write_text("# Agents\n", encoding="utf-8")
             (root / "scripts").mkdir()
             (root / "scripts/README.md").write_text(
-                "[agents](../AGENTS.md) · [manual](../docs/README.en.md)\n",
+                "[agents](../AGENTS.md) · [manual](../docs/README.md)\n",
                 encoding="utf-8",
             )
             (root / ".github/ISSUE_TEMPLATE").mkdir(parents=True)
             (root / ".github/ISSUE_TEMPLATE/bug_report.md").write_text(
-                "[manual](../../docs/README.en.md)\n", encoding="utf-8"
+                "[manual](../../docs/README.md)\n", encoding="utf-8"
             )
             MODULE.ROOT = root
             try:
@@ -542,6 +593,54 @@ class DocsGenerateTests(unittest.TestCase):
                 )
             finally:
                 MODULE.ROOT = original
+
+
+AGENT_SPEC = importlib.util.spec_from_file_location(
+    "origo_validate_agent_docs", ROOT / "validate-agent-docs.py"
+)
+AGENT_GUARD = importlib.util.module_from_spec(AGENT_SPEC)
+assert AGENT_SPEC.loader is not None
+AGENT_SPEC.loader.exec_module(AGENT_GUARD)
+
+
+class AgentDocsGuardTests(unittest.TestCase):
+    def test_current_repository_passes_agent_doc_guard_with_headroom(self):
+        errors, line_count, byte_count = AGENT_GUARD.validate(AGENT_GUARD.ROOT)
+        self.assertEqual(errors, [])
+        self.assertLess(line_count, AGENT_GUARD.MAX_LINES)
+        self.assertLess(byte_count, AGENT_GUARD.MAX_BYTES - 1024)
+
+    def test_guard_rejects_missing_prework_route_and_broken_anchor(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "docs").mkdir()
+            agents_text = (AGENT_GUARD.ROOT / "AGENTS.md").read_text(encoding="utf-8")
+            meta_text = (AGENT_GUARD.ROOT / "docs/META.md").read_text(encoding="utf-8")
+            # Remove one required pre-work route and append a broken anchor link.
+            mutated_agents = agents_text.replace(
+                "[docs/review-process.md](docs/review-process.md)",
+                "removed-route",
+                1,
+            ) + "\n[broken](docs/META.md#non-existent-heading)\n"
+            (root / "AGENTS.md").write_text(mutated_agents, encoding="utf-8")
+            (root / "docs/META.md").write_text(
+                meta_text + "\nDrift reference: AGENTS.md §1.2\n",
+                encoding="utf-8",
+            )
+            errors, _, _ = AGENT_GUARD.validate(root)
+            self.assertTrue(
+                any("Pre-work Gate must route to docs/review-process.md" in e for e in errors),
+                errors,
+            )
+            self.assertTrue(
+                any("link anchor does not exist" in e for e in errors),
+                errors,
+            )
+            self.assertTrue(
+                any("forbidden drift pattern" in e for e in errors),
+                errors,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

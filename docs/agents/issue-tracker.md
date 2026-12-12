@@ -51,7 +51,7 @@ purpose; it is not an issue tracker.
 ## Review findings and deferred work
 
 Deferred review findings follow
-[review-process](../review-process.en.md#deferred-findings-security-and-labels).
+[review-process](../review-process.md#deferred-findings-security-and-labels).
 This section covers only the filing mechanics: create the issue with evidence,
 current behavior, acceptance criteria, and the current state role, and link it
 from the review record. Security-sensitive findings follow the private-tracking
@@ -75,7 +75,7 @@ Issue acceptance text is executable guidance for future agents, so it must
 match the current repository rules rather than a superseded process:
 
 - Documentation is English-only. Do not require "bilingual docs" or DocSync in
-  acceptance criteria; name the relevant `docs/**/README.en.md` entry and the
+  acceptance criteria; name the relevant `docs/**/README.md` entry and the
   current documentation gate instead.
 - Use current gate names (`scripts/bash/test.sh`, post-commit `scripts/bash/ci.sh`,
   `scripts/bash/lint-commits.sh`, and `scripts/python/validate-agent-docs.py` for

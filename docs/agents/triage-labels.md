@@ -30,5 +30,5 @@ state role.
 | Bug | `bug` | Incorrect behavior report, including pre-existing or out-of-scope findings that are deferred or tracked rather than fixed in the current change |
 
 Deferred-finding lifecycle and the rules for applying `tech-debt` are owned by
-[review-process](../review-process.en.md#deferred-findings-security-and-labels);
+[review-process](../review-process.md#deferred-findings-security-and-labels);
 issue-filing mechanics are in [issue-tracker](issue-tracker.md).
