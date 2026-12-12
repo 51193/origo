@@ -47,7 +47,7 @@ Declare keys to observe:
 [ObserveData("character.intent_status")]
 public sealed class IntentWatcher : ObserverStrategyBase
 {
-    public override void OnDataChanged(ISndEntity entity, ISndContext ctx,
+    public override void OnDataChanged(ISndEntity entity, IStrategyContext ctx,
         ISndEntity target, string dataKey,
         TypedData oldValue, TypedData newValue)
     {
@@ -84,7 +84,7 @@ Hooks listed in execution order:
 | `Process(entity, delta, ctx)` | Every frame | Continuous logic (movement, timers, etc.) |
 | `BeforeRemove(entity, ctx)` | Before strategy is removed | Clean up subscriptions/resources |
 | `BeforeSave(entity, ctx)` | Before saving for serialization | Flush pending write data |
-| `BeforeQuit(entity, ctx)` | Entity normal exit | Save progress, cleanup |
+| `BeforeQuit(entity, ctx)` | Entity normal exit | Release runtime resources; persistence orchestration is host/UI-only |
 | `BeforeDead(entity, ctx)` | Before entity destruction (batch RemoveAllEntities does not fire; fired uniformly by upper layer) | Death effects, drops, etc. |
 
 ### Writing Strategies
@@ -93,7 +93,7 @@ Hooks listed in execution order:
 [StrategyIndex("my_game.damage_tick")]
 public sealed class DamageTickStrategy : LifecycleStrategyBase
 {
-    public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+    public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
     {
         var (found, hp) = entity.TryGetData<float>("hp");
         if (!found) return;
@@ -101,7 +101,7 @@ public sealed class DamageTickStrategy : LifecycleStrategyBase
         entity.SetData("hp", hp - 5f * (float)delta);
 
         if (hp <= 0)
-            ctx.Persistence.Save.RequestSaveGame("player_died");
+            entity.SetData("game.player_died", true); // the host owns save orchestration
     }
 }
 ```
@@ -128,9 +128,9 @@ objects (strings / bool / POCOs):
 
 ```csharp
 [StrategyIndex("shop.buy")]
-public sealed class ShopBuyStrategy : ActiveStrategyJsonBase<int>
+public sealed class ShopBuyStrategy : ActiveStrategyJsonBase<int?>
 {
-    protected override object? Execute(ISndEntity entity, ISndContext ctx, int? slot)
+    protected override object? Execute(ISndEntity entity, IStrategyContext ctx, int? slot)
     {
         if (slot is null || slot < 0)
             return ActiveStrategyResults.Err("Invalid request");
@@ -152,7 +152,7 @@ The `ISndEntity` a strategy receives (the inner `SndEntity`) and the entities re
 `ISessionRun.GetEntities()` (adapter wrappers such as `GodotSndEntity`) are **not guaranteed
 to be the same reference**, so `ReferenceEquals` is unreliable. Compare the owning session
 and name instead; unbound entities degenerate to name comparison. The former
-`IsSameEntityAs()` helper was removed in 0.1.1; implement the dual check in consumer code and
+`IsSameEntityAs()` helper was removed in 0.2.0; implement the dual check in consumer code and
 guard the unbound case.
 
 > Unique entity names within a session are enforced by the framework (spawn and load
@@ -202,7 +202,7 @@ public readonly partial struct TypedData : IEquatable<TypedData>
 var (found, hp) = entity.TryGetData<int>("hp");
 if (found) { /* use hp */ }
 
-// Read the declared numeric type; the former cross-type coercion helper was removed in 0.1.1.
+// Read the declared numeric type; the former cross-type coercion helper was removed in 0.2.0.
 var (foundSpeed, speed) = entity.TryGetData<float>("speed");
 if (foundSpeed) { /* use speed */ }
 ```
@@ -216,12 +216,12 @@ Data changes are responded to via `ObserverStrategyBase`'s `OnDataChanged` callb
 [ObserveData("hp")]
 public sealed class HpWatcher : ObserverStrategyBase
 {
-    public override void OnDataChanged(ISndEntity entity, ISndContext ctx,
+    public override void OnDataChanged(ISndEntity entity, IStrategyContext ctx,
         ISndEntity target, string dataKey,
         TypedData oldValue, TypedData newValue)
     {
         if (newValue.TryGetInt32(out var hp) && hp <= 0)
-            ctx.Persistence.Save.RequestSaveGame("entity_died");
+            entity.SetData("game.entity_died", true); // the host owns save orchestration
     }
 }
 ```

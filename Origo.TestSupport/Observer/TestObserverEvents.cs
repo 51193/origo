@@ -52,7 +52,7 @@ public static class EventCollector
 public abstract class SharedDataChangeObserverStrategy : ObserverStrategyBase
 {
     /// <inheritdoc/>
-    public override void OnDataChanged(ISndEntity entity, ISndContext ctx,
+    public override void OnDataChanged(ISndEntity entity, IStrategyContext ctx,
         ISndEntity target, string dataKey,
         TypedData oldValue, TypedData newValue) =>
         EventCollector.Events?.Add(

@@ -35,14 +35,14 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
     private static readonly DemoActionEffectState ActionStateScratch = new();
 
     /// <inheritdoc/>
-    public override void AfterSpawn(ISndEntity entity, ISndContext ctx)
+    public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx)
     {
         ArgumentNullException.ThrowIfNull(entity);
         EnsureDefaults(entity);
     }
 
     /// <inheritdoc/>
-    public override void AfterLoad(ISndEntity entity, ISndContext ctx)
+    public override void AfterLoad(ISndEntity entity, IStrategyContext ctx)
     {
         ArgumentNullException.ThrowIfNull(entity);
         EnsureDefaults(entity);
@@ -53,7 +53,7 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
     }
 
     /// <inheritdoc/>
-    public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+    public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(ctx);
@@ -68,7 +68,7 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
         }
     }
 
-    private static void ProcessWithSettings(ISndEntity entity, double delta, ISndContext ctx)
+    private static void ProcessWithSettings(ISndEntity entity, double delta, IStrategyContext ctx)
     {
         if (entity.TryGetData<string>(DemoKeys.ConfigJson) is { found: true, value: { Length: > 0 } config })
             DemoSettings.Current = DemoSettings.FromJson(config);
@@ -226,11 +226,11 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
             entity.SetData(DemoKeys.ConfigJson, DemoSettings.Current.ToJson());
     }
 
-    private static void StartWorld(ISndEntity controller, ISndContext ctx)
+    private static void StartWorld(ISndEntity controller, IStrategyContext ctx)
     {
         var seed = ReadInt(controller, DemoKeys.Seed, 1);
         var rng = new Random(seed);
-        var box = EvolutionGameSession.For(ctx).BoxFor(controller.OwningSession);
+        var box = EvolutionGameSession.ForSession(controller.OwningSession).BoxFor(controller.OwningSession);
         var foodPreset = Math.Clamp(ReadInt(controller, DemoKeys.FoodPreset, 1), 0, 2);
         var patchCount = Math.Clamp(ReadInt(controller, DemoKeys.FoodPatchCount, Tuning.FoodPatchCount), 0, 64);
         var bloomEnabled = ReadBool(controller, DemoKeys.BloomEnabled, Tuning.EarlyFoodBloomEnabled);
@@ -327,11 +327,11 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
         controller.SetData(DemoKeys.FoodToxicMeals, 0);
         controller.SetData(DemoKeys.Phase, DemoKeys.PhaseStarting);
         controller.SetData(DemoKeys.GenomeVersion, DemoEntry.GenomeVersion);
-        var gameplaySession = EvolutionGameSession.For(ctx);
+        var gameplaySession = EvolutionGameSession.ForSession(controller.OwningSession);
         GameplayStateSync.Save(controller, gameplaySession.Runtime);
 
         var session = controller.OwningSession;
-        ctx.Runtime.Deferred.EnqueueBusinessDeferred(() =>
+        ctx.EnqueueBusinessDeferred(() =>
         {
             session.SpawnMany(metas.ToArray());
             controller.SetData(DemoKeys.Phase, DemoKeys.PhaseRunning);
@@ -358,9 +358,9 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
         world.DeathByRootDirty = true;
     }
 
-    private static void SimulateTick(ISndEntity controller, ISndContext ctx)
+    private static void SimulateTick(ISndEntity controller, IStrategyContext ctx)
     {
-        var session = EvolutionGameSession.For(ctx);
+        var session = EvolutionGameSession.ForSession(controller.OwningSession);
         var box = session.BoxFor(controller.OwningSession);
         var world = new EvolutionTickContext(
             controller, ctx, Tuning.SimulationTickSeconds, session, box.Runtime, box.Id, box.RootBase);

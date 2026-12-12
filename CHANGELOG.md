@@ -241,6 +241,42 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **BREAKING: strategy hooks receive capability-scoped contexts** —
+  `LifecycleStrategyBase`, `ObserverStrategyBase`, `ActiveStrategyBase`, and
+  `ActiveStrategyJsonBase` now pass `IStrategyContext` to runtime hooks,
+  `IBeforeSaveContext` to `BeforeSave`, and `IBeforeQuitContext` to
+  `BeforeQuit`. Hooks keep game state, deferred scheduling, progress state
+  machines (runtime hooks only), read-only content, and save-scoped archive
+  reads; `BeforeSave` additionally has the save write window. Persistence and
+  lifecycle orchestration stays on `ISndContext` for host/UI code: save,
+  load/continue, delete, level switch/swap, `Bootstrap`/`Shutdown`, console
+  submission, and static resource writes. A hook cannot request a save, load,
+  switch, delete, or continue. This removes the hook-side save/load/continue/
+  delete/switch/swap calls, save listing and continue-target selection,
+  save-metadata registration, `Bootstrap`/`Shutdown`, console submission,
+  template-map/scene-alias loading, and static resource writes. Use
+  `ctx.SystemBlackboard`, `ctx.ProgressBlackboard`,
+  `ctx.EnqueueBusinessDeferred`, `ctx.ProgressStateMachines`, `ctx.Content`,
+  and `ctx.ArchiveFiles`. Save-scoped archive writes are limited to the
+  `BeforeSave` hook window that received the context through
+  `IStrategyArchiveWriteAccess` (a writable extension of the read-only
+  `IStrategyArchiveReadAccess`); a view retained from an earlier save is
+  rejected instead of mutating `current/` after the snapshot or during a later
+  save, so a save is installed as one consistent snapshot. `BeforeSave` and
+  `BeforeQuit` do not expose progress state machines; the runtime view and
+  `entity.OwningSession` are also phase-checked, so mutating a progress or
+  session state-machine container or machine while those phases are active
+  throws; reads remain available. The restriction is phase-wide: runtime
+  hooks invoked from a save/quit hook (for example a spawned entity's
+  `AfterSpawn`, `AfterAdd`, or an active `Invoke`) are also rejected, and
+  state-machine `OnPopBeforeQuit` hooks run under the same quit guard. Save/quit
+  work must not drive game logic. Host/UI code drives
+  persistence through `ISndContext.Persistence`; gameplay that needs a
+  checkpoint or transition signals the host through a session/progress
+  blackboard or a host-owned request queue, and the host applies it at a frame
+  boundary (the Evolution Demo triggers save/load/switch from `DemoUi` and its
+  headless runner). `ctx.Content` also keeps the read-only
+  `ResolveMetaListFromJsonArray` and `LoadMetaListFromFile` helpers.
 - **BREAKING: the kernel implementation ships inside `Origo.Core`** — the
   `Origo.Core.Kernel` package is removed; its assembly is packaged inside
   `Origo.Core`, exports no public types, and keeps no consumer compatibility
@@ -662,7 +698,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Save text with unpaired UTF-16 surrogates fails fast** — JSON/`.map`/raw-text
   writers and the payload idempotency hash reject ill-formed UTF-16 instead of
   silently persisting U+FFFD and treating changed content as unchanged.
-- **`Shutdown` is rejected inside an active lifecycle workflow and from `BeforeSave`**
+- **`Shutdown` is rejected inside an active lifecycle workflow and from `BeforeSave` or `BeforeQuit` hooks**
   — a hook can no longer tear down the progress run that the load/save/level-change
   operation owns, and the workflow's state is not partially committed.
 - **Data-change notifications never reach an observer after its unmount** — a

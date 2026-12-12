@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using Origo.Core.Abstractions.Entity;
+using Origo.Core.Abstractions.Snd;
+using Origo.Core.DataSource;
 using Origo.Core.Snd;
 using Origo.Core.Snd.Metadata;
 using Origo.Core.Snd.Strategy;
@@ -47,32 +50,76 @@ public class StrategyTestScenarioTests
         Assert.Equal(200, harness.GetEntityData<int>("max_hp"));
     }
 
+
     [Fact]
-    public void SaveRequest_IsRecorded()
+    public void HookViews_AreDistinctPhaseProjections()
     {
-        var harness = StrategyTestScenario
-            .For<SaveOnLowHpStrategy>("test.save_on_low")
-            .WithData("hp", 5)
-            .WithData("dps", 10)
-            .Build();
+        var harness = StrategyTestScenario.For<NopStrategy>("test.nop").Build();
+        var views = harness.HookViews;
 
-        harness.RunFrame(1.0);
-
-        Assert.Single(harness.SaveRequests);
-        Assert.Contains("test_save", harness.SaveRequests);
+        Assert.False(views.BeforeSave is IStrategyContext);
+        Assert.False(views.BeforeQuit is IStrategyContext);
+        Assert.False(views.Strategy is IBeforeSaveContext);
+        Assert.False(views.BeforeQuit is IBeforeSaveContext);
+        Assert.False(views.Strategy is IBeforeQuitContext);
+        Assert.False(views.BeforeSave is IBeforeQuitContext);
     }
 
     [Fact]
-    public void LoadRequest_IsRecorded()
+    public void HookViews_ContentIsReadOnlyProjection()
     {
+        var harness = StrategyTestScenario.For<NopStrategy>("test.nop").Build();
+        var views = harness.HookViews;
+
+        Assert.False(views.Strategy.Content is ISndTemplateAccess);
+        Assert.False(views.BeforeSave.Content is ISndTemplateAccess);
+        Assert.False(views.BeforeQuit.Content is ISndTemplateAccess);
+        Assert.IsType<StrategyContentReadAccess>(views.Strategy.Content);
+        Assert.IsType<StrategyContentReadAccess>(views.BeforeSave.Content);
+        Assert.IsType<StrategyContentReadAccess>(views.BeforeQuit.Content);
+    }
+
+    [Fact]
+    public void TriggerBeforeSave_EnforcesArchiveWriteWindow()
+    {
+        BeforeSaveWindowStrategy.Reset();
         var harness = StrategyTestScenario
-            .For<LoadRequestStrategy>("test.load_request")
+            .For<BeforeSaveWindowStrategy>("test.before_save_window")
             .Build();
 
-        harness.RunFrame();
+        harness.TriggerBeforeSave();
 
-        Assert.Single(harness.LoadRequests);
-        Assert.Contains("slot_1", harness.LoadRequests);
+        Assert.True(BeforeSaveWindowStrategy.WroteInsideWindow);
+        var retained = BeforeSaveWindowStrategy.Retained
+                       ?? throw new InvalidOperationException("No retained BeforeSave view.");
+        AssertWindowClosed(() =>
+            retained.ArchiveFiles.WriteFile("late.json", DataSourceNode.CreateObject()));
+        AssertWindowClosed(() => retained.ArchiveFiles.WriteObject("late_obj.json", 42));
+        AssertWindowClosed(() => retained.ArchiveFiles.DeleteFile("keep.json"));
+    }
+
+    [Fact]
+    public void TriggerBeforeSave_RejectsRetainedViewDuringSubsequentBeforeSaveWindow()
+    {
+        CrossPassBeforeSaveWindowStrategy.Reset();
+        var harness = StrategyTestScenario
+            .For<CrossPassBeforeSaveWindowStrategy>("test.before_save_cross_pass")
+            .Build();
+
+        AssertWindowClosed(() =>
+            harness.HookViews.BeforeSave.ArchiveFiles.WriteFile("unopened.json", DataSourceNode.CreateObject()));
+
+        harness.TriggerBeforeSave();
+        harness.TriggerBeforeSave();
+
+        Assert.True(CrossPassBeforeSaveWindowStrategy.RejectedStaleViewInSecondPass);
+        Assert.Equal(2, harness.GetEntityData<int>("pass_2_value"));
+    }
+
+    private static void AssertWindowClosed(Action action)
+    {
+        var ex = Assert.Throws<InvalidOperationException>(action);
+        Assert.Contains("BeforeSave hook", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -172,32 +219,6 @@ public class StrategyTestScenarioTests
     }
 
     [Fact]
-    public void LevelSwitchRequest_IsRecorded()
-    {
-        var harness = StrategyTestScenario
-            .For<LevelSwitchStrategy>("test.level_switch")
-            .Build();
-
-        harness.RunFrame();
-
-        Assert.Single(harness.LevelSwitchRequests);
-        Assert.Contains("level_02", harness.LevelSwitchRequests);
-    }
-
-    [Fact]
-    public void ConsoleCommand_IsRecorded()
-    {
-        var harness = StrategyTestScenario
-            .For<ConsoleLogStrategy>("test.console")
-            .Build();
-
-        harness.RunFrame();
-
-        Assert.Single(harness.ConsoleCommands);
-        Assert.Contains("echo hello", harness.ConsoleCommands);
-    }
-
-    [Fact]
     public void MultipleFrames_AccumulateCorrectly()
     {
         var harness = StrategyTestScenario
@@ -279,7 +300,7 @@ public class StrategyTestScenarioTests
     [StrategyIndex("test.damage")]
     private sealed class DamageStrategy : LifecycleStrategyBase
     {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
             var (foundHp, hp) = entity.TryGetData<int>("hp");
             if (!foundHp) return;
@@ -292,42 +313,23 @@ public class StrategyTestScenarioTests
     [StrategyIndex("test.deferred")]
     private sealed class DeferredActionStrategy : LifecycleStrategyBase
     {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) =>
-            ctx.Runtime.Deferred.EnqueueBusinessDeferred(() => entity.SetData("deferred_flag", 42));
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) =>
+            ctx.EnqueueBusinessDeferred(() => entity.SetData("deferred_flag", 42));
     }
 
     [StrategyIndex(TestStrategyIndices.AfterSpawnInit)]
     private sealed class AfterSpawnInitStrategy : LifecycleStrategyBase
     {
-        public override void AfterSpawn(ISndEntity entity, ISndContext ctx) => entity.SetData("max_hp", 200);
+        public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx) => entity.SetData("max_hp", 200);
     }
 
-    [StrategyIndex("test.save_on_low")]
-    private sealed class SaveOnLowHpStrategy : LifecycleStrategyBase
-    {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx)
-        {
-            var (_, hp) = entity.TryGetData<int>("hp");
-            var (_, dps) = entity.TryGetData<int>("dps");
-            hp -= dps;
-            entity.SetData("hp", hp);
-            if (hp <= 0)
-                ctx.Persistence.Save.RequestSaveGame("test_save");
-        }
-    }
-
-    [StrategyIndex("test.load_request")]
-    private sealed class LoadRequestStrategy : LifecycleStrategyBase
-    {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) => ctx.Persistence.Save.RequestLoadGame("slot_1");
-    }
 
     [StrategyIndex(TestStrategyIndices.BlackboardReader)]
     private sealed class BlackboardReaderStrategy : LifecycleStrategyBase
     {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
-            var (found, difficulty) = ctx.State.Blackboard.SystemBlackboard.TryGet<string>("game.difficulty");
+            var (found, difficulty) = ctx.SystemBlackboard.TryGet<string>("game.difficulty");
             if (found)
                 entity.SetData("difficulty", difficulty);
         }
@@ -336,9 +338,9 @@ public class StrategyTestScenarioTests
     [StrategyIndex("test.progress_reader")]
     private sealed class ProgressBlackboardReaderStrategy : LifecycleStrategyBase
     {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
-            var (found, level) = ctx.State.Blackboard.ProgressBlackboard!.TryGet<int>("level");
+            var (found, level) = ctx.ProgressBlackboard!.TryGet<int>("level");
             if (found)
                 entity.SetData("current_level", level);
         }
@@ -347,7 +349,7 @@ public class StrategyTestScenarioTests
     [StrategyIndex("test.session_reader")]
     private sealed class SessionBlackboardReaderStrategy : LifecycleStrategyBase
     {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
             var (found, paused) = entity.OwningSession.SessionBlackboard.TryGet<bool>("paused");
             if (found)
@@ -358,9 +360,9 @@ public class StrategyTestScenarioTests
     [StrategyIndex("test.template_clone")]
     private sealed class TemplateCloneStrategy : LifecycleStrategyBase
     {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
-            var clone = ctx.Content.Template.CloneTemplate("enemy_template", "GoblinKing");
+            var clone = ctx.Content.CloneTemplate("enemy_template", "GoblinKing");
             entity.SetData("cloned_name", clone.Name);
             var (found, type) = clone.DataMetaData!.Pairs.TryGetValue("type", out var td)
                 ? (true, td.TryGetString(out var s) ? s : null)
@@ -373,43 +375,29 @@ public class StrategyTestScenarioTests
     [StrategyIndex(TestStrategyIndices.Lifecycle)]
     private sealed class LifecycleRecordingStrategy : LifecycleStrategyBase
     {
-        public override void AfterLoad(ISndEntity entity, ISndContext ctx)
+        public override void AfterLoad(ISndEntity entity, IStrategyContext ctx)
         {
             var (found, count) = entity.TryGetData<int>("hook_count");
             entity.SetData("hook_count", found ? count + 1 : 1);
         }
 
-        public override void BeforeSave(ISndEntity entity, ISndContext ctx)
+        public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx)
         {
             var (found, count) = entity.TryGetData<int>("hook_count");
             entity.SetData("hook_count", found ? count + 1 : 1);
         }
 
-        public override void BeforeQuit(ISndEntity entity, ISndContext ctx)
+        public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx)
         {
             var (found, count) = entity.TryGetData<int>("hook_count");
             entity.SetData("hook_count", found ? count + 1 : 1);
         }
-    }
-
-    [StrategyIndex("test.level_switch")]
-    private sealed class LevelSwitchStrategy : LifecycleStrategyBase
-    {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) =>
-            ctx.Persistence.Save.RequestSwitchForegroundLevel("level_02");
-    }
-
-    [StrategyIndex("test.console")]
-    private sealed class ConsoleLogStrategy : LifecycleStrategyBase
-    {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) =>
-            ctx.Runtime.ConsoleAccess.TrySubmitConsoleCommand("echo hello");
     }
 
     [StrategyIndex(TestStrategyIndices.FrameCounter)]
     private sealed class FrameCounterStrategy : LifecycleStrategyBase
     {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
             var (found, count) = entity.TryGetData<int>("frame_count");
             entity.SetData("frame_count", found ? count + 1 : 1);
@@ -419,5 +407,68 @@ public class StrategyTestScenarioTests
     [StrategyIndex(TestStrategyIndices.Noop)]
     private sealed class NopStrategy : LifecycleStrategyBase
     {
+    }
+
+    [StrategyIndex("test.before_save_window")]
+    private sealed class BeforeSaveWindowStrategy : LifecycleStrategyBase
+    {
+        private static readonly AsyncLocal<IBeforeSaveContext?> _retained = new();
+        private static readonly AsyncLocal<bool> _wroteInsideWindow = new();
+
+        public static IBeforeSaveContext? Retained => _retained.Value;
+
+        public static bool WroteInsideWindow => _wroteInsideWindow.Value;
+
+        public static void Reset()
+        {
+            _retained.Value = null;
+            _wroteInsideWindow.Value = false;
+        }
+
+        public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx)
+        {
+            _retained.Value = ctx;
+            ctx.ArchiveFiles.WriteFile("window.json", DataSourceNode.CreateObject());
+            ctx.ArchiveFiles.WriteFile("keep.json", DataSourceNode.CreateObject());
+            ctx.ArchiveFiles.WriteObject("window_obj.json", 42);
+            ctx.ArchiveFiles.DeleteFile("window.json");
+            _wroteInsideWindow.Value = true;
+        }
+    }
+
+    [StrategyIndex("test.before_save_cross_pass")]
+    private sealed class CrossPassBeforeSaveWindowStrategy : LifecycleStrategyBase
+    {
+        private static readonly AsyncLocal<IBeforeSaveContext?> _firstPassView = new();
+        private static readonly AsyncLocal<bool> _rejectedStaleViewInSecondPass = new();
+
+        public static bool RejectedStaleViewInSecondPass => _rejectedStaleViewInSecondPass.Value;
+
+        public static void Reset()
+        {
+            _firstPassView.Value = null;
+            _rejectedStaleViewInSecondPass.Value = false;
+        }
+
+        public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx)
+        {
+            if (_firstPassView.Value is null)
+            {
+                _firstPassView.Value = ctx;
+                ctx.ArchiveFiles.WriteObject("pass.json", 1);
+                return;
+            }
+
+            var stale = _firstPassView.Value;
+            AssertWindowClosed(() =>
+                stale.ArchiveFiles.WriteFile("stale.json", DataSourceNode.CreateObject()));
+            AssertWindowClosed(() => stale.ArchiveFiles.WriteObject("stale_obj.json", 99));
+            AssertWindowClosed(() => stale.ArchiveFiles.DeleteFile("pass.json"));
+
+            Assert.Equal(1, stale.ArchiveFiles.ReadObject<int>("pass.json"));
+            ctx.ArchiveFiles.WriteObject("pass.json", 2);
+            entity.SetData("pass_2_value", ctx.ArchiveFiles.ReadObject<int>("pass.json"));
+            _rejectedStaleViewInSecondPass.Value = true;
+        }
     }
 }

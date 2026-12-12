@@ -16,6 +16,7 @@ SndEntityFactory spawn orchestration and ProcessAll frame processing are covered
 |------|-------------------|
 | `MemorySndSceneHostTests.cs` | Basic entity add/remove/lookup/modify and list serialization behavior of StubSndSceneHost |
 | `FullMemorySndSceneHostTests.cs` | Binding prerequisites for FullMemorySndSceneHost, error paths for CreateEntity/RemoveEntity/RequestKillEntity |
+| `HookContextsValidationTests.cs` | `SndHookContexts.Validate` and `FullMemorySndSceneHost.BindContext` reject a partial runtime/BeforeSave/BeforeQuit carrier at the boundary |
 | `NullNodeFactoryTests.cs` | NullNodeFactory returns NullNodeHandle; Free/SetVisible are no-ops |
 | `SndEntityFactoryRollbackTests.cs` | Verifies that Spawn/SpawnMany roll back when an AfterSpawn hook throws (entity removal, outgoing and incoming observer-binding teardown, strategy/node release, original exception propagation); rollback order is correct on detach-invalidating hosts (Godot wrapper semantics) so the original exception is not masked; when a rollback step itself throws, the original exception still propagates and the remaining rollback steps all execute; an incoming binding from an already-fired survivor is removed so the next save/load round-trip stays loadable; incoming-binding discovery on a host whose observer topology is unavailable is best-effort and cannot mask the original failure; a binding remounted from `OnUnmounted` is removed by the bounded cleanup retry (before and after the outgoing-binding teardown); a hook that remounts forever hits the documented give-up bound, where the survivor keeps one dangling edge and strict reload rejects the save |
 
@@ -55,7 +56,9 @@ SndEntityFactory spawn orchestration and ProcessAll frame processing are covered
 |-------------|----------------|-------------------|
 | `CreateEntity_NullMeta_ThrowsArgumentNull` | null metadata (paramName="metaData") | ArgumentNullException |
 | `CreateEntity_BeforeBindWorld_ThrowsInvalidOperation` | BindWorld not yet called | InvalidOperationException, message contains "SndWorld" |
-| `CreateEntity_BeforeBindContext_ThrowsInvalidOperation` | BindContext not yet called | InvalidOperationException, message contains "ISndContext" |
+| `CreateEntity_BeforeBindContext_ThrowsInvalidOperation` | BindContext not yet called | InvalidOperationException, message contains "hook contexts" |
+| `FullMemorySceneHost_BindContext_NullBeforeSave_Throws` | `BindContext` receives a carrier without the BeforeSave view | ArgumentNullException at bind time |
+| `FullMemorySceneHost_BindContext_NullBeforeQuit_Throws` | `BindContext` receives a carrier without the BeforeQuit view | ArgumentNullException at bind time |
 | `RemoveEntity_NonexistentName_ThrowsInvalidOperation` | Non-existent entity name | InvalidOperationException, message contains entity name |
 | `RequestKillEntity_DoubleRequest_ThrowsInvalidOperation` | Duplicate RequestKillEntity call | InvalidOperationException, message contains "already pending kill" |
 | `CreateEntity_EmptyName_Throws` | Empty entity name in metadata | ArgumentException (paramName="metaData") |

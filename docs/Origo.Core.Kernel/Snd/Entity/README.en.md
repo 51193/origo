@@ -21,13 +21,13 @@ Strategy lifecycle hooks are triggered via phased methods exposed by the `IEntit
 
 > The `internal` raw data subscription interface `ISndEntityRawSubscription` (`SubscribeDataRaw` / `UnsubscribeDataRaw`) lives in [Origo.Core.Contracts/Snd/Entity](../../../Origo.Core.Contracts/Snd/Entity/README.en.md). `ObserverTopology` uses it in internal pipelines to operate directly on the target entity's `SndDataManager`, wiring observer strategies into data changes.
 
-> Numeric values use the declared type: read `SetData("k", 5)` with `TryGetData<int>("k")`. The former `TryGetNumeric` / `GetNumeric` cross-type coercion extensions were removed in 0.1.1; consumers that stored a different numeric type must read that type or coerce explicitly.
+> Numeric values use the declared type: read `SetData("k", 5)` with `TryGetData<int>("k")`. The former `TryGetNumeric` / `GetNumeric` cross-type coercion extensions were removed in 0.2.0; consumers that stored a different numeric type must read that type or coerce explicitly.
 
 ## Module Details
 
 ### SndEntity (Aggregate Root)
 
-The **constructor** requires injection of `INodeFactory`, `SndStrategyPool`, `Func<string, string> sceneAliasResolver`, `ISndContext`, `ILogger`, and `ObserverTopology`. No parameterless constructor is exposed. `sceneAliasResolver` is a scene alias resolution function (extracted from `SndMappings.ResolveSceneAlias`), avoiding passing the entire `SndMappings` object into the entity layer. `ObserverTopology` is the core observer binding topology, held by the scene host and shared across entities.
+The **constructor** requires injection of `INodeFactory`, `SndStrategyPool`, `Func<string, string> sceneAliasResolver`, `SndHookContexts`, `ILogger`, and `ObserverTopology`. The entity receives the three capability views, not the host facade. No parameterless constructor is exposed. `sceneAliasResolver` is a scene alias resolution function (extracted from `SndMappings.ResolveSceneAlias`), avoiding passing the entire `SndMappings` object into the entity layer. `ObserverTopology` is the core observer binding topology, held by the scene host and shared across entities.
 
 **Observer wiring**:
 
@@ -50,7 +50,7 @@ These methods are used by the framework layer for batch orchestration; business 
 | `RecoverForLifecycle(meta)` | Phase 1: Recovery | Recover Name + Data + Node + EntityStrategy + ActiveStrategy; does not trigger any hooks. On failure, rolls back atomically across phases: acquired strategy references are returned to the pool and created nodes are freed before the exception propagates |
 | `FireAfterSpawnHooks()` | Phase 2: Hooks | Trigger strategy AfterSpawn in partial order |
 | `FireAfterLoadHooks()` | Phase 2: Hooks | Trigger strategy AfterLoad in partial order |
-| `FireBeforeSaveHooks()` | Phase 2: Hooks | Trigger strategy BeforeSave in partial order |
+| `FireBeforeSaveHooks(context)` | Phase 2: Hooks | Trigger strategy BeforeSave with the per-save window context |
 | `FireBeforeQuitHooks()` | Phase 2: Hooks | Trigger strategy BeforeQuit in partial order |
 | `FireBeforeDeadHooks()` | Phase 2: Hooks | Trigger strategy BeforeDead in partial order |
 | `ReleaseStrategiesOnly()` | Phase 3: Teardown | Release passive + active + observer strategy references (no hooks triggered) |

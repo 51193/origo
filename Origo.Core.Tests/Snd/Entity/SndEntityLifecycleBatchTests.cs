@@ -25,7 +25,10 @@ public class SndEntityLifecycleBatchTests
     private const string _addDuringProcessIdx = "batch.perf.add_during";
     private const string _selfRemoveIdx = "batch.perf.self_remove";
 
-    private static FullMemorySndSceneHost CreateHost(Action<SndWorld> configureWorld)
+    private static FullMemorySndSceneHost CreateHost(Action<SndWorld> configureWorld) =>
+        CreateHostWithContext(configureWorld).Host;
+
+    private static (FullMemorySndSceneHost Host, SndContext Context) CreateHostWithContext(Action<SndWorld> configureWorld)
     {
         var logger = new TestLogger();
         var host = new FullMemorySndSceneHost(logger);
@@ -42,7 +45,7 @@ public class SndEntityLifecycleBatchTests
         var ctx = new SndContext(new SndContextParameters(runtime, io, metaAccess, pathResolver, "root", "res://initial",
             "res://entry/entry.json"));
         host.BindContext(ctx);
-        return host;
+        return (host, ctx);
     }
 
     private static SndMetaData CreateMeta(string name, string[]? lifecycleIndices = null,
@@ -64,15 +67,15 @@ public class SndEntityLifecycleBatchTests
         private static readonly AsyncLocal<List<string>> _events = new();
         public static List<string> Events => _events.Value ??= [];
 
-        public override void AfterLoad(ISndEntity entity, ISndContext ctx) => Events.Add($"after_load:{entity.Name}");
+        public override void AfterLoad(ISndEntity entity, IStrategyContext ctx) => Events.Add($"after_load:{entity.Name}");
 
-        public override void AfterSpawn(ISndEntity entity, ISndContext ctx) => Events.Add($"after_spawn:{entity.Name}");
+        public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx) => Events.Add($"after_spawn:{entity.Name}");
 
-        public override void BeforeSave(ISndEntity entity, ISndContext ctx) => Events.Add($"before_save:{entity.Name}");
+        public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx) => Events.Add($"before_save:{entity.Name}");
 
-        public override void BeforeQuit(ISndEntity entity, ISndContext ctx) => Events.Add($"before_quit:{entity.Name}");
+        public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) => Events.Add($"before_quit:{entity.Name}");
 
-        public override void BeforeDead(ISndEntity entity, ISndContext ctx) => Events.Add($"before_dead:{entity.Name}");
+        public override void BeforeDead(ISndEntity entity, IStrategyContext ctx) => Events.Add($"before_dead:{entity.Name}");
     }
 
     [StrategyIndex(_crossRefIdx)]
@@ -85,7 +88,7 @@ public class SndEntityLifecycleBatchTests
         private static readonly AsyncLocal<ISndSceneHost?> _host = new();
         public static ISndSceneHost? Host { get => _host.Value; set => _host.Value = value; }
 
-        public override void AfterLoad(ISndEntity entity, ISndContext ctx)
+        public override void AfterLoad(ISndEntity entity, IStrategyContext ctx)
         {
             var h = Host ?? ((SessionRun?)entity.OwningSession)?.SceneHost;
             foreach (var target in TargetNames)
@@ -97,7 +100,7 @@ public class SndEntityLifecycleBatchTests
             }
         }
 
-        public override void AfterSpawn(ISndEntity entity, ISndContext ctx)
+        public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx)
         {
             var h = Host ?? ((SessionRun?)entity.OwningSession)?.SceneHost;
             foreach (var target in TargetNames)
@@ -109,7 +112,7 @@ public class SndEntityLifecycleBatchTests
             }
         }
 
-        public override void BeforeQuit(ISndEntity entity, ISndContext ctx)
+        public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx)
         {
             var h = Host ?? ((SessionRun?)entity.OwningSession)?.SceneHost;
             foreach (var target in TargetNames)
@@ -121,7 +124,7 @@ public class SndEntityLifecycleBatchTests
             }
         }
 
-        public override void BeforeDead(ISndEntity entity, ISndContext ctx)
+        public override void BeforeDead(ISndEntity entity, IStrategyContext ctx)
         {
             var h = Host ?? ((SessionRun?)entity.OwningSession)?.SceneHost;
             foreach (var target in TargetNames)
@@ -161,14 +164,14 @@ public class SndEntityLifecycleBatchTests
             }
         }
 
-        public override void AfterLoad(ISndEntity entity, ISndContext ctx) => TryInvoke(entity);
-        public override void AfterSpawn(ISndEntity entity, ISndContext ctx) => TryInvoke(entity);
+        public override void AfterLoad(ISndEntity entity, IStrategyContext ctx) => TryInvoke(entity);
+        public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx) => TryInvoke(entity);
     }
 
     [StrategyIndex("batch.active.simple")]
     private sealed class SimpleActiveStrategy : ActiveStrategyBase
     {
-        public override object? Invoke(ISndEntity entity, ISndContext ctx, object? input) =>
+        public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input) =>
             $"hello_from:{entity.Name}";
     }
 
@@ -177,20 +180,20 @@ public class SndEntityLifecycleBatchTests
     {
         private static readonly AsyncLocal<List<string>?> _spEvents = new();
         public static List<string>? Events { get => _spEvents.Value; set => _spEvents.Value = value; }
-        public override void AfterLoad(ISndEntity entity, ISndContext ctx) => Events?.Add("p50:" + entity.Name);
+        public override void AfterLoad(ISndEntity entity, IStrategyContext ctx) => Events?.Add("p50:" + entity.Name);
     }
 
     [StrategyIndex(_p100Idx)]
     private sealed class SP100 : LifecycleStrategyBase
     {
         public static List<string>? Events { get => SP50.Events; set => SP50.Events = value; }
-        public override void AfterLoad(ISndEntity entity, ISndContext ctx) => Events?.Add("p100:" + entity.Name);
+        public override void AfterLoad(ISndEntity entity, IStrategyContext ctx) => Events?.Add("p100:" + entity.Name);
     }
 
     [StrategyIndex("batch.failing")]
     private sealed class FailingStrategy : LifecycleStrategyBase
     {
-        public override void AfterLoad(ISndEntity entity, ISndContext ctx) =>
+        public override void AfterLoad(ISndEntity entity, IStrategyContext ctx) =>
             throw new InvalidOperationException("simulated hook failure");
     }
 
@@ -204,7 +207,7 @@ public class SndEntityLifecycleBatchTests
         private static readonly AsyncLocal<ISndSceneHost?> _host = new();
         public static ISndSceneHost? Host { get => _host.Value; set => _host.Value = value; }
 
-        public override void AfterLoad(ISndEntity entity, ISndContext ctx)
+        public override void AfterLoad(ISndEntity entity, IStrategyContext ctx)
         {
             var h = Host ?? ((SessionRun?)entity.OwningSession)?.SceneHost;
             var target = h?.FindByName("target");
@@ -227,7 +230,7 @@ public class SndEntityLifecycleBatchTests
         private static readonly AsyncLocal<List<(string Name, double Delta)>> _processCalls = new();
         public static List<(string Name, double Delta)> ProcessCalls => _processCalls.Value ??= [];
 
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) => ProcessCalls.Add((entity.Name, delta));
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) => ProcessCalls.Add((entity.Name, delta));
     }
 
     [StrategyIndex(_addDuringProcessIdx)]
@@ -236,7 +239,7 @@ public class SndEntityLifecycleBatchTests
         private static readonly AsyncLocal<List<string>> _processCalls = new();
         public static List<string> ProcessCalls => _processCalls.Value ??= [];
 
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
             ProcessCalls.Add($"add_during_process:{entity.Name}");
             entity.AddStrategy(_perfProcessIdx);
@@ -249,7 +252,7 @@ public class SndEntityLifecycleBatchTests
         private static readonly AsyncLocal<List<string>> _processCalls = new();
         public static List<string> ProcessCalls => _processCalls.Value ??= [];
 
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) => ProcessCalls.Add($"self_remove:{entity.Name}");
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) => ProcessCalls.Add($"self_remove:{entity.Name}");
     }
 
     [StrategyIndex("batch.perf.remove_self")]
@@ -258,7 +261,7 @@ public class SndEntityLifecycleBatchTests
         private static readonly AsyncLocal<List<string>> _processCalls = new();
         public static List<string> ProcessCalls => _processCalls.Value ??= [];
 
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
             ProcessCalls.Add($"remove_self:{entity.Name}");
             entity.RemoveStrategy("batch.perf.remove_self");
@@ -456,7 +459,7 @@ public class SndEntityLifecycleBatchTests
     public void BatchSave_BeforeSave_FiresBeforeAnySerialization()
     {
         ProbeStrategy.Events.Clear();
-        var host = CreateHost(w => { w.RegisterStrategy(() => new ProbeStrategy()); });
+        var (host, ctx) = CreateHostWithContext(w => { w.RegisterStrategy(() => new ProbeStrategy()); });
 
         host.RecoverFromMetaList(
         [
@@ -470,7 +473,7 @@ public class SndEntityLifecycleBatchTests
 
         foreach (var e in host.GetEntities())
             if (e is IEntityLifecycle lc)
-                lc.FireBeforeSaveHooks();
+                lc.FireBeforeSaveHooks(ctx.BeforeSave());
 
         Assert.Equal(new[] { "before_save:A", "before_save:B" }, ProbeStrategy.Events);
 

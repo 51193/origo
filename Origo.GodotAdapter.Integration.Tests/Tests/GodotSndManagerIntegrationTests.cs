@@ -62,6 +62,36 @@ public class GodotSndManagerIntegrationTests
             "null context should throw");
     }
 
+    [IntegrationTest(Description = "BindContext with a null BeforeSave view throws ArgumentNullException")]
+    public void BindContext_NullBeforeSaveView_Throws()
+    {
+        using var harness = new IntegrationTestHarness();
+        harness.BindRuntimeDependencies();
+        harness.BindContext();
+        var context = harness.SndManager.Context!;
+        var views = SndHookContextSource.Require(context);
+        var incomplete = new SndHookContexts(views.Strategy, null!, views.BeforeQuit);
+        IntegrationTestRunner.AssertThrows<ArgumentNullException>(
+            () => ((ISndContextAttachableSceneHost)harness.SndManager)
+                .BindContext(context, incomplete),
+            "null BeforeSave view should throw");
+    }
+
+    [IntegrationTest(Description = "BindContext with a null BeforeQuit view throws ArgumentNullException")]
+    public void BindContext_NullBeforeQuitView_Throws()
+    {
+        using var harness = new IntegrationTestHarness();
+        harness.BindRuntimeDependencies();
+        harness.BindContext();
+        var context = harness.SndManager.Context!;
+        var views = SndHookContextSource.Require(context);
+        var incomplete = new SndHookContexts(views.Strategy, views.BeforeSave, null!);
+        IntegrationTestRunner.AssertThrows<ArgumentNullException>(
+            () => ((ISndContextAttachableSceneHost)harness.SndManager)
+                .BindContext(context, incomplete),
+            "null BeforeQuit view should throw");
+    }
+
     [IntegrationTest(Description = "ProcessAll with empty entity list does not throw")]
     public void ProcessAll_EmptyList_DoesNotThrow()
     {
@@ -109,6 +139,6 @@ public class GodotSndManagerIntegrationTests
 
         public static void Bind(int seed) => _processCalls.Value = seed;
 
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) => _processCalls.Value++;
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) => _processCalls.Value++;
     }
 }

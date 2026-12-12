@@ -141,7 +141,7 @@ public class GodotSndManagerExitTreeIntegrationTests : IDeferredTestFixture, Sys
     [ObserveData("exit_tree.hp")]
     private sealed class ExitTreeThrowOnUnmountObserver : ObserverStrategyBase
     {
-        public override void OnUnmounted(ISndEntity entity, ISndContext ctx, ISndEntity target) =>
+        public override void OnUnmounted(ISndEntity entity, IStrategyContext ctx, ISndEntity target) =>
             throw new InvalidOperationException("ExitTree OnUnmounted boom");
     }
 }

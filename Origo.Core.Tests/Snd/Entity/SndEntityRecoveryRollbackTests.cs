@@ -31,7 +31,7 @@ public class SndEntityRecoveryRollbackTests
         var ctx = CreateContext(runtime);
 
         var entity = runtime.SndWorld.CreateEntity(
-            new TestNodeFactory(), ctx, logger, new ObserverTopology(runtime.SndWorld.StrategyPool, logger));
+            new TestNodeFactory(), ctx.Hooks(), logger, new ObserverTopology(runtime.SndWorld.StrategyPool, logger));
 
         // The active phase rejects the index because it names a
         // LifecycleStrategyBase; by then the passive phase already acquired it.
@@ -56,7 +56,7 @@ public class SndEntityRecoveryRollbackTests
         var nodeFactory = new TestNodeFactory(["res://broken.tscn"]);
 
         var entity = runtime.SndWorld.CreateEntity(
-            nodeFactory, ctx, logger, new ObserverTopology(runtime.SndWorld.StrategyPool, logger));
+            nodeFactory, ctx.Hooks(), logger, new ObserverTopology(runtime.SndWorld.StrategyPool, logger));
 
         var meta = new SndMetaData
         {

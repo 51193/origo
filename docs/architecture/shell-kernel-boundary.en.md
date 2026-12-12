@@ -93,7 +93,10 @@ capability groups:
   `ISndSceneReadAccess`;
 - SND entities and strategies: `ISndEntity` and narrow interfaces, lifecycle,
   active, observer, and state-machine strategy base classes,
-  `StrategyIndexAttribute`, `ObserveDataAttribute`, and strategy extensions;
+  `StrategyIndexAttribute`, `ObserveDataAttribute`, `IStrategyContext`,
+  `IBeforeSaveContext`, `IBeforeQuitContext`,
+  `IStrategyContentReadAccess`, `IStrategyArchiveReadAccess`,
+  `IStrategyArchiveWriteAccess`, and strategy extensions;
 - data and metadata: `TypedData`, `SndMetaData`, node/strategy/data metadata,
   `SndMetaFluentBuilder`, `DataSourceNode`, and data-source contracts;
 - persistence and files: `ISndSaveOperations`, `ISndLifecycleOperations`,

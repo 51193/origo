@@ -31,7 +31,7 @@ FastNoiseLite is a single-file implementation with zero external dependencies. T
 
 ### Why keep the algorithm unmodified
 
-The upstream algorithm stays behaviorally identical, so upstream traceability, benchmark comparability, and MIT attribution remain intact. The vendored file is self-contained; consumers implement their own noise maps (the former outer-layer `NoiseMapGenerator` was removed in 0.1.1).
+The upstream algorithm stays behaviorally identical, so upstream traceability, benchmark comparability, and MIT attribution remain intact. The vendored file is self-contained; consumers implement their own noise maps (the former outer-layer `NoiseMapGenerator` was removed in 0.2.0).
 
 ## Upstream adaptation
 

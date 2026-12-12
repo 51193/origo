@@ -27,7 +27,7 @@ namespace Origo.GodotAdapter.Snd;
 /// </summary>
 internal partial class GodotSndEntity : Node, ISndEntity, IEntityLifecycle, ISndEntityRawSubscription, ISndEntityFacade
 {
-    private readonly ISndContext _context;
+    private readonly SndHookContexts _contexts;
     private readonly ILogger _logger;
     private readonly Func<GodotSndEntity, INodeFactory> _nodeFactoryCreator;
     private readonly ObserverTopology _observerTopology;
@@ -65,28 +65,28 @@ internal partial class GodotSndEntity : Node, ISndEntity, IEntityLifecycle, ISnd
     /// </summary>
     internal static GodotSndEntity Create(
         SndWorld world,
-        ISndContext context,
+        SndHookContexts contexts,
         ILogger logger,
         ObserverTopology observerTopology,
         Func<GodotSndEntity, INodeFactory> nodeFactoryCreator)
     {
         ArgumentNullException.ThrowIfNull(world);
-        ArgumentNullException.ThrowIfNull(context);
+        contexts.Validate();
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(observerTopology);
         ArgumentNullException.ThrowIfNull(nodeFactoryCreator);
-        return new GodotSndEntity(world, context, logger, observerTopology, nodeFactoryCreator);
+        return new GodotSndEntity(world, contexts, logger, observerTopology, nodeFactoryCreator);
     }
 
     private GodotSndEntity(
         SndWorld world,
-        ISndContext context,
+        SndHookContexts contexts,
         ILogger logger,
         ObserverTopology observerTopology,
         Func<GodotSndEntity, INodeFactory> nodeFactoryCreator)
     {
         _world = world;
-        _context = context;
+        _contexts = contexts;
         _logger = logger;
         _observerTopology = observerTopology;
         _nodeFactoryCreator = nodeFactoryCreator;
@@ -184,7 +184,8 @@ internal partial class GodotSndEntity : Node, ISndEntity, IEntityLifecycle, ISnd
 
     void IEntityLifecycle.FireAfterLoadHooks() => ((IEntityLifecycle)Entity).FireAfterLoadHooks();
 
-    void IEntityLifecycle.FireBeforeSaveHooks() => ((IEntityLifecycle)Entity).FireBeforeSaveHooks();
+    void IEntityLifecycle.FireBeforeSaveHooks(IBeforeSaveContext context) =>
+        ((IEntityLifecycle)Entity).FireBeforeSaveHooks(context);
 
     void IEntityLifecycle.FireBeforeQuitHooks() => ((IEntityLifecycle)Entity).FireBeforeQuitHooks();
 
@@ -248,7 +249,7 @@ internal partial class GodotSndEntity : Node, ISndEntity, IEntityLifecycle, ISnd
         ThrowIfReleasedFromManager();
         if (_entity is not null) return;
         var nodeFactory = _nodeFactoryCreator(this);
-        _entity = _world.CreateEntity(nodeFactory, _context, _logger, _observerTopology);
+        _entity = _world.CreateEntity(nodeFactory, _contexts, _logger, _observerTopology);
     }
 
     private void ThrowIfReleasedFromManager()

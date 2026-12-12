@@ -22,7 +22,7 @@ Framework-internal SND entity lifecycle contract. `IEntityLifecycle` is an `inte
 | `RecoverForLifecycle(meta)` | Phase 1 | Recover Name + Data + Node + EntityStrategy + ActiveStrategy; does not trigger any hooks. On failure, rolls back atomically across phases: acquired strategy references are returned to the pool and created nodes are freed before the exception propagates |
 | `FireAfterSpawnHooks()` | Phase 2 | Trigger AfterSpawn |
 | `FireAfterLoadHooks()` | Phase 2 | Trigger AfterLoad |
-| `FireBeforeSaveHooks()` | Phase 2 | Trigger BeforeSave |
+| `FireBeforeSaveHooks(context)` | Phase 2 | Trigger BeforeSave with the save-scoped context supplied by `SessionRun`; a retained view from an earlier save is rejected |
 | `FireBeforeQuitHooks()` | Phase 2 | Trigger BeforeQuit |
 | `FireBeforeDeadHooks()` | Phase 2 | Trigger BeforeDead |
 | `ReleaseStrategiesOnly()` | Phase 3 | Release passive + active + observer strategy references (no hooks fired) |

@@ -19,5 +19,5 @@ public abstract class ActiveStrategyBase : BaseStrategy
     ///     <c>entity</c> is the entity instance on which this strategy is invoked;
     ///     <c>ctx</c> is the current game context; <c>input</c> is an optional input parameter.
     /// </summary>
-    public abstract object? Invoke(ISndEntity entity, ISndContext ctx, object? input);
+    public abstract object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input);
 }

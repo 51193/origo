@@ -1,3 +1,4 @@
+using Origo.Core.Snd;
 using System;
 using Godot;
 using Origo.Core.Snd.Strategy;
@@ -16,7 +17,7 @@ public class GodotSndEntityIntegrationTests
         harness.BindContext();
         var entity = GodotSndEntity.Create(
             harness.SndWorld,
-            harness.SndManager.Context!,
+            SndHookContextSource.Require(harness.SndManager.Context!),
             harness.Logger,
             harness.SndManager.GetObserverTopology(),
             _ => new StubNodeFactory());
@@ -31,7 +32,7 @@ public class GodotSndEntityIntegrationTests
         harness.BindContext();
         IntegrationTestRunner.AssertThrows<ArgumentNullException>(
             () => GodotSndEntity.Create(
-                null!, harness.SndManager.Context!, harness.Logger,
+                null!, SndHookContextSource.Require(harness.SndManager.Context!), harness.Logger,
                 harness.SndManager.GetObserverTopology(), _ => new StubNodeFactory()),
             "null world should throw");
     }
@@ -43,9 +44,39 @@ public class GodotSndEntityIntegrationTests
         harness.BindRuntimeDependencies();
         IntegrationTestRunner.AssertThrows<ArgumentNullException>(
             () => GodotSndEntity.Create(
-                harness.SndWorld, null!, harness.Logger,
+                harness.SndWorld, default, harness.Logger,
                 harness.SndManager.GetObserverTopology(), _ => new StubNodeFactory()),
             "null context should throw");
+    }
+
+    [IntegrationTest(Description = "Constructor with null BeforeSave context throws ArgumentNullException")]
+    public void Constructor_NullBeforeSaveContext_Throws()
+    {
+        using var harness = new IntegrationTestHarness();
+        harness.BindRuntimeDependencies();
+        harness.BindContext();
+        var contexts = SndHookContextSource.Require(harness.SndManager.Context!);
+        var incomplete = new SndHookContexts(contexts.Strategy, null!, contexts.BeforeQuit);
+        IntegrationTestRunner.AssertThrows<ArgumentNullException>(
+            () => GodotSndEntity.Create(
+                harness.SndWorld, incomplete, harness.Logger,
+                harness.SndManager.GetObserverTopology(), _ => new StubNodeFactory()),
+            "null BeforeSave context should throw");
+    }
+
+    [IntegrationTest(Description = "Constructor with null BeforeQuit context throws ArgumentNullException")]
+    public void Constructor_NullBeforeQuitContext_Throws()
+    {
+        using var harness = new IntegrationTestHarness();
+        harness.BindRuntimeDependencies();
+        harness.BindContext();
+        var contexts = SndHookContextSource.Require(harness.SndManager.Context!);
+        var incomplete = new SndHookContexts(contexts.Strategy, contexts.BeforeSave, null!);
+        IntegrationTestRunner.AssertThrows<ArgumentNullException>(
+            () => GodotSndEntity.Create(
+                harness.SndWorld, incomplete, harness.Logger,
+                harness.SndManager.GetObserverTopology(), _ => new StubNodeFactory()),
+            "null BeforeQuit context should throw");
     }
 
     [IntegrationTest(Description = "Constructor with null logger throws ArgumentNullException")]
@@ -56,7 +87,7 @@ public class GodotSndEntityIntegrationTests
         harness.BindContext();
         IntegrationTestRunner.AssertThrows<ArgumentNullException>(
             () => GodotSndEntity.Create(
-                harness.SndWorld, harness.SndManager.Context!, null!,
+                harness.SndWorld, SndHookContextSource.Require(harness.SndManager.Context!), null!,
                 harness.SndManager.GetObserverTopology(), _ => new StubNodeFactory()),
             "null logger should throw");
     }
@@ -69,7 +100,7 @@ public class GodotSndEntityIntegrationTests
         harness.BindContext();
         IntegrationTestRunner.AssertThrows<ArgumentNullException>(
             () => GodotSndEntity.Create(
-                harness.SndWorld, harness.SndManager.Context!, harness.Logger,
+                harness.SndWorld, SndHookContextSource.Require(harness.SndManager.Context!), harness.Logger,
                 null!, _ => new StubNodeFactory()),
             "null observer topology should throw");
     }

@@ -21,15 +21,19 @@ namespace Origo.Core.Tests;
 
 internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISndContextState, ISndContextPersistence, ISndContextContent, ISndBlackboardAccess, ISndDeferredActions,
     ISndTemplateAccess, ISndConsoleAccess, ISndStateMachineAccess, ISndSaveOperations,
-    ISndLifecycleOperations, IStateMachineContext
+    ISndLifecycleOperations, IStateMachineContext,
+    IStrategyContext, IBeforeSaveContext, IBeforeQuitContext, ISndHookContextSource
 {
-    private readonly List<string> _consoleCommands = [];
-    private readonly List<string> _consoleOutput = [];
     private readonly Queue<Action> _deferred = new();
     private readonly Dictionary<string, SndMetaData> _templates = new(StringComparer.Ordinal);
     private readonly IFileMetaAccess _metaAccess;
     private readonly IDataSourceIoGateway _dataSourceIo;
     private readonly DataSourceConverterRegistry _converterRegistry;
+    private readonly List<long> _beforeSaveWindowIds = [];
+    private long _nextBeforeSaveWindowId;
+    private StrategyBeforeSaveArchiveAccess? _defaultBeforeSaveArchiveAccess;
+    private StrategyArchiveReadAccess? _readArchiveFileAccess;
+    private StrategyContentReadAccess? _contentReadAccess;
 
     public StrategyTestContext()
     {
@@ -73,22 +77,49 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
     public ISndFileAccess FileAccess { get; }
     public ISndArchiveFileAccess ArchiveFileAccess { get; }
     public IStateMachineContext StateMachineContext => this;
+    IStateMachineContainer? IStrategyContext.ProgressStateMachines => GetProgressStateMachines();
 
-    public List<string> SaveRequests { get; } = [];
+    IStrategyArchiveReadAccess IStrategyContext.ArchiveFiles =>
+        _readArchiveFileAccess ??= new StrategyArchiveReadAccess(ArchiveFileAccess);
+    IStrategyContentReadAccess IStrategyContext.Content => ContentReadAccess;
 
-    public List<string> DeleteRequests { get; } = [];
+    IStrategyArchiveWriteAccess IBeforeSaveContext.ArchiveFiles =>
+        _defaultBeforeSaveArchiveAccess ??= new StrategyBeforeSaveArchiveAccess(ArchiveFileAccess, this, windowId: 0);
 
-    public List<string> LoadRequests { get; } = [];
+    IStrategyContentReadAccess IBeforeSaveContext.Content => ContentReadAccess;
 
-    public List<string> LevelSwitchRequests { get; } = [];
+    IStrategyArchiveReadAccess IBeforeQuitContext.ArchiveFiles =>
+        _readArchiveFileAccess ??= new StrategyArchiveReadAccess(ArchiveFileAccess);
+    IStrategyContentReadAccess IBeforeQuitContext.Content => ContentReadAccess;
 
-    public List<string> LevelSwapRequests { get; } = [];
+    private SndHookContexts? _hookContexts;
+
+    SndHookContexts ISndHookContextSource.HookContexts => _hookContexts ??= new(
+        new StrategyRuntimeHookView(this),
+        new StrategyBeforeSaveHookView(this),
+        new StrategyBeforeQuitHookView(this));
+
+    internal bool IsBeforeSaveWindowOpen(long windowId) =>
+        windowId != 0 && _beforeSaveWindowIds.Contains(windowId);
+
+    private IStrategyContentReadAccess ContentReadAccess =>
+        _contentReadAccess ??= new StrategyContentReadAccess(this);
+
+    internal (long WindowId, IBeforeSaveContext Context) BeginBeforeSaveWindow()
+    {
+        var id = ++_nextBeforeSaveWindowId;
+        _beforeSaveWindowIds.Add(id);
+        return (id, new StrategyBeforeSaveHookView(this, id));
+    }
+
+    internal void EndBeforeSaveWindow(long windowId)
+    {
+        if (_beforeSaveWindowIds.Count == 0 || _beforeSaveWindowIds[^1] != windowId)
+            throw new InvalidOperationException("The test BeforeSave window is not open.");
+        _beforeSaveWindowIds.RemoveAt(_beforeSaveWindowIds.Count - 1);
+    }
 
     public int DeferredActionCount { get; private set; }
-
-    public IReadOnlyList<string> ConsoleCommands => _consoleCommands;
-
-    public IReadOnlyList<string> ConsoleOutput => _consoleOutput;
 
     public IBlackboard SystemBlackboard { get; } = new Blackboard.Blackboard();
 
@@ -137,17 +168,17 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
     public void LoadSceneAliases(string mapFilePath) =>
         throw new NotSupportedException("StrategyTestContext does not support scene alias loading.");
 
-    public bool TrySubmitConsoleCommand(string commandLine)
-    {
-        _consoleCommands.Add(commandLine);
-        return true;
-    }
+    public bool TrySubmitConsoleCommand(string commandLine) =>
+        throw new NotSupportedException(
+            "StrategyTestContext does not expose console submission; it is host-only.");
 
-    public long SubscribeConsoleOutput(Action<string> onLine) => 0L;
+    public long SubscribeConsoleOutput(Action<string> onLine) =>
+        throw new NotSupportedException(
+            "StrategyTestContext does not expose console output; it is host-only.");
 
-    public void UnsubscribeConsoleOutput(long subscriptionId)
-    {
-    }
+    public void UnsubscribeConsoleOutput(long subscriptionId) =>
+        throw new NotSupportedException(
+            "StrategyTestContext does not expose console output; it is host-only.");
 
     public IStateMachineContainer? GetProgressStateMachines() => null;
 
@@ -155,26 +186,33 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
 
     public IReadOnlyList<SaveMetaDataEntry> ListSavesWithMetaData() => [];
 
-    public void DeleteSave(string saveId) => DeleteRequests.Add(saveId);
+    public void DeleteSave(string saveId) =>
+        throw new NotSupportedException(
+            "StrategyTestContext does not expose save deletion; it is host-only.");
 
-    public void RequestLoadGame(string saveId) => LoadRequests.Add(saveId);
+    public void RequestLoadGame(string saveId) =>
+        throw new NotSupportedException(
+            "StrategyTestContext does not expose load requests; they are host-only.");
 
-    public void RequestSaveGame(string newSaveId) => SaveRequests.Add(newSaveId);
+    public void RequestSaveGame(string newSaveId) =>
+        throw new NotSupportedException(
+            "StrategyTestContext does not expose save requests; persistence orchestration is host-only.");
 
-    public string RequestSaveGameAuto(string? newSaveId = null)
-    {
-        var id = newSaveId ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture);
-        SaveRequests.Add(id);
-        return id;
-    }
+    public string RequestSaveGameAuto(string? newSaveId = null) =>
+        throw new NotSupportedException(
+            "StrategyTestContext does not expose save requests; persistence orchestration is host-only.");
 
     public void SetContinueTarget(string saveId)
     {
     }
 
-    public void RequestSwitchForegroundLevel(string newLevelId) => LevelSwitchRequests.Add(newLevelId);
+    public void RequestSwitchForegroundLevel(string newLevelId) =>
+        throw new NotSupportedException(
+            "StrategyTestContext does not expose level switches; they are host-only.");
 
-    public void RequestSwapForegroundLevel(string newLevelId) => LevelSwapRequests.Add(newLevelId);
+    public void RequestSwapForegroundLevel(string newLevelId) =>
+        throw new NotSupportedException(
+            "StrategyTestContext does not expose level swaps; they are host-only.");
 
     public bool IsBootstrapCompleted => false;
     public bool HasContinueData() => false;
@@ -277,6 +315,79 @@ internal sealed class StrategyArchiveFileAccess(
         if (relativePath.Contains(".."))
             throw new ArgumentException("Path traversal '..' is not allowed.", nameof(relativePath));
         return $"extra/{relativePath}";
+    }
+}
+
+internal sealed class StrategyArchiveReadAccess(ISndArchiveFileAccess inner) : IStrategyArchiveReadAccess
+{
+    public DataSourceNode ReadFile(string relativePath) => inner.ReadFile(relativePath);
+
+    public bool FileExists(string relativePath) => inner.FileExists(relativePath);
+
+    public T ReadObject<T>(string relativePath) => inner.ReadObject<T>(relativePath);
+}
+
+/// <summary>
+///     Test-only phase projection over static content. Unlike the full
+///     <see cref="StrategyTestContext" />, it does not implement
+///     <see cref="ISndTemplateAccess" />, so a test hook cannot cast the view to
+///     the host template mutation surface.
+/// </summary>
+internal sealed class StrategyContentReadAccess(StrategyTestContext owner) : IStrategyContentReadAccess
+{
+    public DataSourceNode ReadFile(string path) => owner.FileAccess.ReadFile(path);
+
+    public bool FileExists(string path) => owner.FileAccess.FileExists(path);
+
+    public T ReadObject<T>(string path) => owner.FileAccess.ReadObject<T>(path);
+
+    public SndMetaData CloneTemplate(string templateKey, string? overrideName = null) =>
+        owner.CloneTemplate(templateKey, overrideName);
+
+    public IReadOnlyList<SndMetaData> ResolveMetaListFromJsonArray(DataSourceNode root) =>
+        owner.ResolveMetaListFromJsonArray(root);
+
+    public IReadOnlyList<SndMetaData> LoadMetaListFromFile(string filePath) =>
+        owner.LoadMetaListFromFile(filePath);
+}
+
+internal sealed class StrategyBeforeSaveArchiveAccess(
+    ISndArchiveFileAccess inner,
+    StrategyTestContext owner,
+    long windowId) : IStrategyArchiveWriteAccess
+{
+    public DataSourceNode ReadFile(string relativePath) => inner.ReadFile(relativePath);
+
+    public bool FileExists(string relativePath) => inner.FileExists(relativePath);
+
+    public T ReadObject<T>(string relativePath) => inner.ReadObject<T>(relativePath);
+
+    public void WriteFile(string relativePath, DataSourceNode node, bool overwrite = true)
+    {
+        ThrowIfWriteWindowClosed();
+        inner.WriteFile(relativePath, node, overwrite);
+    }
+
+    public void WriteObject<T>(string relativePath, T value, bool overwrite = true)
+    {
+        ThrowIfWriteWindowClosed();
+        inner.WriteObject(relativePath, value, overwrite);
+    }
+
+    public void DeleteFile(string relativePath)
+    {
+        ThrowIfWriteWindowClosed();
+        inner.DeleteFile(relativePath);
+    }
+
+    private void ThrowIfWriteWindowClosed()
+    {
+        if (owner.IsBeforeSaveWindowOpen(windowId))
+            return;
+
+        throw new InvalidOperationException(
+            "Save archive writes are only allowed while a BeforeSave hook is executing. " +
+            "A retained IBeforeSaveContext cannot write after the save snapshot is installed.");
     }
 }
 

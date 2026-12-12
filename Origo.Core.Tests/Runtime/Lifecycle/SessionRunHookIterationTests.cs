@@ -157,21 +157,21 @@ public class SessionRunHookIterationTests
     [StrategyIndex(AfterLoadSpawnIdx)]
     private sealed class AfterLoadSpawnStrategy : LifecycleStrategyBase
     {
-        public override void AfterLoad(ISndEntity entity, ISndContext ctx) =>
+        public override void AfterLoad(ISndEntity entity, IStrategyContext ctx) =>
             entity.OwningSession.Spawn(CreateMeta("B", NormalIdx));
     }
 
     [StrategyIndex(BeforeSaveSpawnIdx)]
     private sealed class BeforeSaveSpawnStrategy : LifecycleStrategyBase
     {
-        public override void BeforeSave(ISndEntity entity, ISndContext ctx) =>
+        public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx) =>
             entity.OwningSession.Spawn(CreateMeta("B", NormalIdx));
     }
 
     [StrategyIndex(BeforeQuitSpawnIdx)]
     private sealed class BeforeQuitSpawnStrategy : LifecycleStrategyBase
     {
-        public override void BeforeQuit(ISndEntity entity, ISndContext ctx) =>
+        public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) =>
             entity.OwningSession.Spawn(CreateMeta("B", NormalIdx));
     }
 
@@ -180,7 +180,7 @@ public class SessionRunHookIterationTests
     {
         private static int _spawnCounter;
 
-        public override void BeforeQuit(ISndEntity entity, ISndContext ctx) =>
+        public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) =>
             entity.OwningSession.Spawn(
                 CreateMeta($"B{Interlocked.Increment(ref _spawnCounter)}", InfiniteSpawnIdx));
     }
@@ -198,22 +198,28 @@ public class SessionRunHookIterationTests
         private readonly List<ISndEntity> _entities = [];
         private readonly HashSet<string> _pendingKill = [];
         private SndWorld? _world;
-        private ISndContext? _context;
+        private SndHookContexts? _hookContexts;
         private ISessionRun? _session;
 
         internal LiveViewSndSceneHost(ILogger logger) => _logger = logger;
 
         internal void BindWorld(SndWorld world) => _world = world;
 
-        public void BindContext(ISndContext context) => _context = context;
+        public void BindContext(ISndContext context, SndHookContexts hookContexts)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+            _hookContexts = hookContexts;
+        }
 
         public void SetOwningSession(ISessionRun session) => _session = session;
 
         public ISndEntity CreateEntity(SndMetaData metaData)
         {
             var topology = new ObserverTopology(_world!.StrategyPool, _logger);
-            topology.BindContext(_context!);
-            var entity = _world.CreateEntity(new TestNodeFactory(), _context!, _logger, topology);
+            var contexts = _hookContexts
+                           ?? throw new InvalidOperationException("Strategy hook contexts are not bound.");
+            topology.BindContext(contexts.Strategy);
+            var entity = _world.CreateEntity(new TestNodeFactory(), contexts, _logger, topology);
             entity.Name = metaData.Name;
             _entities.Add(entity);
             ((IEntityLifecycle)entity).RecoverForLifecycle(metaData);

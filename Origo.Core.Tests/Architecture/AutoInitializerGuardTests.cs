@@ -77,7 +77,7 @@ public class AutoInitializerGuardTests
 
         public int Counter => _counter;
 
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) => _counter++;
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) => _counter++;
     }
 
     [StrategyIndex(IndexConst)]
@@ -86,7 +86,7 @@ public class AutoInitializerGuardTests
         public const string IndexConst = "auto.init.stateless.local";
         private static readonly AsyncLocal<int> _counter = new();
 
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) => _counter.Value++;
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) => _counter.Value++;
     }
 
     [StrategyIndex(IndexConst)]
@@ -150,6 +150,6 @@ public class AutoInitializerGuardTests
         public const string IndexConst = "auto.init.readonly.local";
         private readonly int _readonlyValue = 42;
 
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) => _ = _readonlyValue;
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) => _ = _readonlyValue;
     }
 }

@@ -336,7 +336,7 @@ public class SndEntityFactoryRollbackTests
     [StrategyIndex(ThrowingIdx)]
     private sealed class ThrowingAfterSpawnStrategy : LifecycleStrategyBase
     {
-        public override void AfterSpawn(ISndEntity entity, ISndContext ctx) =>
+        public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx) =>
             throw new InvalidOperationException("Intentional AfterSpawn failure.");
     }
 
@@ -360,7 +360,7 @@ public class SndEntityFactoryRollbackTests
     [StrategyIndex(MountSiblingIdx)]
     private sealed class MountSiblingObserverStrategy : LifecycleStrategyBase
     {
-        public override void AfterSpawn(ISndEntity entity, ISndContext ctx)
+        public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx)
         {
             var target = entity.OwningSession.FindByName("E2")
                          ?? throw new InvalidOperationException("Test setup: E2 is not staged.");
@@ -377,7 +377,7 @@ public class SndEntityFactoryRollbackTests
 
         public static List<string> UnmountedTargets => _unmountedTargets.Value ??= [];
 
-        public override void OnUnmounted(ISndEntity entity, ISndContext ctx, ISndEntity target) =>
+        public override void OnUnmounted(ISndEntity entity, IStrategyContext ctx, ISndEntity target) =>
             UnmountedTargets.Add(target.Name);
     }
 
@@ -390,7 +390,7 @@ public class SndEntityFactoryRollbackTests
     [StrategyIndex(MountRemountSiblingIdx)]
     private sealed class MountRemountSiblingObserverStrategy : LifecycleStrategyBase
     {
-        public override void AfterSpawn(ISndEntity entity, ISndContext ctx)
+        public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx)
         {
             var target = entity.OwningSession.FindByName("E2")
                          ?? throw new InvalidOperationException("Test setup: E2 is not staged.");
@@ -420,7 +420,7 @@ public class SndEntityFactoryRollbackTests
             set => _remountLimit.Value = value;
         }
 
-        public override void OnUnmounted(ISndEntity entity, ISndContext ctx, ISndEntity target)
+        public override void OnUnmounted(ISndEntity entity, IStrategyContext ctx, ISndEntity target)
         {
             _unmountCount.Value++;
             if (_remountCount.Value >= RemountLimit)
@@ -448,7 +448,7 @@ public class SndEntityFactoryRollbackTests
     [StrategyIndex(MountOutgoingSiblingIdx)]
     private sealed class MountOutgoingSiblingObserverStrategy : LifecycleStrategyBase
     {
-        public override void AfterSpawn(ISndEntity entity, ISndContext ctx)
+        public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx)
         {
             var target = entity.OwningSession.FindByName("E1")
                          ?? throw new InvalidOperationException("Test setup: E1 is not staged.");
@@ -464,7 +464,7 @@ public class SndEntityFactoryRollbackTests
     [StrategyIndex(OutgoingRemountObserverIdx)]
     private sealed class OutgoingRemountOnUnmountedObserver : ObserverStrategyBase
     {
-        public override void OnUnmounted(ISndEntity entity, ISndContext ctx, ISndEntity target) =>
+        public override void OnUnmounted(ISndEntity entity, IStrategyContext ctx, ISndEntity target) =>
             target.MountObserverStrategy(entity, RecordingObserverIdx);
     }
 
@@ -552,7 +552,7 @@ public class SndEntityFactoryRollbackTests
         public void RecoverForLifecycle(SndMetaData metaData) => throw new NotSupportedException();
         public void FireAfterSpawnHooks() => throw new InvalidOperationException("Intentional AfterSpawn failure.");
         public void FireAfterLoadHooks() => ThrowIfDetached();
-        public void FireBeforeSaveHooks() => ThrowIfDetached();
+        public void FireBeforeSaveHooks(IBeforeSaveContext context) => ThrowIfDetached();
         public void FireBeforeQuitHooks() => ThrowIfDetached();
         public void FireBeforeDeadHooks() => ThrowIfDetached();
         public void ReleaseStrategiesOnly() => ThrowIfDetached();
@@ -694,7 +694,7 @@ public class SndEntityFactoryRollbackTests
         public void RecoverForLifecycle(SndMetaData metaData) => throw new NotSupportedException();
         public void FireAfterSpawnHooks() => throw new InvalidOperationException("Intentional AfterSpawn failure.");
         public void FireAfterLoadHooks() => throw new NotSupportedException();
-        public void FireBeforeSaveHooks() => throw new NotSupportedException();
+        public void FireBeforeSaveHooks(IBeforeSaveContext context) => throw new NotSupportedException();
         public void FireBeforeQuitHooks() => throw new NotSupportedException();
         public void FireBeforeDeadHooks() => throw new NotSupportedException();
         public void ReleaseStrategiesOnly() => _steps.Add("ReleaseStrategiesOnly");

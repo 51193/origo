@@ -20,8 +20,6 @@ public static class TestStrategyIndices
     public const string BlackboardMarker = "test.bb_marker";
     /// <summary>Killable lifecycle strategy index.</summary>
     public const string Killable = "test.killable";
-    /// <summary>Console-command strategy index.</summary>
-    public const string ConsoleCmd = "test.console_cmd";
     /// <summary>Deferred-probe strategy index.</summary>
     public const string DeferredProbe = "test.deferred_probe";
     /// <summary>Peer-lookup strategy index.</summary>

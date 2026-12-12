@@ -312,9 +312,9 @@ public class OrigoHostTests
     {
         internal const string Index = "test.host_probe";
 
-        public override void AfterSpawn(ISndEntity entity, ISndContext ctx) => Increment(entity);
+        public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx) => Increment(entity);
 
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) => Increment(entity);
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) => Increment(entity);
 
         private static void Increment(ISndEntity entity)
         {
@@ -361,6 +361,9 @@ public class AdapterHostKernelPortTests
 
         Assert.Same(context, sceneHost.BoundContext);
         Assert.True(sceneHost.ContextBound, "the port must bind the SND context to the scene host");
+        Assert.NotNull(sceneHost.BoundHookContexts.Strategy);
+        Assert.NotNull(sceneHost.BoundHookContexts.BeforeSave);
+        Assert.NotNull(sceneHost.BoundHookContexts.BeforeQuit);
     }
 
     [Fact]
@@ -417,6 +420,7 @@ public class AdapterHostKernelPortTests
         public bool RuntimeBound { get; private set; }
         public bool ContextBound { get; private set; }
         public ISndContext? BoundContext { get; private set; }
+        public SndHookContexts BoundHookContexts { get; private set; }
 
         public void BindRuntimeDependencies(SndWorld world, ILogger logger)
         {
@@ -425,10 +429,11 @@ public class AdapterHostKernelPortTests
             RuntimeBound = true;
         }
 
-        public void BindContext(ISndContext context)
+        public void BindContext(ISndContext context, SndHookContexts hookContexts)
         {
             ArgumentNullException.ThrowIfNull(context);
             BoundContext = context;
+            BoundHookContexts = hookContexts;
             ContextBound = true;
         }
 

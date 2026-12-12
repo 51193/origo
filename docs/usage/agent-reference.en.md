@@ -58,12 +58,12 @@ behavior and `ObserverStrategyBase` for data observation.
 [StrategyIndex("game.health")]
 public sealed class HealthStrategy : LifecycleStrategyBase
 {
-    public override void AfterSpawn(ISndEntity entity, ISndContext ctx)
+    public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx)
     {
         entity.SetData("hp", 100);
     }
 
-    public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+    public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
     {
         var (found, hp) = entity.TryGetData<int>("hp");
         if (found && hp <= 0)
@@ -84,14 +84,14 @@ public sealed class HealthStrategy : LifecycleStrategyBase
 public sealed class HpWatcher : ObserverStrategyBase
 {
     public override void OnDataChanged(
-        ISndEntity entity, ISndContext ctx, ISndEntity target,
+        ISndEntity entity, IStrategyContext ctx, ISndEntity target,
         string dataKey, TypedData oldValue, TypedData newValue)
     {
         var (found, hp) = newValue.TryGetInt32(out var value)
             ? (true, value)
             : (false, 0);
         if (found && hp <= 0)
-            ctx.Persistence.Save.RequestSaveGame("game_over");
+            entity.SetData("game.over", true); // the host owns save/load orchestration
     }
 }
 ```
@@ -107,7 +107,7 @@ strategies. Invoke them through `ISndEntity.InvokeStrategy`; see
 [Strategy Testing](strategy-testing.en.md).
 
 ```csharp
-// The generic helpers were removed in 0.1.1; serialize/deserialize at the call site.
+// The generic helpers were removed in 0.2.0; serialize/deserialize at the call site.
 var input = JsonSerializer.Serialize(new DamageInput(target, 10));
 var result = entity.InvokeStrategy("game.damage_service", input);
 var damage = result is string json ? JsonSerializer.Deserialize<DamageResult>(json) : null;
@@ -141,16 +141,33 @@ save-slot operations, and help. The authoritative command list is
 
 ## Contract surface
 
-`ISndContext` exposes capabilities through typed companion properties:
+Strategy hooks receive a capability-scoped view, not the host facade:
 
-- `State` (exposes `Blackboard`, `StateMachines`, and `StateMachineContext`)
-- `Runtime` (exposes `Deferred` and `ConsoleAccess`)
-- `Persistence` (exposes `Save`, `Lifecycle`, `ArchiveFileAccess`, `SaveRootPath`, and `InitialSaveRootPath`)
-- `Content` (exposes `Template`, `FileAccess`, and `EntryConfigPath`)
+| Hook(s) | Context | Capabilities |
+|---|---|---|
+| `Process`, `AfterSpawn`, `AfterLoad`, `AfterAdd`, `BeforeRemove`, `BeforeDead`, observer hooks, active `Invoke` | `IStrategyContext` | blackboards, deferred work, progress state machines, read-only archive/content, and template/entity-list resolution |
+| `BeforeSave` | `IBeforeSaveContext` | blackboards, deferred work, read-only content; `IStrategyArchiveWriteAccess` archive writes only during the window that created the view; no progress or session state-machine mutation |
+| `BeforeQuit` | `IBeforeQuitContext` | blackboards, deferred work, read-only content/archive; no writes or progress/session state-machine mutation |
 
-It also exposes `Bootstrap` and `Shutdown`. `Shutdown` is idempotent and
-rejects teardown while a load/save/change-level workflow is in progress or
-while a level-switch teardown owns the session set.
+A save is written as one consistent snapshot: only `BeforeSave` may write
+save-scoped `extra/` files, writes outside the save window that created the
+context throw (including a view retained from an earlier save), and the save
+workflow installs the snapshot. While a `BeforeSave`/`BeforeQuit` phase is
+active, progress and session state-machine containers/machines are readable but
+cannot be mutated; the restriction is phase-wide and also covers runtime hooks
+invoked from that phase (a spawned entity's `AfterSpawn`, `AddStrategy`/
+`AfterAdd`, an active `Invoke`, observer callbacks). Save-time spawns whose
+`AfterSpawn` initializes a state machine therefore fail the save by design;
+mutate state machines from normal runtime hooks outside save/quit.
+Hooks cannot call `Bootstrap`, `Shutdown`, save/load/continue/delete/level-switch,
+submit console commands, or write static resources. Persistence and lifecycle
+orchestration are host/UI operations on `ISndContext.Persistence`; gameplay
+signals the host through a session/progress blackboard or a host-owned request
+queue (see [Strategy Lifecycle](strategy-lifecycle.en.md#host-owned-persistence-and-lifecycle)).
+
+`ISndContext` remains the host/UI facade: `Bootstrap`, `Shutdown`, and the
+four companion facets (`State`, `Runtime`, `Persistence`, `Content`). See
+[Strategy Lifecycle](strategy-lifecycle.en.md) for the hook-side contract.
 
 Interface declarations, member signatures, package ownership, and overloads:
 [generated contract API](../generated/contract-api.en.md).

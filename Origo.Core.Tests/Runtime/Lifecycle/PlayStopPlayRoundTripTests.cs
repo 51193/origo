@@ -445,7 +445,7 @@ public class PlayStopPlayRoundTripTests
         public static HashSet<string> Ticked => _ticked.Value ??= [];
         public static void Reset() => _ticked.Value = [];
 
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) =>
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) =>
             Ticked.Add(entity.OwningSession.LevelId);
     }
 }

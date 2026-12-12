@@ -43,7 +43,7 @@ The current [Agent Reference](../../usage/agent-reference.en.md) combines blackb
 
 ### “Autosave succeeded, but restarting restores the wrong data”
 
-`SaveRequests` in [strategy testing](../../usage/strategy-testing.en.md) records requests only; the documented harness does not support full background sessions or nodes. It cannot establish complete disk writes, consistent snapshots, or restart recovery.
+The [strategy harness](../../usage/strategy-testing.en.md) covers data, lifecycle, deferred work, and hook contexts only; persistence orchestration (save/load/switch/delete) is host/UI-only and the harness records no persistence requests. It cannot establish complete disk writes, consistent snapshots, or restart recovery.
 
 **Proposal:** Separate evidence for requests, the complete save pipeline, and host recovery. Real-path regression must use public Save entry points and frame driving, rather than manually invoking internal flush operations to simulate completion. Runtime evidence should identify seed, frame number, save root, payload and build, and verify behavior and state after recovery. Define measurable assertions before deciding whether additional tool interfaces are needed.
 

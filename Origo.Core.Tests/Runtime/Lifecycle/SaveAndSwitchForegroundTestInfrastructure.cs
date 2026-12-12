@@ -74,7 +74,7 @@ internal static class SaveAndSwitchForegroundTestInfrastructure
 
         public static void Bind(List<string> sink) => EventSink = sink;
 
-        public override void AfterSpawn(ISndEntity entity, ISndContext ctx)
+        public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx)
         {
             if (EventSink is null)
                 return;
@@ -87,7 +87,7 @@ internal static class SaveAndSwitchForegroundTestInfrastructure
                     EventSink.Add($"{AfterSpawnEventPrefix}{entity.Name}:sibling={other.Name}");
         }
 
-        public override void AfterLoad(ISndEntity entity, ISndContext ctx)
+        public override void AfterLoad(ISndEntity entity, IStrategyContext ctx)
         {
             if (EventSink is null)
                 return;

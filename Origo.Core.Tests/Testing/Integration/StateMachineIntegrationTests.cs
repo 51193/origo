@@ -450,7 +450,7 @@ public class StateMachineIntegrationTests
     [StrategyIndex("test.int.sm.lifecycle_pusher")]
     private sealed class SmPushingLifecycleStrategy : LifecycleStrategyBase
     {
-        public override void AfterSpawn(ISndEntity entity, ISndContext ctx)
+        public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx)
         {
             var sm = entity.OwningSession.GetSessionStateMachines()
                 .CreateOrGet("entity_sm", "test.int.sm.hook_recorder", "test.int.sm.hook_recorder");
@@ -458,7 +458,7 @@ public class StateMachineIntegrationTests
             entity.SetData("sm_frame", 0);
         }
 
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
             var frame = entity.GetData<int>("sm_frame");
             frame++;

@@ -14,7 +14,7 @@ the four-layer runtime, with real `SndEntity` entities and strategies participat
 
 | File | Verification Focus |
 |------|-------------------|
-| `GameplayIntegrationTests.cs` | Multi-frame data processing, inter-entity interaction (FindByName / SessionBlackboard), business deferred action execution, save persistence, entity destruction, console commands, observers; error path coverage: duplicate kill on already-dead entity |
+| `GameplayIntegrationTests.cs` | Multi-frame data processing, inter-entity interaction (FindByName / SessionBlackboard), business deferred action execution, save persistence, entity destruction, observers; error path coverage: duplicate kill on already-dead entity |
 | `GameplaySessionSwitchAndConcurrencyTests.cs` | Session switch blackboard isolation, same-frame concurrent spawn/kill, respawn after kill, parallel processing of multiple background sessions; error path coverage: kill already-harvested entity |
 | `AdvancedGameplayIntegrationTests.cs` | Batch spawn/kill of many entities (100 entities), console command routing (snd_count / bb_set/bb_get system layer), entity data direct API round-trip, multi-strategy entity combinations (Lifecycle+Observer, Lifecycle+Active, all three types mounted), multi-entity save/load state preservation; error paths: request kill unknown entity, spawn unregistered strategy index |
 | `ActiveStrategyIntegrationTests.cs` | ActiveStrategy integration in full frame loop: direct InvokeStrategy calls, self-invocation triggered by Process, cross-entity InvokeStrategy, ActiveStrategy index save/load persistence, AfterLoad Invoke verification, Lifecycle+Active hybrid entity frame loop, dynamic AddActiveStrategy/RemoveActiveStrategy lifecycle; error paths: InvokeStrategy on killed entity, duplicate AddActiveStrategy |
@@ -35,7 +35,6 @@ the four-layer runtime, with real `SndEntity` entities and strategies participat
 | `DeferredAction_ExecutesAfterFlush` | Strategy EnqueueBusinessDeferred → DriveFrame FlushEndOfFrameDeferred; deferred_ran=true | Scheduling |
 | `SaveDuringGameplay_PersistsToDisk` | Run frames → RequestSaveGameAuto → verify progress.json/level snd_scene.json exist; entity data unchanged | persistence-flow |
 | `EntityKill_BeforeDeadAndRemoval` | RequestKillEntity → DriveFrame (frame-end kill sweep) harvest; BeforeDead fires; entity removed | Runtime: IOrigoFrameDriver.DriveFrame |
-| `ConsoleCommand_DuringFrame` | Strategy TrySubmitConsoleCommand("snd_count") → DriveFrame ProcessPending → console output contains "Snd count:" | console-commands |
 | `FullGameLoopRoundTrip_SaveDisposeReload` | Run frames → set session data → Save → dispose all sessions → Reload → game session's SessionBlackboard data restored | persistence-flow |
 | `ObserverStrategy_MountAndNotify` | Entity B MountObserverStrategy(EntityA) → EntityA SetData("hp") → observer OnDataChanged triggers | snd-entity-model |
 
@@ -208,7 +207,6 @@ the four-layer runtime, with real `SndEntity` entities and strategies participat
 | `BbWriterStrategy` | `GameplayIntegrationTests.cs` | Writes bridge_value to OwningSession.SessionBlackboard during Process |
 | `BbReaderStrategy` | `GameplayIntegrationTests.cs` | Reads bridge_value from OwningSession.SessionBlackboard during Process and stores it in entity data |
 | `DeferredProbeStrategy` | `GameplayIntegrationTests.cs` | EnqueueBusinessDeferred during Process; sets deferred_ran=true |
-| `ConsoleCommandStrategy` | `GameplayIntegrationTests.cs` | TrySubmitConsoleCommand("snd_count") during Process; verifies command is handled through DriveFrame processing |
 | `HpObserverIntegrationStrategy` | `GameplayIntegrationTests.cs` | ObserverStrategyBase: OnDataChanged records "changed:{dataKey}"; verifies observer Mount/Notify mechanism |
 | `DataObserverIntegrationStrategy` | `AdvancedGameplayIntegrationTests.cs` | ObserverStrategyBase: ObserveData("count"), OnDataChanged records "changed:{dataKey}"; used for multi-strategy combination tests |
 | `BatchFrameCounterStrategy` | `AdvancedGameplayIntegrationTests.cs` | SharedFrameCounterStrategy subclass; batch spawn/kill frame counting |

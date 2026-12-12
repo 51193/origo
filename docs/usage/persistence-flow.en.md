@@ -208,10 +208,16 @@ SaveGamePayload {
 
 ### Requesting a Save
 
+Persistence is a host/UI operation: strategy hooks, including runtime hooks,
+do not expose save/load/switch/delete requests. Gameplay signals the host
+through a session/progress blackboard or a host-owned request queue; the host
+calls the persistence API at a frame boundary (see
+[Host-Owned Persistence and Lifecycle](strategy-lifecycle.en.md#host-owned-persistence-and-lifecycle)).
+
 ```csharp
-// In a strategy:
-ctx.Persistence.Save.RequestSaveGame("my_save_id"); // lowercase ASCII letters/digits/._-, no .tmp/.bak suffix
-ctx.Persistence.Save.RequestSaveGameAuto();  // Auto-generate timestamp ID
+// Host/UI code holding the full ISndContext:
+ctx.Persistence.Save.RequestSaveGame("my_save_id");
+ctx.Persistence.Save.RequestSaveGameAuto();
 
 // ProgressRun handles these requests:
 // - Collect Progress blackboard
@@ -224,6 +230,7 @@ ctx.Persistence.Save.RequestSaveGameAuto();  // Auto-generate timestamp ID
 ### Requesting a Load
 
 ```csharp
+// Host/UI code holding the full ISndContext:
 ctx.Persistence.Save.RequestLoadGame("my_save_id");        // Load a specific slot
 ctx.Persistence.Lifecycle.RequestContinueGame();           // Try to continue the game
 ctx.Persistence.Lifecycle.RequestLoadInitialSave();        // Load the initial save
@@ -233,6 +240,7 @@ ctx.Persistence.Lifecycle.RequestLoadMainMenuEntrySave();  // Load the main menu
 ### Enumerating Saves
 
 ```csharp
+// Host/UI code holding the full ISndContext:
 // Get all save slot IDs
 var ids = ctx.Persistence.Save.ListSaves();
 
@@ -245,6 +253,7 @@ var entries = ctx.Persistence.Save.ListSavesWithMetaData();
 ### Deleting a Save
 
 ```csharp
+// Host/UI code holding the full ISndContext:
 // Synchronously delete an inactive slot and its .tmp/.bak remnants
 ctx.Persistence.Save.DeleteSave("old_slot");
 ```
@@ -254,12 +263,17 @@ Deletion rejects the save currently backing the current progress run, the contin
 ### Observing Persistence Completion
 
 ```csharp
+// Host/UI code holding the full ISndContext:
 // Whether a save/load/continue/switch/bootstrap-entry request is executing or pending
 bool persistenceIdle = ctx.Runtime.Deferred.IsPersistenceIdle;
 
 // Whether the main-menu entry enqueued by Bootstrap() mounted successfully
 bool bootstrapped = ctx.Persistence.Lifecycle.IsBootstrapCompleted;
 ```
+
+Strategy hooks can observe the same state without orchestrating it:
+`ctx.IsPersistenceIdle` and `ctx.GetPendingPersistenceRequestCount()` are on
+`ISndDeferredActions` and remain available on all three hook views.
 
 These properties are observation-only; they provide no wait, flush, or execution entry point. Callers still advance the frame thread through `IOrigoFrameDriver.DriveFrame`. When an entry load fails, `DriveFrame` propagates the exception under fail-fast; `IsBootstrapCompleted` stays false while the request count still returns to zero on the exception path.
 
@@ -290,7 +304,7 @@ class MySaveMetaContributor : ISaveMetaContributor
     }
 }
 
-// Registration (in OrigoDefaultEntry.ConfigureSaveMetadataContributors or in a strategy)
+// Registration (host setup, for example OrigoDefaultEntry.ConfigureSaveMetadataContributors)
 ctx.Persistence.Save.RegisterSaveMetaContributor(new MySaveMetaContributor());
 // A delegate overload can also be used:
 ctx.Persistence.Save.RegisterSaveMetaContributor((context) => new Dictionary<string, string>

@@ -26,7 +26,7 @@ ISndContext declares only the two lifecycle methods and the typed companion prop
 | Member | Description |
 |------|------|
 | `Bootstrap()` | Entry point: strategy discovery → ordering validation and registration freeze → alias/template loading → entry save loading |
-| `Shutdown()` | Idempotent teardown: run progress/session quit hooks, release the active progress run, and delete the temporary `current/` working directory; later bootstrap and persistence mutations fail explicitly. Rejected while a load/save/change-level workflow is in progress, from a `BeforeSave` hook, or during level-switch teardown |
+| `Shutdown()` | Idempotent teardown: run progress/session quit hooks, release the active progress run, and delete the temporary `current/` working directory; later bootstrap and persistence mutations fail explicitly. Rejected while a load/save/change-level workflow is in progress, from a `BeforeSave` or `BeforeQuit` hook phase, or during level-switch teardown |
 
 
 ISndContext does not inherit any role interfaces; all capabilities are accessed through typed companion properties:
@@ -64,7 +64,13 @@ Decomposing the interface into narrow interfaces (the Snd role interfaces plus `
 - Code that only needs save operations depends on `ISndSaveOperations`
 - etc.
 
-Strategy hooks (`LifecycleStrategyBase`'s virtual lifecycle methods) retain `ISndContext ctx` as a full parameter — strategies as first-class citizens should be able to access all framework capabilities.
+Strategy hooks receive one of three capability-scoped views rather than the full facade: `IStrategyContext` for runtime hooks (game state, deferred work, progress state machines, read-only template/entity-list resolution), `IBeforeSaveContext` for the save write window, and `IBeforeQuitContext` for teardown. `ISndContext` remains the host/UI facade and is not passed to strategies; save/load/switch/delete/continue orchestration is host/UI-only. A `BeforeSave` archive view is writable only during the save window that created it; a view retained from an earlier save is rejected, and reads stay available.
+
+### Why save/quit hook views exclude progress state machines
+
+`BeforeSave` and `BeforeQuit` are persistence/teardown phases, not simulation. Progress state machines are game logic; letting a save/quit hook mutate them would make gameplay behavior depend on save/quit timing. The save workflow serializes the progress state-machine container after `BeforeSave` hooks, so runtime hooks must keep the machines current during normal frames. `BeforeSave` may still flush entity data and the progress blackboard; only the runtime `IStrategyContext` exposes `ProgressStateMachines`. The runtime view is phase-checked: while a `BeforeSave`/`BeforeQuit` phase is active, container and machine mutations throw and reads remain available. The restriction is phase-wide, not limited to a view retained before the hook: a runtime hook invoked from a save/quit hook — a spawned entity's `AfterSpawn`, `AddStrategy`/`AfterAdd`, an active `Invoke`, or observer teardown — is also rejected. Save/quit work must not drive game logic; a `BeforeSave` hook that spawns an entity whose `AfterSpawn` initializes a state machine therefore fails the save intentionally. Session-level state machines reached through `entity.OwningSession` use the same phase guard; persistence serializes the session container after the hooks through the internal concrete accessor. State-machine quit hooks (`OnPopBeforeQuit`) run under the same quit guard, so they cannot mutate progress/session state machines through a retained view either.
+
+The same ownership rule applies to save/load/switch/delete/continue: they are host/UI orchestration, not hook capabilities. A hook that needs one signals the host through a session/progress blackboard or a host-owned request queue.
 
 ### Why companion properties rather than interface inheritance
 Eliminates naming conflicts between role interfaces (e.g., multiple `Clear()`) and provides clearer call semantics (`ctx.Persistence.Save.RequestLoadGame(...)`).
@@ -93,11 +99,11 @@ All file operations go through three base interfaces — `IDataSourceIoGateway` 
 - `ReadObject<T>` / `WriteObject<T>` → Gateway plus `DataSourceConverterRegistry` → strongly-typed objects
 - `FileExists` → `IFileMetaAccess.FileExists`
 
-Strategies must not call `IFileSystem` directly (it is a host/adapter-layer extension point, removed from the strategy-layer surface) or parse raw JSON/Map text themselves — suffix routing, codec policy, and I/O error semantics are governed on the Gateway side. Path concatenation (`CombinePath`, `GetParentDirectory`) and directory checks (`DirectoryExists`) come from the framework-internal `IPathResolver` and `IFileMetaAccess`, and are not exposed to strategies through `ISndFileAccess`.
+Host/UI code must not call `IFileSystem` directly (it is a host/adapter-layer extension point); strategies also cannot reach it, and instead receive the read-only `IStrategyContentReadAccess` / `IStrategyArchiveReadAccess` views (plus `IStrategyArchiveWriteAccess` only inside `BeforeSave`). Neither surface parses raw JSON/Map text — suffix routing, codec policy, and I/O error semantics are governed on the Gateway side. Path concatenation (`CombinePath`, `GetParentDirectory`) and directory checks (`DirectoryExists`) come from the framework-internal `IPathResolver` and `IFileMetaAccess`, and are not exposed through `ISndFileAccess`.
 
 ### Why WriteFile does not restrict paths
 
-`ISndFileAccess.WriteFile` is a deliberately open file-write capability: strategies are trusted game code, and the framework does not adjudicate which paths business code may write. Framework save writes never go through this path (they are orchestrated by `SaveCoordinator` / `SaveStorageFacade` with write markers and atomic swapping), so the open write path cannot bypass the framework's persistence guarantees — but a strategy that writes framework-owned paths such as `current/*` is responsible for the consequences itself. Scoped write access (e.g. the in-save `extra/` directory) is provided by `ISndArchiveFileAccess`.
+`ISndFileAccess.WriteFile` is a deliberately open file-write capability for host/UI code; the framework does not adjudicate which paths business code may write. Framework save writes never go through this path (they are orchestrated by `SaveCoordinator` / `SaveStorageFacade` with write markers and atomic swapping), so the open write path cannot bypass the framework's persistence guarantees. Strategies do not receive this open write capability; scoped write access (the in-save `extra/` directory) is provided by `IStrategyArchiveWriteAccess` during `BeforeSave`, and by `ISndArchiveFileAccess` for host/UI code.
 
 ---
 [↑ Back to Abstractions](../README.en.md)

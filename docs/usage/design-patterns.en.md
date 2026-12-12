@@ -49,7 +49,7 @@ Strategies obtain engine nodes via `entity.GetNode("name").GetNativeNode()` (ext
 3. **Access via node name mapping**: Use node names defined in Origo templates; do not traverse the scene subtree
 
 ```csharp
-public override void AfterSpawn(ISndEntity entity, ISndContext ctx)
+public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx)
 {
     var node = entity.GetNode("root").GetNativeNode();
     if (node is Node3D node3d)
@@ -61,7 +61,7 @@ public override void AfterSpawn(ISndEntity entity, ISndContext ctx)
     }
 }
 
-public override void AfterLoad(ISndEntity entity, ISndContext ctx)
+public override void AfterLoad(ISndEntity entity, IStrategyContext ctx)
 {
     var node = entity.GetNode("root").GetNativeNode();
     if (node is Node3D node3d)
@@ -86,7 +86,7 @@ A one-shot initialization strategy removes itself after setup completes, avoidin
 [StrategyIndex("game.entity.init")]
 public sealed class EntityInitStrategy : LifecycleStrategyBase
 {
-    public override void AfterSpawn(ISndEntity entity, ISndContext ctx)
+    public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx)
     {
         // Dynamically add runtime strategies
         entity.AddStrategy("game.entity.perception");
@@ -114,7 +114,7 @@ Use an entity as a global service, exposing query/mutation interfaces through Ac
 [StrategyIndex("food.manager")]
 public sealed class FoodManagerStrategy : LifecycleStrategyBase
 {
-    public override void AfterSpawn(ISndEntity entity, ISndContext ctx)
+    public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx)
     {
         entity.AddActiveStrategy("food.register");
         entity.AddActiveStrategy("food.unregister");
@@ -126,7 +126,7 @@ public sealed class FoodManagerStrategy : LifecycleStrategyBase
 [StrategyIndex("food.find_nearest")]
 public sealed class FoodFindNearestStrategy : ActiveStrategyBase
 {
-    public override object? Execute(ISndEntity entity, object? input, ISndContext ctx)
+    public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input)
     {
         // Read food registry from entity Data, compute nearest food
         // Return result
@@ -150,7 +150,7 @@ Use data keys to store strategy indices, enabling runtime behavior switching:
 [StrategyIndex("game.scheduling")]
 public sealed class SchedulingStrategy : LifecycleStrategyBase
 {
-    public override void AfterSpawn(ISndEntity entity, ISndContext ctx)
+    public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx)
     {
         // Set default implementations
         entity.SetData("pathfind_impl", "game.pathfind.astar");
@@ -182,7 +182,7 @@ Applicable scenarios:
 ```csharp
 var target = entity.OwningSession.FindByName("TraversabilityManager");
 // `Cell` is a consumer-defined path cell; Origo no longer owns grid types.
-// The generic helpers were removed in 0.1.1; serialize/deserialize at the call site.
+// The generic helpers were removed in 0.2.0; serialize/deserialize at the call site.
 var input = JsonSerializer.Serialize(new { start, end });
 var result = target.InvokeStrategy("traversability.find_path", input);
 var path = result is string json ? JsonSerializer.Deserialize<Cell[]>(json) : null;
@@ -199,7 +199,7 @@ Mount observer strategies (`ObserverStrategyBase` + `[ObserveData]`) to respond 
 [ObserveData("intent")]
 public sealed class IntentWatcher : ObserverStrategyBase
 {
-    public override void OnDataChanged(ISndEntity entity, ISndContext ctx,
+    public override void OnDataChanged(ISndEntity entity, IStrategyContext ctx,
         ISndEntity target, string dataKey,
         TypedData oldValue, TypedData newValue)
     {
@@ -230,7 +230,7 @@ Keep strategies as pure logic; delegate Godot node operations to `internal stati
 [StrategyIndex("ui.main_menu")]
 public sealed class MainMenuStrategy : LifecycleStrategyBase
 {
-    public override void AfterLoad(ISndEntity entity, ISndContext ctx)
+    public override void AfterLoad(ISndEntity entity, IStrategyContext ctx)
     {
         var container = entity.GetNode("root").GetNativeNode();
         if (container is Control ctrl)
@@ -241,7 +241,7 @@ public sealed class MainMenuStrategy : LifecycleStrategyBase
 // Helper: pure UI operations
 internal static class MenuBuilder
 {
-    internal static void BuildMainMenu(Control container, ISndContext ctx)
+    internal static void BuildMainMenu(Control container, IStrategyContext ctx)
     {
         // Godot node operations...
     }

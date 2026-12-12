@@ -39,6 +39,7 @@ internal sealed class SessionRun : ISessionRun, IDisposable
     private readonly ILogger _logger;
     private readonly SaveContext _saveContext;
     private readonly ISndContext _sndContext;
+    private SndPhaseCheckedStateMachineAccess? _sessionStateMachineView;
     private readonly ISndSceneHost _sceneHost;
     private readonly RunStateScope _sessionScope;
     private readonly ISaveStorageService _storageService;
@@ -182,7 +183,18 @@ internal sealed class SessionRun : ISessionRun, IDisposable
         return _sessionScope.StateMachines;
     }
 
-    IStateMachineContainer ISessionRun.GetSessionStateMachines() => GetSessionStateMachines();
+    IStateMachineContainer ISessionRun.GetSessionStateMachines()
+    {
+        ThrowIfDisposed();
+        if (_sndContext is not SndContext sndContext)
+            return GetSessionStateMachines();
+
+        return _sessionStateMachineView ??= new SndPhaseCheckedStateMachineAccess(
+            sndContext,
+            () => GetSessionStateMachines(),
+            "Session state machines are unavailable.",
+            "Session");
+    }
 
     /// <inheritdoc/>
     public void Dispose()
@@ -212,7 +224,14 @@ internal sealed class SessionRun : ISessionRun, IDisposable
 
             try
             {
-                _sessionScope.StateMachines.PopAllOnQuit();
+                // State-machine quit hooks are quit-time code too; run them
+                // under the BeforeQuit guard so a retained runtime view cannot
+                // mutate progress/session state machines while the framework is
+                // popping the stacks.
+                if (_sndContext is SndContext quitGuard)
+                    quitGuard.RunBeforeQuitHookPhase(_sessionScope.StateMachines.PopAllOnQuit);
+                else
+                    _sessionScope.StateMachines.PopAllOnQuit();
             }
             finally
             {
@@ -472,8 +491,19 @@ internal sealed class SessionRun : ISessionRun, IDisposable
     internal void FireBeforeSaveHooks()
     {
         ThrowIfDisposed();
-        var mutationGuard = _sndContext as SndContext;
-        mutationGuard?.EnterBeforeSaveSessionMutationGuard();
+        var sndContext = _sndContext as SndContext;
+        SndBeforeSaveHookWindow? window = null;
+        IBeforeSaveContext hookContext;
+        if (sndContext is not null)
+        {
+            window = sndContext.BeginBeforeSaveHookWindow();
+            hookContext = window.Value.Context;
+        }
+        else
+        {
+            hookContext = SndHookContextSource.Require(_sndContext).BeforeSave;
+        }
+
         try
         {
             // Snapshot the collection: BeforeSave hooks may spawn new entities,
@@ -483,11 +513,12 @@ internal sealed class SessionRun : ISessionRun, IDisposable
             List<ISndEntity> saveEntities = [.. _sceneHost.GetEntities()];
             foreach (var entity in saveEntities)
                 if (entity is IEntityLifecycle lifecycle)
-                    lifecycle.FireBeforeSaveHooks();
+                    lifecycle.FireBeforeSaveHooks(hookContext);
         }
         finally
         {
-            mutationGuard?.ExitBeforeSaveSessionMutationGuard();
+            if (window is { } activeWindow && sndContext is not null)
+                sndContext.EndBeforeSaveHookWindow(activeWindow.Id);
         }
     }
 
@@ -599,14 +630,29 @@ internal sealed class SessionRun : ISessionRun, IDisposable
                     $"Entity teardown for session '{LevelId}' did not converge after {maxPasses} passes: " +
                     "a quit hook keeps spawning entities during disposal.");
 
-            if (fireQuitHooks)
-                foreach (var entity in entities)
-                    firstHookFailure = TryEntityStep(entity, firstHookFailure, "quit hook",
-                        () => ((IEntityLifecycle)entity).FireBeforeQuitHooks());
+            // When quit hooks are requested, keep the quit phase active across
+            // BeforeQuit and observer teardown: an OnUnmounted hook is quit-time
+            // code and must not reach progress state-machine mutation through a
+            // retained runtime view either. A load-failure rollback
+            // (fireQuitHooks: false) has no quit phase and stays outside this
+            // guard by design.
+            var quitGuard = fireQuitHooks ? _sndContext as SndContext : null;
+            quitGuard?.EnterBeforeQuitHookGuard();
+            try
+            {
+                if (fireQuitHooks)
+                    foreach (var entity in entities)
+                        firstHookFailure = TryEntityStep(entity, firstHookFailure, "quit hook",
+                            () => ((IEntityLifecycle)entity).FireBeforeQuitHooks());
 
-            foreach (var entity in entities)
-                firstHookFailure = TryEntityStep(entity, firstHookFailure, "observer teardown",
-                    () => ((IEntityLifecycle)entity).TeardownObserverBindings());
+                foreach (var entity in entities)
+                    firstHookFailure = TryEntityStep(entity, firstHookFailure, "observer teardown",
+                        () => ((IEntityLifecycle)entity).TeardownObserverBindings());
+            }
+            finally
+            {
+                quitGuard?.ExitBeforeQuitHookGuard();
+            }
 
             foreach (var entity in entities)
                 firstHookFailure = TryEntityStep(entity, firstHookFailure, "strategy release",

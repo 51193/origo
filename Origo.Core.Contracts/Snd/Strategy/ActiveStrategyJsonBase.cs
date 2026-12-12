@@ -41,7 +41,7 @@ public abstract class ActiveStrategyJsonBase<TInput> : ActiveStrategyBase
     /// <param name="ctx">The SND context.</param>
     /// <param name="input">The deserialized input, or default when the JSON was null.</param>
     /// <returns>The result object to serialize back to the caller.</returns>
-    protected abstract object? Execute(ISndEntity entity, ISndContext ctx, TInput input);
+    protected abstract object? Execute(ISndEntity entity, IStrategyContext ctx, TInput input);
 
     /// <summary>
     ///     Parses the raw JSON input string, dispatches to
@@ -49,7 +49,7 @@ public abstract class ActiveStrategyJsonBase<TInput> : ActiveStrategyBase
     ///     (strategies invoked without input) yields
     ///     <c>default(TInput)</c>.
     /// </summary>
-    public sealed override object? Invoke(ISndEntity entity, ISndContext ctx, object? input)
+    public sealed override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input)
     {
         if (input is null)
         {

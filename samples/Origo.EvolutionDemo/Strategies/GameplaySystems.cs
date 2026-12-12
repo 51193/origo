@@ -14,7 +14,7 @@ internal sealed class EvolutionTickContext : IGameplayWorldContext
 {
     public EvolutionTickContext(
         ISndEntity controller,
-        ISndContext sndContext,
+        IStrategyContext sndContext,
         double tickSeconds,
         EvolutionGameSession session,
         GameplayRuntime runtime,
@@ -31,7 +31,7 @@ internal sealed class EvolutionTickContext : IGameplayWorldContext
     }
 
     public ISndEntity Controller { get; }
-    public ISndContext SndContext { get; }
+    public IStrategyContext SndContext { get; }
     public EvolutionGameSession Session { get; }
     public GameplayRuntime Runtime { get; }
     public string BoxId { get; }
@@ -325,7 +325,7 @@ internal sealed class CommitSimulationSystem : IGameplaySystem
                 world.Controller.SetData(
                     DemoKeys.PendingFoodSpawns,
                     ReadInt(world.Controller, DemoKeys.PendingFoodSpawns, 0) + pendingFood);
-            world.SndContext.Runtime.Deferred.EnqueueBusinessDeferred(() =>
+            world.SndContext.EnqueueBusinessDeferred(() =>
             {
                 world.Controller.OwningSession.SpawnMany(spawn);
                 if (pendingCreatures > 0)

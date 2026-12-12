@@ -24,8 +24,10 @@ public sealed class SndMetaFluentBuilder
     }
 
     /// <summary>
-    ///     Create a builder wrapping an existing <see cref="SndMetaData" /> (e.g. from
-    ///     <c>ctx.Content.Template.CloneTemplate</c>), allowing additional data to be set fluently.
+    ///     Create a builder wrapping an existing <see cref="SndMetaData" /> (for
+    ///     example from <c>ctx.Content.CloneTemplate</c> in a strategy hook, or
+    ///     <c>ISndContext.Content.Template.CloneTemplate</c> in host code),
+    ///     allowing additional data to be set fluently.
     /// </summary>
     public static SndMetaFluentBuilder From(SndMetaData meta) => new(meta);
 

@@ -29,7 +29,12 @@ public interface ISessionRun
     /// <summary>Whether this session is the active foreground session.</summary>
     bool IsFrontSession { get; }
 
-    /// <summary>Session-level state machine container.</summary>
+    /// <summary>
+    ///     Session-level state machine container. Mutations are phase-checked:
+    ///     while a BeforeSave or BeforeQuit hook phase is active, including
+    ///     runtime hooks invoked from that phase, the container and its machines
+    ///     are read-only.
+    /// </summary>
     IStateMachineContainer GetSessionStateMachines();
 
     /// <summary>

@@ -257,12 +257,12 @@ internal sealed class LifecycleProbeStrategy : LifecycleStrategyBase
         set => _events.Value = value;
     }
 
-    public override void AfterSpawn(ISndEntity entity, ISndContext ctx) => Add("after_spawn", entity);
-    public override void Process(ISndEntity entity, double delta, ISndContext ctx) => Add("process", entity);
-    public override void AfterLoad(ISndEntity entity, ISndContext ctx) => Add("after_load", entity);
-    public override void BeforeSave(ISndEntity entity, ISndContext ctx) => Add("before_save", entity);
-    public override void BeforeQuit(ISndEntity entity, ISndContext ctx) => Add("before_quit", entity);
-    public override void BeforeDead(ISndEntity entity, ISndContext ctx) => Add("before_dead", entity);
+    public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx) => Add("after_spawn", entity);
+    public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) => Add("process", entity);
+    public override void AfterLoad(ISndEntity entity, IStrategyContext ctx) => Add("after_load", entity);
+    public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx) => Add("before_save", entity);
+    public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) => Add("before_quit", entity);
+    public override void BeforeDead(ISndEntity entity, IStrategyContext ctx) => Add("before_dead", entity);
 
     private static void Add(string phase, ISndEntity entity) =>
         Events?.Add($"{phase}:{entity.Name}");
@@ -282,14 +282,14 @@ internal sealed class ObserverProbeStrategy : ObserverStrategyBase
         set => _events.Value = value;
     }
 
-    public override void OnMounted(ISndEntity entity, ISndContext ctx, ISndEntity target) =>
+    public override void OnMounted(ISndEntity entity, IStrategyContext ctx, ISndEntity target) =>
         Events?.Add($"on_mounted:{target.Name}");
 
-    public override void OnDataChanged(ISndEntity entity, ISndContext ctx, ISndEntity target,
+    public override void OnDataChanged(ISndEntity entity, IStrategyContext ctx, ISndEntity target,
         string dataKey, TypedData oldValue, TypedData newValue) =>
         Events?.Add($"on_data_changed:{target.Name}:{dataKey}");
 
-    public override void OnUnmounted(ISndEntity entity, ISndContext ctx, ISndEntity target) =>
+    public override void OnUnmounted(ISndEntity entity, IStrategyContext ctx, ISndEntity target) =>
         Events?.Add($"on_unmounted:{target.Name}");
 }
 
@@ -306,5 +306,5 @@ internal sealed class ShutdownOnQuitStrategy : LifecycleStrategyBase
 
     internal static ISndContext? Context { get; set; }
 
-    public override void BeforeQuit(ISndEntity entity, ISndContext ctx) => Context?.Shutdown();
+    public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) => Context?.Shutdown();
 }

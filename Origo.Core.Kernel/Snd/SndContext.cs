@@ -1,14 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Runtime.ExceptionServices;
 using System.Threading;
-using Origo.Core.Abstractions.Blackboard;
 using Origo.Core.Abstractions.FileSystem;
 using Origo.Core.Abstractions.Logging;
 using Origo.Core.Abstractions.Snd;
 using Origo.Core.Abstractions.StateMachine;
-using Origo.Core.Abstractions.Lifecycle;
 using Origo.Core.DataSource;
 using Origo.Core.Logging;
 using Origo.Core.Runtime;
@@ -19,16 +16,23 @@ using Origo.Core.Save;
 using Origo.Core.Save.Meta;
 using Origo.Core.Save.Storage;
 using Origo.Core.Snd.Companions;
-using Origo.Core.Snd.Metadata;
 using Origo.Core.Snd.Scene;
 
 namespace Origo.Core.Snd;
 
 /// <summary>
-///     Unified SND runtime context. Serves as the primary facade through which
-///     strategies interact with the framework: blackboard access, deferred
-///     actions, template resolution, console I/O, state machines, file I/O,
-///     save/load operations, and lifecycle orchestration.
+///     A single save-scoped BeforeSave hook window: the side-effect-free id
+///     that authorizes writes and the phase-specific context bound to it.
+/// </summary>
+internal readonly record struct SndBeforeSaveHookWindow(long Id, IBeforeSaveContext Context);
+
+/// <summary>
+///     Host/UI SND runtime context: blackboard access, deferred actions,
+///     template resolution, console I/O, state machines, file I/O, save/load
+///     operations, and lifecycle orchestration. Strategy hooks receive the
+///     capability-scoped <see cref="IStrategyContext" />,
+///     <see cref="IBeforeSaveContext" />, or <see cref="IBeforeQuitContext" />
+///     views instead of this full facade.
 ///     <para>
 ///         Owns the <see cref="SystemRun" /> for system-level state and
 ///         manages <see cref="ProgressRun" /> lifecycle transitions (create,
@@ -36,20 +40,52 @@ namespace Origo.Core.Snd;
 ///         implementing a dedicated <c>ISnd*</c> interface.
 ///     </para>
 /// </summary>
-internal sealed class SndContext : ISndContext
+internal sealed class SndContext : ISndContext, ISndHookContextSource
 {
     internal readonly SystemRun _systemRun;
     internal readonly List<ISaveMetaContributor> _saveMetaContributors = [];
-    private bool _bootstrapped;
-    private bool _switchTeardownInProgress;
-    private bool _bootstrapCompleted;
+    private enum SndBootstrapPhase
+    {
+        Created,
+        Bootstrapped,
+        Completed,
+    }
+
+    private enum SndBlockingPhase
+    {
+        Workflow,
+        BeforeSave,
+        BeforeQuit,
+        SwitchTeardown,
+    }
+
+    /// <summary>
+    ///     Shutdown transition table: the first active phase in this order
+    ///     rejects Shutdown with its message. Session processing is checked
+    ///     after these blocking phases.
+    /// </summary>
+    private static readonly (SndBlockingPhase Phase, string Message)[] _shutdownBlockers =
+    [
+        (SndBlockingPhase.SwitchTeardown,
+            "SndContext.Shutdown cannot run while a level switch is tearing down the foreground."),
+        (SndBlockingPhase.BeforeSave,
+            "SndContext.Shutdown cannot run while a BeforeSave hook is executing."),
+        (SndBlockingPhase.BeforeQuit,
+            "SndContext.Shutdown cannot run while a BeforeQuit hook is executing."),
+        (SndBlockingPhase.Workflow,
+            "SndContext.Shutdown cannot run while a lifecycle workflow (load/save/change-level) is in progress."),
+    ];
+
     private readonly SndContextParameters _parameters;
     private readonly SndShutdownState _shutdownState = new();
     private readonly Lock _persistenceGate = new();
     internal int _pendingPersistenceRequests;
     internal ProgressRun? _progressRun;
-    private bool _workflowInProgress;
-    private int _beforeSaveSessionMutationGuardDepth;
+    private readonly List<SndBlockingPhase> _blockingPhases = [];
+    private readonly List<long> _beforeSaveWindowIds = [];
+    private SndBootstrapPhase _bootstrapPhase;
+    private SndHookContexts? _hookContexts;
+    private long _nextBeforeSaveWindowId;
 
     /// <summary>
     ///     Constructs the SND context and initializes all companion objects,
@@ -136,11 +172,11 @@ internal sealed class SndContext : ISndContext
     public void Bootstrap()
     {
         ThrowIfShutdown();
-        if (_bootstrapped)
+        if (_bootstrapPhase != SndBootstrapPhase.Created)
             throw new InvalidOperationException(
                 "SndContext.Bootstrap has already been executed. Bootstrap must be called exactly once.");
 
-        _bootstrapped = true;
+        _bootstrapPhase = SndBootstrapPhase.Bootstrapped;
         EnsureSceneHostReady();
 
         _parameters.ConfigureConverters?.Invoke(Runtime.SndWorld.ConverterRegistry);
@@ -179,36 +215,12 @@ internal sealed class SndContext : ISndContext
             return;
         }
 
-        if (_switchTeardownInProgress)
-            throw new InvalidOperationException(
-                "SndContext.Shutdown cannot run while a level switch is tearing down the foreground.");
+        // The blocking-phase table owns the rejection precedence. A level
+        // switch teardown outranks a nested BeforeSave, which outranks the
+        // workflow body; session processing is checked after the workflow.
+        if (FirstActiveShutdownBlocker() is { } blocker)
+            throw new InvalidOperationException(blocker.Message);
 
-
-        // A BeforeSave hook runs inside the session-mutation guard. Tearing the
-        // progress run down here would remove sessions/current while the save
-        // workflow is still active; reject the call before any cleanup instead.
-        // Kept before the workflow-body guard so a BeforeSave hook receives the
-        // more specific message.
-        if (IsSessionSetMutationForbidden)
-            throw new InvalidOperationException(
-                "SndContext.Shutdown cannot run while a BeforeSave hook is executing.");
-
-        // A lifecycle workflow body (load / save / change-level) still owns the
-        // progress run it is creating or serializing. Tearing it down here would
-        // let the workflow continue against a disposed run; reject instead and
-        // let the workflow complete or fail on its own terms. Nested shutdown
-        // requests from quit hooks during workflow teardown hit the
-        // shutdown-attempt branch above and are resolved by the workflow
-        // owner after its cleanup attempt, so this guard cannot break that path.
-        if (_workflowInProgress)
-            throw new InvalidOperationException(
-                "SndContext.Shutdown cannot run while a lifecycle workflow " +
-                "(load/save/change-level) is in progress.");
-
-        // A strategy/hook running inside the frame's session processing or kill
-        // sweep still owns the scene host iteration. Disposing the progress run
-        // here would empty the host mid-iteration and make the count guard or
-        // physical removal throw after the terminal state was committed.
         if (_progressRun is { IsSessionOperationInProgress: true })
             throw new InvalidOperationException(
                 "SndContext.Shutdown cannot run while session entities are being " +
@@ -390,6 +402,15 @@ internal sealed class SndContext : ISndContext
 
     /// <inheritdoc />
     ISndContextContent ISndContext.Content => _contentFacet ??= new SndContextContent(this);
+
+    /// <summary>Entity-facing capability views; each hook phase receives only its view.</summary>
+    internal SndHookContexts HookContexts => _hookContexts ??= new SndHookContexts(
+        new SndStrategyContext(this),
+        new SndBeforeSaveContext(this, windowId: 0),
+        new SndBeforeQuitContext(this));
+
+    /// <inheritdoc />
+    SndHookContexts ISndHookContextSource.HookContexts => HookContexts;
     /// <summary>Template cloning and metadata resolution.</summary>
     internal ISndTemplateAccess Template { get; }
     /// <summary>Console command submission and output subscription.</summary>
@@ -430,10 +451,10 @@ internal sealed class SndContext : ISndContext
     }
 
     /// <summary>True while a lifecycle workflow (load/save/change-level) is executing.</summary>
-    internal bool IsWorkflowInProgress => _workflowInProgress;
+    internal bool IsWorkflowInProgress => HasBlockingPhase(SndBlockingPhase.Workflow);
 
     /// <summary>True after the bootstrap entry-load workflow has mounted successfully.</summary>
-    internal bool IsBootstrapCompleted => _bootstrapCompleted;
+    internal bool IsBootstrapCompleted => _bootstrapPhase == SndBootstrapPhase.Completed;
 
     /// <summary>
     ///     Enter a lifecycle workflow guard. Ensures only one workflow
@@ -444,15 +465,26 @@ internal sealed class SndContext : ISndContext
     /// </exception>
     internal void BeginWorkflow()
     {
-        if (_workflowInProgress)
+        if (HasBlockingPhase(SndBlockingPhase.Workflow))
             throw new InvalidOperationException(
                 "A lifecycle workflow (load/save/change-level) is already in progress. " +
                 "Concurrent workflow operations are not supported.");
-        _workflowInProgress = true;
+        PushBlockingPhase(SndBlockingPhase.Workflow);
     }
 
     /// <summary>Exit the lifecycle workflow guard.</summary>
-    internal void EndWorkflow() => _workflowInProgress = false;
+    internal void EndWorkflow() => PopBlockingPhase(SndBlockingPhase.Workflow);
+
+    /// <summary>
+    ///     True while any session's BeforeSave hooks are executing. Session-set
+    ///     mutation (create/destroy session) is forbidden during that window
+    ///     because SaveCoordinator already snapshotted the topology and session
+    ///     list that will be serialized.
+    /// </summary>
+    internal bool IsBeforeSaveHookActive => HasBlockingPhase(SndBlockingPhase.BeforeSave);
+
+    /// <summary>True while any session's BeforeQuit hooks are executing.</summary>
+    internal bool IsBeforeQuitHookActive => HasBlockingPhase(SndBlockingPhase.BeforeQuit);
 
     /// <summary>
     ///     True while BeforeSave hooks are executing. Session-set mutation
@@ -460,16 +492,98 @@ internal sealed class SndContext : ISndContext
     ///     SaveCoordinator already snapshotted the topology and session list
     ///     that will be serialized.
     /// </summary>
-    internal bool IsSessionSetMutationForbidden => _beforeSaveSessionMutationGuardDepth > 0;
+    internal bool IsSessionSetMutationForbidden => IsBeforeSaveHookActive;
 
-    internal void EnterBeforeSaveSessionMutationGuard() => _beforeSaveSessionMutationGuardDepth++;
-
-    internal void ExitBeforeSaveSessionMutationGuard()
+    /// <summary>
+    ///     Opens one save-scoped BeforeSave hook window and returns the
+    ///     phase-specific context bound to its id. A view retained from an
+    ///     earlier window is rejected by <see cref="IsBeforeSaveWindowActive" />.
+    /// </summary>
+    internal SndBeforeSaveHookWindow BeginBeforeSaveHookWindow()
     {
-        if (_beforeSaveSessionMutationGuardDepth == 0)
+        PushBlockingPhase(SndBlockingPhase.BeforeSave);
+        var id = ++_nextBeforeSaveWindowId;
+        _beforeSaveWindowIds.Add(id);
+        return new SndBeforeSaveHookWindow(id, new SndBeforeSaveContext(this, id));
+    }
+
+    /// <summary>Closes the active save-scoped BeforeSave hook window.</summary>
+    internal void EndBeforeSaveHookWindow(long windowId)
+    {
+        if (_beforeSaveWindowIds.Count == 0 || _beforeSaveWindowIds[^1] != windowId)
             throw new InvalidOperationException(
-                "BeforeSave session-mutation guard is not active.");
-        _beforeSaveSessionMutationGuardDepth--;
+                $"BeforeSave hook window '{windowId}' is not the active window.");
+        _beforeSaveWindowIds.RemoveAt(_beforeSaveWindowIds.Count - 1);
+        PopBlockingPhase(SndBlockingPhase.BeforeSave);
+    }
+
+    /// <summary>True while the given save-scoped BeforeSave write window is active.</summary>
+    internal bool IsBeforeSaveWindowActive(long windowId) =>
+        windowId != 0 && _beforeSaveWindowIds.Contains(windowId);
+
+    /// <summary>Enters the BeforeQuit hook phase for state-machine mutation guards.</summary>
+    internal void EnterBeforeQuitHookGuard() => PushBlockingPhase(SndBlockingPhase.BeforeQuit);
+
+    /// <summary>Exits the BeforeQuit hook phase.</summary>
+    internal void ExitBeforeQuitHookGuard() => PopBlockingPhase(SndBlockingPhase.BeforeQuit);
+
+    /// <summary>
+    ///     Runs quit-time work under the BeforeQuit phase guard. State-machine
+    ///     quit hooks are quit-time code too, so a view retained by such a hook
+    ///     must not mutate progress or session state machines while the framework
+    ///     is popping the stacks.
+    /// </summary>
+    /// <param name="action">The quit-time work to run.</param>
+    internal void RunBeforeQuitHookPhase(Action action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        EnterBeforeQuitHookGuard();
+        try
+        {
+            action();
+        }
+        finally
+        {
+            ExitBeforeQuitHookGuard();
+        }
+    }
+
+    /// <summary>
+    ///     Rejects state-machine mutation while a save/quit hook phase is
+    ///     active. The restriction is phase-wide: runtime hooks invoked from a
+    ///     BeforeSave/BeforeQuit hook (for example a spawned entity's AfterSpawn,
+    ///     AfterAdd, an active Invoke, or observer teardown) are covered too.
+    ///     Read access remains available.
+    /// </summary>
+    /// <param name="scope">The state-machine scope named in the error.</param>
+    internal void ThrowIfStateMachineMutationForbidden(string scope)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(scope);
+        if (IsBeforeSaveHookActive || IsBeforeQuitHookActive)
+            throw new InvalidOperationException(
+                $"{scope} state machines cannot be mutated while a BeforeSave or BeforeQuit hook phase is active " +
+                "(including runtime hooks invoked from that phase). " +
+                "Mutate them from a normal runtime hook outside save/quit.");
+    }
+
+    private bool HasBlockingPhase(SndBlockingPhase phase) => _blockingPhases.Contains(phase);
+
+    private void PushBlockingPhase(SndBlockingPhase phase) => _blockingPhases.Add(phase);
+
+    private void PopBlockingPhase(SndBlockingPhase phase)
+    {
+        if (_blockingPhases.Count == 0 || _blockingPhases[^1] != phase)
+            throw new InvalidOperationException(
+                $"Lifecycle phase '{phase}' is not the active blocking phase.");
+        _blockingPhases.RemoveAt(_blockingPhases.Count - 1);
+    }
+
+    private (SndBlockingPhase Phase, string Message)? FirstActiveShutdownBlocker()
+    {
+        foreach (var blocker in _shutdownBlockers)
+            if (HasBlockingPhase(blocker.Phase))
+                return blocker;
+        return null;
     }
 
     private void CancelPendingDeferredRequests(ref Exception? failure)
@@ -650,8 +764,8 @@ internal sealed class SndContext : ISndContext
                     Runtime.Logger);
             });
 
-            if (_bootstrapped)
-                _bootstrapCompleted = true;
+            if (_bootstrapPhase != SndBootstrapPhase.Created)
+                _bootstrapPhase = SndBootstrapPhase.Completed;
         });
     }
 
@@ -812,9 +926,9 @@ internal sealed class SndContext : ISndContext
         }
     }
 
-    internal void BeginSwitchTeardown() => _switchTeardownInProgress = true;
+    internal void BeginSwitchTeardown() => PushBlockingPhase(SndBlockingPhase.SwitchTeardown);
 
-    internal void EndSwitchTeardown() => _switchTeardownInProgress = false;
+    internal void EndSwitchTeardown() => PopBlockingPhase(SndBlockingPhase.SwitchTeardown);
 
     internal void ThrowIfShutdown()
     {
@@ -877,5 +991,4 @@ internal sealed class SndContext : ISndContext
 
         public string EntryConfigPath => owner.EntryConfigPath;
     }
-
 }

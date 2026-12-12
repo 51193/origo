@@ -25,7 +25,7 @@ internal sealed class FullMemorySndSceneHost
     private readonly ILogger _logger;
     private readonly NullNodeFactory _nodeFactory = new();
     private int _mutationVersion;
-    private ISndContext? _context;
+    private SndHookContexts? _hookContexts;
     private ObserverTopology? _observerTopology;
     private ISessionRun? _owningSession;
     private SndWorld? _world;
@@ -40,11 +40,12 @@ internal sealed class FullMemorySndSceneHost
         _observerTopology ?? throw new InvalidOperationException(
             "ObserverTopology is not available. Call BindWorld before accessing the observer topology.");
 
-    public void BindContext(ISndContext context)
+    public void BindContext(ISndContext context, SndHookContexts hookContexts)
     {
         ArgumentNullException.ThrowIfNull(context);
-        _context = context;
-        _observerTopology?.BindContext(context);
+        hookContexts.Validate();
+        _hookContexts = hookContexts;
+        _observerTopology?.BindContext(hookContexts.Strategy);
     }
 
     public void SetOwningSession(ISessionRun session)
@@ -169,13 +170,13 @@ internal sealed class FullMemorySndSceneHost
         ArgumentNullException.ThrowIfNull(world);
         _world = world;
         _observerTopology = new ObserverTopology(world.StrategyPool, _logger);
-        if (_context is not null)
-            _observerTopology.BindContext(_context);
+        if (_hookContexts is { } contexts)
+            _observerTopology.BindContext(contexts.Strategy);
     }
 
     private SndEntity CreateAndRecover(SndMetaData metaData)
     {
-        var entity = _world!.CreateEntity(_nodeFactory, _context!, _logger, _observerTopology!);
+        var entity = _world!.CreateEntity(_nodeFactory, _hookContexts!.Value, _logger, _observerTopology!);
         entity.Name = metaData.Name;
         _entries.Add(new MemoryEntityEntry(entity));
         _mutationVersion++;
@@ -205,9 +206,9 @@ internal sealed class FullMemorySndSceneHost
         if (_world is null)
             throw new InvalidOperationException(
                 "SndWorld is not bound. Call BindWorld before spawning or loading entities.");
-        if (_context is null)
+        if (_hookContexts is null)
             throw new InvalidOperationException(
-                "ISndContext is not bound. Call BindContext before spawning or loading entities.");
+                "Strategy hook contexts are not bound. Call BindContext before spawning or loading entities.");
     }
 
     private sealed class MemoryEntityEntry(SndEntity entity)

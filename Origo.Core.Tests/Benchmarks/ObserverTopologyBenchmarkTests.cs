@@ -27,8 +27,8 @@ public class ObserverTopologyBenchmarkTests(ITestOutputHelper output)
             ww.RegisterStrategy(() => new LifecycleStubStrategy());
             var wt = new ObserverTopology(ww.StrategyPool, new TestLogger());
             wt.BindContext(NullSndContext.Instance);
-            var wo = ww.CreateEntity(new NullNodeFactory(), NullSndContext.Instance, new TestLogger(), wt);
-            var wt2 = ww.CreateEntity(new NullNodeFactory(), NullSndContext.Instance, new TestLogger(), wt);
+            var wo = ww.CreateEntity(new NullNodeFactory(), NullSndContext.Instance.Hooks(), new TestLogger(), wt);
+            var wt2 = ww.CreateEntity(new NullNodeFactory(), NullSndContext.Instance.Hooks(), new TestLogger(), wt);
             wo.BindSession(BenchmarkSession.Instance);
             wt2.BindSession(BenchmarkSession.Instance);
             ((IEntityLifecycle)wo).RecoverForLifecycle(
@@ -50,7 +50,7 @@ public class ObserverTopologyBenchmarkTests(ITestOutputHelper output)
             topology.BindContext(NullSndContext.Instance);
 
             var observer = world.CreateEntity(
-                new NullNodeFactory(), NullSndContext.Instance, new TestLogger(), topology);
+                new NullNodeFactory(), NullSndContext.Instance.Hooks(), new TestLogger(), topology);
             ((Origo.Core.Snd.Entity.SndEntity)observer).BindSession(BenchmarkSession.Instance);
             ((IEntityLifecycle)observer).RecoverForLifecycle(
                 new SndMetaData
@@ -64,7 +64,7 @@ public class ObserverTopologyBenchmarkTests(ITestOutputHelper output)
             for (var i = 0; i < bc; i++)
             {
                 targets[i] = world.CreateEntity(
-                    new NullNodeFactory(), NullSndContext.Instance, new TestLogger(), topology);
+                    new NullNodeFactory(), NullSndContext.Instance.Hooks(), new TestLogger(), topology);
                 ((Origo.Core.Snd.Entity.SndEntity)targets[i]).BindSession(BenchmarkSession.Instance);
                 ((IEntityLifecycle)targets[i]).RecoverForLifecycle(
                     new SndMetaData
@@ -106,8 +106,8 @@ public class ObserverTopologyBenchmarkTests(ITestOutputHelper output)
             ww.RegisterStrategy(() => new LifecycleStubStrategy());
             var wt = new ObserverTopology(ww.StrategyPool, new TestLogger());
             wt.BindContext(NullSndContext.Instance);
-            var wo = ww.CreateEntity(new NullNodeFactory(), NullSndContext.Instance, new TestLogger(), wt);
-            var wt2 = ww.CreateEntity(new NullNodeFactory(), NullSndContext.Instance, new TestLogger(), wt);
+            var wo = ww.CreateEntity(new NullNodeFactory(), NullSndContext.Instance.Hooks(), new TestLogger(), wt);
+            var wt2 = ww.CreateEntity(new NullNodeFactory(), NullSndContext.Instance.Hooks(), new TestLogger(), wt);
             wo.BindSession(BenchmarkSession.Instance);
             wt2.BindSession(BenchmarkSession.Instance);
             ((IEntityLifecycle)wo).RecoverForLifecycle(
@@ -129,7 +129,7 @@ public class ObserverTopologyBenchmarkTests(ITestOutputHelper output)
             topology.BindContext(NullSndContext.Instance);
 
             var observer = world.CreateEntity(
-                new NullNodeFactory(), NullSndContext.Instance, new TestLogger(), topology);
+                new NullNodeFactory(), NullSndContext.Instance.Hooks(), new TestLogger(), topology);
             ((Origo.Core.Snd.Entity.SndEntity)observer).BindSession(BenchmarkSession.Instance);
             ((IEntityLifecycle)observer).RecoverForLifecycle(
                 new SndMetaData
@@ -143,7 +143,7 @@ public class ObserverTopologyBenchmarkTests(ITestOutputHelper output)
             for (var i = 0; i < bc; i++)
             {
                 targets[i] = world.CreateEntity(
-                    new NullNodeFactory(), NullSndContext.Instance, new TestLogger(), topology);
+                    new NullNodeFactory(), NullSndContext.Instance.Hooks(), new TestLogger(), topology);
                 ((Origo.Core.Snd.Entity.SndEntity)targets[i]).BindSession(BenchmarkSession.Instance);
                 ((IEntityLifecycle)targets[i]).RecoverForLifecycle(
                     new SndMetaData

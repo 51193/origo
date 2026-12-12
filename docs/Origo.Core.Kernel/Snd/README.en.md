@@ -18,7 +18,11 @@ strategy/observer machinery, and their internal file companions.
 
 | File | Responsibility |
 |------|----------------|
-| `SndContext.cs` | Unified SND runtime context facade: owns `SystemRun` and `ProgressRun` lifecycle transitions and exposes the `Runtime`/`State`/`Persistence`/`Content` typed facets to strategies; the flat companions are kernel-internal |
+| `SndContext.cs` | Host/UI SND runtime context: owns `SystemRun` and `ProgressRun` lifecycle transitions, exposes the `Runtime`/`State`/`Persistence`/`Content` typed facets, and creates the three strategy hook views |
+| `SndHookContextViews.cs` | `internal` runtime, BeforeSave, and BeforeQuit view implementations plus the read-only archive/content projections and phase-checked state-machine proxies (progress and session); shared delegation lives in an internal base |
+| `SndHookContexts.cs` | `internal` carrier for the runtime, BeforeSave, and BeforeQuit hook views handed to a spawned entity |
+| `ISndHookContextSource.cs` | `internal` capability source plus the fail-fast resolver used by scene-host binding |
+| `SndBeforeSaveArchiveAccess.cs` | `internal` `IStrategyArchiveWriteAccess` view; reads delegate, writes and deletes fail outside the save window that created the view |
 | `SndContextArchiveFileAccess.cs` | `internal` save-archive file access companion: resolves relative paths into the current save's `extra/` subdirectory and rejects path traversal |
 | `SndContextFileAccess.cs` | `internal` static-resource file access companion: tree I/O through `IDataSourceIoGateway`, existence checks through `IFileMetaAccess`, typed conversion through `DataSourceConverterRegistry` |
 | `SndContextParameters.cs` | Construction parameters for `SndContext`: runtime, I/O gateway, storage wiring, and optional bootstrap configuration (strategy discovery, alias/template maps, custom converters) |

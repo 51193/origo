@@ -55,7 +55,7 @@ Strategy unit tests often require lightweight file I/O support (reading configur
 
 | Gap Description | Impact | Documentation Basis |
 |-----------------|--------|---------------------|
-| Strategy integration test using `ISndContext.Content.FileAccess` within StrategyTestScenario | Currently only testing interface behavior directly via StrategyTestContext; file read/write during full strategy workflows not tested | ISndFileAccess |
+| Strategy integration test using the `IStrategyContentReadAccess` hook view within StrategyTestScenario | Currently only testing interface behavior directly via StrategyTestContext; file reads during full strategy workflows not tested | IStrategyContentReadAccess |
 | ReadObject/WriteObject behavior after custom Converter registration | Correctness of file read/write after users register custom type converters in tests not verified | DataSourceConverterRegistry |
 
 ---

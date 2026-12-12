@@ -28,7 +28,7 @@ public partial class DemoEntry : OrigoDefaultEntry
     public const int GenomeVersion = 7;
     public const string ControllerName = "world_controller";
 
-    /// <summary>Per-context gameplay services.</summary>
+    /// <summary>Per-entry gameplay services.</summary>
     public EvolutionGameSession Session { get; private set; } = null!;
 
     /// <summary>Account/world progression persistence boundary.</summary>
@@ -57,8 +57,7 @@ public partial class DemoEntry : OrigoDefaultEntry
         SystemBlackboardSaveRoot = "user://evolution_demo_system";
 
         base._Ready();
-        Session = new EvolutionGameSession(Context, () => Runtime.SessionManager);
-        EvolutionGameSession.Register(Session);
+        Session = new EvolutionGameSession(() => Runtime.SessionManager);
         if (Runtime.SessionManager.ForegroundSession is null)
             Runtime.DriveFrame(0d);
         var profile = BoxUnlockProfile.All(gameplayRuntime.Content);

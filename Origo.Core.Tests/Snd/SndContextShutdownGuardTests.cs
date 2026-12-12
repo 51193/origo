@@ -2,7 +2,6 @@ using System;
 using System.Threading;
 using Origo.Core;
 using Origo.Core.Abstractions.Entity;
-using Origo.Core.Abstractions.Snd;
 using Origo.Core.Snd;
 using Origo.Core.Snd.Metadata;
 using Origo.Core.Snd.Strategy;
@@ -26,6 +25,7 @@ public class SndContextShutdownGuardTests
         var session = host.Runtime.SessionManager.ForegroundSession
             ?? throw new InvalidOperationException("Test setup failed: no foreground session.");
 
+        ShutdownTestContext.Set(host.Context);
         var probe = session.Spawn(new SndMetaFluentBuilder("process_shutdown_probe")
             .AddLifecycleStrategy(ShutdownOnProcessStrategy.Index)
             .Build());
@@ -49,6 +49,7 @@ public class SndContextShutdownGuardTests
         var session = host.Runtime.SessionManager.ForegroundSession
             ?? throw new InvalidOperationException("Test setup failed: no foreground session.");
 
+        ShutdownTestContext.Set(host.Context);
         session.Spawn(new SndMetaFluentBuilder("before_dead_shutdown_probe")
             .AddLifecycleStrategy(ShutdownOnBeforeDeadStrategy.Index)
             .Build());
@@ -70,6 +71,7 @@ public class SndContextShutdownGuardTests
         var session = host.Runtime.SessionManager.ForegroundSession
             ?? throw new InvalidOperationException("Test setup failed: no foreground session.");
 
+        ShutdownTestContext.Set(host.Context);
         var ex = Assert.Throws<InvalidOperationException>(() => session.Spawn(
             new SndMetaFluentBuilder("after_spawn_shutdown_probe")
                 .AddLifecycleStrategy(ShutdownOnAfterSpawnStrategy.Index)
@@ -110,12 +112,12 @@ public class SndContextShutdownGuardTests
 
         public static void Arm() => _armed.Value = true;
 
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
             if (!_armed.Value)
                 return;
             _armed.Value = false;
-            ctx.Shutdown();
+            ShutdownTestContext.Require().Shutdown();
         }
     }
 
@@ -136,15 +138,15 @@ public class SndContextShutdownGuardTests
             _beforeQuitCount.Value = 0;
         }
 
-        public override void BeforeDead(ISndEntity entity, ISndContext ctx)
+        public override void BeforeDead(ISndEntity entity, IStrategyContext ctx)
         {
             if (!_armed.Value)
                 return;
             _armed.Value = false;
-            ctx.Shutdown();
+            ShutdownTestContext.Require().Shutdown();
         }
 
-        public override void BeforeQuit(ISndEntity entity, ISndContext ctx) => _beforeQuitCount.Value++;
+        public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) => _beforeQuitCount.Value++;
     }
 
     [StrategyIndex("shutdown.guard.after_spawn")]
@@ -152,6 +154,7 @@ public class SndContextShutdownGuardTests
     {
         public const string Index = "shutdown.guard.after_spawn";
 
-        public override void AfterSpawn(ISndEntity entity, ISndContext ctx) => ctx.Shutdown();
+        public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx) =>
+            ShutdownTestContext.Require().Shutdown();
     }
 }

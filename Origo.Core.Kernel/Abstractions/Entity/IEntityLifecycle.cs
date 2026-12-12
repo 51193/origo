@@ -1,3 +1,4 @@
+using Origo.Core.Snd;
 using Origo.Core.Snd.Metadata;
 
 namespace Origo.Core.Abstractions.Entity;
@@ -32,9 +33,10 @@ internal interface IEntityLifecycle
     void FireAfterLoadHooks();
 
     /// <summary>
-    ///     Phase 2: Fire BeforeSave hooks on entity strategies.
+    ///     Phase 2: Fire BeforeSave hooks on entity strategies using the
+    ///     save-scoped context supplied by the session run.
     /// </summary>
-    void FireBeforeSaveHooks();
+    void FireBeforeSaveHooks(IBeforeSaveContext context);
 
     /// <summary>
     ///     Phase 2: Fire BeforeQuit hooks on entity strategies.

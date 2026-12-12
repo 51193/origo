@@ -1,17 +1,19 @@
 namespace Origo.Core.Snd;
 
 /// <summary>
-///     Unified business facade interface for strategies and the game layer.
-///     Does not inherit any role interfaces; all capabilities are accessed
-///     through typed companion properties.
+///     Unified host/UI facade for the game layer. Does not inherit any role
+///     interfaces; all capabilities are accessed through typed companion
+///     properties.
 ///     <para>
 ///         Companion properties by responsibility:
 ///         <see cref="Runtime" /> (deferred actions and console access),
 ///         <see cref="State" /> (blackboards, state machines, and the state-machine context),
 ///         <see cref="Persistence" /> (save operations, lifecycle entry points, save paths, and save-internal file access),
 ///         <see cref="Content" /> (template cloning, static file access, and the entry configuration path).
-///         Strategy hooks receive the full <c>ISndContext ctx</c> parameter and
-///         access capabilities through secondary access like <c>ctx.State.Blackboard.SystemBlackboard</c>.
+///         Strategy hooks receive one of the capability-scoped
+///         <see cref="IStrategyContext" />, <see cref="IBeforeSaveContext" />,
+///         or <see cref="IBeforeQuitContext" /> views instead of this full
+///         facade.
 ///     </para>
 /// </summary>
 public interface ISndContext
@@ -26,8 +28,8 @@ public interface ISndContext
     ///     shutdown, bootstrap and persistence mutations (save/load/delete/continue/level-switch) fail explicitly.
     ///     Throws <see cref="InvalidOperationException" /> when called while a
     ///     lifecycle workflow (load/save/change-level) is in progress, from a
-    ///     <c>BeforeSave</c> hook (the save workflow owns the session set), while
-    ///     a level switch is tearing down the old foreground, or while session
+    ///     <c>BeforeSave</c> or <c>BeforeQuit</c> hook phase, while a level
+    ///     switch is tearing down the old foreground, or while session
     ///     entities are being processed, spawned, killed, or torn down; the
     ///     switch aborts before mounting a new foreground or recreating
     ///     <c>current/</c>.

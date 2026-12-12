@@ -28,7 +28,7 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
 {
     private const string _logTag = nameof(SndEntity);
     private readonly ActiveStrategyManager _activeStrategyManager;
-    private readonly ISndContext _context;
+    private readonly SndHookContexts _contexts;
     private readonly SndDataManager _dataManager;
     private readonly ILogger _logger;
     private readonly SndNodeManager _nodeHost;
@@ -52,17 +52,17 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
         INodeFactory nodeFactory,
         SndStrategyPool strategyPool,
         Func<string, string> sceneAliasResolver,
-        ISndContext context,
+        SndHookContexts contexts,
         ILogger logger,
         ObserverTopology observerTopology)
     {
         ArgumentNullException.ThrowIfNull(nodeFactory);
         ArgumentNullException.ThrowIfNull(strategyPool);
         ArgumentNullException.ThrowIfNull(sceneAliasResolver);
-        ArgumentNullException.ThrowIfNull(context);
+        contexts.Validate();
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(observerTopology);
-        _context = context;
+        _contexts = contexts;
         _logger = logger;
         _observerTopology = observerTopology;
 
@@ -146,14 +146,14 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
     public void AddStrategy(string index)
     {
         ArgumentNullException.ThrowIfNullOrWhiteSpace(index);
-        _strategyManager.Add(this, index, _context);
+        _strategyManager.Add(this, index, _contexts.Strategy);
     }
 
     /// <inheritdoc cref="ISndStrategyAccess.RemoveStrategy"/>
     public void RemoveStrategy(string index)
     {
         ArgumentNullException.ThrowIfNullOrWhiteSpace(index);
-        _strategyManager.Remove(this, index, _context);
+        _strategyManager.Remove(this, index, _contexts.Strategy);
     }
 
     /// <inheritdoc cref="ISndActiveStrategyAccess.AddActiveStrategy"/>
@@ -174,7 +174,7 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
     public object? InvokeStrategy(string strategyIndex, object? input = null)
     {
         ArgumentNullException.ThrowIfNullOrWhiteSpace(strategyIndex);
-        return _activeStrategyManager.Invoke(this, _context, strategyIndex, input);
+        return _activeStrategyManager.Invoke(this, _contexts.Strategy, strategyIndex, input);
     }
 
     /// <summary>
@@ -188,7 +188,7 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
     /// </summary>
     public ISessionRun OwningSession => _owningSession ?? throw new InvalidOperationException("Entity is not bound to a session. OwningSession must be set before the entity is used.");
 
-    internal void Process(double delta) => _strategyManager.Process(this, delta, _context);
+    internal void Process(double delta) => _strategyManager.Process(this, delta, _contexts.Strategy);
 
     internal bool HasStrategyMounted(string index) => _strategyManager.HasMounted(index);
 
@@ -233,23 +233,27 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
 
     void IEntityLifecycle.FireAfterSpawnHooks()
     {
-        _strategyManager.TriggerAfterSpawn(this, _context);
+        _strategyManager.TriggerAfterSpawn(this, _contexts.Strategy);
         _logger.Log(LogLevel.Debug, _logTag,
             new LogMessageBuilder().AddContext("entityName", Name).Build("Entity spawned (hooks)."));
     }
 
     void IEntityLifecycle.FireAfterLoadHooks()
     {
-        _strategyManager.TriggerAfterLoad(this, _context);
+        _strategyManager.TriggerAfterLoad(this, _contexts.Strategy);
         _logger.Log(LogLevel.Debug, _logTag,
             new LogMessageBuilder().AddContext("entityName", Name).Build("Entity loaded (hooks)."));
     }
 
-    void IEntityLifecycle.FireBeforeSaveHooks() => _strategyManager.TriggerBeforeSave(this, _context);
+    void IEntityLifecycle.FireBeforeSaveHooks(IBeforeSaveContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        _strategyManager.TriggerBeforeSave(this, context);
+    }
 
-    void IEntityLifecycle.FireBeforeQuitHooks() => _strategyManager.TriggerBeforeQuit(this, _context);
+    void IEntityLifecycle.FireBeforeQuitHooks() => _strategyManager.TriggerBeforeQuit(this, _contexts.BeforeQuit);
 
-    void IEntityLifecycle.FireBeforeDeadHooks() => _strategyManager.TriggerBeforeDead(this, _context);
+    void IEntityLifecycle.FireBeforeDeadHooks() => _strategyManager.TriggerBeforeDead(this, _contexts.Strategy);
 
     void IEntityLifecycle.ReleaseStrategiesOnly()
     {

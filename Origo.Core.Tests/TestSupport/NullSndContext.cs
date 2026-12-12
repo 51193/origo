@@ -22,7 +22,8 @@ namespace Origo.Core.Tests;
 #pragma warning disable IDE0060
 public sealed class NullSndContext : ISndContext, ISndContextRuntime, ISndContextState, ISndContextPersistence, ISndContextContent, ISndBlackboardAccess, ISndDeferredActions,
     ISndTemplateAccess, ISndConsoleAccess, ISndStateMachineAccess, ISndSaveOperations,
-    ISndLifecycleOperations, IStateMachineContext
+    ISndLifecycleOperations, IStateMachineContext,
+    IStrategyContext, IBeforeSaveContext, IBeforeQuitContext, ISndHookContextSource
 {
     public static readonly NullSndContext Instance = new();
     private static readonly IBlackboard _emptyBlackboard = new Blackboard.Blackboard();
@@ -58,6 +59,17 @@ public sealed class NullSndContext : ISndContext, ISndContextRuntime, ISndContex
     public ISndFileAccess FileAccess => NullFileAccess.Instance;
     public ISndArchiveFileAccess ArchiveFileAccess => NullArchiveFileAccess.Instance;
     public IStateMachineContext StateMachineContext => this;
+    IStateMachineContainer? IStrategyContext.ProgressStateMachines => GetProgressStateMachines();
+
+    IStrategyArchiveReadAccess IStrategyContext.ArchiveFiles => NullArchiveReadAccess.Instance;
+    IStrategyContentReadAccess IStrategyContext.Content => NullContentReadAccess.Instance;
+    IStrategyArchiveWriteAccess IBeforeSaveContext.ArchiveFiles => NullArchiveFileAccess.Instance;
+    IStrategyContentReadAccess IBeforeSaveContext.Content => NullContentReadAccess.Instance;
+
+    IStrategyArchiveReadAccess IBeforeQuitContext.ArchiveFiles => NullArchiveReadAccess.Instance;
+    IStrategyContentReadAccess IBeforeQuitContext.Content => NullContentReadAccess.Instance;
+
+    SndHookContexts ISndHookContextSource.HookContexts => new(this, this, this);
 
     public IBlackboard SystemBlackboard => _emptyBlackboard;
     public IBlackboard? ProgressBlackboard => null;
@@ -167,7 +179,7 @@ public sealed class NullSndContext : ISndContext, ISndContextRuntime, ISndContex
             throw new InvalidOperationException("NullSndContext does not support file access.");
     }
 
-    private sealed class NullArchiveFileAccess : ISndArchiveFileAccess
+    private sealed class NullArchiveFileAccess : ISndArchiveFileAccess, IStrategyArchiveWriteAccess
     {
         public static readonly NullArchiveFileAccess Instance = new();
 
@@ -187,5 +199,36 @@ public sealed class NullSndContext : ISndContext, ISndContextRuntime, ISndContex
 
         public void DeleteFile(string relativePath) =>
             throw new InvalidOperationException("NullSndContext does not support archive file access.");
+    }
+
+    private sealed class NullContentReadAccess : IStrategyContentReadAccess
+    {
+        public static readonly NullContentReadAccess Instance = new();
+
+        public DataSourceNode ReadFile(string path) => NullFileAccess.Instance.ReadFile(path);
+
+        public bool FileExists(string path) => NullFileAccess.Instance.FileExists(path);
+
+        public T ReadObject<T>(string path) => NullFileAccess.Instance.ReadObject<T>(path);
+
+        public SndMetaData CloneTemplate(string templateKey, string? overrideName = null) =>
+            throw new InvalidOperationException("NullSndContext does not support templates.");
+
+        public IReadOnlyList<SndMetaData> ResolveMetaListFromJsonArray(DataSourceNode root) =>
+            throw new InvalidOperationException("NullSndContext does not support templates.");
+
+        public IReadOnlyList<SndMetaData> LoadMetaListFromFile(string filePath) =>
+            throw new InvalidOperationException("NullSndContext does not support templates.");
+    }
+
+    private sealed class NullArchiveReadAccess : IStrategyArchiveReadAccess
+    {
+        public static readonly NullArchiveReadAccess Instance = new();
+
+        public DataSourceNode ReadFile(string relativePath) => NullArchiveFileAccess.Instance.ReadFile(relativePath);
+
+        public bool FileExists(string relativePath) => NullArchiveFileAccess.Instance.FileExists(relativePath);
+
+        public T ReadObject<T>(string relativePath) => NullArchiveFileAccess.Instance.ReadObject<T>(relativePath);
     }
 }

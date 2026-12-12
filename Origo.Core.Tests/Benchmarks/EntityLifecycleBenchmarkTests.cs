@@ -209,7 +209,7 @@ public class EntityLifecycleBenchmarkTests(ITestOutputHelper output)
     [StrategyIndex("perf.lifecycle")]
     private sealed class NoopStrategy : LifecycleStrategyBase
     {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) { }
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) { }
     }
 
     [StrategyIndex("perf.savehook")]
@@ -236,7 +236,7 @@ public class EntityLifecycleBenchmarkTests(ITestOutputHelper output)
 
     private abstract class ElProcessBase : LifecycleStrategyBase
     {
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) { }
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) { }
     }
 
     [StrategyIndex("perf.el.process.1")] private sealed class ElPerfProcess1 : ElProcessBase { }

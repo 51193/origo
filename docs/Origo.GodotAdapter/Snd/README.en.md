@@ -23,7 +23,7 @@ The concrete implementation of the SND entity system in the Godot engine. Bridge
 The adapter layer's internal scene-host node, mounted in the Godot scene tree by `OrigoAutoHost`:
 
 - **Implements ISndSceneHost (internal)**: CreateEntity / RecoverFromMetaList / RemoveAllEntities (framework-internal lifecycle operation) / RequestKillEntity / RemoveEntity / ProcessAll are **explicit interface implementations**, and `ISndSceneHost` / `ISndSceneAccess` are `internal` — business code can neither call them on the concrete type nor cast through the interfaces to bypass orchestration. Public reads go through the public `ISndSceneReadAccess` (`GetEntities` / `FindByName`). `RemoveAllEntities()` uses `Free()` (immediate release) rather than `QueueFree()`, since Core guarantees it is called at a safe lifecycle point.
-- **Implements ISndContextAttachableSceneHost (internal)**: `BindContext` is an **explicit interface implementation** and the interface is `internal` — context binding is a framework-orchestrated startup write path (driven by `SessionRun` construction / the bootstrap flow); business code cannot rebind the context on the concrete type
+- **Implements ISndContextAttachableSceneHost (internal)**: `BindContext(ISndContext, SndHookContexts)` is an **explicit interface implementation** and the interface is `internal` — context binding is a framework-orchestrated startup write path (driven by `SessionRun` construction / the bootstrap flow); the manager stores the facade for `_ExitTree` and hands entities only the hook views, so business code cannot rebind the context on the concrete type
 - **Startup wiring sealed**: `BindRuntimeDependencies` is `internal` and is invoked by `AdapterHostKernelPort` through `ISndSceneHostRuntimeBinder` after runtime construction; runtime dependency binding (World + Logger) and observer-topology creation are framework-orchestrated startup wiring, and business code cannot rebind them on the concrete type
 - **Implements IObserverTopologyHost** (internal): Exposes the per-scene-host `ObserverTopology` for Core observer mount/unmount orchestration
 - **Implements IOwningSessionBindable** (internal): `SetOwningSession` binds a session to the host for the Core session-creation flow
@@ -38,7 +38,7 @@ The adapter layer's internal scene-host node, mounted in the Godot scene tree by
 
 An internal Godot wrapper for Core `SndEntity`:
 
-> **Internal type limitation**: `GodotSndEntity` is internal with an internal-only five-parameter constructor and no parameterless constructor — it cannot be created manually in the editor, instantiated from a `.tscn`, or discovered as an editor script type. Entities must be created via `GodotSndManager` (`CreateEntity`). This is deliberate: `GodotSndEntity`'s dependencies (`SndWorld`, `ISndContext`, logger, observer topology) can only be injected by the framework.
+> **Internal type limitation**: `GodotSndEntity` is internal with an internal-only five-parameter constructor and no parameterless constructor — it cannot be created manually in the editor, instantiated from a `.tscn`, or discovered as an editor script type. Entities must be created via `GodotSndManager` (`CreateEntity`). This is deliberate: `GodotSndEntity`'s dependencies (`SndWorld`, `SndHookContexts`, logger, observer topology) can only be injected by the framework.
 
 - **Lazy initialization**: `_entity` is created on first access via `SndWorld.CreateEntity`
 - **Lifecycle separation**: `DetachFromManager()` sets the released flag and nulls the entity reference; engine-level release (`RemoveChild`/`Free`) is performed by the GodotSndManager `DetachAndFree` callback (the `SndEntityCollection` "engine work delegated via callback" contract)
@@ -125,7 +125,8 @@ ISndEntity:
 
 IEntityLifecycle (explicit interface implementation):
   RecoverForLifecycle / FireAfterSpawnHooks / FireAfterLoadHooks
-  FireBeforeSaveHooks / FireBeforeQuitHooks / FireBeforeDeadHooks
+  FireBeforeSaveHooks(IBeforeSaveContext)
+  FireBeforeQuitHooks / FireBeforeDeadHooks
   ReleaseStrategiesOnly / TeardownOnly / TeardownObserverBindings / BuildMetaData
 
 ISndEntityRawSubscription (explicit interface implementation):

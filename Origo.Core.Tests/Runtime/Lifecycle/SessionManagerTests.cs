@@ -601,7 +601,7 @@ public class SessionManagerTests
     [StrategyIndex(ThrowingBeforeQuitIdx)]
     private sealed class ThrowingBeforeQuitStrategy : LifecycleStrategyBase
     {
-        public override void BeforeQuit(ISndEntity entity, ISndContext ctx) =>
+        public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) =>
             throw new InvalidOperationException($"{entity.Name} boom");
     }
 
@@ -611,7 +611,7 @@ public class SessionManagerTests
         private static readonly AsyncLocal<List<string>> _processCalls = new();
         public static List<string> ProcessCalls => _processCalls.Value ??= [];
 
-        public override void Process(ISndEntity entity, double delta, ISndContext ctx) =>
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) =>
             ProcessCalls.Add(entity.Name);
     }
 }

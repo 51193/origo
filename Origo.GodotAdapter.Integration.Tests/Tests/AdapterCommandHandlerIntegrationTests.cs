@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Godot;
 using Origo.Core;
+using Origo.Core.Snd;
 using Origo.Core.Abstractions.Blackboard;
 using Origo.Core.Abstractions.Console;
 using Origo.Core.Abstractions.Entity;
@@ -70,7 +71,7 @@ public class AdapterCommandHandlerIntegrationTests : IDeferredTestFixture, IDisp
         harness.BindRuntimeDependencies();
         harness.BindContext();
         var entity = GodotSndEntity.Create(
-            harness.SndWorld, harness.SndManager.Context!, harness.Logger,
+            harness.SndWorld, SndHookContextSource.Require(harness.SndManager.Context!), harness.Logger,
             harness.SndManager.GetObserverTopology(), _ => new StubNodeFactory());
         SetupEntity(entity, "test_entity");
         _root.AddChild(entity);
@@ -122,7 +123,7 @@ public class AdapterCommandHandlerIntegrationTests : IDeferredTestFixture, IDisp
         harness.BindRuntimeDependencies();
         harness.BindContext();
         var entity = GodotSndEntity.Create(
-            harness.SndWorld, harness.SndManager.Context!, harness.Logger,
+            harness.SndWorld, SndHookContextSource.Require(harness.SndManager.Context!), harness.Logger,
             harness.SndManager.GetObserverTopology(), _ => new StubNodeFactory());
         SetupEntity(entity, "button_entity");
         _root.AddChild(entity);
@@ -159,7 +160,7 @@ public class AdapterCommandHandlerIntegrationTests : IDeferredTestFixture, IDisp
         harness.BindRuntimeDependencies();
         harness.BindContext();
         var entity = GodotSndEntity.Create(
-            harness.SndWorld, harness.SndManager.Context!, harness.Logger,
+            harness.SndWorld, SndHookContextSource.Require(harness.SndManager.Context!), harness.Logger,
             harness.SndManager.GetObserverTopology(), _ => new StubNodeFactory());
         SetupEntity(entity, "no_btn_entity");
         _root.AddChild(entity);
@@ -189,7 +190,7 @@ public class AdapterCommandHandlerIntegrationTests : IDeferredTestFixture, IDisp
         harness.BindRuntimeDependencies();
         harness.BindContext();
         var entity = GodotSndEntity.Create(
-            harness.SndWorld, harness.SndManager.Context!, harness.Logger,
+            harness.SndWorld, SndHookContextSource.Require(harness.SndManager.Context!), harness.Logger,
             harness.SndManager.GetObserverTopology(), _ => new StubNodeFactory());
         SetupEntity(entity, "cam_entity");
         _root.AddChild(entity);
@@ -227,7 +228,7 @@ public class AdapterCommandHandlerIntegrationTests : IDeferredTestFixture, IDisp
         harness.BindRuntimeDependencies();
         harness.BindContext();
         var entity = GodotSndEntity.Create(
-            harness.SndWorld, harness.SndManager.Context!, harness.Logger,
+            harness.SndWorld, SndHookContextSource.Require(harness.SndManager.Context!), harness.Logger,
             harness.SndManager.GetObserverTopology(), _ => new StubNodeFactory());
         SetupEntity(entity, "empty_cam_entity");
         _root.AddChild(entity);
@@ -265,7 +266,7 @@ public class AdapterCommandHandlerIntegrationTests : IDeferredTestFixture, IDisp
         harness.BindRuntimeDependencies();
         harness.BindContext();
         var entity = GodotSndEntity.Create(
-            harness.SndWorld, harness.SndManager.Context!, harness.Logger,
+            harness.SndWorld, SndHookContextSource.Require(harness.SndManager.Context!), harness.Logger,
             harness.SndManager.GetObserverTopology(), _ => new StubNodeFactory());
         SetupEntity(entity, "hidden_node_cam_entity");
         _root.AddChild(entity);
@@ -313,7 +314,7 @@ public class AdapterCommandHandlerIntegrationTests : IDeferredTestFixture, IDisp
         harness.BindRuntimeDependencies();
         harness.BindContext();
         var entity = GodotSndEntity.Create(
-            harness.SndWorld, harness.SndManager.Context!, harness.Logger,
+            harness.SndWorld, SndHookContextSource.Require(harness.SndManager.Context!), harness.Logger,
             harness.SndManager.GetObserverTopology(), _ => new StubNodeFactory());
         SetupEntity(entity, "hidden_ancestor_cam_entity");
         _root.AddChild(entity);
@@ -379,7 +380,7 @@ public class AdapterCommandHandlerIntegrationTests : IDeferredTestFixture, IDisp
         harness.BindRuntimeDependencies();
         harness.BindContext();
         var entity = GodotSndEntity.Create(
-            harness.SndWorld, harness.SndManager.Context!, harness.Logger,
+            harness.SndWorld, SndHookContextSource.Require(harness.SndManager.Context!), harness.Logger,
             harness.SndManager.GetObserverTopology(), _ => new StubNodeFactory());
         SetupEntity(entity, "bounded_button_entity");
         _root.AddChild(entity);

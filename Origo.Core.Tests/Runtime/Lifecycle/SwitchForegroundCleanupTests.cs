@@ -25,6 +25,7 @@ public class SwitchForegroundCleanupTests
 {
     private const string BeforeQuitIdx = "switch_cleanup.before_quit";
     private const string ObserverIdx = "switch_cleanup.observer";
+    private const string ArchiveWriteIdx = "switch_cleanup.archive_write";
 
     [Fact]
     public void SwitchForeground_RunsFullDisposalSemantics_ForOldForegroundEntities()
@@ -55,6 +56,24 @@ public class SwitchForegroundCleanupTests
         // Every strategy reference must have been returned to the pool.
         ctx.Runtime.SndWorld.StrategyPool.LogPoolLeaks();
         Assert.DoesNotContain(logger.Warnings, w => w.Contains("refCount"));
+    }
+
+    [Fact]
+    public void SwitchForeground_BeforeSaveArchiveWrite_IsAccepted()
+    {
+        var (ctx, fs, _) = CreateContext();
+        ArchiveWriteSpyStrategy.Reset();
+        var foreground = ctx.EnsureProgressRun().SessionManager.ForegroundSession
+                         ?? throw new InvalidOperationException("Foreground session not created.");
+        foreground.Spawn(CreateMeta("archive_writer", [ArchiveWriteIdx]));
+
+        SeedEmptyLevel(fs, "level_b");
+
+        ctx.Save.RequestSwitchForegroundLevel("level_b");
+        ctx.FlushFrame();
+
+        Assert.True(ArchiveWriteSpyStrategy.Writes > 0, "the outgoing foreground BeforeSave hook did not run");
+        Assert.True(fs.Exists("root/current/extra/switch.json"));
     }
 
     [Fact]
@@ -162,6 +181,7 @@ public class SwitchForegroundCleanupTests
         var runtime = TestFactory.CreateRuntime(logger, host, tm, systemBb, dataSourceIo);
         runtime.SndWorld.RegisterStrategy(() => new BeforeQuitSpyStrategy());
         runtime.SndWorld.RegisterStrategy(() => new ObserverSpyStrategy());
+        runtime.SndWorld.RegisterStrategy(() => new ArchiveWriteSpyStrategy());
 
         var metaAccess = DataSourceFactory.CreateFileMetaAccess(fs);
         var pathResolver = DataSourceFactory.CreatePathResolver(fs);
@@ -221,7 +241,7 @@ public class SwitchForegroundCleanupTests
 
         public static void Bind(List<string> events) => _events.Value = events;
 
-        public override void BeforeQuit(ISndEntity entity, ISndContext ctx) =>
+        public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) =>
             _events.Value?.Add($"BeforeQuit:{entity.Name}");
     }
 
@@ -233,10 +253,26 @@ public class SwitchForegroundCleanupTests
 
         public static void Bind(List<string> events) => _events.Value = events;
 
-        public override void OnMounted(ISndEntity entity, ISndContext ctx, ISndEntity target) =>
+        public override void OnMounted(ISndEntity entity, IStrategyContext ctx, ISndEntity target) =>
             _events.Value?.Add($"OnMounted:{entity.Name}->{target.Name}");
 
-        public override void OnUnmounted(ISndEntity entity, ISndContext ctx, ISndEntity target) =>
+        public override void OnUnmounted(ISndEntity entity, IStrategyContext ctx, ISndEntity target) =>
             _events.Value?.Add($"OnUnmounted:{entity.Name}->{target.Name}");
+    }
+
+    [StrategyIndex(ArchiveWriteIdx)]
+    private sealed class ArchiveWriteSpyStrategy : LifecycleStrategyBase
+    {
+        private static readonly AsyncLocal<int> _writes = new();
+
+        public static int Writes => _writes.Value;
+
+        public static void Reset() => _writes.Value = 0;
+
+        public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx)
+        {
+            _writes.Value++;
+            ctx.ArchiveFiles.WriteFile("switch.json", DataSourceNode.CreateObject());
+        }
     }
 }

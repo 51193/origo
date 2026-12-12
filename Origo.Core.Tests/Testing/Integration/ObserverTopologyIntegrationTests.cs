@@ -544,11 +544,11 @@ public class ObserverTopologyIntegrationTests
     [StrategyIndex("test.int.obs.lifecycle_order_probe")]
     private sealed class LifecycleOrderProbeStrategy : LifecycleStrategyBase
     {
-        public override void AfterLoad(ISndEntity entity, ISndContext ctx) =>
+        public override void AfterLoad(ISndEntity entity, IStrategyContext ctx) =>
             EventCollector.Events?.Add(
                 new TestObserverEvent("after_load", entity.Name, null, null, null));
 
-        public override void BeforeDead(ISndEntity entity, ISndContext ctx) =>
+        public override void BeforeDead(ISndEntity entity, IStrategyContext ctx) =>
             EventCollector.Events?.Add(
                 new TestObserverEvent("before_dead", entity.Name, null, null, null));
     }
@@ -557,16 +557,16 @@ public class ObserverTopologyIntegrationTests
     [ObserveData("hp")]
     private sealed class TopologyObserverStrategy : ObserverStrategyBase
     {
-        public override void OnDataChanged(ISndEntity entity, ISndContext ctx,
+        public override void OnDataChanged(ISndEntity entity, IStrategyContext ctx,
             ISndEntity target, string dataKey,
             TypedData oldValue, TypedData newValue) =>
             EventCollector.Events?.Add(
                 TestObserverEvent.OnDataChanged(target.Name, dataKey, oldValue, newValue));
 
-        public override void OnMounted(ISndEntity entity, ISndContext ctx, ISndEntity target) =>
+        public override void OnMounted(ISndEntity entity, IStrategyContext ctx, ISndEntity target) =>
             EventCollector.Events?.Add(TestObserverEvent.OnMounted(target.Name));
 
-        public override void OnUnmounted(ISndEntity entity, ISndContext ctx, ISndEntity target) =>
+        public override void OnUnmounted(ISndEntity entity, IStrategyContext ctx, ISndEntity target) =>
             EventCollector.Events?.Add(TestObserverEvent.OnUnmounted(target.Name));
     }
 
@@ -574,7 +574,7 @@ public class ObserverTopologyIntegrationTests
     [ObserveData("hp")]
     private sealed class ValueCapturingObserverStrategy : ObserverStrategyBase
     {
-        public override void OnDataChanged(ISndEntity entity, ISndContext ctx,
+        public override void OnDataChanged(ISndEntity entity, IStrategyContext ctx,
             ISndEntity target, string dataKey,
             TypedData oldValue, TypedData newValue) =>
             EventCollector.Events?.Add(
@@ -585,7 +585,7 @@ public class ObserverTopologyIntegrationTests
     [ObserveData("hp")]
     private sealed class TargetAwareObserverStrategy : ObserverStrategyBase
     {
-        public override void OnDataChanged(ISndEntity entity, ISndContext ctx,
+        public override void OnDataChanged(ISndEntity entity, IStrategyContext ctx,
             ISndEntity target, string dataKey,
             TypedData oldValue, TypedData newValue) =>
             EventCollector.Events?.Add(
@@ -595,7 +595,7 @@ public class ObserverTopologyIntegrationTests
     [StrategyIndex("test.int.obs.auto_mount")]
     private sealed class AutoMountObserverLifecycleStrategy : LifecycleStrategyBase
     {
-        public override void AfterSpawn(ISndEntity entity, ISndContext ctx)
+        public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx)
         {
             var target = entity.OwningSession.FindByName("target");
             if (target is not null)

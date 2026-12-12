@@ -13,6 +13,93 @@ Strategy lifecycle hooks use a **paired closed-loop** design, similar to the RAI
 | **Strategy-level loop** | `AfterAdd` | `BeforeRemove` | During strategy attachment (dynamic addition→removal) | Strategy-specific temporary data fields, exclusive references |
 | **(Special)** | `BeforeSave` | No pair | Triggered at save time | Engine state→Data deferred sync |
 
+## Hook Context Views
+
+Each hook receives only the capabilities its phase owns. Persistence and
+lifecycle orchestration (`Bootstrap`, `Shutdown`, save, load/continue, delete,
+level switch/swap, console submission, static resource writes) stays on
+`ISndContext` for host/UI code and is not available to strategies.
+
+| Hook(s) | Context | Save-file writes | Save request | Progress state machines |
+|---|---|---|---|---|
+| `Process`, `AfterSpawn`, `AfterLoad`, `AfterAdd`, `BeforeRemove`, `BeforeDead`, observer hooks, active `Invoke` | `IStrategyContext` | no | no | yes |
+| `BeforeSave` | `IBeforeSaveContext` | yes (`IStrategyArchiveWriteAccess`, save-scoped `extra/`) | no | no |
+| `BeforeQuit` | `IBeforeQuitContext` | no (read-only) | no | no |
+
+All three expose `SystemBlackboard`/`ProgressBlackboard`,
+`EnqueueBusinessDeferred`, `IsPersistenceIdle`, and `Content`
+(read-only files, `CloneTemplate`, and template/entity-list resolution);
+`ArchiveFiles` is `IStrategyArchiveReadAccess` except in `BeforeSave`, where it
+is the writable `IStrategyArchiveWriteAccess` derived from it. A save is
+written as one consistent snapshot: `BeforeSave` is the only write window, and
+the save workflow installs the snapshot. Writes are accepted only during the
+save window that created the `IBeforeSaveContext`; a view retained from an
+earlier save is rejected, so it can neither mutate `current/` after its
+snapshot nor write into a later save. Reads stay available. Queue business work
+for other side effects, but perform archive writes synchronously inside
+`BeforeSave`. Save/load/switch/delete/continue are never exposed by a hook
+view; gameplay signals the host, which owns the orchestration.
+
+The hook parameter is phase-scoped, and the runtime view is also phase-checked:
+while a `BeforeSave` or `BeforeQuit` phase is active, mutating a progress or
+session state-machine container or machine throws while reads remain
+available. The restriction is phase-wide: a runtime hook invoked from a
+save/quit hook is covered too — for example a spawned entity's `AfterSpawn`,
+`AddStrategy`/`AfterAdd`, an active `Invoke`, or observer callbacks. Save/quit
+must not drive game logic, so a `BeforeSave` hook that spawns an entity whose
+`AfterSpawn` initializes a state machine fails the save intentionally. Mutate
+state machines only from normal runtime hooks outside save/quit; state-machine
+`OnPopBeforeQuit` hooks run under the same quit guard.
+
+### Host-Owned Persistence and Lifecycle
+
+Persistence/lifecycle entry points are called on the host/UI `ISndContext`
+([`OrigoHost.Context`](../Origo.Core/README.en.md) or
+`OrigoDefaultEntry.Context`). Queued operations execute on the next frame;
+synchronous operations run and throw at the call site:
+
+| Operation | Host API | Execution |
+|---|---|---|
+| Save | `Persistence.Save.RequestSaveGame` / `RequestSaveGameAuto` | queued |
+| Load | `Persistence.Save.RequestLoadGame` | queued |
+| Continue | `Persistence.Save.SetContinueTarget` then `Persistence.Lifecycle.RequestContinueGame` | synchronous then queued |
+| Initial / main-menu entry | `Persistence.Lifecycle.RequestLoadInitialSave` / `RequestLoadMainMenuEntrySave` | queued |
+| Delete a slot | `Persistence.Save.DeleteSave` | synchronous |
+| Foreground switch | `Persistence.Save.RequestSwitchForegroundLevel` / `RequestSwapForegroundLevel` | queued |
+| Save listing | `Persistence.Save.ListSaves` / `ListSavesWithMetaData` | synchronous |
+
+After enqueueing, advance the frame and observe `IsPersistenceIdle` or
+`GetPendingPersistenceRequestCount`; asynchronous errors surface from the
+frame, while `DeleteSave`, `SetContinueTarget`, and the list methods throw
+immediately. The Evolution Demo is the reference host: `DemoUi.saveload.cs`
+drives load/save/continue/delete, `DemoUi.cs` drives foreground box switching
+and autosave, and `DemoSmokeRunner.cs` drives the headless switch check.
+
+Game logic that must request a save or a transition signals the host instead of
+calling a persistence API. A session/entity/progress blackboard request read by
+the host is the simplest pattern:
+
+```csharp
+// Runtime hook: publish intent, do not call persistence.
+entity.OwningSession.SessionBlackboard.SetValue("game.request.level", "forest_02");
+
+// Host/UI: apply at a frame boundary and clear the request.
+var session = host.Runtime.SessionManager.ForegroundSession;
+if (session is not null
+    && session.SessionBlackboard.TryGet<string>("game.request.level")
+        is { found: true, value: { Length: > 0 } target })
+{
+    session.SessionBlackboard.SetValue("game.request.level", string.Empty);
+    host.Context.Persistence.Save.RequestSwitchForegroundLevel(target);
+}
+```
+
+Blackboards and entity data are serialized, so use a host-owned in-memory
+request queue for transient requests (for example save-on-death) that must not
+survive a save or must outlive the requesting entity. The host owns save
+policy, save slots, loading screens, and pause; the same signal-and-apply
+pattern covers save, load, and switch.
+
 ## Design Principles
 
 ### 1. Closed Loops Must Be Paired
@@ -21,12 +108,12 @@ Runtime non-persistent resources acquired in `AfterLoad` must be released in `Be
 
 ```csharp
 // ✅ Correct: AfterLoad ↔ BeforeQuit paired (runtime non-persistent resources)
-public override void AfterLoad(ISndEntity entity, ISndContext ctx)
+public override void AfterLoad(ISndEntity entity, IStrategyContext ctx)
 {
     entity.OwningSession.FindByName("InputRouter")?.InvokeStrategy("input.capture_begin", entity.Name);
 }
 
-public override void BeforeQuit(ISndEntity entity, ISndContext ctx)
+public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx)
 {
     entity.OwningSession.FindByName("InputRouter")?.InvokeStrategy("input.capture_end", entity.Name);
 }
@@ -34,12 +121,12 @@ public override void BeforeQuit(ISndEntity entity, ISndContext ctx)
 
 ```csharp
 // ❌ Wrong: Acquired in AfterLoad, released in BeforeRemove (loop mismatch)
-public override void AfterLoad(ISndEntity entity, ISndContext ctx)
+public override void AfterLoad(ISndEntity entity, IStrategyContext ctx)
 {
     entity.OwningSession.FindByName("InputRouter")?.InvokeStrategy("input.capture_begin", entity.Name);
 }
 
-public override void BeforeRemove(ISndEntity entity, ISndContext ctx)
+public override void BeforeRemove(ISndEntity entity, IStrategyContext ctx)
 {
     entity.OwningSession.FindByName("InputRouter")?.InvokeStrategy("input.capture_end", entity.Name); // BeforeRemove is not fired on exit
 }
@@ -54,13 +141,13 @@ Entities registered to a manager in `AfterSpawn` do not need to re-register when
 
 ```csharp
 // Game logic loop: register with global manager (only on first creation)
-public override void AfterSpawn(ISndEntity entity, ISndContext ctx)
+public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx)
 {
     var mgr = entity.OwningSession.FindByName("FoodManager");
     mgr.InvokeStrategy("food.register", entity.Name);
 }
 
-public override void BeforeDead(ISndEntity entity, ISndContext ctx)
+public override void BeforeDead(ISndEntity entity, IStrategyContext ctx)
 {
     var mgr = entity.OwningSession.FindByName("FoodManager");
     mgr.InvokeStrategy("food.unregister", entity.Name);
@@ -73,13 +160,13 @@ After save recovery, all of the entity's Data is already in the correct persiste
 
 ```csharp
 // ✅ Correct: AfterLoad only restores runtime non-persistent resources (e.g., registering with runtime managers)
-public override void AfterLoad(ISndEntity entity, ISndContext ctx)
+public override void AfterLoad(ISndEntity entity, IStrategyContext ctx)
 {
     entity.OwningSession.FindByName("CombatManager")?.InvokeStrategy("combat.register", entity.Name);
 }
 
 // ❌ Wrong: AfterLoad resets business state (Data already has the correct value)
-public override void AfterLoad(ISndEntity entity, ISndContext ctx)
+public override void AfterLoad(ISndEntity entity, IStrategyContext ctx)
 {
     entity.SetData("hp", 100);  // Overwrites the correct value from the save
 }
@@ -93,7 +180,7 @@ Even if a BeforeQuit hook throws an exception, the framework ensures — via `tr
 
 ```csharp
 // ✅ Safe: Accessing session resources in BeforeQuit
-public override void BeforeQuit(ISndEntity entity, ISndContext ctx)
+public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx)
 {
     var session = entity.OwningSession;
 
@@ -111,7 +198,7 @@ For engine-managed state (such as `Node3D.GlobalTransform`), there is no need to
 > Creating or destroying sessions is forbidden while BeforeSave hooks run: the save coordinator snapshots the session topology and session set before invoking hooks, so `ISessionManager.CreateBackgroundSession` / `DestroySession` throw `InvalidOperationException`, preventing incomplete saves or topology/payload mismatches.
 
 ```csharp
-public override void BeforeSave(ISndEntity entity, ISndContext ctx)
+public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx)
 {
     var node = entity.GetNode("root").GetNativeNode();
     if (node is Node3D node3d)
@@ -127,17 +214,17 @@ Dynamically added/removed strategies (such as action strategies) use `AfterAdd` 
 [StrategyIndex("game.action.move_to")]
 public sealed class MoveToActionStrategy : LifecycleStrategyBase
 {
-    public override void AfterAdd(ISndEntity entity, ISndContext ctx)
+    public override void AfterAdd(ISndEntity entity, IStrategyContext ctx)
     {
         entity.SetData("action.progress", 0f);
     }
 
-    public override void Process(ISndEntity entity, double delta, ISndContext ctx)
+    public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
     {
         // Execute movement logic...
     }
 
-    public override void BeforeRemove(ISndEntity entity, ISndContext ctx)
+    public override void BeforeRemove(ISndEntity entity, IStrategyContext ctx)
     {
         entity.SetData("action.progress", -1f);
     }
@@ -151,7 +238,7 @@ public sealed class MoveToActionStrategy : LifecycleStrategyBase
 public sealed class CharacterCoreStrategy : LifecycleStrategyBase
 {
     // Game logic loop: register/unregister with manager (AfterSpawn ↔ BeforeDead paired)
-    public override void AfterSpawn(ISndEntity entity, ISndContext ctx)
+    public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx)
     {
         entity.OwningSession.FindByName("CharacterManager")?.InvokeStrategy("character.register", entity.Name);
 
@@ -159,7 +246,7 @@ public sealed class CharacterCoreStrategy : LifecycleStrategyBase
         entity.MountObserverStrategy(entity.Name, "game.character.hp_death");
     }
 
-    public override void BeforeDead(ISndEntity entity, ISndContext ctx)
+    public override void BeforeDead(ISndEntity entity, IStrategyContext ctx)
     {
         entity.OwningSession.FindByName("CharacterManager")?.InvokeStrategy("character.unregister", entity.Name);
     }
@@ -170,7 +257,7 @@ public sealed class CharacterCoreStrategy : LifecycleStrategyBase
 [ObserveData("hp")]
 public sealed class HpDeathObserver : ObserverStrategyBase
 {
-    public override void OnDataChanged(ISndEntity entity, ISndContext ctx,
+    public override void OnDataChanged(ISndEntity entity, IStrategyContext ctx,
         ISndEntity target, string dataKey,
         TypedData oldValue, TypedData newValue)
     {

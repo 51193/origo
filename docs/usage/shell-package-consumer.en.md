@@ -32,7 +32,7 @@ dependency ranges.
 
 | Item | Value | Authority |
 |------|-------|-----------|
-| Package version | Current source version (for example `0.1.1-dev` on `main` or `0.1.1` on a release tag) | `<Version>` in `Directory.Build.props` |
+| Package version | Current source version (for example `0.2.0-dev` on `main` or `0.2.0` on a release tag) | `<Version>` in `Directory.Build.props` |
 | .NET | `net10.0` | SDK pinned by `global.json` |
 | Godot.NET.Sdk | `4.7.2` | `Origo.GodotAdapter.csproj`; the Core/Adapter fixture must match and the script compares both |
 | Core-only package reference | `Origo.Core` | `tools/CorePackageConsumer/OrigoCorePackageConsumer.csproj` |
@@ -46,8 +46,6 @@ The consumer fixtures are not part of `Origo.sln` and contain no `ProjectReferen
 `bash scripts/bash/package-consumer-smoke.sh`:
 
 1. Packs `Origo.Core.Contracts`, `Origo.Core`, `Origo.GodotAdapter`, and `Origo.ConsoleBridge` into a fresh temporary local feed; the `Origo.Core` package embeds the kernel implementation assembly.
-2. Runs `scripts/bash/validate-release-packages.sh` against the same temporary feed; the checks that validator owns are listed under [release pipeline artifacts](../release-process.en.md#release-pipeline-artifacts).
-1. Packs `Origo.Core.Contracts`, `Origo.Core.Kernel`, `Origo.Core`, `Origo.GodotAdapter`, and `Origo.ConsoleBridge` into a fresh temporary local feed.
 2. Normalizes the packed `Origo.*` dependency ranges to exact `[x.y.z]` values with `scripts/python/normalize_package_dependencies.py`, then runs `scripts/bash/validate-release-packages.sh` against the same temporary feed; the checks that validator owns are listed under [release pipeline artifacts](../release-process.en.md#release-pipeline-artifacts).
 3. Copies the Core/Adapter fixture to a temporary directory outside the repository, switches consumer restore/build to a run-owned temporary `NUGET_PACKAGES` cache, writes a `nuget.config` with only the local feed and NuGet.org, and runs `dotnet restore`.
 4. Verifies that `project.assets.json` resolves the Core, Adapter, and Contracts packages, and that the consumer sources contain no `<ProjectReference>`.

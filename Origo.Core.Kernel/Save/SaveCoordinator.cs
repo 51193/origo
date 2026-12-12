@@ -84,9 +84,13 @@ internal sealed class SaveCoordinator
 
         _progressBlackboard.SetValue(WellKnownKeys.SessionTopology, topologyValue);
 
-        // Serialize background sessions before the progress payload: their
-        // BeforeSave hooks may write progress blackboard/state-machine state,
-        // and those writes must be captured by the progress serialization below.
+        // BeforeSave hooks may write progress blackboard data. Progress state
+        // machines are game logic and must be kept current by runtime hooks;
+        // save/quit hooks do not mutate them, and the progress state-machine
+        // container is serialized after these hooks.
+        // Serialize background sessions before the progress payload: a
+        // background BeforeSave hook's progress blackboard writes must be
+        // captured by the progress serialization below.
         Dictionary<string, LevelPayload>? bgPayloads = null;
         SaveGamePayload? payload = null;
         DataSourceNode? progressSmNode = null;
@@ -119,7 +123,7 @@ internal sealed class SaveCoordinator
 
             progressSmNode =
                 ((StateMachineContainer)_progressStateMachines).SerializeToNode(_progressRuntime.ConverterRegistry);
-            sessionSmNode = ((StateMachineContainer)fgSession.GetSessionStateMachines())
+            sessionSmNode = ((SessionRun)fgSession).GetSessionStateMachines()
                 .SerializeToNode(_progressRuntime.ConverterRegistry);
 
             payload = saveContext.SaveGame(
