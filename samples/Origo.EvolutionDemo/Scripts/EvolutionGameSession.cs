@@ -159,10 +159,6 @@ public sealed class EvolutionGameSession
             CreateBackgroundBox("meadow", _defaultProfile, ForegroundBox.Seed + 1);
     }
 
-    /// <summary>Finds a box registered for a session.</summary>
-    /// <param name="session">Mounted session.</param>
-    /// <summary>Finds a box by stable id.</summary>
-    /// <param name="id">Box id.</param>
     /// <summary>Destroys and unregisters a background box.</summary>
     /// <param name="id">Box id.</param>
     public void RemoveBox(string id)
@@ -178,14 +174,13 @@ public sealed class EvolutionGameSession
     }
 
     /// <summary>Finds a box by stable id.</summary>
+    /// <param name="id">Box id.</param>
     public EcologyBox? TryGetBox(string id)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         return _boxes.FirstOrDefault(box => string.Equals(box.Id, id, StringComparison.Ordinal));
     }
 
-    /// <summary>Finds a box registered for a session.</summary>
-    /// <param name="session">Mounted session.</param>
     private void PurgeStaleBoxes()
     {
         var foreground = LiveSessions.ForegroundSession;
@@ -200,6 +195,8 @@ public sealed class EvolutionGameSession
         }
     }
 
+    /// <summary>Finds a box registered for a session.</summary>
+    /// <param name="session">Mounted session.</param>
     public EcologyBox? TryGetBox(ISessionRun session)
     {
         ArgumentNullException.ThrowIfNull(session);

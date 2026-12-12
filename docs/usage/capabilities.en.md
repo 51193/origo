@@ -86,7 +86,7 @@ per-box profiles, the continue lifecycle, and the save metadata.
 | Codecs | JSON and `.map` codecs behind the gateway; no direct file-content bypass | [Codec](../Origo.Core.Kernel/DataSource/Codec/README.en.md) |
 | Type-string mapping | Stable CLR type names for persistence and adapter registration | [Serialization](../Origo.Core.Contracts/Serialization/README.en.md) |
 | Godot types | Godot engine values round-trip through registered converters and TypedData layers | [GodotAdapter/Serialization](../Origo.GodotAdapter/Serialization/README.en.md) |
-| File access | Strategies use `ISndFileAccess` for resources and `ISndArchiveFileAccess` for save-scoped files | [Generated API](../generated/contract-api.en.md) |
+| File access | Host code uses `ISndFileAccess` for resources and `ISndArchiveFileAccess` for save-scoped files; strategy hooks use read-only `IStrategyContentReadAccess` and `IStrategyArchiveReadAccess`, plus `IStrategyArchiveWriteAccess` during `BeforeSave` | [Generated API](../generated/contract-api.en.md) |
 
 ## Godot adapter
 

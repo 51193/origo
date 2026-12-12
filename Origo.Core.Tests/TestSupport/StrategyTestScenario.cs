@@ -91,14 +91,14 @@ public sealed class StrategyTestHarness : BaseStrategyTestHarness
 
     public void TriggerBeforeSave()
     {
-        Context.EnterBeforeSaveWindow();
+        var (windowId, view) = Context.BeginBeforeSaveWindow();
         try
         {
-            Strategy.BeforeSave(Entity, Context.BeforeSave());
+            Strategy.BeforeSave(Entity, view);
         }
         finally
         {
-            Context.ExitBeforeSaveWindow();
+            Context.EndBeforeSaveWindow(windowId);
         }
     }
 

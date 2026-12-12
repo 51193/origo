@@ -30,10 +30,11 @@ internal sealed class StrategyRuntimeHookView(StrategyTestContext owner) : IStra
     public bool IsPersistenceIdle => owner.IsPersistenceIdle;
 }
 
-/// <summary>Test-only BeforeSave projection: read-only content and the write-window archive view.</summary>
-internal sealed class StrategyBeforeSaveHookView(StrategyTestContext owner) : IBeforeSaveContext
+/// <summary>Test-only BeforeSave projection: read-only content and the pass-scoped write-window archive view.</summary>
+internal sealed class StrategyBeforeSaveHookView(StrategyTestContext owner, long windowId = 0) : IBeforeSaveContext
 {
-    public IStrategyArchiveWriteAccess ArchiveFiles => ((IBeforeSaveContext)owner).ArchiveFiles;
+    public IStrategyArchiveWriteAccess ArchiveFiles { get; } =
+        new StrategyBeforeSaveArchiveAccess(owner.ArchiveFileAccess, owner, windowId);
 
     public IStrategyContentReadAccess Content => ((IBeforeSaveContext)owner).Content;
 

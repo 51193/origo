@@ -51,6 +51,7 @@ Ensures that the framework's Harness correctly simulates EntityStrategy's Proces
 |-------------|-------------------|-------------------|
 | `WithEntityName_EmptyString_UsesDefault` | "  " whitespace name | Falls back to __test_entity__ |
 | `TriggerBeforeSave_EnforcesArchiveWriteWindow` | BeforeSave archive writes inside `TriggerBeforeSave`, then the retained view writes after the hook | `WriteFile`, `WriteObject`, and `DeleteFile` succeed inside the window; delayed calls throw `InvalidOperationException` |
+| `TriggerBeforeSave_RejectsRetainedViewDuringSubsequentBeforeSaveWindow` | Unopened default BeforeSave view plus a view retained from the first `TriggerBeforeSave` used inside a second `TriggerBeforeSave` | Unopened writes and stale-view writes throw `InvalidOperationException` even while the second pass is open; reads and the second pass's own writes succeed |
 
 ## ActiveStrategyTestScenarioTests Details
 
@@ -105,6 +106,7 @@ Ensures that the framework's Harness correctly simulates EntityStrategy's Proces
 | `DeferredActionStrategy` | `StrategyTestScenarioTests.cs` | EnqueueBusinessDeferred during Process |
 | `AfterSpawnInitStrategy` | `StrategyTestScenarioTests.cs` | Sets max_hp=200 in AfterSpawn |
 | `BeforeSaveWindowStrategy` | `StrategyTestScenarioTests.cs` | Exercises the harness BeforeSave archive window and retains the view for post-window checks |
+| `CrossPassBeforeSaveWindowStrategy` | `StrategyTestScenarioTests.cs` | Retains the first-pass `IBeforeSaveContext` and verifies it cannot write during a second `TriggerBeforeSave` pass |
 | `BlackboardReaderStrategy` | `StrategyTestScenarioTests.cs` | Reads SystemBlackboard to entity data |
 | `ProgressBlackboardReaderStrategy` | `StrategyTestScenarioTests.cs` | Reads ProgressBlackboard |
 | `SessionBlackboardReaderStrategy` | `StrategyTestScenarioTests.cs` | Reads SessionBlackboard |

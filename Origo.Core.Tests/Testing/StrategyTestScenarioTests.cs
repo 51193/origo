@@ -98,6 +98,24 @@ public class StrategyTestScenarioTests
         AssertWindowClosed(() => retained.ArchiveFiles.DeleteFile("keep.json"));
     }
 
+    [Fact]
+    public void TriggerBeforeSave_RejectsRetainedViewDuringSubsequentBeforeSaveWindow()
+    {
+        CrossPassBeforeSaveWindowStrategy.Reset();
+        var harness = StrategyTestScenario
+            .For<CrossPassBeforeSaveWindowStrategy>("test.before_save_cross_pass")
+            .Build();
+
+        AssertWindowClosed(() =>
+            harness.HookViews.BeforeSave.ArchiveFiles.WriteFile("unopened.json", DataSourceNode.CreateObject()));
+
+        harness.TriggerBeforeSave();
+        harness.TriggerBeforeSave();
+
+        Assert.True(CrossPassBeforeSaveWindowStrategy.RejectedStaleViewInSecondPass);
+        Assert.Equal(2, harness.GetEntityData<int>("pass_2_value"));
+    }
+
     private static void AssertWindowClosed(Action action)
     {
         var ex = Assert.Throws<InvalidOperationException>(action);
@@ -415,6 +433,42 @@ public class StrategyTestScenarioTests
             ctx.ArchiveFiles.WriteObject("window_obj.json", 42);
             ctx.ArchiveFiles.DeleteFile("window.json");
             _wroteInsideWindow.Value = true;
+        }
+    }
+
+    [StrategyIndex("test.before_save_cross_pass")]
+    private sealed class CrossPassBeforeSaveWindowStrategy : LifecycleStrategyBase
+    {
+        private static readonly AsyncLocal<IBeforeSaveContext?> _firstPassView = new();
+        private static readonly AsyncLocal<bool> _rejectedStaleViewInSecondPass = new();
+
+        public static bool RejectedStaleViewInSecondPass => _rejectedStaleViewInSecondPass.Value;
+
+        public static void Reset()
+        {
+            _firstPassView.Value = null;
+            _rejectedStaleViewInSecondPass.Value = false;
+        }
+
+        public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx)
+        {
+            if (_firstPassView.Value is null)
+            {
+                _firstPassView.Value = ctx;
+                ctx.ArchiveFiles.WriteObject("pass.json", 1);
+                return;
+            }
+
+            var stale = _firstPassView.Value;
+            AssertWindowClosed(() =>
+                stale.ArchiveFiles.WriteFile("stale.json", DataSourceNode.CreateObject()));
+            AssertWindowClosed(() => stale.ArchiveFiles.WriteObject("stale_obj.json", 99));
+            AssertWindowClosed(() => stale.ArchiveFiles.DeleteFile("pass.json"));
+
+            Assert.Equal(1, stale.ArchiveFiles.ReadObject<int>("pass.json"));
+            ctx.ArchiveFiles.WriteObject("pass.json", 2);
+            entity.SetData("pass_2_value", ctx.ArchiveFiles.ReadObject<int>("pass.json"));
+            _rejectedStaleViewInSecondPass.Value = true;
         }
     }
 }

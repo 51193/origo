@@ -128,7 +128,7 @@ objects (strings / bool / POCOs):
 
 ```csharp
 [StrategyIndex("shop.buy")]
-public sealed class ShopBuyStrategy : ActiveStrategyJsonBase<int>
+public sealed class ShopBuyStrategy : ActiveStrategyJsonBase<int?>
 {
     protected override object? Execute(ISndEntity entity, IStrategyContext ctx, int? slot)
     {

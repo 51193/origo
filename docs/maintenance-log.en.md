@@ -39,7 +39,9 @@ Repository-facing maintenance changes that do not change user-visible runtime, p
   `OnMounted`/`OnDataChanged`/`OnUnmounted`) are covered too; progress/session
   state-machine `OnPopBeforeQuit` hooks run under the same quit guard. The
   strategy harness projects a separate read-only `Content` object so a test
-  cannot cast the phase view to the host `ISndTemplateAccess`.
+  cannot cast the phase view to the host `ISndTemplateAccess`, and binds each
+  `TriggerBeforeSave` pass to its own window id so a retained view from an
+  earlier pass is rejected.
 - **Approved-break parsing fixtures are decoupled from the source release** —
   the two fixture-based parsing tests assert their own `0.2.0` literal, while
   the tracked-file test keeps deriving the current development release from

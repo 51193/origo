@@ -29,8 +29,9 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
     private readonly IFileMetaAccess _metaAccess;
     private readonly IDataSourceIoGateway _dataSourceIo;
     private readonly DataSourceConverterRegistry _converterRegistry;
-    private int _beforeSaveWindowDepth;
-    private StrategyBeforeSaveArchiveAccess? _beforeSaveArchiveAccess;
+    private readonly List<long> _beforeSaveWindowIds = [];
+    private long _nextBeforeSaveWindowId;
+    private StrategyBeforeSaveArchiveAccess? _defaultBeforeSaveArchiveAccess;
     private StrategyArchiveReadAccess? _readArchiveFileAccess;
     private StrategyContentReadAccess? _contentReadAccess;
 
@@ -83,7 +84,7 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
     IStrategyContentReadAccess IStrategyContext.Content => ContentReadAccess;
 
     IStrategyArchiveWriteAccess IBeforeSaveContext.ArchiveFiles =>
-        _beforeSaveArchiveAccess ??= new StrategyBeforeSaveArchiveAccess(ArchiveFileAccess, this);
+        _defaultBeforeSaveArchiveAccess ??= new StrategyBeforeSaveArchiveAccess(ArchiveFileAccess, this, windowId: 0);
 
     IStrategyContentReadAccess IBeforeSaveContext.Content => ContentReadAccess;
 
@@ -98,18 +99,24 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
         new StrategyBeforeSaveHookView(this),
         new StrategyBeforeQuitHookView(this));
 
-    internal bool IsBeforeSaveWindowOpen => _beforeSaveWindowDepth > 0;
+    internal bool IsBeforeSaveWindowOpen(long windowId) =>
+        windowId != 0 && _beforeSaveWindowIds.Contains(windowId);
 
     private IStrategyContentReadAccess ContentReadAccess =>
         _contentReadAccess ??= new StrategyContentReadAccess(this);
 
-    internal void EnterBeforeSaveWindow() => _beforeSaveWindowDepth++;
-
-    internal void ExitBeforeSaveWindow()
+    internal (long WindowId, IBeforeSaveContext Context) BeginBeforeSaveWindow()
     {
-        if (_beforeSaveWindowDepth <= 0)
+        var id = ++_nextBeforeSaveWindowId;
+        _beforeSaveWindowIds.Add(id);
+        return (id, new StrategyBeforeSaveHookView(this, id));
+    }
+
+    internal void EndBeforeSaveWindow(long windowId)
+    {
+        if (_beforeSaveWindowIds.Count == 0 || _beforeSaveWindowIds[^1] != windowId)
             throw new InvalidOperationException("The test BeforeSave window is not open.");
-        _beforeSaveWindowDepth--;
+        _beforeSaveWindowIds.RemoveAt(_beforeSaveWindowIds.Count - 1);
     }
 
     public int DeferredActionCount { get; private set; }
@@ -346,7 +353,8 @@ internal sealed class StrategyContentReadAccess(StrategyTestContext owner) : ISt
 
 internal sealed class StrategyBeforeSaveArchiveAccess(
     ISndArchiveFileAccess inner,
-    StrategyTestContext owner) : IStrategyArchiveWriteAccess
+    StrategyTestContext owner,
+    long windowId) : IStrategyArchiveWriteAccess
 {
     public DataSourceNode ReadFile(string relativePath) => inner.ReadFile(relativePath);
 
@@ -374,7 +382,7 @@ internal sealed class StrategyBeforeSaveArchiveAccess(
 
     private void ThrowIfWriteWindowClosed()
     {
-        if (owner.IsBeforeSaveWindowOpen)
+        if (owner.IsBeforeSaveWindowOpen(windowId))
             return;
 
         throw new InvalidOperationException(
