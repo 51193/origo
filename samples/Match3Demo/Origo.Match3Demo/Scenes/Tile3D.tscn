@@ -16,6 +16,9 @@ visible = false
 [node name="SelectionRing" type="MeshInstance3D" parent="."]
 visible = false
 
+[node name="CurseCage" type="MeshInstance3D" parent="."]
+visible = false
+
 [node name="PickArea" type="Area3D" parent="."]
 monitoring = false
 

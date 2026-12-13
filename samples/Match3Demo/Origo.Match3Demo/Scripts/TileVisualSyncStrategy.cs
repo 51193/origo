@@ -68,6 +68,7 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
         var special = (SpecialKind)entity.GetData<int>(Match3Keys.TileSpecial);
         var selected = entity.TryGetData<bool>(Match3Keys.TileSelected).value;
         var clearing = entity.TryGetData<bool>(Match3Keys.TileClearing).value;
+        var locked = entity.TryGetData<bool>(Match3Keys.TileLocked).value;
 
         var animPhase = root.HasMeta(_animPhaseMeta)
             ? (float)root.GetMeta(_animPhaseMeta)
@@ -144,6 +145,20 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
         var badgePrimary = root.GetNodeOrNull<MeshInstance3D>("SpecialBadge");
         var badgeSecondary = root.GetNodeOrNull<MeshInstance3D>("SpecialBadgeSecondary");
         var selectionRing = root.GetNodeOrNull<MeshInstance3D>("SelectionRing");
+        var curseCage = root.GetNodeOrNull<MeshInstance3D>("CurseCage");
+
+        if (curseCage is not null)
+        {
+            if (curseCage.Mesh is null)
+            {
+                curseCage.Mesh = GemMeshLibrary.GetCurseCageMesh();
+                curseCage.MaterialOverride = GemMeshLibrary.CreateOrnamentMaterial(new Color(0.74f, 0.22f, 0.96f), 0.95f);
+            }
+
+            curseCage.Visible = locked && !clearing;
+            if (curseCage.Visible && curseCage.MaterialOverride is StandardMaterial3D cageMat)
+                cageMat.EmissionEnergyMultiplier = 0.72f + 0.35f * Mathf.Sin(animPhase * 6.5f);
+        }
 
         // Rebuild procedural 3D mesh/material only when color or special changes.
         var appliedColor = root.HasMeta(_appliedColorMeta) ? (int)root.GetMeta(_appliedColorMeta) : int.MinValue;

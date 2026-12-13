@@ -53,7 +53,13 @@ public static class Match3Loc
         ["gameover.sub"] = ("血族军团突破了猎人的银质结界！", "The Blood Moon legion breached your silver ward!"),
         ["gameover.summary"] = ("得分：{0}  •  击杀：{1}\n波次：{2}  •  强化：{3}  •  最高连击：x{4}", "Score: {0}  •  Kills: {1}\nWave: {2}  •  Augments: {3}  •  Best Combo: x{4}"),
         ["gameover.retry"] = ("再来一局", "Try Again"),
-        ["gameover.load"] = ("读取最近存档", "Load Last Save")
+        ["gameover.load"] = ("读取最近存档", "Load Last Save"),
+        ["hud.boss"] = ("【首领降临】", "[BOSS]"),
+        ["hud.endless"] = ("无尽", "ENDLESS"),
+        ["victory.title"] = ("黎明破晓 · 通关胜利！", "DAWN BREAKS — VICTORY!"),
+        ["victory.sub"] = ("你击败了血月大领主，守护了圣坛！（已完成全部 15 波）", "You vanquished the Blood Moon Lord and cleared all 15 waves!"),
+        ["victory.endless"] = ("进入血月无尽模式", "Enter Endless Mode"),
+        ["victory.replay"] = ("再来一局", "Play Again")
     };
 
     private static readonly Dictionary<string, (string NameZh, string DescZh, string? BadgeZh)> _augmentsZh = new(StringComparer.Ordinal)

@@ -27,6 +27,7 @@ public static class Match3Keys
     public const string BattleResetActive = "match3.battle.reset";
     public const string BattleStartActive = "match3.battle.start";
     public const string BattleReturnMenuActive = "match3.battle.return_menu";
+    public const string BattleEnterEndlessActive = "match3.battle.enter_endless";
     public const string AugmentPickActive = "match3.augment.pick";
     public const string AugmentRerollActive = "match3.augment.reroll";
     public const string AugmentCastSkillActive = "match3.augment.cast_skill";
@@ -72,6 +73,7 @@ public static class Match3Keys
     public const string BoardShuffles = "board.shuffles";
     public const string BoardLastClearCount = "board.last_clear_count";
     public const string BoardLastClearedColors = "board.last_cleared_colors";
+    public const string BoardPerpetualUsed = "board.perpetual_used";
 
     // Transient per-turn board data keys (removed via RemoveData when settled!)
     public const string SwapAx = "board.swap_ax";
@@ -93,6 +95,7 @@ public static class Match3Keys
     public const string TileSpecial = "tile.special";
     public const string TileSelected = "tile.selected";
     public const string TileClearing = "tile.clearing";
+    public const string TileLocked = "tile.locked";
 
     // HUD observer entity data keys
     public const string HudObservedScore = "hud.score";
@@ -114,9 +117,13 @@ public static class Match3Keys
     public const string BattleLastAttackSeq = "battle.last_attack_seq";
     public const string BattleLastAttackTargetId = "battle.last_attack_target_id";
     public const string BattleGameOver = "battle.game_over";
+    public const string BattleVictory = "battle.victory";
+    public const string BattleEndless = "battle.endless";
+    public const string BattleLastBossWave = "battle.last_boss_wave";
     public const string BattleStarted = "battle.started";
     public const string BattleMeteorCounter = "battle.meteor_counter";
     public const string BattleMeteorSeq = "battle.meteor_seq";
+    public const string BattleCurseCastSeq = "battle.curse_cast_seq";
 
     // Hextech-style 3-choose-1 augment & active skill keys (persisted on 'battle')
     public const string AugmentsOwnedJson = "augment.owned_json";
@@ -135,6 +142,8 @@ public static class Match3Keys
     public const float BattleArenaLength = 10.0f;
     public const float BattleHeroContactDistance = 0.95f;
     public const int BattleMaxConcurrentEnemies = 5;
+    public const int BattleCampaignMaxWave = 15;
+    public const int BoardMaxLockedTiles = 6;
 
     // Session blackboard keys
     public const string RngState0 = "match3.rng.s0";

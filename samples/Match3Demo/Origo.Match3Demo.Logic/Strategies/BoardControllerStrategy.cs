@@ -60,7 +60,11 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
             return;
 
         var augments = BoardStateHelper.GetAugmentStats(entity);
-        var timer = entity.GetData<float>(Match3Keys.BoardPhaseTimer) + (float)delta * augments.AnimSpeedMultiplier;
+        var combo = entity.GetData<int>(Match3Keys.BoardCombo);
+        // Hyper-cascade speedup: deeper combos accelerate smoothly so big chains feel snappy.
+        var cascadeSpeed = combo >= 4 ? MathF.Min(2.15f, 1f + (combo - 3) * 0.28f) : 1f;
+        var timer = entity.GetData<float>(Match3Keys.BoardPhaseTimer)
+            + (float)delta * augments.AnimSpeedMultiplier * cascadeSpeed;
         var duration = entity.GetData<float>(Match3Keys.BoardPhaseDuration);
         entity.SetData(Match3Keys.BoardPhaseTimer, timer);
 
@@ -195,6 +199,7 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
                 tile.SetData(Match3Keys.TileColor, specialSpawn.Color);
                 tile.SetData(Match3Keys.TileSpecial, (int)specialSpawn.Kind);
                 tile.SetData(Match3Keys.TileClearing, false);
+                tile.SetData(Match3Keys.TileLocked, false);
                 tile.SetData(Match3Keys.TileFromX, pos.X);
                 tile.SetData(Match3Keys.TileFromY, pos.Y);
                 BoardStateHelper.SyncSpecialStrategy(tile, specialSpawn.Kind);
@@ -226,8 +231,10 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         if (gravity.Refills.Count > 0)
         {
             var augments = BoardStateHelper.GetAugmentStats(board);
+            var currentCombo = board.GetData<int>(Match3Keys.BoardCombo);
             var bb = session.SessionBlackboard;
-            var specialChanceThousandths = (int)(augments.NaturalSpecialChance * 1000f);
+            // Cascade fatigue soft-cap: stop spawning natural specials once combo >= 6 to avoid endless loops.
+            var specialChanceThousandths = currentCombo >= 6 ? 0 : (int)(augments.NaturalSpecialChance * 1000f);
             var newMetas = new SndMetaData[gravity.Refills.Count];
             for (var i = 0; i < gravity.Refills.Count; i++)
             {
@@ -260,6 +267,11 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         var grid = BoardStateHelper.BuildGrid(board, out var entityMap);
         var bb = board.OwningSession.SessionBlackboard;
         var augments = BoardStateHelper.GetAugmentStats(board);
+        var currentCombo = board.GetData<int>(Match3Keys.BoardCombo);
+        // Cascade fatigue soft-cap: suppress 2x2 auto-bombs once combo >= 6 so chains settle cleanly.
+        if (currentCombo >= 6 && augments.Enable2x2Bomb)
+            augments.Enable2x2Bomb = false;
+
         var cascade = MatchResolver.Resolve(grid, nextInt: max => BoardRng.NextInt(bb, max), augments: augments);
 
         if (cascade.HasMatches)
@@ -290,6 +302,7 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         }
 
         board.SetData(Match3Keys.BoardCombo, 0);
+        board.SetData(Match3Keys.BoardPerpetualUsed, false);
         BoardStateHelper.CleanupTransientTurnKeys(board);
         EnterPhase(board, Match3Keys.PhaseReady, 0f);
     }
@@ -297,6 +310,7 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
     private static void CompleteShufflePhase(ISndEntity board, IStrategyContext ctx)
     {
         board.SetData(Match3Keys.BoardCombo, 0);
+        board.SetData(Match3Keys.BoardPerpetualUsed, false);
         BoardStateHelper.CleanupTransientTurnKeys(board);
         EnterPhase(board, Match3Keys.PhaseReady, 0f);
         ctx.Logger.Log(LogLevel.Debug, _logTag, "Shuffle animation complete.");
