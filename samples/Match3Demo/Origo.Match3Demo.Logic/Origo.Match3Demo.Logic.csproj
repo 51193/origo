@@ -9,8 +9,8 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\..\Origo.Core.Contracts\Origo.Core.Contracts.csproj" />
-        <ProjectReference Include="..\..\Origo.Core\Origo.Core.csproj" />
+        <ProjectReference Include="..\..\..\Origo.Core.Contracts\Origo.Core.Contracts.csproj" />
+        <ProjectReference Include="..\..\..\Origo.Core\Origo.Core.csproj" />
     </ItemGroup>
 
 </Project>

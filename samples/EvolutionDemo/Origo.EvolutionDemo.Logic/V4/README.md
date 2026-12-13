@@ -33,7 +33,7 @@ Run:
 
 ```bash
 source scripts/bash/dotnet-env.sh
-dotnet run --project samples/Origo.EvolutionDemo.GenomeV4.Bench --configuration Release
+dotnet run --project samples/EvolutionDemo/Origo.EvolutionDemo.GenomeV4.Bench --configuration Release
 ```
 
 Measured results:

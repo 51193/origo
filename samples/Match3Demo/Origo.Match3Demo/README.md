@@ -27,10 +27,10 @@ Design notes live in [Docs](Docs/README.md).
 
 ```bash
 # Build and launch the windowed 3D demo
-bash samples/Origo.Match3Demo/run-demo.sh
+bash samples/Match3Demo/Origo.Match3Demo/run-demo.sh
 
 # Run the deterministic headless acceptance smoke (includes mid-cascade Save/Load)
-bash samples/Origo.Match3Demo/run-demo.sh --headless
+bash samples/Match3Demo/Origo.Match3Demo/run-demo.sh --headless
 ```
 
 ## Console Commands
@@ -42,5 +42,5 @@ bash samples/Origo.Match3Demo/run-demo.sh --headless
 ## Pure Logic & SND Tests
 
 ```bash
-./dotnet test samples/Origo.Match3Demo.Logic.Tests/Origo.Match3Demo.Logic.Tests.csproj
+./dotnet test samples/Match3Demo/Origo.Match3Demo.Logic.Tests/Origo.Match3Demo.Logic.Tests.csproj
 ```

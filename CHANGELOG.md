@@ -13,7 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 ### Added
 
-- **3D Match-3 Sample Demo (`samples/Origo.Match3Demo`)** — added a playable
+- **3D Match-3 Sample Demo (`samples/Match3Demo/Origo.Match3Demo`)** — added a playable
   3D Match-3 core demo (`Origo.Match3Demo`, `Origo.Match3Demo.Logic`,
   `Origo.Match3Demo.Logic.Tests`) showcasing vertical 3D tile entities,
   scene aliases and templates, multi-match special tiles (`LineH`, `LineV`,
@@ -201,7 +201,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   gates, one policy decision is logged with points before/after, and the
   strategy is included in `DEMO_CAMPAIGN`/`DEMO_BENCHMARK_OK`. Campaign
   design/playtest docs and compact strategy baselines now live under
-  `samples/Origo.EvolutionDemo/Docs/`.
+  `samples/EvolutionDemo/Origo.EvolutionDemo/Docs/`.
 
 - **Evolution Demo analysis adds food-access, origin, and diet observability** —
   the genome analysis tool now reports food inventory by type (soft/tough/

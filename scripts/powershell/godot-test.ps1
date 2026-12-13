@@ -7,7 +7,7 @@ $project = Join-Path $root 'Origo.GodotAdapter.Integration.Tests'
 
 function Invoke-OrigoDemoAcceptanceSmoke {
     param([Parameter(Mandatory = $true)][string]$GodotBinary)
-    $demoRoot = Join-Path $root 'samples/Origo.EvolutionDemo'
+    $demoRoot = Join-Path $root 'samples/EvolutionDemo/Origo.EvolutionDemo'
     $demoProject = Join-Path $demoRoot 'Origo.EvolutionDemo.csproj'
     Write-Host 'Building Evolution Demo for the headless acceptance smoke...'
     Invoke-OrigoDotnet -Arguments @('build', $demoProject, '--configuration', 'Debug', '--nologo', '--verbosity', 'quiet')

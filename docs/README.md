@@ -14,7 +14,7 @@ persistence.
 | Using an AI agent | [Agent Workflow](../AGENTS.md), [Agent Reference](usage/agent-reference.md), and the [generated contract API](generated/contract-api.md) |
 | Maintaining the framework | [Contributing](../CONTRIBUTING.md), [META](META.md), [Release Process](release-process.md), and [Review Process](review-process.md) |
 | Running the Evolution Demo | [Samples](../samples/README.md) |
-| Reading Evolution Demo design/playtest docs | [Demo docs](../samples/Origo.EvolutionDemo/Docs/README.md) |
+| Reading Evolution Demo design/playtest docs | [Demo docs](../samples/EvolutionDemo/Origo.EvolutionDemo/Docs/README.md) |
 | Looking for a specific module | [Project Module Index](#project-module-index) |
 
 A runnable Evolution Demo and its local analysis tools live in
@@ -22,7 +22,7 @@ A runnable Evolution Demo and its local analysis tools live in
 on the local framework projects; the capability map, architecture documents, and
 the tested [package-consumer fixture](usage/shell-package-consumer.md) remain
 the API references. Demo design, playtest, and balance-baseline documents live
-under [`samples/Origo.EvolutionDemo/Docs/`](../samples/Origo.EvolutionDemo/Docs/README.md);
+under [`samples/EvolutionDemo/Origo.EvolutionDemo/Docs/`](../samples/EvolutionDemo/Origo.EvolutionDemo/Docs/README.md);
 they are intentionally separate from this framework manual.
 
 ## What Origo owns

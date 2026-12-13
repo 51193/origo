@@ -41,7 +41,7 @@ earlier save.
 ## Framework capabilities
 
 The demo is a reference consumer of the framework's public runtime surface.
-Its runtime needs map to the [capability list](../../docs/usage/capabilities.en.md):
+Its runtime needs map to the [capability list](../../../docs/usage/capabilities.md):
 
 | Need | Framework capability |
 |---|---|
@@ -72,21 +72,21 @@ acceptance smoke:
 
 ```bash
 # Build and launch the windowed demo.
-bash samples/Origo.EvolutionDemo/run-demo.sh
+bash samples/EvolutionDemo/Origo.EvolutionDemo/run-demo.sh
 
 # Skip the build and launch the already-built demo.
-bash samples/Origo.EvolutionDemo/run-demo.sh --no-build
+bash samples/EvolutionDemo/Origo.EvolutionDemo/run-demo.sh --no-build
 
 # Headless smoke with a chosen simulated target.
-bash samples/Origo.EvolutionDemo/run-demo.sh --headless --seconds 120
+bash samples/EvolutionDemo/Origo.EvolutionDemo/run-demo.sh --headless --seconds 120
 
 # 1h genome screening benchmark in the isolated smoke save home.
-bash samples/Origo.EvolutionDemo/run-demo.sh --headless --seconds 5 \
+bash samples/EvolutionDemo/Origo.EvolutionDemo/run-demo.sh --headless --seconds 5 \
   --fast-forward 3600 --save-slot bench_1h
 
 # 1h benchmark with a snapshot every 5 simulated minutes (iterate_300 ...
 # iterate_3300 plus the final bench_1h slot).
-bash samples/Origo.EvolutionDemo/run-demo.sh --headless --seconds 5 \
+bash samples/EvolutionDemo/Origo.EvolutionDemo/run-demo.sh --headless --seconds 5 \
   --fast-forward 3600 --checkpoint-interval 300 --save-slot bench_1h
 ```
 
@@ -319,7 +319,7 @@ are applied through the normal unlock gates, and every purchase is logged:
 ORIGO_DEMO_CAMPAIGN_STRATEGY=planned \
 ORIGO_DEMO_CAMPAIGN_FRESH=1 \
 ORIGO_DEMO_CAMPAIGN_PURCHASE_LOG="$PWD/planned-purchases.csv" \
-bash samples/Origo.EvolutionDemo/run-demo.sh --no-build --headless \
+bash samples/EvolutionDemo/Origo.EvolutionDemo/run-demo.sh --no-build --headless \
   --seconds 2 --fast-forward 3600 --checkpoint-interval 300 --save-slot campaign
 ```
 
@@ -665,7 +665,7 @@ and appear next to manual saves in the Load Game panel.
 ## Project layout
 
 ```
-samples/Origo.EvolutionDemo/
+samples/EvolutionDemo/Origo.EvolutionDemo/
   Main.tscn                     # one root Node: DemoEntry
   Origo.EvolutionDemo.sln       # Godot C# solution used by editor builds and export
   Origo/entry/entry.json        # custom level id "pond"

@@ -9,7 +9,7 @@ analysing a save or a profile.
 
 ```bash
 source scripts/bash/dotnet-env.sh
-dotnet build samples/Origo.EvolutionDemo.Analysis/Origo.EvolutionDemo.Analysis.csproj -c Release
+dotnet build samples/EvolutionDemo/Origo.EvolutionDemo.Analysis/Origo.EvolutionDemo.Analysis.csproj -c Release
 ```
 
 ## Genome analysis
@@ -28,7 +28,7 @@ silently defaulted. Saves whose slot lacks `.payload.sha`, or that contain a
 `.write_in_progress` marker, emit integrity warnings.
 
 ```bash
-dotnet run --project samples/Origo.EvolutionDemo.Analysis -c Release -- \
+dotnet run --project samples/EvolutionDemo/Origo.EvolutionDemo.Analysis -c Release -- \
   genome \
   --save .godot-home-smoke/.local/share/godot/app_userdata/"Origo Evolution Demo"/evolution_demo_saves/save_auto \
   --out .scratch/genome-report.html \
@@ -404,7 +404,7 @@ Enable the in-game profiler with environment variables:
 ```bash
 ORIGO_DEMO_PROFILE_PATH="$PWD/.scratch/profile.jsonl" \
 ORIGO_DEMO_PROFILE_INTERVAL=10 \
-bash samples/Origo.EvolutionDemo/run-demo.sh --headless --seconds 5 --fast-forward 600
+bash samples/EvolutionDemo/Origo.EvolutionDemo/run-demo.sh --headless --seconds 5 --fast-forward 600
 ```
 
 `ORIGO_DEMO_PROFILE_INTERVAL` is measured in simulation ticks (default `1`) and
@@ -416,7 +416,7 @@ non-sampled ticks are not recorded at all.
 Report a profile:
 
 ```bash
-dotnet run --project samples/Origo.EvolutionDemo.Analysis -c Release -- \
+dotnet run --project samples/EvolutionDemo/Origo.EvolutionDemo.Analysis -c Release -- \
   perf \
   --profile .scratch/profile.jsonl \
   --out .scratch/perf-report.html
@@ -509,7 +509,7 @@ Compare two profiles measured with the same scenario/seed, sampling interval,
 and duration (the report states whether those match):
 
 ```bash
-dotnet run --project samples/Origo.EvolutionDemo.Analysis -c Release -- \
+dotnet run --project samples/EvolutionDemo/Origo.EvolutionDemo.Analysis -c Release -- \
   compare \
   --baseline .scratch/profile-before.jsonl \
   --current .scratch/profile-after.jsonl \

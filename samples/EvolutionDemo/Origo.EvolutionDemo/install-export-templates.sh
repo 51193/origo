@@ -2,7 +2,7 @@
 # Install the mono export templates for the pinned Godot version into the
 # user-level Godot template directory. Release jobs call this before export.
 set -euo pipefail
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 cd "$ROOT"
 
 VERSION="$(bash scripts/bash/download-godot.sh --print-version)"
@@ -16,7 +16,7 @@ if [[ -f "${TEMPLATE_DIR}/linux_release.x86_64" \
 fi
 
 ARCHIVE="Godot_v${VERSION}-stable_mono_export_templates.tpz"
-CHECKSUMS="${ROOT}/samples/Origo.EvolutionDemo/export-templates.sha512"
+CHECKSUMS="${ROOT}/samples/EvolutionDemo/Origo.EvolutionDemo/export-templates.sha512"
 if [[ ! -f "$CHECKSUMS" ]]; then
     echo "ERROR: missing pinned export-template checksums: $CHECKSUMS" >&2
     exit 1

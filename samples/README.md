@@ -7,18 +7,18 @@ Playable consumer-facing examples built on the Origo shell packages.
 A playable 3D Match-3 core game showcasing SND tile entities, templates and scene
 aliases, special-tile multi-match combos, cross-entity observers, session state
 machines, deferred spawning, and mid-cascade Save/Load. See the
-[Match-3 demo README](Origo.Match3Demo/README.md) and
-[Match-3 design notes](Origo.Match3Demo/Docs/README.md).
+[Match-3 demo README](Match3Demo/Origo.Match3Demo/README.md) and
+[Match-3 design notes](Match3Demo/Origo.Match3Demo/Docs/README.md).
 
 ## Origo Evolution Demo
 
 A playable artificial-life idle sandbox: watch creatures with small neural
 genomes forage, reproduce, mutate, and split into lineages. See the
-[demo README](Origo.EvolutionDemo/README.md) for controls, the genome layout,
+[demo README](EvolutionDemo/Origo.EvolutionDemo/README.md) for controls, the genome layout,
 and the save/load behavior.
 
 Demo design, playtest methods, and representative-player baselines live in
-[demo Docs](Origo.EvolutionDemo/Docs/README.md). They are written for game
+[demo Docs](EvolutionDemo/Origo.EvolutionDemo/Docs/README.md). They are written for game
 design work (problem → thinking → decision → result), not as framework API
 reference; the framework manual under `docs/` intentionally links to them
 instead of duplicating them.
@@ -34,9 +34,9 @@ instead of duplicating them.
 
 ```bash
 bash scripts/bash/download-godot.sh
-./dotnet build samples/Origo.EvolutionDemo/Origo.EvolutionDemo.csproj
+./dotnet build samples/EvolutionDemo/Origo.EvolutionDemo/Origo.EvolutionDemo.csproj
 GODOT="$(bash scripts/bash/download-godot.sh)"
-"$GODOT" --path samples/Origo.EvolutionDemo
+"$GODOT" --path samples/EvolutionDemo/Origo.EvolutionDemo
 ```
 
 The demo uses `ProjectReference` entries to the local framework projects, so it
@@ -56,7 +56,7 @@ simulation, save, and load without opening a window:
 ```bash
 GODOT="$(bash scripts/bash/download-godot.sh)"
 ORIGO_DEMO_SMOKE=1 ORIGO_DEMO_SMOKE_SECONDS=30 \
-  "$GODOT" --headless --path samples/Origo.EvolutionDemo --quit-after 4000
+  "$GODOT" --headless --path samples/EvolutionDemo/Origo.EvolutionDemo --quit-after 4000
 ```
 
 It prints `DEMO_SMOKE_OK ...` on success and exits non-zero on a failed check.
@@ -68,8 +68,8 @@ for local UI review.
 ### Genome v4 and benchmark
 
 The Genome v4 architecture, tests, and mock benchmark live in
-[`Origo.EvolutionDemo.Logic/V4`](Origo.EvolutionDemo.Logic/V4/README.md) and
-[`Origo.EvolutionDemo.GenomeV4.Bench`](Origo.EvolutionDemo.GenomeV4.Bench/).
+[`Origo.EvolutionDemo.Logic/V4`](EvolutionDemo/Origo.EvolutionDemo.Logic/V4/README.md) and
+[`Origo.EvolutionDemo.GenomeV4.Bench`](EvolutionDemo/Origo.EvolutionDemo.GenomeV4.Bench/).
 V4 is the runtime genome used by the playable demo; the standalone benchmark
 remains an isolated capacity/mutation measurement.
 
@@ -96,18 +96,18 @@ platform export omits the published demo assemblies.
 
 The game includes local, Godot-free analysis tools for current v7 saves and
 pipeline profiles: see the
-[analysis README](Origo.EvolutionDemo.Analysis/README.md). The tool and its
+[analysis README](EvolutionDemo/Origo.EvolutionDemo.Analysis/README.md). The tool and its
 regression suite are part of the root solution and the normal format/test
 gates; run them directly with:
 
 ```bash
-./dotnet test samples/Origo.EvolutionDemo.Analysis.Tests/Origo.EvolutionDemo.Analysis.Tests.csproj
+./dotnet test samples/EvolutionDemo/Origo.EvolutionDemo.Analysis.Tests/Origo.EvolutionDemo.Analysis.Tests.csproj
 ```
 
 ### Logic tests
 
 ```bash
-./dotnet test samples/Origo.EvolutionDemo.Logic.Tests/Origo.EvolutionDemo.Logic.Tests.csproj
+./dotnet test samples/EvolutionDemo/Origo.EvolutionDemo.Logic.Tests/Origo.EvolutionDemo.Logic.Tests.csproj
 ```
 
 The pure genome/neural-network/sensor layer has no Godot dependency. The logic

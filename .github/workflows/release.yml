@@ -275,7 +275,7 @@ jobs:
           restore-keys: godot-export-templates-${{ runner.os }}-
 
       - name: Install Godot mono export templates
-        run: bash samples/Origo.EvolutionDemo/install-export-templates.sh
+        run: bash samples/EvolutionDemo/Origo.EvolutionDemo/install-export-templates.sh
 
       - name: Format check
         run: bash scripts/bash/format.sh
@@ -371,7 +371,7 @@ jobs:
       - name: Package playable demo artifacts
         env:
           TAG: ${{ steps.resolve-tag.outputs.tag }}
-        run: bash samples/Origo.EvolutionDemo/package-release.sh "${TAG#v}" ./artifacts
+        run: bash samples/EvolutionDemo/Origo.EvolutionDemo/package-release.sh "${TAG#v}" ./artifacts
 
       - name: Validate release artifact set
         env:

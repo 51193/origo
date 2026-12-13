@@ -142,7 +142,7 @@ review rounds, blind audits, and PR merges follow `docs/review-process.md`.
 ## 3. Test Requirements
 
 - **New public API**: behavior tests. **Bug fix**: red-first real-path regression test (verify failure on unmodified code for the bug's own symptom, fix source, verify green unchanged, check sibling paths — see `docs/Origo.Core.Tests/META-TEST.md`). **Behavior change**: update existing tests. **Refactoring**: existing tests pass.
-- Coverlet enforces ≥ 90% line coverage across the five measured projects (`Origo.Core.Tests`, `Origo.GodotAdapter.Tests`, `Origo.ConsoleBridge.Tests`, `Origo.SourceGeneration.Tests`, `tools/ApiInventoryTool.Tests`) in `scripts/bash/test.sh`, which also runs `samples/Origo.EvolutionDemo.Logic.Tests` and `samples/Origo.EvolutionDemo.Analysis.Tests`.
+- Coverlet enforces ≥ 90% line coverage across the five measured projects (`Origo.Core.Tests`, `Origo.GodotAdapter.Tests`, `Origo.ConsoleBridge.Tests`, `Origo.SourceGeneration.Tests`, `tools/ApiInventoryTool.Tests`) in `scripts/bash/test.sh`, which also runs `samples/EvolutionDemo/Origo.EvolutionDemo.Logic.Tests` and `samples/EvolutionDemo/Origo.EvolutionDemo.Analysis.Tests`.
 - `scripts/bash/godot-test.sh` runs `Origo.GodotAdapter.Integration.Tests` and the Evolution Demo headless acceptance smoke; `Origo.TestSupport` is the shared support library.
 
 ## 4. Changelog Conventions

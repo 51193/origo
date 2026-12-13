@@ -10,8 +10,8 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\..\Origo.Core\Origo.Core.csproj" />
-        <ProjectReference Include="..\..\Origo.GodotAdapter\Origo.GodotAdapter.csproj" />
+        <ProjectReference Include="..\..\..\Origo.Core\Origo.Core.csproj" />
+        <ProjectReference Include="..\..\..\Origo.GodotAdapter\Origo.GodotAdapter.csproj" />
         <ProjectReference Include="..\Origo.Match3Demo.Logic\Origo.Match3Demo.Logic.csproj" />
     </ItemGroup>
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regression tests for samples/Origo.EvolutionDemo/package-release.sh.
+# Regression tests for samples/EvolutionDemo/Origo.EvolutionDemo/package-release.sh.
 #
 # The Release workflow invokes the demo packager from the repository root with a
 # relative "./artifacts" path, while the platform archives are exported and
@@ -28,7 +28,7 @@ FAIL() {
 # contains the project, and its macOS universal preset requires the ETC2/ASTC
 # import flag. Both are plain project files, so pin them here instead of
 # waiting for the Release job to fail.
-DEMO_PROJECT="$ROOT/samples/Origo.EvolutionDemo"
+DEMO_PROJECT="$ROOT/samples/EvolutionDemo/Origo.EvolutionDemo"
 [[ -f "$DEMO_PROJECT/Origo.EvolutionDemo.sln" ]] \
     || FAIL "demo project is missing the solution file Godot exports from"
 grep -qF '"Origo.EvolutionDemo.csproj"' "$DEMO_PROJECT/Origo.EvolutionDemo.sln" \
@@ -66,9 +66,9 @@ write_fake_root() {
     local fake_root="$1"
     local omit_payload_platform="$2"
     local omit_macos_executable="$3"
-    mkdir -p "$fake_root/samples/Origo.EvolutionDemo" "$fake_root/scripts/bash"
-    cp "$ROOT/samples/Origo.EvolutionDemo/$PACKAGER_NAME" \
-        "$fake_root/samples/Origo.EvolutionDemo/$PACKAGER_NAME"
+    mkdir -p "$fake_root/samples/EvolutionDemo/Origo.EvolutionDemo" "$fake_root/scripts/bash"
+    cp "$ROOT/samples/EvolutionDemo/Origo.EvolutionDemo/$PACKAGER_NAME" \
+        "$fake_root/samples/EvolutionDemo/Origo.EvolutionDemo/$PACKAGER_NAME"
     # The packager sources the repository SDK bootstrap. This fixture only
     # exercises packaging with the PATH `dotnet` stub above, so keep that
     # bootstrap an empty no-op here.
@@ -140,7 +140,7 @@ run_packager() {
     local output code
     set +e
     output="$( cd "$directory" \
-        && PATH="$BIN" bash "$fake_root/samples/Origo.EvolutionDemo/$PACKAGER_NAME" "$@" 2>&1 )"
+        && PATH="$BIN" bash "$fake_root/samples/EvolutionDemo/Origo.EvolutionDemo/$PACKAGER_NAME" "$@" 2>&1 )"
     code=$?
     set -e
     if [[ $code -ne 0 ]]; then
@@ -164,7 +164,7 @@ expect_export_failure() {
     local output code
     set +e
     output="$( cd "$fake_root" \
-        && PATH="$BIN" bash "$fake_root/samples/Origo.EvolutionDemo/$PACKAGER_NAME" \
+        && PATH="$BIN" bash "$fake_root/samples/EvolutionDemo/Origo.EvolutionDemo/$PACKAGER_NAME" \
             "$VERSION" ./artifacts 2>&1 )"
     code=$?
     set -e
@@ -250,7 +250,7 @@ expect_export_failure "missing macOS app executable" "$NO_EXEC_ROOT" \
 
 # Both arguments are required.
 set +e
-output="$( cd "$FAKE_ROOT" && PATH="$BIN" bash "$FAKE_ROOT/samples/Origo.EvolutionDemo/$PACKAGER_NAME" 2>&1 )"
+output="$( cd "$FAKE_ROOT" && PATH="$BIN" bash "$FAKE_ROOT/samples/EvolutionDemo/Origo.EvolutionDemo/$PACKAGER_NAME" 2>&1 )"
 code=$?
 set -e
 [[ $code -ne 0 ]] || FAIL "missing arguments must fail"
@@ -259,7 +259,7 @@ grep -qF "version required" <<<"$output" \
 $output"
 set +e
 output="$( cd "$FAKE_ROOT" \
-    && PATH="$BIN" bash "$FAKE_ROOT/samples/Origo.EvolutionDemo/$PACKAGER_NAME" \
+    && PATH="$BIN" bash "$FAKE_ROOT/samples/EvolutionDemo/Origo.EvolutionDemo/$PACKAGER_NAME" \
         "$VERSION" 2>&1 )"
 code=$?
 set -e
