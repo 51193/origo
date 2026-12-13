@@ -1,0 +1,40 @@
+[
+  {
+    "name": "board",
+    "node": {
+      "pairs": {
+        "main": "board_stage"
+      }
+    },
+    "strategy": {
+      "lifecycle_indices": [
+        "match3.board.controller"
+      ],
+      "active_indices": [],
+      "observer_indices": []
+    },
+    "data": {
+      "pairs": {
+        "board.seed": { "type": "String", "data": "match3-2026" }
+      }
+    }
+  },
+  {
+    "name": "score_hud",
+    "node": {
+      "pairs": {
+        "main": "hud_anchor"
+      }
+    },
+    "strategy": {
+      "lifecycle_indices": [
+        "match3.hud.init"
+      ],
+      "active_indices": [],
+      "observer_indices": []
+    },
+    "data": {
+      "pairs": {}
+    }
+  }
+]

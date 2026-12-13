@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <IsPackable>false</IsPackable>
+        <IsTestProject>true</IsTestProject>
+        <RootNamespace>Origo.Match3Demo.Logic.Tests</RootNamespace>
+        <NoWarn>$(NoWarn);CA1707;IDE0290;IDE0130;IDE0305;IDE0042;IDE0090;IDE0031</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.NET.Test.Sdk" />
+        <PackageReference Include="xunit.v3" />
+        <PackageReference Include="xunit.runner.visualstudio" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\Origo.Core.Contracts\Origo.Core.Contracts.csproj" />
+        <ProjectReference Include="..\..\Origo.Core\Origo.Core.csproj" />
+        <ProjectReference Include="..\..\Origo.TestSupport\Origo.TestSupport.csproj" />
+        <ProjectReference Include="..\Origo.Match3Demo.Logic\Origo.Match3Demo.Logic.csproj" />
+    </ItemGroup>
+
+</Project>

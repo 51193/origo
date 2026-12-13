@@ -13,6 +13,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 ### Added
 
+- **3D Match-3 Sample Demo (`samples/Origo.Match3Demo`)** — added a playable
+  3D Match-3 core demo (`Origo.Match3Demo`, `Origo.Match3Demo.Logic`,
+  `Origo.Match3Demo.Logic.Tests`) showcasing vertical 3D tile entities,
+  scene aliases and templates, multi-match special tiles (`LineH`, `LineV`,
+  `Bomb3x3`, `ColorBomb`) with special+special combos and chain reactions,
+  cross-entity score observation, session flow state machine, deferred
+  spawning, and anytime / mid-cascade Save/Load.
+
 - **Evolution Demo organ visuals, live neural graph, observation tools, and
   Origo showcase upgrades** — `EvolutionWorldView` now tracks dynamic viewport
   sizing and renders organ silhouettes (armor plates, spike spears and

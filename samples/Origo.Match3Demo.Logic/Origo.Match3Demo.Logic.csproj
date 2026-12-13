@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <IsPackable>false</IsPackable>
+        <RootNamespace>Origo.Match3Demo.Logic</RootNamespace>
+        <NoWarn>$(NoWarn);IDE0290;IDE0130;IDE0305;IDE0042;IDE0090;IDE0031</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\Origo.Core.Contracts\Origo.Core.Contracts.csproj" />
+        <ProjectReference Include="..\..\Origo.Core\Origo.Core.csproj" />
+    </ItemGroup>
+
+</Project>

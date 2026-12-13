@@ -2,6 +2,14 @@
 
 Playable consumer-facing examples built on the Origo shell packages.
 
+## Origo 3D Match-3 Demo
+
+A playable 3D Match-3 core game showcasing SND tile entities, templates and scene
+aliases, special-tile multi-match combos, cross-entity observers, session state
+machines, deferred spawning, and mid-cascade Save/Load. See the
+[Match-3 demo README](Origo.Match3Demo/README.md) and
+[Match-3 design notes](Origo.Match3Demo/Docs/README.md).
+
 ## Origo Evolution Demo
 
 A playable artificial-life idle sandbox: watch creatures with small neural
