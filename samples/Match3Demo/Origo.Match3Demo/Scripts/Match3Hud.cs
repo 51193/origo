@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 using Godot;
@@ -11,20 +10,19 @@ using Origo.Match3Demo.Logic.Strategies;
 namespace Origo.Match3Demo;
 
 /// <summary>
-///     Minimal English HUD overlay displaying live Match-3 metrics (fed by the
-///     cross-entity <c>score_hud</c> observer and the session flow state machine)
-///     plus full Origo Save/Load/Continue/Delete slot controls that work at any moment,
-///     including mid-cascade.
+///     Clean gameplay HUD displaying top-bar score/wave/kills metrics, compact
+///     top-right Save/Load controls, and a centered Game Over overlay when an
+///     approaching enemy reaches the hero.
 /// </summary>
 public partial class Match3Hud : CanvasLayer
 {
     private static readonly string[] _manualSlots = ["slot_1", "slot_2", "slot_3"];
 
     private readonly Match3Entry _entry;
-    private Label _statsLabel = null!;
-    private Label _statusLabel = null!;
+    private Label _topStatsLabel = null!;
     private VBoxContainer _slotsBox = null!;
-    private string _statusMessage = "Click or drag two adjacent 3D gems to swap.";
+    private ColorRect _gameOverOverlay = null!;
+    private Label _gameOverSummaryLabel = null!;
     private double _refreshTimer;
 
     /// <summary>Creates the HUD bound to <paramref name="entry" />.</summary>
@@ -45,8 +43,9 @@ public partial class Match3Hud : CanvasLayer
         root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(root);
 
-        BuildLeftPanel(root);
-        BuildRightPanel(root);
+        BuildTopBar(root);
+        BuildSavePanel(root);
+        BuildGameOverOverlay(root);
     }
 
     /// <inheritdoc />
@@ -65,117 +64,130 @@ public partial class Match3Hud : CanvasLayer
         }
     }
 
-    private void BuildLeftPanel(Control root)
+    private void BuildTopBar(Control root)
     {
-        var panel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop };
+        var panel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopLeft);
         panel.OffsetLeft = 20;
-        panel.OffsetTop = 20;
-        panel.OffsetRight = 320;
-        panel.OffsetBottom = 420;
+        panel.OffsetTop = 14;
+        panel.OffsetRight = 640;
+        panel.OffsetBottom = 60;
         root.AddChild(panel);
 
         var margin = new MarginContainer();
         margin.AddThemeConstantOverride("margin_left", 14);
         margin.AddThemeConstantOverride("margin_right", 14);
-        margin.AddThemeConstantOverride("margin_top", 12);
-        margin.AddThemeConstantOverride("margin_bottom", 12);
+        margin.AddThemeConstantOverride("margin_top", 8);
+        margin.AddThemeConstantOverride("margin_bottom", 8);
         panel.AddChild(margin);
 
-        var box = new VBoxContainer();
-        box.AddThemeConstantOverride("separation", 8);
-        margin.AddChild(box);
-
-        var title = new Label { Text = "ORIGO 3D MATCH-3" };
-        title.AddThemeFontSizeOverride("font_size", 22);
-        box.AddChild(title);
-
-        box.AddChild(new HSeparator());
-
-        _statsLabel = new Label { Text = "Loading..." };
-        box.AddChild(_statsLabel);
-
-        box.AddChild(new HSeparator());
-
-        var legend = new Label
+        _topStatsLabel = new Label
         {
-            Text =
-                "Special Tiles:\n" +
-                "- 4 Horizontal -> Line-H (Row Clear)\n" +
-                "- 4 Vertical   -> Line-V (Col Clear)\n" +
-                "- L / T Shape  -> Bomb (3x3 Blast)\n" +
-                "- 5 In A Row   -> Color Bomb\n" +
-                "Swap any 2 specials for combos!",
-            AutowrapMode = TextServer.AutowrapMode.WordSmart
+            Text = "SCORE 0   |   WAVE 1   |   KILLS 0",
+            VerticalAlignment = VerticalAlignment.Center
         };
-        box.AddChild(legend);
-
-        box.AddChild(new HSeparator());
-
-        _statusLabel = new Label
-        {
-            Text = _statusMessage,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart
-        };
-        box.AddChild(_statusLabel);
+        _topStatsLabel.AddThemeFontSizeOverride("font_size", 18);
+        margin.AddChild(_topStatsLabel);
     }
 
-    private void BuildRightPanel(Control root)
+    private void BuildSavePanel(Control root)
     {
         var panel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop };
         panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
-        panel.OffsetLeft = -340;
-        panel.OffsetTop = 20;
-        panel.OffsetRight = -20;
-        panel.OffsetBottom = 640;
+        panel.OffsetLeft = -320;
+        panel.OffsetTop = 14;
+        panel.OffsetRight = -16;
+        panel.OffsetBottom = 278;
         root.AddChild(panel);
 
         var margin = new MarginContainer();
-        margin.AddThemeConstantOverride("margin_left", 14);
-        margin.AddThemeConstantOverride("margin_right", 14);
-        margin.AddThemeConstantOverride("margin_top", 12);
-        margin.AddThemeConstantOverride("margin_bottom", 12);
+        margin.AddThemeConstantOverride("margin_left", 12);
+        margin.AddThemeConstantOverride("margin_right", 12);
+        margin.AddThemeConstantOverride("margin_top", 10);
+        margin.AddThemeConstantOverride("margin_bottom", 10);
         panel.AddChild(margin);
 
         var box = new VBoxContainer();
-        box.AddThemeConstantOverride("separation", 8);
+        box.AddThemeConstantOverride("separation", 6);
         margin.AddChild(box);
-
-        var header = new Label { Text = "Game & Persistence" };
-        header.AddThemeFontSizeOverride("font_size", 18);
-        box.AddChild(header);
 
         var actionRow = new HBoxContainer();
         actionRow.AddThemeConstantOverride("separation", 6);
         box.AddChild(actionRow);
 
-        AddButton(actionRow, "New Game", OnNewGamePressed);
+        AddButton(actionRow, "New Run", OnNewGamePressed);
         AddButton(actionRow, "Auto Save", OnAutoSavePressed);
         AddButton(actionRow, "Continue", OnContinuePressed);
 
         box.AddChild(new HSeparator());
 
-        var slotsTitle = new Label { Text = "Save Slots (Anytime / Mid-Cascade)" };
-        box.AddChild(slotsTitle);
-
         _slotsBox = new VBoxContainer();
-        _slotsBox.AddThemeConstantOverride("separation", 6);
+        _slotsBox.AddThemeConstantOverride("separation", 4);
         box.AddChild(_slotsBox);
 
-        box.AddChild(new HSeparator());
-
-        var testTitle = new Label { Text = "Spawn Special (Test Helper)" };
-        box.AddChild(testTitle);
-
-        var specialRow = new HBoxContainer();
-        specialRow.AddThemeConstantOverride("separation", 6);
-        box.AddChild(specialRow);
-
-        AddButton(specialRow, "Line-H", () => SpawnDemoSpecial(3, 3, "line_h"));
-        AddButton(specialRow, "Bomb", () => SpawnDemoSpecial(4, 3, "bomb_3x3"));
-        AddButton(specialRow, "Color", () => SpawnDemoSpecial(3, 4, "color_bomb"));
-
         RefreshSlotList();
+    }
+
+    private void BuildGameOverOverlay(Control root)
+    {
+        _gameOverOverlay = new ColorRect
+        {
+            Name = "GameOverOverlay",
+            Color = new Color(0.02f, 0.02f, 0.05f, 0.78f),
+            Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Stop
+        };
+        _gameOverOverlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        root.AddChild(_gameOverOverlay);
+
+        var center = new CenterContainer();
+        center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _gameOverOverlay.AddChild(center);
+
+        var card = new PanelContainer { CustomMinimumSize = new Vector2(420, 240) };
+        center.AddChild(card);
+
+        var margin = new MarginContainer();
+        margin.AddThemeConstantOverride("margin_left", 28);
+        margin.AddThemeConstantOverride("margin_right", 28);
+        margin.AddThemeConstantOverride("margin_top", 24);
+        margin.AddThemeConstantOverride("margin_bottom", 24);
+        card.AddChild(margin);
+
+        var box = new VBoxContainer();
+        box.AddThemeConstantOverride("separation", 14);
+        margin.AddChild(box);
+
+        var title = new Label
+        {
+            Text = "GAME OVER",
+            HorizontalAlignment = HorizontalAlignment.Center
+        };
+        title.AddThemeFontSizeOverride("font_size", 36);
+        title.Modulate = new Color(0.96f, 0.30f, 0.32f);
+        box.AddChild(title);
+
+        var subtitle = new Label
+        {
+            Text = "An enemy broke through your defenses!",
+            HorizontalAlignment = HorizontalAlignment.Center
+        };
+        box.AddChild(subtitle);
+
+        _gameOverSummaryLabel = new Label
+        {
+            Text = string.Empty,
+            HorizontalAlignment = HorizontalAlignment.Center
+        };
+        _gameOverSummaryLabel.AddThemeFontSizeOverride("font_size", 18);
+        box.AddChild(_gameOverSummaryLabel);
+
+        var buttons = new HBoxContainer();
+        buttons.AddThemeConstantOverride("separation", 12);
+        box.AddChild(buttons);
+
+        AddButton(buttons, "Try Again", OnNewGamePressed);
+        AddButton(buttons, "Load Last Save", OnContinuePressed);
     }
 
     private void UpdateStats()
@@ -183,31 +195,27 @@ public partial class Match3Hud : CanvasLayer
         var session = _entry.Runtime.SessionManager.ForegroundSession;
         var board = session?.FindByName(Match3Keys.BoardEntityName);
         var hud = session?.FindByName(Match3Keys.HudEntityName);
+        var battle = session?.FindByName(Match3Keys.BattleEntityName);
         if (session is null || board is null)
             return;
 
         var score = hud?.TryGetData<int>(Match3Keys.HudObservedScore).value ?? board.GetData<int>(Match3Keys.BoardScore);
-        var moves = hud?.TryGetData<int>(Match3Keys.HudObservedMoves).value ?? board.GetData<int>(Match3Keys.BoardMoves);
         var combo = hud?.TryGetData<int>(Match3Keys.HudObservedCombo).value ?? board.GetData<int>(Match3Keys.BoardCombo);
         var bestCombo = hud?.TryGetData<int>(Match3Keys.HudBestCombo).value ?? board.GetData<int>(Match3Keys.BoardBestCombo);
-        var lastDelta = hud?.TryGetData<int>(Match3Keys.HudLastScoreDelta).value ?? 0;
-        var phase = board.GetData<string>(Match3Keys.BoardPhase);
-        var seed = board.GetData<string>(Match3Keys.BoardSeed);
-        var shuffles = board.GetData<int>(Match3Keys.BoardShuffles);
+        var wave = battle?.TryGetData<int>(Match3Keys.BattleWave).value ?? 1;
+        var kills = battle?.TryGetData<int>(Match3Keys.BattleKills).value ?? 0;
+        var gameOver = battle?.TryGetData<bool>(Match3Keys.BattleGameOver).value ?? false;
 
-        var flowStack = "n/a";
-        if (session.GetSessionStateMachines().TryGet(Match3Keys.FlowMachineKey, out var sm) && sm is not null)
-            flowStack = string.Join(" > ", sm.Snapshot());
+        var comboText = combo >= 2 ? $"   |   COMBO x{combo}" : string.Empty;
+        _topStatsLabel.Text = $"SCORE {score}{comboText}   |   WAVE {Math.Max(1, wave)}   |   KILLS {kills}";
 
-        _statsLabel.Text =
-            $"Score: {score} (+{lastDelta})\n" +
-            $"Moves: {moves}\n" +
-            $"Combo: x{combo} (Best x{bestCombo})\n" +
-            $"Shuffles: {shuffles}\n" +
-            $"Phase: {phase}\n" +
-            $"Flow Stack: [{flowStack}]\n" +
-            $"Seed: {seed}";
-        _statusLabel.Text = _statusMessage;
+        _gameOverOverlay.Visible = gameOver;
+        if (gameOver)
+        {
+            _gameOverSummaryLabel.Text =
+                $"Score: {score}   •   Kills: {kills}\n" +
+                $"Wave Reached: {Math.Max(1, wave)}   •   Best Combo: x{bestCombo}";
+        }
     }
 
     private void RefreshSlotList()
@@ -234,7 +242,7 @@ public partial class Match3Hud : CanvasLayer
 
             var hasSave = existing.TryGetValue(slot, out var meta);
             var summary = hasSave && meta is not null
-                ? $"{slot}: Score {GetMeta(meta, "match3.score")} | Moves {GetMeta(meta, "match3.moves")} | {GetMeta(meta, "match3.phase")}"
+                ? $"{slot}: Score {GetMeta(meta, "match3.score")}"
                 : $"{slot}: (empty)";
             card.AddChild(new Label { Text = summary });
 
@@ -259,35 +267,28 @@ public partial class Match3Hud : CanvasLayer
 
         var newSeed = $"match3-{DateTime.UtcNow:HHmmss}";
         board.InvokeStrategy(Match3Keys.BoardResetActive, JsonSerializer.Serialize(new ResetRequest(newSeed)));
-        _statusMessage = $"Started new board (seed={newSeed}).";
     }
 
     private void OnAutoSavePressed()
     {
         _entry.Context.Persistence.Save.RequestSaveGame(Match3Entry.AutoSaveId);
-        _statusMessage = "Requested auto-save.";
         RefreshSlotList();
     }
 
     private void OnContinuePressed()
     {
-        if (_entry.Context.Persistence.Lifecycle.RequestContinueGame())
-            _statusMessage = "Loading latest continue save...";
-        else
-            _statusMessage = "No continue save available yet.";
+        _ = _entry.Context.Persistence.Lifecycle.RequestContinueGame();
     }
 
     private void RequestSave(string slotId)
     {
         _entry.Context.Persistence.Save.RequestSaveGame(slotId);
-        _statusMessage = $"Saved to '{slotId}' (works even mid-cascade!).";
         RefreshSlotList();
     }
 
     private void RequestLoad(string slotId)
     {
         _entry.Context.Persistence.Save.RequestLoadGame(slotId);
-        _statusMessage = $"Loading '{slotId}'...";
     }
 
     private void RequestDelete(string slotId)
@@ -295,24 +296,13 @@ public partial class Match3Hud : CanvasLayer
         try
         {
             _entry.Context.Persistence.Save.DeleteSave(slotId);
-            _statusMessage = $"Deleted '{slotId}'.";
         }
-        catch (InvalidOperationException ex)
+        catch (InvalidOperationException)
         {
-            _statusMessage = ex.Message;
+            // Ignore missing slot race.
         }
 
         RefreshSlotList();
-    }
-
-    private void SpawnDemoSpecial(int x, int y, string kind)
-    {
-        var board = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BoardEntityName);
-        if (board is null)
-            return;
-        board.InvokeStrategy(Match3Keys.BoardSpawnSpecialActive,
-            JsonSerializer.Serialize(new SpawnSpecialRequest(x, y, kind)));
-        _statusMessage = $"Spawned '{kind}' at ({x},{y}) — swap it to detonate!";
     }
 
     private static Button AddButton(Container parent, string text, Action onPressed)

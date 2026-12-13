@@ -30,6 +30,10 @@ public sealed class BoardTrySwapActiveStrategy : ActiveStrategyJsonBase<SwapRequ
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(ctx);
         ArgumentNullException.ThrowIfNull(input);
+        var battle = entity.OwningSession.FindByName(Match3Keys.BattleEntityName);
+        if (battle is not null && battle.TryGetData<bool>(Match3Keys.BattleGameOver).value)
+            return ActiveStrategyResults.Err("Game is over. Start a new game or load a save.");
+
         var phase = entity.GetData<string>(Match3Keys.BoardPhase);
         if (!string.Equals(phase, Match3Keys.PhaseReady, StringComparison.Ordinal))
             return ActiveStrategyResults.Err($"Board is busy in phase '{phase}'.");
@@ -172,6 +176,10 @@ public sealed class BoardResetActiveStrategy : ActiveStrategyJsonBase<ResetReque
         entity.SetData(Match3Keys.BoardLastClearCount, 0);
         BoardStateHelper.CleanupTransientTurnKeys(entity);
         BoardStateHelper.TransitionFlow(entity, Match3Keys.PhaseReady);
+
+        var battle = session.FindByName(Match3Keys.BattleEntityName);
+        if (battle is not null && battle.HasActiveStrategy(Match3Keys.BattleResetActive))
+            battle.InvokeStrategy(Match3Keys.BattleResetActive);
 
         ctx.Logger.Log(LogLevel.Info, "Match3Reset", $"Board reset with seed '{seed}'.");
         return ActiveStrategyResults.Ok();

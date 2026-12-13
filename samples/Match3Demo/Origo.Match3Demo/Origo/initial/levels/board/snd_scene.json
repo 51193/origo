@@ -36,5 +36,21 @@
     "data": {
       "pairs": {}
     }
+  },
+  {
+    "name": "battle",
+    "node": {
+      "pairs": {}
+    },
+    "strategy": {
+      "lifecycle_indices": [
+        "match3.battle.controller"
+      ],
+      "active_indices": [],
+      "observer_indices": []
+    },
+    "data": {
+      "pairs": {}
+    }
   }
 ]

@@ -1,19 +1,41 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=7 format=3]
 
 [sub_resource type="BoxMesh" id="BoxMesh_frame"]
-size = Vector3(9.8, 9.8, 0.35)
+size = Vector3(10.1, 10.1, 0.42)
 
 [sub_resource type="StandardMaterial3D" id="Mat_frame"]
-albedo_color = Color(0.09, 0.11, 0.18, 1)
-metallic = 0.25
-roughness = 0.55
+albedo_color = Color(0.055, 0.072, 0.125, 1)
+metallic = 0.48
+roughness = 0.38
+clearcoat_enabled = true
+clearcoat = 0.3
+clearcoat_roughness = 0.3
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMat_stage"]
+sky_top_color = Color(0.025, 0.038, 0.085, 1)
+sky_horizon_color = Color(0.06, 0.085, 0.16, 1)
+ground_bottom_color = Color(0.02, 0.028, 0.05, 1)
+ground_horizon_color = Color(0.05, 0.068, 0.125, 1)
+
+[sub_resource type="Sky" id="Sky_stage"]
+sky_material = SubResource("SkyMat_stage")
 
 [sub_resource type="Environment" id="Env_stage"]
 background_mode = 1
-background_color = Color(0.04, 0.055, 0.1, 1)
-ambient_light_source = 2
-ambient_light_color = Color(0.32, 0.36, 0.48, 1)
-ambient_light_energy = 0.85
+background_color = Color(0.026, 0.036, 0.07, 1)
+sky = SubResource("Sky_stage")
+ambient_light_source = 3
+ambient_light_color = Color(0.32, 0.38, 0.54, 1)
+ambient_light_energy = 0.58
+tonemap_mode = 3
+tonemap_exposure = 0.88
+glow_enabled = true
+glow_intensity = 0.28
+glow_strength = 0.54
+glow_bloom = 0.05
+glow_blend_mode = 0
+glow_hdr_threshold = 1.18
+glow_hdr_scale = 1.35
 
 [node name="BoardStage" type="Node3D"]
 
@@ -21,20 +43,42 @@ ambient_light_energy = 0.85
 environment = SubResource("Env_stage")
 
 [node name="Camera3D" type="Camera3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 0.999391, 0.0348995, 0, -0.0348995, 0.999391, 0, -0.25, 13.8)
+transform = Transform3D(1, 0, 0, 0, 0.999391, 0.0348995, 0, -0.0348995, 0.999391, 3.1, -0.15, 16.4)
 current = true
-fov = 46.0
+fov = 44.0
 
 [node name="KeyLight" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 4, 6, 8)
-light_energy = 1.35
+light_color = Color(0.98, 0.95, 0.9, 1)
+light_energy = 1.08
+shadow_enabled = true
+shadow_bias = 0.04
+shadow_blur = 2.4
 
 [node name="FillLight" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.866025, 0.25, -0.433013, 0, 0.866025, 0.5, 0.5, -0.433013, 0.75, -5, -3, 6)
-light_color = Color(0.75, 0.85, 1, 1)
-light_energy = 0.55
+light_color = Color(0.6, 0.76, 0.96, 1)
+light_energy = 0.42
+
+[node name="RimLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.866025, 0.25, -0.433013, 0, 0.866025, 0.5, 0.5, 0.433013, -0.75, -4, 5, -6)
+light_color = Color(0.68, 0.56, 0.92, 1)
+light_energy = 0.48
+
+[node name="AmbientSparkleLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 5.2)
+light_color = Color(0.82, 0.88, 0.98, 1)
+light_energy = 0.42
+omni_range = 16.0
+omni_attenuation = 1.5
 
 [node name="BoardFrame" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.55)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.62)
 mesh = SubResource("BoxMesh_frame")
 surface_material_override/0 = SubResource("Mat_frame")
+
+[node name="BoardDecor" type="Node3D" parent="."]
+
+[node name="BattleArenaRoot" type="Node3D" parent="."]
+
+[node name="VfxRoot" type="Node3D" parent="."]
