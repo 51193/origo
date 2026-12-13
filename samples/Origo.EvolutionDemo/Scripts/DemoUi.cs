@@ -20,6 +20,16 @@ namespace Origo.EvolutionDemo;
 /// </summary>
 public partial class DemoUi : CanvasLayer
 {
+    private enum PondTool
+    {
+        Inspect = 0,
+        DropSoft = 1,
+        DropTough = 2,
+        DropToxic = 3,
+        Mutate = 4,
+        Cull = 5,
+    }
+
     private enum PendingWork
     {
         None,
@@ -66,6 +76,12 @@ public partial class DemoUi : CanvasLayer
     private Label _inspectorGenome = null!;
     private Label _inspectorLook = null!;
     private ColorRect _inspectorSwatch = null!;
+    private NeuralGraphView _inspectorBrain = null!;
+    private Button _followButton = null!;
+    private Button _viewModeButton = null!;
+    private Button _toolButton = null!;
+    private PondTool _activeTool = PondTool.Inspect;
+    private int _starCycleIndex;
     private Label _diversityIndex = null!;
     private Label _diversityStats = null!;
     private Label _diversityPatterns = null!;
@@ -183,6 +199,7 @@ public partial class DemoUi : CanvasLayer
         if (_gameVisible)
         {
             _wallSeconds += delta;
+            _entry.Session.WallSeconds = _wallSeconds;
             _realTimeWriteTimer += delta;
             if (_realTimeWriteTimer >= 1d)
             {
@@ -208,6 +225,12 @@ public partial class DemoUi : CanvasLayer
         }
 
         UpdateDiversity(delta);
+        while (_gameVisible && _entry.Session.TryDequeueEvent(out var notice))
+        {
+            if (notice is not null)
+                ShowToast(notice);
+        }
+
         UpdateToast(delta);
         HandleExtinctionState();
     }
@@ -220,7 +243,7 @@ public partial class DemoUi : CanvasLayer
         if (_fastForwarding)
         {
             if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape })
-                FindController()?.SetData(DemoKeys.FastForwardActive, false);
+                InvokeWorldControl(new WorldControlCommand(WorldControlStrategy.ActionCancelFastForward));
             return;
         }
 
@@ -237,14 +260,32 @@ public partial class DemoUi : CanvasLayer
 
             if (key.Keycode == Key.R && _gameVisible && !AnyModalVisible())
             {
+                _entry.WorldView.FollowSelected = false;
                 _entry.WorldView.ResetView();
+                UpdateFollowButton();
                 return;
             }
 
             if (_gameVisible && !AnyModalVisible())
             {
+                if (key.Keycode is >= Key.Key1 and <= Key.Key6)
+                {
+                    SetPondTool((PondTool)(key.Keycode - Key.Key1));
+                    return;
+                }
+
                 switch (key.Keycode)
                 {
+                    case Key.F:
+                        ToggleFollowSelected();
+                        return;
+                    case Key.V:
+                        CycleViewMode();
+                        return;
+                    case Key.Tab:
+                        JumpToStarCreature();
+                        GetViewport().SetInputAsHandled();
+                        return;
                     case Key.G:
                         OpenBoxes();
                         return;
@@ -290,14 +331,25 @@ public partial class DemoUi : CanvasLayer
             return;
 
         var click = _entry.WorldView.ScreenToWorld(GetViewport().GetMousePosition());
+        if (_activeTool != PondTool.Inspect)
+        {
+            ApplyPondTool(click);
+            return;
+        }
+
         var nearest = FindCreatureNear(click, 24f / _entry.WorldView.ViewScale);
         _selectedName = nearest?.Name;
         _entry.WorldView.SelectedName = _selectedName;
-        FindController()?.SetData(DemoKeys.InspectTarget, _selectedName ?? string.Empty);
+        if (_selectedName is null)
+            _entry.WorldView.FollowSelected = false;
+        InvokeWorldControl(new WorldControlCommand(
+            WorldControlStrategy.ActionSetInspectTarget,
+            StringValue: _selectedName ?? string.Empty));
         if (_selectedName is null)
             _inspector.Visible = false;
         else
             _inspector.Visible = true;
+        UpdateFollowButton();
         UpdateInspector();
     }
 
@@ -596,6 +648,12 @@ public partial class DemoUi : CanvasLayer
     /// <summary>Current pond controller for gameplay services.</summary>
     public ISndEntity? GameplayController => FindController();
 
+    /// <summary>Whether the pond view is currently visible and not in fast-forward.</summary>
+    public bool IsGameVisible => _ready && _gameVisible && !_fastForwarding;
+
+    /// <summary>Whether the player can interact directly with the pond HUD and hotkeys.</summary>
+    public bool IsGameInteractive => IsGameVisible && !_busy && !AnyModalVisible();
+
     /// <summary>Persists the current progression state after a UI unlock.</summary>
     internal void RefreshCampaignWorld()
     {
@@ -783,8 +841,6 @@ public partial class DemoUi : CanvasLayer
             if (_autoSaveTimer >= 60d && _entry.Context.Runtime.Deferred.IsPersistenceIdle)
             {
                 _autoSaveTimer = 0d;
-                PersistRealSeconds();
-                PersistGameplayProgression();
                 _pendingSaveSlot = DemoEntry.AutoSaveId;
                 _pending = PendingWork.SaveAfterRequest;
                 _busy = true;
@@ -906,6 +962,7 @@ public partial class DemoUi : CanvasLayer
         controller.SetData(DemoKeys.PendingCreatureSpawns, 0);
         controller.SetData(DemoKeys.PendingFoodSpawns, 0);
         _wallSeconds = 0d;
+        _entry.Session.WallSeconds = 0d;
         _realTimeWriteTimer = 0d;
         controller.SetData(DemoKeys.RealSeconds, 0f);
         controller.SetData(DemoKeys.FastForwardActive, false);
@@ -974,6 +1031,7 @@ public partial class DemoUi : CanvasLayer
         if (loadedController is not null)
         {
             _wallSeconds = ReadFloat(loadedController, DemoKeys.RealSeconds, 0f);
+            _entry.Session.WallSeconds = _wallSeconds;
             _realTimeWriteTimer = 0d;
             loadedController.SetData(DemoKeys.FastForwardActive, false);
             loadedController.SetData(DemoKeys.FastForwardProgress, 0f);
@@ -1226,10 +1284,17 @@ public partial class DemoUi : CanvasLayer
         RebuildSlots(true);
     }
 
-    private void SetGamePaused(bool paused)
+    private void SetGamePaused(bool paused) =>
+        InvokeWorldControl(new WorldControlCommand(
+            WorldControlStrategy.ActionSetPaused,
+            BoolValue: paused));
+
+    private bool InvokeWorldControl(WorldControlCommand command)
     {
         var controller = FindController();
-        controller?.SetData(DemoKeys.Paused, paused);
+        if (controller is null)
+            return false;
+        return controller.InvokeStrategy(WorldControlStrategy.StrategyId, command) is true;
     }
 
     private void ToggleHudPause()
@@ -1253,11 +1318,10 @@ public partial class DemoUi : CanvasLayer
 
     private void SetSpeed(int speed)
     {
-        var controller = FindController();
-        if (controller is null)
+        if (!InvokeWorldControl(new WorldControlCommand(
+                WorldControlStrategy.ActionSetSpeed,
+                IntValue: speed)))
             return;
-        controller.SetData(DemoKeys.Speed, speed);
-        controller.SetData(DemoKeys.Paused, false);
         _hud.Visible = true;
         _hintLabel.Visible = true;
         _shade.Visible = false;
@@ -1265,8 +1329,7 @@ public partial class DemoUi : CanvasLayer
 
     private void Feed()
     {
-        var controller = FindController();
-        if (controller is null || _feedCooldown > 0d)
+        if (_feedCooldown > 0d)
             return;
         var amount = Math.Max(0, Tuning.FeedFoodCount);
         if (amount == 0)
@@ -1275,8 +1338,10 @@ public partial class DemoUi : CanvasLayer
             return;
         }
 
-        var request = ReadInt(controller, DemoKeys.FeedRequest, 0);
-        controller.SetData(DemoKeys.FeedRequest, FeedRequestMath.Add(request, amount));
+        if (!InvokeWorldControl(new WorldControlCommand(
+                WorldControlStrategy.ActionFeed,
+                IntValue: amount)))
+            return;
         _feedCooldown = Tuning.FeedCooldownSeconds;
         ShowToast($"Dropped {amount} nutrients.");
     }
@@ -1386,6 +1451,7 @@ public partial class DemoUi : CanvasLayer
             _inspectorGenome.Text = string.Empty;
             _inspectorLook.Text = "Genome unavailable";
             _inspectorSwatch.Color = new Color(0.2f, 0.2f, 0.2f);
+            _inspectorBrain.Clear();
             return;
         }
 
@@ -1400,6 +1466,17 @@ public partial class DemoUi : CanvasLayer
         _inspectorTitle.AddThemeColorOverride("font_color", ToColor(look.Body));
         _inspectorSwatch.Color = ToColor(look.Body);
         _inspectorLook.Text = $"{look.ThemeName} · {look.PatternName}   {look.Body.ToHex()}";
+        var sensorText = ReadString(entity, DemoKeys.Sensors, "—");
+        var outputValues = new[]
+        {
+            ReadFloat(entity, DemoKeys.Drive, 0f),
+            ReadFloat(entity, DemoKeys.Turn, 0f),
+            ReadFloat(entity, DemoKeys.SpikeDrive, 0f),
+            ReadFloat(entity, DemoKeys.Aim, 0f),
+            ReadFloat(entity, DemoKeys.SprintDrive, 0f),
+        };
+        _inspectorBrain.SetGraph(v4Phenotype.Brain, ParseSensorFloats(sensorText), outputValues);
+        UpdateFollowButton();
         _inspectorStats.Text = string.Create(
             CultureInfo.InvariantCulture,
             $"Gen {ReadInt(entity, DemoKeys.Generation, 0)}    Energy {ReadFloat(entity, DemoKeys.Energy, 0f):0.0}/{phenotype.MaxEnergy:0}\n" +
@@ -1408,7 +1485,7 @@ public partial class DemoUi : CanvasLayer
             $"Size {phenotype.SizeScale:0.00}  Speed {phenotype.MoveSpeed:0}  Sense {phenotype.SenseRange:0}  Spike {phenotype.SpikeRadius:0}\n" +
             $"Battery {phenotype.SpikeBatteryOrgan}  Count {phenotype.SpikeCount}  Spread {phenotype.SpikeSpreadRadians * 180f / MathF.PI:0}°  Jitter {phenotype.SpikeJitterRadians * 180f / MathF.PI:0}°\n" +
             $"Outputs  {ReadString(entity, DemoKeys.Outputs, "—")}\n" +
-            $"Sensors  {ReadString(entity, DemoKeys.Sensors, "—")}");
+            $"Sensors  {sensorText}");
         _inspectorGenome.Text = $"V4 genome: {genome.GeneCount} genes, {v4Phenotype.Brain.Nodes.Count} neural nodes, " +
             $"{v4Phenotype.Brain.Edges.Count} synapses, {v4Phenotype.Body.Organs.Count} organs\n" +
             FormatGenome(genome.Body);
@@ -1591,12 +1668,10 @@ public partial class DemoUi : CanvasLayer
         }
 
         target = Mathf.Clamp(target, now + 0.1f, 86_400f);
-        controller.SetData(DemoKeys.FastForwardStart, now);
-        controller.SetData(DemoKeys.FastForwardTarget, target);
-        controller.SetData(DemoKeys.FastForwardProgress, 0f);
-        controller.SetData(DemoKeys.FastForwardActive, true);
-        controller.SetData(DemoKeys.Paused, false);
-        controller.SetData(DemoKeys.Accumulator, 0f);
+        InvokeWorldControl(new WorldControlCommand(
+            WorldControlStrategy.ActionStartFastForward,
+            FloatValue: now,
+            FloatValue2: target));
 
         HideAllPanels();
         _shade.Visible = false;
@@ -1624,6 +1699,7 @@ public partial class DemoUi : CanvasLayer
     private void UpdateFastForward(double delta)
     {
         _wallSeconds += delta;
+        _entry.Session.WallSeconds = _wallSeconds;
         _realTimeWriteTimer += delta;
         if (_realTimeWriteTimer >= 1d)
         {
@@ -1708,8 +1784,6 @@ public partial class DemoUi : CanvasLayer
         if (mark >= target - 0.05f)
             return;
         var saveId = IterateCheckpointSlot(mark);
-        PersistRealSeconds();
-        PersistGameplayProgression();
         SetGamePaused(true);
         _pendingSaveSlot = saveId;
         _pending = PendingWork.SaveAfterRequest;

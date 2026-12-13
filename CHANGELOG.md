@@ -13,6 +13,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 ### Added
 
+- **Evolution Demo organ visuals, live neural graph, observation tools, and
+  Origo showcase upgrades** — `EvolutionWorldView` now tracks dynamic viewport
+  sizing and renders organ silhouettes (armor plates, spike spears and
+  batteries, digestive/toxin cores, eyes, sprint wakes), distinct shapes for
+  soft/tough/toxic food, selected-creature sense and spike-aim overlays, and
+  deterministic `FastNoiseLite` pond bathymetry. The inspector embeds a live
+  `NeuralGraphView`, and players gain Follow Camera (`F`), Ecological View
+  filters (`V`), Star-Creature spotlight cycling (`Tab`), cursor-targeted pond
+  tools (`1`–`6`: inspect, drop soft/tough/toxic food, mutate, cull), an
+  Enrichment on/off toggle and Campaign reset in `UnlockOverlay`, background
+  `DiversitySparkline` sampling, `EvolutionEventObserver` chronicle notices,
+  and an in-game Origo console drawer (`~`) with custom `pond_*` commands.
+
+- **Evolution Demo framework contract alignment** — saves and shutdown flush
+  state and profiler handles through `BeforeSave`/`BeforeQuit` hooks,
+  `OvergrowthStrategy` explicitly orders `After` `evolution.world`, entities
+  spawn from `scene_aliases.map` and `snd_templates.map`, UI and console
+  commands route through `WorldControlStrategy`, and each ecology box persists
+  its deterministic XorShift128+ random streams in `SessionBlackboard`.
+
 - **Entity data removal and key inspection (`ISndDataAccess` / `IBlackboard`)** —
   added `RemoveData(string)` (notifying observers with `(oldValue, TypedData.Null)`),
   `ContainsData(string)`, and `GetDataKeys()` on `ISndDataAccess`, and
@@ -42,7 +62,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `KillPendingAllSessions` and before system deferred actions (such as saves),
   preventing name collisions on same-frame replacement and ensuring newly
   spawned entities are included in same-frame snapshots.
-
 - **`ISndContextContent` facet** — `ISndContext.Content` exposes template
   cloning, static file access, and the entry configuration path;
   `ctx.Content.Template` / `.FileAccess` / `.EntryConfigPath` replace the

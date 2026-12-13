@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -10,7 +11,9 @@ namespace Origo.EvolutionDemo;
 /// <summary>Per-progress-run gameplay host owning all ecology boxes.</summary>
 public sealed class EvolutionGameSession
 {
+    private const int MaxQueuedEvents = 16;
     private static readonly ConditionalWeakTable<ISessionRun, EvolutionGameSession> RunSessions = [];
+    private readonly ConcurrentQueue<string> _events = new();
     private readonly Func<ISessionManager> _sessionsProvider;
     private readonly BoxUnlockProfile _defaultProfile;
     private readonly List<EcologyBox> _boxes = [];
@@ -37,7 +40,26 @@ public sealed class EvolutionGameSession
     /// <summary>Foreground box runtime used by the visible UI.</summary>
     public GameplayRuntime Runtime => _foreground?.Runtime
         ?? throw new InvalidOperationException("No foreground ecology box is registered.");
+    public double WallSeconds { get; set; }
+    public bool EnrichmentSuppressed { get; set; }
     internal SimulationProfiler Profiler { get; } = SimulationProfiler.CreateFromEnvironment();
+
+    public void PushEvent(string message)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+            return;
+        while (_events.Count >= MaxQueuedEvents)
+            _events.TryDequeue(out _);
+        _events.Enqueue(message);
+    }
+
+    public bool TryDequeueEvent(out string? message) => _events.TryDequeue(out message);
+
+    public static bool TryForSession(ISessionRun session, out EvolutionGameSession? value)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return RunSessions.TryGetValue(session, out value);
+    }
 
     /// <summary>Binds a session to its owning box host.</summary>
     /// <param name="run">Mounted session.</param>

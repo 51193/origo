@@ -1,0 +1,23 @@
+{
+  "name": "corpse_template",
+  "node": {
+    "pairs": {
+      "main": "corpse"
+    }
+  },
+  "strategy": {
+    "lifecycle_indices": []
+  },
+  "data": {
+    "pairs": {
+      "evo.kind": {
+        "type": "String",
+        "data": "corpse"
+      },
+      "evo.corpseTimer": {
+        "type": "Single",
+        "data": 0.0
+      }
+    }
+  }
+}

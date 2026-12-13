@@ -3,13 +3,23 @@
     "name": "world_controller",
     "node": {
       "pairs": {
-        "main": "res://Origo/demo/WorldController.tscn"
+        "main": "world_controller"
       }
     },
     "strategy": {
       "lifecycle_indices": [
         "evolution.world",
         "evolution.overgrowth"
+      ],
+      "active_indices": [
+        "evolution.world.control"
+      ],
+      "observer_indices": [
+        {
+          "world_controller": [
+            "evolution.observer.events"
+          ]
+        }
       ]
     },
     "data": {

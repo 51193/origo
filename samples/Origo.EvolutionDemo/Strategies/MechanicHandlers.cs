@@ -20,6 +20,7 @@ internal sealed class DeathHandlerContext
     public required Random Rng { get; init; }
     public required List<SndMetaData> Mutations { get; init; }
     public required MechanicVariant Variant { get; init; }
+    public IStrategyContentReadAccess? Templates { get; init; }
     public int FoodAlive { get; set; }
     public int PendingFood { get; set; }
     public int NextFoodId { get; set; }
@@ -47,7 +48,8 @@ internal sealed class InstantFoodDeathHandler : IGameplayHandler<DeathHandlerCon
             context.Mutations.Add(EvolutionEntityFactory.Food(
                 EvolutionEntityFactory.FoodName(context.NextFoodId++),
                 foodPosition.X,
-                foodPosition.Y));
+                foodPosition.Y,
+                templates: context.Templates));
             context.FoodAlive++;
             context.PendingFood++;
         }
@@ -76,7 +78,8 @@ internal sealed class CorpsePulseDeathHandler : IGameplayHandler<DeathHandlerCon
             context.Position.X,
             context.Position.Y,
             Tuning.DeathFoodCount,
-            resolvedInterval));
+            resolvedInterval,
+            context.Templates));
         context.CorpsesCreated++;
     }
 }
@@ -90,6 +93,8 @@ internal sealed class SpawnPolicyContext
     public required List<SndMetaData> Metas { get; init; }
     public required string HandlerId { get; init; }
     public required MechanicVariant Variant { get; init; }
+    public IStrategyContentReadAccess? Templates { get; init; }
+    public bool EnrichmentSuppressed { get; init; }
     public int NextCreatureId { get; set; }
     public int NextLineageId { get; set; }
     public int SpawnedCreatures { get; set; }
@@ -111,6 +116,8 @@ internal sealed class FoodEnrichmentSpawnHandler : IGameplayHandler<SpawnPolicyC
     public void Execute(SpawnPolicyContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        if (context.EnrichmentSuppressed)
+            return;
         var session = context.Source.OwningSession;
         var chance = 0.08d;
         if (context.Variant.Data.TryGetValue("chance", out var rawChance)
@@ -142,7 +149,8 @@ internal sealed class FoodEnrichmentSpawnHandler : IGameplayHandler<SpawnPolicyC
             box.RootBase + lineage,
             "enrichment",
             0f,
-            box.Id));
+            box.Id,
+            templates: context.Templates));
         context.SpawnedCreatures++;
     }
 

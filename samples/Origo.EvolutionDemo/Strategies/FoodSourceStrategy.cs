@@ -75,7 +75,7 @@ public sealed class FoodSourceStrategy : LifecycleStrategyBase
         var patchIndex = ReadInt(entity, DemoKeys.PatchIndex, 0);
         var patchCount = Math.Max(1, ReadInt(entity, DemoKeys.PatchCount, 1));
         var seed = ReadInt(entity, DemoKeys.Seed, 1);
-        UpdateWalk(entity, seed, patchIndex, time);
+        UpdateWalk(entity, seed, time);
         var nextScan = ReadFloat(entity, DemoKeys.NextScanAt, 0f);
         if (time >= nextScan)
         {
@@ -129,7 +129,7 @@ public sealed class FoodSourceStrategy : LifecycleStrategyBase
             1f);
         var spawnCount = ReadInt(entity, DemoKeys.SourceSpawnCount, 0);
         var nextFoodId = Math.Max(1, ReadInt(entity, DemoKeys.SourceNextFoodId, 1));
-        var rng = new Random(unchecked((seed * 397) ^ (patchIndex * 7919) ^ (spawnCount * 104729)));
+        var rng = PersistentRandomAdapter.CreateOrResume(session.SessionBlackboard, "foodsource", seed);
         var metas = new List<SndMetaData>();
         for (var i = 0; i < Tuning.FoodSourceSpawnBurst; i++)
         {
@@ -167,7 +167,8 @@ public sealed class FoodSourceStrategy : LifecycleStrategyBase
                 string.Create(CultureInfo.InvariantCulture, $"foodsrc_{patchIndex}_{nextFoodId++}"),
                 point.X,
                 point.Y,
-                foodType: foodType));
+                foodType: foodType,
+                templates: ctx.Content));
         }
 
         if (metas.Count == 0)
@@ -188,6 +189,10 @@ public sealed class FoodSourceStrategy : LifecycleStrategyBase
                 Metas = metas,
                 HandlerId = spawnVariant.HandlerId,
                 Variant = spawnVariant,
+                Templates = ctx.Content,
+                EnrichmentSuppressed = EvolutionGameSession.TryForSession(session, out var evoSession)
+                    && evoSession is not null
+                    && evoSession.EnrichmentSuppressed,
                 NextCreatureId = nextCreature,
                 NextLineageId = nextLineage,
             };
@@ -231,7 +236,7 @@ public sealed class FoodSourceStrategy : LifecycleStrategyBase
         });
     }
 
-    private static void UpdateWalk(ISndEntity entity, int seed, int patchIndex, float time)
+    private static void UpdateWalk(ISndEntity entity, int seed, float time)
     {
         var nextWalk = ReadFloat(entity, DemoKeys.SourceWalkNextAt, 0f);
         if (time < nextWalk)
@@ -243,11 +248,10 @@ public sealed class FoodSourceStrategy : LifecycleStrategyBase
         var x = ReadFloat(entity, DemoKeys.X, 0f);
         var y = ReadFloat(entity, DemoKeys.Y, 0f);
         var steps = 0;
+        var rng = PersistentRandomAdapter.CreateOrResume(entity.OwningSession.SessionBlackboard, "foodsource", seed);
         while (time >= nextWalk && steps < 4)
         {
             walkStep++;
-            var rng = new Random(unchecked(
-                (seed * 397) ^ ((patchIndex + 1) * 7919) ^ (walkStep * 104729)));
             heading += (float)(((rng.NextDouble() * 2d) - 1d) * Tuning.FoodSourceWalkTurnRadians);
             x += MathF.Cos(heading) * speed * Math.Max(0.02f, Tuning.FoodSourceWalkIntervalSeconds);
             y += MathF.Sin(heading) * speed * Math.Max(0.02f, Tuning.FoodSourceWalkIntervalSeconds);

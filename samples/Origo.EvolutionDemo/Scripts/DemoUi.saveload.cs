@@ -50,8 +50,6 @@ public partial class DemoUi
         if (_busy)
             return;
         SetGamePaused(true);
-        PersistRealSeconds();
-        PersistGameplayProgression();
         _pendingSaveSlot = saveId;
         _pending = PendingWork.SaveAfterRequest;
         _busy = true;

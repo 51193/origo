@@ -53,6 +53,32 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
     }
 
     /// <inheritdoc/>
+    public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        ArgumentNullException.ThrowIfNull(ctx);
+        if (!EvolutionGameSession.TryForSession(entity.OwningSession, out var session) || session is null)
+            return;
+
+        if (entity.OwningSession.IsFrontSession)
+            entity.SetData(DemoKeys.RealSeconds, (float)session.WallSeconds);
+        GameplayStateSync.Save(entity, session.BoxFor(entity.OwningSession).Runtime);
+    }
+
+    /// <inheritdoc/>
+    public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        ArgumentNullException.ThrowIfNull(ctx);
+        if (!entity.OwningSession.IsFrontSession
+            || !EvolutionGameSession.TryForSession(entity.OwningSession, out var session)
+            || session is null)
+            return;
+
+        session.Profiler.Dispose();
+    }
+
+    /// <inheritdoc/>
     public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
     {
         ArgumentNullException.ThrowIfNull(entity);
@@ -229,7 +255,10 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
     private static void StartWorld(ISndEntity controller, IStrategyContext ctx)
     {
         var seed = ReadInt(controller, DemoKeys.Seed, 1);
-        var rng = new Random(seed);
+        var sessionBlackboard = controller.OwningSession.SessionBlackboard;
+        var rng = PersistentRandomAdapter.CreateOrResume(sessionBlackboard, "world", seed, reset: true);
+        _ = PersistentRandomAdapter.CreateOrResume(sessionBlackboard, "overgrowth", seed, reset: true);
+        _ = PersistentRandomAdapter.CreateOrResume(sessionBlackboard, "foodsource", seed, reset: true);
         var box = EvolutionGameSession.ForSession(controller.OwningSession).BoxFor(controller.OwningSession);
         var foodPreset = Math.Clamp(ReadInt(controller, DemoKeys.FoodPreset, 1), 0, 2);
         var patchCount = Math.Clamp(ReadInt(controller, DemoKeys.FoodPatchCount, Tuning.FoodPatchCount), 0, 64);
@@ -287,7 +316,7 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
         }
 
         for (var patch = 0; patch < patchCount; patch++)
-            metas.Add(CreateFoodSourceMeta(SourceName(patch), patch, patchCount, seed));
+            metas.Add(CreateFoodSourceMeta(SourceName(patch), patch, patchCount, seed, templates: ctx.Content));
         controller.SetData(DemoKeys.FoodPatchCount, patchCount);
         controller.SetData(DemoKeys.NextSourceIndex, patchCount);
         controller.SetData(DemoKeys.PendingSourceSpawns, 0);
@@ -1023,7 +1052,7 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
             var radius = Tuning.PondRadius * (0.35f + (0.45f * ((index % 5) / 4f)));
             world.Mutations.Add(CreateFoodSourceMeta(
                 SourceName(index), index, Math.Max(patchCount, index + 1), seed,
-                MathF.Cos(angle) * radius, MathF.Sin(angle) * radius));
+                MathF.Cos(angle) * radius, MathF.Sin(angle) * radius, world.SndContext.Content));
         }
 
         controller.SetData(DemoKeys.NextSourceIndex, nextIndex);
@@ -1036,21 +1065,9 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
         int patchCount,
         int seed,
         float? x = null,
-        float? y = null)
-    {
-        var builder = new SndMetaFluentBuilder(name)
-            .SetNode("main", EvolutionEntityFactory.FoodScene)
-            .SetString(DemoKeys.Kind, DemoKeys.FoodSourceKind)
-            .SetInt(DemoKeys.PatchIndex, patchIndex)
-            .SetInt(DemoKeys.PatchCount, Math.Max(patchCount, patchIndex + 1))
-            .SetInt(DemoKeys.Seed, seed)
-            .AddLifecycleStrategy("evolution.foodsource");
-        if (x is { } px)
-            builder.SetFloat(DemoKeys.X, px);
-        if (y is { } py)
-            builder.SetFloat(DemoKeys.Y, py);
-        return builder.Build();
-    }
+        float? y = null,
+        IStrategyContentReadAccess? templates = null) =>
+        EvolutionEntityFactory.FoodSource(name, patchIndex, patchCount, seed, x, y, templates);
 
     private static SndMetaData CreateCreatureMeta(
         string name,
@@ -1065,7 +1082,8 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
         int rootLineage,
         string spawnOrigin,
         float cooldown,
-        string rootOriginBox) =>
+        string rootOriginBox,
+        IStrategyContentReadAccess? templates = null) =>
         EvolutionEntityFactory.Creature(
             name,
             genome,
@@ -1079,23 +1097,26 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
             rootLineage,
             spawnOrigin,
             cooldown,
-            rootOriginBox);
+            rootOriginBox,
+            templates);
 
     private static SndMetaData CreateFoodMeta(
         string name,
         float x,
         float y,
         bool fromCorpse = false,
-        FoodType foodType = FoodType.Soft) =>
-        EvolutionEntityFactory.Food(name, x, y, fromCorpse, foodType);
+        FoodType foodType = FoodType.Soft,
+        IStrategyContentReadAccess? templates = null) =>
+        EvolutionEntityFactory.Food(name, x, y, fromCorpse, foodType, templates);
 
     private static SndMetaData CreateCorpseMeta(
         string name,
         float x,
         float y,
         int foodRemaining,
-        float intervalSeconds) =>
-        EvolutionEntityFactory.Corpse(name, x, y, foodRemaining, intervalSeconds);
+        float intervalSeconds,
+        IStrategyContentReadAccess? templates = null) =>
+        EvolutionEntityFactory.Corpse(name, x, y, foodRemaining, intervalSeconds, templates);
 
     internal static NumericsVector2 ClampToPond(NumericsVector2 position, float margin)
     {

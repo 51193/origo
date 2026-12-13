@@ -48,6 +48,7 @@ public partial class UnlockOverlay : CanvasLayer
             Text = "Unlocks (U)",
             CustomMinimumSize = new Vector2(130f, 36f),
             FocusMode = Control.FocusModeEnum.None,
+            Visible = false,
         };
         _openButton.AddThemeColorOverride("font_color", TextColor);
         _openButton.SetAnchorsPreset(Control.LayoutPreset.BottomLeft);
@@ -111,9 +112,24 @@ public partial class UnlockOverlay : CanvasLayer
         _rows.AddThemeConstantOverride("separation", 6);
         scroll.AddChild(_rows);
 
-        var close = new Button { Text = "Close (Esc)" };
+        var footer = new HBoxContainer();
+        footer.AddThemeConstantOverride("separation", 8);
+        var resetCampaign = new Button { Text = "Reset Campaign", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        resetCampaign.Pressed += () =>
+        {
+            _entry.Session.Runtime.ResetCampaignProgression();
+            _entry.Session.EnrichmentSuppressed = false;
+            _entry.Ui.RefreshCampaignWorld();
+            _entry.Ui.PersistGameplayProgression();
+            _contentFingerprint = string.Empty;
+            Refresh();
+            _entry.Ui.ShowToast("Campaign progression reset to primordial start.");
+        };
+        footer.AddChild(resetCampaign);
+        var close = new Button { Text = "Close (Esc)", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         close.Pressed += Close;
-        column.AddChild(close);
+        footer.AddChild(close);
+        column.AddChild(footer);
         foreach (var milestone in _entry.Session.Runtime.Progression.CompletedMilestones)
             _knownMilestones.Add(milestone);
     }
@@ -121,7 +137,12 @@ public partial class UnlockOverlay : CanvasLayer
     public override void _Process(double delta)
     {
         var runtime = _entry.Session.Runtime;
-        if (!_panel.Visible)
+        var canShowButton = _entry.Ui.IsGameInteractive;
+        if (_panel.Visible && !_entry.Ui.IsGameVisible)
+            Close();
+        _openButton.Visible = canShowButton && !_panel.Visible;
+
+        if (!_panel.Visible && _openButton.Visible)
             _openButton.Text = $"Unlocks (U) · {runtime.Progression.Points:N0} EP";
         var completed = runtime.Progression.CompletedMilestones;
         foreach (var milestone in completed)
@@ -146,10 +167,15 @@ public partial class UnlockOverlay : CanvasLayer
         if (key.Keycode == Key.U)
         {
             if (_panel.Visible)
+            {
                 Close();
-            else
+                GetViewport().SetInputAsHandled();
+            }
+            else if (_entry.Ui.IsGameInteractive)
+            {
                 Open();
-            GetViewport().SetInputAsHandled();
+                GetViewport().SetInputAsHandled();
+            }
         }
         else if (key.Keycode == Key.Escape && _panel.Visible)
         {
@@ -169,7 +195,7 @@ public partial class UnlockOverlay : CanvasLayer
     private void Close()
     {
         _panel.Visible = false;
-        _openButton.Visible = true;
+        _openButton.Visible = _entry.Ui.IsGameInteractive;
         _root.MouseFilter = Control.MouseFilterEnum.Ignore;
     }
 
@@ -182,7 +208,7 @@ public partial class UnlockOverlay : CanvasLayer
             ? string.Create(CultureInfo.InvariantCulture,
                 $"Evolution points: {runtime.Progression.Points:N0}")
             : string.Create(CultureInfo.InvariantCulture,
-                $"Evolution points: {runtime.Progression.Points:N0} · next: {MilestoneName(next.Id)}");
+                $"Evolution points: {runtime.Progression.Points:N0} · next: {MilestoneName(next.Id)} ({FormatMilestoneGoal(next)})");
         var fingerprint = UnlockShopState.Fingerprint(runtime.Content, runtime.Progression);
         if (string.Equals(fingerprint, _contentFingerprint, StringComparison.Ordinal)
             && _rows.GetChildCount() > 0)
@@ -205,27 +231,77 @@ public partial class UnlockOverlay : CanvasLayer
             _rows.AddChild(BuildRow(runtime, unlock));
     }
 
+    private static string FormatMilestoneGoal(MilestoneDefinition milestone) =>
+        string.Create(CultureInfo.InvariantCulture, $"{milestone.EventKey} ≥ {milestone.Threshold:0.#} (+{milestone.RewardPoints:N0} EP)");
+
+    private static string FormatPrerequisites(GameplayRuntime runtime, UnlockDefinition unlock)
+    {
+        if (unlock.Prerequisites.Count == 0)
+            return string.Empty;
+        var names = unlock.Prerequisites.Select(id =>
+            runtime.Content.Unlocks.TryGetValue(id, out var prerequisite) ? prerequisite.Title : id);
+        return $" · after {string.Join(", ", names)}";
+    }
+
+    private static string FormatLockReason(GameplayRuntime runtime, UnlockDefinition unlock)
+    {
+        if (runtime.Progression.Mode == GameplayMode.Sandbox)
+            return "Sandbox";
+        var missingMilestones = unlock.RequiredMilestones
+            .Where(id => !runtime.Progression.CompletedMilestones.Contains(id))
+            .Select(MilestoneName)
+            .ToArray();
+        if (missingMilestones.Length > 0)
+            return $"Requires milestone: {string.Join(", ", missingMilestones)}";
+        var deficit = unlock.Cost - runtime.Progression.Points;
+        return deficit > 0
+            ? string.Create(CultureInfo.InvariantCulture, $"Need {deficit:N0} more EP")
+            : string.Empty;
+    }
+
     private HBoxContainer BuildRow(GameplayRuntime runtime, UnlockDefinition unlock)
     {
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 10);
+        var unlocked = runtime.Unlocks.IsUnlocked(unlock.Id);
+        var canUnlock = !unlocked && runtime.Unlocks.CanUnlock(unlock.Id);
+        var lockReason = unlocked || canUnlock ? string.Empty : FormatLockReason(runtime, unlock);
+        var subtitle = $"{unlock.Category} · {unlock.Cost:N0} EP{FormatPrerequisites(runtime, unlock)}";
+        if (lockReason.Length > 0)
+            subtitle += $" · {lockReason}";
         var text = new Label
         {
-            Text = $"{unlock.Title}\n{unlock.Category} · {unlock.Cost:N0} EP" +
-                   (unlock.Prerequisites.Count > 0
-                       ? $" · requires {string.Join(", ", unlock.Prerequisites)}"
-                       : string.Empty),
+            Text = $"{unlock.Title}\n{subtitle}",
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         };
-        text.AddThemeColorOverride("font_color", TextColor);
+        text.AddThemeColorOverride("font_color", unlocked || canUnlock ? TextColor : MutedColor);
         row.AddChild(text);
 
-        var unlocked = runtime.Unlocks.IsUnlocked(unlock.Id);
+        if (unlocked && string.Equals(unlock.Id, "unlock.spawn.enrichment", StringComparison.Ordinal))
+        {
+            var toggle = new Button
+            {
+                Text = _entry.Session.EnrichmentSuppressed ? "Paused" : "Active",
+                CustomMinimumSize = new Vector2(100f, 36f),
+            };
+            toggle.Pressed += () =>
+            {
+                _entry.Session.EnrichmentSuppressed = !_entry.Session.EnrichmentSuppressed;
+                _contentFingerprint = string.Empty;
+                Refresh();
+                _entry.Ui.ShowToast(_entry.Session.EnrichmentSuppressed
+                    ? "Enrichment founder injection paused."
+                    : "Enrichment founder injection active.");
+            };
+            row.AddChild(toggle);
+            return row;
+        }
+
         var button = new Button
         {
-            Text = unlocked ? "Unlocked" : "Unlock",
-            Disabled = unlocked || !runtime.Unlocks.CanUnlock(unlock.Id),
+            Text = unlocked ? "Unlocked" : canUnlock ? "Unlock" : "Locked",
+            Disabled = unlocked || !canUnlock,
             CustomMinimumSize = new Vector2(100f, 36f),
         };
         button.Pressed += () =>
