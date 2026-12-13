@@ -18,8 +18,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `Origo.Match3Demo.Logic.Tests`) showcasing procedural faceted 3D gemstone
   entities with 3-point lighting, score/combo-scaled camera shake and burst VFX,
   a 3D-backed Main Menu with bilingual ZH/EN localization persisted via
-  `SystemBlackboard`, a Peglin-style 3D side battle corridor with approaching
-  Goblin/Orc/Golem waves and Game Over state, a 35-augment Hextech-style
+  `SystemBlackboard`, a Blood Moon Gothic Cathedral side battle corridor with a
+  Vampire Hunter hero fighting Bat-Fiend, Vampire Noble, and Blood Gargoyle
+  waves and Game Over state, a 35-augment Hextech-style
   3-choose-1 draft system with Silver/Gold/Prismatic tiers, multi-stage
   prerequisite chains, live board expansion (8x8 → 9x9 → 10x10), and cooldown
   active skills (`Q`/`W`/`E`), multi-match special tiles (`LineH`, `LineV`,
