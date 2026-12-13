@@ -146,6 +146,104 @@ public sealed class Match3SessionIntegrationTests
         Assert.Equal(loadedBoard.GetData<int>(Match3Keys.BoardScore), loadedHud.GetData<int>(Match3Keys.HudObservedScore));
     }
 
+    [Fact]
+    public void ValidSwap_EnteringFallingPhase_StationaryTilesHaveFromEqualToGrid()
+    {
+        using var host = CreateMatch3Host();
+        var session = host.Runtime.SessionManager.ForegroundSession!;
+        var board = session.FindByName(Match3Keys.BoardEntityName)!;
+
+        // Set up a deterministic horizontal swap (1,3) <-> (2,3) that forms a vertical 3-match
+        // in column 1 at y=2,3,4 while leaving the swapped-out tile at (2,3) untouched!
+        BoardStateHelper.BuildGrid(board, out var map);
+        map[new CellPos(1, 2)].SetData(Match3Keys.TileColor, 0);
+        map[new CellPos(1, 4)].SetData(Match3Keys.TileColor, 0);
+        map[new CellPos(1, 3)].SetData(Match3Keys.TileColor, 1);
+        map[new CellPos(2, 3)].SetData(Match3Keys.TileColor, 0);
+        // Ensure (2,2), (2,4), (3,3) do not accidentally match color 1 so (2,3) stays untouched.
+        map[new CellPos(2, 2)].SetData(Match3Keys.TileColor, 2);
+        map[new CellPos(2, 4)].SetData(Match3Keys.TileColor, 3);
+        map[new CellPos(3, 3)].SetData(Match3Keys.TileColor, 4);
+
+        board.InvokeStrategy(Match3Keys.BoardTrySwapActive,
+            JsonSerializer.Serialize(new SwapRequest(1, 3, 2, 3)));
+
+        // Advance frame by frame until the board enters PhaseFalling.
+        var enteredFalling = false;
+        for (var i = 0; i < 120; i++)
+        {
+            host.DriveFrame(0.05);
+            var phase = board.GetData<string>(Match3Keys.BoardPhase);
+            if (string.Equals(phase, Match3Keys.PhaseFalling, StringComparison.Ordinal))
+            {
+                enteredFalling = true;
+                break;
+            }
+        }
+
+        Assert.True(enteredFalling, "Board should enter falling phase after a valid swap clears tiles.");
+
+        // During PhaseFalling, tiles may only fall vertically (FromX == GridX, FromY >= GridY).
+        // A stale horizontal FromX != GridX from the prior swap causes an untouched neighbor to jump!
+        foreach (var entity in session.GetEntities())
+        {
+            if (entity.IsPendingKill)
+                continue;
+            if (!string.Equals(entity.TryGetData<string>(Match3Keys.TileKind).value, "tile", StringComparison.Ordinal))
+                continue;
+
+            var gx = entity.GetData<int>(Match3Keys.TileGridX);
+            var gy = entity.GetData<int>(Match3Keys.TileGridY);
+            var fx = entity.GetData<int>(Match3Keys.TileFromX);
+            var fy = entity.GetData<int>(Match3Keys.TileFromY);
+
+            Assert.Equal(gx, fx);
+            Assert.True(fy >= gy, $"Tile at ({gx},{gy}) had stale FromY={fy} < GridY={gy} when entering PhaseFalling.");
+        }
+    }
+
+    [Fact]
+    public void BoardExpandDuringClearingPhase_DoesNotSpawnDuplicateGhostTiles()
+    {
+        using var host = CreateMatch3Host();
+        var session = host.Runtime.SessionManager.ForegroundSession!;
+        var board = session.FindByName(Match3Keys.BoardEntityName)!;
+
+        var (a, b) = FindSwap(board, wantMatch: true);
+        board.InvokeStrategy(Match3Keys.BoardTrySwapActive,
+            JsonSerializer.Serialize(new SwapRequest(a.X, a.Y, b.X, b.Y)));
+
+        // Advance right up to the end of PhaseClearing (the exact window when an Augment Draft
+        // pauses the game on kill and the player picks Board Expand 9x9).
+        while (!string.Equals(board.GetData<string>(Match3Keys.BoardPhase), Match3Keys.PhaseClearing, StringComparison.Ordinal))
+            host.DriveFrame(0.05);
+
+        // Fast-forward near the end of clearing so the very next DriveFrame triggers CompleteClearPhase.
+        board.SetData(Match3Keys.BoardPhaseTimer, Match3Keys.ClearDuration);
+
+        // Expand board from 8x8 -> 9x9 between frames (just like a UI AugmentPick click).
+        board.InvokeStrategy(Match3Keys.BoardApplyConfigActive,
+            JsonSerializer.Serialize(new BoardConfigRequest(9, Match3Keys.DefaultColorCount)));
+
+        DriveUntilReady(host);
+
+        Assert.Equal(9, board.GetData<int>(Match3Keys.BoardWidth));
+        Assert.Equal(9, board.GetData<int>(Match3Keys.BoardHeight));
+        Assert.Equal(81, CountLiveTiles(session));
+
+        var seen = new System.Collections.Generic.HashSet<CellPos>();
+        foreach (var entity in session.GetEntities())
+        {
+            if (entity.IsPendingKill)
+                continue;
+            if (!string.Equals(entity.TryGetData<string>(Match3Keys.TileKind).value, "tile", StringComparison.Ordinal))
+                continue;
+
+            var pos = new CellPos(entity.GetData<int>(Match3Keys.TileGridX), entity.GetData<int>(Match3Keys.TileGridY));
+            Assert.True(seen.Add(pos), $"Duplicate ghost tile detected at ({pos.X},{pos.Y}) after board expansion!");
+        }
+    }
+
     private static OrigoHost CreateMatch3Host()
     {
         var fs = new TestMemoryFileSystem();

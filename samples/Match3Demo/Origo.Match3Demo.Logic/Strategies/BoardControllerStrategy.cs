@@ -215,6 +215,9 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         board.RemoveData(Match3Keys.PendingClears);
         board.RemoveData(Match3Keys.PendingSpecials);
 
+        // Ensure all stationary tiles have From == Grid before applying gravity drops.
+        SnapAllTilesToGrid(board);
+
         // Compute downward gravity and top refills on the post-clear grid.
         var colorCount = board.GetData<int>(Match3Keys.BoardColorCount);
         var gravity = GravityAndShuffle.ComputeGravity(
@@ -323,6 +326,7 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         int combo,
         IStrategyContext ctx)
     {
+        SnapAllTilesToGrid(board);
         board.SetData(Match3Keys.BoardCombo, combo);
         var best = board.GetData<int>(Match3Keys.BoardBestCombo);
         if (combo > best)

@@ -25,6 +25,8 @@ public partial class BattleArenaRenderer : Node
     private readonly List<ActiveProjectile> _projectiles = [];
     private readonly List<ActiveDeathBurst> _bursts = [];
     private readonly List<ActiveSmitePillar> _smites = [];
+    private readonly List<ActiveShockRing> _rings = [];
+    private readonly List<TimedFxNode> _timedFx = [];
     private readonly Random _rng = new(20261214);
 
     private ISessionRun? _trackedSession;
@@ -32,7 +34,10 @@ public partial class BattleArenaRenderer : Node
     private int _lastMeteorSeq;
     private int _lastCurseSeq;
     private float _elapsed;
-    private float _heroRecoil;
+    private float _heroRecoilPos;
+    private float _heroRecoilVel;
+    private float _heroAttackGlow;
+    private OmniLight3D? _muzzleFlashLight;
 
     private Node3D? _arenaRoot;
     private GothicCharacterFactory.ArenaStageHandles? _stageHandles;
@@ -77,7 +82,9 @@ public partial class BattleArenaRenderer : Node
             _lastAttackSeq = battle.TryGetData<int>(Match3Keys.BattleLastAttackSeq).value;
             _lastMeteorSeq = battle.TryGetData<int>(Match3Keys.BattleMeteorSeq).value;
             _lastCurseSeq = battle.TryGetData<int>(Match3Keys.BattleCurseCastSeq).value;
-            _heroRecoil = 0f;
+            _heroRecoilPos = 0f;
+            _heroRecoilVel = 0f;
+            _heroAttackGlow = 0f;
             ResetVisuals();
             BuildArenaStage(arenaHost);
         }
@@ -87,8 +94,43 @@ public partial class BattleArenaRenderer : Node
         var frozen = battle.TryGetData<float>(Match3Keys.AugmentsFreezeTimer).value > 0.01f;
         var attackSeq = battle.TryGetData<int>(Match3Keys.BattleLastAttackSeq).value;
         var attackDamage = battle.TryGetData<int>(Match3Keys.BattleLastAttackDamage).value;
+        var attackTargetId = battle.TryGetData<int>(Match3Keys.BattleLastAttackTargetId).value;
         var meteorSeq = battle.TryGetData<int>(Match3Keys.BattleMeteorSeq).value;
         var curseSeq = battle.TryGetData<int>(Match3Keys.BattleCurseCastSeq).value;
+
+        // Resolve bolt target BEFORE SyncEnemies removes enemies slain by this exact shot.
+        if (attackSeq > _lastAttackSeq)
+        {
+            _lastAttackSeq = attackSeq;
+            var isHeavy = attackDamage >= 120;
+            _heroRecoilVel = isHeavy ? -3.4f : -2.3f;
+            _heroAttackGlow = 1.0f;
+
+            float targetX;
+            bool hitRealEnemy;
+            if (attackTargetId > 0 && _enemyVisuals.TryGetValue(attackTargetId, out var hitVis))
+            {
+                targetX = hitVis.VisualX;
+                hitRealEnemy = true;
+            }
+            else if (enemies.Count > 0)
+            {
+                targetX = DistanceToWorldX(GetClosestDistance(enemies));
+                hitRealEnemy = true;
+            }
+            else
+            {
+                // Empty corridor: fly all the way into the Crypt Portal instead of vanishing mid-air!
+                targetX = _portalWorldX + 0.15f;
+                hitRealEnemy = false;
+            }
+
+            SpawnSilverBolt(targetX, attackDamage, hitRealEnemy);
+        }
+        else if (attackSeq < _lastAttackSeq)
+        {
+            _lastAttackSeq = attackSeq;
+        }
 
         SyncEnemies(enemies, frozen, dt);
 
@@ -112,25 +154,13 @@ public partial class BattleArenaRenderer : Node
             _lastMeteorSeq = meteorSeq;
         }
 
-        if (attackSeq > _lastAttackSeq)
-        {
-            _lastAttackSeq = attackSeq;
-            _heroRecoil = 1.0f;
-            var targetX = enemies.Count > 0
-                ? DistanceToWorldX(GetClosestDistance(enemies))
-                : _heroWorldX + 2.6f;
-            SpawnSilverBolt(targetX, attackDamage);
-        }
-        else if (attackSeq < _lastAttackSeq)
-        {
-            _lastAttackSeq = attackSeq;
-        }
-
         AnimateHero(gameOver, dt);
         AnimateCathedral();
         UpdateProjectiles(dt);
         UpdateDeathBursts(dt);
         UpdateSmitePillars(dt);
+        UpdateShockRings(dt);
+        UpdateTimedFx(dt);
     }
 
     private void BuildArenaStage(Node3D root)
@@ -145,6 +175,17 @@ public partial class BattleArenaRenderer : Node
         _heroRig = GothicCharacterFactory.BuildVampireHunter();
         _heroRig.Root.Position = new Vector3(_heroWorldX, _floorWorldY, _arenaWorldZ);
         root.AddChild(_heroRig.Root);
+
+        _muzzleFlashLight = new OmniLight3D
+        {
+            Name = "HeroMuzzleFlashLight",
+            Position = new Vector3(_heroWorldX + 0.65f, _floorWorldY + 0.92f, _arenaWorldZ + 0.45f),
+            LightColor = new Color(0.75f, 0.92f, 1.0f),
+            LightEnergy = 0f,
+            OmniRange = 3.8f,
+            OmniAttenuation = 1.5f
+        };
+        root.AddChild(_muzzleFlashLight);
 
         _enemiesRoot = new Node3D { Name = "Enemies" };
         root.AddChild(_enemiesRoot);
@@ -162,60 +203,63 @@ public partial class BattleArenaRenderer : Node
         foreach (var state in enemies)
         {
             liveIds.Add(state.Id);
+            var targetX = DistanceToWorldX(state.Distance);
             if (!_enemyVisuals.TryGetValue(state.Id, out var vis))
             {
                 var rig = GothicCharacterFactory.BuildUndeadEnemy(state);
                 _enemiesRoot.AddChild(rig.Root);
-                vis = new EnemyVisual { Rig = rig, Kind = state.Kind, LastHp = state.Hp };
+                vis = new EnemyVisual
+                {
+                    Rig = rig,
+                    Kind = state.Kind,
+                    LastHp = state.Hp,
+                    VisualX = targetX,
+                    VisualVelX = 0f
+                };
                 _enemyVisuals[state.Id] = vis;
             }
 
             if (state.Hp < vis.LastHp)
+            {
                 vis.HitFlash = 1.0f;
-            vis.LastHp = state.Hp;
-            vis.HitFlash = MathF.Max(0f, vis.HitFlash - dt * 5.2f);
+                // Crisp physical knockback impulse away from the Vampire Hunter's bolt.
+                vis.VisualVelX += state.IsBoss ? 1.15f : 2.35f;
+            }
 
-            var wx = DistanceToWorldX(state.Distance);
+            vis.LastHp = state.Hp;
+            vis.HitFlash = MathF.Max(0f, vis.HitFlash - dt * 5.8f);
+
+            // Second-order damped spring tracking logical X so knockback recoils smoothly.
+            var springAcc = (targetX - vis.VisualX) * 110f - vis.VisualVelX * 16f;
+            vis.VisualVelX += springAcc * dt;
+            vis.VisualX += vis.VisualVelX * dt;
+
+            // Grounded gait or winged hover — ZERO cheap rubber sprite stretching!
             var bob = frozen
                 ? 0f
                 : state.Kind switch
                 {
-                    BattleEnemyKind.Goblin => 0.22f + MathF.Sin(_elapsed * 8.5f + state.Id * 1.3f) * 0.14f,
-                    BattleEnemyKind.Banshee => 0.26f + MathF.Sin(_elapsed * 4.2f + state.Id) * 0.11f,
-                    BattleEnemyKind.Orc => MathF.Abs(MathF.Sin(_elapsed * 4.5f + state.Id)) * 0.06f,
-                    BattleEnemyKind.Boss => 0.10f + MathF.Sin(_elapsed * 2.6f + state.Id) * 0.08f,
-                    _ => MathF.Abs(MathF.Sin(_elapsed * 3.4f + state.Id)) * 0.05f
+                    BattleEnemyKind.Goblin => 0.22f + MathF.Sin(_elapsed * 6.8f + state.Id * 1.3f) * 0.12f,
+                    BattleEnemyKind.Banshee => 0.26f + MathF.Sin(_elapsed * 3.6f + state.Id) * 0.09f,
+                    BattleEnemyKind.Orc => MathF.Abs(MathF.Sin(_elapsed * 4.2f + state.Id)) * 0.055f,
+                    BattleEnemyKind.Boss => 0.12f + MathF.Sin(_elapsed * 2.4f + state.Id) * 0.07f,
+                    _ => MathF.Abs(MathF.Sin(_elapsed * 3.2f + state.Id)) * 0.045f
                 };
 
-            vis.Rig.Root.Position = new Vector3(wx, _floorWorldY + bob, _arenaWorldZ);
+            vis.Rig.Root.Position = new Vector3(vis.VisualX, _floorWorldY + bob, _arenaWorldZ);
+            vis.Rig.Sprite.Scale = Vector3.One;
 
-            // HD-2D expressive sprite squash/stretch and tilt animation
-            if (!frozen)
-            {
-                var stridePhase = _elapsed * (state.Kind == BattleEnemyKind.Goblin ? 8.5f : 4.2f) + state.Id * 1.7f;
-                var squash = 1f + MathF.Sin(stridePhase) * 0.045f;
-                vis.Rig.Sprite.Scale = new Vector3(2f - squash, squash, 1f);
-                vis.Rig.Sprite.RotationDegrees = new Vector3(0f, 0f, MathF.Sin(stridePhase * 0.5f) * 3.5f);
-            }
+            // Subtle physical lean from knockback velocity + gentle flying bank angle.
+            var leanDeg = Mathf.Clamp(-vis.VisualVelX * 4.5f, -14f, 14f);
+            if (!frozen && (state.Kind == BattleEnemyKind.Goblin || state.Kind == BattleEnemyKind.Banshee))
+                leanDeg += MathF.Sin(_elapsed * 3.2f + state.Id) * 2.2f;
+            vis.Rig.Sprite.RotationDegrees = new Vector3(0f, 0f, leanDeg);
 
-            // Modulate feedback: hit flash > frozen stasis > close danger > normal
-            if (vis.HitFlash > 0.01f)
-            {
-                vis.Rig.Sprite.Modulate = Colors.White.Lerp(new Color(2.2f, 2.0f, 1.9f), vis.HitFlash);
-            }
-            else if (frozen)
-            {
-                vis.Rig.Sprite.Modulate = new Color(0.55f, 0.88f, 1.35f);
-            }
-            else if (state.Distance < 2.6f)
-            {
-                var pulse = 0.5f + 0.5f * MathF.Sin(_elapsed * 11f);
-                vis.Rig.Sprite.Modulate = Colors.White.Lerp(new Color(1.45f, 0.58f, 0.58f), pulse);
-            }
-            else
-            {
-                vis.Rig.Sprite.Modulate = Colors.White;
-            }
+            // Shader-driven status feedback: crisp hit flash, ice glaze, and crimson danger rim.
+            vis.Rig.Sprite.SetInstanceShaderParameter("hit_flash", vis.HitFlash);
+            vis.Rig.Sprite.SetInstanceShaderParameter("frost_amount", frozen ? 1.0f : 0.0f);
+            vis.Rig.Sprite.SetInstanceShaderParameter("danger_rim", !frozen && state.Distance < 2.6f ? 1.0f : 0.0f);
+            vis.Rig.Sprite.SetInstanceShaderParameter("sway_strength", frozen ? 0.0f : vis.Rig.SwayStrength);
 
             // Update overhead HP bar
             var ratio = state.MaxHp > 0 ? Mathf.Clamp((float)state.Hp / state.MaxHp, 0.01f, 1f) : 0.01f;
@@ -247,21 +291,30 @@ public partial class BattleArenaRenderer : Node
         if (_heroRig is null || !GodotObject.IsInstanceValid(_heroRig.Root))
             return;
 
-        _heroRecoil = MathF.Max(0f, _heroRecoil - dt * 5.0f);
+        _heroAttackGlow = MathF.Max(0f, _heroAttackGlow - dt * 5.5f);
+        if (_muzzleFlashLight is not null && GodotObject.IsInstanceValid(_muzzleFlashLight))
+            _muzzleFlashLight.LightEnergy = _heroAttackGlow * 1.45f;
+
         if (gameOver)
         {
             _heroRig.Root.RotationDegrees = _heroRig.Root.RotationDegrees.Lerp(new Vector3(0f, 0f, 82f), Mathf.Min(1f, dt * 8f));
             return;
         }
 
-        var breathe = 1f + 0.03f * MathF.Sin(_elapsed * 3.0f);
-        var kickX = -_heroRecoil * 0.16f;
-        _heroRig.Root.Position = new Vector3(_heroWorldX + kickX, _floorWorldY, _arenaWorldZ);
-        _heroRig.Root.RotationDegrees = new Vector3(0f, 0f, _heroRecoil * 7f);
-        _heroRig.Sprite.Scale = new Vector3(1f + _heroRecoil * 0.08f, breathe - _heroRecoil * 0.05f, 1f);
-        _heroRig.Sprite.Modulate = _heroRecoil > 0.1f
-            ? Colors.White.Lerp(new Color(1.25f, 1.35f, 1.55f), _heroRecoil)
-            : Colors.White;
+        // Second-order damped recoil spring in X (crisp kick-back on bolt fire, smooth recovery; ZERO sprite stretching).
+        var recoilAcc = -_heroRecoilPos * 185f - _heroRecoilVel * 20f;
+        _heroRecoilVel += recoilAcc * dt;
+        _heroRecoilPos += _heroRecoilVel * dt;
+        if (MathF.Abs(_heroRecoilPos) < 0.001f && MathF.Abs(_heroRecoilVel) < 0.01f)
+        {
+            _heroRecoilPos = 0f;
+            _heroRecoilVel = 0f;
+        }
+
+        _heroRig.Root.Position = new Vector3(_heroWorldX + _heroRecoilPos, _floorWorldY, _arenaWorldZ);
+        _heroRig.Root.RotationDegrees = new Vector3(0f, 0f, Mathf.Clamp(-_heroRecoilPos * 24f, -8f, 10f));
+        _heroRig.Sprite.Scale = Vector3.One;
+        _heroRig.Sprite.SetInstanceShaderParameter("attack_glow", _heroAttackGlow);
     }
 
     private void SpawnCurseHexBolt(List<BattleEnemyState> enemies)
@@ -274,27 +327,26 @@ public partial class BattleArenaRenderer : Node
         var start = new Vector3(startX, _floorWorldY + 1.15f, _arenaWorldZ + 0.15f);
         var end = new Vector3(2.8f, 0.2f, 0.35f);
 
-        var mat = new StandardMaterial3D
+        var root = new Node3D { Position = start };
+        root.AddChild(new MeshInstance3D
         {
-            AlbedoColor = new Color(0.82f, 0.24f, 1f),
-            EmissionEnabled = true,
-            Emission = new Color(0.86f, 0.26f, 1f),
-            EmissionEnergyMultiplier = 1.4f
-        };
-        var orb = new MeshInstance3D
-        {
-            Mesh = new SphereMesh { Radius = 0.22f, Height = 0.44f, RadialSegments = 10, Rings = 6 },
-            MaterialOverride = mat,
-            Position = start
-        };
-        _fxRoot.AddChild(orb);
+            Mesh = new SphereMesh { Radius = 0.20f, Height = 0.40f, RadialSegments = 14, Rings = 8 },
+            MaterialOverride = BattleVfxLibrary.CreateCurseOrbMaterial()
+        });
+        root.AddChild(BattleVfxLibrary.CreateProjectileTrailParticles(
+            new Color(0.86f, 0.36f, 1.0f), new Color(0.32f, 0.06f, 0.56f), isCurse: true));
+        _fxRoot.AddChild(root);
+
         _projectiles.Add(new ActiveProjectile
         {
-            Node = orb,
+            Node = root,
             Start = start,
             End = end,
+            ArcHeight = 0.95f,
+            ImpactColor = new Color(0.76f, 0.28f, 1.0f),
+            ImpactRing = true,
             Age = 0f,
-            Lifetime = 0.32f
+            Lifetime = 0.36f
         });
     }
 
@@ -303,71 +355,70 @@ public partial class BattleArenaRenderer : Node
         if (_stageHandles is null)
             return;
 
-        if (_stageHandles.CryptVeil is not null && GodotObject.IsInstanceValid(_stageHandles.CryptVeil) &&
-            _stageHandles.CryptVeil.MaterialOverride is StandardMaterial3D veilMat)
-        {
-            veilMat.EmissionEnergyMultiplier = 0.55f + 0.20f * MathF.Sin(_elapsed * 2.8f);
-        }
-
-        for (var i = 0; i < _stageHandles.TorchFlames.Count; i++)
-        {
-            var flame = _stageHandles.TorchFlames[i];
-            if (GodotObject.IsInstanceValid(flame))
-            {
-                var flicker = 0.88f + 0.22f * MathF.Sin(_elapsed * 13.5f + i * 2.4f);
-                flame.Scale = new Vector3(1f, flicker, 1f);
-            }
-        }
-
         for (var i = 0; i < _stageHandles.TorchLights.Count; i++)
         {
             var light = _stageHandles.TorchLights[i];
             if (GodotObject.IsInstanceValid(light))
-                light.LightEnergy = 0.60f + 0.14f * MathF.Sin(_elapsed * 11.2f + i * 1.9f);
+            {
+                var flicker = 0.62f + 0.12f * MathF.Sin(_elapsed * 10.5f + i * 2.1f)
+                            + 0.06f * MathF.Sin(_elapsed * 23.0f + i * 4.7f);
+                light.LightEnergy = flicker;
+            }
         }
     }
 
-    private void SpawnSilverBolt(float targetWorldX, int damage)
+    private void SpawnSilverBolt(float targetWorldX, int damage, bool hitRealEnemy)
     {
         if (_fxRoot is null || !GodotObject.IsInstanceValid(_fxRoot))
             return;
 
         var isHeavy = damage >= 120;
-        var color = isHeavy ? new Color(1f, 0.78f, 0.24f) : new Color(0.68f, 0.92f, 1f);
-        var mat = new StandardMaterial3D
-        {
-            AlbedoColor = color,
-            EmissionEnabled = true,
-            Emission = color,
-            EmissionEnergyMultiplier = 1.35f
-        };
+        var coreColor = isHeavy ? new Color(1.0f, 0.94f, 0.68f) : new Color(0.88f, 0.98f, 1.0f);
+        var edgeColor = isHeavy ? new Color(1.0f, 0.62f, 0.14f) : new Color(0.36f, 0.78f, 1.0f);
+        var boltMat = BattleVfxLibrary.CreateEnergyBoltMaterial(coreColor, edgeColor);
 
-        var start = new Vector3(_heroWorldX + 0.65f, _floorWorldY + 0.86f, _arenaWorldZ + 0.22f);
-        var end = new Vector3(targetWorldX, _floorWorldY + 0.72f, _arenaWorldZ + 0.10f);
+        var start = new Vector3(_heroWorldX + 0.62f, _floorWorldY + 0.88f, _arenaWorldZ + 0.22f);
+        var end = new Vector3(targetWorldX, _floorWorldY + 0.74f, _arenaWorldZ + 0.10f);
+        var travelDist = Mathf.Abs(end.X - start.X);
+        var travelTime = Mathf.Clamp(travelDist / 24f, 0.09f, 0.28f);
 
-        // Sleek silver crossbow bolt oriented horizontally along +X
-        var bolt = new MeshInstance3D
+        // Muzzle flash spark burst at hunter's crossbow
+        SpawnTimedParticleBurst(start, coreColor, edgeColor, amount: isHeavy ? 14 : 9, speed: isHeavy ? 2.8f : 2.1f);
+        if (_muzzleFlashLight is not null && GodotObject.IsInstanceValid(_muzzleFlashLight))
+            _muzzleFlashLight.LightColor = edgeColor;
+
+        // Multi-part arcane silver/radiant lance (tapered shaft + cross-vaned energy fins + spark trail)
+        var root = new Node3D { Position = start };
+        root.AddChild(new MeshInstance3D
         {
             Mesh = new CylinderMesh
             {
-                TopRadius = isHeavy ? 0.08f : 0.045f,
-                BottomRadius = isHeavy ? 0.04f : 0.025f,
-                Height = isHeavy ? 0.85f : 0.62f,
-                RadialSegments = 8
+                TopRadius = 0.005f,
+                BottomRadius = isHeavy ? 0.075f : 0.048f,
+                Height = isHeavy ? 1.05f : 0.76f,
+                RadialSegments = 10
             },
-            MaterialOverride = mat,
-            Position = start,
+            MaterialOverride = boltMat,
             RotationDegrees = new Vector3(0f, 0f, -90f)
-        };
-        _fxRoot.AddChild(bolt);
+        });
+        root.AddChild(new MeshInstance3D
+        {
+            Mesh = new QuadMesh { Size = new Vector2(isHeavy ? 1.15f : 0.82f, isHeavy ? 0.26f : 0.16f) },
+            MaterialOverride = boltMat
+        });
+        root.AddChild(BattleVfxLibrary.CreateProjectileTrailParticles(coreColor, edgeColor, isCurse: false));
+        _fxRoot.AddChild(root);
 
         _projectiles.Add(new ActiveProjectile
         {
-            Node = bolt,
+            Node = root,
             Start = start,
             End = end,
+            ArcHeight = 0.05f,
+            ImpactColor = edgeColor,
+            ImpactRing = hitRealEnemy,
             Age = 0f,
-            Lifetime = 0.15f
+            Lifetime = travelTime
         });
     }
 
@@ -377,26 +428,19 @@ public partial class BattleArenaRenderer : Node
             return;
 
         var midX = (_heroWorldX + _portalWorldX) * 0.5f + 0.4f;
-        var mat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(1f, 0.84f, 0.36f, 0.75f),
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            EmissionEnabled = true,
-            Emission = new Color(1f, 0.74f, 0.24f),
-            EmissionEnergyMultiplier = 1.45f
-        };
-
         var pillar = new MeshInstance3D
         {
-            Mesh = new CylinderMesh { TopRadius = 0.65f, BottomRadius = 1.05f, Height = 5.5f, RadialSegments = 16 },
-            MaterialOverride = mat,
-            Position = new Vector3(midX, _floorWorldY + 2.75f, _arenaWorldZ)
+            Mesh = new CylinderMesh { TopRadius = 0.72f, BottomRadius = 1.12f, Height = 5.6f, RadialSegments = 20, CapTop = false, CapBottom = false },
+            MaterialOverride = BattleVfxLibrary.CreateHolyPillarMaterial(),
+            Position = new Vector3(midX, _floorWorldY + 2.8f, _arenaWorldZ)
         };
+        pillar.SetInstanceShaderParameter("alpha_fade", 1.0f);
         _fxRoot.AddChild(pillar);
-        _smites.Add(new ActiveSmitePillar { Node = pillar, Material = mat, Age = 0f, Lifetime = 0.48f });
+        _smites.Add(new ActiveSmitePillar { Node = pillar, Age = 0f, Lifetime = 0.56f });
 
-        SpawnDeathBurst(new Vector3(midX, _floorWorldY + 0.8f, _arenaWorldZ), new Color(1f, 0.72f, 0.24f));
+        // Expanding golden ground sanctification ring + ember shower
+        SpawnShockRing(new Vector3(midX, _floorWorldY + 0.06f, _arenaWorldZ), new Color(1.0f, 0.82f, 0.34f), maxScale: 3.4f, horizontal: true);
+        SpawnTimedParticleBurst(new Vector3(midX, _floorWorldY + 0.35f, _arenaWorldZ), new Color(1.0f, 0.94f, 0.64f), new Color(1.0f, 0.56f, 0.12f), amount: 22, speed: 3.6f);
     }
 
     private void SpawnDeathBurst(Vector3 origin, Color color)
@@ -443,6 +487,12 @@ public partial class BattleArenaRenderer : Node
             proj.Age += dt;
             if (!GodotObject.IsInstanceValid(proj.Node) || proj.Age >= proj.Lifetime)
             {
+                if (proj.ImpactRing)
+                {
+                    SpawnShockRing(proj.End, proj.ImpactColor, maxScale: 1.45f, horizontal: false);
+                    SpawnTimedParticleBurst(proj.End, Colors.White, proj.ImpactColor, amount: 12, speed: 3.1f);
+                }
+
                 if (GodotObject.IsInstanceValid(proj.Node))
                     proj.Node.QueueFree();
                 _projectiles.RemoveAt(i);
@@ -450,8 +500,53 @@ public partial class BattleArenaRenderer : Node
             }
 
             var t = Mathf.Clamp(proj.Age / proj.Lifetime, 0f, 1f);
-            proj.Node.Position = proj.Start.Lerp(proj.End, t);
+            var pos = proj.Start.Lerp(proj.End, t);
+            pos.Y += MathF.Sin(t * MathF.PI) * proj.ArcHeight;
+            proj.Node.Position = pos;
         }
+    }
+
+    private void SpawnShockRing(Vector3 origin, Color color, float maxScale, bool horizontal)
+    {
+        if (_fxRoot is null || !GodotObject.IsInstanceValid(_fxRoot))
+            return;
+
+        var mat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(color.R, color.G, color.B, 0.90f),
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
+        };
+        var ring = new MeshInstance3D
+        {
+            Mesh = new TorusMesh { InnerRadius = 0.24f, OuterRadius = 0.34f, Rings = 20, RingSegments = 8 },
+            MaterialOverride = mat,
+            Position = origin,
+            RotationDegrees = horizontal ? Vector3.Zero : new Vector3(90f, 0f, 0f),
+            Scale = new Vector3(0.35f, 0.35f, 0.35f)
+        };
+        _fxRoot.AddChild(ring);
+        _rings.Add(new ActiveShockRing
+        {
+            Node = ring,
+            Material = mat,
+            MaxScale = maxScale,
+            Age = 0f,
+            Lifetime = 0.28f
+        });
+    }
+
+    private void SpawnTimedParticleBurst(Vector3 origin, Color coreColor, Color fadeColor, int amount, float speed)
+    {
+        if (_fxRoot is null || !GodotObject.IsInstanceValid(_fxRoot))
+            return;
+
+        var emitter = BattleVfxLibrary.CreateOneShotBurstParticles(coreColor, fadeColor, amount, speed);
+        emitter.Position = origin;
+        _fxRoot.AddChild(emitter);
+        _timedFx.Add(new TimedFxNode { Node = emitter, Age = 0f, Lifetime = 0.55f });
     }
 
     private void UpdateDeathBursts(float dt)
@@ -491,11 +586,48 @@ public partial class BattleArenaRenderer : Node
             }
 
             var t = Mathf.Clamp(smite.Age / smite.Lifetime, 0f, 1f);
-            var width = Mathf.Lerp(1.2f, 0.1f, t);
+            var width = Mathf.Lerp(1.15f, 0.25f, t * t);
             smite.Node.Scale = new Vector3(width, 1f, width);
-            var c = smite.Material.AlbedoColor;
-            c.A = (1f - t) * 0.78f;
-            smite.Material.AlbedoColor = c;
+            smite.Node.SetInstanceShaderParameter("alpha_fade", 1f - t);
+        }
+    }
+
+    private void UpdateShockRings(float dt)
+    {
+        for (var i = _rings.Count - 1; i >= 0; i--)
+        {
+            var ring = _rings[i];
+            ring.Age += dt;
+            if (!GodotObject.IsInstanceValid(ring.Node) || ring.Age >= ring.Lifetime)
+            {
+                if (GodotObject.IsInstanceValid(ring.Node))
+                    ring.Node.QueueFree();
+                _rings.RemoveAt(i);
+                continue;
+            }
+
+            var t = Mathf.Clamp(ring.Age / ring.Lifetime, 0f, 1f);
+            var eased = 1f - MathF.Pow(1f - t, 3f);
+            var s = Mathf.Lerp(0.35f, ring.MaxScale, eased);
+            ring.Node.Scale = new Vector3(s, s, s);
+            var c = ring.Material.AlbedoColor;
+            c.A = (1f - t) * 0.85f;
+            ring.Material.AlbedoColor = c;
+        }
+    }
+
+    private void UpdateTimedFx(float dt)
+    {
+        for (var i = _timedFx.Count - 1; i >= 0; i--)
+        {
+            var fx = _timedFx[i];
+            fx.Age += dt;
+            if (!GodotObject.IsInstanceValid(fx.Node) || fx.Age >= fx.Lifetime)
+            {
+                if (GodotObject.IsInstanceValid(fx.Node))
+                    fx.Node.QueueFree();
+                _timedFx.RemoveAt(i);
+            }
         }
     }
 
@@ -505,6 +637,8 @@ public partial class BattleArenaRenderer : Node
         _projectiles.Clear();
         _bursts.Clear();
         _smites.Clear();
+        _rings.Clear();
+        _timedFx.Clear();
     }
 
     private static float DistanceToWorldX(float distance)
@@ -531,13 +665,18 @@ public partial class BattleArenaRenderer : Node
         public BattleEnemyKind Kind { get; init; }
         public int LastHp { get; set; }
         public float HitFlash { get; set; }
+        public float VisualX { get; set; }
+        public float VisualVelX { get; set; }
     }
 
     private sealed class ActiveProjectile
     {
-        public required MeshInstance3D Node { get; init; }
+        public required Node3D Node { get; init; }
         public Vector3 Start { get; init; }
         public Vector3 End { get; init; }
+        public float ArcHeight { get; init; }
+        public Color ImpactColor { get; init; }
+        public bool ImpactRing { get; init; }
         public float Age { get; set; }
         public float Lifetime { get; init; }
     }
@@ -553,7 +692,22 @@ public partial class BattleArenaRenderer : Node
     private sealed class ActiveSmitePillar
     {
         public required MeshInstance3D Node { get; init; }
+        public float Age { get; set; }
+        public float Lifetime { get; init; }
+    }
+
+    private sealed class ActiveShockRing
+    {
+        public required MeshInstance3D Node { get; init; }
         public required StandardMaterial3D Material { get; init; }
+        public float MaxScale { get; init; }
+        public float Age { get; set; }
+        public float Lifetime { get; init; }
+    }
+
+    private sealed class TimedFxNode
+    {
+        public required Node3D Node { get; init; }
         public float Age { get; set; }
         public float Lifetime { get; init; }
     }
