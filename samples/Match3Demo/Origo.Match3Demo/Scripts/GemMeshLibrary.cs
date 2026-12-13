@@ -32,6 +32,7 @@ public static class GemMeshLibrary
     private static Mesh? _colorRingPrimaryMesh;
     private static Mesh? _colorRingSecondaryMesh;
     private static Mesh? _selectionRingMesh;
+    private static Mesh? _curseCageMesh;
     private static Mesh? _shardMesh;
 
     /// <summary>Returns the canonical gem color for a 0-based color index.</summary>
@@ -66,6 +67,9 @@ public static class GemMeshLibrary
         Rings = 28,
         RingSegments = 12
     };
+
+    /// <summary>Returns the crossed dark-violet cursed iron cage mesh for locked gems.</summary>
+    public static Mesh GetCurseCageMesh() => _curseCageMesh ??= BuildCurseCageMesh();
 
     /// <summary>Returns primary and secondary ornament meshes for a special tile.</summary>
     public static (Mesh? Primary, Mesh? Secondary) GetSpecialOrnamentMeshes(SpecialKind special) => special switch
@@ -443,6 +447,21 @@ public static class GemMeshLibrary
             AddArrowCone(st, dir * 0.34f, dir * 0.56f, 0.10f);
         }
 
+        return st.Commit();
+    }
+
+    /// <summary>Crossed cursed chains framing a locked gem on the front face.</summary>
+    private static ArrayMesh BuildCurseCageMesh()
+    {
+        var st = BeginMesh();
+        // Outer square prison bars
+        AddBox(st, new Vector3(0f, 0.42f, 0.34f), new Vector3(0.92f, 0.08f, 0.08f));
+        AddBox(st, new Vector3(0f, -0.42f, 0.34f), new Vector3(0.92f, 0.08f, 0.08f));
+        AddBox(st, new Vector3(0.42f, 0f, 0.34f), new Vector3(0.08f, 0.92f, 0.08f));
+        AddBox(st, new Vector3(-0.42f, 0f, 0.34f), new Vector3(0.08f, 0.92f, 0.08f));
+        // Central cross lock bars
+        AddBox(st, new Vector3(0f, 0f, 0.37f), new Vector3(0.86f, 0.07f, 0.07f));
+        AddBox(st, new Vector3(0f, 0f, 0.37f), new Vector3(0.07f, 0.86f, 0.07f));
         return st.Commit();
     }
 

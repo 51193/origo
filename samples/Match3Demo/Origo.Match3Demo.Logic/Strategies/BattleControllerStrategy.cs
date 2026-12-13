@@ -58,7 +58,8 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         if (!entity.TryGetData<bool>(Match3Keys.BattleStarted).value)
             return;
 
-        if (entity.TryGetData<bool>(Match3Keys.BattleGameOver).value)
+        if (entity.TryGetData<bool>(Match3Keys.BattleGameOver).value ||
+            entity.TryGetData<bool>(Match3Keys.BattleVictory).value)
             return;
 
         // Pause combat progression while a 3-choose-1 augment modal is open.
@@ -143,6 +144,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                     mult *= stats.CritMultiplier;
             }
 
+            var hadBossAlive = enemies.Exists(static e => e.IsBoss);
             var damage = Math.Max(10, (int)MathF.Round(rawDamage * mult));
             var newKills = BattleRules.ApplyDamage(enemies, damage, out var targetId, stats.OverflowMultiplier);
 
@@ -163,11 +165,33 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             if (newKills > 0 && stats.KillForgesSpecial && board is not null)
                 ForgeRandomSpecialsOnBoard(board, Math.Min(newKills, 2), allowBomb: false);
 
-            if (combo >= 4 && stats.Combo4ForgesSpecials && board is not null)
+            // Perpetual Cascade soft-cap: forge at most once per player turn to prevent infinite loops.
+            if (combo >= 4 && stats.Combo4ForgesSpecials && board is not null &&
+                !board.TryGetData<bool>(Match3Keys.BoardPerpetualUsed).value)
+            {
+                board.SetData(Match3Keys.BoardPerpetualUsed, true);
                 ForgeRandomSpecialsOnBoard(board, 2, allowBomb: true);
+            }
 
             kills += newKills;
-            wave = 1 + kills / 3;
+            var bossStillAlive = enemies.Exists(static e => e.IsBoss);
+            var bossSlain = hadBossAlive && !bossStillAlive;
+            var endless = entity.TryGetData<bool>(Match3Keys.BattleEndless).value;
+
+            if (bossSlain && wave >= Match3Keys.BattleCampaignMaxWave && !endless)
+            {
+                // Final Wave 15 Boss defeated -> Campaign Victory!
+                entity.SetData(Match3Keys.BattleKills, kills);
+                entity.SetData(Match3Keys.BattleEnemiesJson, BattleRules.SerializeEnemies(enemies));
+                entity.SetData(Match3Keys.BattleVictory, true);
+                ctx.Logger.Log(LogLevel.Info, "Match3Battle",
+                    $"Campaign Victory! Defeated Final Boss at Wave {wave} (kills={kills}).");
+                return;
+            }
+
+            var targetWave = 1 + kills / 3;
+            if (!bossStillAlive)
+                wave = endless ? Math.Max(wave, targetWave) : Math.Min(Match3Keys.BattleCampaignMaxWave, Math.Max(wave, targetWave));
 
             if (damage >= stats.HeavyKnockbackThreshold && stats.HeavyKnockbackDistance > 0f)
                 BattleRules.KnockbackClosest(enemies, stats.HeavyKnockbackDistance);
@@ -227,15 +251,44 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                 }
             }
 
-            // 3. Spawn incoming enemies periodically (or sooner when corridor is cleared).
-            spawnTimer -= dt;
-            if (enemies.Count == 0 && spawnTimer > 0.75f)
-                spawnTimer = 0.75f;
-
-            if (spawnTimer <= 0f && enemies.Count < Match3Keys.BattleMaxConcurrentEnemies)
+            // 3. Tick Curse Lock casters (Hex Banshee & Blood Moon Boss).
+            if (board is not null)
             {
-                enemies.Add(BattleRules.CreateEnemy(nextId++, wave));
-                spawnTimer = BattleRules.SpawnIntervalForWave(wave);
+                foreach (var enemy in enemies)
+                {
+                    if (enemy.CurseTimer <= 0f)
+                        continue;
+
+                    enemy.CurseTimer -= dt;
+                    if (enemy.CurseTimer <= 0f)
+                    {
+                        enemy.CurseTimer = enemy.IsBoss ? 4.6f : 5.4f;
+                        if (TryApplyCurseLockToBoard(board))
+                            entity.SetData(Match3Keys.BattleCurseCastSeq, entity.TryGetData<int>(Match3Keys.BattleCurseCastSeq).value + 1);
+                    }
+                }
+            }
+
+            // 4. Spawn Boss on milestone waves (5, 10, 15...) or regular wave enemies.
+            var lastBossWave = entity.TryGetData<int>(Match3Keys.BattleLastBossWave).value;
+            if (BattleRules.IsBossWave(wave) && wave > lastBossWave && !enemies.Exists(static e => e.IsBoss))
+            {
+                enemies.Add(BattleRules.CreateBoss(nextId++, wave));
+                entity.SetData(Match3Keys.BattleLastBossWave, wave);
+                spawnTimer = BattleRules.SpawnIntervalForWave(wave) + 1.5f;
+                ctx.Logger.Log(LogLevel.Info, "Match3Battle", $"Blood Moon Boss spawned at Wave {wave}!");
+            }
+            else
+            {
+                spawnTimer -= dt;
+                if (enemies.Count == 0 && spawnTimer > 0.75f)
+                    spawnTimer = 0.75f;
+
+                if (spawnTimer <= 0f && enemies.Count < Match3Keys.BattleMaxConcurrentEnemies)
+                {
+                    enemies.Add(BattleRules.CreateEnemy(nextId++, wave));
+                    spawnTimer = BattleRules.SpawnIntervalForWave(wave);
+                }
             }
         }
 
@@ -277,9 +330,13 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         entity.SetData(Match3Keys.BattleLastAttackSeq, 0);
         entity.SetData(Match3Keys.BattleLastAttackTargetId, -1);
         entity.SetData(Match3Keys.BattleGameOver, false);
+        entity.SetData(Match3Keys.BattleVictory, false);
+        entity.SetData(Match3Keys.BattleEndless, false);
+        entity.SetData(Match3Keys.BattleLastBossWave, 0);
         entity.SetData(Match3Keys.BattleStarted, started);
         entity.SetData(Match3Keys.BattleMeteorCounter, 0);
         entity.SetData(Match3Keys.BattleMeteorSeq, 0);
+        entity.SetData(Match3Keys.BattleCurseCastSeq, 0);
 
         entity.SetData(Match3Keys.AugmentsOwnedJson, "[]");
         entity.SetData(Match3Keys.AugmentsPendingChoicesJson, "[]");
@@ -301,6 +358,8 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             entity.AddActiveStrategy(Match3Keys.BattleStartActive);
         if (!entity.HasActiveStrategy(Match3Keys.BattleReturnMenuActive))
             entity.AddActiveStrategy(Match3Keys.BattleReturnMenuActive);
+        if (!entity.HasActiveStrategy(Match3Keys.BattleEnterEndlessActive))
+            entity.AddActiveStrategy(Match3Keys.BattleEnterEndlessActive);
         if (!entity.HasActiveStrategy(Match3Keys.AugmentPickActive))
             entity.AddActiveStrategy(Match3Keys.AugmentPickActive);
         if (!entity.HasActiveStrategy(Match3Keys.AugmentRerollActive))
@@ -387,6 +446,36 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             BoardStateHelper.SyncSpecialStrategy(tile, kind);
         }
     }
+
+    private static bool TryApplyCurseLockToBoard(ISndEntity board)
+    {
+        var session = board.OwningSession;
+        var lockedCount = 0;
+        var candidates = new List<ISndEntity>();
+        foreach (var e in session.GetEntities())
+        {
+            if (e.IsPendingKill || e.TryGetData<string>(Match3Keys.TileKind).value != "tile")
+                continue;
+            if (e.TryGetData<bool>(Match3Keys.TileClearing).value)
+                continue;
+
+            if (e.TryGetData<bool>(Match3Keys.TileLocked).value)
+            {
+                lockedCount++;
+                continue;
+            }
+
+            candidates.Add(e);
+        }
+
+        if (lockedCount >= Match3Keys.BoardMaxLockedTiles || candidates.Count == 0)
+            return false;
+
+        var chosen = candidates[BoardRng.NextInt(session.SessionBlackboard, candidates.Count)];
+        chosen.SetData(Match3Keys.TileLocked, true);
+        chosen.SetData(Match3Keys.TileSelected, false);
+        return true;
+    }
 }
 
 /// <summary>ActiveStrategy resetting the battle corridor and augments to Wave 1 and starting gameplay.</summary>
@@ -426,6 +515,21 @@ public sealed class BattleReturnMenuActiveStrategy : ActiveStrategyBase
     {
         ArgumentNullException.ThrowIfNull(entity);
         entity.SetData(Match3Keys.BattleStarted, false);
+        return ActiveStrategyResults.Ok();
+    }
+}
+
+/// <summary>ActiveStrategy transitioning from Wave 15 Campaign Victory into Endless Blood Moon mode.</summary>
+[StrategyIndex(Match3Keys.BattleEnterEndlessActive)]
+public sealed class BattleEnterEndlessActiveStrategy : ActiveStrategyBase
+{
+    /// <inheritdoc />
+    public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input = null)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        entity.SetData(Match3Keys.BattleEndless, true);
+        entity.SetData(Match3Keys.BattleVictory, false);
+        entity.SetData(Match3Keys.BattleWave, Match3Keys.BattleCampaignMaxWave + 1);
         return ActiveStrategyResults.Ok();
     }
 }

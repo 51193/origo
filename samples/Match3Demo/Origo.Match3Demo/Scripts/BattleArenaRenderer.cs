@@ -30,6 +30,7 @@ public partial class BattleArenaRenderer : Node
     private ISessionRun? _trackedSession;
     private int _lastAttackSeq;
     private int _lastMeteorSeq;
+    private int _lastCurseSeq;
     private float _elapsed;
     private float _heroRecoil;
 
@@ -75,6 +76,7 @@ public partial class BattleArenaRenderer : Node
             _arenaRoot = arenaHost;
             _lastAttackSeq = battle.TryGetData<int>(Match3Keys.BattleLastAttackSeq).value;
             _lastMeteorSeq = battle.TryGetData<int>(Match3Keys.BattleMeteorSeq).value;
+            _lastCurseSeq = battle.TryGetData<int>(Match3Keys.BattleCurseCastSeq).value;
             _heroRecoil = 0f;
             ResetVisuals();
             BuildArenaStage(arenaHost);
@@ -86,8 +88,19 @@ public partial class BattleArenaRenderer : Node
         var attackSeq = battle.TryGetData<int>(Match3Keys.BattleLastAttackSeq).value;
         var attackDamage = battle.TryGetData<int>(Match3Keys.BattleLastAttackDamage).value;
         var meteorSeq = battle.TryGetData<int>(Match3Keys.BattleMeteorSeq).value;
+        var curseSeq = battle.TryGetData<int>(Match3Keys.BattleCurseCastSeq).value;
 
         SyncEnemies(enemies, frozen, dt);
+
+        if (curseSeq > _lastCurseSeq)
+        {
+            _lastCurseSeq = curseSeq;
+            SpawnCurseHexBolt(enemies);
+        }
+        else if (curseSeq < _lastCurseSeq)
+        {
+            _lastCurseSeq = curseSeq;
+        }
 
         if (meteorSeq > _lastMeteorSeq)
         {
@@ -167,53 +180,47 @@ public partial class BattleArenaRenderer : Node
                 ? 0f
                 : state.Kind switch
                 {
-                    BattleEnemyKind.Goblin => 0.14f + MathF.Sin(_elapsed * 9.5f + state.Id * 1.3f) * 0.12f,
-                    BattleEnemyKind.Orc => 0.08f + MathF.Sin(_elapsed * 3.8f + state.Id) * 0.06f,
-                    _ => MathF.Abs(MathF.Sin(_elapsed * 3.2f + state.Id)) * 0.05f
+                    BattleEnemyKind.Goblin => 0.22f + MathF.Sin(_elapsed * 8.5f + state.Id * 1.3f) * 0.14f,
+                    BattleEnemyKind.Banshee => 0.26f + MathF.Sin(_elapsed * 4.2f + state.Id) * 0.11f,
+                    BattleEnemyKind.Orc => MathF.Abs(MathF.Sin(_elapsed * 4.5f + state.Id)) * 0.06f,
+                    BattleEnemyKind.Boss => 0.10f + MathF.Sin(_elapsed * 2.6f + state.Id) * 0.08f,
+                    _ => MathF.Abs(MathF.Sin(_elapsed * 3.4f + state.Id)) * 0.05f
                 };
 
             vis.Rig.Root.Position = new Vector3(wx, _floorWorldY + bob, _arenaWorldZ);
 
-            // Animate wings and weapons when not frozen
+            // HD-2D expressive sprite squash/stretch and tilt animation
             if (!frozen)
             {
-                var flapSpeed = state.Kind == BattleEnemyKind.Goblin ? 12f : 4.2f;
-                var flapAmp = state.Kind == BattleEnemyKind.Goblin ? 32f : 16f;
-                var flapAngle = MathF.Sin(_elapsed * flapSpeed + state.Id * 2.1f) * flapAmp;
-                if (vis.Rig.LeftWing is not null)
-                    vis.Rig.LeftWing.RotationDegrees = new Vector3(0f, flapAngle, 0f);
-                if (vis.Rig.RightWing is not null)
-                    vis.Rig.RightWing.RotationDegrees = new Vector3(0f, -flapAngle, 0f);
-                if (vis.Rig.Weapon is not null)
-                    vis.Rig.Weapon.RotationDegrees = new Vector3(0f, 0f, MathF.Sin(_elapsed * 4.5f + state.Id) * 14f);
+                var stridePhase = _elapsed * (state.Kind == BattleEnemyKind.Goblin ? 8.5f : 4.2f) + state.Id * 1.7f;
+                var squash = 1f + MathF.Sin(stridePhase) * 0.045f;
+                vis.Rig.Sprite.Scale = new Vector3(2f - squash, squash, 1f);
+                vis.Rig.Sprite.RotationDegrees = new Vector3(0f, 0f, MathF.Sin(stridePhase * 0.5f) * 3.5f);
             }
 
-            // Accent emission feedback: hit flash > frozen stasis > close danger > normal pulse
+            // Modulate feedback: hit flash > frozen stasis > close danger > normal
             if (vis.HitFlash > 0.01f)
             {
-                vis.Rig.AccentMaterial.Emission = new Color(1f, 0.94f, 0.85f);
-                vis.Rig.AccentMaterial.EmissionEnergyMultiplier = 1.15f * vis.HitFlash;
+                vis.Rig.Sprite.Modulate = Colors.White.Lerp(new Color(2.2f, 2.0f, 1.9f), vis.HitFlash);
             }
             else if (frozen)
             {
-                vis.Rig.AccentMaterial.Emission = new Color(0.35f, 0.80f, 1f);
-                vis.Rig.AccentMaterial.EmissionEnergyMultiplier = 0.52f;
+                vis.Rig.Sprite.Modulate = new Color(0.55f, 0.88f, 1.35f);
             }
             else if (state.Distance < 2.6f)
             {
-                vis.Rig.AccentMaterial.Emission = new Color(1f, 0.16f, 0.20f);
-                vis.Rig.AccentMaterial.EmissionEnergyMultiplier = 0.35f + 0.22f * MathF.Sin(_elapsed * 11f);
+                var pulse = 0.5f + 0.5f * MathF.Sin(_elapsed * 11f);
+                vis.Rig.Sprite.Modulate = Colors.White.Lerp(new Color(1.45f, 0.58f, 0.58f), pulse);
             }
             else
             {
-                vis.Rig.AccentMaterial.Emission = vis.Rig.BaseAccentColor;
-                vis.Rig.AccentMaterial.EmissionEnergyMultiplier = 0.18f;
+                vis.Rig.Sprite.Modulate = Colors.White;
             }
 
             // Update overhead HP bar
             var ratio = state.MaxHp > 0 ? Mathf.Clamp((float)state.Hp / state.MaxHp, 0.01f, 1f) : 0.01f;
             vis.Rig.HpFill.Scale = new Vector3(ratio, 1f, 1f);
-            vis.Rig.HpFill.Position = new Vector3(-(1f - ratio) * 0.44f, vis.Rig.HpBarY, 0.02f);
+            vis.Rig.HpFill.Position = new Vector3(-(1f - ratio) * vis.Rig.HpBarHalfWidth, vis.Rig.HpBarY, 0.02f);
         }
 
         // Remove slain undead and burst them into crimson ash + silver sparks
@@ -226,7 +233,7 @@ public partial class BattleArenaRenderer : Node
             removedIds.Add(id);
             if (GodotObject.IsInstanceValid(vis.Rig.Root))
             {
-                SpawnDeathBurst(vis.Rig.Root.Position + new Vector3(0f, 0.65f, 0f), vis.Rig.BaseAccentColor);
+                SpawnDeathBurst(vis.Rig.Root.Position + new Vector3(0f, 0.75f, 0f), vis.Rig.BaseBurstColor);
                 vis.Rig.Root.QueueFree();
             }
         }
@@ -247,19 +254,48 @@ public partial class BattleArenaRenderer : Node
             return;
         }
 
-        var breathe = 0.035f * MathF.Sin(_elapsed * 3.0f);
-        var kickX = -_heroRecoil * 0.12f;
-        _heroRig.Root.Position = new Vector3(_heroWorldX + kickX, _floorWorldY + breathe, _arenaWorldZ);
-        _heroRig.Root.RotationDegrees = new Vector3(0f, 0f, _heroRecoil * 6f);
+        var breathe = 1f + 0.03f * MathF.Sin(_elapsed * 3.0f);
+        var kickX = -_heroRecoil * 0.16f;
+        _heroRig.Root.Position = new Vector3(_heroWorldX + kickX, _floorWorldY, _arenaWorldZ);
+        _heroRig.Root.RotationDegrees = new Vector3(0f, 0f, _heroRecoil * 7f);
+        _heroRig.Sprite.Scale = new Vector3(1f + _heroRecoil * 0.08f, breathe - _heroRecoil * 0.05f, 1f);
+        _heroRig.Sprite.Modulate = _heroRecoil > 0.1f
+            ? Colors.White.Lerp(new Color(1.25f, 1.35f, 1.55f), _heroRecoil)
+            : Colors.White;
+    }
 
-        if (_heroRig.Cloak is not null && GodotObject.IsInstanceValid(_heroRig.Cloak))
+    private void SpawnCurseHexBolt(List<BattleEnemyState> enemies)
+    {
+        if (_fxRoot is null || !GodotObject.IsInstanceValid(_fxRoot))
+            return;
+
+        var caster = enemies.Find(static e => e.Kind == BattleEnemyKind.Banshee || e.IsBoss);
+        var startX = caster is not null ? DistanceToWorldX(caster.Distance) : _portalWorldX - 1.5f;
+        var start = new Vector3(startX, _floorWorldY + 1.15f, _arenaWorldZ + 0.15f);
+        var end = new Vector3(2.8f, 0.2f, 0.35f);
+
+        var mat = new StandardMaterial3D
         {
-            var flutter = MathF.Sin(_elapsed * 4.2f) * 6f - _heroRecoil * 18f;
-            _heroRig.Cloak.RotationDegrees = new Vector3(0f, 0f, flutter);
-        }
-
-        if (_heroRig.CrossbowArm is not null && GodotObject.IsInstanceValid(_heroRig.CrossbowArm))
-            _heroRig.CrossbowArm.RotationDegrees = new Vector3(0f, 0f, _heroRecoil * 16f);
+            AlbedoColor = new Color(0.82f, 0.24f, 1f),
+            EmissionEnabled = true,
+            Emission = new Color(0.86f, 0.26f, 1f),
+            EmissionEnergyMultiplier = 1.4f
+        };
+        var orb = new MeshInstance3D
+        {
+            Mesh = new SphereMesh { Radius = 0.22f, Height = 0.44f, RadialSegments = 10, Rings = 6 },
+            MaterialOverride = mat,
+            Position = start
+        };
+        _fxRoot.AddChild(orb);
+        _projectiles.Add(new ActiveProjectile
+        {
+            Node = orb,
+            Start = start,
+            End = end,
+            Age = 0f,
+            Lifetime = 0.32f
+        });
     }
 
     private void AnimateCathedral()

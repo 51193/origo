@@ -9,7 +9,9 @@ public enum BattleEnemyKind
 {
     Goblin = 0,
     Orc = 1,
-    Golem = 2
+    Golem = 2,
+    Banshee = 3,
+    Boss = 4
 }
 
 /// <summary>Serializable runtime snapshot of one approaching enemy.</summary>
@@ -21,6 +23,8 @@ public sealed class BattleEnemyState
     public int MaxHp { get; set; }
     public float Distance { get; set; }
     public float Speed { get; set; }
+    public bool IsBoss { get; set; }
+    public float CurseTimer { get; set; }
 }
 
 /// <summary>Pure deterministic battle rules for the Peglin-style side combat corridor.</summary>
@@ -48,11 +52,12 @@ public static class BattleRules
         var waveScale = 1f + Math.Max(0, wave - 1) * 0.14f;
         var speedScale = 1f + Math.Min(6, Math.Max(0, wave - 1)) * 0.06f;
 
-        var (baseHp, baseSpeed) = kind switch
+        var (baseHp, baseSpeed, curseInterval) = kind switch
         {
-            BattleEnemyKind.Orc => (120, 0.46f),
-            BattleEnemyKind.Golem => (220, 0.32f),
-            _ => (55, 0.68f)
+            BattleEnemyKind.Orc => (125, 0.45f, 0f),
+            BattleEnemyKind.Banshee => (105, 0.40f, 5.2f),
+            BattleEnemyKind.Golem => (240, 0.31f, 0f),
+            _ => (58, 0.66f, 0f)
         };
 
         var maxHp = Math.Max(20, (int)MathF.Round(baseHp * waveScale));
@@ -63,9 +68,39 @@ public static class BattleRules
             Hp = maxHp,
             MaxHp = maxHp,
             Distance = initialDistance,
-            Speed = baseSpeed * speedScale
+            Speed = baseSpeed * speedScale,
+            IsBoss = false,
+            CurseTimer = curseInterval
         };
     }
+
+    /// <summary>Creates a milestone Blood Moon Boss for waves 5, 10, 15 (and every 5 waves in Endless).</summary>
+    public static BattleEnemyState CreateBoss(int id, int wave)
+    {
+        var tier = Math.Max(1, wave / 5);
+        var maxHp = tier switch
+        {
+            1 => 560,
+            2 => 1350,
+            3 => 2600,
+            _ => 2600 + (tier - 3) * 1450
+        };
+        var speed = Math.Min(0.38f, 0.22f + (tier - 1) * 0.03f);
+        return new BattleEnemyState
+        {
+            Id = id,
+            Kind = BattleEnemyKind.Boss,
+            Hp = maxHp,
+            MaxHp = maxHp,
+            Distance = Match3Keys.BattleArenaLength,
+            Speed = speed,
+            IsBoss = true,
+            CurseTimer = 4.6f
+        };
+    }
+
+    /// <summary>Returns true if <paramref name="wave" /> is a Boss milestone wave (5, 10, 15...).</summary>
+    public static bool IsBossWave(int wave) => wave > 0 && wave % 5 == 0;
 
     /// <summary>Returns the spawn interval in seconds for <paramref name="wave" />.</summary>
     public static float SpawnIntervalForWave(int wave) =>
@@ -185,6 +220,8 @@ public static class BattleRules
     {
         if (wave >= 3 && id % 5 == 0)
             return BattleEnemyKind.Golem;
+        if (wave >= 2 && id % 4 == 0)
+            return BattleEnemyKind.Banshee;
         if (wave >= 2 && id % 3 == 0)
             return BattleEnemyKind.Orc;
         return BattleEnemyKind.Goblin;

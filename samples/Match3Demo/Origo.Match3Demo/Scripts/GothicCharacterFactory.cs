@@ -19,25 +19,49 @@ public static class GothicCharacterFactory
         public List<OmniLight3D> TorchLights { get; } = [];
     }
 
-    /// <summary>Animated handles exposed by the Vampire Hunter hero rig.</summary>
+    /// <summary>Animated handles exposed by the HD-2D Vampire Hunter hero rig.</summary>
     public sealed class HeroRig
     {
         public required Node3D Root { get; init; }
-        public Node3D? Cloak { get; init; }
-        public Node3D? CrossbowArm { get; init; }
+        public required Sprite3D Sprite { get; init; }
     }
 
-    /// <summary>Animated handles exposed by each undead enemy rig.</summary>
+    /// <summary>Animated handles exposed by each HD-2D undead enemy rig.</summary>
     public sealed class EnemyRig
     {
         public required Node3D Root { get; init; }
-        public required StandardMaterial3D AccentMaterial { get; init; }
+        public required Sprite3D Sprite { get; init; }
         public required MeshInstance3D HpFill { get; init; }
-        public Node3D? LeftWing { get; init; }
-        public Node3D? RightWing { get; init; }
-        public Node3D? Weapon { get; init; }
         public float HpBarY { get; init; }
-        public Color BaseAccentColor { get; init; }
+        public float HpBarHalfWidth { get; init; }
+        public Color BaseBurstColor { get; init; }
+    }
+
+    private static readonly Dictionary<string, Texture2D?> _spriteCache = new(StringComparer.Ordinal);
+
+    private static Texture2D? LoadSpriteTexture(string fileName)
+    {
+        if (_spriteCache.TryGetValue(fileName, out var cached))
+            return cached;
+
+        var resPath = $"res://Assets/Sprites/{fileName}";
+        Texture2D? tex = null;
+        if (ResourceLoader.Exists(resPath))
+            tex = ResourceLoader.Load<Texture2D>(resPath);
+
+        if (tex is null)
+        {
+            var absPath = ProjectSettings.GlobalizePath(resPath);
+            if (System.IO.File.Exists(absPath))
+            {
+                var img = new Image();
+                if (img.Load(absPath) == Error.Ok)
+                    tex = ImageTexture.CreateFromImage(img);
+            }
+        }
+
+        _spriteCache[fileName] = tex;
+        return tex;
     }
 
     /// <summary>Builds the Gothic cathedral walkway, blood moon backdrop, torches, and crypt gate.</summary>
@@ -249,345 +273,89 @@ public static class GothicCharacterFactory
         };
     }
 
-    /// <summary>Builds the detailed Vampire Hunter hero (wide-brim hat, crimson cloak, silver crossbow).</summary>
+    /// <summary>Builds the HD-2D pixel-art Vampire Hunter hero Sprite3D rig.</summary>
     public static HeroRig BuildVampireHunter()
     {
-        var hero = new Node3D { Name = "VampireHunter" };
+        var root = new Node3D { Name = "VampireHunter" };
+        var sprite = CreateHd2DSprite("hero_hunter.png", pixelSize: 0.0115f, yOffset: 0.88f);
+        root.AddChild(sprite);
 
-        var coatMat = new StandardMaterial3D { AlbedoColor = new Color(0.10f, 0.11f, 0.16f), Metallic = 0.25f, Roughness = 0.46f };
-        var crimsonMat = new StandardMaterial3D { AlbedoColor = new Color(0.58f, 0.09f, 0.14f), Metallic = 0.15f, Roughness = 0.52f };
-        var silverMat = new StandardMaterial3D { AlbedoColor = new Color(0.78f, 0.82f, 0.90f), Metallic = 0.85f, Roughness = 0.20f };
-        var skinMat = new StandardMaterial3D { AlbedoColor = new Color(0.86f, 0.76f, 0.70f), Roughness = 0.55f };
-        var holyMat = new StandardMaterial3D
+        // Subtle silver sanctum ring beneath the hunter's feet
+        root.AddChild(new MeshInstance3D
         {
-            AlbedoColor = new Color(0.65f, 0.92f, 1f),
-            EmissionEnabled = true,
-            Emission = new Color(0.55f, 0.88f, 1f),
-            EmissionEnergyMultiplier = 0.95f
-        };
-
-        // Long dark hunter trench coat
-        hero.AddChild(new MeshInstance3D
-        {
-            Mesh = new CylinderMesh { TopRadius = 0.20f, BottomRadius = 0.34f, Height = 0.92f, RadialSegments = 12 },
-            MaterialOverride = coatMat,
-            Position = new Vector3(0f, 0.46f, 0f)
-        });
-        // Silver belt buckle
-        hero.AddChild(new MeshInstance3D
-        {
-            Mesh = new BoxMesh { Size = new Vector3(0.42f, 0.09f, 0.42f) },
-            MaterialOverride = silverMat,
-            Position = new Vector3(0.02f, 0.56f, 0f)
-        });
-        // Crimson scarf / high collar
-        hero.AddChild(new MeshInstance3D
-        {
-            Mesh = new CylinderMesh { TopRadius = 0.23f, BottomRadius = 0.26f, Height = 0.18f, RadialSegments = 12 },
-            MaterialOverride = crimsonMat,
-            Position = new Vector3(0f, 0.92f, 0f)
+            Mesh = new CylinderMesh { TopRadius = 0.44f, BottomRadius = 0.48f, Height = 0.02f, RadialSegments = 16 },
+            MaterialOverride = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(0.55f, 0.82f, 1f, 0.35f),
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                EmissionEnabled = true,
+                Emission = new Color(0.45f, 0.78f, 1f),
+                EmissionEnergyMultiplier = 0.42f
+            },
+            Position = new Vector3(0f, 0.015f, 0f)
         });
 
-        // Animated flowing crimson cloak behind the hunter
-        var cloak = new Node3D { Name = "Cloak", Position = new Vector3(-0.14f, 0.86f, 0f) };
-        cloak.AddChild(new MeshInstance3D
-        {
-            Mesh = new BoxMesh { Size = new Vector3(0.09f, 0.82f, 0.48f) },
-            MaterialOverride = crimsonMat,
-            Position = new Vector3(-0.08f, -0.36f, 0f),
-            RotationDegrees = new Vector3(0f, 0f, -14f)
-        });
-        hero.AddChild(cloak);
-
-        // Head
-        hero.AddChild(new MeshInstance3D
-        {
-            Mesh = new SphereMesh { Radius = 0.20f, Height = 0.40f, RadialSegments = 14, Rings = 8 },
-            MaterialOverride = skinMat,
-            Position = new Vector3(0.02f, 1.12f, 0f)
-        });
-        // Wide-brim Van Helsing hunter hat (brim + crown + crimson band)
-        hero.AddChild(new MeshInstance3D
-        {
-            Mesh = new CylinderMesh { TopRadius = 0.44f, BottomRadius = 0.46f, Height = 0.045f, RadialSegments = 16 },
-            MaterialOverride = coatMat,
-            Position = new Vector3(0.02f, 1.28f, 0f),
-            RotationDegrees = new Vector3(0f, 0f, -6f)
-        });
-        hero.AddChild(new MeshInstance3D
-        {
-            Mesh = new CylinderMesh { TopRadius = 0.19f, BottomRadius = 0.24f, Height = 0.26f, RadialSegments = 14 },
-            MaterialOverride = coatMat,
-            Position = new Vector3(0.02f, 1.42f, 0f),
-            RotationDegrees = new Vector3(0f, 0f, -6f)
-        });
-        hero.AddChild(new MeshInstance3D
-        {
-            Mesh = new CylinderMesh { TopRadius = 0.245f, BottomRadius = 0.248f, Height = 0.06f, RadialSegments = 14 },
-            MaterialOverride = crimsonMat,
-            Position = new Vector3(0.02f, 1.33f, 0f),
-            RotationDegrees = new Vector3(0f, 0f, -6f)
-        });
-
-        // Silver holy cross emblem held on left side
-        var cross = new Node3D { Position = new Vector3(0.16f, 0.78f, -0.30f) };
-        cross.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.05f, 0.34f, 0.05f) }, MaterialOverride = holyMat });
-        cross.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.05f, 0.05f, 0.22f) }, MaterialOverride = holyMat, Position = new Vector3(0f, 0.06f, 0f) });
-        hero.AddChild(cross);
-
-        // Right arm + Silver Crossbow aimed right toward the crypt
-        var crossbowArm = new Node3D { Name = "CrossbowArm", Position = new Vector3(0.24f, 0.80f, 0.26f) };
-        crossbowArm.AddChild(new MeshInstance3D
-        {
-            Mesh = new BoxMesh { Size = new Vector3(0.56f, 0.09f, 0.10f) },
-            MaterialOverride = silverMat,
-            Position = new Vector3(0.22f, 0f, 0f)
-        });
-        crossbowArm.AddChild(new MeshInstance3D
-        {
-            Mesh = new BoxMesh { Size = new Vector3(0.08f, 0.06f, 0.56f) },
-            MaterialOverride = silverMat,
-            Position = new Vector3(0.42f, 0.02f, 0f)
-        });
-        crossbowArm.AddChild(new MeshInstance3D
-        {
-            Mesh = new BoxMesh { Size = new Vector3(0.42f, 0.045f, 0.045f) },
-            MaterialOverride = holyMat,
-            Position = new Vector3(0.38f, 0.06f, 0f)
-        });
-        hero.AddChild(crossbowArm);
-
-        return new HeroRig
-        {
-            Root = hero,
-            Cloak = cloak,
-            CrossbowArm = crossbowArm
-        };
+        return new HeroRig { Root = root, Sprite = sprite };
     }
 
-    /// <summary>Builds one Blood Moon undead enemy rig (Bat-Fiend, Vampire Noble, or Blood Gargoyle Lord).</summary>
+    /// <summary>Builds one HD-2D pixel-art Blood Moon undead enemy Sprite3D rig.</summary>
     public static EnemyRig BuildUndeadEnemy(BattleEnemyState state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        return state.Kind switch
+        var (fileName, pixelSize, yOffset, hpBarY, barWidth, burstColor) = state.Kind switch
         {
-            BattleEnemyKind.Orc => BuildVampireNoble(state.Id),
-            BattleEnemyKind.Golem => BuildBloodGargoyle(state.Id),
-            _ => BuildBatFiend(state.Id)
+            BattleEnemyKind.Orc => ("enemy_noble.png", 0.0120f, 0.92f, 1.88f, 0.96f, new Color(0.78f, 0.10f, 0.18f)),
+            BattleEnemyKind.Banshee => ("enemy_banshee.png", 0.0118f, 0.96f, 1.92f, 0.96f, new Color(0.72f, 0.28f, 0.96f)),
+            BattleEnemyKind.Golem => ("enemy_gargoyle.png", 0.0135f, 1.12f, 2.28f, 1.16f, new Color(0.92f, 0.18f, 0.24f)),
+            BattleEnemyKind.Boss => ("boss_dracula.png", 0.0145f, 1.50f, 3.05f, 1.65f, new Color(1f, 0.22f, 0.28f)),
+            _ => ("enemy_bat.png", 0.0108f, 0.84f, 1.66f, 0.86f, new Color(0.66f, 0.14f, 0.26f))
         };
-    }
 
-    private static EnemyRig BuildBatFiend(int id)
-    {
-        var root = new Node3D { Name = $"BatFiend_{id}" };
-        var accentColor = new Color(0.62f, 0.12f, 0.24f);
-        var accentMat = CreateAccentMat(accentColor);
-        var skinMat = new StandardMaterial3D { AlbedoColor = new Color(0.22f, 0.16f, 0.28f), Roughness = 0.52f };
-        var eyeMat = CreateRedEyeMat();
+        var root = new Node3D { Name = $"Enemy_{state.Kind}_{state.Id}" };
+        var sprite = CreateHd2DSprite(fileName, pixelSize, yOffset);
+        root.AddChild(sprite);
 
-        // Agile hunched body
-        root.AddChild(new MeshInstance3D
+        if (state.IsBoss)
         {
-            Mesh = new CapsuleMesh { Radius = 0.20f, Height = 0.52f, RadialSegments = 10 },
-            MaterialOverride = skinMat,
-            Position = new Vector3(0f, 0.44f, 0f),
-            RotationDegrees = new Vector3(0f, 0f, 18f)
-        });
-        // Fanged head
-        root.AddChild(new MeshInstance3D
-        {
-            Mesh = new SphereMesh { Radius = 0.19f, Height = 0.36f, RadialSegments = 12, Rings = 6 },
-            MaterialOverride = skinMat,
-            Position = new Vector3(-0.10f, 0.78f, 0f)
-        });
-        // Glowing crimson eyes
-        root.AddChild(new MeshInstance3D
-        {
-            Mesh = new BoxMesh { Size = new Vector3(0.06f, 0.06f, 0.18f) },
-            MaterialOverride = eyeMat,
-            Position = new Vector3(-0.26f, 0.80f, 0f)
-        });
-        // Pointed bat ears
-        root.AddChild(new MeshInstance3D { Mesh = new PrismMesh { Size = new Vector3(0.12f, 0.22f, 0.06f) }, MaterialOverride = skinMat, Position = new Vector3(-0.04f, 0.98f, 0.14f) });
-        root.AddChild(new MeshInstance3D { Mesh = new PrismMesh { Size = new Vector3(0.12f, 0.22f, 0.06f) }, MaterialOverride = skinMat, Position = new Vector3(-0.04f, 0.98f, -0.14f) });
+            // Boss crimson aura ring on the cathedral floor
+            root.AddChild(new MeshInstance3D
+            {
+                Mesh = new TorusMesh { InnerRadius = 0.70f, OuterRadius = 0.86f, Rings = 24, RingSegments = 10 },
+                MaterialOverride = new StandardMaterial3D
+                {
+                    AlbedoColor = new Color(0.95f, 0.14f, 0.20f),
+                    EmissionEnabled = true,
+                    Emission = new Color(0.95f, 0.12f, 0.18f),
+                    EmissionEnergyMultiplier = 0.85f
+                },
+                Position = new Vector3(0f, 0.04f, 0f),
+                RotationDegrees = new Vector3(90f, 0f, 0f)
+            });
+        }
 
-        // Flapping crimson bat wings
-        var leftWing = new Node3D { Position = new Vector3(0.06f, 0.58f, 0.16f) };
-        leftWing.AddChild(new MeshInstance3D
-        {
-            Mesh = new BoxMesh { Size = new Vector3(0.36f, 0.42f, 0.04f) },
-            MaterialOverride = accentMat,
-            Position = new Vector3(0.12f, 0.08f, 0.22f),
-            RotationDegrees = new Vector3(0f, -24f, -18f)
-        });
-        root.AddChild(leftWing);
-
-        var rightWing = new Node3D { Position = new Vector3(0.06f, 0.58f, -0.16f) };
-        rightWing.AddChild(new MeshInstance3D
-        {
-            Mesh = new BoxMesh { Size = new Vector3(0.36f, 0.42f, 0.04f) },
-            MaterialOverride = accentMat,
-            Position = new Vector3(0.12f, 0.08f, -0.22f),
-            RotationDegrees = new Vector3(0f, 24f, -18f)
-        });
-        root.AddChild(rightWing);
-
-        const float hpY = 1.30f;
-        var hpFill = AddHpBar(root, hpY);
+        var hpFill = AddHpBar(root, hpBarY, barWidth, state.IsBoss);
         return new EnemyRig
         {
             Root = root,
-            AccentMaterial = accentMat,
+            Sprite = sprite,
             HpFill = hpFill,
-            LeftWing = leftWing,
-            RightWing = rightWing,
-            HpBarY = hpY,
-            BaseAccentColor = accentColor
+            HpBarY = hpBarY,
+            HpBarHalfWidth = (barWidth - 0.04f) * 0.5f,
+            BaseBurstColor = burstColor
         };
     }
 
-    private static EnemyRig BuildVampireNoble(int id)
+    private static Sprite3D CreateHd2DSprite(string fileName, float pixelSize, float yOffset) => new()
     {
-        var root = new Node3D { Name = $"VampireNoble_{id}" };
-        var accentColor = new Color(0.76f, 0.08f, 0.16f);
-        var accentMat = CreateAccentMat(accentColor);
-        var tuxedoMat = new StandardMaterial3D { AlbedoColor = new Color(0.07f, 0.07f, 0.11f), Metallic = 0.28f, Roughness = 0.36f };
-        var paleMat = new StandardMaterial3D { AlbedoColor = new Color(0.82f, 0.80f, 0.86f), Roughness = 0.45f };
-        var eyeMat = CreateRedEyeMat();
-
-        // Tall aristocratic cloak & body
-        root.AddChild(new MeshInstance3D
-        {
-            Mesh = new CylinderMesh { TopRadius = 0.20f, BottomRadius = 0.38f, Height = 1.08f, RadialSegments = 12 },
-            MaterialOverride = tuxedoMat,
-            Position = new Vector3(0f, 0.54f, 0f)
-        });
-        // Crimson inner cape lining & dramatic high collar
-        root.AddChild(new MeshInstance3D
-        {
-            Mesh = new BoxMesh { Size = new Vector3(0.10f, 0.48f, 0.46f) },
-            MaterialOverride = accentMat,
-            Position = new Vector3(0.18f, 1.06f, 0f),
-            RotationDegrees = new Vector3(0f, 0f, -16f)
-        });
-        // Pale vampire head + dark hair crown
-        root.AddChild(new MeshInstance3D
-        {
-            Mesh = new SphereMesh { Radius = 0.21f, Height = 0.44f, RadialSegments = 14, Rings = 8 },
-            MaterialOverride = paleMat,
-            Position = new Vector3(-0.02f, 1.24f, 0f)
-        });
-        root.AddChild(new MeshInstance3D
-        {
-            Mesh = new BoxMesh { Size = new Vector3(0.06f, 0.06f, 0.20f) },
-            MaterialOverride = eyeMat,
-            Position = new Vector3(-0.21f, 1.26f, 0f)
-        });
-
-        // Floating crimson blood rapier aimed at the hunter
-        var weapon = new Node3D { Position = new Vector3(-0.34f, 0.86f, 0.28f) };
-        weapon.AddChild(new MeshInstance3D
-        {
-            Mesh = new BoxMesh { Size = new Vector3(0.72f, 0.055f, 0.055f) },
-            MaterialOverride = accentMat,
-            Position = new Vector3(-0.24f, 0f, 0f)
-        });
-        weapon.AddChild(new MeshInstance3D
-        {
-            Mesh = new BoxMesh { Size = new Vector3(0.06f, 0.22f, 0.08f) },
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.65f, 0.52f, 0.22f), Metallic = 0.8f, Roughness = 0.25f },
-            Position = new Vector3(0.06f, 0f, 0f)
-        });
-        root.AddChild(weapon);
-
-        const float hpY = 1.66f;
-        var hpFill = AddHpBar(root, hpY);
-        return new EnemyRig
-        {
-            Root = root,
-            AccentMaterial = accentMat,
-            HpFill = hpFill,
-            Weapon = weapon,
-            HpBarY = hpY,
-            BaseAccentColor = accentColor
-        };
-    }
-
-    private static EnemyRig BuildBloodGargoyle(int id)
-    {
-        var root = new Node3D { Name = $"BloodGargoyle_{id}" };
-        var accentColor = new Color(0.92f, 0.14f, 0.22f);
-        var accentMat = CreateAccentMat(accentColor);
-        var obsidianMat = new StandardMaterial3D { AlbedoColor = new Color(0.16f, 0.15f, 0.21f), Metallic = 0.45f, Roughness = 0.42f };
-        var eyeMat = CreateRedEyeMat();
-
-        // Massive stone torso
-        root.AddChild(new MeshInstance3D
-        {
-            Mesh = new BoxMesh { Size = new Vector3(0.76f, 0.96f, 0.64f) },
-            MaterialOverride = obsidianMat,
-            Position = new Vector3(0f, 0.62f, 0f)
-        });
-        // Glowing blood core embedded in chest
-        root.AddChild(new MeshInstance3D
-        {
-            Mesh = GemMeshLibrary.GetGemMesh(0),
-            MaterialOverride = accentMat,
-            Position = new Vector3(-0.36f, 0.68f, 0f),
-            RotationDegrees = new Vector3(0f, -90f, 0f),
-            Scale = Vector3.One * 0.46f
-        });
-        // Horned dread head
-        root.AddChild(new MeshInstance3D
-        {
-            Mesh = new BoxMesh { Size = new Vector3(0.44f, 0.42f, 0.44f) },
-            MaterialOverride = obsidianMat,
-            Position = new Vector3(-0.08f, 1.32f, 0f)
-        });
-        root.AddChild(new MeshInstance3D
-        {
-            Mesh = new BoxMesh { Size = new Vector3(0.08f, 0.08f, 0.28f) },
-            MaterialOverride = eyeMat,
-            Position = new Vector3(-0.30f, 1.34f, 0f)
-        });
-        // Curved demon horns
-        root.AddChild(new MeshInstance3D { Mesh = new PrismMesh { Size = new Vector3(0.16f, 0.38f, 0.14f) }, MaterialOverride = accentMat, Position = new Vector3(0.02f, 1.62f, 0.22f), RotationDegrees = new Vector3(18f, 0f, -20f) });
-        root.AddChild(new MeshInstance3D { Mesh = new PrismMesh { Size = new Vector3(0.16f, 0.38f, 0.14f) }, MaterialOverride = accentMat, Position = new Vector3(0.02f, 1.62f, -0.22f), RotationDegrees = new Vector3(-18f, 0f, -20f) });
-
-        // Heavy gargoyle wings
-        var leftWing = new Node3D { Position = new Vector3(0.18f, 0.92f, 0.30f) };
-        leftWing.AddChild(new MeshInstance3D
-        {
-            Mesh = new BoxMesh { Size = new Vector3(0.56f, 0.78f, 0.09f) },
-            MaterialOverride = obsidianMat,
-            Position = new Vector3(0.24f, 0.16f, 0.24f),
-            RotationDegrees = new Vector3(0f, -28f, -15f)
-        });
-        root.AddChild(leftWing);
-
-        var rightWing = new Node3D { Position = new Vector3(0.18f, 0.92f, -0.30f) };
-        rightWing.AddChild(new MeshInstance3D
-        {
-            Mesh = new BoxMesh { Size = new Vector3(0.56f, 0.78f, 0.09f) },
-            MaterialOverride = obsidianMat,
-            Position = new Vector3(0.24f, 0.16f, -0.24f),
-            RotationDegrees = new Vector3(0f, 28f, -15f)
-        });
-        root.AddChild(rightWing);
-
-        const float hpY = 2.02f;
-        var hpFill = AddHpBar(root, hpY);
-        return new EnemyRig
-        {
-            Root = root,
-            AccentMaterial = accentMat,
-            HpFill = hpFill,
-            LeftWing = leftWing,
-            RightWing = rightWing,
-            HpBarY = hpY,
-            BaseAccentColor = accentColor
-        };
-    }
+        Texture = LoadSpriteTexture(fileName),
+        PixelSize = pixelSize,
+        Position = new Vector3(0f, yOffset, 0.06f),
+        Shaded = true,
+        DoubleSided = true,
+        AlphaCut = SpriteBase3D.AlphaCutMode.Discard,
+        TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest,
+        CastShadow = GeometryInstance3D.ShadowCastingSetting.On
+    };
 
     private static void AddWallTorch(Node3D root, Vector3 pos, ArenaStageHandles handles)
     {
@@ -628,26 +396,9 @@ public static class GothicCharacterFactory
         handles.TorchLights.Add(light);
     }
 
-    private static StandardMaterial3D CreateAccentMat(Color color) => new()
+    private static MeshInstance3D AddHpBar(Node3D root, float y, float width, bool isBoss)
     {
-        AlbedoColor = color,
-        Metallic = 0.25f,
-        Roughness = 0.38f,
-        EmissionEnabled = true,
-        Emission = color,
-        EmissionEnergyMultiplier = 0.18f
-    };
-
-    private static StandardMaterial3D CreateRedEyeMat() => new()
-    {
-        AlbedoColor = new Color(1f, 0.18f, 0.16f),
-        EmissionEnabled = true,
-        Emission = new Color(1f, 0.16f, 0.14f),
-        EmissionEnergyMultiplier = 1.25f
-    };
-
-    private static MeshInstance3D AddHpBar(Node3D root, float y)
-    {
+        var height = isBoss ? 0.16f : 0.11f;
         var hpBgMat = new StandardMaterial3D
         {
             AlbedoColor = new Color(0.12f, 0.04f, 0.06f),
@@ -655,19 +406,19 @@ public static class GothicCharacterFactory
         };
         var hpFillMat = new StandardMaterial3D
         {
-            AlbedoColor = new Color(0.86f, 0.18f, 0.24f),
+            AlbedoColor = isBoss ? new Color(1f, 0.68f, 0.14f) : new Color(0.86f, 0.18f, 0.24f),
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
         };
 
         root.AddChild(new MeshInstance3D
         {
-            Mesh = new BoxMesh { Size = new Vector3(0.92f, 0.11f, 0.03f) },
+            Mesh = new BoxMesh { Size = new Vector3(width, height, 0.03f) },
             MaterialOverride = hpBgMat,
             Position = new Vector3(0f, y, 0f)
         });
         var hpFill = new MeshInstance3D
         {
-            Mesh = new BoxMesh { Size = new Vector3(0.88f, 0.08f, 0.03f) },
+            Mesh = new BoxMesh { Size = new Vector3(width - 0.04f, height - 0.03f, 0.03f) },
             MaterialOverride = hpFillMat,
             Position = new Vector3(0f, y, 0.02f)
         };

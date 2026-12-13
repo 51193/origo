@@ -61,6 +61,14 @@ public partial class Match3Hud : CanvasLayer
     private Button _gameOverRetryBtn = null!;
     private Button _gameOverLoadBtn = null!;
 
+    // Campaign Victory overlay (Wave 15 cleared)
+    private ColorRect _victoryOverlay = null!;
+    private Label _victoryTitleLabel = null!;
+    private Label _victorySubLabel = null!;
+    private Label _victorySummaryLabel = null!;
+    private Button _victoryEndlessBtn = null!;
+    private Button _victoryReplayBtn = null!;
+
     private double _refreshTimer;
     private string _lang = Match3Loc.LangZh;
     private string _renderedDraftKey = string.Empty;
@@ -104,6 +112,7 @@ public partial class Match3Hud : CanvasLayer
         BuildTargetingBanner(_inGameGroup);
         BuildDraftOverlay(_hudRoot);
         BuildGameOverOverlay(_hudRoot);
+        BuildVictoryOverlay(_hudRoot);
         BuildMainMenuOverlay(_hudRoot);
 
         ApplyLocalizedStaticLabels();
@@ -424,6 +433,74 @@ public partial class Match3Hud : CanvasLayer
         _gameOverLoadBtn = AddButton(buttons, string.Empty, OnContinuePressed);
     }
 
+    private void BuildVictoryOverlay(Control root)
+    {
+        _victoryOverlay = new ColorRect
+        {
+            Name = "VictoryOverlay",
+            Color = new Color(0.03f, 0.025f, 0.06f, 0.82f),
+            Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Stop
+        };
+        _victoryOverlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        root.AddChild(_victoryOverlay);
+
+        var center = new CenterContainer();
+        center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _victoryOverlay.AddChild(center);
+
+        var card = new PanelContainer { CustomMinimumSize = new Vector2(490, 270) };
+        var style = new StyleBoxFlat
+        {
+            BgColor = new Color(0.11f, 0.09f, 0.16f, 0.96f),
+            BorderColor = new Color(0.96f, 0.78f, 0.24f),
+            BorderWidthLeft = 3,
+            BorderWidthRight = 3,
+            BorderWidthTop = 3,
+            BorderWidthBottom = 3,
+            CornerRadiusTopLeft = 12,
+            CornerRadiusTopRight = 12,
+            CornerRadiusBottomLeft = 12,
+            CornerRadiusBottomRight = 12
+        };
+        card.AddThemeStyleboxOverride("panel", style);
+        center.AddChild(card);
+
+        var margin = new MarginContainer();
+        margin.AddThemeConstantOverride("margin_left", 28);
+        margin.AddThemeConstantOverride("margin_right", 28);
+        margin.AddThemeConstantOverride("margin_top", 24);
+        margin.AddThemeConstantOverride("margin_bottom", 24);
+        card.AddChild(margin);
+
+        var box = new VBoxContainer();
+        box.AddThemeConstantOverride("separation", 14);
+        margin.AddChild(box);
+
+        _victoryTitleLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
+        _victoryTitleLabel.AddThemeFontSizeOverride("font_size", 32);
+        _victoryTitleLabel.Modulate = new Color(1f, 0.86f, 0.32f);
+        box.AddChild(_victoryTitleLabel);
+
+        _victorySubLabel = new Label
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart
+        };
+        box.AddChild(_victorySubLabel);
+
+        _victorySummaryLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
+        _victorySummaryLabel.AddThemeFontSizeOverride("font_size", 18);
+        box.AddChild(_victorySummaryLabel);
+
+        var buttons = new HBoxContainer();
+        buttons.AddThemeConstantOverride("separation", 12);
+        box.AddChild(buttons);
+
+        _victoryEndlessBtn = AddButton(buttons, string.Empty, OnEnterEndlessPressed);
+        _victoryReplayBtn = AddButton(buttons, string.Empty, OnNewGamePressed);
+    }
+
     private void ApplyLocalizedStaticLabels()
     {
         _menuTitleLabel.Text = Match3Loc.Tr(_lang, "title");
@@ -444,6 +521,10 @@ public partial class Match3Hud : CanvasLayer
         _gameOverSubLabel.Text = Match3Loc.Tr(_lang, "gameover.sub");
         _gameOverRetryBtn.Text = Match3Loc.Tr(_lang, "gameover.retry");
         _gameOverLoadBtn.Text = Match3Loc.Tr(_lang, "gameover.load");
+        _victoryTitleLabel.Text = Match3Loc.Tr(_lang, "victory.title");
+        _victorySubLabel.Text = Match3Loc.Tr(_lang, "victory.sub");
+        _victoryEndlessBtn.Text = Match3Loc.Tr(_lang, "victory.endless");
+        _victoryReplayBtn.Text = Match3Loc.Tr(_lang, "victory.replay");
     }
 
     private void UpdateStatsAndModals()
@@ -457,15 +538,18 @@ public partial class Match3Hud : CanvasLayer
 
         var started = battle?.TryGetData<bool>(Match3Keys.BattleStarted).value ?? true;
         var gameOver = battle?.TryGetData<bool>(Match3Keys.BattleGameOver).value ?? false;
+        var victory = battle?.TryGetData<bool>(Match3Keys.BattleVictory).value ?? false;
+        var endless = battle?.TryGetData<bool>(Match3Keys.BattleEndless).value ?? false;
 
         _mainMenuOverlay.Visible = !started;
         _inGameGroup.Visible = started;
-        _menuResumeBtn.Visible = !started && _hasActiveRun && !gameOver;
+        _menuResumeBtn.Visible = !started && _hasActiveRun && !gameOver && !victory;
 
         if (!started)
         {
             _draftOverlay.Visible = false;
             _gameOverOverlay.Visible = false;
+            _victoryOverlay.Visible = false;
             return;
         }
 
@@ -474,17 +558,25 @@ public partial class Match3Hud : CanvasLayer
         var score = hud?.TryGetData<int>(Match3Keys.HudObservedScore).value ?? board.GetData<int>(Match3Keys.BoardScore);
         var combo = hud?.TryGetData<int>(Match3Keys.HudObservedCombo).value ?? board.GetData<int>(Match3Keys.BoardCombo);
         var bestCombo = hud?.TryGetData<int>(Match3Keys.HudBestCombo).value ?? board.GetData<int>(Match3Keys.BoardBestCombo);
-        var wave = battle?.TryGetData<int>(Match3Keys.BattleWave).value ?? 1;
+        var wave = Math.Max(1, battle?.TryGetData<int>(Match3Keys.BattleWave).value ?? 1);
         var kills = battle?.TryGetData<int>(Match3Keys.BattleKills).value ?? 0;
         var nextAugmentKills = battle?.TryGetData<int>(Match3Keys.AugmentsNextKillThreshold).value ?? 2;
         var ownedCount = battle is not null
             ? AugmentCatalog.DeserializeStringList(battle.TryGetData<string>(Match3Keys.AugmentsOwnedJson).value).Count
             : 0;
+        var enemies = battle is not null
+            ? BattleRules.DeserializeEnemies(battle.TryGetData<string>(Match3Keys.BattleEnemiesJson).value)
+            : [];
+        var hasBoss = enemies.Exists(static e => e.IsBoss);
 
         var comboText = combo >= 2 ? $"   |   {Match3Loc.Tr(_lang, "hud.combo")} x{combo}" : string.Empty;
+        var waveStr = endless
+            ? $"{wave} ({Match3Loc.Tr(_lang, "hud.endless")})"
+            : $"{wave}/{Match3Keys.BattleCampaignMaxWave}";
+        var bossTag = hasBoss ? $" {Match3Loc.Tr(_lang, "hud.boss")}" : string.Empty;
         _topStatsLabel.Text =
             $"{Match3Loc.Tr(_lang, "hud.score")} {score}{comboText}   |   " +
-            $"{Match3Loc.Tr(_lang, "hud.wave")} {Math.Max(1, wave)}   |   " +
+            $"{Match3Loc.Tr(_lang, "hud.wave")} {waveStr}{bossTag}   |   " +
             $"{Match3Loc.Tr(_lang, "hud.kills")} {kills}   |   " +
             $"{Match3Loc.Tr(_lang, "hud.augments")} {ownedCount} ({Match3Loc.Tr(_lang, "hud.next")}: {kills}/{nextAugmentKills})";
 
@@ -536,7 +628,16 @@ public partial class Match3Hud : CanvasLayer
             _gameOverSummaryLabel.Text = string.Format(
                 CultureInfo.InvariantCulture,
                 Match3Loc.Tr(_lang, "gameover.summary"),
-                score, kills, Math.Max(1, wave), ownedCount, bestCombo);
+                score, kills, wave, ownedCount, bestCombo);
+        }
+
+        _victoryOverlay.Visible = !gameOver && victory;
+        if (victory)
+        {
+            _victorySummaryLabel.Text = string.Format(
+                CultureInfo.InvariantCulture,
+                Match3Loc.Tr(_lang, "gameover.summary"),
+                score, kills, wave, ownedCount, bestCombo);
         }
     }
 
@@ -758,6 +859,12 @@ public partial class Match3Hud : CanvasLayer
     {
         var battle = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BattleEntityName);
         battle?.InvokeStrategy(Match3Keys.BattleStartActive);
+    }
+
+    private void OnEnterEndlessPressed()
+    {
+        var battle = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BattleEntityName);
+        battle?.InvokeStrategy(Match3Keys.BattleEnterEndlessActive);
     }
 
     private void OnReturnToMenuPressed()

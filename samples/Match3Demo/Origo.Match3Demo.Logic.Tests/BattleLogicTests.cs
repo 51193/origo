@@ -56,4 +56,23 @@ public sealed class BattleLogicTests
         Assert.Equal(5.5f, restored[0].Distance);
         Assert.Equal(BattleEnemyKind.Orc, restored[1].Kind);
     }
+
+    [Fact]
+    public void BossMilestonesAndBansheeCurseTimersAreConfigured()
+    {
+        Assert.True(BattleRules.IsBossWave(5));
+        Assert.True(BattleRules.IsBossWave(10));
+        Assert.True(BattleRules.IsBossWave(15));
+        Assert.False(BattleRules.IsBossWave(7));
+
+        var boss15 = BattleRules.CreateBoss(id: 99, wave: 15);
+        Assert.True(boss15.IsBoss);
+        Assert.Equal(BattleEnemyKind.Boss, boss15.Kind);
+        Assert.True(boss15.MaxHp >= 2500);
+        Assert.True(boss15.CurseTimer > 0f);
+
+        var banshee = BattleRules.CreateEnemy(id: 4, wave: 2);
+        Assert.Equal(BattleEnemyKind.Banshee, banshee.Kind);
+        Assert.True(banshee.CurseTimer > 0f);
+    }
 }

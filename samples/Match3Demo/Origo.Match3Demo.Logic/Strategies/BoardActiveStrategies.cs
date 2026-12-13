@@ -41,6 +41,8 @@ public sealed class BoardTrySwapActiveStrategy : ActiveStrategyJsonBase<SwapRequ
             return ActiveStrategyResults.Err("Game has not started yet.");
         if (battle is not null && battle.TryGetData<bool>(Match3Keys.BattleGameOver).value)
             return ActiveStrategyResults.Err("Game is over. Start a new game or load a save.");
+        if (battle is not null && battle.TryGetData<bool>(Match3Keys.BattleVictory).value)
+            return ActiveStrategyResults.Err("Campaign complete! Enter Endless Mode or start a new run.");
         if (BoardStateHelper.IsDraftPending(entity))
             return ActiveStrategyResults.Err("Choose an augment before swapping.");
 
@@ -56,6 +58,8 @@ public sealed class BoardTrySwapActiveStrategy : ActiveStrategyJsonBase<SwapRequ
         _ = BoardStateHelper.BuildGrid(entity, out var entityMap);
         if (!entityMap.TryGetValue(posA, out var tileA) || !entityMap.TryGetValue(posB, out var tileB))
             return ActiveStrategyResults.Err("One or both cells are empty or out of bounds.");
+        if (tileA.TryGetData<bool>(Match3Keys.TileLocked).value || tileB.TryGetData<bool>(Match3Keys.TileLocked).value)
+            return ActiveStrategyResults.Err("Cursed locked gem cannot be swapped. Match or blast it to break the curse!");
 
         // Commit swapped grid coordinates and animate from old -> new positions.
         tileA.SetData(Match3Keys.TileFromX, posA.X);
@@ -271,6 +275,7 @@ public sealed class BoardApplySkillActiveStrategy : ActiveStrategyJsonBase<Board
             var candidates = new System.Collections.Generic.List<ISndEntity>();
             foreach (var (pos, t) in mapShuffle)
             {
+                t.SetData(Match3Keys.TileLocked, false);
                 if ((SpecialKind)t.GetData<int>(Match3Keys.TileSpecial) == SpecialKind.None)
                 {
                     t.SetData(Match3Keys.TileColor, shuffled[pos.X, pos.Y]);
