@@ -14,13 +14,17 @@ namespace Origo.Match3Demo;
 /// </summary>
 public partial class Match3InputController : Node
 {
-    private const float _dragThresholdPx = 26f;
+    private const float _dragStartThresholdCellRatio = 0.08f;
+    private const float _dragSwapThresholdCellRatio = 0.36f;
 
     private readonly Match3Entry _entry;
     private string? _selectedTileName;
     private string? _dragTileName;
-    private Vector2 _dragStartPos;
+    private Vector2 _dragStartWorld;
+    private Vector2 _dragCurrentOffset;
+    private bool _dragMoved;
     private bool _dragTriggered;
+    private string? _clankedNeighborName;
 
     /// <summary>The active skill currently awaiting a board-cell click, or null.</summary>
     public string? PendingTargetSkillId { get; private set; }
@@ -162,9 +166,20 @@ public partial class Match3InputController : Node
             return;
         }
 
+        // Clicking a cursed-locked tile triggers tactile iron-chain clank feedback instead of selecting it.
+        if (hitEntity.TryGetData<bool>(Match3Keys.TileLocked).value)
+        {
+            TileVisualSyncStrategy.TriggerLockClank(hitEntity);
+            ClearSelection(session);
+            return;
+        }
+
         _dragTileName = hitName;
-        _dragStartPos = screenPos;
+        _dragStartWorld = ProjectScreenToBoardPlane(screenPos) ?? Vector2.Zero;
+        _dragCurrentOffset = Vector2.Zero;
+        _dragMoved = false;
         _dragTriggered = false;
+        _clankedNeighborName = null;
 
         if (_selectedTileName is not null)
         {
@@ -183,6 +198,7 @@ public partial class Match3InputController : Node
                 {
                     ClearSelection(session);
                     _dragTriggered = true;
+                    TileVisualSyncStrategy.ClearActiveDrag();
                     TrySwap(board, posA, posB);
                     return;
                 }
@@ -199,35 +215,166 @@ public partial class Match3InputController : Node
         if (PendingTargetSkillId is not null)
             return;
 
-        var delta = currentPos - _dragStartPos;
-        if (delta.Length() < _dragThresholdPx)
-            return;
-
         var session = _entry.Runtime.SessionManager.ForegroundSession;
         var board = session?.FindByName(Match3Keys.BoardEntityName);
         var dragEntity = _dragTileName is not null ? session?.FindByName(_dragTileName) : null;
         if (session is null || board is null || dragEntity is null || dragEntity.IsPendingKill)
+        {
+            TileVisualSyncStrategy.ClearActiveDrag();
+            return;
+        }
+
+        if (!string.Equals(board.GetData<string>(Match3Keys.BoardPhase), Match3Keys.PhaseReady, StringComparison.Ordinal))
+        {
+            TileVisualSyncStrategy.ClearActiveDrag();
+            return;
+        }
+
+        var worldNow = ProjectScreenToBoardPlane(currentPos);
+        if (worldNow is null)
             return;
 
-        var dx = 0;
-        var dy = 0;
-        if (Mathf.Abs(delta.X) >= Mathf.Abs(delta.Y))
-            dx = delta.X > 0 ? 1 : -1;
-        else
-            dy = delta.Y < 0 ? 1 : -1;
-
+        var cellSize = board.GetData<float>(Match3Keys.BoardCellSize);
+        var width = board.GetData<int>(Match3Keys.BoardWidth);
+        var height = board.GetData<int>(Match3Keys.BoardHeight);
         var from = new CellPos(dragEntity.GetData<int>(Match3Keys.TileGridX), dragEntity.GetData<int>(Match3Keys.TileGridY));
-        var to = new CellPos(from.X + dx, from.Y + dy);
 
-        _dragTriggered = true;
-        ClearSelection(session);
-        TrySwap(board, from, to);
+        var rawDelta = worldNow.Value - _dragStartWorld;
+        if (!_dragMoved && rawDelta.Length() < cellSize * _dragStartThresholdCellRatio)
+            return;
+
+        _dragMoved = true;
+
+        // Soft axis-guided follow: strong motion along dominant axis + subtle organic off-axis freedom.
+        var horizontal = Mathf.Abs(rawDelta.X) >= Mathf.Abs(rawDelta.Y);
+        var dirX = horizontal ? (rawDelta.X >= 0f ? 1 : -1) : 0;
+        var dirY = horizontal ? 0 : (rawDelta.Y >= 0f ? 1 : -1);
+        var to = new CellPos(from.X + dirX, from.Y + dirY);
+        var inBounds = to.X >= 0 && to.X < width && to.Y >= 0 && to.Y < height;
+
+        ISndEntity? neighbor = null;
+        var neighborLocked = false;
+        if (inBounds)
+        {
+            BoardStateHelper.BuildGrid(board, out var entityMap);
+            if (entityMap.TryGetValue(to, out neighbor))
+                neighborLocked = neighbor.TryGetData<bool>(Match3Keys.TileLocked).value;
+        }
+
+        // Clamp drag range: full 1-cell slide toward an unlocked neighbor; stiff resistance against edge/locked tile.
+        var maxPrimary = (!inBounds || neighborLocked) ? cellSize * 0.24f : cellSize * 0.98f;
+        var primaryVal = Mathf.Clamp(horizontal ? rawDelta.X : rawDelta.Y, -maxPrimary, maxPrimary);
+        var offAxisVal = Mathf.Clamp(horizontal ? rawDelta.Y : rawDelta.X, -cellSize * 0.16f, cellSize * 0.16f) * 0.35f;
+        var clampedOffset = horizontal
+            ? new Vector2(primaryVal, offAxisVal)
+            : new Vector2(offAxisVal, primaryVal);
+
+        _dragCurrentOffset = clampedOffset;
+
+        // Trigger a single tactile clank when pushing firmly against a cursed-locked neighbor.
+        if (neighborLocked && neighbor is not null && Mathf.Abs(horizontal ? rawDelta.X : rawDelta.Y) >= cellSize * 0.28f)
+        {
+            if (!string.Equals(_clankedNeighborName, neighbor.Name, StringComparison.Ordinal))
+            {
+                TileVisualSyncStrategy.TriggerLockClank(neighbor);
+                _clankedNeighborName = neighbor.Name;
+            }
+        }
+        else if (!neighborLocked)
+        {
+            _clankedNeighborName = null;
+        }
+
+        // Live neighbor anticipation: unlocked neighbor yields smoothly in the opposite direction.
+        string? neighborName = null;
+        var neighborOffset = Vector2.Zero;
+        if (neighbor is not null && !neighborLocked)
+        {
+            neighborName = neighbor.Name;
+            var ratio = Mathf.Clamp(Mathf.Abs(primaryVal) / cellSize, 0f, 1f);
+            var yieldDist = -Mathf.Sign(primaryVal) * cellSize * (ratio * 0.42f);
+            neighborOffset = horizontal ? new Vector2(yieldDist, 0f) : new Vector2(0f, yieldDist);
+        }
+
+        TileVisualSyncStrategy.SetActiveDrag(dragEntity.Name, clampedOffset, neighborName, neighborOffset);
     }
 
     private void HandleLeftRelease()
     {
+        var draggedName = _dragTileName;
+        var moved = _dragMoved;
+        var triggered = _dragTriggered;
+        var offset = _dragCurrentOffset;
+
         _dragTileName = null;
+        _dragMoved = false;
         _dragTriggered = false;
+        _dragCurrentOffset = Vector2.Zero;
+        _clankedNeighborName = null;
+        TileVisualSyncStrategy.ClearActiveDrag();
+
+        if (!moved || triggered || draggedName is null)
+            return;
+
+        var session = _entry.Runtime.SessionManager.ForegroundSession;
+        var board = session?.FindByName(Match3Keys.BoardEntityName);
+        var dragEntity = session?.FindByName(draggedName);
+        if (session is null || board is null || dragEntity is null || dragEntity.IsPendingKill)
+            return;
+
+        if (!string.Equals(board.GetData<string>(Match3Keys.BoardPhase), Match3Keys.PhaseReady, StringComparison.Ordinal))
+            return;
+
+        var cellSize = board.GetData<float>(Match3Keys.BoardCellSize);
+        var horizontal = Mathf.Abs(offset.X) >= Mathf.Abs(offset.Y);
+        var primary = horizontal ? offset.X : offset.Y;
+        if (Mathf.Abs(primary) < cellSize * _dragSwapThresholdCellRatio)
+        {
+            // Released before swap threshold: gem springs back smoothly to its home cell.
+            ClearSelection(session);
+            return;
+        }
+
+        var dx = horizontal ? (primary > 0f ? 1 : -1) : 0;
+        var dy = horizontal ? 0 : (primary > 0f ? 1 : -1);
+        var from = new CellPos(dragEntity.GetData<int>(Match3Keys.TileGridX), dragEntity.GetData<int>(Match3Keys.TileGridY));
+        var to = new CellPos(from.X + dx, from.Y + dy);
+
+        BoardStateHelper.BuildGrid(board, out var entityMap);
+        if (!entityMap.TryGetValue(to, out var target))
+        {
+            ClearSelection(session);
+            return;
+        }
+
+        if (target.TryGetData<bool>(Match3Keys.TileLocked).value)
+        {
+            TileVisualSyncStrategy.TriggerLockClank(target);
+            ClearSelection(session);
+            return;
+        }
+
+        ClearSelection(session);
+        TrySwap(board, from, to);
+    }
+
+    private Vector2? ProjectScreenToBoardPlane(Vector2 screenPos)
+    {
+        var camera = GetViewport()?.GetCamera3D();
+        if (camera is null)
+            return null;
+
+        var origin = camera.ProjectRayOrigin(screenPos);
+        var dir = camera.ProjectRayNormal(screenPos);
+        if (Mathf.Abs(dir.Z) < 0.0001f)
+            return null;
+
+        var t = -origin.Z / dir.Z;
+        if (t < 0f)
+            return null;
+
+        var hit = origin + dir * t;
+        return new Vector2(hit.X, hit.Y);
     }
 
     private static void TrySwap(ISndEntity board, CellPos a, CellPos b)

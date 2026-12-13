@@ -383,23 +383,29 @@ public sealed class BoardApplyConfigActiveStrategy : ActiveStrategyJsonBase<Boar
                     existing.GetData<int>(Match3Keys.TileGridY)));
             }
 
+            // Only populate the newly expanded outer strip (x >= oldWidth || y >= oldHeight)
+            // so in-flight clearing/refilling cells inside the old grid are never duplicated.
             var spawnList = new System.Collections.Generic.List<Origo.Core.Snd.Metadata.SndMetaData>();
             for (var x = 0; x < targetSize; x++)
             {
                 for (var y = 0; y < targetSize; y++)
                 {
+                    if (x < oldWidth && y < oldHeight)
+                        continue;
+
                     var pos = new CellPos(x, y);
                     if (occupied.Contains(pos))
                         continue;
 
                     var color = BoardRng.NextInt(bb, targetColorCount);
-                    var spawnFrom = new CellPos(x, targetSize + 1);
-                    spawnList.Add(BoardStateHelper.CreateTileMeta(entity, ctx, spawnFrom, pos, color));
+                    spawnList.Add(BoardStateHelper.CreateTileMeta(entity, ctx, pos, pos, color));
                 }
             }
 
+            // Spawn synchronously so BoardControllerStrategy sees all new cells immediately on the next frame
+            // (deferred RequestSpawnMany would let CompleteClearPhase treat them as empty and spawn duplicates).
             if (spawnList.Count > 0)
-                session.RequestSpawnMany(spawnList.ToArray());
+                session.SpawnMany(spawnList.ToArray());
 
             ctx.Logger.Log(LogLevel.Info, "Match3Board",
                 $"Expanded board to {targetSize}x{targetSize} (cellSize={newCellSize:F2}, colors={targetColorCount}).");

@@ -34,6 +34,59 @@ public static class GemMeshLibrary
     private static Mesh? _selectionRingMesh;
     private static Mesh? _curseCageMesh;
     private static Mesh? _shardMesh;
+    private static readonly System.Collections.Generic.Dictionary<string, Texture2D?> _gemTextureCache = new(StringComparer.Ordinal);
+
+    /// <summary>Loads and caches a Style B ornate relic medallion texture from <c>res://Assets/Gems/</c>.</summary>
+    public static Texture2D? LoadGemTexture(string fileName)
+    {
+        if (_gemTextureCache.TryGetValue(fileName, out var cached))
+            return cached;
+
+        var resPath = $"res://Assets/Gems/{fileName}";
+        Texture2D? tex = null;
+        if (ResourceLoader.Exists(resPath))
+            tex = ResourceLoader.Load<Texture2D>(resPath);
+
+        if (tex is null)
+        {
+            var absPath = ProjectSettings.GlobalizePath(resPath);
+            if (System.IO.File.Exists(absPath))
+            {
+                var img = new Image();
+                if (img.Load(absPath) == Error.Ok)
+                    tex = ImageTexture.CreateFromImage(img);
+            }
+        }
+
+        _gemTextureCache[fileName] = tex;
+        return tex;
+    }
+
+    /// <summary>Returns the base relic medallion texture for a 0-based color index (or Color Bomb).</summary>
+    public static Texture2D? GetRelicGemTexture(int colorIndex, SpecialKind special)
+    {
+        if (special == SpecialKind.ColorBomb)
+            return LoadGemTexture("special_color_bomb.png");
+
+        var idx = ((colorIndex % _palette.Length) + _palette.Length) % _palette.Length;
+        return idx switch
+        {
+            0 => LoadGemTexture("gem_ruby.png"),
+            1 => LoadGemTexture("gem_sapphire.png"),
+            2 => LoadGemTexture("gem_emerald.png"),
+            3 => LoadGemTexture("gem_topaz.png"),
+            _ => LoadGemTexture("gem_amethyst.png")
+        };
+    }
+
+    /// <summary>Returns the hollow special overlay texture for LineH, LineV, or Bomb3x3, or null.</summary>
+    public static Texture2D? GetSpecialOverlayTexture(SpecialKind special) => special switch
+    {
+        SpecialKind.LineH => LoadGemTexture("badge_line_h.png"),
+        SpecialKind.LineV => LoadGemTexture("badge_line_v.png"),
+        SpecialKind.Bomb3x3 => LoadGemTexture("badge_bomb.png"),
+        _ => null
+    };
 
     /// <summary>Returns the canonical gem color for a 0-based color index.</summary>
     public static Color GetGemColor(int colorIndex) =>

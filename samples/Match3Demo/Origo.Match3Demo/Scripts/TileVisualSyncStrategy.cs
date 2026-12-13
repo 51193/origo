@@ -9,10 +9,10 @@ using Origo.Match3Demo.Logic;
 namespace Origo.Match3Demo;
 
 /// <summary>
-///     3D presentation strategy for each Match-3 tile entity. Runs after
-///     <see cref="Match3Keys.BoardControllerStrategy" /> in the same frame so
-///     visual transforms, faceted gem meshes, and special ornaments always reflect
-///     the latest logical phase and timer.
+///     HD-2D Style B Ornate Relic Medallion presentation strategy for each Match-3
+///     tile entity. Runs after <see cref="Match3Keys.BoardControllerStrategy" /> in
+///     the same frame so transforms, layered special frames, and cursed chain overlays
+///     always reflect the latest logical phase and timer.
 /// </summary>
 [StrategyIndex(Match3Keys.TileVisualSyncStrategy, After = [Match3Keys.BoardControllerStrategy])]
 public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
@@ -20,7 +20,57 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
     private const string _visualPosKey = "tile.visual_pos";
     private const string _appliedColorMeta = "origo_color";
     private const string _appliedSpecialMeta = "origo_special";
+    private const string _appliedCellSizeMeta = "origo_cell_size";
+    private const string _appliedVfxPresetMeta = "origo_vfx_preset";
     private const string _animPhaseMeta = "origo_anim_phase";
+    private const string _tileSeedMeta = "origo_tile_seed";
+    private const string _selectProgressMeta = "origo_select_progress";
+    private const string _clankTimerMeta = "origo_clank_timer";
+    private const string _physPosMeta = "origo_phys_pos";
+    private const string _physVelMeta = "origo_phys_vel";
+    private const string _impactSquashMeta = "origo_impact_squash";
+    private const string _lastFallFromYMeta = "origo_last_fall_from_y";
+    private const string _microParticlesNodeName = "MicroParticles";
+
+    // Ephemeral visual-only mouse drag preview state (never persisted to Origo save data).
+    private static string? _activeDragTileName;
+    private static Vector2 _activeDragOffset;
+    private static string? _activeDragNeighborName;
+    private static Vector2 _activeDragNeighborOffset;
+
+    /// <summary>Updates the live visual drag preview offset for the dragged tile and its yielded neighbor.</summary>
+    public static void SetActiveDrag(
+        string? draggedTileName,
+        Vector2 draggedWorldOffset,
+        string? neighborTileName = null,
+        Vector2 neighborWorldOffset = default)
+    {
+        _activeDragTileName = draggedTileName;
+        _activeDragOffset = draggedWorldOffset;
+        _activeDragNeighborName = neighborTileName;
+        _activeDragNeighborOffset = neighborWorldOffset;
+    }
+
+    /// <summary>Clears any active visual drag preview so tiles smoothly spring to their target cells.</summary>
+    public static void ClearActiveDrag()
+    {
+        _activeDragTileName = null;
+        _activeDragOffset = Vector2.Zero;
+        _activeDragNeighborName = null;
+        _activeDragNeighborOffset = Vector2.Zero;
+    }
+
+    /// <summary>
+    ///     Triggers a crisp damped metallic chain-clank rattle and violet keyhole flare
+    ///     on a cursed-locked tile when the player attempts to select or drag it.
+    /// </summary>
+    public static void TriggerLockClank(ISndEntity entity)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        var root = entity.GetNodeFromSnd<Node3D>("main");
+        if (root is not null && GodotObject.IsInstanceValid(root))
+            root.SetMeta(_clankTimerMeta, 0.28f);
+    }
 
     /// <inheritdoc />
     public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx)
@@ -70,43 +120,174 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
         var clearing = entity.TryGetData<bool>(Match3Keys.TileClearing).value;
         var locked = entity.TryGetData<bool>(Match3Keys.TileLocked).value;
 
+        var tileSeed = root.HasMeta(_tileSeedMeta)
+            ? (float)root.GetMeta(_tileSeedMeta)
+            : (float)((gx * 13 + gy * 29) % 37) / 37f;
+        if (!root.HasMeta(_tileSeedMeta))
+            root.SetMeta(_tileSeedMeta, tileSeed);
+
         var animPhase = root.HasMeta(_animPhaseMeta)
             ? (float)root.GetMeta(_animPhaseMeta)
             : (gx * 0.55f + gy * 0.85f);
         animPhase += (float)delta;
         root.SetMeta(_animPhaseMeta, animPhase);
 
-        // Bind entity name onto PickArea metadata so 3D raycasts resolve directly to the entity.
+        var selectProgress = root.HasMeta(_selectProgressMeta) ? (float)root.GetMeta(_selectProgressMeta) : 0f;
+        selectProgress = selected && !clearing
+            ? Mathf.Min(1f, selectProgress + (float)delta * 8.5f)
+            : Mathf.Max(0f, selectProgress - (float)delta * 10.0f);
+        root.SetMeta(_selectProgressMeta, selectProgress);
+
+        var clankTimer = root.HasMeta(_clankTimerMeta) ? (float)root.GetMeta(_clankTimerMeta) : 0f;
+        if (clankTimer > 0f)
+        {
+            clankTimer = Mathf.Max(0f, clankTimer - (float)delta);
+            root.SetMeta(_clankTimerMeta, clankTimer);
+        }
+
         var pickArea = root.GetNodeOrNull<Area3D>("PickArea");
-        if (pickArea is not null && !pickArea.HasMeta("entity_name"))
-            pickArea.SetMeta("entity_name", entity.Name);
+        if (pickArea is not null)
+        {
+            if (!pickArea.HasMeta("entity_name"))
+                pickArea.SetMeta("entity_name", entity.Name);
+            var pickScale = cellSize / Match3Keys.DefaultCellSize;
+            pickArea.Scale = new Vector3(pickScale, pickScale, 1f);
+        }
 
         var (fromWx, fromWy) = Match3Keys.GridToWorldXY(fx, fy, width, height, cellSize);
         var (toWx, toWy) = Match3Keys.GridToWorldXY(gx, gy, width, height, cellSize);
 
-        var t = 1f;
-        var rawT = 1f;
-        if (!snap && duration > 0.0001f &&
-            (phase == Match3Keys.PhaseSwapping || phase == Match3Keys.PhaseReverting || phase == Match3Keys.PhaseFalling))
+        var dt = Mathf.Clamp((float)delta, 0f, 0.05f);
+        var isDragged = string.Equals(_activeDragTileName, entity.Name, StringComparison.Ordinal) &&
+                        string.Equals(phase, Match3Keys.PhaseReady, StringComparison.Ordinal) &&
+                        !clearing && !locked;
+        var isDragNeighbor = string.Equals(_activeDragNeighborName, entity.Name, StringComparison.Ordinal) &&
+                             string.Equals(phase, Match3Keys.PhaseReady, StringComparison.Ordinal) &&
+                             !clearing && !locked;
+
+        var selectEased = selectProgress > 0.001f ? EaseOutBack(selectProgress, 1.15f) : 0f;
+        var targetX = toWx + (isDragged ? _activeDragOffset.X : isDragNeighbor ? _activeDragNeighborOffset.X : 0f);
+        var targetY = toWy + (isDragged ? _activeDragOffset.Y : isDragNeighbor ? _activeDragNeighborOffset.Y : 0f);
+        var baseZ = isDragged
+            ? 0.34f
+            : 0.04f + 0.22f * Mathf.Clamp(selectEased, 0f, 1.15f);
+
+        // Initialize or retrieve physical position & velocity.
+        Vector3 physPos;
+        Vector3 physVel;
+        var impactSquash = root.HasMeta(_impactSquashMeta) ? (float)root.GetMeta(_impactSquashMeta) : 0f;
+        if (snap || !root.HasMeta(_physPosMeta))
         {
-            rawT = Mathf.Clamp(timer / duration, 0f, 1f);
-            // Smooth ease-out cubic for tactile 3D motion, with subtle overshoot settle on falling.
-            t = phase == Match3Keys.PhaseFalling
-                ? EaseOutBack(rawT, 0.7f)
-                : 1f - Mathf.Pow(1f - rawT, 3f);
+            // Newly spawned refill tiles enter above the board with initial downward velocity.
+            var startX = (phase == Match3Keys.PhaseFalling && fy > gy) ? fromWx : toWx;
+            var startY = (phase == Match3Keys.PhaseFalling && fy > gy) ? fromWy : toWy;
+            physPos = new Vector3(startX, startY, baseZ);
+            physVel = (phase == Match3Keys.PhaseFalling && fy > gy)
+                ? new Vector3(0f, -2.6f * cellSize, 0f)
+                : Vector3.Zero;
+            root.SetMeta(_lastFallFromYMeta, fy);
+        }
+        else
+        {
+            physPos = (Vector3)root.GetMeta(_physPosMeta);
+            physVel = (Vector3)root.GetMeta(_physVelMeta);
+
+            // Detect fresh top-refill or drop initiation so gravity accelerates naturally from rest.
+            var lastFallFrom = root.HasMeta(_lastFallFromYMeta) ? (int)root.GetMeta(_lastFallFromYMeta) : fy;
+            if (phase == Match3Keys.PhaseFalling && fy > gy && lastFallFrom != fy && physPos.Y < toWy + 0.05f)
+            {
+                physPos = new Vector3(fromWx, fromWy, baseZ);
+                physVel = new Vector3(0f, -1.2f * cellSize, 0f);
+            }
+
+            root.SetMeta(_lastFallFromYMeta, fy);
         }
 
-        var posX = Mathf.Lerp(fromWx, toWx, t);
-        var posY = Mathf.Lerp(fromWy, toWy, t);
-        var posZ = selected ? 0.40f + 0.04f * Mathf.Sin(animPhase * 6f) : 0f;
-        if (phase == Match3Keys.PhaseSwapping && (fx != gx || fy != gy))
-            posZ += 0.22f * Mathf.Sin(rawT * Mathf.Pi);
+        // Integrate genuine second-order physics (Newtonian gravity for drops, damped springs for drag/swap/settle).
+        if (dt > 0.0001f)
+        {
+            var isFallingDown = phase == Match3Keys.PhaseFalling && physPos.Y > targetY + 0.004f;
+            if (isFallingDown)
+            {
+                // Gravity accelerates drops proportionally to distance; snappy X-spring keeps column alignment.
+                var combo = board.GetData<int>(Match3Keys.BoardCombo);
+                var speedBoost = combo >= 4 ? Mathf.Min(1.85f, 1f + (combo - 3) * 0.22f) : 1f;
+                var gravity = 46f * cellSize * speedBoost * speedBoost;
+                physVel.Y -= gravity * dt;
+                physPos.Y += physVel.Y * dt;
 
-        var visualPos = new Vector3(posX, posY, posZ);
-        root.Position = visualPos;
-        entity.SetData(_visualPosKey, visualPos);
+                // Crisp impact bounce + velocity-driven squash when hitting target slot.
+                if (physPos.Y <= targetY)
+                {
+                    physPos.Y = targetY;
+                    var impactSpeed = Mathf.Abs(physVel.Y);
+                    if (impactSpeed > 1.6f * cellSize)
+                    {
+                        physVel.Y = impactSpeed * 0.22f;
+                        impactSquash = Mathf.Max(impactSquash, Mathf.Clamp(impactSpeed * 0.015f, 0.03f, 0.14f));
+                    }
+                    else
+                    {
+                        physVel.Y = 0f;
+                    }
+                }
 
-        // Scale animation: flash pop then shrink while clearing, breathing pulse on bomb/selected.
+                // Spring X and Z cleanly.
+                var ax = (targetX - physPos.X) * 420f - physVel.X * 32f;
+                physVel.X += ax * dt;
+                physPos.X += physVel.X * dt;
+
+                var az = (baseZ - physPos.Z) * 320f - physVel.Z * 26f;
+                physVel.Z += az * dt;
+                physPos.Z += physVel.Z * dt;
+            }
+            else
+            {
+                // Second-order spring-damper for direct mouse drag, swap arcs, revert, and release snap-back.
+                var stiffness = isDragged ? 680f : (phase == Match3Keys.PhaseSwapping || phase == Match3Keys.PhaseReverting) ? 440f : 360f;
+                var damping = isDragged ? 46f : (phase == Match3Keys.PhaseSwapping || phase == Match3Keys.PhaseReverting) ? 29f : 26f;
+
+                var forceX = (targetX - physPos.X) * stiffness - physVel.X * damping;
+                var forceY = (targetY - physPos.Y) * stiffness - physVel.Y * damping;
+                physVel.X += forceX * dt;
+                physVel.Y += forceY * dt;
+                physPos.X += physVel.X * dt;
+                physPos.Y += physVel.Y * dt;
+
+                // Arc subtly forward in Z proportional to planar speed so swapping gems glide cleanly past each other.
+                var planarSpeed = new Vector2(physVel.X, physVel.Y).Length();
+                var arcZ = isDragged ? baseZ : baseZ + Mathf.Min(0.22f, planarSpeed * 0.028f);
+                var forceZ = (arcZ - physPos.Z) * 380f - physVel.Z * 30f;
+                physVel.Z += forceZ * dt;
+                physPos.Z += physVel.Z * dt;
+
+                // Snap microscopic spring jitter to exact rest.
+                if (!isDragged && !isDragNeighbor &&
+                    Mathf.Abs(targetX - physPos.X) < 0.0015f &&
+                    Mathf.Abs(targetY - physPos.Y) < 0.0015f &&
+                    planarSpeed < 0.02f)
+                {
+                    physPos.X = targetX;
+                    physPos.Y = targetY;
+                    physVel.X = 0f;
+                    physVel.Y = 0f;
+                }
+            }
+
+            impactSquash *= Mathf.Exp(-16f * dt);
+            if (impactSquash < 0.001f)
+                impactSquash = 0f;
+        }
+
+        root.SetMeta(_physPosMeta, physPos);
+        root.SetMeta(_physVelMeta, physVel);
+        root.SetMeta(_impactSquashMeta, impactSquash);
+
+        root.Position = physPos;
+        entity.SetData(_visualPosKey, physPos);
+
+        // Tactile scale animation: crisp pop-shrink on clear, clean EaseOutBack lift on select/drag,
+        // and velocity/impact-driven squash & stretch — NO cheap rubber breathing on special or locked tiles.
         var scale = Vector3.One;
         if (clearing && duration > 0.0001f)
         {
@@ -116,9 +297,13 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
                 : Mathf.Max(0.04f, Mathf.Lerp(1.24f, 0.04f, (ct - 0.22f) / 0.78f));
             scale = new Vector3(s, s, s);
         }
-        else if (selected)
+        else if (isDragged)
         {
-            var s = 1.15f + 0.04f * Mathf.Sin(animPhase * 7.5f);
+            scale = new Vector3(1.09f, 1.09f, 1.09f);
+        }
+        else if (selectProgress > 0.001f)
+        {
+            var s = 1.0f + 0.075f * selectEased;
             scale = new Vector3(s, s, s);
         }
         else if (phase == Match3Keys.PhaseShuffling && duration > 0.0001f)
@@ -127,123 +312,160 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
             var s = 1f - 0.28f * Mathf.Sin(st * Mathf.Pi);
             scale = new Vector3(s, s, s);
         }
-        else if (special == SpecialKind.Bomb3x3)
+        else if (impactSquash > 0.001f)
         {
-            var s = 1.0f + 0.055f * Mathf.Sin(animPhase * 5.2f);
-            scale = new Vector3(s, s, s);
+            scale = new Vector3(1f + impactSquash * 0.75f, 1f - impactSquash, 1f);
         }
-        else if (phase == Match3Keys.PhaseFalling && fy != gy && rawT < 1f)
+        else if (Mathf.Abs(physVel.Y) > 2.2f * cellSize)
         {
-            // Subtle vertical stretch while dropping.
-            var stretch = 0.08f * Mathf.Sin(rawT * Mathf.Pi);
-            scale = new Vector3(1f - stretch * 0.5f, 1f + stretch, 1f);
+            var stretch = Mathf.Clamp(Mathf.Abs(physVel.Y) * 0.008f, 0f, 0.08f);
+            scale = new Vector3(1f - stretch * 0.45f, 1f + stretch, 1f);
         }
 
         root.Scale = scale;
 
-        var gemMesh = root.GetNodeOrNull<MeshInstance3D>("GemMesh");
-        var badgePrimary = root.GetNodeOrNull<MeshInstance3D>("SpecialBadge");
-        var badgeSecondary = root.GetNodeOrNull<MeshInstance3D>("SpecialBadgeSecondary");
+        var gemSprite = root.GetNodeOrNull<Sprite3D>("GemSprite");
+        var specialSprite = root.GetNodeOrNull<Sprite3D>("SpecialSprite");
+        var statusSprite = root.GetNodeOrNull<Sprite3D>("StatusSprite");
         var selectionRing = root.GetNodeOrNull<MeshInstance3D>("SelectionRing");
-        var curseCage = root.GetNodeOrNull<MeshInstance3D>("CurseCage");
 
-        if (curseCage is not null)
-        {
-            if (curseCage.Mesh is null)
-            {
-                curseCage.Mesh = GemMeshLibrary.GetCurseCageMesh();
-                curseCage.MaterialOverride = GemMeshLibrary.CreateOrnamentMaterial(new Color(0.74f, 0.22f, 0.96f), 0.95f);
-            }
-
-            curseCage.Visible = locked && !clearing;
-            if (curseCage.Visible && curseCage.MaterialOverride is StandardMaterial3D cageMat)
-                cageMat.EmissionEnergyMultiplier = 0.72f + 0.35f * Mathf.Sin(animPhase * 6.5f);
-        }
-
-        // Rebuild procedural 3D mesh/material only when color or special changes.
+        // Rebuild sprite textures, shared shaders & pixel sizes only when color, special, or board cellSize changes.
         var appliedColor = root.HasMeta(_appliedColorMeta) ? (int)root.GetMeta(_appliedColorMeta) : int.MinValue;
         var appliedSpecial = root.HasMeta(_appliedSpecialMeta) ? (int)root.GetMeta(_appliedSpecialMeta) : int.MinValue;
-        if (appliedColor != color || appliedSpecial != (int)special)
+        var appliedCell = root.HasMeta(_appliedCellSizeMeta) ? (float)root.GetMeta(_appliedCellSizeMeta) : -1f;
+        if (appliedColor != color || appliedSpecial != (int)special || Mathf.Abs(appliedCell - cellSize) > 0.001f)
         {
-            ApplyVisualAppearance(gemMesh, badgePrimary, badgeSecondary, selectionRing, color, special);
+            ApplyMedallionSprites(gemSprite, specialSprite, statusSprite, selectionRing, color, special, cellSize, tileSeed);
             root.SetMeta(_appliedColorMeta, color);
             root.SetMeta(_appliedSpecialMeta, (int)special);
+            root.SetMeta(_appliedCellSizeMeta, cellSize);
         }
 
-        AnimateGemAndOrnaments(gemMesh, badgePrimary, badgeSecondary, selectionRing, special, selected, clearing, animPhase, (float)delta);
+        SyncMicroParticles(root, special, locked, clearing, cellSize);
+        AnimateMedallion(
+            gemSprite, specialSprite, statusSprite, selectionRing,
+            special, selected || isDragged, clearing, locked,
+            isDragged ? 1f : selectProgress, clankTimer, physVel, animPhase, dt);
     }
 
-    private static void ApplyVisualAppearance(
-        MeshInstance3D? gemMesh,
-        MeshInstance3D? badgePrimary,
-        MeshInstance3D? badgeSecondary,
+    private static void ApplyMedallionSprites(
+        Sprite3D? gemSprite,
+        Sprite3D? specialSprite,
+        Sprite3D? statusSprite,
         MeshInstance3D? selectionRing,
         int color,
-        SpecialKind special)
+        SpecialKind special,
+        float cellSize,
+        float tileSeed)
     {
-        if (gemMesh is null)
-            return;
+        var pixelSize = (cellSize * 1.02f) / 160f;
 
-        gemMesh.Mesh = special == SpecialKind.ColorBomb
-            ? GemMeshLibrary.GetColorBombCoreMesh()
-            : GemMeshLibrary.GetGemMesh(color);
-        gemMesh.MaterialOverride = GemMeshLibrary.CreateGemMaterial(color, special);
+        if (gemSprite is not null)
+        {
+            var gemTex = GemMeshLibrary.GetRelicGemTexture(color, special);
+            gemSprite.Texture = gemTex;
+            gemSprite.PixelSize = pixelSize;
+            gemSprite.RenderPriority = 0;
+            gemSprite.MaterialOverride = TileVfxLibrary.GetGemShaderMaterial(color, special, gemTex);
+            gemSprite.SetInstanceShaderParameter("tile_seed", tileSeed);
+        }
+
+        if (specialSprite is not null)
+        {
+            var overlayTex = GemMeshLibrary.GetSpecialOverlayTexture(special);
+            specialSprite.Texture = overlayTex;
+            specialSprite.PixelSize = pixelSize * 1.04f;
+            specialSprite.Visible = overlayTex is not null;
+            specialSprite.RenderPriority = 1;
+            specialSprite.MaterialOverride = TileVfxLibrary.GetSpecialShaderMaterial(special, overlayTex);
+            if (overlayTex is not null)
+                specialSprite.SetInstanceShaderParameter("tile_seed", tileSeed);
+        }
+
+        if (statusSprite is not null)
+        {
+            var curseTex = statusSprite.Texture ?? GemMeshLibrary.LoadGemTexture("overlay_curse.png");
+            statusSprite.Texture = curseTex;
+            statusSprite.PixelSize = pixelSize * 1.02f;
+            statusSprite.RenderPriority = 2;
+            statusSprite.MaterialOverride = TileVfxLibrary.GetCursedLockShaderMaterial(curseTex);
+            statusSprite.SetInstanceShaderParameter("tile_seed", tileSeed);
+        }
 
         if (selectionRing is not null)
         {
-            selectionRing.Mesh = GemMeshLibrary.GetSelectionRingMesh();
-            selectionRing.RotationDegrees = new Vector3(90f, 0f, 0f);
-            selectionRing.Position = new Vector3(0f, 0f, -0.06f);
-            selectionRing.MaterialOverride = GemMeshLibrary.CreateOrnamentMaterial(new Color(0.9f, 0.95f, 1f), 1.05f);
-        }
+            if (selectionRing.Mesh is null)
+            {
+                selectionRing.Mesh = GemMeshLibrary.GetSelectionRingMesh();
+                selectionRing.RotationDegrees = new Vector3(90f, 0f, 0f);
+                selectionRing.Position = new Vector3(0f, 0f, -0.05f);
+                selectionRing.MaterialOverride = GemMeshLibrary.CreateOrnamentMaterial(new Color(0.98f, 0.90f, 0.62f), 0.75f);
+            }
 
-        var (primaryMesh, secondaryMesh) = GemMeshLibrary.GetSpecialOrnamentMeshes(special);
-        if (badgePrimary is not null)
-        {
-            badgePrimary.Visible = primaryMesh is not null;
-            badgePrimary.Mesh = primaryMesh;
-            badgePrimary.RotationDegrees = special switch
-            {
-                SpecialKind.Bomb3x3 => new Vector3(90f, 0f, 0f),
-                SpecialKind.ColorBomb => new Vector3(55f, 35f, 0f),
-                _ => Vector3.Zero
-            };
-            badgePrimary.MaterialOverride = special switch
-            {
-                SpecialKind.LineH or SpecialKind.LineV => GemMeshLibrary.CreateOrnamentMaterial(new Color(0.98f, 0.94f, 0.74f), 0.95f),
-                SpecialKind.Bomb3x3 => GemMeshLibrary.CreateOrnamentMaterial(new Color(0.96f, 0.58f, 0.16f), 0.95f),
-                SpecialKind.ColorBomb => GemMeshLibrary.CreateOrnamentMaterial(new Color(0.35f, 0.88f, 0.95f), 1.05f),
-                _ => null
-            };
-        }
-
-        if (badgeSecondary is not null)
-        {
-            badgeSecondary.Visible = secondaryMesh is not null;
-            badgeSecondary.Mesh = secondaryMesh;
-            badgeSecondary.RotationDegrees = special switch
-            {
-                SpecialKind.ColorBomb => new Vector3(-55f, 20f, 45f),
-                _ => Vector3.Zero
-            };
-            badgeSecondary.MaterialOverride = special switch
-            {
-                SpecialKind.LineH or SpecialKind.LineV => GemMeshLibrary.CreateOrnamentMaterial(new Color(0.82f, 0.88f, 0.96f), 0.65f),
-                SpecialKind.Bomb3x3 => GemMeshLibrary.CreateOrnamentMaterial(new Color(0.95f, 0.30f, 0.14f), 1.1f),
-                SpecialKind.ColorBomb => GemMeshLibrary.CreateOrnamentMaterial(new Color(0.92f, 0.42f, 0.86f), 1.05f),
-                _ => null
-            };
+            var ringScale = cellSize / Match3Keys.DefaultCellSize;
+            selectionRing.Scale = new Vector3(ringScale, ringScale, ringScale);
         }
     }
 
-    private static void AnimateGemAndOrnaments(
-        MeshInstance3D? gemMesh,
-        MeshInstance3D? badgePrimary,
-        MeshInstance3D? badgeSecondary,
+    private static void SyncMicroParticles(
+        Node3D root,
+        SpecialKind special,
+        bool locked,
+        bool clearing,
+        float cellSize)
+    {
+        var preset = clearing
+            ? "none"
+            : locked
+                ? "cursed_lock"
+                : special switch
+                {
+                    SpecialKind.LineH => "line_h",
+                    SpecialKind.LineV => "line_v",
+                    SpecialKind.Bomb3x3 => "bomb",
+                    SpecialKind.ColorBomb => "color_bomb",
+                    _ => "none"
+                };
+
+        var applied = root.HasMeta(_appliedVfxPresetMeta) ? (string)root.GetMeta(_appliedVfxPresetMeta) : "none";
+        if (string.Equals(applied, preset, StringComparison.Ordinal))
+            return;
+
+        var particles = root.GetNodeOrNull<CpuParticles3D>(_microParticlesNodeName);
+        if (string.Equals(preset, "none", StringComparison.Ordinal))
+        {
+            if (particles is not null)
+                TileVfxLibrary.ConfigureMicroParticles(particles, "none", cellSize);
+            root.SetMeta(_appliedVfxPresetMeta, preset);
+            return;
+        }
+
+        if (particles is null)
+        {
+            particles = new CpuParticles3D { Name = _microParticlesNodeName };
+            root.AddChild(particles);
+        }
+
+        particles.Position = string.Equals(preset, "cursed_lock", StringComparison.Ordinal)
+            ? new Vector3(0f, -0.18f * cellSize, 0.14f)
+            : new Vector3(0f, 0f, 0.14f);
+
+        TileVfxLibrary.ConfigureMicroParticles(particles, preset, cellSize);
+        root.SetMeta(_appliedVfxPresetMeta, preset);
+    }
+
+    private static void AnimateMedallion(
+        Sprite3D? gemSprite,
+        Sprite3D? specialSprite,
+        Sprite3D? statusSprite,
         MeshInstance3D? selectionRing,
         SpecialKind special,
         bool selected,
         bool clearing,
+        bool locked,
+        float selectProgress,
+        float clankTimer,
+        Vector3 physVel,
         float animPhase,
         float dt)
     {
@@ -251,80 +473,64 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
         {
             selectionRing.Visible = selected && !clearing;
             if (selectionRing.Visible)
-                selectionRing.RotateZ(dt * 2.2f);
+                selectionRing.RotateZ(dt * 1.4f);
         }
 
-        if (gemMesh is not null)
+        var clearFlash = clearing ? 1.0f : 0.0f;
+
+        if (gemSprite is not null)
         {
+            gemSprite.SetInstanceShaderParameter("select_boost", selectProgress);
+            gemSprite.SetInstanceShaderParameter("clear_flash", clearFlash);
+            if (special != SpecialKind.ColorBomb)
+                gemSprite.SetInstanceShaderParameter("lock_darken", locked ? 1.0f : 0.0f);
+
             if (clearing)
             {
-                gemMesh.RotateZ(dt * 9.5f);
-                gemMesh.RotateY(dt * 6.0f);
-                if (gemMesh.MaterialOverride is StandardMaterial3D mat)
-                    mat.EmissionEnergyMultiplier = 1.45f;
+                gemSprite.RotateZ(dt * 7.5f);
             }
             else if (special == SpecialKind.ColorBomb)
             {
-                gemMesh.RotateY(dt * 2.4f);
-                gemMesh.RotateX(dt * 1.4f);
-                if (gemMesh.MaterialOverride is StandardMaterial3D mat)
-                {
-                    var hue = (animPhase * 0.35f) % 1f;
-                    var rainbow = Color.FromHsv(hue, 0.80f, 0.92f);
-                    mat.Emission = rainbow;
-                    mat.EmissionEnergyMultiplier = 0.95f + 0.22f * Mathf.Sin(animPhase * 6f);
-                }
+                // Counter-rotation is handled inside ColorBombAstrolabeShader; keep node upright.
+                gemSprite.Rotation = Vector3.Zero;
             }
-            else if (selected)
+            else if (locked)
             {
-                gemMesh.RotateY(dt * 2.1f);
-            }
-            else if (special != SpecialKind.None)
-            {
-                gemMesh.Rotation = new Vector3(
-                    0.14f * Mathf.Sin(animPhase * 2.3f),
-                    0.22f * Mathf.Cos(animPhase * 1.9f),
-                    0f);
+                gemSprite.Rotation = gemSprite.Rotation.Lerp(Vector3.Zero, Mathf.Min(1f, dt * 10f));
+                var gemShake = clankTimer > 0f ? Mathf.Sin(clankTimer * 56f) * clankTimer * 0.10f : 0f;
+                gemSprite.Position = new Vector3(gemShake, 0f, 0f);
             }
             else
             {
-                // Subtle crystalline breathing tilt so faceted faces catch the key/rim light.
-                var targetRot = new Vector3(
-                    0.07f * Mathf.Sin(animPhase * 1.35f),
-                    0.09f * Mathf.Cos(animPhase * 1.1f),
-                    0f);
-                gemMesh.Rotation = gemMesh.Rotation.Lerp(targetRot, Mathf.Min(1f, dt * 8f));
+                gemSprite.Position = Vector3.Zero;
+                // Velocity-driven 3D physical tilt + gentle ambient light catch.
+                var tiltX = Mathf.Clamp(-physVel.Y * 0.032f, -0.26f, 0.26f) + 0.02f * Mathf.Sin(animPhase * 1.1f);
+                var tiltY = Mathf.Clamp(physVel.X * 0.032f, -0.26f, 0.26f) + 0.025f * Mathf.Cos(animPhase * 0.9f);
+                gemSprite.Rotation = gemSprite.Rotation.Lerp(new Vector3(tiltX, tiltY, 0f), Mathf.Min(1f, dt * 14f));
             }
         }
 
-        if (badgePrimary is not null && badgePrimary.Visible)
+        if (specialSprite is not null && specialSprite.Visible)
         {
-            if (special == SpecialKind.ColorBomb)
-            {
-                badgePrimary.RotateY(dt * 3.1f);
-                badgePrimary.RotateX(dt * 1.6f);
-            }
-            else if (special == SpecialKind.Bomb3x3)
-            {
-                badgePrimary.RotateZ(dt * 1.8f);
-            }
-            else if (special is SpecialKind.LineH or SpecialKind.LineV &&
-                     badgePrimary.MaterialOverride is StandardMaterial3D arrowMat)
-            {
-                arrowMat.EmissionEnergyMultiplier = 0.85f + 0.30f * Mathf.Sin(animPhase * 7.0f);
-            }
+            // Keep all ornate metal frames rigid (no rubber stretching or spinning);
+            // localized energy flow is driven by LineArcaneShader / BombMoltenShader.
+            specialSprite.Rotation = Vector3.Zero;
+            specialSprite.Scale = Vector3.One;
+            specialSprite.SetInstanceShaderParameter("clear_flash", clearFlash);
         }
 
-        if (badgeSecondary is not null && badgeSecondary.Visible)
+        if (statusSprite is not null)
         {
-            if (special == SpecialKind.ColorBomb)
+            statusSprite.Visible = locked && !clearing;
+            if (statusSprite.Visible)
             {
-                badgeSecondary.RotateY(-dt * 2.6f);
-                badgeSecondary.RotateZ(dt * 2.1f);
-            }
-            else if (special == SpecialKind.Bomb3x3)
-            {
-                badgeSecondary.RotateZ(-dt * 2.2f);
+                statusSprite.Scale = Vector3.One;
+                var clankNorm = Mathf.Clamp(clankTimer / 0.28f, 0f, 1f);
+                var rattleX = clankTimer > 0f ? Mathf.Sin(clankTimer * 62f) * clankNorm * 0.075f : 0f;
+                var rattleRot = clankTimer > 0f ? Mathf.Sin(clankTimer * 54f) * clankNorm * 0.09f : 0f;
+                statusSprite.Position = new Vector3(rattleX, 0f, 0.10f);
+                statusSprite.Rotation = new Vector3(0f, 0f, rattleRot);
+                statusSprite.SetInstanceShaderParameter("clank_glow", clankNorm);
             }
         }
     }

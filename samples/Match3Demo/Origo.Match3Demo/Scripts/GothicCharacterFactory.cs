@@ -14,8 +14,6 @@ public static class GothicCharacterFactory
     /// <summary>Animated handles exposed by the constructed Gothic corridor.</summary>
     public sealed class ArenaStageHandles
     {
-        public MeshInstance3D? CryptVeil { get; init; }
-        public List<MeshInstance3D> TorchFlames { get; } = [];
         public List<OmniLight3D> TorchLights { get; } = [];
     }
 
@@ -34,6 +32,7 @@ public static class GothicCharacterFactory
         public required MeshInstance3D HpFill { get; init; }
         public float HpBarY { get; init; }
         public float HpBarHalfWidth { get; init; }
+        public float SwayStrength { get; init; }
         public Color BaseBurstColor { get; init; }
     }
 
@@ -130,82 +129,30 @@ public static class GothicCharacterFactory
             Position = new Vector3(midX, floorWorldY - 0.01f, arenaWorldZ + 1.14f)
         });
 
-        // Dark Gothic cathedral backdrop wall
+        // Hand-painted Castlevania-style Blood-Moon Gothic Cathedral corridor backdrop with
+        // atmospheric moonlight glow & drifting mist shader.
+        var backdropTex = LoadSpriteTexture("cathedral_backdrop.png");
         root.AddChild(new MeshInstance3D
         {
-            Name = "CathedralWall",
-            Mesh = new BoxMesh { Size = new Vector3(span + 0.3f, 4.1f, 0.26f) },
-            MaterialOverride = new StandardMaterial3D
-            {
-                AlbedoColor = new Color(0.052f, 0.052f, 0.082f),
-                Metallic = 0.25f,
-                Roughness = 0.65f
-            },
-            Position = new Vector3(midX, floorWorldY + 1.85f, arenaWorldZ - 1.18f)
+            Name = "CathedralBackdrop",
+            Mesh = new QuadMesh { Size = new Vector2(span + 0.8f, 4.75f) },
+            MaterialOverride = BattleVfxLibrary.CreateBackdropShaderMaterial(backdropTex),
+            Position = new Vector3(midX, floorWorldY + 2.15f, arenaWorldZ - 1.15f)
         });
 
-        // Blood Moon glowing subtly through the central cathedral rose window
-        var moonMat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.72f, 0.12f, 0.16f),
-            EmissionEnabled = true,
-            Emission = new Color(0.68f, 0.10f, 0.14f),
-            EmissionEnergyMultiplier = 0.52f
-        };
-        root.AddChild(new MeshInstance3D
-        {
-            Name = "BloodMoon",
-            Mesh = new CylinderMesh { TopRadius = 0.92f, BottomRadius = 0.92f, Height = 0.06f, RadialSegments = 24 },
-            MaterialOverride = moonMat,
-            Position = new Vector3(midX, floorWorldY + 2.55f, arenaWorldZ - 1.04f),
-            RotationDegrees = new Vector3(90f, 0f, 0f)
-        });
-        // Gothic window crossbars over the Blood Moon
-        root.AddChild(new MeshInstance3D
-        {
-            Name = "WindowMullionV",
-            Mesh = new BoxMesh { Size = new Vector3(0.09f, 1.9f, 0.08f) },
-            MaterialOverride = stoneDarkMat,
-            Position = new Vector3(midX, floorWorldY + 2.55f, arenaWorldZ - 0.99f)
-        });
-        root.AddChild(new MeshInstance3D
-        {
-            Name = "WindowMullionH",
-            Mesh = new BoxMesh { Size = new Vector3(1.9f, 0.09f, 0.08f) },
-            MaterialOverride = stoneDarkMat,
-            Position = new Vector3(midX, floorWorldY + 2.55f, arenaWorldZ - 0.99f)
-        });
-        root.AddChild(new MeshInstance3D
-        {
-            Name = "WindowRing",
-            Mesh = new TorusMesh { InnerRadius = 0.88f, OuterRadius = 1.02f, Rings = 24, RingSegments = 10 },
-            MaterialOverride = stoneTrimMat,
-            Position = new Vector3(midX, floorWorldY + 2.55f, arenaWorldZ - 0.98f),
-            RotationDegrees = new Vector3(90f, 0f, 0f)
-        });
-
-        // Four Gothic stone pillars along the back wall + two flickering wall torches
-        float[] pillarXs =
+        // Two subtle 3D framing pillars at the corridor ends + flickering fire-particle wall sconces
+        float[] sconceXs =
         [
-            heroWorldX - 0.15f,
-            Mathf.Lerp(heroWorldX, portalWorldX, 0.34f),
-            Mathf.Lerp(heroWorldX, portalWorldX, 0.68f),
-            portalWorldX + 0.15f
+            Mathf.Lerp(heroWorldX, portalWorldX, 0.28f),
+            Mathf.Lerp(heroWorldX, portalWorldX, 0.72f)
         ];
-        for (var i = 0; i < pillarXs.Length; i++)
-        {
-            var px = pillarXs[i];
-            root.AddChild(new MeshInstance3D
-            {
-                Name = $"Pillar_{i}",
-                Mesh = new BoxMesh { Size = new Vector3(0.32f, 3.85f, 0.34f) },
-                MaterialOverride = stoneTrimMat,
-                Position = new Vector3(px, floorWorldY + 1.92f, arenaWorldZ - 0.95f)
-            });
+        foreach (var sx in sconceXs)
+            AddWallTorch(root, new Vector3(sx, floorWorldY + 1.52f, arenaWorldZ - 0.88f), handles);
 
-            if (i is 1 or 2)
-                AddWallTorch(root, new Vector3(px, floorWorldY + 1.85f, arenaWorldZ - 0.72f), handles);
-        }
+        // Drifting cathedral ash & crimson moonlight dust motes
+        var dust = BattleVfxLibrary.CreateCathedralDustParticles(span);
+        dust.Position = new Vector3(midX, floorWorldY + 1.6f, arenaWorldZ - 0.15f);
+        root.AddChild(dust);
 
         // Sanctified silver ward line in front of the Vampire Hunter
         var wardMat = new StandardMaterial3D
@@ -223,7 +170,7 @@ public static class GothicCharacterFactory
             Position = new Vector3(dangerWorldX, floorWorldY + 0.02f, arenaWorldZ)
         });
 
-        // Right-end Gothic Crypt Gate (enemy spawn portal)
+        // Right-end Gothic Crypt Gate (enemy spawn portal with swirling abyssal vortex shader)
         var crypt = new Node3D
         {
             Name = "CryptGate",
@@ -248,36 +195,25 @@ public static class GothicCharacterFactory
             Position = new Vector3(0f, 2.38f, 0f)
         });
 
-        var veilMat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.55f, 0.08f, 0.18f, 0.68f),
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            EmissionEnabled = true,
-            Emission = new Color(0.65f, 0.08f, 0.20f),
-            EmissionEnergyMultiplier = 0.68f
-        };
         var veil = new MeshInstance3D
         {
-            Mesh = new BoxMesh { Size = new Vector3(0.10f, 2.0f, 1.24f) },
-            MaterialOverride = veilMat,
-            Position = new Vector3(0f, 1.0f, 0f)
+            Name = "CryptPortalVeil",
+            Mesh = new QuadMesh { Size = new Vector2(1.28f, 2.05f) },
+            MaterialOverride = BattleVfxLibrary.CreateCryptPortalMaterial(),
+            Position = new Vector3(0f, 1.02f, 0f),
+            RotationDegrees = new Vector3(0f, -90f, 0f)
         };
         crypt.AddChild(veil);
         root.AddChild(crypt);
 
-        return new ArenaStageHandles
-        {
-            CryptVeil = veil,
-            TorchFlames = { handles.TorchFlames[0], handles.TorchFlames[1] },
-            TorchLights = { handles.TorchLights[0], handles.TorchLights[1] }
-        };
+        return handles;
     }
 
     /// <summary>Builds the HD-2D pixel-art Vampire Hunter hero Sprite3D rig.</summary>
     public static HeroRig BuildVampireHunter()
     {
         var root = new Node3D { Name = "VampireHunter" };
-        var sprite = CreateHd2DSprite("hero_hunter.png", pixelSize: 0.0115f, yOffset: 0.88f);
+        var sprite = CreateHd2DSprite("hero_hunter.png", pixelSize: 0.0115f, yOffset: 0.88f, seed: 0.17f, swayStrength: 0.65f);
         root.AddChild(sprite);
 
         // Subtle silver sanctum ring beneath the hunter's feet
@@ -302,17 +238,18 @@ public static class GothicCharacterFactory
     public static EnemyRig BuildUndeadEnemy(BattleEnemyState state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        var (fileName, pixelSize, yOffset, hpBarY, barWidth, burstColor) = state.Kind switch
+        var (fileName, pixelSize, yOffset, hpBarY, barWidth, sway, burstColor) = state.Kind switch
         {
-            BattleEnemyKind.Orc => ("enemy_noble.png", 0.0120f, 0.92f, 1.88f, 0.96f, new Color(0.78f, 0.10f, 0.18f)),
-            BattleEnemyKind.Banshee => ("enemy_banshee.png", 0.0118f, 0.96f, 1.92f, 0.96f, new Color(0.72f, 0.28f, 0.96f)),
-            BattleEnemyKind.Golem => ("enemy_gargoyle.png", 0.0135f, 1.12f, 2.28f, 1.16f, new Color(0.92f, 0.18f, 0.24f)),
-            BattleEnemyKind.Boss => ("boss_dracula.png", 0.0145f, 1.50f, 3.05f, 1.65f, new Color(1f, 0.22f, 0.28f)),
-            _ => ("enemy_bat.png", 0.0108f, 0.84f, 1.66f, 0.86f, new Color(0.66f, 0.14f, 0.26f))
+            BattleEnemyKind.Orc => ("enemy_noble.png", 0.0120f, 0.92f, 1.88f, 0.96f, 0.55f, new Color(0.78f, 0.10f, 0.18f)),
+            BattleEnemyKind.Banshee => ("enemy_banshee.png", 0.0118f, 0.96f, 1.92f, 0.96f, 1.15f, new Color(0.72f, 0.28f, 0.96f)),
+            BattleEnemyKind.Golem => ("enemy_gargoyle.png", 0.0135f, 1.12f, 2.28f, 1.16f, 0.22f, new Color(0.92f, 0.18f, 0.24f)),
+            BattleEnemyKind.Boss => ("boss_dracula.png", 0.0145f, 1.50f, 3.05f, 1.65f, 0.95f, new Color(1f, 0.22f, 0.28f)),
+            _ => ("enemy_bat.png", 0.0108f, 0.84f, 1.66f, 0.86f, 1.10f, new Color(0.66f, 0.14f, 0.26f))
         };
 
         var root = new Node3D { Name = $"Enemy_{state.Kind}_{state.Id}" };
-        var sprite = CreateHd2DSprite(fileName, pixelSize, yOffset);
+        var seed = (float)((state.Id * 19) % 31) / 31f;
+        var sprite = CreateHd2DSprite(fileName, pixelSize, yOffset, seed, sway);
         root.AddChild(sprite);
 
         if (state.IsBoss)
@@ -341,55 +278,51 @@ public static class GothicCharacterFactory
             HpFill = hpFill,
             HpBarY = hpBarY,
             HpBarHalfWidth = (barWidth - 0.04f) * 0.5f,
+            SwayStrength = sway,
             BaseBurstColor = burstColor
         };
     }
 
-    private static Sprite3D CreateHd2DSprite(string fileName, float pixelSize, float yOffset) => new()
+    private static Sprite3D CreateHd2DSprite(string fileName, float pixelSize, float yOffset, float seed, float swayStrength)
     {
-        Texture = LoadSpriteTexture(fileName),
-        PixelSize = pixelSize,
-        Position = new Vector3(0f, yOffset, 0.06f),
-        Shaded = true,
-        DoubleSided = true,
-        AlphaCut = SpriteBase3D.AlphaCutMode.Discard,
-        TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest,
-        CastShadow = GeometryInstance3D.ShadowCastingSetting.On
-    };
+        var tex = LoadSpriteTexture(fileName);
+        var sprite = new Sprite3D
+        {
+            Texture = tex,
+            PixelSize = pixelSize,
+            Position = new Vector3(0f, yOffset, 0.06f),
+            Shaded = true,
+            DoubleSided = true,
+            AlphaCut = SpriteBase3D.AlphaCutMode.Discard,
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+            MaterialOverride = BattleVfxLibrary.GetCharacterShaderMaterial(fileName, tex)
+        };
+        sprite.SetInstanceShaderParameter("char_seed", seed);
+        sprite.SetInstanceShaderParameter("sway_strength", swayStrength);
+        return sprite;
+    }
 
     private static void AddWallTorch(Node3D root, Vector3 pos, ArenaStageHandles handles)
     {
         var bracketMat = new StandardMaterial3D { AlbedoColor = new Color(0.28f, 0.22f, 0.16f), Metallic = 0.75f, Roughness = 0.35f };
-        var flameMat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(1f, 0.62f, 0.18f),
-            EmissionEnabled = true,
-            Emission = new Color(1f, 0.54f, 0.14f),
-            EmissionEnergyMultiplier = 1.25f
-        };
-
         root.AddChild(new MeshInstance3D
         {
-            Mesh = new CylinderMesh { TopRadius = 0.06f, BottomRadius = 0.035f, Height = 0.34f, RadialSegments = 8 },
+            Mesh = new CylinderMesh { TopRadius = 0.055f, BottomRadius = 0.03f, Height = 0.30f, RadialSegments = 8 },
             MaterialOverride = bracketMat,
             Position = pos + new Vector3(0f, -0.14f, 0f)
         });
 
-        var flame = new MeshInstance3D
-        {
-            Mesh = new SphereMesh { Radius = 0.08f, Height = 0.22f, RadialSegments = 8, Rings = 5 },
-            MaterialOverride = flameMat,
-            Position = pos + new Vector3(0f, 0.08f, 0f)
-        };
-        root.AddChild(flame);
-        handles.TorchFlames.Add(flame);
+        var fire = BattleVfxLibrary.CreateTorchFireParticles();
+        fire.Position = pos + new Vector3(0f, 0.04f, 0.02f);
+        root.AddChild(fire);
 
         var light = new OmniLight3D
         {
-            Position = pos + new Vector3(0f, 0.12f, 0.35f),
+            Position = pos + new Vector3(0f, 0.14f, 0.42f),
             LightColor = new Color(1f, 0.62f, 0.28f),
             LightEnergy = 0.68f,
-            OmniRange = 5.2f,
+            OmniRange = 5.4f,
             OmniAttenuation = 1.6f
         };
         root.AddChild(light);

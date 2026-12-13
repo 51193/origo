@@ -5,19 +5,27 @@ size = Vector3(1.02, 1.02, 1.02)
 
 [node name="Tile3D" type="Node3D"]
 
-[node name="GemMesh" type="MeshInstance3D" parent="."]
-
-[node name="SpecialBadge" type="MeshInstance3D" parent="."]
-visible = false
-
-[node name="SpecialBadgeSecondary" type="MeshInstance3D" parent="."]
-visible = false
-
 [node name="SelectionRing" type="MeshInstance3D" parent="."]
 visible = false
 
-[node name="CurseCage" type="MeshInstance3D" parent="."]
+[node name="GemSprite" type="Sprite3D" parent="."]
+shaded = true
+alpha_cut = 1
+texture_filter = 5
+
+[node name="SpecialSprite" type="Sprite3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.05)
 visible = false
+shaded = false
+alpha_cut = 0
+texture_filter = 5
+
+[node name="StatusSprite" type="Sprite3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.1)
+visible = false
+shaded = false
+alpha_cut = 0
+texture_filter = 5
 
 [node name="PickArea" type="Area3D" parent="."]
 monitoring = false
