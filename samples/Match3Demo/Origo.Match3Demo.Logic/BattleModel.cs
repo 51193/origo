@@ -73,9 +73,13 @@ public static class BattleRules
 
     /// <summary>
     ///     Applies <paramref name="damage" /> to the closest enemy first, carrying excess
-    ///     damage over to subsequent enemies so big combos cleave through a line of foes.
+    ///     damage over to subsequent enemies (optionally amplified by <paramref name="overflowMultiplier" />).
     /// </summary>
-    public static int ApplyDamage(List<BattleEnemyState> enemies, int damage, out int firstTargetId)
+    public static int ApplyDamage(
+        List<BattleEnemyState> enemies,
+        int damage,
+        out int firstTargetId,
+        float overflowMultiplier = 1f)
     {
         ArgumentNullException.ThrowIfNull(enemies);
         firstTargetId = -1;
@@ -97,6 +101,51 @@ public static class BattleRules
             enemy.Hp -= dealt;
             remaining -= dealt;
             if (enemy.Hp <= 0)
+            {
+                kills++;
+                if (remaining > 0 && overflowMultiplier > 1.001f)
+                    remaining = (int)MathF.Round(remaining * overflowMultiplier);
+            }
+        }
+
+        enemies.RemoveAll(static e => e.Hp <= 0);
+        return kills;
+    }
+
+    /// <summary>Knocks the closest surviving enemy back by <paramref name="amount" /> units.</summary>
+    public static void KnockbackClosest(List<BattleEnemyState> enemies, float amount)
+    {
+        ArgumentNullException.ThrowIfNull(enemies);
+        if (enemies.Count == 0 || amount <= 0f)
+            return;
+
+        enemies.Sort(static (a, b) => a.Distance.CompareTo(b.Distance));
+        enemies[0].Distance = Math.Min(Match3Keys.BattleArenaLength, enemies[0].Distance + amount);
+    }
+
+    /// <summary>Knocks all surviving enemies back by <paramref name="amount" /> units (capped at arena length).</summary>
+    public static void KnockbackAll(List<BattleEnemyState> enemies, float amount, float minDistance = 0f)
+    {
+        ArgumentNullException.ThrowIfNull(enemies);
+        foreach (var enemy in enemies)
+        {
+            var pushed = Math.Max(minDistance, enemy.Distance + amount);
+            enemy.Distance = Math.Min(Match3Keys.BattleArenaLength, pushed);
+        }
+    }
+
+    /// <summary>Deals flat AOE <paramref name="damage" /> to every surviving enemy and returns kill count.</summary>
+    public static int ApplyAoeDamage(List<BattleEnemyState> enemies, int damage)
+    {
+        ArgumentNullException.ThrowIfNull(enemies);
+        if (damage <= 0 || enemies.Count == 0)
+            return 0;
+
+        var kills = 0;
+        foreach (var enemy in enemies)
+        {
+            enemy.Hp -= damage;
+            if (enemy.Hp <= 0)
                 kills++;
         }
 
@@ -105,13 +154,13 @@ public static class BattleRules
     }
 
     /// <summary>Advances all enemies toward the hero and returns true if any reached contact distance.</summary>
-    public static bool AdvanceEnemies(List<BattleEnemyState> enemies, float deltaSeconds)
+    public static bool AdvanceEnemies(List<BattleEnemyState> enemies, float deltaSeconds, float speedMultiplier = 1f)
     {
         ArgumentNullException.ThrowIfNull(enemies);
         var reachedHero = false;
         foreach (var enemy in enemies)
         {
-            enemy.Distance = Math.Max(0f, enemy.Distance - enemy.Speed * deltaSeconds);
+            enemy.Distance = Math.Max(0f, enemy.Distance - enemy.Speed * speedMultiplier * deltaSeconds);
             if (enemy.Distance <= Match3Keys.BattleHeroContactDistance)
                 reachedHero = true;
         }

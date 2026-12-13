@@ -52,6 +52,10 @@ public partial class Match3SmokeRunner : Node
                     if (tileCount != 64)
                         Fail($"Expected 64 live 3D tiles after bootstrap, found {tileCount}.");
 
+                    // Leave Main Menu and start active gameplay before swapping.
+                    var battle = session.FindByName(Match3Keys.BattleEntityName);
+                    battle?.InvokeStrategy(Match3Keys.BattleStartActive);
+
                     // Spawn ColorBomb + Bomb3x3 adjacent and swap them!
                     board.InvokeStrategy(Match3Keys.BoardSpawnSpecialActive,
                         JsonSerializer.Serialize(new SpawnSpecialRequest(3, 3, "color_bomb")));

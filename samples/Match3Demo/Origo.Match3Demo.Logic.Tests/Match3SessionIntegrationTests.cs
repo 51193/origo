@@ -208,6 +208,15 @@ public sealed class Match3SessionIntegrationTests
         world.RegisterStrategy(() => new BoardSpawnSpecialActiveStrategy());
         world.RegisterStrategy(() => new BoardResetActiveStrategy());
         world.RegisterStrategy(() => new BoardDumpActiveStrategy());
+        world.RegisterStrategy(() => new BoardApplySkillActiveStrategy());
+        world.RegisterStrategy(() => new BoardApplyConfigActiveStrategy());
+        world.RegisterStrategy(() => new BattleControllerStrategy());
+        world.RegisterStrategy(() => new BattleResetActiveStrategy());
+        world.RegisterStrategy(() => new BattleStartActiveStrategy());
+        world.RegisterStrategy(() => new BattleReturnMenuActiveStrategy());
+        world.RegisterStrategy(() => new AugmentPickActiveStrategy());
+        world.RegisterStrategy(() => new AugmentRerollActiveStrategy());
+        world.RegisterStrategy(() => new AugmentCastSkillActiveStrategy());
         world.RegisterStrategy(() => new FlowPushStrategy());
         world.RegisterStrategy(() => new FlowPopStrategy());
         world.RegisterStrategy(() => new ScoreWatcherObserverStrategy());

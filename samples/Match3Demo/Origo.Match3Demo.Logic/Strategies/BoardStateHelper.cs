@@ -233,4 +233,28 @@ public static class BoardStateHelper
 
         return result;
     }
+
+    /// <summary>Evaluates the current <see cref="AugmentBuildStats" /> from the session's <c>battle</c> entity.</summary>
+    public static AugmentBuildStats GetAugmentStats(ISndEntity anyEntity)
+    {
+        ArgumentNullException.ThrowIfNull(anyEntity);
+        var battle = anyEntity.OwningSession.FindByName(Match3Keys.BattleEntityName);
+        if (battle is null)
+            return new AugmentBuildStats();
+
+        var owned = AugmentCatalog.DeserializeStringList(battle.TryGetData<string>(Match3Keys.AugmentsOwnedJson).value);
+        return AugmentCatalog.EvaluateStats(owned);
+    }
+
+    /// <summary>Returns true when a 3-choose-1 augment draft modal is currently open.</summary>
+    public static bool IsDraftPending(ISndEntity anyEntity)
+    {
+        ArgumentNullException.ThrowIfNull(anyEntity);
+        var battle = anyEntity.OwningSession.FindByName(Match3Keys.BattleEntityName);
+        if (battle is null)
+            return false;
+
+        var pending = AugmentCatalog.DeserializeStringList(battle.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson).value);
+        return pending.Count > 0;
+    }
 }

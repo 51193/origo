@@ -35,7 +35,8 @@ public static class MatchResolver
         TileCell?[,] grid,
         CellPos? swapA = null,
         CellPos? swapB = null,
-        Func<int, int>? nextInt = null)
+        Func<int, int>? nextInt = null,
+        AugmentBuildStats? augments = null)
     {
         ArgumentNullException.ThrowIfNull(grid);
         var width = grid.GetLength(0);
@@ -52,10 +53,10 @@ public static class MatchResolver
             grid[a.X, a.Y] is { } tileA && grid[b.X, b.Y] is { } tileB)
         {
             var preTriggered = new HashSet<CellPos>();
-            if (TryResolveDirectSpecialSwap(grid, a, tileA, b, tileB, clearSet, preTriggered, out var comboBonus))
+            if (TryResolveDirectSpecialSwap(grid, a, tileA, b, tileB, clearSet, preTriggered, augments, out var comboBonus))
             {
                 bonusPoints += comboBonus;
-                ExpandSpecialChains(grid, clearSet, preTriggered, nextInt);
+                ExpandSpecialChains(grid, clearSet, preTriggered, nextInt, augments);
                 var cleared = SortedCells(clearSet);
                 return new MatchResolution(cleared, spawns, cleared.Count * 15 + bonusPoints);
             }
@@ -63,11 +64,7 @@ public static class MatchResolver
 
         // 2. Find all horizontal and vertical runs of length >= 3.
         var runs = FindRuns(grid);
-        if (runs.Count == 0)
-            return MatchResolution.Empty;
-
-        // 3. Merge intersecting same-color runs into connected match groups.
-        var groups = MergeRuns(runs);
+        var groups = runs.Count > 0 ? MergeRuns(runs) : [];
 
         foreach (var group in groups)
         {
@@ -91,11 +88,109 @@ public static class MatchResolver
             }
         }
 
+        // 2b. Optional augment: 2x2 same-color squares also forge a 3x3 Bomb!
+        if (augments?.Enable2x2Bomb == true)
+            Find2x2Squares(grid, clearSet, spawns, spawnPositions, swapA, swapB, ref bonusPoints);
+
+        if (clearSet.Count == 0)
+            return MatchResolution.Empty;
+
         // 4. Recursively detonate any pre-existing special tiles caught in the clear set.
-        ExpandSpecialChains(grid, clearSet, [], nextInt);
+        ExpandSpecialChains(grid, clearSet, [], nextInt, augments);
 
         var finalCleared = SortedCells(clearSet);
         return new MatchResolution(finalCleared, spawns, finalCleared.Count * 10 + bonusPoints);
+    }
+
+    /// <summary>
+    ///     Resolves a board-targeted active skill (e.g. Pinpoint Blast or Orbital Cross)
+    ///     at <paramref name="target" />, triggering any special-tile chain reactions caught inside.
+    /// </summary>
+    public static MatchResolution ResolveTargetedSkill(
+        TileCell?[,] grid,
+        CellPos target,
+        string skillId,
+        AugmentBuildStats? augments = null,
+        Func<int, int>? nextInt = null)
+    {
+        ArgumentNullException.ThrowIfNull(grid);
+        var width = grid.GetLength(0);
+        var height = grid.GetLength(1);
+        if (!InBounds(target, width, height))
+            return MatchResolution.Empty;
+
+        var clearSet = new HashSet<CellPos>();
+        var bonus = 0;
+        switch (skillId)
+        {
+            case "active_pinpoint_bomb":
+                AddArea(grid, target, radius: augments?.BombRadius ?? 1, clearSet);
+                bonus = 120;
+                break;
+            case "active_cross_laser":
+                AddRow(grid, target.Y, clearSet);
+                AddCol(grid, target.X, clearSet);
+                bonus = 180;
+                break;
+            default:
+                return MatchResolution.Empty;
+        }
+
+        if (clearSet.Count == 0)
+            return MatchResolution.Empty;
+
+        ExpandSpecialChains(grid, clearSet, [], nextInt, augments);
+        var finalCleared = SortedCells(clearSet);
+        return new MatchResolution(finalCleared, [], finalCleared.Count * 14 + bonus);
+    }
+
+    private static void Find2x2Squares(
+        TileCell?[,] grid,
+        HashSet<CellPos> clearSet,
+        List<SpecialSpawn> spawns,
+        HashSet<CellPos> spawnPositions,
+        CellPos? swapA,
+        CellPos? swapB,
+        ref int bonusPoints)
+    {
+        var width = grid.GetLength(0);
+        var height = grid.GetLength(1);
+        for (var x = 0; x < width - 1; x++)
+        {
+            for (var y = 0; y < height - 1; y++)
+            {
+                if (grid[x, y] is not { } c00 || c00.Color < 0)
+                    continue;
+                if (grid[x + 1, y] is not { } c10 || c10.Color != c00.Color)
+                    continue;
+                if (grid[x, y + 1] is not { } c01 || c01.Color != c00.Color)
+                    continue;
+                if (grid[x + 1, y + 1] is not { } c11 || c11.Color != c00.Color)
+                    continue;
+
+                CellPos[] square = [new(x, y), new(x + 1, y), new(x, y + 1), new(x + 1, y + 1)];
+                var alreadyClaimed = false;
+                foreach (var p in square)
+                {
+                    clearSet.Add(p);
+                    if (spawnPositions.Contains(p))
+                        alreadyClaimed = true;
+                }
+
+                if (!alreadyClaimed)
+                {
+                    var spawnPos = square[0];
+                    if (swapB is { } sb && Array.IndexOf(square, sb) >= 0)
+                        spawnPos = sb;
+                    else if (swapA is { } sa && Array.IndexOf(square, sa) >= 0)
+                        spawnPos = sa;
+
+                    spawns.Add(new SpecialSpawn(spawnPos, c00.Color, SpecialKind.Bomb3x3));
+                    spawnPositions.Add(spawnPos);
+                    bonusPoints += 60;
+                }
+            }
+        }
     }
 
     private static bool TryResolveDirectSpecialSwap(
@@ -106,6 +201,7 @@ public static class MatchResolver
         TileCell tileB,
         HashSet<CellPos> clearSet,
         HashSet<CellPos> preTriggered,
+        AugmentBuildStats? augments,
         out int bonusPoints)
     {
         var width = grid.GetLength(0);
@@ -151,7 +247,9 @@ public static class MatchResolver
             {
                 clearSet.Add(cell);
                 if (partner.Special is SpecialKind.LineH or SpecialKind.LineV or SpecialKind.Bomb3x3)
-                    ApplySpecialEffect(grid, cell, partner.Special, clearSet);
+                    ApplySpecialEffect(grid, cell, partner.Special, clearSet, augments);
+                else if (augments?.AlchemyColorBomb == true)
+                    AddArea(grid, cell, radius: 1, clearSet);
             }
 
             bonusPoints = partner.Special == SpecialKind.None ? 150 : 300;
@@ -207,7 +305,8 @@ public static class MatchResolver
         TileCell?[,] grid,
         HashSet<CellPos> clearSet,
         HashSet<CellPos> preTriggered,
-        Func<int, int>? nextInt)
+        Func<int, int>? nextInt,
+        AugmentBuildStats? augments)
     {
         var triggered = new HashSet<CellPos>(preTriggered);
         var queue = new Queue<CellPos>(clearSet);
@@ -225,11 +324,19 @@ public static class MatchResolver
             {
                 var targetColor = PickMostFrequentColor(grid, nextInt);
                 if (targetColor >= 0)
+                {
                     AddAllOfColor(grid, targetColor, added);
+                    if (augments?.AlchemyColorBomb == true)
+                    {
+                        var snapshot = new List<CellPos>(added);
+                        foreach (var c in snapshot)
+                            AddArea(grid, c, radius: 1, added);
+                    }
+                }
             }
             else
             {
-                ApplySpecialEffect(grid, pos, tile.Special, added);
+                ApplySpecialEffect(grid, pos, tile.Special, added, augments);
             }
 
             foreach (var cell in added)
@@ -240,18 +347,28 @@ public static class MatchResolver
         }
     }
 
-    private static void ApplySpecialEffect(TileCell?[,] grid, CellPos origin, SpecialKind kind, HashSet<CellPos> target)
+    private static void ApplySpecialEffect(
+        TileCell?[,] grid,
+        CellPos origin,
+        SpecialKind kind,
+        HashSet<CellPos> target,
+        AugmentBuildStats? augments)
     {
+        var crossLines = augments?.CrossLineSpecial == true;
         switch (kind)
         {
             case SpecialKind.LineH:
                 AddRow(grid, origin.Y, target);
+                if (crossLines)
+                    AddCol(grid, origin.X, target);
                 break;
             case SpecialKind.LineV:
                 AddCol(grid, origin.X, target);
+                if (crossLines)
+                    AddRow(grid, origin.Y, target);
                 break;
             case SpecialKind.Bomb3x3:
-                AddArea(grid, origin, radius: 1, target);
+                AddArea(grid, origin, radius: augments?.BombRadius ?? 1, target);
                 break;
         }
     }
