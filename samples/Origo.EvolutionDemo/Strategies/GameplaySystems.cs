@@ -112,9 +112,10 @@ internal sealed class SnapshotSimulationSystem : IGameplaySystem
         world.NextFoodId = ReadInt(world.Controller, DemoKeys.NextFoodId, 1);
         world.Mutations.Clear();
         WorldSimulationStrategy.AddPendingFoodSources(world);
-        world.Rng = new Random(unchecked(
-            (ReadInt(world.Controller, DemoKeys.Seed, 1) * 397)
-            ^ ReadInt(world.Controller, DemoKeys.Tick, 0)));
+        world.Rng = PersistentRandomAdapter.CreateOrResume(
+            world.Controller.OwningSession.SessionBlackboard,
+            "world",
+            ReadInt(world.Controller, DemoKeys.Seed, 1));
     }
 
     private static int ReadInt(ISndEntity entity, string key, int fallback) =>
@@ -154,7 +155,8 @@ internal sealed class CorpseSimulationSystem : IGameplaySystem
                 world.Mutations.Add(EvolutionEntityFactory.CorpseFood(
                     EvolutionEntityFactory.FoodName(world.NextFoodId++),
                     foodPosition.X,
-                    foodPosition.Y));
+                    foodPosition.Y,
+                    world.SndContext.Content));
                 world.FoodAlive++;
                 world.PendingFood++;
                 world.CarrionFoodReleased++;
@@ -238,7 +240,8 @@ internal sealed class FoodBloomSimulationSystem : IGameplaySystem
             var position = WorldSimulationStrategy.RandomFoodPosition(
                 world.Rng, world.Seed, world.PatchCount);
             world.Mutations.Add(EvolutionEntityFactory.Food(
-                EvolutionEntityFactory.FoodName(world.NextFoodId++), position.X, position.Y));
+                EvolutionEntityFactory.FoodName(world.NextFoodId++), position.X, position.Y,
+                templates: world.SndContext.Content));
             world.FoodAlive++;
             world.PendingFood++;
             feedRequest--;
@@ -253,7 +256,8 @@ internal sealed class FoodBloomSimulationSystem : IGameplaySystem
                 var position = WorldSimulationStrategy.RandomFoodPosition(
                     world.Rng, world.Seed, world.PatchCount);
                 world.Mutations.Add(EvolutionEntityFactory.Food(
-                    EvolutionEntityFactory.FoodName(world.NextFoodId++), position.X, position.Y));
+                    EvolutionEntityFactory.FoodName(world.NextFoodId++), position.X, position.Y,
+                    templates: world.SndContext.Content));
                 foodAccumulator -= 1f;
                 world.FoodAlive++;
                 world.PendingFood++;

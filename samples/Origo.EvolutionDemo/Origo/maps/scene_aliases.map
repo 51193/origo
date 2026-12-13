@@ -1,1 +1,4 @@
-# empty scene alias map
+world_controller: res://Origo/demo/WorldController.tscn
+creature: res://Origo/demo/CreatureEntity.tscn
+food: res://Origo/demo/FoodEntity.tscn
+corpse: res://Origo/demo/FoodEntity.tscn

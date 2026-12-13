@@ -1,0 +1,95 @@
+{
+  "name": "creature_template",
+  "node": {
+    "pairs": {
+      "main": "creature"
+    }
+  },
+  "strategy": {
+    "lifecycle_indices": []
+  },
+  "data": {
+    "pairs": {
+      "evo.kind": {
+        "type": "String",
+        "data": "creature"
+      },
+      "evo.drive": {
+        "type": "Single",
+        "data": 0.2
+      },
+      "evo.turn": {
+        "type": "Single",
+        "data": 0.0
+      },
+      "evo.spikeDrive": {
+        "type": "Single",
+        "data": 0.0
+      },
+      "evo.aim": {
+        "type": "Single",
+        "data": 0.0
+      },
+      "evo.sprintDrive": {
+        "type": "Single",
+        "data": 0.0
+      },
+      "evo.spikeCooldown": {
+        "type": "Single",
+        "data": 0.0
+      },
+      "evo.spikeFlash": {
+        "type": "Single",
+        "data": -1.0
+      },
+      "evo.spikeEndX": {
+        "type": "Single",
+        "data": 0.0
+      },
+      "evo.spikeEndY": {
+        "type": "Single",
+        "data": 0.0
+      },
+      "evo.spikeFan": {
+        "type": "String",
+        "data": ""
+      },
+      "evo.age": {
+        "type": "Single",
+        "data": 0.0
+      },
+      "evo.children": {
+        "type": "Int32",
+        "data": 0
+      },
+      "evo.kills": {
+        "type": "Int32",
+        "data": 0
+      },
+      "evo.creatureCorpseMeals": {
+        "type": "Int32",
+        "data": 0
+      },
+      "evo.creatureSoftMeals": {
+        "type": "Int32",
+        "data": 0
+      },
+      "evo.creatureToughMeals": {
+        "type": "Int32",
+        "data": 0
+      },
+      "evo.creatureToxicMeals": {
+        "type": "Int32",
+        "data": 0
+      },
+      "evo.sensors": {
+        "type": "String",
+        "data": "0,0,0,0,0,0,0,0,0,0,0,0"
+      },
+      "evo.outputs": {
+        "type": "String",
+        "data": "M 0.00 / T 0.00 / S 0.00 / A 0.00"
+      }
+    }
+  }
+}

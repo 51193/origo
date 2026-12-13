@@ -1,1 +1,4 @@
-# empty template map
+creature: res://Origo/templates/creature.json
+food: res://Origo/templates/food.json
+corpse: res://Origo/templates/corpse.json
+food_source: res://Origo/templates/food_source.json

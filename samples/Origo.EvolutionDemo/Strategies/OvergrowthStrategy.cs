@@ -16,7 +16,7 @@ namespace Origo.EvolutionDemo;
 ///     mutated descendant in the overfull area. It is attached to the existing
 ///     controller entity, so it has no presentation node of its own.
 /// </summary>
-[StrategyIndex("evolution.overgrowth")]
+[StrategyIndex("evolution.overgrowth", After = ["evolution.world"])]
 public sealed class OvergrowthStrategy : LifecycleStrategyBase
 {
 
@@ -67,7 +67,7 @@ public sealed class OvergrowthStrategy : LifecycleStrategyBase
 
         var session = entity.OwningSession;
         var seed = ReadInt(entity, DemoKeys.Seed, 1);
-        var rng = new Random(unchecked((seed * 397) ^ ((int)(time * 1000f) * 7919)));
+        var rng = PersistentRandomAdapter.CreateOrResume(session.SessionBlackboard, "overgrowth", seed);
         var cellSize = Math.Max(100f, Tuning.OvergrowthCellSize);
         var pondRadius = Tuning.PondRadius;
         var dimension = Math.Max(1, (int)MathF.Ceiling((pondRadius * 2f) / cellSize) + 1);
@@ -193,7 +193,8 @@ public sealed class OvergrowthStrategy : LifecycleStrategyBase
             rootLineage,
             "overgrowth",
             0f,
-            rootOriginBox);
+            rootOriginBox,
+            templates: ctx.Content);
 
         var encodedBirths = entity.TryGetData<string>(DemoKeys.BirthsByRoot)
             is { found: true, value: { } storedBirths } ? storedBirths : string.Empty;

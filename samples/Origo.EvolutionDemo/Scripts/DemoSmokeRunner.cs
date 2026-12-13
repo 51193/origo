@@ -452,7 +452,7 @@ public partial class DemoSmokeRunner : Node
                     {
                         var view = _entry.WorldView;
                         var startScale = view.ViewScale;
-                        view.ZoomAt(EvolutionWorldView.PondCenter, 1.25f);
+                        view.ZoomAt(view.ViewportCenter, 1.25f);
                         if (view.ViewScale <= startScale)
                             throw new InvalidOperationException("Camera zoom-in did not change the view scale.");
                         var startFocus = view.Focus;

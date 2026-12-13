@@ -12,7 +12,7 @@ namespace Origo.EvolutionDemo;
 /// Optional, environment-gated tick profiler. Writes one JSON object per tick
 /// to ORIGO_DEMO_PROFILE_PATH; disabled by default.
 /// </summary>
-internal sealed class SimulationProfiler
+internal sealed class SimulationProfiler : IDisposable
 {
     private readonly string? _path;
     private readonly int _interval;
@@ -98,6 +98,13 @@ internal sealed class SimulationProfiler
         };
         _writer.WriteLine(JsonSerializer.Serialize(record));
         _writer.Flush();
+    }
+
+    public void Dispose()
+    {
+        _writer?.Flush();
+        _writer?.Dispose();
+        _writer = null;
     }
 
     private static float ReadFloat(Origo.Core.Abstractions.Entity.ISndEntity entity, string key) =>

@@ -84,6 +84,7 @@ public partial class DemoEntry : OrigoDefaultEntry
         }
 
         Session.EnsureTopology(createDefaultBackground: true);
+        EvolutionConsoleCommands.RegisterAll(Runtime, () => Session);
         Persistence = new GameplayPersistence(Session);
 
         WorldView = new EvolutionWorldView(this);
@@ -91,6 +92,7 @@ public partial class DemoEntry : OrigoDefaultEntry
         Ui = new DemoUi(this);
         AddChild(Ui);
         AddChild(new UnlockOverlay(this));
+        AddChild(new ConsoleOverlay(this));
         AddChild(new DemoContentWatcher(Session));
         if (string.Equals(OS.GetEnvironment("ORIGO_DEMO_SMOKE"), "1", StringComparison.Ordinal))
             AddChild(new DemoSmokeRunner(this));

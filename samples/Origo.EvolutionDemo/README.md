@@ -115,6 +115,12 @@ Windowed saves live under:
 | Mouse wheel | Zoom in/out around the cursor |
 | Right/middle drag | Pan the world view |
 | `R` | Reset the camera to fit the whole pond |
+| `F` | Toggle Follow Camera on the selected creature |
+| `V` | Cycle ecological view filters (Normal / Diet / Combat / Energy) |
+| `Tab` | Spotlight-cycle Top Predator / Oldest Veteran / Dominant Lineage |
+| `1`–`6` | Select cursor tool (Inspect / Soft Food / Tough Food / Toxic Food / Mutate / Cull) |
+| `U` | Open/close the Unlock Shop (includes Enrichment toggle and Campaign reset) |
+| `~` | Toggle the in-game Origo Console (`help`, `pond_stats`, `pond_feed`, `pond_speed`, `pond_enrichment`) |
 
 ## Advanced settings
 
@@ -664,22 +670,30 @@ samples/Origo.EvolutionDemo/
   Origo.EvolutionDemo.sln       # Godot C# solution used by editor builds and export
   Origo/entry/entry.json        # custom level id "pond"
   Origo/initial/levels/pond/    # controller entity scene
+  Origo/maps/                   # scene_aliases.map + snd_templates.map
+  Origo/templates/              # SND entity templates (creature/food/corpse/food_source)
   Origo/demo/*.tscn             # controller/creature/food/food-source placeholder nodes
   GENOME_V4_DESIGN.md          # Genome v4 architecture baseline
   Content/                      # hot-reloadable gameplay content packs
   Scripts/
-    DemoEntry.cs                # OrigoDefaultEntry, paths, save metadata
+    DemoEntry.cs                # OrigoDefaultEntry, paths, save metadata, console commands
     DemoContentWatcher.cs       # content pack polling + atomic apply
     DemoUi.cs                   # main menu, HUD, inspector, pause/save/load
-    UnlockOverlay.cs            # generic U-key unlock shop
+    NeuralGraphView.cs          # live V4 neural-graph visualizer in inspector
+    UnlockOverlay.cs            # generic U-key unlock shop, enrichment toggle, campaign reset
+    ConsoleOverlay.cs           # ~-key in-game Origo console drawer
+    EvolutionConsoleCommands.cs # custom pond_stats/pond_feed/pond_speed/pond_enrichment commands
     GameplayStateSync.cs        # progression persistence on the controller
+    PersistentRandomAdapter.cs  # SessionBlackboard-backed XorShift128+ Random adapter
     DemoSmokeRunner.cs          # optional headless acceptance runner
-    EvolutionWorldView.cs       # pond/creature/food drawing
-    EvolutionEntityFactory.cs   # shared creature/food spawn metadata
+    EvolutionWorldView.cs       # noise terrain, organ silhouettes, food shapes, filters, overlays
+    EvolutionEntityFactory.cs   # template-backed creature/food spawn metadata
   Strategies/
-    WorldSimulationStrategy.cs  # simulation, mutation, controller state
+    WorldSimulationStrategy.cs  # simulation, mutation, BeforeSave/BeforeQuit hooks
+    WorldControlStrategy.cs     # active strategy for UI/console -> controller commands
+    EvolutionEventObserver.cs   # observer strategy for ecological chronicle notices
     FoodSourceStrategy.cs       # adaptive per-patch food production
-    OvergrowthStrategy.cs       # global high-density mutation pressure
+    OvergrowthStrategy.cs       # global high-density mutation pressure (After evolution.world)
 ```
 
 `Origo.EvolutionDemo.Logic` contains the Godot-free V4 genome, phenotype

@@ -1,0 +1,23 @@
+{
+  "name": "food_template",
+  "node": {
+    "pairs": {
+      "main": "food"
+    }
+  },
+  "strategy": {
+    "lifecycle_indices": []
+  },
+  "data": {
+    "pairs": {
+      "evo.kind": {
+        "type": "String",
+        "data": "food"
+      },
+      "evo.foodType": {
+        "type": "Int32",
+        "data": 0
+      }
+    }
+  }
+}

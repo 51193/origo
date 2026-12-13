@@ -1,0 +1,21 @@
+{
+  "name": "food_source_template",
+  "node": {
+    "pairs": {
+      "main": "food"
+    }
+  },
+  "strategy": {
+    "lifecycle_indices": [
+      "evolution.foodsource"
+    ]
+  },
+  "data": {
+    "pairs": {
+      "evo.kind": {
+        "type": "String",
+        "data": "food_source"
+      }
+    }
+  }
+}
