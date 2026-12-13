@@ -53,6 +53,22 @@ public readonly partial struct TypedData : IEquatable<TypedData>
     public static TypedData Null => default;
 
     /// <summary>
+    ///     Creates a <see cref="TypedData" /> wrapping any non-null value,
+    ///     using inline storage for registered home/adapter types and reference
+    ///     storage otherwise.
+    /// </summary>
+    /// <typeparam name="T">The value type.</typeparam>
+    /// <param name="value">The non-null value to wrap.</param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="value" /> is null.</exception>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static TypedData From<T>(T value)
+    {
+        if (value is null)
+            throw new ArgumentNullException(nameof(value), "Use TypedData.Null instead of passing null to TypedData.From.");
+        return TypedDataFactory<T>.Create(value);
+    }
+
+    /// <summary>
     ///     Registers the CLR type for a kind byte. Idempotent for the same
     ///     type; registering a different type to an already-occupied kind
     ///     throws <see cref="InvalidOperationException" />.

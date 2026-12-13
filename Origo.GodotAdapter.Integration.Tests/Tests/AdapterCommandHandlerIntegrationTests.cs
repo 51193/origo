@@ -418,6 +418,7 @@ public class AdapterCommandHandlerIntegrationTests : IDeferredTestFixture, IDisp
         public void DestroySession(string key) { }
         public void ProcessAllSessions(double delta, bool includeForeground = false) { }
         public void KillPendingAllSessions() { }
+        public void SpawnPendingAllSessions() { }
         public IReadOnlyCollection<string> Keys => [];
         public bool CanCreateSessions => true;
     }
@@ -433,6 +434,8 @@ public class AdapterCommandHandlerIntegrationTests : IDeferredTestFixture, IDisp
         public IReadOnlyCollection<ISndEntity> GetEntities() => [entity];
         public ISndEntity Spawn(SndMetaData meta) => entity;
         public void SpawnMany(params SndMetaData[] metaList) { }
+        public void RequestSpawn(SndMetaData meta) { }
+        public void RequestSpawnMany(params SndMetaData[] metaList) { }
         public void RequestKillEntity(string entityName) { }
         public void Dispose() { }
     }

@@ -1,3 +1,4 @@
+using Origo.Core.Abstractions.Logging;
 using Origo.Core.Abstractions.Snd;
 
 namespace Origo.Core.Snd;
@@ -14,6 +15,9 @@ namespace Origo.Core.Snd;
 /// </summary>
 public interface IBeforeSaveContext : ISndBlackboardAccess, ISndDeferredActions
 {
+    /// <summary>Structured logger for save-hook diagnostics.</summary>
+    ILogger Logger { get; }
+
     /// <summary>
     ///     Save-scoped extra/ file access. Reads stay available; writes are
     ///     accepted only during the save window that created this context.

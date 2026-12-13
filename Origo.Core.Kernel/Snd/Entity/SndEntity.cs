@@ -89,6 +89,15 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
     /// <inheritdoc cref="ISndDataAccess.TryGetData{T}(string, out T)"/>
     public bool TryGetData<T>(string name, out T? value) => _dataManager.TryGetData<T>(name, out value);
 
+    /// <inheritdoc cref="ISndDataAccess.RemoveData"/>
+    public bool RemoveData(string name) => _dataManager.RemoveData(name);
+
+    /// <inheritdoc cref="ISndDataAccess.ContainsData"/>
+    public bool ContainsData(string name) => _dataManager.ContainsData(name);
+
+    /// <inheritdoc cref="ISndDataAccess.GetDataKeys"/>
+    public IReadOnlyCollection<string> GetDataKeys() => _dataManager.GetDataKeys();
+
     /// <inheritdoc cref="ISndObserverStrategyAccess.MountObserverStrategy(string, string)"/>
     public void MountObserverStrategy(string targetName, string observerIndex)
     {
@@ -156,6 +165,13 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
         _strategyManager.Remove(this, index, _contexts.Strategy);
     }
 
+    /// <inheritdoc cref="ISndStrategyAccess.HasStrategy"/>
+    public bool HasStrategy(string index)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(index);
+        return _strategyManager.HasMounted(index);
+    }
+
     /// <inheritdoc cref="ISndActiveStrategyAccess.AddActiveStrategy"/>
     public void AddActiveStrategy(string index)
     {
@@ -168,6 +184,13 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
     {
         ArgumentNullException.ThrowIfNullOrWhiteSpace(index);
         _activeStrategyManager.Remove(index);
+    }
+
+    /// <inheritdoc cref="ISndActiveStrategyAccess.HasActiveStrategy"/>
+    public bool HasActiveStrategy(string index)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(index);
+        return _activeStrategyManager.HasAttached(index);
     }
 
     /// <inheritdoc cref="ISndActiveStrategyAccess.InvokeStrategy"/>

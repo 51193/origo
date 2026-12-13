@@ -190,6 +190,7 @@ internal sealed class OrigoRuntime : IOrigoRuntime
     {
         _businessDeferredScheduler.Tick();
         _sessionManagerProvider().KillPendingAllSessions();
+        _sessionManagerProvider().SpawnPendingAllSessions();
         _systemDeferredScheduler.Tick();
     }
 

@@ -211,6 +211,7 @@ public class StateMachineStrategyBaseTests
         }
         public int GetPendingPersistenceRequestCount() => 0;
         public bool IsPersistenceIdle => true;
+        public Origo.Core.Abstractions.Logging.ILogger Logger => Origo.Core.Logging.NullLogger.Instance;
     }
 }
 

@@ -946,6 +946,8 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource
         public ISndDeferredActions Deferred => owner.Deferred;
 
         public ISndConsoleAccess ConsoleAccess => owner.ConsoleAccess;
+
+        public ILogger Logger => owner.Runtime.Logger;
     }
 
     /// <summary>

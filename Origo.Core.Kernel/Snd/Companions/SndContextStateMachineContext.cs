@@ -1,5 +1,6 @@
 using System;
 using Origo.Core.Abstractions.Blackboard;
+using Origo.Core.Abstractions.Logging;
 using Origo.Core.Abstractions.Scene;
 using Origo.Core.Abstractions.StateMachine;
 using Origo.Core.Runtime.Lifecycle;
@@ -40,4 +41,7 @@ internal sealed class SndContextStateMachineContext(SndContext owner) : IStateMa
 
     /// <inheritdoc/>
     public bool IsPersistenceIdle => owner.Deferred.IsPersistenceIdle;
+
+    /// <inheritdoc/>
+    public ILogger Logger => owner.Runtime.Logger;
 }

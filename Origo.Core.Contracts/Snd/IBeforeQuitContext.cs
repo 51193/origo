@@ -1,3 +1,4 @@
+using Origo.Core.Abstractions.Logging;
 using Origo.Core.Abstractions.Snd;
 
 namespace Origo.Core.Snd;
@@ -13,6 +14,9 @@ namespace Origo.Core.Snd;
 /// </summary>
 public interface IBeforeQuitContext : ISndBlackboardAccess, ISndDeferredActions
 {
+    /// <summary>Structured logger for quit-hook diagnostics.</summary>
+    ILogger Logger { get; }
+
     /// <summary>Read-only access to the active save's extra/ files.</summary>
     IStrategyArchiveReadAccess ArchiveFiles { get; }
 

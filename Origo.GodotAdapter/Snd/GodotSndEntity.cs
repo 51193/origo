@@ -109,6 +109,15 @@ internal partial class GodotSndEntity : Node, ISndEntity, IEntityLifecycle, ISnd
     public bool TryGetData<T>(string name, out T? value) => Entity.TryGetData<T>(name, out value);
 
     /// <inheritdoc/>
+    public bool RemoveData(string name) => Entity.RemoveData(name);
+
+    /// <inheritdoc/>
+    public bool ContainsData(string name) => Entity.ContainsData(name);
+
+    /// <inheritdoc/>
+    public IReadOnlyCollection<string> GetDataKeys() => Entity.GetDataKeys();
+
+    /// <inheritdoc/>
     public void MountObserverStrategy(string targetName, string observerIndex) => Entity.MountObserverStrategy(targetName, observerIndex);
 
     /// <inheritdoc/>
@@ -138,10 +147,16 @@ internal partial class GodotSndEntity : Node, ISndEntity, IEntityLifecycle, ISnd
     public void RemoveStrategy(string index) => Entity.RemoveStrategy(index);
 
     /// <inheritdoc/>
+    public bool HasStrategy(string index) => Entity.HasStrategy(index);
+
+    /// <inheritdoc/>
     public void AddActiveStrategy(string index) => Entity.AddActiveStrategy(index);
 
     /// <inheritdoc/>
     public void RemoveActiveStrategy(string index) => Entity.RemoveActiveStrategy(index);
+
+    /// <inheritdoc/>
+    public bool HasActiveStrategy(string index) => Entity.HasActiveStrategy(index);
 
     /// <inheritdoc/>
     public object? InvokeStrategy(string strategyIndex, object? input = null) => Entity.InvokeStrategy(strategyIndex, input);

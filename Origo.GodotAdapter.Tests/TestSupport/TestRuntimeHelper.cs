@@ -81,6 +81,9 @@ internal sealed class InMemorySndEntity : ISndEntity
         return found;
     }
 
+    public bool RemoveData(string name) => _data.Remove(name);
+    public bool ContainsData(string name) => _data.ContainsKey(name);
+    public IReadOnlyCollection<string> GetDataKeys() => [.. _data.Keys];
 
     public void MountObserverStrategy(string targetName, string observerIndex) { }
     public void UnmountObserverStrategy(string targetName, string observerIndex) { }
@@ -92,8 +95,10 @@ internal sealed class InMemorySndEntity : ISndEntity
     public IReadOnlyCollection<string> GetNodeNames() => [];
     public void AddStrategy(string index) { }
     public void RemoveStrategy(string index) { }
+    public bool HasStrategy(string index) => false;
     public void AddActiveStrategy(string index) { }
     public void RemoveActiveStrategy(string index) { }
+    public bool HasActiveStrategy(string index) => false;
     public object? InvokeStrategy(string strategyIndex, object? input = null) => null;
 }
 

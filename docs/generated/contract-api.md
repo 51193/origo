@@ -61,6 +61,8 @@ public void DriveFrame(double delta)
 ```csharp
 public interface Origo.Core.Abstractions.Blackboard.IBlackboard
 (bool found, T? value) TryGet<T>(string key)
+bool ContainsKey(string key)
+bool Remove(string key)
 System.Collections.Generic.IReadOnlyCollection<string> GetKeys()
 System.Collections.Generic.IReadOnlyDictionary<string, Origo.Core.Snd.Metadata.TypedData> SerializeAll()
 void Clear()
@@ -90,6 +92,7 @@ void Publish(string line)
 
 ```csharp
 public interface Origo.Core.Abstractions.Entity.ISndActiveStrategyAccess
+bool HasActiveStrategy(string index)
 object? InvokeStrategy(string strategyIndex, object? input = null)
 void AddActiveStrategy(string index)
 void RemoveActiveStrategy(string index)
@@ -100,7 +103,10 @@ void RemoveActiveStrategy(string index)
 ```csharp
 public interface Origo.Core.Abstractions.Entity.ISndDataAccess
 (bool found, T? value) TryGetData<T>(string name)
+bool ContainsData(string name)
+bool RemoveData(string name)
 bool TryGetData<T>(string name, out T? value)
+System.Collections.Generic.IReadOnlyCollection<string> GetDataKeys()
 T GetData<T>(string name) where T : notnull
 void SetData<T>(string name, T value)
 ```
@@ -136,6 +142,7 @@ void UnmountObserverStrategy(string targetName, string observerIndex)
 
 ```csharp
 public interface Origo.Core.Abstractions.Entity.ISndStrategyAccess
+bool HasStrategy(string index)
 void AddStrategy(string index)
 void RemoveStrategy(string index)
 ```
@@ -194,6 +201,8 @@ Origo.Core.Abstractions.StateMachine.IStateMachineContainer GetSessionStateMachi
 string LevelId { get; }
 System.Collections.Generic.IReadOnlyCollection<Origo.Core.Abstractions.Entity.ISndEntity> GetEntities()
 void RequestKillEntity(string entityName)
+void RequestSpawn(Origo.Core.Snd.Metadata.SndMetaData meta)
+void RequestSpawnMany(params Origo.Core.Snd.Metadata.SndMetaData[] metaList)
 void SpawnMany(params Origo.Core.Snd.Metadata.SndMetaData[] metaList)
 ```
 
@@ -409,6 +418,7 @@ void Remove(string machineKey)
 ```csharp
 public interface Origo.Core.Abstractions.StateMachine.IStateMachineContext : Origo.Core.Abstractions.Snd.ISndBlackboardAccess, Origo.Core.Abstractions.Snd.ISndDeferredActions
 Origo.Core.Abstractions.Blackboard.IBlackboard? SessionBlackboard { get; }
+Origo.Core.Abstractions.Logging.ILogger Logger { get; }
 Origo.Core.Abstractions.Scene.ISndSceneReadAccess SceneAccess { get; }
 ```
 
@@ -418,6 +428,8 @@ Origo.Core.Abstractions.Scene.ISndSceneReadAccess SceneAccess { get; }
 public sealed class Origo.Core.Blackboard.Blackboard : Origo.Core.Abstractions.Blackboard.IBlackboard
 public (bool found, T? value) TryGet<T>(string key)
 public Blackboard()
+public bool ContainsKey(string key)
+public bool Remove(string key)
 public System.Collections.Generic.IReadOnlyCollection<string> GetKeys()
 public System.Collections.Generic.IReadOnlyDictionary<string, Origo.Core.Snd.Metadata.TypedData> SerializeAll()
 public void Clear()
@@ -662,6 +674,7 @@ public void RegisterType<T>(string typeName)
 
 ```csharp
 public interface Origo.Core.Snd.IBeforeQuitContext : Origo.Core.Abstractions.Snd.ISndBlackboardAccess, Origo.Core.Abstractions.Snd.ISndDeferredActions
+Origo.Core.Abstractions.Logging.ILogger Logger { get; }
 Origo.Core.Snd.IStrategyArchiveReadAccess ArchiveFiles { get; }
 Origo.Core.Snd.IStrategyContentReadAccess Content { get; }
 ```
@@ -670,6 +683,7 @@ Origo.Core.Snd.IStrategyContentReadAccess Content { get; }
 
 ```csharp
 public interface Origo.Core.Snd.IBeforeSaveContext : Origo.Core.Abstractions.Snd.ISndBlackboardAccess, Origo.Core.Abstractions.Snd.ISndDeferredActions
+Origo.Core.Abstractions.Logging.ILogger Logger { get; }
 Origo.Core.Snd.IStrategyArchiveWriteAccess ArchiveFiles { get; }
 Origo.Core.Snd.IStrategyContentReadAccess Content { get; }
 ```
@@ -710,6 +724,7 @@ string SaveRootPath { get; }
 
 ```csharp
 public interface Origo.Core.Snd.ISndContextRuntime
+Origo.Core.Abstractions.Logging.ILogger Logger { get; }
 Origo.Core.Abstractions.Snd.ISndConsoleAccess ConsoleAccess { get; }
 Origo.Core.Abstractions.Snd.ISndDeferredActions Deferred { get; }
 ```
@@ -757,6 +772,7 @@ T ReadObject<T>(string path)
 
 ```csharp
 public interface Origo.Core.Snd.IStrategyContext : Origo.Core.Abstractions.Snd.ISndBlackboardAccess, Origo.Core.Abstractions.Snd.ISndDeferredActions
+Origo.Core.Abstractions.Logging.ILogger Logger { get; }
 Origo.Core.Abstractions.StateMachine.IStateMachineContainer? ProgressStateMachines { get; }
 Origo.Core.Snd.IStrategyArchiveReadAccess ArchiveFiles { get; }
 Origo.Core.Snd.IStrategyContentReadAccess Content { get; }
@@ -810,6 +826,7 @@ public Origo.Core.Snd.Metadata.SndMetaFluentBuilder AddLifecycleStrategy(string 
 public Origo.Core.Snd.Metadata.SndMetaFluentBuilder AddObserverBinding(string target, params string[] observerIndices)
 public Origo.Core.Snd.Metadata.SndMetaFluentBuilder SetBool(string key, bool value)
 public Origo.Core.Snd.Metadata.SndMetaFluentBuilder SetBytes(string key, byte[] value)
+public Origo.Core.Snd.Metadata.SndMetaFluentBuilder SetData<T>(string key, T value)
 public Origo.Core.Snd.Metadata.SndMetaFluentBuilder SetDouble(string key, double value)
 public Origo.Core.Snd.Metadata.SndMetaFluentBuilder SetFloat(string key, float value)
 public Origo.Core.Snd.Metadata.SndMetaFluentBuilder SetInt(string key, int value)
@@ -876,6 +893,7 @@ public static explicit operator Origo.Core.Snd.Metadata.TypedData(short value)
 public static explicit operator Origo.Core.Snd.Metadata.TypedData(uint value)
 public static explicit operator Origo.Core.Snd.Metadata.TypedData(ulong value)
 public static explicit operator Origo.Core.Snd.Metadata.TypedData(ushort value)
+public static Origo.Core.Snd.Metadata.TypedData From<T>(T value)
 public static Origo.Core.Snd.Metadata.TypedData Null { get; }
 public System.Type DataType { get; }
 ```

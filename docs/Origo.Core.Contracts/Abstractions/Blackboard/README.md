@@ -19,6 +19,8 @@ Defines the generic key-value blackboard interface `IBlackboard`, providing glob
 | `SetValue<T>(string key, T value)` | Write a key-value pair, preserving full type information; a null of an unregistered reference type throws `ArgumentNullException` (null of a registered reference kind such as `string` remains supported) |
 | `TryGet<T>(string key)` | Safe read: returns a `(found, T? value)` tuple. A stored null of a registered reference kind (for example `string`) reports `found = true` with a null value; the nullable result tells callers that a found value may still be null |
 | `Clear()` | Clear all key-value entries |
+| `Remove(string key)` | Remove the entry for the given key if present; returns `true` when removed |
+| `ContainsKey(string key)` | Returns whether an entry exists for the given key |
 | `GetKeys()` | Returns a snapshot of the stored key names; later changes do not affect it |
 | `SerializeAll()` | Export all entries as a `TypedData` dictionary for persistence |
 | `DeserializeAll(...)` | Restore all entries from a persistence dictionary, replacing current contents |

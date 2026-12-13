@@ -22,4 +22,12 @@ internal interface ISessionManagerFrameDriver : ISessionManager
     ///     identical kill-pending semantics.
     /// </summary>
     void KillPendingAllSessions();
+
+    /// <summary>
+    ///     Drain deferred entity spawn requests queued via <c>RequestSpawn</c> / <c>RequestSpawnMany</c>
+    ///     across all sessions (including foreground). Runs after <see cref="KillPendingAllSessions" />
+    ///     and before system deferred actions so replacements never collide with dying entity names
+    ///     and are captured by same-frame saves.
+    /// </summary>
+    void SpawnPendingAllSessions();
 }

@@ -5,11 +5,13 @@ using System.Linq;
 using Origo.Core.Abstractions.Blackboard;
 using Origo.Core.Abstractions.Entity;
 using Origo.Core.Abstractions.Lifecycle;
+using Origo.Core.Abstractions.Logging;
 using Origo.Core.Abstractions.Node;
 using Origo.Core.Abstractions.Scene;
 using Origo.Core.Abstractions.Snd;
 using Origo.Core.Abstractions.StateMachine;
 using Origo.Core.DataSource;
+using Origo.Core.Logging;
 using Origo.Core.Runtime.Lifecycle;
 using Origo.Core.Runtime.StateMachine;
 using Origo.Core.Save.Meta;
@@ -67,6 +69,7 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
     public ISndDeferredActions Deferred => this;
     public ISndTemplateAccess Template => this;
     public ISndConsoleAccess ConsoleAccess => this;
+    public ILogger Logger { get; set; } = NullLogger.Instance;
     public ISndContextRuntime Runtime => this;
     public ISndContextState State => this;
     public ISndContextPersistence Persistence => this;
@@ -423,6 +426,12 @@ internal sealed class MinimalTestEntity : ISndEntity
         return found;
     }
 
+    public bool RemoveData(string name) => _data.Remove(name);
+
+    public bool ContainsData(string name) => _data.ContainsKey(name);
+
+    public IReadOnlyCollection<string> GetDataKeys() => [.. _data.Keys];
+
     public bool IsPendingKill { get; set; }
 
     public void MountObserverStrategy(string targetName, string observerIndex) { }
@@ -444,6 +453,8 @@ internal sealed class MinimalTestEntity : ISndEntity
     {
     }
 
+    public bool HasStrategy(string index) => false;
+
     public void AddActiveStrategy(string index)
     {
     }
@@ -451,6 +462,8 @@ internal sealed class MinimalTestEntity : ISndEntity
     public void RemoveActiveStrategy(string index)
     {
     }
+
+    public bool HasActiveStrategy(string index) => false;
 
     public object? InvokeStrategy(string strategyIndex, object? input = null)
     {
@@ -515,6 +528,12 @@ internal sealed class TestSessionRun : ISessionRun, IDisposable
 
     public void SpawnMany(params SndMetaData[] metaList) =>
         throw new NotSupportedException("SpawnMany not supported in strategy unit tests.");
+
+    public void RequestSpawn(SndMetaData meta) =>
+        throw new NotSupportedException("RequestSpawn not supported in strategy unit tests.");
+
+    public void RequestSpawnMany(params SndMetaData[] metaList) =>
+        throw new NotSupportedException("RequestSpawnMany not supported in strategy unit tests.");
 
     public void RequestKillEntity(string entityName) =>
         SceneHost.RequestKillEntity(entityName);

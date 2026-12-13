@@ -159,6 +159,8 @@ public class SndEntityOwningSessionTests
         public IReadOnlyCollection<ISndEntity> GetEntities() => [];
         public ISndEntity Spawn(SndMetaData meta) => throw new NotSupportedException();
         public void SpawnMany(params SndMetaData[] metaList) => throw new NotSupportedException();
+        public void RequestSpawn(SndMetaData meta) => throw new NotSupportedException();
+        public void RequestSpawnMany(params SndMetaData[] metaList) => throw new NotSupportedException();
         public void RequestKillEntity(string entityName) => throw new NotSupportedException();
         public void Dispose() { }
     }

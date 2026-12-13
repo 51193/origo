@@ -537,6 +537,9 @@ public class SndEntityFactoryRollbackTests
         public T GetData<T>(string name) where T : notnull => throw new NotSupportedException();
         public (bool found, T? value) TryGetData<T>(string name) => throw new NotSupportedException();
         public bool TryGetData<T>(string name, out T? value) => throw new NotSupportedException();
+        public bool RemoveData(string name) => throw new NotSupportedException();
+        public bool ContainsData(string name) => throw new NotSupportedException();
+        public IReadOnlyCollection<string> GetDataKeys() => [];
         public void MountObserverStrategy(string targetName, string observerIndex) => throw new NotSupportedException();
         public void UnmountObserverStrategy(string targetName, string observerIndex) => throw new NotSupportedException();
         public void MountObserverStrategy(ISndEntity target, string observerIndex) => throw new NotSupportedException();
@@ -545,8 +548,10 @@ public class SndEntityFactoryRollbackTests
         public IReadOnlyCollection<string> GetNodeNames() => [];
         public void AddStrategy(string index) => throw new NotSupportedException();
         public void RemoveStrategy(string index) => throw new NotSupportedException();
+        public bool HasStrategy(string index) => false;
         public void AddActiveStrategy(string index) => throw new NotSupportedException();
         public void RemoveActiveStrategy(string index) => throw new NotSupportedException();
+        public bool HasActiveStrategy(string index) => false;
         public object? InvokeStrategy(string strategyIndex, object? input = null) => throw new NotSupportedException();
 
         public void RecoverForLifecycle(SndMetaData metaData) => throw new NotSupportedException();
@@ -679,6 +684,9 @@ public class SndEntityFactoryRollbackTests
         public T GetData<T>(string name) where T : notnull => throw new NotSupportedException();
         public (bool found, T? value) TryGetData<T>(string name) => throw new NotSupportedException();
         public bool TryGetData<T>(string name, out T? value) => throw new NotSupportedException();
+        public bool RemoveData(string name) => throw new NotSupportedException();
+        public bool ContainsData(string name) => throw new NotSupportedException();
+        public IReadOnlyCollection<string> GetDataKeys() => [];
         public void MountObserverStrategy(string targetName, string observerIndex) => throw new NotSupportedException();
         public void UnmountObserverStrategy(string targetName, string observerIndex) => throw new NotSupportedException();
         public void MountObserverStrategy(ISndEntity target, string observerIndex) => throw new NotSupportedException();
@@ -687,8 +695,10 @@ public class SndEntityFactoryRollbackTests
         public IReadOnlyCollection<string> GetNodeNames() => [];
         public void AddStrategy(string index) => throw new NotSupportedException();
         public void RemoveStrategy(string index) => throw new NotSupportedException();
+        public bool HasStrategy(string index) => false;
         public void AddActiveStrategy(string index) => throw new NotSupportedException();
         public void RemoveActiveStrategy(string index) => throw new NotSupportedException();
+        public bool HasActiveStrategy(string index) => false;
         public object? InvokeStrategy(string strategyIndex, object? input = null) => throw new NotSupportedException();
 
         public void RecoverForLifecycle(SndMetaData metaData) => throw new NotSupportedException();

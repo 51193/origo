@@ -180,6 +180,24 @@ public sealed class SndMetaFluentBuilder
         return this;
     }
 
+    /// <summary>
+    ///     Sets any non-null typed data value under the given key, including
+    ///     adapter-registered inline types (such as Godot <c>Vector3</c> or <c>Color</c>).
+    /// </summary>
+    /// <typeparam name="T">The value type.</typeparam>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="key" /> is null or whitespace.</exception>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="value" /> is null.</exception>
+    public SndMetaFluentBuilder SetData<T>(string key, T value)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        if (value is null)
+            throw new ArgumentNullException(nameof(value));
+        var typed = TypedData.From(value);
+        EnsureDataMetaData();
+        _meta.DataMetaData!.Pairs[key] = typed;
+        return this;
+    }
+
     /// <summary>Returns the fully-built <see cref="SndMetaData" />.</summary>
     public SndMetaData Build() => _meta;
 

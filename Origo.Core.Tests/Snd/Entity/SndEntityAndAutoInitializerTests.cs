@@ -234,6 +234,8 @@ internal sealed class StubSessionRun : ISessionRun, IDisposable
     public IReadOnlyCollection<ISndEntity> GetEntities() => _host.GetEntities();
     public ISndEntity Spawn(SndMetaData meta) => SndEntityFactory.Spawn(_host, meta);
     public void SpawnMany(params SndMetaData[] metaList) => SndEntityFactory.SpawnMany(_host, metaList);
+    public void RequestSpawn(SndMetaData meta) => SndEntityFactory.Spawn(_host, meta);
+    public void RequestSpawnMany(params SndMetaData[] metaList) => SndEntityFactory.SpawnMany(_host, metaList);
     public void RequestKillEntity(string entityName) => _host.RequestKillEntity(entityName);
     public void Dispose() { }
 }

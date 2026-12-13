@@ -28,6 +28,9 @@ Defines the abstract interface system for SND entities following ISP. Five capab
 | `TryGetData<T>(name)` | Safe read, returns `(found, value?)`. For keys that may be absent or of unknown type |
 | `TryGetData<T>(name, out value)` | Out-parameter variant of the safe read, supporting the `if (TryGetData("hp", out var hp))` idiom without discarding the found flag |
 | `GetData<T>(name)` | Strong-assertion read; throws `InvalidOperationException` if missing/type-mismatch. For callers that know the data must exist (fail-fast) |
+| `RemoveData(name)` | Removes the key if present and notifies observers with `(oldValue, TypedData.Null)`; returns `true` when removed |
+| `ContainsData(name)` | Returns whether the key currently exists |
+| `GetDataKeys()` | Returns a snapshot of all currently stored data keys |
 
 > Data change observation is not on this interface. Reacting to data changes goes through `ObserverStrategyBase.OnDataChanged`, mounted via `ISndObserverStrategyAccess`. See [Snd/Strategy](../../Snd/README.md).
 
@@ -44,6 +47,7 @@ Defines the abstract interface system for SND entities following ISP. Five capab
 |------|------|
 | `AddStrategy(index)` | Dynamically add strategy |
 | `RemoveStrategy(index)` | Remove strategy |
+| `HasStrategy(index)` | Returns whether the passive strategy is currently mounted |
 
 ### ISndActiveStrategyAccess
 
@@ -51,6 +55,7 @@ Defines the abstract interface system for SND entities following ISP. Five capab
 |------|------|
 | `AddActiveStrategy(index)` | Add active strategy |
 | `RemoveActiveStrategy(index)` | Remove active strategy |
+| `HasActiveStrategy(index)` | Returns whether the active strategy is currently attached |
 | `InvokeStrategy(strategyIndex, input?)` | Invoke strategy and return result |
 
 ### ISndObserverStrategyAccess

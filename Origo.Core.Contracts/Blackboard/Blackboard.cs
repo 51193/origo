@@ -45,6 +45,22 @@ public sealed class Blackboard : IBlackboard
     public void Clear() => _data.Clear();
 
     /// <inheritdoc />
+    public bool Remove(string key)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+            throw new ArgumentException("Blackboard key cannot be null or whitespace.", nameof(key));
+        return _data.Remove(key);
+    }
+
+    /// <inheritdoc />
+    public bool ContainsKey(string key)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+            throw new ArgumentException("Blackboard key cannot be null or whitespace.", nameof(key));
+        return _data.ContainsKey(key);
+    }
+
+    /// <inheritdoc />
     public IReadOnlyCollection<string> GetKeys() => [.. _data.Keys];
 
     /// <inheritdoc />

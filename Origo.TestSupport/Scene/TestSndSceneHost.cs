@@ -158,6 +158,15 @@ public sealed class DummySndEntity : ISndEntity
     }
 
     /// <inheritdoc/>
+    public bool RemoveData(string name) => _data.Remove(name);
+
+    /// <inheritdoc/>
+    public bool ContainsData(string name) => _data.ContainsKey(name);
+
+    /// <inheritdoc/>
+    public IReadOnlyCollection<string> GetDataKeys() => [.. _data.Keys];
+
+    /// <inheritdoc/>
     public void MountObserverStrategy(string targetName, string observerIndex) { }
 
     /// <inheritdoc/>
@@ -177,6 +186,12 @@ public sealed class DummySndEntity : ISndEntity
     public void AddStrategy(string index)
     {
     }
+
+    /// <inheritdoc/>
+    public bool HasStrategy(string index) => false;
+
+    /// <inheritdoc/>
+    public bool HasActiveStrategy(string index) => false;
 
     /// <inheritdoc/>
     public void RemoveStrategy(string index)

@@ -57,7 +57,7 @@ At serialization boundaries (during deserialization), construction occurs throug
 **Recommended usage**:
 
 - Always use `TryGetXxx` for value reads — it is zero-boxing and does not route through `ToObject`'s switch dispatch.
-- Construct values through explicit operators for the registered primitive kinds (for example `(TypedData)42`), or through the typed storage APIs (`ISndDataAccess.SetData`, `IBlackboard.SetValue`, `SndMetaFluentBuilder`) for strings and other kinds. The generated `TypedDataFactory<T>` is `internal` framework plumbing and is not part of the consumer surface.
+- Construct values through `TypedData.From<T>(value)` (for any non-null registered inline or reference type), explicit operators for the registered primitive kinds (for example `(TypedData)42`), or the typed storage APIs (`ISndDataAccess.SetData`, `IBlackboard.SetValue`, `SndMetaFluentBuilder`). The generated `TypedDataFactory<T>` is `internal` framework plumbing and is not part of the consumer surface.
 - **Do not manually write kind dispatch or if-else chains to handle different TypedData types** — type discrimination logic is already encapsulated in generated code and `TypedDataObjectConverter`.
 
 ### SndMetaData
@@ -125,7 +125,7 @@ var watcher = new SndMetaFluentBuilder("Watcher")
     .Build();
 ```
 
-Typed Set methods include `SetInt`, `SetFloat`, `SetDouble`, `SetLong`, `SetBool`, `SetString`, and `SetBytes`. Every setter rejects a null, empty, or whitespace key with `ArgumentException`, matching `SetNode` and `AddObserverBinding`: a blank key cannot be retrieved later and would persist an unreachable value. `AddLifecycleStrategy` and `AddActiveStrategy` likewise reject a null or blank strategy index, because an unresolved index would otherwise fail only later during spawn or recovery. `Build()` returns the completed `SndMetaData`.
+Typed Set methods include `SetInt`, `SetFloat`, `SetDouble`, `SetLong`, `SetBool`, `SetString`, `SetBytes`, and generic `SetData<T>` (supporting adapter-registered inline types such as Godot `Vector3` and `Color`). Every setter rejects a null, empty, or whitespace key with `ArgumentException`, matching `SetNode` and `AddObserverBinding`: a blank key cannot be retrieved later and would persist an unreachable value. `AddLifecycleStrategy` and `AddActiveStrategy` likewise reject a null or blank strategy index, because an unresolved index would otherwise fail only later during spawn or recovery. `Build()` returns the completed `SndMetaData`.
 
 ## Design Decisions
 

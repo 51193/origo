@@ -58,12 +58,17 @@ public class SndEntityNodeExtensionsIntegrationTests
             value = default;
             return false;
         }
+        public bool RemoveData(string name) => false;
+        public bool ContainsData(string name) => false;
+        public System.Collections.Generic.IReadOnlyCollection<string> GetDataKeys() => [];
         public INodeHandle GetNode(string name) => new StubNodeHandle(name);
         public System.Collections.Generic.IReadOnlyCollection<string> GetNodeNames() => [];
         public void AddStrategy(string index) { }
         public void RemoveStrategy(string index) { }
+        public bool HasStrategy(string index) => false;
         public void AddActiveStrategy(string index) { }
         public void RemoveActiveStrategy(string index) { }
+        public bool HasActiveStrategy(string index) => false;
         public object? InvokeStrategy(string strategyIndex, object? input = null) => null;
         public void MountObserverStrategy(string targetName, string observerIndex) { }
         public void UnmountObserverStrategy(string targetName, string observerIndex) { }

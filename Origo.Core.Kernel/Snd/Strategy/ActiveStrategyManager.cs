@@ -67,6 +67,9 @@ internal sealed class ActiveStrategyManager
         _pool.ReleaseStrategy(index);
     }
 
+    /// <summary>Returns whether an active strategy with the given index is currently attached.</summary>
+    public bool HasAttached(string index) => _active.ContainsKey(index);
+
     /// <summary>Invokes the strategy actively and returns the result.</summary>
     public object? Invoke(ISndEntity entity, IStrategyContext ctx, string index, object? input)
     {
