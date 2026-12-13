@@ -40,6 +40,8 @@ public partial class Match3Entry : OrigoDefaultEntry
         Runtime.RegisterConsoleCommandHandler(new Match3BoardCommandHandler(Runtime));
 
         AddChild(new Match3InputController(this));
+        AddChild(new Match3EffectsController(this));
+        AddChild(new BattleArenaRenderer(this));
         AddChild(new Match3Hud(this));
 
         if (string.Equals(OS.GetEnvironment("ORIGO_MATCH3_SMOKE"), "1", StringComparison.Ordinal))

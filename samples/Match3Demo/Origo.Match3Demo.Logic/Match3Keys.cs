@@ -12,6 +12,7 @@ public static class Match3Keys
     // Entity names
     public const string BoardEntityName = "board";
     public const string HudEntityName = "score_hud";
+    public const string BattleEntityName = "battle";
     public const string TileTemplateKey = "tile_base";
     public const string TileNamePrefix = "tile_";
 
@@ -21,6 +22,9 @@ public static class Match3Keys
     public const string BoardSpawnSpecialActive = "match3.board.spawn_special";
     public const string BoardResetActive = "match3.board.reset";
     public const string BoardDumpActive = "match3.board.dump";
+
+    public const string BattleControllerStrategy = "match3.battle.controller";
+    public const string BattleResetActive = "match3.battle.reset";
 
     public const string TileVisualSyncStrategy = "match3.tile.visual_sync";
     public const string SpecialLineHStrategy = "match3.tile.special_line_h";
@@ -89,6 +93,24 @@ public static class Match3Keys
     public const string HudBestCombo = "hud.best_combo";
     public const string HudLastScoreDelta = "hud.last_delta";
     public const string HudUpdateCount = "hud.update_count";
+
+    // Battle entity data keys (Peglin-style side arena)
+    public const string BattleEnemiesJson = "battle.enemies_json";
+    public const string BattleKills = "battle.kills";
+    public const string BattleWave = "battle.wave";
+    public const string BattleNextEnemyId = "battle.next_enemy_id";
+    public const string BattleSpawnTimer = "battle.spawn_timer";
+    public const string BattleLastBoardScore = "battle.last_board_score";
+    public const string BattleTotalDamage = "battle.total_damage";
+    public const string BattleLastAttackDamage = "battle.last_attack_damage";
+    public const string BattleLastAttackSeq = "battle.last_attack_seq";
+    public const string BattleLastAttackTargetId = "battle.last_attack_target_id";
+    public const string BattleGameOver = "battle.game_over";
+
+    // Battle tuning constants
+    public const float BattleArenaLength = 10.0f;
+    public const float BattleHeroContactDistance = 0.95f;
+    public const int BattleMaxConcurrentEnemies = 5;
 
     // Session blackboard keys
     public const string RngState0 = "match3.rng.s0";
