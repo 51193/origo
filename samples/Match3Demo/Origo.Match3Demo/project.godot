@@ -1,0 +1,28 @@
+; Origo Match-3 Demo — a 3D Match-3 core showcase built on Origo.
+config_version=5
+
+[application]
+
+config/name="OrigoMatch3Demo"
+run/main_scene="res://Main.tscn"
+config/features=PackedStringArray("4.7", "Dotnet")
+config/icon=""
+run/max_fps=60
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+environment/defaults/default_clear_color=Color(0.05, 0.06, 0.1, 1)
+
+[dotnet]
+
+project/assembly_name="Origo.Match3Demo"

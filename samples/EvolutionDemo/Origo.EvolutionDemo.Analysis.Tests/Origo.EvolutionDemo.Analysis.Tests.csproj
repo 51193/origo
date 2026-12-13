@@ -4,7 +4,7 @@
         Regression suite for the local, Godot-free Evolution Demo analysis tool.
         This project and Origo.EvolutionDemo.Logic.Tests are part of Origo.sln
         and the normal format/test gates; the direct commands documented in
-        samples/Origo.EvolutionDemo.Analysis/README.md remain available for
+        samples/EvolutionDemo/Origo.EvolutionDemo.Analysis/README.md remain available for
         focused local runs.
     -->
     <PropertyGroup>

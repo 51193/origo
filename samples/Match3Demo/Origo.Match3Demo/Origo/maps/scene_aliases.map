@@ -1,0 +1,4 @@
+# Logical scene aliases for 3D Match-3 entities
+board_stage: res://Scenes/BoardStage.tscn
+tile_3d: res://Scenes/Tile3D.tscn
+hud_anchor: res://Scenes/HudAnchor.tscn

@@ -6,7 +6,7 @@ What Origo provides, by capability area. The framework goal is an RPG
 Maker-style division of labour: describe game content and scenes, and let the
 framework own orchestration and persistence.
 
-The [Evolution Demo](../../samples/Origo.EvolutionDemo/README.md) is the
+The [Evolution Demo](../../samples/EvolutionDemo/Origo.EvolutionDemo/README.md) is the
 reference consumer; its runtime needs are confirmed against this list,
 including the box sessions and the box-preserving foreground swap, the
 per-box profiles, the continue lifecycle, and the save metadata.

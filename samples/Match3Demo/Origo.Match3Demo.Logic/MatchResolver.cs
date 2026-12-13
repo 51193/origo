@@ -1,0 +1,523 @@
+using System;
+using System.Collections.Generic;
+
+namespace Origo.Match3Demo.Logic;
+
+/// <summary>A special tile to be spawned at <paramref name="Position" /> after a multi-match clears.</summary>
+public readonly record struct SpecialSpawn(CellPos Position, int Color, SpecialKind Kind);
+
+/// <summary>Result of evaluating a board state or a player swap.</summary>
+public sealed record MatchResolution(
+    IReadOnlyList<CellPos> ClearedCells,
+    IReadOnlyList<SpecialSpawn> Spawns,
+    int BasePoints)
+{
+    /// <summary>Whether any clear or special combo occurred.</summary>
+    public bool HasMatches => ClearedCells.Count > 0;
+
+    /// <summary>Empty resolution representing no matches.</summary>
+    public static MatchResolution Empty { get; } = new([], [], 0);
+}
+
+/// <summary>
+///     Pure Match-3 rule engine: detects 3/4/5/L/T matches, creates special tiles,
+///     handles all special+special direct swap combinations, and resolves recursive
+///     special-tile chain reactions.
+/// </summary>
+public static class MatchResolver
+{
+    /// <summary>
+    ///     Evaluates the board for matches or direct special-tile swap combos.
+    ///     When <paramref name="swapA" /> and <paramref name="swapB" /> are supplied,
+    ///     the grid must already reflect their swapped positions.
+    /// </summary>
+    public static MatchResolution Resolve(
+        TileCell?[,] grid,
+        CellPos? swapA = null,
+        CellPos? swapB = null,
+        Func<int, int>? nextInt = null)
+    {
+        ArgumentNullException.ThrowIfNull(grid);
+        var width = grid.GetLength(0);
+        var height = grid.GetLength(1);
+
+        var clearSet = new HashSet<CellPos>();
+        var spawns = new List<SpecialSpawn>();
+        var spawnPositions = new HashSet<CellPos>();
+        var bonusPoints = 0;
+
+        // 1. Check direct special-tile swap combinations first.
+        if (swapA is { } a && swapB is { } b &&
+            InBounds(a, width, height) && InBounds(b, width, height) &&
+            grid[a.X, a.Y] is { } tileA && grid[b.X, b.Y] is { } tileB)
+        {
+            var preTriggered = new HashSet<CellPos>();
+            if (TryResolveDirectSpecialSwap(grid, a, tileA, b, tileB, clearSet, preTriggered, out var comboBonus))
+            {
+                bonusPoints += comboBonus;
+                ExpandSpecialChains(grid, clearSet, preTriggered, nextInt);
+                var cleared = SortedCells(clearSet);
+                return new MatchResolution(cleared, spawns, cleared.Count * 15 + bonusPoints);
+            }
+        }
+
+        // 2. Find all horizontal and vertical runs of length >= 3.
+        var runs = FindRuns(grid);
+        if (runs.Count == 0)
+            return MatchResolution.Empty;
+
+        // 3. Merge intersecting same-color runs into connected match groups.
+        var groups = MergeRuns(runs);
+
+        foreach (var group in groups)
+        {
+            foreach (var cell in group.Cells)
+                clearSet.Add(cell);
+
+            var special = ClassifyGroup(group);
+            if (special != SpecialKind.None)
+            {
+                var spawnPos = ChooseSpawnPosition(group, swapA, swapB);
+                var spawnColor = special == SpecialKind.ColorBomb ? -1 : group.Color;
+                spawns.Add(new SpecialSpawn(spawnPos, spawnColor, special));
+                spawnPositions.Add(spawnPos);
+                bonusPoints += special switch
+                {
+                    SpecialKind.LineH or SpecialKind.LineV => 40,
+                    SpecialKind.Bomb3x3 => 60,
+                    SpecialKind.ColorBomb => 100,
+                    _ => 0
+                };
+            }
+        }
+
+        // 4. Recursively detonate any pre-existing special tiles caught in the clear set.
+        ExpandSpecialChains(grid, clearSet, [], nextInt);
+
+        var finalCleared = SortedCells(clearSet);
+        return new MatchResolution(finalCleared, spawns, finalCleared.Count * 10 + bonusPoints);
+    }
+
+    private static bool TryResolveDirectSpecialSwap(
+        TileCell?[,] grid,
+        CellPos posA,
+        TileCell tileA,
+        CellPos posB,
+        TileCell tileB,
+        HashSet<CellPos> clearSet,
+        HashSet<CellPos> preTriggered,
+        out int bonusPoints)
+    {
+        var width = grid.GetLength(0);
+        var height = grid.GetLength(1);
+        bonusPoints = 0;
+
+        var aSpec = tileA.Special;
+        var bSpec = tileB.Special;
+
+        // ColorBomb + ColorBomb => full board clear!
+        if (aSpec == SpecialKind.ColorBomb && bSpec == SpecialKind.ColorBomb)
+        {
+            preTriggered.Add(posA);
+            preTriggered.Add(posB);
+            for (var x = 0; x < width; x++)
+                for (var y = 0; y < height; y++)
+                    if (grid[x, y] is not null)
+                        clearSet.Add(new CellPos(x, y));
+            bonusPoints = 500;
+            return true;
+        }
+
+        // ColorBomb + Normal or ColorBomb + Special
+        if (aSpec == SpecialKind.ColorBomb || bSpec == SpecialKind.ColorBomb)
+        {
+            var bombPos = aSpec == SpecialKind.ColorBomb ? posA : posB;
+            var partnerPos = aSpec == SpecialKind.ColorBomb ? posB : posA;
+            var partner = aSpec == SpecialKind.ColorBomb ? tileB : tileA;
+
+            preTriggered.Add(bombPos);
+            preTriggered.Add(partnerPos);
+            clearSet.Add(bombPos);
+            clearSet.Add(partnerPos);
+
+            var targetColor = partner.Color;
+            var matchingCells = new List<CellPos>();
+            for (var x = 0; x < width; x++)
+                for (var y = 0; y < height; y++)
+                    if (grid[x, y] is { } cell && cell.Color == targetColor)
+                        matchingCells.Add(new CellPos(x, y));
+
+            foreach (var cell in matchingCells)
+            {
+                clearSet.Add(cell);
+                if (partner.Special is SpecialKind.LineH or SpecialKind.LineV or SpecialKind.Bomb3x3)
+                    ApplySpecialEffect(grid, cell, partner.Special, clearSet);
+            }
+
+            bonusPoints = partner.Special == SpecialKind.None ? 150 : 300;
+            return true;
+        }
+
+        // Neither is a ColorBomb: direct combo only if BOTH are specials.
+        if (aSpec == SpecialKind.None || bSpec == SpecialKind.None)
+            return false;
+
+        preTriggered.Add(posA);
+        preTriggered.Add(posB);
+        clearSet.Add(posA);
+        clearSet.Add(posB);
+
+        var aLine = aSpec is SpecialKind.LineH or SpecialKind.LineV;
+        var bLine = bSpec is SpecialKind.LineH or SpecialKind.LineV;
+
+        if (aLine && bLine)
+        {
+            // Cross clear (full row + full column at posB)
+            AddRow(grid, posB.Y, clearSet);
+            AddCol(grid, posB.X, clearSet);
+            bonusPoints = 180;
+            return true;
+        }
+
+        if ((aLine && bSpec == SpecialKind.Bomb3x3) || (bLine && aSpec == SpecialKind.Bomb3x3))
+        {
+            // Giant 3-row + 3-col cross at posB
+            for (var d = -1; d <= 1; d++)
+            {
+                AddRow(grid, posB.Y + d, clearSet);
+                AddCol(grid, posB.X + d, clearSet);
+            }
+
+            bonusPoints = 250;
+            return true;
+        }
+
+        if (aSpec == SpecialKind.Bomb3x3 && bSpec == SpecialKind.Bomb3x3)
+        {
+            // 5x5 mega blast around posB
+            AddArea(grid, posB, radius: 2, clearSet);
+            bonusPoints = 240;
+            return true;
+        }
+
+        return false;
+    }
+
+    private static void ExpandSpecialChains(
+        TileCell?[,] grid,
+        HashSet<CellPos> clearSet,
+        HashSet<CellPos> preTriggered,
+        Func<int, int>? nextInt)
+    {
+        var triggered = new HashSet<CellPos>(preTriggered);
+        var queue = new Queue<CellPos>(clearSet);
+
+        while (queue.Count > 0)
+        {
+            var pos = queue.Dequeue();
+            if (!triggered.Add(pos))
+                continue;
+            if (grid[pos.X, pos.Y] is not { } tile || tile.Special == SpecialKind.None)
+                continue;
+
+            var added = new HashSet<CellPos>();
+            if (tile.Special == SpecialKind.ColorBomb)
+            {
+                var targetColor = PickMostFrequentColor(grid, nextInt);
+                if (targetColor >= 0)
+                    AddAllOfColor(grid, targetColor, added);
+            }
+            else
+            {
+                ApplySpecialEffect(grid, pos, tile.Special, added);
+            }
+
+            foreach (var cell in added)
+            {
+                if (clearSet.Add(cell))
+                    queue.Enqueue(cell);
+            }
+        }
+    }
+
+    private static void ApplySpecialEffect(TileCell?[,] grid, CellPos origin, SpecialKind kind, HashSet<CellPos> target)
+    {
+        switch (kind)
+        {
+            case SpecialKind.LineH:
+                AddRow(grid, origin.Y, target);
+                break;
+            case SpecialKind.LineV:
+                AddCol(grid, origin.X, target);
+                break;
+            case SpecialKind.Bomb3x3:
+                AddArea(grid, origin, radius: 1, target);
+                break;
+        }
+    }
+
+    private static void AddRow(TileCell?[,] grid, int y, HashSet<CellPos> target)
+    {
+        var width = grid.GetLength(0);
+        var height = grid.GetLength(1);
+        if (y < 0 || y >= height)
+            return;
+        for (var x = 0; x < width; x++)
+            if (grid[x, y] is not null)
+                target.Add(new CellPos(x, y));
+    }
+
+    private static void AddCol(TileCell?[,] grid, int x, HashSet<CellPos> target)
+    {
+        var width = grid.GetLength(0);
+        var height = grid.GetLength(1);
+        if (x < 0 || x >= width)
+            return;
+        for (var y = 0; y < height; y++)
+            if (grid[x, y] is not null)
+                target.Add(new CellPos(x, y));
+    }
+
+    private static void AddArea(TileCell?[,] grid, CellPos center, int radius, HashSet<CellPos> target)
+    {
+        var width = grid.GetLength(0);
+        var height = grid.GetLength(1);
+        for (var dx = -radius; dx <= radius; dx++)
+            for (var dy = -radius; dy <= radius; dy++)
+            {
+                var x = center.X + dx;
+                var y = center.Y + dy;
+                if (x >= 0 && x < width && y >= 0 && y < height && grid[x, y] is not null)
+                    target.Add(new CellPos(x, y));
+            }
+    }
+
+    private static void AddAllOfColor(TileCell?[,] grid, int color, HashSet<CellPos> target)
+    {
+        var width = grid.GetLength(0);
+        var height = grid.GetLength(1);
+        for (var x = 0; x < width; x++)
+            for (var y = 0; y < height; y++)
+                if (grid[x, y] is { } tile && tile.Color == color)
+                    target.Add(new CellPos(x, y));
+    }
+
+    private static int PickMostFrequentColor(TileCell?[,] grid, Func<int, int>? nextInt)
+    {
+        var counts = new Dictionary<int, int>();
+        var width = grid.GetLength(0);
+        var height = grid.GetLength(1);
+        for (var x = 0; x < width; x++)
+            for (var y = 0; y < height; y++)
+                if (grid[x, y] is { } tile && tile.Color >= 0)
+                    counts[tile.Color] = counts.TryGetValue(tile.Color, out var c) ? c + 1 : 1;
+
+        if (counts.Count == 0)
+            return -1;
+
+        var bestCount = 0;
+        var tied = new List<int>();
+        foreach (var (color, count) in counts)
+        {
+            if (count > bestCount)
+            {
+                bestCount = count;
+                tied.Clear();
+                tied.Add(color);
+            }
+            else if (count == bestCount)
+            {
+                tied.Add(color);
+            }
+        }
+
+        tied.Sort();
+        if (tied.Count == 1 || nextInt is null)
+            return tied[0];
+        return tied[nextInt(tied.Count)];
+    }
+
+    private static List<Run> FindRuns(TileCell?[,] grid)
+    {
+        var width = grid.GetLength(0);
+        var height = grid.GetLength(1);
+        var runs = new List<Run>();
+
+        // Horizontal runs
+        for (var y = 0; y < height; y++)
+        {
+            var x = 0;
+            while (x < width)
+            {
+                if (grid[x, y] is not { } start || start.Color < 0)
+                {
+                    x++;
+                    continue;
+                }
+
+                var end = x + 1;
+                while (end < width && grid[end, y] is { } next && next.Color == start.Color)
+                    end++;
+
+                if (end - x >= 3)
+                {
+                    var cells = new List<CellPos>(end - x);
+                    for (var cx = x; cx < end; cx++)
+                        cells.Add(new CellPos(cx, y));
+                    runs.Add(new Run(start.Color, IsHorizontal: true, cells));
+                }
+
+                x = end;
+            }
+        }
+
+        // Vertical runs
+        for (var x = 0; x < width; x++)
+        {
+            var y = 0;
+            while (y < height)
+            {
+                if (grid[x, y] is not { } start || start.Color < 0)
+                {
+                    y++;
+                    continue;
+                }
+
+                var end = y + 1;
+                while (end < height && grid[x, end] is { } next && next.Color == start.Color)
+                    end++;
+
+                if (end - y >= 3)
+                {
+                    var cells = new List<CellPos>(end - y);
+                    for (var cy = y; cy < end; cy++)
+                        cells.Add(new CellPos(x, cy));
+                    runs.Add(new Run(start.Color, IsHorizontal: false, cells));
+                }
+
+                y = end;
+            }
+        }
+
+        return runs;
+    }
+
+    private static List<MatchGroup> MergeRuns(List<Run> runs)
+    {
+        var visited = new bool[runs.Count];
+        var groups = new List<MatchGroup>();
+
+        for (var i = 0; i < runs.Count; i++)
+        {
+            if (visited[i])
+                continue;
+
+            var groupRuns = new List<Run> { runs[i] };
+            var groupCells = new HashSet<CellPos>(runs[i].Cells);
+            visited[i] = true;
+
+            var expanded = true;
+            while (expanded)
+            {
+                expanded = false;
+                for (var j = 0; j < runs.Count; j++)
+                {
+                    if (visited[j] || runs[j].Color != runs[i].Color)
+                        continue;
+
+                    var intersects = false;
+                    foreach (var cell in runs[j].Cells)
+                    {
+                        if (groupCells.Contains(cell))
+                        {
+                            intersects = true;
+                            break;
+                        }
+                    }
+
+                    if (!intersects)
+                        continue;
+
+                    visited[j] = true;
+                    groupRuns.Add(runs[j]);
+                    foreach (var cell in runs[j].Cells)
+                        groupCells.Add(cell);
+                    expanded = true;
+                }
+            }
+
+            groups.Add(new MatchGroup(runs[i].Color, groupRuns, groupCells));
+        }
+
+        return groups;
+    }
+
+    private static SpecialKind ClassifyGroup(MatchGroup group)
+    {
+        var maxH = 0;
+        var maxV = 0;
+        foreach (var run in group.Runs)
+        {
+            if (run.IsHorizontal)
+                maxH = Math.Max(maxH, run.Cells.Count);
+            else
+                maxV = Math.Max(maxV, run.Cells.Count);
+        }
+
+        if (maxH >= 5 || maxV >= 5)
+            return SpecialKind.ColorBomb;
+        if (maxH >= 3 && maxV >= 3)
+            return SpecialKind.Bomb3x3;
+        if (maxH == 4)
+            return SpecialKind.LineH;
+        if (maxV == 4)
+            return SpecialKind.LineV;
+        return SpecialKind.None;
+    }
+
+    private static CellPos ChooseSpawnPosition(MatchGroup group, CellPos? swapA, CellPos? swapB)
+    {
+        if (swapB is { } b && group.Cells.Contains(b))
+            return b;
+        if (swapA is { } a && group.Cells.Contains(a))
+            return a;
+
+        // For L/T intersections, prefer the intersecting cell.
+        if (group.Runs.Count > 1)
+        {
+            var counts = new Dictionary<CellPos, int>();
+            foreach (var run in group.Runs)
+                foreach (var cell in run.Cells)
+                    counts[cell] = counts.TryGetValue(cell, out var c) ? c + 1 : 1;
+
+            foreach (var (cell, count) in counts)
+                if (count > 1)
+                    return cell;
+        }
+
+        // Otherwise pick the middle of the longest run.
+        var longest = group.Runs[0];
+        foreach (var run in group.Runs)
+            if (run.Cells.Count > longest.Cells.Count)
+                longest = run;
+        return longest.Cells[longest.Cells.Count / 2];
+    }
+
+    private static bool InBounds(CellPos pos, int width, int height) =>
+        pos.X >= 0 && pos.X < width && pos.Y >= 0 && pos.Y < height;
+
+    private static List<CellPos> SortedCells(HashSet<CellPos> cells)
+    {
+        var list = new List<CellPos>(cells);
+        list.Sort((a, b) =>
+        {
+            var cmpY = a.Y.CompareTo(b.Y);
+            return cmpY != 0 ? cmpY : a.X.CompareTo(b.X);
+        });
+        return list;
+    }
+
+    private sealed record Run(int Color, bool IsHorizontal, List<CellPos> Cells);
+
+    private sealed record MatchGroup(int Color, List<Run> Runs, HashSet<CellPos> Cells);
+}

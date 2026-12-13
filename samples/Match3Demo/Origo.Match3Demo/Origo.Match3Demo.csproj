@@ -1,0 +1,18 @@
+<Project Sdk="Godot.NET.Sdk/4.7.2">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <EnableDynamicLoading>true</EnableDynamicLoading>
+        <Nullable>enable</Nullable>
+        <IsPackable>false</IsPackable>
+        <RootNamespace>Origo.Match3Demo</RootNamespace>
+        <NoWarn>$(NoWarn);IDE0290;IDE0130;IDE0305;IDE0042;IDE0090;IDE0031</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\Origo.Core\Origo.Core.csproj" />
+        <ProjectReference Include="..\..\..\Origo.GodotAdapter\Origo.GodotAdapter.csproj" />
+        <ProjectReference Include="..\Origo.Match3Demo.Logic\Origo.Match3Demo.Logic.csproj" />
+    </ItemGroup>
+
+</Project>

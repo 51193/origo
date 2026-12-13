@@ -2,9 +2,9 @@
 # Build the self-contained playable demo packages for a release.
 # Usage: package-release.sh <version> <artifacts-dir>
 set -euo pipefail
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 source "$ROOT/scripts/bash/dotnet-env.sh"
-PROJECT="$ROOT/samples/Origo.EvolutionDemo"
+PROJECT="$ROOT/samples/EvolutionDemo/Origo.EvolutionDemo"
 VERSION="${1:?version required (x.y.z or x.y.z-suffix)}"
 ARTIFACTS="${2:?artifacts directory required}"
 GODOT="$(bash "$ROOT/scripts/bash/download-godot.sh")"

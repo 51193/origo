@@ -1,0 +1,28 @@
+{
+  "name": "tile_template",
+  "node": {
+    "pairs": {
+      "main": "tile_3d"
+    }
+  },
+  "strategy": {
+    "lifecycle_indices": [
+      "match3.tile.visual_sync"
+    ],
+    "active_indices": [],
+    "observer_indices": []
+  },
+  "data": {
+    "pairs": {
+      "tile.kind": { "type": "String", "data": "tile" },
+      "tile.grid_x": { "type": "Int32", "data": 0 },
+      "tile.grid_y": { "type": "Int32", "data": 0 },
+      "tile.from_x": { "type": "Int32", "data": 0 },
+      "tile.from_y": { "type": "Int32", "data": 0 },
+      "tile.color": { "type": "Int32", "data": 0 },
+      "tile.special": { "type": "Int32", "data": 0 },
+      "tile.selected": { "type": "Boolean", "data": false },
+      "tile.clearing": { "type": "Boolean", "data": false }
+    }
+  }
+}

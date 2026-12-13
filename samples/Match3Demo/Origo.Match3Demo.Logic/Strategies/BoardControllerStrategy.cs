@@ -1,0 +1,368 @@
+using System;
+using System.Collections.Generic;
+using Origo.Core.Abstractions.Entity;
+using Origo.Core.Abstractions.Logging;
+using Origo.Core.Snd;
+using Origo.Core.Snd.Metadata;
+using Origo.Core.Snd.Strategy;
+
+namespace Origo.Match3Demo.Logic.Strategies;
+
+/// <summary>
+///     Core board orchestration strategy. Drives swaps, reverts, match resolution,
+///     special-tile creation/chain reactions, gravity/refill via <c>RequestSpawnMany</c>,
+///     and deadlock shuffles. Every phase and timer is stored in entity <c>TypedData</c>
+///     so saving and loading at any frame resumes seamlessly.
+/// </summary>
+[StrategyIndex(Match3Keys.BoardControllerStrategy)]
+public sealed class BoardControllerStrategy : LifecycleStrategyBase
+{
+    private const string _logTag = "Match3Board";
+
+    /// <inheritdoc />
+    public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        ArgumentNullException.ThrowIfNull(ctx);
+        EnsureBoardDefaults(entity);
+        EnsureActiveServices(entity);
+
+        if (!entity.TryGetData<bool>(Match3Keys.BoardInitialized).value)
+        {
+            var seed = entity.GetData<string>(Match3Keys.BoardSeed);
+            InitializeBoardTiles(entity, ctx, seed);
+            entity.SetData(Match3Keys.BoardInitialized, true);
+        }
+
+        BoardStateHelper.TransitionFlow(entity, entity.GetData<string>(Match3Keys.BoardPhase));
+        ctx.Logger.Log(LogLevel.Info, _logTag,
+            $"Board spawned ({entity.GetData<int>(Match3Keys.BoardWidth)}x{entity.GetData<int>(Match3Keys.BoardHeight)}, seed={entity.GetData<string>(Match3Keys.BoardSeed)}).");
+    }
+
+    /// <inheritdoc />
+    public override void AfterLoad(ISndEntity entity, IStrategyContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        ArgumentNullException.ThrowIfNull(ctx);
+        EnsureBoardDefaults(entity);
+        EnsureActiveServices(entity);
+        ctx.Logger.Log(LogLevel.Info, _logTag,
+            $"Board loaded at phase='{entity.GetData<string>(Match3Keys.BoardPhase)}' score={entity.GetData<int>(Match3Keys.BoardScore)} combo={entity.GetData<int>(Match3Keys.BoardCombo)}.");
+    }
+
+    /// <inheritdoc />
+    public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        ArgumentNullException.ThrowIfNull(ctx);
+        var phase = entity.GetData<string>(Match3Keys.BoardPhase);
+        if (string.Equals(phase, Match3Keys.PhaseReady, StringComparison.Ordinal))
+            return;
+
+        var timer = entity.GetData<float>(Match3Keys.BoardPhaseTimer) + (float)delta;
+        var duration = entity.GetData<float>(Match3Keys.BoardPhaseDuration);
+        entity.SetData(Match3Keys.BoardPhaseTimer, timer);
+
+        if (timer < duration)
+            return;
+
+        switch (phase)
+        {
+            case Match3Keys.PhaseSwapping:
+                CompleteSwapPhase(entity, ctx);
+                break;
+            case Match3Keys.PhaseReverting:
+                CompleteRevertPhase(entity, ctx);
+                break;
+            case Match3Keys.PhaseClearing:
+                CompleteClearPhase(entity, ctx);
+                break;
+            case Match3Keys.PhaseFalling:
+                CompleteFallPhase(entity, ctx);
+                break;
+            case Match3Keys.PhaseShuffling:
+                CompleteShufflePhase(entity, ctx);
+                break;
+        }
+    }
+
+    internal static void InitializeBoardTiles(ISndEntity board, IStrategyContext ctx, string seed)
+    {
+        var session = board.OwningSession;
+        var width = board.GetData<int>(Match3Keys.BoardWidth);
+        var height = board.GetData<int>(Match3Keys.BoardHeight);
+        var colorCount = board.GetData<int>(Match3Keys.BoardColorCount);
+
+        BoardRng.InitSeed(session.SessionBlackboard, seed);
+        var colors = GravityAndShuffle.GenerateInitialColors(
+            width, height, colorCount, max => BoardRng.NextInt(session.SessionBlackboard, max));
+
+        var metas = new SndMetaData[width * height];
+        var idx = 0;
+        for (var x = 0; x < width; x++)
+        {
+            for (var y = 0; y < height; y++)
+            {
+                var pos = new CellPos(x, y);
+                metas[idx++] = BoardStateHelper.CreateTileMeta(board, ctx, pos, pos, colors[x, y]);
+            }
+        }
+
+        session.SpawnMany(metas);
+        board.SetData(Match3Keys.BoardPhase, Match3Keys.PhaseReady);
+        board.SetData(Match3Keys.BoardPhaseTimer, 0f);
+        board.SetData(Match3Keys.BoardPhaseDuration, 0f);
+        board.SetData(Match3Keys.BoardScore, 0);
+        board.SetData(Match3Keys.BoardMoves, 0);
+        board.SetData(Match3Keys.BoardCombo, 0);
+        board.SetData(Match3Keys.BoardBestCombo, 0);
+        board.SetData(Match3Keys.BoardShuffles, 0);
+        board.SetData(Match3Keys.BoardLastClearCount, 0);
+        BoardStateHelper.CleanupTransientTurnKeys(board);
+    }
+
+    private static void CompleteSwapPhase(ISndEntity board, IStrategyContext ctx)
+    {
+        var ax = board.GetData<int>(Match3Keys.SwapAx);
+        var ay = board.GetData<int>(Match3Keys.SwapAy);
+        var bx = board.GetData<int>(Match3Keys.SwapBx);
+        var by = board.GetData<int>(Match3Keys.SwapBy);
+        var posA = new CellPos(ax, ay);
+        var posB = new CellPos(bx, by);
+
+        var grid = BoardStateHelper.BuildGrid(board, out var entityMap);
+        var bb = board.OwningSession.SessionBlackboard;
+        var resolution = MatchResolver.Resolve(grid, posA, posB, max => BoardRng.NextInt(bb, max));
+
+        if (!resolution.HasMatches)
+        {
+            // Invalid swap: swap tiles back and animate revert.
+            if (entityMap.TryGetValue(posA, out var tileAtA) && entityMap.TryGetValue(posB, out var tileAtB))
+            {
+                SetTileMove(tileAtA, posA, posB);
+                SetTileMove(tileAtB, posB, posA);
+            }
+
+            EnterPhase(board, Match3Keys.PhaseReverting, Match3Keys.RevertDuration);
+            return;
+        }
+
+        // Valid swap: count move, start combo = 1, enter clearing phase.
+        board.SetData(Match3Keys.BoardMoves, board.GetData<int>(Match3Keys.BoardMoves) + 1);
+        BeginClearPhase(board, entityMap, resolution, combo: 1, ctx);
+    }
+
+    private static void CompleteRevertPhase(ISndEntity board, IStrategyContext ctx)
+    {
+        SnapAllTilesToGrid(board);
+        BoardStateHelper.CleanupTransientTurnKeys(board);
+        EnterPhase(board, Match3Keys.PhaseReady, 0f);
+        ctx.Logger.Log(LogLevel.Debug, _logTag, "Invalid swap reverted.");
+    }
+
+    private static void CompleteClearPhase(ISndEntity board, IStrategyContext ctx)
+    {
+        var session = board.OwningSession;
+        var clearCells = BoardStateHelper.ParseCells(board.TryGetData<string>(Match3Keys.PendingClears).value ?? string.Empty);
+        var spawns = BoardStateHelper.ParseSpawns(board.TryGetData<string>(Match3Keys.PendingSpecials).value ?? string.Empty);
+
+        var spawnMap = new Dictionary<CellPos, SpecialSpawn>(spawns.Count);
+        foreach (var sp in spawns)
+            spawnMap[sp.Position] = sp;
+
+        var grid = BoardStateHelper.BuildGrid(board, out var entityMap);
+
+        foreach (var pos in clearCells)
+        {
+            if (!entityMap.TryGetValue(pos, out var tile))
+                continue;
+
+            if (spawnMap.TryGetValue(pos, out var specialSpawn))
+            {
+                // Upgrade the tile at the spawn cell into the newly forged special tile!
+                tile.SetData(Match3Keys.TileColor, specialSpawn.Color);
+                tile.SetData(Match3Keys.TileSpecial, (int)specialSpawn.Kind);
+                tile.SetData(Match3Keys.TileClearing, false);
+                tile.SetData(Match3Keys.TileFromX, pos.X);
+                tile.SetData(Match3Keys.TileFromY, pos.Y);
+                BoardStateHelper.SyncSpecialStrategy(tile, specialSpawn.Kind);
+                grid[pos.X, pos.Y] = new TileCell(tile.Name, specialSpawn.Color, specialSpawn.Kind);
+            }
+            else
+            {
+                session.RequestKillEntity(tile.Name);
+                grid[pos.X, pos.Y] = null;
+            }
+        }
+
+        board.RemoveData(Match3Keys.PendingClears);
+        board.RemoveData(Match3Keys.PendingSpecials);
+
+        // Compute downward gravity and top refills on the post-clear grid.
+        var colorCount = board.GetData<int>(Match3Keys.BoardColorCount);
+        var gravity = GravityAndShuffle.ComputeGravity(
+            grid, colorCount, max => BoardRng.NextInt(session.SessionBlackboard, max));
+
+        foreach (var drop in gravity.Drops)
+        {
+            var tile = session.FindByName(drop.EntityName);
+            if (tile is null || tile.IsPendingKill)
+                continue;
+            SetTileMove(tile, drop.From, drop.To);
+        }
+
+        if (gravity.Refills.Count > 0)
+        {
+            var newMetas = new SndMetaData[gravity.Refills.Count];
+            for (var i = 0; i < gravity.Refills.Count; i++)
+            {
+                var refill = gravity.Refills[i];
+                newMetas[i] = BoardStateHelper.CreateTileMeta(
+                    board, ctx, refill.SpawnFrom, refill.To, refill.Color);
+            }
+
+            // Deferred spawn via ISessionRun.RequestSpawnMany: drains after KillPendingAllSessions!
+            session.RequestSpawnMany(newMetas);
+        }
+
+        EnterPhase(board, Match3Keys.PhaseFalling, Match3Keys.FallDuration);
+    }
+
+    private static void CompleteFallPhase(ISndEntity board, IStrategyContext ctx)
+    {
+        SnapAllTilesToGrid(board);
+        var grid = BoardStateHelper.BuildGrid(board, out var entityMap);
+        var bb = board.OwningSession.SessionBlackboard;
+        var cascade = MatchResolver.Resolve(grid, nextInt: max => BoardRng.NextInt(bb, max));
+
+        if (cascade.HasMatches)
+        {
+            var nextCombo = board.GetData<int>(Match3Keys.BoardCombo) + 1;
+            BeginClearPhase(board, entityMap, cascade, nextCombo, ctx);
+            return;
+        }
+
+        // Board settled: check for deadlock.
+        if (!GravityAndShuffle.HasAnyValidMove(grid))
+        {
+            var colorCount = board.GetData<int>(Match3Keys.BoardColorCount);
+            var shuffled = GravityAndShuffle.ComputeShuffleColors(
+                grid, colorCount, max => BoardRng.NextInt(bb, max));
+            var width = board.GetData<int>(Match3Keys.BoardWidth);
+            var height = board.GetData<int>(Match3Keys.BoardHeight);
+
+            for (var x = 0; x < width; x++)
+                for (var y = 0; y < height; y++)
+                    if (entityMap.TryGetValue(new CellPos(x, y), out var tile))
+                        tile.SetData(Match3Keys.TileColor, shuffled[x, y]);
+
+            board.SetData(Match3Keys.BoardShuffles, board.GetData<int>(Match3Keys.BoardShuffles) + 1);
+            ctx.Logger.Log(LogLevel.Info, _logTag, "Deadlock detected; board shuffled.");
+            EnterPhase(board, Match3Keys.PhaseShuffling, Match3Keys.ShuffleDuration);
+            return;
+        }
+
+        board.SetData(Match3Keys.BoardCombo, 0);
+        BoardStateHelper.CleanupTransientTurnKeys(board);
+        EnterPhase(board, Match3Keys.PhaseReady, 0f);
+    }
+
+    private static void CompleteShufflePhase(ISndEntity board, IStrategyContext ctx)
+    {
+        board.SetData(Match3Keys.BoardCombo, 0);
+        BoardStateHelper.CleanupTransientTurnKeys(board);
+        EnterPhase(board, Match3Keys.PhaseReady, 0f);
+        ctx.Logger.Log(LogLevel.Debug, _logTag, "Shuffle animation complete.");
+    }
+
+    private static void BeginClearPhase(
+        ISndEntity board,
+        Dictionary<CellPos, ISndEntity> entityMap,
+        MatchResolution resolution,
+        int combo,
+        IStrategyContext ctx)
+    {
+        board.SetData(Match3Keys.BoardCombo, combo);
+        var best = board.GetData<int>(Match3Keys.BoardBestCombo);
+        if (combo > best)
+            board.SetData(Match3Keys.BoardBestCombo, combo);
+
+        var scoreGain = resolution.BasePoints * combo;
+        board.SetData(Match3Keys.BoardScore, board.GetData<int>(Match3Keys.BoardScore) + scoreGain);
+        board.SetData(Match3Keys.BoardLastClearCount, resolution.ClearedCells.Count);
+        board.SetData(Match3Keys.PendingClears, BoardStateHelper.SerializeCells(resolution.ClearedCells));
+        board.SetData(Match3Keys.PendingSpecials, BoardStateHelper.SerializeSpawns(resolution.Spawns));
+
+        foreach (var pos in resolution.ClearedCells)
+            if (entityMap.TryGetValue(pos, out var tile))
+                tile.SetData(Match3Keys.TileClearing, true);
+
+        ctx.Logger.Log(LogLevel.Debug, _logTag,
+            $"Clearing {resolution.ClearedCells.Count} tiles (combo x{combo}, +{scoreGain} pts, specials={resolution.Spawns.Count}).");
+        EnterPhase(board, Match3Keys.PhaseClearing, Match3Keys.ClearDuration);
+    }
+
+    private static void SetTileMove(ISndEntity tile, CellPos from, CellPos to)
+    {
+        tile.SetData(Match3Keys.TileFromX, from.X);
+        tile.SetData(Match3Keys.TileFromY, from.Y);
+        tile.SetData(Match3Keys.TileGridX, to.X);
+        tile.SetData(Match3Keys.TileGridY, to.Y);
+        tile.SetData(Match3Keys.TileSelected, false);
+    }
+
+    private static void SnapAllTilesToGrid(ISndEntity board)
+    {
+        foreach (var entity in board.OwningSession.GetEntities())
+        {
+            if (entity.IsPendingKill)
+                continue;
+            var (isTile, kind) = entity.TryGetData<string>(Match3Keys.TileKind);
+            if (!isTile || !string.Equals(kind, "tile", StringComparison.Ordinal))
+                continue;
+
+            entity.SetData(Match3Keys.TileFromX, entity.GetData<int>(Match3Keys.TileGridX));
+            entity.SetData(Match3Keys.TileFromY, entity.GetData<int>(Match3Keys.TileGridY));
+        }
+    }
+
+    private static void EnterPhase(ISndEntity board, string phase, float duration)
+    {
+        board.SetData(Match3Keys.BoardPhase, phase);
+        board.SetData(Match3Keys.BoardPhaseTimer, 0f);
+        board.SetData(Match3Keys.BoardPhaseDuration, duration);
+        BoardStateHelper.TransitionFlow(board, phase);
+    }
+
+    private static void EnsureBoardDefaults(ISndEntity entity)
+    {
+        if (!entity.ContainsData(Match3Keys.BoardWidth)) entity.SetData(Match3Keys.BoardWidth, Match3Keys.DefaultWidth);
+        if (!entity.ContainsData(Match3Keys.BoardHeight)) entity.SetData(Match3Keys.BoardHeight, Match3Keys.DefaultHeight);
+        if (!entity.ContainsData(Match3Keys.BoardColorCount)) entity.SetData(Match3Keys.BoardColorCount, Match3Keys.DefaultColorCount);
+        if (!entity.ContainsData(Match3Keys.BoardCellSize)) entity.SetData(Match3Keys.BoardCellSize, Match3Keys.DefaultCellSize);
+        if (!entity.ContainsData(Match3Keys.BoardSeed)) entity.SetData(Match3Keys.BoardSeed, Match3Keys.DefaultSeed);
+        if (!entity.ContainsData(Match3Keys.BoardInitialized)) entity.SetData(Match3Keys.BoardInitialized, false);
+        if (!entity.ContainsData(Match3Keys.BoardPhase)) entity.SetData(Match3Keys.BoardPhase, Match3Keys.PhaseReady);
+        if (!entity.ContainsData(Match3Keys.BoardPhaseTimer)) entity.SetData(Match3Keys.BoardPhaseTimer, 0f);
+        if (!entity.ContainsData(Match3Keys.BoardPhaseDuration)) entity.SetData(Match3Keys.BoardPhaseDuration, 0f);
+        if (!entity.ContainsData(Match3Keys.BoardScore)) entity.SetData(Match3Keys.BoardScore, 0);
+        if (!entity.ContainsData(Match3Keys.BoardMoves)) entity.SetData(Match3Keys.BoardMoves, 0);
+        if (!entity.ContainsData(Match3Keys.BoardCombo)) entity.SetData(Match3Keys.BoardCombo, 0);
+        if (!entity.ContainsData(Match3Keys.BoardBestCombo)) entity.SetData(Match3Keys.BoardBestCombo, 0);
+        if (!entity.ContainsData(Match3Keys.BoardNextTileId)) entity.SetData(Match3Keys.BoardNextTileId, 1);
+        if (!entity.ContainsData(Match3Keys.BoardShuffles)) entity.SetData(Match3Keys.BoardShuffles, 0);
+        if (!entity.ContainsData(Match3Keys.BoardLastClearCount)) entity.SetData(Match3Keys.BoardLastClearCount, 0);
+    }
+
+    private static void EnsureActiveServices(ISndEntity entity)
+    {
+        if (!entity.HasActiveStrategy(Match3Keys.BoardTrySwapActive))
+            entity.AddActiveStrategy(Match3Keys.BoardTrySwapActive);
+        if (!entity.HasActiveStrategy(Match3Keys.BoardSpawnSpecialActive))
+            entity.AddActiveStrategy(Match3Keys.BoardSpawnSpecialActive);
+        if (!entity.HasActiveStrategy(Match3Keys.BoardResetActive))
+            entity.AddActiveStrategy(Match3Keys.BoardResetActive);
+        if (!entity.HasActiveStrategy(Match3Keys.BoardDumpActive))
+            entity.AddActiveStrategy(Match3Keys.BoardDumpActive);
+    }
+}

@@ -1,0 +1,40 @@
+[gd_scene load_steps=5 format=3]
+
+[sub_resource type="BoxMesh" id="BoxMesh_frame"]
+size = Vector3(9.8, 9.8, 0.35)
+
+[sub_resource type="StandardMaterial3D" id="Mat_frame"]
+albedo_color = Color(0.09, 0.11, 0.18, 1)
+metallic = 0.25
+roughness = 0.55
+
+[sub_resource type="Environment" id="Env_stage"]
+background_mode = 1
+background_color = Color(0.04, 0.055, 0.1, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.32, 0.36, 0.48, 1)
+ambient_light_energy = 0.85
+
+[node name="BoardStage" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env_stage")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.999391, 0.0348995, 0, -0.0348995, 0.999391, 0, -0.25, 13.8)
+current = true
+fov = 46.0
+
+[node name="KeyLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 4, 6, 8)
+light_energy = 1.35
+
+[node name="FillLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, 0.25, -0.433013, 0, 0.866025, 0.5, 0.5, -0.433013, 0.75, -5, -3, 6)
+light_color = Color(0.75, 0.85, 1, 1)
+light_energy = 0.55
+
+[node name="BoardFrame" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.55)
+mesh = SubResource("BoxMesh_frame")
+surface_material_override/0 = SubResource("Mat_frame")

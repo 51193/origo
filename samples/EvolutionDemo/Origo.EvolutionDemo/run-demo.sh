@@ -2,15 +2,15 @@
 # Build and launch the playable Evolution Demo.
 #
 # Usage:
-#   bash samples/Origo.EvolutionDemo/run-demo.sh
-#   bash samples/Origo.EvolutionDemo/run-demo.sh --headless
-#   bash samples/Origo.EvolutionDemo/run-demo.sh --headless --seconds 120
-#   bash samples/Origo.EvolutionDemo/run-demo.sh --no-build
+#   bash samples/EvolutionDemo/Origo.EvolutionDemo/run-demo.sh
+#   bash samples/EvolutionDemo/Origo.EvolutionDemo/run-demo.sh --headless
+#   bash samples/EvolutionDemo/Origo.EvolutionDemo/run-demo.sh --headless --seconds 120
+#   bash samples/EvolutionDemo/Origo.EvolutionDemo/run-demo.sh --no-build
 #
 # --headless runs the demo acceptance smoke instead of opening a window. It
 # uses the same ORIGO_DEMO_SMOKE paths as CI and exits after its own checks.
 set -euo pipefail
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 cd "$ROOT"
 
 source "$ROOT/scripts/bash/dotnet-env.sh"
@@ -25,11 +25,11 @@ CHECKPOINT_INTERVAL=""
 usage() {
     cat <<'USAGE'
 Usage:
-  bash samples/Origo.EvolutionDemo/run-demo.sh
-  bash samples/Origo.EvolutionDemo/run-demo.sh --headless
-  bash samples/Origo.EvolutionDemo/run-demo.sh --headless --seconds 120
-  bash samples/Origo.EvolutionDemo/run-demo.sh --no-build
-  bash samples/Origo.EvolutionDemo/run-demo.sh --headless --fast-forward 3600 \
+  bash samples/EvolutionDemo/Origo.EvolutionDemo/run-demo.sh
+  bash samples/EvolutionDemo/Origo.EvolutionDemo/run-demo.sh --headless
+  bash samples/EvolutionDemo/Origo.EvolutionDemo/run-demo.sh --headless --seconds 120
+  bash samples/EvolutionDemo/Origo.EvolutionDemo/run-demo.sh --no-build
+  bash samples/EvolutionDemo/Origo.EvolutionDemo/run-demo.sh --headless --fast-forward 3600 \
   --checkpoint-interval 300 --save-slot bench_1h
 
 --headless runs the demo acceptance smoke instead of opening a window.
@@ -107,7 +107,7 @@ fi
 
 if ((RUN_BUILD == 1)); then
     echo "Building Evolution Demo..."
-    dotnet build samples/Origo.EvolutionDemo/Origo.EvolutionDemo.csproj --configuration Debug --nologo -v minimal
+    dotnet build samples/EvolutionDemo/Origo.EvolutionDemo/Origo.EvolutionDemo.csproj --configuration Debug --nologo -v minimal
 fi
 
 GODOT_BIN="$(bash scripts/bash/download-godot.sh)"
@@ -146,7 +146,7 @@ if ((HEADLESS == 1)); then
     if [[ -n "$CHECKPOINT_INTERVAL" ]]; then
         export ORIGO_DEMO_SMOKE_CHECKPOINT_INTERVAL="$CHECKPOINT_INTERVAL"
     fi
-    run_godot --headless --path samples/Origo.EvolutionDemo --quit-after 60000
+    run_godot --headless --path samples/EvolutionDemo/Origo.EvolutionDemo --quit-after 60000
     exit 0
 fi
 
@@ -156,4 +156,4 @@ exec env \
     XDG_DATA_HOME="$GODOT_HOME/.local/share" \
     XDG_CONFIG_HOME="$GODOT_HOME/.config" \
     XDG_CACHE_HOME="$GODOT_HOME/.cache" \
-    "$GODOT_BIN" --path samples/Origo.EvolutionDemo
+    "$GODOT_BIN" --path samples/EvolutionDemo/Origo.EvolutionDemo

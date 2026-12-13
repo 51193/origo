@@ -121,10 +121,10 @@ if [[ $EXIT_CODE -eq 0 ]]; then
     trap 'rm -rf "$DEMO_SMOKE_HOME" "$DEMO_CONTINUE_HOME"' EXIT
     echo ""
     echo "Building Evolution Demo for the headless acceptance smoke..."
-    dotnet build "$ROOT/samples/Origo.EvolutionDemo/Origo.EvolutionDemo.csproj"         --configuration Debug --nologo --verbosity quiet
+    dotnet build "$ROOT/samples/EvolutionDemo/Origo.EvolutionDemo/Origo.EvolutionDemo.csproj"         --configuration Debug --nologo --verbosity quiet
     echo "Running Evolution Demo headless acceptance smoke..."
     set +e
-    DEMO_OUTPUT=$(EVOLUTION_DEMO_SMOKE_HOME="$DEMO_SMOKE_HOME"         ORIGO_DEMO_CAMPAIGN_AUTOPLAY=1         bash "$ROOT/samples/Origo.EvolutionDemo/run-demo.sh" --no-build --headless         --seconds 2 --fast-forward 150 --checkpoint-interval 60 --save-slot ci_smoke 2>&1)
+    DEMO_OUTPUT=$(EVOLUTION_DEMO_SMOKE_HOME="$DEMO_SMOKE_HOME"         ORIGO_DEMO_CAMPAIGN_AUTOPLAY=1         bash "$ROOT/samples/EvolutionDemo/Origo.EvolutionDemo/run-demo.sh" --no-build --headless         --seconds 2 --fast-forward 150 --checkpoint-interval 60 --save-slot ci_smoke 2>&1)
     DEMO_EXIT=$?
     set -e
     printf '%s\n' "$DEMO_OUTPUT"
@@ -135,7 +135,7 @@ if [[ $EXIT_CODE -eq 0 ]]; then
     # and a reused home would leave the benchmark saves visible to the policy.
     echo "Running Evolution Demo continue acceptance smoke..."
     set +e
-    DEMO_CONTINUE_OUTPUT=$(EVOLUTION_DEMO_SMOKE_HOME="$DEMO_CONTINUE_HOME"         ORIGO_DEMO_CAMPAIGN_AUTOPLAY=1         bash "$ROOT/samples/Origo.EvolutionDemo/run-demo.sh" --no-build --headless         --seconds 2 --fast-forward 150 --checkpoint-interval 60 2>&1)
+    DEMO_CONTINUE_OUTPUT=$(EVOLUTION_DEMO_SMOKE_HOME="$DEMO_CONTINUE_HOME"         ORIGO_DEMO_CAMPAIGN_AUTOPLAY=1         bash "$ROOT/samples/EvolutionDemo/Origo.EvolutionDemo/run-demo.sh" --no-build --headless         --seconds 2 --fast-forward 150 --checkpoint-interval 60 2>&1)
     DEMO_CONTINUE_EXIT=$?
     set -e
     printf '%s\n' "$DEMO_CONTINUE_OUTPUT"

@@ -1,0 +1,17 @@
+[gd_scene load_steps=2 format=3]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_pick"]
+size = Vector3(1.02, 1.02, 1.02)
+
+[node name="Tile3D" type="Node3D"]
+
+[node name="GemMesh" type="MeshInstance3D" parent="."]
+
+[node name="SpecialBadge" type="MeshInstance3D" parent="."]
+visible = false
+
+[node name="PickArea" type="Area3D" parent="."]
+monitoring = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="PickArea"]
+shape = SubResource("BoxShape3D_pick")

@@ -104,7 +104,7 @@ done
 
 # The Godot gate must also run the playable demo's headless acceptance smoke;
 # otherwise cap/camera/checkpoint assertions exist only in the demo harness.
-grep -Fq 'samples/Origo.EvolutionDemo/run-demo.sh' scripts/bash/godot-test.sh \
+grep -Fq 'samples/EvolutionDemo/Origo.EvolutionDemo/run-demo.sh' scripts/bash/godot-test.sh \
     || FAIL "godot-test.sh does not run the Evolution Demo acceptance smoke"
 grep -Eq 'ORIGO_DEMO_CAMPAIGN_AUTOPLAY=1([[:space:]]|$)' scripts/bash/godot-test.sh \
     || FAIL "godot-test.sh demo smoke does not exercise campaign camera autoplay"

@@ -23,7 +23,7 @@ done
 command -v sha512sum >/dev/null 2>&1 || command -v shasum >/dev/null 2>&1 \
     || FAIL "sha512sum or shasum is required"
 
-CHECKSUM_FILE="$ROOT/samples/Origo.EvolutionDemo/export-templates.sha512"
+CHECKSUM_FILE="$ROOT/samples/EvolutionDemo/Origo.EvolutionDemo/export-templates.sha512"
 grep -Eq '^[0-9a-f]{128}  Godot_v[0-9.]+-stable_mono_export_templates\.tpz$' "$CHECKSUM_FILE" \
     || FAIL "pinned export-template checksum file is malformed"
 CURRENT_VERSION="$(bash "$ROOT/scripts/bash/download-godot.sh" --print-version)"
@@ -31,10 +31,10 @@ grep -Fq "  Godot_v${CURRENT_VERSION}-stable_mono_export_templates.tpz" "$CHECKS
     || FAIL "no pinned export-template digest for the current Godot version: $CURRENT_VERSION"
 
 FAKE="$FIXTURE/repo"
-DEMO="$FAKE/samples/Origo.EvolutionDemo"
+DEMO="$FAKE/samples/EvolutionDemo/Origo.EvolutionDemo"
 mkdir -p "$DEMO" "$FAKE/scripts/bash" "$FIXTURE/bin" "$FIXTURE/home"
-cp "$ROOT/samples/Origo.EvolutionDemo/install-export-templates.sh" "$DEMO/"
-cp "$ROOT/samples/Origo.EvolutionDemo/export-templates.sha512" "$DEMO/"
+cp "$ROOT/samples/EvolutionDemo/Origo.EvolutionDemo/install-export-templates.sh" "$DEMO/"
+cp "$ROOT/samples/EvolutionDemo/Origo.EvolutionDemo/export-templates.sha512" "$DEMO/"
 printf '#!/usr/bin/env bash\nprintf "%%s\\n" "4.7.2"\n' > "$FAKE/scripts/bash/download-godot.sh"
 
 cat > "$FIXTURE/bin/curl" <<'CURL'

@@ -1,0 +1,122 @@
+namespace Origo.Match3Demo.Logic;
+
+/// <summary>Canonical entity names, strategy indices, state-machine states, and TypedData keys.</summary>
+public static class Match3Keys
+{
+    public const string DefaultSeed = "match3-2026";
+    public const int DefaultWidth = 8;
+    public const int DefaultHeight = 8;
+    public const int DefaultColorCount = 5;
+    public const float DefaultCellSize = 1.15f;
+
+    // Entity names
+    public const string BoardEntityName = "board";
+    public const string HudEntityName = "score_hud";
+    public const string TileTemplateKey = "tile_base";
+    public const string TileNamePrefix = "tile_";
+
+    // Strategy indices
+    public const string BoardControllerStrategy = "match3.board.controller";
+    public const string BoardTrySwapActive = "match3.board.try_swap";
+    public const string BoardSpawnSpecialActive = "match3.board.spawn_special";
+    public const string BoardResetActive = "match3.board.reset";
+    public const string BoardDumpActive = "match3.board.dump";
+
+    public const string TileVisualSyncStrategy = "match3.tile.visual_sync";
+    public const string SpecialLineHStrategy = "match3.tile.special_line_h";
+    public const string SpecialLineVStrategy = "match3.tile.special_line_v";
+    public const string SpecialBombStrategy = "match3.tile.special_bomb";
+    public const string SpecialColorBombStrategy = "match3.tile.special_color_bomb";
+
+    public const string HudScoreWatcherObserver = "match3.hud.score_watcher";
+    public const string HudInitStrategy = "match3.hud.init";
+
+    public const string FlowMachineKey = "match3.flow";
+    public const string FlowPushStrategy = "match3.flow.push";
+    public const string FlowPopStrategy = "match3.flow.pop";
+
+    // Flow / phase states
+    public const string PhaseReady = "ready";
+    public const string PhaseSwapping = "swapping";
+    public const string PhaseReverting = "reverting";
+    public const string PhaseClearing = "clearing";
+    public const string PhaseFalling = "falling";
+    public const string PhaseShuffling = "shuffling";
+
+    // Board entity data keys
+    public const string BoardWidth = "board.width";
+    public const string BoardHeight = "board.height";
+    public const string BoardColorCount = "board.color_count";
+    public const string BoardCellSize = "board.cell_size";
+    public const string BoardSeed = "board.seed";
+    public const string BoardInitialized = "board.initialized";
+    public const string BoardPhase = "board.phase";
+    public const string BoardPhaseTimer = "board.phase_timer";
+    public const string BoardPhaseDuration = "board.phase_duration";
+    public const string BoardScore = "board.score";
+    public const string BoardMoves = "board.moves";
+    public const string BoardCombo = "board.combo";
+    public const string BoardBestCombo = "board.best_combo";
+    public const string BoardNextTileId = "board.next_tile_id";
+    public const string BoardShuffles = "board.shuffles";
+    public const string BoardLastClearCount = "board.last_clear_count";
+
+    // Transient per-turn board data keys (removed via RemoveData when settled!)
+    public const string SwapAx = "board.swap_ax";
+    public const string SwapAy = "board.swap_ay";
+    public const string SwapBx = "board.swap_bx";
+    public const string SwapBy = "board.swap_by";
+    public const string SwapEntityA = "board.swap_entity_a";
+    public const string SwapEntityB = "board.swap_entity_b";
+    public const string PendingClears = "board.pending_clears";
+    public const string PendingSpecials = "board.pending_specials";
+
+    // Tile entity data keys
+    public const string TileKind = "tile.kind";
+    public const string TileGridX = "tile.grid_x";
+    public const string TileGridY = "tile.grid_y";
+    public const string TileFromX = "tile.from_x";
+    public const string TileFromY = "tile.from_y";
+    public const string TileColor = "tile.color";
+    public const string TileSpecial = "tile.special";
+    public const string TileSelected = "tile.selected";
+    public const string TileClearing = "tile.clearing";
+
+    // HUD observer entity data keys
+    public const string HudObservedScore = "hud.score";
+    public const string HudObservedMoves = "hud.moves";
+    public const string HudObservedCombo = "hud.combo";
+    public const string HudBestCombo = "hud.best_combo";
+    public const string HudLastScoreDelta = "hud.last_delta";
+    public const string HudUpdateCount = "hud.update_count";
+
+    // Session blackboard keys
+    public const string RngState0 = "match3.rng.s0";
+    public const string RngState1 = "match3.rng.s1";
+    public const string FlowStateKey = "match3.flow.state";
+
+    // Animation durations (seconds)
+    public const float SwapDuration = 0.16f;
+    public const float RevertDuration = 0.16f;
+    public const float ClearDuration = 0.22f;
+    public const float FallDuration = 0.24f;
+    public const float ShuffleDuration = 0.28f;
+
+    /// <summary>Returns the special-tile marker strategy index for a <see cref="SpecialKind" />, or null for normal tiles.</summary>
+    public static string? SpecialStrategyFor(SpecialKind kind) => kind switch
+    {
+        SpecialKind.LineH => SpecialLineHStrategy,
+        SpecialKind.LineV => SpecialLineVStrategy,
+        SpecialKind.Bomb3x3 => SpecialBombStrategy,
+        SpecialKind.ColorBomb => SpecialColorBombStrategy,
+        _ => null
+    };
+
+    /// <summary>Converts grid coordinates to centered 3D XY world coordinates (Y up).</summary>
+    public static (float WorldX, float WorldY) GridToWorldXY(int gridX, int gridY, int width, int height, float cellSize)
+    {
+        var worldX = (gridX - (width - 1) * 0.5f) * cellSize;
+        var worldY = (gridY - (height - 1) * 0.5f) * cellSize;
+        return (worldX, worldY);
+    }
+}

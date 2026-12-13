@@ -32,15 +32,15 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ApiInventoryTool.Tests", "t
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "samples", "samples", "{5D20AA90-6969-D8BD-9DCD-8634F4692FDA}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Origo.EvolutionDemo.Analysis", "samples\Origo.EvolutionDemo.Analysis\Origo.EvolutionDemo.Analysis.csproj", "{09C45823-D777-4064-8C7C-A3CA43E4C087}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Origo.EvolutionDemo.Analysis", "samples\EvolutionDemo\Origo.EvolutionDemo.Analysis\Origo.EvolutionDemo.Analysis.csproj", "{09C45823-D777-4064-8C7C-A3CA43E4C087}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Origo.EvolutionDemo.Logic", "samples\Origo.EvolutionDemo.Logic\Origo.EvolutionDemo.Logic.csproj", "{7F62F89F-5510-4414-93BC-4B5034D07BCD}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Origo.EvolutionDemo.Logic", "samples\EvolutionDemo\Origo.EvolutionDemo.Logic\Origo.EvolutionDemo.Logic.csproj", "{7F62F89F-5510-4414-93BC-4B5034D07BCD}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Origo.EvolutionDemo.Analysis.Tests", "samples\Origo.EvolutionDemo.Analysis.Tests\Origo.EvolutionDemo.Analysis.Tests.csproj", "{781B52BD-19CA-49B2-A180-FF0DDE70D805}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Origo.EvolutionDemo.Analysis.Tests", "samples\EvolutionDemo\Origo.EvolutionDemo.Analysis.Tests\Origo.EvolutionDemo.Analysis.Tests.csproj", "{781B52BD-19CA-49B2-A180-FF0DDE70D805}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Origo.EvolutionDemo.Logic.Tests", "samples\Origo.EvolutionDemo.Logic.Tests\Origo.EvolutionDemo.Logic.Tests.csproj", "{1BE70DFE-D701-4B78-8639-C5CEBDC231A2}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Origo.EvolutionDemo.Logic.Tests", "samples\EvolutionDemo\Origo.EvolutionDemo.Logic.Tests\Origo.EvolutionDemo.Logic.Tests.csproj", "{1BE70DFE-D701-4B78-8639-C5CEBDC231A2}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Origo.EvolutionDemo", "samples\Origo.EvolutionDemo\Origo.EvolutionDemo.csproj", "{0C027B05-D4B6-4FED-86EB-3FEB1B63BD38}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Origo.EvolutionDemo", "samples\EvolutionDemo\Origo.EvolutionDemo\Origo.EvolutionDemo.csproj", "{0C027B05-D4B6-4FED-86EB-3FEB1B63BD38}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
