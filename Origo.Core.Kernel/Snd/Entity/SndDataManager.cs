@@ -131,6 +131,23 @@ internal sealed class SndDataManager
 
     public T GetData<T>(string name) where T : notnull => GetRequiredData<T>(name);
 
+    public bool RemoveData(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (!_data.Remove(name, out var oldValue))
+            return false;
+        _observerManager.NotifyObservers(name, oldValue, TypedData.Null);
+        return true;
+    }
+
+    public bool ContainsData(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        return _data.ContainsKey(name);
+    }
+
+    public IReadOnlyCollection<string> GetDataKeys() => [.. _data.Keys];
+
     public T GetRequiredData<T>(string name) where T : notnull
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);

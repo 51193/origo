@@ -57,6 +57,24 @@ public interface ISessionRun
     /// <summary>Spawn multiple entities from metadata into this session.</summary>
     void SpawnMany(params SndMetaData[] metaList);
 
+    /// <summary>
+    ///     Queue an entity to be spawned into this session at the end of the current frame,
+    ///     after pending kills are drained and before system deferred requests (such as save) execute.
+    ///     Safe to call during entity <c>Process</c>.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="meta" /> is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="meta" /> has a null or whitespace name.</exception>
+    void RequestSpawn(SndMetaData meta);
+
+    /// <summary>
+    ///     Queue multiple entities to be spawned into this session at the end of the current frame,
+    ///     after pending kills are drained and before system deferred requests execute.
+    ///     Validates every entry before enqueueing any. Safe to call during entity <c>Process</c>.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="metaList" /> or any element is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when any element has a null or whitespace name.</exception>
+    void RequestSpawnMany(params SndMetaData[] metaList);
+
     /// <summary>Mark an entity for deferred removal at the end of the current frame.</summary>
     void RequestKillEntity(string entityName);
 }

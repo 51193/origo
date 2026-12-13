@@ -155,6 +155,7 @@ public class SaveCoordinatorTests
         public static void FlushDeferredActionsForCurrentFrame() { }
         public int GetPendingPersistenceRequestCount() => 0;
         public bool IsPersistenceIdle => true;
+        public Origo.Core.Abstractions.Logging.ILogger Logger => Origo.Core.Logging.NullLogger.Instance;
     }
 
     private sealed class TestSceneAccess : Abstractions.Scene.ISndSceneAccess, Abstractions.Scene.ISndSceneReadAccess

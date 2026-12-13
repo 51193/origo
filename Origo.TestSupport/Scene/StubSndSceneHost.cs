@@ -157,6 +157,15 @@ internal sealed class StubSndEntity : ISndEntity, ISndEntityRawSubscription
     }
 
     /// <inheritdoc/>
+    public bool RemoveData(string name) => _data.Remove(name);
+
+    /// <inheritdoc/>
+    public bool ContainsData(string name) => _data.ContainsKey(name);
+
+    /// <inheritdoc/>
+    public IReadOnlyCollection<string> GetDataKeys() => [.. _data.Keys];
+
+    /// <inheritdoc/>
     public void MountObserverStrategy(string targetName, string observerIndex) { }
 
     /// <inheritdoc/>
@@ -175,6 +184,12 @@ internal sealed class StubSndEntity : ISndEntity, ISndEntityRawSubscription
 
     /// <inheritdoc/>
     public IReadOnlyCollection<string> GetNodeNames() => [];
+
+    /// <inheritdoc/>
+    public bool HasStrategy(string index) => false;
+
+    /// <inheritdoc/>
+    public bool HasActiveStrategy(string index) => false;
 
     /// <inheritdoc/>
     public void AddStrategy(string index)

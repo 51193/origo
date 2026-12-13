@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace Origo.Core.Abstractions.Entity;
 
 /// <summary>Strongly-typed data access on an SND entity.</summary>
@@ -41,4 +43,23 @@ public interface ISndDataAccess
     /// </exception>
     /// <exception cref="System.InvalidOperationException">The key is not found or the value is not of the expected type.</exception>
     T GetData<T>(string name) where T : notnull;
+
+    /// <summary>
+    ///     Removes the entry with the given key if present and notifies subscribed observers
+    ///     with <c>(oldValue, TypedData.Null)</c>.
+    /// </summary>
+    /// <returns><c>true</c> if the key existed and was removed; otherwise <c>false</c>.</returns>
+    /// <exception cref="System.ArgumentException">
+    ///     Thrown when <paramref name="name" /> is null or whitespace.
+    /// </exception>
+    bool RemoveData(string name);
+
+    /// <summary>Returns whether a data entry exists for the given key.</summary>
+    /// <exception cref="System.ArgumentException">
+    ///     Thrown when <paramref name="name" /> is null or whitespace.
+    /// </exception>
+    bool ContainsData(string name);
+
+    /// <summary>Returns a snapshot of all currently stored data keys on this entity.</summary>
+    IReadOnlyCollection<string> GetDataKeys();
 }

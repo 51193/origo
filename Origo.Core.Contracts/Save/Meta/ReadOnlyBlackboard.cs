@@ -33,6 +33,20 @@ internal sealed class ReadOnlyBlackboard(IBlackboard inner) : IBlackboard
     /// </exception>
     public void Clear() => ThrowReadOnly();
 
+    /// <summary>Always throws: save-meta contexts are read-only.</summary>
+    /// <exception cref="InvalidOperationException">
+    ///     Always thrown; contributors must not mutate progress/session state
+    ///     through the save-meta context.
+    /// </exception>
+    public bool Remove(string key)
+    {
+        ThrowReadOnly();
+        return false;
+    }
+
+    /// <inheritdoc/>
+    public bool ContainsKey(string key) => _inner.ContainsKey(key);
+
     /// <inheritdoc/>
     public IReadOnlyCollection<string> GetKeys() => _inner.GetKeys();
 

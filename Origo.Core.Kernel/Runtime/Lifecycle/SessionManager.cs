@@ -174,6 +174,27 @@ internal sealed class SessionManager : ISessionManagerFrameDriver
         }
     }
 
+    /// <inheritdoc />
+    public void SpawnPendingAllSessions()
+    {
+        EnterSessionOperation();
+        try
+        {
+            var keys = _sessions.Keys.ToArray();
+            foreach (var key in keys)
+            {
+                if (!_sessions.TryGetValue(key, out var mounted))
+                    continue;
+
+                mounted.Session.SpawnPending();
+            }
+        }
+        finally
+        {
+            ExitSessionOperation();
+        }
+    }
+
     // ── Internal methods for ProgressRun ──────────────────────────────
 
     /// <summary>

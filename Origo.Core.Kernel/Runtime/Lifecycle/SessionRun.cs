@@ -43,6 +43,7 @@ internal sealed class SessionRun : ISessionRun, IDisposable
     private readonly ISndSceneHost _sceneHost;
     private readonly RunStateScope _sessionScope;
     private readonly ISaveStorageService _storageService;
+    private readonly List<SndMetaData> _pendingSpawns = [];
     private bool _disposing;
     private bool _disposed;
 
@@ -171,6 +172,47 @@ internal sealed class SessionRun : ISessionRun, IDisposable
     }
 
     /// <inheritdoc/>
+    public void RequestSpawn(SndMetaData meta)
+    {
+        ThrowIfDisposed();
+        ValidatePendingSpawnMeta(meta, nameof(meta));
+        _pendingSpawns.Add(meta);
+    }
+
+    /// <inheritdoc/>
+    public void RequestSpawnMany(params SndMetaData[] metaList)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(metaList);
+        foreach (var meta in metaList)
+            ValidatePendingSpawnMeta(meta, nameof(metaList));
+        _pendingSpawns.AddRange(metaList);
+    }
+
+    private static void ValidatePendingSpawnMeta(SndMetaData meta, string paramName)
+    {
+        ArgumentNullException.ThrowIfNull(meta, paramName);
+        if (string.IsNullOrWhiteSpace(meta.Name))
+            throw new ArgumentException("SndMetaData 'Name' cannot be null or whitespace.", paramName);
+    }
+
+    /// <summary>
+    ///     Spawns all entities queued via <see cref="RequestSpawn" /> / <see cref="RequestSpawnMany" />
+    ///     in a single snapshot batch. Entities queued by <c>AfterSpawn</c> hooks during this drain
+    ///     remain queued for the next frame.
+    /// </summary>
+    internal void SpawnPending()
+    {
+        ThrowIfDisposed();
+        if (_pendingSpawns.Count == 0)
+            return;
+
+        var batch = _pendingSpawns.ToArray();
+        _pendingSpawns.Clear();
+        SpawnMany(batch);
+    }
+
+    /// <inheritdoc/>
     public void RequestKillEntity(string entityName)
     {
         ThrowIfDisposed();
@@ -255,6 +297,7 @@ internal sealed class SessionRun : ISessionRun, IDisposable
                         {
                             try
                             {
+                                _pendingSpawns.Clear();
                                 _sessionScope.Blackboard.Clear();
                             }
                             finally
@@ -570,6 +613,7 @@ internal sealed class SessionRun : ISessionRun, IDisposable
         TryCleanupStep("state machines", () => _sessionScope.StateMachines.Clear(), failures);
         TryCleanupStep("entities", () => ReleaseAllEntitiesAndClear(false), failures);
         TryCleanupStep("scene host", () => _sceneHost.RemoveAllEntities(), failures);
+        TryCleanupStep("pending spawns", () => _pendingSpawns.Clear(), failures);
         TryCleanupStep("blackboard", () => _sessionScope.Blackboard.Clear(), failures);
 
         if (failures.Count > 0)

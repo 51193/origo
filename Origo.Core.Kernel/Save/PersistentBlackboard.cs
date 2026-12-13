@@ -95,6 +95,32 @@ internal sealed class PersistentBlackboard : IBlackboard
     }
 
     /// <summary>
+    ///     Removes the entry with the given key if present and persists
+    ///     the updated state to disk when an entry was removed.
+    /// </summary>
+    public bool Remove(string key)
+    {
+        lock (_lock)
+        {
+            var removed = _inner.Remove(key);
+            if (removed)
+                Persist();
+            return removed;
+        }
+    }
+
+    /// <summary>
+    ///     Returns whether an entry exists for the given key.
+    /// </summary>
+    public bool ContainsKey(string key)
+    {
+        lock (_lock)
+        {
+            return _inner.ContainsKey(key);
+        }
+    }
+
+    /// <summary>
     ///     Gets the set of all registered keys in the blackboard.
     /// </summary>
     public IReadOnlyCollection<string> GetKeys()

@@ -1,4 +1,5 @@
 using Origo.Core.Abstractions.Blackboard;
+using Origo.Core.Abstractions.Logging;
 using Origo.Core.Abstractions.Scene;
 using Origo.Core.Abstractions.Snd;
 
@@ -46,4 +47,7 @@ public interface IStateMachineContext : ISndBlackboardAccess, ISndDeferredAction
 
     /// <summary>Read-only SND scene access for the current session; foreground and background sessions each return their own scene host.</summary>
     ISndSceneReadAccess SceneAccess { get; }
+
+    /// <summary>Structured logger for state machine diagnostics.</summary>
+    ILogger Logger { get; }
 }

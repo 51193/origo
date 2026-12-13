@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Origo.Core.Abstractions.Blackboard;
+using Origo.Core.Abstractions.Logging;
 using Origo.Core.Abstractions.Snd;
 using Origo.Core.Abstractions.StateMachine;
 using Origo.Core.DataSource;
@@ -28,6 +29,8 @@ internal abstract class SndHookContextViewBase
     /// <summary>Read-only static content and template/entity-list resolution shared by all views.</summary>
     protected IStrategyContentReadAccess ContentView =>
         _content ??= new SndContentReadAccess(Owner.FileAccess, Owner.Template);
+
+    public ILogger Logger => Owner.Runtime.Logger;
 
     public IBlackboard SystemBlackboard => Owner.Blackboard.SystemBlackboard;
 

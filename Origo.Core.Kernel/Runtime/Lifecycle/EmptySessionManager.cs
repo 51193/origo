@@ -56,4 +56,10 @@ internal sealed class EmptySessionManager : ISessionManagerFrameDriver
     {
         // No-op: no sessions to sweep.
     }
+
+    /// <inheritdoc/>
+    public void SpawnPendingAllSessions()
+    {
+        // No-op: no sessions to drain.
+    }
 }

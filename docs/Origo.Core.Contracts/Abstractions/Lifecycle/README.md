@@ -40,6 +40,8 @@ Frame processing and the end-of-frame kill sweep are kernel-internal (`ISessionM
 | `GetEntities()` | All alive entities in current session |
 | `Spawn(meta)` | Create entity + trigger AfterSpawn |
 | `SpawnMany(metaList)` | Batch create + uniform AfterSpawn |
+| `RequestSpawn(meta)` | Queue an entity for deferred spawn at frame end (after pending kills, before system deferred actions); safe during `Process` |
+| `RequestSpawnMany(metaList)` | Atomically validate and queue multiple entities for deferred spawn at frame end; safe during `Process` |
 | `RequestKillEntity(name)` | Mark entity as pending destruction |
 
 ## Design Decisions

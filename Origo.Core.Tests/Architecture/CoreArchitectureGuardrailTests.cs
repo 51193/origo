@@ -676,10 +676,10 @@ public class SndContractsIdentityTests
         // console submission, static writes) must never be added without
         // failing this guard.
         Assert.Equal(
-            ["ArchiveFiles", "Content", "ProgressStateMachines"],
+            ["ArchiveFiles", "Content", "Logger", "ProgressStateMachines"],
             DeclaredMemberNames(typeof(IStrategyContext)));
-        Assert.Equal(["ArchiveFiles", "Content"], DeclaredMemberNames(typeof(IBeforeSaveContext)));
-        Assert.Equal(["ArchiveFiles", "Content"], DeclaredMemberNames(typeof(IBeforeQuitContext)));
+        Assert.Equal(["ArchiveFiles", "Content", "Logger"], DeclaredMemberNames(typeof(IBeforeSaveContext)));
+        Assert.Equal(["ArchiveFiles", "Content", "Logger"], DeclaredMemberNames(typeof(IBeforeQuitContext)));
 
         Assert.Equal(
             [typeof(ISndBlackboardAccess), typeof(ISndDeferredActions)],

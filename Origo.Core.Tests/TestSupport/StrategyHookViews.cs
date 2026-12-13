@@ -1,5 +1,6 @@
 using System;
 using Origo.Core.Abstractions.Blackboard;
+using Origo.Core.Abstractions.Logging;
 using Origo.Core.Abstractions.StateMachine;
 using Origo.Core.Snd;
 
@@ -13,6 +14,8 @@ namespace Origo.Core.Tests;
 /// </summary>
 internal sealed class StrategyRuntimeHookView(StrategyTestContext owner) : IStrategyContext
 {
+    public ILogger Logger => owner.Logger;
+
     public IStateMachineContainer? ProgressStateMachines => ((IStrategyContext)owner).ProgressStateMachines;
 
     public IStrategyArchiveReadAccess ArchiveFiles => ((IStrategyContext)owner).ArchiveFiles;
@@ -33,6 +36,8 @@ internal sealed class StrategyRuntimeHookView(StrategyTestContext owner) : IStra
 /// <summary>Test-only BeforeSave projection: read-only content and the pass-scoped write-window archive view.</summary>
 internal sealed class StrategyBeforeSaveHookView(StrategyTestContext owner, long windowId = 0) : IBeforeSaveContext
 {
+    public ILogger Logger => owner.Logger;
+
     public IStrategyArchiveWriteAccess ArchiveFiles { get; } =
         new StrategyBeforeSaveArchiveAccess(owner.ArchiveFileAccess, owner, windowId);
 
@@ -52,6 +57,8 @@ internal sealed class StrategyBeforeSaveHookView(StrategyTestContext owner, long
 /// <summary>Test-only BeforeQuit projection: read-only content and archive access.</summary>
 internal sealed class StrategyBeforeQuitHookView(StrategyTestContext owner) : IBeforeQuitContext
 {
+    public ILogger Logger => owner.Logger;
+
     public IStrategyArchiveReadAccess ArchiveFiles => ((IBeforeQuitContext)owner).ArchiveFiles;
 
     public IStrategyContentReadAccess Content => ((IBeforeQuitContext)owner).Content;

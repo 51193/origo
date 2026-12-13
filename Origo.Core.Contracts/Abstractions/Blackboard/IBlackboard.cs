@@ -42,6 +42,19 @@ public interface IBlackboard
     /// <summary>Removes all entries from the blackboard.</summary>
     void Clear();
 
+    /// <summary>Removes the entry with the given key if present.</summary>
+    /// <returns><c>true</c> if the key existed and was removed; otherwise <c>false</c>.</returns>
+    /// <exception cref="System.ArgumentException">
+    ///     Thrown when <paramref name="key" /> is null or whitespace.
+    /// </exception>
+    bool Remove(string key);
+
+    /// <summary>Returns whether an entry exists for the given key.</summary>
+    /// <exception cref="System.ArgumentException">
+    ///     Thrown when <paramref name="key" /> is null or whitespace.
+    /// </exception>
+    bool ContainsKey(string key);
+
     /// <summary>Returns a snapshot of all currently stored keys; later mutations do not change it.</summary>
     IReadOnlyCollection<string> GetKeys();
 

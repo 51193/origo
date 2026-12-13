@@ -13,6 +13,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 ### Added
 
+- **Entity data removal and key inspection (`ISndDataAccess` / `IBlackboard`)** —
+  added `RemoveData(string)` (notifying observers with `(oldValue, TypedData.Null)`),
+  `ContainsData(string)`, and `GetDataKeys()` on `ISndDataAccess`, and
+  `Remove(string)` and `ContainsKey(string)` on `IBlackboard` (implemented across
+  `Blackboard`, `PersistentBlackboard`, and `ReadOnlyBlackboard`).
+
+- **Strategy presence queries (`ISndStrategyAccess` / `ISndActiveStrategyAccess`)** —
+  added `HasStrategy(string)` on `ISndStrategyAccess` and
+  `HasActiveStrategy(string)` on `ISndActiveStrategyAccess` so game code can
+  check mounted strategies directly without maintaining mirror data keys.
+
+- **Structured logger on strategy, state-machine, and runtime contexts** —
+  exposed `ILogger Logger` on `ISndContextRuntime`, `IStrategyContext`,
+  `IBeforeSaveContext`, `IBeforeQuitContext`, and `IStateMachineContext` so
+  strategies and state-machine hooks can emit structured logs without engine
+  dependencies.
+
+- **Generic `TypedData.From<T>` and `SndMetaFluentBuilder.SetData<T>`** —
+  added `TypedData.From<T>(T)` and `SndMetaFluentBuilder.SetData<T>(string, T)`
+  so callers can populate `SndMetaData` with any non-null registered inline or
+  reference type (including Godot `Vector3` and `Color`) before spawning.
+
+- **Deferred session entity spawning (`ISessionRun.RequestSpawn` / `RequestSpawnMany`)** —
+  added `RequestSpawn(SndMetaData)` and `RequestSpawnMany(params SndMetaData[])`
+  on `ISessionRun` as the deferred counterpart to `RequestKillEntity`, safe to
+  call during entity `Process`. Queued spawns drain at frame end after
+  `KillPendingAllSessions` and before system deferred actions (such as saves),
+  preventing name collisions on same-frame replacement and ensuring newly
+  spawned entities are included in same-frame snapshots.
+
 - **`ISndContextContent` facet** — `ISndContext.Content` exposes template
   cloning, static file access, and the entry configuration path;
   `ctx.Content.Template` / `.FileAccess` / `.EntryConfigPath` replace the

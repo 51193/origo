@@ -1,5 +1,6 @@
 using System;
 using Origo.Core.Abstractions.Blackboard;
+using Origo.Core.Abstractions.Logging;
 using Origo.Core.Abstractions.Scene;
 using Origo.Core.Abstractions.StateMachine;
 
@@ -50,4 +51,7 @@ internal sealed class SessionStateMachineContext : IStateMachineContext
 
     /// <inheritdoc/>
     public bool IsPersistenceIdle => _global.IsPersistenceIdle;
+
+    /// <inheritdoc/>
+    public ILogger Logger => _global.Logger;
 }
