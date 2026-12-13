@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using Origo.Core.Abstractions.Entity;
 using Origo.Core.Abstractions.Lifecycle;
 using Origo.GodotAdapter;
 using Origo.Match3Demo.Logic;
@@ -9,9 +8,10 @@ using Origo.Match3Demo.Logic;
 namespace Origo.Match3Demo;
 
 /// <summary>
-///     3D presentation renderer for the Peglin-style side battle corridor next to
-///     the Match-3 board. Syncs the hero, approaching enemies, overhead HP bars,
-///     arcane projectiles, and death bursts directly from the SND <c>battle</c> entity.
+///     3D presentation renderer for the Blood Moon Gothic Cathedral corridor next
+///     to the Match-3 board. Drives the Vampire Hunter hero rig, flapping Bat-Fiends,
+///     Vampire Nobles, Blood Gargoyle Lords, flickering wall torches, silver crossbow
+///     bolts, and holy smite pillars directly from the SND <c>battle</c> entity.
 /// </summary>
 public partial class BattleArenaRenderer : Node
 {
@@ -24,6 +24,7 @@ public partial class BattleArenaRenderer : Node
     private readonly Dictionary<int, EnemyVisual> _enemyVisuals = [];
     private readonly List<ActiveProjectile> _projectiles = [];
     private readonly List<ActiveDeathBurst> _bursts = [];
+    private readonly List<ActiveSmitePillar> _smites = [];
     private readonly Random _rng = new(20261214);
 
     private ISessionRun? _trackedSession;
@@ -33,10 +34,10 @@ public partial class BattleArenaRenderer : Node
     private float _heroRecoil;
 
     private Node3D? _arenaRoot;
-    private Node3D? _heroNode;
+    private GothicCharacterFactory.ArenaStageHandles? _stageHandles;
+    private GothicCharacterFactory.HeroRig? _heroRig;
     private Node3D? _enemiesRoot;
     private Node3D? _fxRoot;
-    private MeshInstance3D? _portalCore;
 
     /// <summary>Creates the battle arena renderer bound to <paramref name="entry" />.</summary>
     public BattleArenaRenderer(Match3Entry entry)
@@ -91,7 +92,7 @@ public partial class BattleArenaRenderer : Node
         if (meteorSeq > _lastMeteorSeq)
         {
             _lastMeteorSeq = meteorSeq;
-            SpawnMeteorImpact();
+            SpawnHolySmitePillar();
         }
         else if (meteorSeq < _lastMeteorSeq)
         {
@@ -105,7 +106,7 @@ public partial class BattleArenaRenderer : Node
             var targetX = enemies.Count > 0
                 ? DistanceToWorldX(GetClosestDistance(enemies))
                 : _heroWorldX + 2.6f;
-            SpawnProjectile(targetX, attackDamage);
+            SpawnSilverBolt(targetX, attackDamage);
         }
         else if (attackSeq < _lastAttackSeq)
         {
@@ -113,9 +114,10 @@ public partial class BattleArenaRenderer : Node
         }
 
         AnimateHero(gameOver, dt);
-        AnimatePortal();
+        AnimateCathedral();
         UpdateProjectiles(dt);
         UpdateDeathBursts(dt);
+        UpdateSmitePillars(dt);
     }
 
     private void BuildArenaStage(Node3D root)
@@ -123,186 +125,19 @@ public partial class BattleArenaRenderer : Node
         foreach (var child in root.GetChildren())
             child.QueueFree();
 
-        var span = _portalWorldX - _heroWorldX + 1.4f;
-        var midX = (_heroWorldX + _portalWorldX) * 0.5f;
-
-        // Stone corridor walkway
-        var floorMat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.11f, 0.13f, 0.19f),
-            Metallic = 0.28f,
-            Roughness = 0.52f
-        };
-        root.AddChild(new MeshInstance3D
-        {
-            Name = "ArenaFloor",
-            Mesh = new BoxMesh { Size = new Vector3(span, 0.28f, 2.3f) },
-            MaterialOverride = floorMat,
-            Position = new Vector3(midX, _floorWorldY - 0.14f, _arenaWorldZ)
-        });
-
-        // Dark backdrop wall behind the corridor so silhouettes pop clearly
-        var wallMat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.055f, 0.068f, 0.11f),
-            Metallic = 0.32f,
-            Roughness = 0.55f
-        };
-        root.AddChild(new MeshInstance3D
-        {
-            Name = "ArenaBackdrop",
-            Mesh = new BoxMesh { Size = new Vector3(span + 0.2f, 3.6f, 0.24f) },
-            MaterialOverride = wallMat,
-            Position = new Vector3(midX, _floorWorldY + 1.65f, _arenaWorldZ - 1.15f)
-        });
-
-        // Subtle gold edge rails along top/bottom of corridor
-        var railMat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.46f, 0.40f, 0.28f),
-            Metallic = 0.72f,
-            Roughness = 0.30f
-        };
-        root.AddChild(new MeshInstance3D
-        {
-            Name = "ArenaFrontTrim",
-            Mesh = new BoxMesh { Size = new Vector3(span, 0.08f, 0.12f) },
-            MaterialOverride = railMat,
-            Position = new Vector3(midX, _floorWorldY - 0.02f, _arenaWorldZ + 1.12f)
-        });
-
-        // Danger threshold line right in front of the hero
         var dangerX = DistanceToWorldX(Match3Keys.BattleHeroContactDistance);
-        var dangerMat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.85f, 0.22f, 0.24f),
-            EmissionEnabled = true,
-            Emission = new Color(0.85f, 0.18f, 0.20f),
-            EmissionEnergyMultiplier = 0.65f
-        };
-        root.AddChild(new MeshInstance3D
-        {
-            Name = "DangerLine",
-            Mesh = new BoxMesh { Size = new Vector3(0.06f, 0.03f, 2.0f) },
-            MaterialOverride = dangerMat,
-            Position = new Vector3(dangerX, _floorWorldY + 0.015f, _arenaWorldZ)
-        });
+        _stageHandles = GothicCharacterFactory.BuildGothicCorridor(
+            root, _heroWorldX, _portalWorldX, _floorWorldY, _arenaWorldZ, dangerX);
 
-        // Right-end enemy spawn portal arch
-        BuildPortalArch(root, _portalWorldX + 0.22f);
-
-        // Hero node
-        _heroNode = BuildHeroMesh();
-        _heroNode.Position = new Vector3(_heroWorldX, _floorWorldY, _arenaWorldZ);
-        root.AddChild(_heroNode);
+        _heroRig = GothicCharacterFactory.BuildVampireHunter();
+        _heroRig.Root.Position = new Vector3(_heroWorldX, _floorWorldY, _arenaWorldZ);
+        root.AddChild(_heroRig.Root);
 
         _enemiesRoot = new Node3D { Name = "Enemies" };
         root.AddChild(_enemiesRoot);
 
         _fxRoot = new Node3D { Name = "BattleFx" };
         root.AddChild(_fxRoot);
-    }
-
-    private void BuildPortalArch(Node3D root, float x)
-    {
-        var stoneMat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.18f, 0.16f, 0.24f),
-            Metallic = 0.35f,
-            Roughness = 0.48f
-        };
-
-        var arch = new Node3D { Name = "SpawnPortal", Position = new Vector3(x, _floorWorldY, _arenaWorldZ) };
-        arch.AddChild(new MeshInstance3D
-        {
-            Mesh = new TorusMesh { InnerRadius = 0.92f, OuterRadius = 1.12f, Rings = 24, RingSegments = 10 },
-            MaterialOverride = stoneMat,
-            Position = new Vector3(0f, 1.05f, 0f),
-            RotationDegrees = new Vector3(0f, 90f, 0f)
-        });
-
-        var portalMat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.45f, 0.18f, 0.72f, 0.72f),
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            EmissionEnabled = true,
-            Emission = new Color(0.55f, 0.22f, 0.88f),
-            EmissionEnergyMultiplier = 0.75f
-        };
-        _portalCore = new MeshInstance3D
-        {
-            Mesh = new CylinderMesh { TopRadius = 0.86f, BottomRadius = 0.86f, Height = 0.08f, RadialSegments = 20 },
-            MaterialOverride = portalMat,
-            Position = new Vector3(0f, 1.05f, 0f),
-            RotationDegrees = new Vector3(0f, 0f, 90f)
-        };
-        arch.AddChild(_portalCore);
-        root.AddChild(arch);
-    }
-
-    private static Node3D BuildHeroMesh()
-    {
-        var hero = new Node3D { Name = "Hero" };
-
-        var cloakMat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.18f, 0.46f, 0.88f),
-            Metallic = 0.22f,
-            Roughness = 0.36f
-        };
-        var armorMat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.74f, 0.78f, 0.86f),
-            Metallic = 0.78f,
-            Roughness = 0.22f
-        };
-        var staffGemMat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.42f, 0.92f, 1f),
-            EmissionEnabled = true,
-            Emission = new Color(0.38f, 0.88f, 1f),
-            EmissionEnergyMultiplier = 1.1f
-        };
-
-        // Cloak / body
-        hero.AddChild(new MeshInstance3D
-        {
-            Mesh = new CylinderMesh { TopRadius = 0.20f, BottomRadius = 0.34f, Height = 0.88f, RadialSegments = 12 },
-            MaterialOverride = cloakMat,
-            Position = new Vector3(0f, 0.44f, 0f)
-        });
-        // Helmet / head
-        hero.AddChild(new MeshInstance3D
-        {
-            Mesh = new SphereMesh { Radius = 0.24f, Height = 0.48f, RadialSegments = 14, Rings = 8 },
-            MaterialOverride = armorMat,
-            Position = new Vector3(0f, 1.02f, 0f)
-        });
-        // Visor crest
-        hero.AddChild(new MeshInstance3D
-        {
-            Mesh = new BoxMesh { Size = new Vector3(0.18f, 0.09f, 0.26f) },
-            MaterialOverride = staffGemMat,
-            Position = new Vector3(0.16f, 1.04f, 0f)
-        });
-        // Staff shaft
-        hero.AddChild(new MeshInstance3D
-        {
-            Mesh = new CylinderMesh { TopRadius = 0.04f, BottomRadius = 0.045f, Height = 1.35f, RadialSegments = 8 },
-            MaterialOverride = armorMat,
-            Position = new Vector3(0.32f, 0.72f, 0.22f),
-            RotationDegrees = new Vector3(0f, 0f, -12f)
-        });
-        // Glowing arcane crystal tip
-        hero.AddChild(new MeshInstance3D
-        {
-            Mesh = GemMeshLibrary.GetGemMesh(1),
-            MaterialOverride = staffGemMat,
-            Position = new Vector3(0.44f, 1.36f, 0.22f),
-            Scale = Vector3.One * 0.36f
-        });
-
-        return hero;
     }
 
     private void SyncEnemies(List<BattleEnemyState> enemies, bool frozen, float dt)
@@ -316,55 +151,72 @@ public partial class BattleArenaRenderer : Node
             liveIds.Add(state.Id);
             if (!_enemyVisuals.TryGetValue(state.Id, out var vis))
             {
-                vis = CreateEnemyVisual(state);
-                _enemiesRoot.AddChild(vis.Root);
+                var rig = GothicCharacterFactory.BuildUndeadEnemy(state);
+                _enemiesRoot.AddChild(rig.Root);
+                vis = new EnemyVisual { Rig = rig, Kind = state.Kind, LastHp = state.Hp };
                 _enemyVisuals[state.Id] = vis;
             }
 
             if (state.Hp < vis.LastHp)
                 vis.HitFlash = 1.0f;
             vis.LastHp = state.Hp;
-            vis.HitFlash = MathF.Max(0f, vis.HitFlash - dt * 5.0f);
+            vis.HitFlash = MathF.Max(0f, vis.HitFlash - dt * 5.2f);
 
             var wx = DistanceToWorldX(state.Distance);
-            var hopFreq = state.Kind switch
-            {
-                BattleEnemyKind.Golem => 3.5f,
-                BattleEnemyKind.Orc => 5.5f,
-                _ => 8.2f
-            };
-            var hopHeight = state.Kind == BattleEnemyKind.Goblin ? 0.14f : 0.06f;
-            var bob = frozen ? 0f : MathF.Abs(MathF.Sin(_elapsed * hopFreq + state.Id * 1.7f)) * hopHeight;
+            var bob = frozen
+                ? 0f
+                : state.Kind switch
+                {
+                    BattleEnemyKind.Goblin => 0.14f + MathF.Sin(_elapsed * 9.5f + state.Id * 1.3f) * 0.12f,
+                    BattleEnemyKind.Orc => 0.08f + MathF.Sin(_elapsed * 3.8f + state.Id) * 0.06f,
+                    _ => MathF.Abs(MathF.Sin(_elapsed * 3.2f + state.Id)) * 0.05f
+                };
 
-            vis.Root.Position = new Vector3(wx, _floorWorldY + bob, _arenaWorldZ);
+            vis.Rig.Root.Position = new Vector3(wx, _floorWorldY + bob, _arenaWorldZ);
+
+            // Animate wings and weapons when not frozen
+            if (!frozen)
+            {
+                var flapSpeed = state.Kind == BattleEnemyKind.Goblin ? 12f : 4.2f;
+                var flapAmp = state.Kind == BattleEnemyKind.Goblin ? 32f : 16f;
+                var flapAngle = MathF.Sin(_elapsed * flapSpeed + state.Id * 2.1f) * flapAmp;
+                if (vis.Rig.LeftWing is not null)
+                    vis.Rig.LeftWing.RotationDegrees = new Vector3(0f, flapAngle, 0f);
+                if (vis.Rig.RightWing is not null)
+                    vis.Rig.RightWing.RotationDegrees = new Vector3(0f, -flapAngle, 0f);
+                if (vis.Rig.Weapon is not null)
+                    vis.Rig.Weapon.RotationDegrees = new Vector3(0f, 0f, MathF.Sin(_elapsed * 4.5f + state.Id) * 14f);
+            }
+
+            // Accent emission feedback: hit flash > frozen stasis > close danger > normal pulse
             if (vis.HitFlash > 0.01f)
             {
-                vis.BodyMaterial.Emission = new Color(1f, 0.92f, 0.85f);
-                vis.BodyMaterial.EmissionEnergyMultiplier = 0.95f * vis.HitFlash;
+                vis.Rig.AccentMaterial.Emission = new Color(1f, 0.94f, 0.85f);
+                vis.Rig.AccentMaterial.EmissionEnergyMultiplier = 1.15f * vis.HitFlash;
             }
             else if (frozen)
             {
-                vis.BodyMaterial.Emission = new Color(0.32f, 0.78f, 1f);
-                vis.BodyMaterial.EmissionEnergyMultiplier = 0.45f;
+                vis.Rig.AccentMaterial.Emission = new Color(0.35f, 0.80f, 1f);
+                vis.Rig.AccentMaterial.EmissionEnergyMultiplier = 0.52f;
             }
             else if (state.Distance < 2.6f)
             {
-                vis.BodyMaterial.Emission = new Color(0.95f, 0.18f, 0.18f);
-                vis.BodyMaterial.EmissionEnergyMultiplier = 0.22f + 0.15f * MathF.Sin(_elapsed * 10f);
+                vis.Rig.AccentMaterial.Emission = new Color(1f, 0.16f, 0.20f);
+                vis.Rig.AccentMaterial.EmissionEnergyMultiplier = 0.35f + 0.22f * MathF.Sin(_elapsed * 11f);
             }
             else
             {
-                vis.BodyMaterial.Emission = vis.BaseColor;
-                vis.BodyMaterial.EmissionEnergyMultiplier = 0.05f;
+                vis.Rig.AccentMaterial.Emission = vis.Rig.BaseAccentColor;
+                vis.Rig.AccentMaterial.EmissionEnergyMultiplier = 0.18f;
             }
 
-            // Update overhead HP bar fill
+            // Update overhead HP bar
             var ratio = state.MaxHp > 0 ? Mathf.Clamp((float)state.Hp / state.MaxHp, 0.01f, 1f) : 0.01f;
-            vis.HpFill.Scale = new Vector3(ratio, 1f, 1f);
-            vis.HpFill.Position = new Vector3(-(1f - ratio) * 0.42f, vis.HpBarY, 0.02f);
+            vis.Rig.HpFill.Scale = new Vector3(ratio, 1f, 1f);
+            vis.Rig.HpFill.Position = new Vector3(-(1f - ratio) * 0.44f, vis.Rig.HpBarY, 0.02f);
         }
 
-        // Remove killed enemies and spawn death burst shards
+        // Remove slain undead and burst them into crimson ash + silver sparks
         var removedIds = new List<int>();
         foreach (var (id, vis) in _enemyVisuals)
         {
@@ -372,10 +224,10 @@ public partial class BattleArenaRenderer : Node
                 continue;
 
             removedIds.Add(id);
-            if (GodotObject.IsInstanceValid(vis.Root))
+            if (GodotObject.IsInstanceValid(vis.Rig.Root))
             {
-                SpawnDeathBurst(vis.Root.Position + new Vector3(0f, 0.6f, 0f), vis.BaseColor);
-                vis.Root.QueueFree();
+                SpawnDeathBurst(vis.Rig.Root.Position + new Vector3(0f, 0.65f, 0f), vis.Rig.BaseAccentColor);
+                vis.Rig.Root.QueueFree();
             }
         }
 
@@ -383,165 +235,93 @@ public partial class BattleArenaRenderer : Node
             _enemyVisuals.Remove(id);
     }
 
-    private static EnemyVisual CreateEnemyVisual(BattleEnemyState state)
-    {
-        var root = new Node3D { Name = $"Enemy_{state.Id}" };
-        var (baseColor, scale, hpBarY) = state.Kind switch
-        {
-            BattleEnemyKind.Orc => (new Color(0.24f, 0.50f, 0.20f), 1.18f, 1.55f),
-            BattleEnemyKind.Golem => (new Color(0.40f, 0.36f, 0.44f), 1.48f, 1.85f),
-            _ => (new Color(0.34f, 0.72f, 0.26f), 0.88f, 1.25f)
-        };
-
-        var bodyMat = new StandardMaterial3D
-        {
-            AlbedoColor = baseColor,
-            Metallic = state.Kind == BattleEnemyKind.Golem ? 0.38f : 0.14f,
-            Roughness = 0.44f,
-            EmissionEnabled = true,
-            Emission = baseColor,
-            EmissionEnergyMultiplier = 0.05f
-        };
-        var eyeMat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(1f, 0.24f, 0.16f),
-            EmissionEnabled = true,
-            Emission = new Color(1f, 0.24f, 0.16f),
-            EmissionEnergyMultiplier = 1.1f
-        };
-
-        var body = new Node3D { Scale = Vector3.One * scale };
-        // Torso
-        body.AddChild(new MeshInstance3D
-        {
-            Mesh = state.Kind == BattleEnemyKind.Golem
-                ? new BoxMesh { Size = new Vector3(0.62f, 0.74f, 0.50f) }
-                : new CapsuleMesh { Radius = 0.23f, Height = 0.64f, RadialSegments = 10 },
-            MaterialOverride = bodyMat,
-            Position = new Vector3(0f, 0.42f, 0f)
-        });
-        // Head
-        body.AddChild(new MeshInstance3D
-        {
-            Mesh = state.Kind == BattleEnemyKind.Golem
-                ? new BoxMesh { Size = new Vector3(0.38f, 0.34f, 0.36f) }
-                : new SphereMesh { Radius = 0.22f, Height = 0.44f, RadialSegments = 12, Rings = 6 },
-            MaterialOverride = bodyMat,
-            Position = new Vector3(-0.04f, 0.88f, 0f)
-        });
-        // Glowing menacing eyes facing left toward the hero
-        body.AddChild(new MeshInstance3D
-        {
-            Mesh = new BoxMesh { Size = new Vector3(0.08f, 0.07f, 0.22f) },
-            MaterialOverride = eyeMat,
-            Position = new Vector3(-0.22f, 0.90f, 0f)
-        });
-        // Pointy goblin ears / orc horns
-        if (state.Kind != BattleEnemyKind.Golem)
-        {
-            body.AddChild(new MeshInstance3D
-            {
-                Mesh = new PrismMesh { Size = new Vector3(0.16f, 0.22f, 0.08f) },
-                MaterialOverride = bodyMat,
-                Position = new Vector3(0.06f, 1.04f, 0.18f),
-                RotationDegrees = new Vector3(0f, 0f, -35f)
-            });
-            body.AddChild(new MeshInstance3D
-            {
-                Mesh = new PrismMesh { Size = new Vector3(0.16f, 0.22f, 0.08f) },
-                MaterialOverride = bodyMat,
-                Position = new Vector3(0.06f, 1.04f, -0.18f),
-                RotationDegrees = new Vector3(0f, 0f, -35f)
-            });
-        }
-
-        root.AddChild(body);
-
-        // Overhead 3D HP bar
-        var hpBgMat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.12f, 0.05f, 0.06f),
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
-        };
-        var hpFillMat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.24f, 0.86f, 0.38f),
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
-        };
-        root.AddChild(new MeshInstance3D
-        {
-            Mesh = new BoxMesh { Size = new Vector3(0.88f, 0.11f, 0.03f) },
-            MaterialOverride = hpBgMat,
-            Position = new Vector3(0f, hpBarY, 0f)
-        });
-        var hpFill = new MeshInstance3D
-        {
-            Mesh = new BoxMesh { Size = new Vector3(0.84f, 0.08f, 0.03f) },
-            MaterialOverride = hpFillMat,
-            Position = new Vector3(0f, hpBarY, 0.02f)
-        };
-        root.AddChild(hpFill);
-
-        return new EnemyVisual
-        {
-            Root = root,
-            BodyMaterial = bodyMat,
-            HpFill = hpFill,
-            HpBarY = hpBarY,
-            BaseColor = baseColor,
-            LastHp = state.Hp
-        };
-    }
-
     private void AnimateHero(bool gameOver, float dt)
     {
-        if (_heroNode is null || !GodotObject.IsInstanceValid(_heroNode))
+        if (_heroRig is null || !GodotObject.IsInstanceValid(_heroRig.Root))
             return;
 
-        _heroRecoil = MathF.Max(0f, _heroRecoil - dt * 4.5f);
+        _heroRecoil = MathF.Max(0f, _heroRecoil - dt * 5.0f);
         if (gameOver)
         {
-            _heroNode.RotationDegrees = _heroNode.RotationDegrees.Lerp(new Vector3(0f, 0f, 82f), Mathf.Min(1f, dt * 8f));
+            _heroRig.Root.RotationDegrees = _heroRig.Root.RotationDegrees.Lerp(new Vector3(0f, 0f, 82f), Mathf.Min(1f, dt * 8f));
             return;
         }
 
-        var breathe = 0.04f * MathF.Sin(_elapsed * 3.2f);
-        var lungeX = _heroRecoil * 0.24f;
-        _heroNode.Position = new Vector3(_heroWorldX + lungeX, _floorWorldY + breathe, _arenaWorldZ);
-        _heroNode.RotationDegrees = new Vector3(0f, 0f, -_heroRecoil * 14f);
+        var breathe = 0.035f * MathF.Sin(_elapsed * 3.0f);
+        var kickX = -_heroRecoil * 0.12f;
+        _heroRig.Root.Position = new Vector3(_heroWorldX + kickX, _floorWorldY + breathe, _arenaWorldZ);
+        _heroRig.Root.RotationDegrees = new Vector3(0f, 0f, _heroRecoil * 6f);
+
+        if (_heroRig.Cloak is not null && GodotObject.IsInstanceValid(_heroRig.Cloak))
+        {
+            var flutter = MathF.Sin(_elapsed * 4.2f) * 6f - _heroRecoil * 18f;
+            _heroRig.Cloak.RotationDegrees = new Vector3(0f, 0f, flutter);
+        }
+
+        if (_heroRig.CrossbowArm is not null && GodotObject.IsInstanceValid(_heroRig.CrossbowArm))
+            _heroRig.CrossbowArm.RotationDegrees = new Vector3(0f, 0f, _heroRecoil * 16f);
     }
 
-    private void AnimatePortal()
+    private void AnimateCathedral()
     {
-        if (_portalCore is null || !GodotObject.IsInstanceValid(_portalCore))
+        if (_stageHandles is null)
             return;
-        if (_portalCore.MaterialOverride is StandardMaterial3D mat)
-            mat.EmissionEnergyMultiplier = 0.60f + 0.22f * MathF.Sin(_elapsed * 3.0f);
+
+        if (_stageHandles.CryptVeil is not null && GodotObject.IsInstanceValid(_stageHandles.CryptVeil) &&
+            _stageHandles.CryptVeil.MaterialOverride is StandardMaterial3D veilMat)
+        {
+            veilMat.EmissionEnergyMultiplier = 0.55f + 0.20f * MathF.Sin(_elapsed * 2.8f);
+        }
+
+        for (var i = 0; i < _stageHandles.TorchFlames.Count; i++)
+        {
+            var flame = _stageHandles.TorchFlames[i];
+            if (GodotObject.IsInstanceValid(flame))
+            {
+                var flicker = 0.88f + 0.22f * MathF.Sin(_elapsed * 13.5f + i * 2.4f);
+                flame.Scale = new Vector3(1f, flicker, 1f);
+            }
+        }
+
+        for (var i = 0; i < _stageHandles.TorchLights.Count; i++)
+        {
+            var light = _stageHandles.TorchLights[i];
+            if (GodotObject.IsInstanceValid(light))
+                light.LightEnergy = 0.60f + 0.14f * MathF.Sin(_elapsed * 11.2f + i * 1.9f);
+        }
     }
 
-    private void SpawnProjectile(float targetWorldX, int damage)
+    private void SpawnSilverBolt(float targetWorldX, int damage)
     {
         if (_fxRoot is null || !GodotObject.IsInstanceValid(_fxRoot))
             return;
 
         var isHeavy = damage >= 120;
-        var color = isHeavy ? new Color(1f, 0.72f, 0.22f) : new Color(0.38f, 0.90f, 1f);
+        var color = isHeavy ? new Color(1f, 0.78f, 0.24f) : new Color(0.68f, 0.92f, 1f);
         var mat = new StandardMaterial3D
         {
             AlbedoColor = color,
             EmissionEnabled = true,
             Emission = color,
-            EmissionEnergyMultiplier = 1.4f
+            EmissionEnergyMultiplier = 1.35f
         };
 
-        var start = new Vector3(_heroWorldX + 0.50f, _floorWorldY + 1.15f, _arenaWorldZ + 0.18f);
-        var end = new Vector3(targetWorldX, _floorWorldY + 0.65f, _arenaWorldZ + 0.12f);
+        var start = new Vector3(_heroWorldX + 0.65f, _floorWorldY + 0.86f, _arenaWorldZ + 0.22f);
+        var end = new Vector3(targetWorldX, _floorWorldY + 0.72f, _arenaWorldZ + 0.10f);
 
+        // Sleek silver crossbow bolt oriented horizontally along +X
         var bolt = new MeshInstance3D
         {
-            Mesh = new SphereMesh { Radius = isHeavy ? 0.24f : 0.16f, Height = isHeavy ? 0.48f : 0.32f, RadialSegments = 10, Rings = 6 },
+            Mesh = new CylinderMesh
+            {
+                TopRadius = isHeavy ? 0.08f : 0.045f,
+                BottomRadius = isHeavy ? 0.04f : 0.025f,
+                Height = isHeavy ? 0.85f : 0.62f,
+                RadialSegments = 8
+            },
             MaterialOverride = mat,
-            Position = start
+            Position = start,
+            RotationDegrees = new Vector3(0f, 0f, -90f)
         };
         _fxRoot.AddChild(bolt);
 
@@ -551,15 +331,36 @@ public partial class BattleArenaRenderer : Node
             Start = start,
             End = end,
             Age = 0f,
-            Lifetime = 0.18f
+            Lifetime = 0.15f
         });
     }
 
-    private void SpawnMeteorImpact()
+    private void SpawnHolySmitePillar()
     {
-        var midX = (_heroWorldX + _portalWorldX) * 0.5f;
-        SpawnDeathBurst(new Vector3(midX, _floorWorldY + 1.2f, _arenaWorldZ), new Color(1f, 0.52f, 0.14f));
-        SpawnDeathBurst(new Vector3(midX + 1.2f, _floorWorldY + 0.9f, _arenaWorldZ), new Color(1f, 0.78f, 0.28f));
+        if (_fxRoot is null || !GodotObject.IsInstanceValid(_fxRoot))
+            return;
+
+        var midX = (_heroWorldX + _portalWorldX) * 0.5f + 0.4f;
+        var mat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(1f, 0.84f, 0.36f, 0.75f),
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            EmissionEnabled = true,
+            Emission = new Color(1f, 0.74f, 0.24f),
+            EmissionEnergyMultiplier = 1.45f
+        };
+
+        var pillar = new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 0.65f, BottomRadius = 1.05f, Height = 5.5f, RadialSegments = 16 },
+            MaterialOverride = mat,
+            Position = new Vector3(midX, _floorWorldY + 2.75f, _arenaWorldZ)
+        };
+        _fxRoot.AddChild(pillar);
+        _smites.Add(new ActiveSmitePillar { Node = pillar, Material = mat, Age = 0f, Lifetime = 0.48f });
+
+        SpawnDeathBurst(new Vector3(midX, _floorWorldY + 0.8f, _arenaWorldZ), new Color(1f, 0.72f, 0.24f));
     }
 
     private void SpawnDeathBurst(Vector3 origin, Color color)
@@ -575,7 +376,7 @@ public partial class BattleArenaRenderer : Node
             EmissionEnergyMultiplier = 0.85f
         };
 
-        for (var i = 0; i < 8; i++)
+        for (var i = 0; i < 9; i++)
         {
             var angle = (float)(_rng.NextDouble() * Math.Tau);
             var speed = 1.8f + (float)_rng.NextDouble() * 2.8f;
@@ -584,16 +385,16 @@ public partial class BattleArenaRenderer : Node
                 Mesh = GemMeshLibrary.GetShardMesh(),
                 MaterialOverride = mat,
                 Position = origin,
-                Scale = Vector3.One * 0.9f
+                Scale = Vector3.One * 0.85f
             };
             _fxRoot.AddChild(node);
 
             _bursts.Add(new ActiveDeathBurst
             {
                 Node = node,
-                Velocity = new Vector3(MathF.Cos(angle) * speed, 2.2f + (float)_rng.NextDouble() * 2.2f, MathF.Sin(angle) * speed * 0.5f),
+                Velocity = new Vector3(MathF.Cos(angle) * speed, 2.3f + (float)_rng.NextDouble() * 2.2f, MathF.Sin(angle) * speed * 0.5f),
                 Age = 0f,
-                Lifetime = 0.42f
+                Lifetime = 0.44f
             });
         }
     }
@@ -613,9 +414,7 @@ public partial class BattleArenaRenderer : Node
             }
 
             var t = Mathf.Clamp(proj.Age / proj.Lifetime, 0f, 1f);
-            var pos = proj.Start.Lerp(proj.End, t);
-            pos.Y += MathF.Sin(t * MathF.PI) * 0.35f;
-            proj.Node.Position = pos;
+            proj.Node.Position = proj.Start.Lerp(proj.End, t);
         }
     }
 
@@ -641,11 +440,35 @@ public partial class BattleArenaRenderer : Node
         }
     }
 
+    private void UpdateSmitePillars(float dt)
+    {
+        for (var i = _smites.Count - 1; i >= 0; i--)
+        {
+            var smite = _smites[i];
+            smite.Age += dt;
+            if (!GodotObject.IsInstanceValid(smite.Node) || smite.Age >= smite.Lifetime)
+            {
+                if (GodotObject.IsInstanceValid(smite.Node))
+                    smite.Node.QueueFree();
+                _smites.RemoveAt(i);
+                continue;
+            }
+
+            var t = Mathf.Clamp(smite.Age / smite.Lifetime, 0f, 1f);
+            var width = Mathf.Lerp(1.2f, 0.1f, t);
+            smite.Node.Scale = new Vector3(width, 1f, width);
+            var c = smite.Material.AlbedoColor;
+            c.A = (1f - t) * 0.78f;
+            smite.Material.AlbedoColor = c;
+        }
+    }
+
     private void ResetVisuals()
     {
         _enemyVisuals.Clear();
         _projectiles.Clear();
         _bursts.Clear();
+        _smites.Clear();
     }
 
     private static float DistanceToWorldX(float distance)
@@ -668,11 +491,8 @@ public partial class BattleArenaRenderer : Node
 
     private sealed class EnemyVisual
     {
-        public required Node3D Root { get; init; }
-        public required StandardMaterial3D BodyMaterial { get; init; }
-        public required MeshInstance3D HpFill { get; init; }
-        public float HpBarY { get; init; }
-        public Color BaseColor { get; init; }
+        public required GothicCharacterFactory.EnemyRig Rig { get; init; }
+        public BattleEnemyKind Kind { get; init; }
         public int LastHp { get; set; }
         public float HitFlash { get; set; }
     }
@@ -690,6 +510,14 @@ public partial class BattleArenaRenderer : Node
     {
         public required MeshInstance3D Node { get; init; }
         public Vector3 Velocity { get; set; }
+        public float Age { get; set; }
+        public float Lifetime { get; init; }
+    }
+
+    private sealed class ActiveSmitePillar
+    {
+        public required MeshInstance3D Node { get; init; }
+        public required StandardMaterial3D Material { get; init; }
         public float Age { get; set; }
         public float Lifetime { get; init; }
     }

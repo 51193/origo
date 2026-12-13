@@ -17,8 +17,8 @@ public static class Match3Loc
 
     private static readonly Dictionary<string, (string Zh, string En)> _ui = new(StringComparer.Ordinal)
     {
-        ["title"] = ("ORIGO 3D 宝石大乱斗", "ORIGO 3D GEM ARENA"),
-        ["subtitle"] = ("三消构筑 × 海克斯三选一 × 3D 防线肉鸽", "3D Match-3 × Hextech Augments × Arena Roguelike"),
+        ["title"] = ("ORIGO 3D 血月猎魔三消", "ORIGO 3D BLOOD MOON MATCH-3"),
+        ["subtitle"] = ("吸血鬼猎人 × 海克斯三选一 × 古堡防线肉鸽", "Vampire Hunter × Hextech Augments × Gothic Roguelike"),
         ["menu.start"] = ("开始新冒险", "Start New Run"),
         ["menu.continue"] = ("继续上次进度", "Continue Last Run"),
         ["menu.load"] = ("读取存档", "Load Save"),
@@ -49,8 +49,8 @@ public static class Match3Loc
         ["rarity.silver"] = ("白银", "SILVER"),
         ["rarity.gold"] = ("黄金", "GOLD"),
         ["rarity.prismatic"] = ("棱彩", "PRISMATIC"),
-        ["gameover.title"] = ("防线失守", "GAME OVER"),
-        ["gameover.sub"] = ("敌人突破了你的防线！", "An enemy broke through your defenses!"),
+        ["gameover.title"] = ("圣坛失守", "FALLEN TO THE NIGHT"),
+        ["gameover.sub"] = ("血族军团突破了猎人的银质结界！", "The Blood Moon legion breached your silver ward!"),
         ["gameover.summary"] = ("得分：{0}  •  击杀：{1}\n波次：{2}  •  强化：{3}  •  最高连击：x{4}", "Score: {0}  •  Kills: {1}\nWave: {2}  •  Augments: {3}  •  Best Combo: x{4}"),
         ["gameover.retry"] = ("再来一局", "Try Again"),
         ["gameover.load"] = ("读取最近存档", "Load Last Save")
