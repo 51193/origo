@@ -25,6 +25,13 @@ public static class Match3Keys
 
     public const string BattleControllerStrategy = "match3.battle.controller";
     public const string BattleResetActive = "match3.battle.reset";
+    public const string BattleStartActive = "match3.battle.start";
+    public const string BattleReturnMenuActive = "match3.battle.return_menu";
+    public const string AugmentPickActive = "match3.augment.pick";
+    public const string AugmentRerollActive = "match3.augment.reroll";
+    public const string AugmentCastSkillActive = "match3.augment.cast_skill";
+    public const string BoardApplySkillActive = "match3.board.apply_skill";
+    public const string BoardApplyConfigActive = "match3.board.apply_config";
 
     public const string TileVisualSyncStrategy = "match3.tile.visual_sync";
     public const string SpecialLineHStrategy = "match3.tile.special_line_h";
@@ -64,6 +71,7 @@ public static class Match3Keys
     public const string BoardNextTileId = "board.next_tile_id";
     public const string BoardShuffles = "board.shuffles";
     public const string BoardLastClearCount = "board.last_clear_count";
+    public const string BoardLastClearedColors = "board.last_cleared_colors";
 
     // Transient per-turn board data keys (removed via RemoveData when settled!)
     public const string SwapAx = "board.swap_ax";
@@ -106,6 +114,22 @@ public static class Match3Keys
     public const string BattleLastAttackSeq = "battle.last_attack_seq";
     public const string BattleLastAttackTargetId = "battle.last_attack_target_id";
     public const string BattleGameOver = "battle.game_over";
+    public const string BattleStarted = "battle.started";
+    public const string BattleMeteorCounter = "battle.meteor_counter";
+    public const string BattleMeteorSeq = "battle.meteor_seq";
+
+    // Hextech-style 3-choose-1 augment & active skill keys (persisted on 'battle')
+    public const string AugmentsOwnedJson = "augment.owned_json";
+    public const string AugmentsPendingChoicesJson = "augment.pending_choices_json";
+    public const string AugmentsDraftCount = "augment.draft_count";
+    public const string AugmentsNextKillThreshold = "augment.next_kill_threshold";
+    public const string AugmentsRerollsLeft = "augment.rerolls_left";
+    public const string AugmentsFreezeTimer = "augment.freeze_timer";
+    public const string AugmentsFreezeDamageMult = "augment.freeze_damage_mult";
+    public const string AugmentsLastStandUsed = "augment.last_stand_used";
+    public const string AugmentsActiveSkillsJson = "augment.active_skills_json";
+    public const string AugmentsMovesSinceColorBomb = "augment.moves_since_color_bomb";
+    public const string AugmentsDraftSeedCounter = "augment.draft_seed_counter";
 
     // Battle tuning constants
     public const float BattleArenaLength = 10.0f;
@@ -116,6 +140,9 @@ public static class Match3Keys
     public const string RngState0 = "match3.rng.s0";
     public const string RngState1 = "match3.rng.s1";
     public const string FlowStateKey = "match3.flow.state";
+
+    // System blackboard keys (persisted across all saves)
+    public const string SystemLangKey = "match3.lang";
 
     // Animation durations (seconds)
     public const float SwapDuration = 0.16f;

@@ -28,6 +28,7 @@ public partial class BattleArenaRenderer : Node
 
     private ISessionRun? _trackedSession;
     private int _lastAttackSeq;
+    private int _lastMeteorSeq;
     private float _elapsed;
     private float _heroRecoil;
 
@@ -72,6 +73,7 @@ public partial class BattleArenaRenderer : Node
             _trackedSession = session;
             _arenaRoot = arenaHost;
             _lastAttackSeq = battle.TryGetData<int>(Match3Keys.BattleLastAttackSeq).value;
+            _lastMeteorSeq = battle.TryGetData<int>(Match3Keys.BattleMeteorSeq).value;
             _heroRecoil = 0f;
             ResetVisuals();
             BuildArenaStage(arenaHost);
@@ -79,10 +81,22 @@ public partial class BattleArenaRenderer : Node
 
         var enemies = BattleRules.DeserializeEnemies(battle.TryGetData<string>(Match3Keys.BattleEnemiesJson).value);
         var gameOver = battle.TryGetData<bool>(Match3Keys.BattleGameOver).value;
+        var frozen = battle.TryGetData<float>(Match3Keys.AugmentsFreezeTimer).value > 0.01f;
         var attackSeq = battle.TryGetData<int>(Match3Keys.BattleLastAttackSeq).value;
         var attackDamage = battle.TryGetData<int>(Match3Keys.BattleLastAttackDamage).value;
+        var meteorSeq = battle.TryGetData<int>(Match3Keys.BattleMeteorSeq).value;
 
-        SyncEnemies(enemies, dt);
+        SyncEnemies(enemies, frozen, dt);
+
+        if (meteorSeq > _lastMeteorSeq)
+        {
+            _lastMeteorSeq = meteorSeq;
+            SpawnMeteorImpact();
+        }
+        else if (meteorSeq < _lastMeteorSeq)
+        {
+            _lastMeteorSeq = meteorSeq;
+        }
 
         if (attackSeq > _lastAttackSeq)
         {
@@ -291,7 +305,7 @@ public partial class BattleArenaRenderer : Node
         return hero;
     }
 
-    private void SyncEnemies(List<BattleEnemyState> enemies, float dt)
+    private void SyncEnemies(List<BattleEnemyState> enemies, bool frozen, float dt)
     {
         if (_enemiesRoot is null || !GodotObject.IsInstanceValid(_enemiesRoot))
             return;
@@ -320,15 +334,29 @@ public partial class BattleArenaRenderer : Node
                 _ => 8.2f
             };
             var hopHeight = state.Kind == BattleEnemyKind.Goblin ? 0.14f : 0.06f;
-            var bob = MathF.Abs(MathF.Sin(_elapsed * hopFreq + state.Id * 1.7f)) * hopHeight;
+            var bob = frozen ? 0f : MathF.Abs(MathF.Sin(_elapsed * hopFreq + state.Id * 1.7f)) * hopHeight;
 
             vis.Root.Position = new Vector3(wx, _floorWorldY + bob, _arenaWorldZ);
-            vis.BodyMaterial.EmissionEnergyMultiplier = vis.HitFlash > 0.01f
-                ? 0.95f * vis.HitFlash
-                : (state.Distance < 2.6f ? 0.22f + 0.15f * MathF.Sin(_elapsed * 10f) : 0.05f);
-            vis.BodyMaterial.Emission = vis.HitFlash > 0.01f
-                ? new Color(1f, 0.92f, 0.85f)
-                : (state.Distance < 2.6f ? new Color(0.95f, 0.18f, 0.18f) : vis.BaseColor);
+            if (vis.HitFlash > 0.01f)
+            {
+                vis.BodyMaterial.Emission = new Color(1f, 0.92f, 0.85f);
+                vis.BodyMaterial.EmissionEnergyMultiplier = 0.95f * vis.HitFlash;
+            }
+            else if (frozen)
+            {
+                vis.BodyMaterial.Emission = new Color(0.32f, 0.78f, 1f);
+                vis.BodyMaterial.EmissionEnergyMultiplier = 0.45f;
+            }
+            else if (state.Distance < 2.6f)
+            {
+                vis.BodyMaterial.Emission = new Color(0.95f, 0.18f, 0.18f);
+                vis.BodyMaterial.EmissionEnergyMultiplier = 0.22f + 0.15f * MathF.Sin(_elapsed * 10f);
+            }
+            else
+            {
+                vis.BodyMaterial.Emission = vis.BaseColor;
+                vis.BodyMaterial.EmissionEnergyMultiplier = 0.05f;
+            }
 
             // Update overhead HP bar fill
             var ratio = state.MaxHp > 0 ? Mathf.Clamp((float)state.Hp / state.MaxHp, 0.01f, 1f) : 0.01f;
@@ -525,6 +553,13 @@ public partial class BattleArenaRenderer : Node
             Age = 0f,
             Lifetime = 0.18f
         });
+    }
+
+    private void SpawnMeteorImpact()
+    {
+        var midX = (_heroWorldX + _portalWorldX) * 0.5f;
+        SpawnDeathBurst(new Vector3(midX, _floorWorldY + 1.2f, _arenaWorldZ), new Color(1f, 0.52f, 0.14f));
+        SpawnDeathBurst(new Vector3(midX + 1.2f, _floorWorldY + 0.9f, _arenaWorldZ), new Color(1f, 0.78f, 0.28f));
     }
 
     private void SpawnDeathBurst(Vector3 origin, Color color)

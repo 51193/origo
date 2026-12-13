@@ -59,7 +59,8 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         if (string.Equals(phase, Match3Keys.PhaseReady, StringComparison.Ordinal))
             return;
 
-        var timer = entity.GetData<float>(Match3Keys.BoardPhaseTimer) + (float)delta;
+        var augments = BoardStateHelper.GetAugmentStats(entity);
+        var timer = entity.GetData<float>(Match3Keys.BoardPhaseTimer) + (float)delta * augments.AnimSpeedMultiplier;
         var duration = entity.GetData<float>(Match3Keys.BoardPhaseDuration);
         entity.SetData(Match3Keys.BoardPhaseTimer, timer);
 
@@ -132,10 +133,20 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
 
         var grid = BoardStateHelper.BuildGrid(board, out var entityMap);
         var bb = board.OwningSession.SessionBlackboard;
-        var resolution = MatchResolver.Resolve(grid, posA, posB, max => BoardRng.NextInt(bb, max));
+        var augments = BoardStateHelper.GetAugmentStats(board);
+        var resolution = MatchResolver.Resolve(grid, posA, posB, max => BoardRng.NextInt(bb, max), augments);
 
         if (!resolution.HasMatches)
         {
+            if (augments.FreeSwap)
+            {
+                // Unbound Hands augment: keep swapped positions without revert penalty!
+                SnapAllTilesToGrid(board);
+                BoardStateHelper.CleanupTransientTurnKeys(board);
+                EnterPhase(board, Match3Keys.PhaseReady, 0f);
+                return;
+            }
+
             // Invalid swap: swap tiles back and animate revert.
             if (entityMap.TryGetValue(posA, out var tileAtA) && entityMap.TryGetValue(posB, out var tileAtB))
             {
@@ -149,6 +160,7 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
 
         // Valid swap: count move, start combo = 1, enter clearing phase.
         board.SetData(Match3Keys.BoardMoves, board.GetData<int>(Match3Keys.BoardMoves) + 1);
+        TryTriggerColorBombFactory(board, entityMap, resolution, augments);
         BeginClearPhase(board, entityMap, resolution, combo: 1, ctx);
     }
 
@@ -213,12 +225,26 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
 
         if (gravity.Refills.Count > 0)
         {
+            var augments = BoardStateHelper.GetAugmentStats(board);
+            var bb = session.SessionBlackboard;
+            var specialChanceThousandths = (int)(augments.NaturalSpecialChance * 1000f);
             var newMetas = new SndMetaData[gravity.Refills.Count];
             for (var i = 0; i < gravity.Refills.Count; i++)
             {
                 var refill = gravity.Refills[i];
+                var special = SpecialKind.None;
+                if (specialChanceThousandths > 0 && BoardRng.NextInt(bb, 1000) < specialChanceThousandths)
+                {
+                    special = BoardRng.NextInt(bb, 3) switch
+                    {
+                        0 => SpecialKind.LineH,
+                        1 => SpecialKind.LineV,
+                        _ => SpecialKind.Bomb3x3
+                    };
+                }
+
                 newMetas[i] = BoardStateHelper.CreateTileMeta(
-                    board, ctx, refill.SpawnFrom, refill.To, refill.Color);
+                    board, ctx, refill.SpawnFrom, refill.To, refill.Color, special);
             }
 
             // Deferred spawn via ISessionRun.RequestSpawnMany: drains after KillPendingAllSessions!
@@ -233,7 +259,8 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         SnapAllTilesToGrid(board);
         var grid = BoardStateHelper.BuildGrid(board, out var entityMap);
         var bb = board.OwningSession.SessionBlackboard;
-        var cascade = MatchResolver.Resolve(grid, nextInt: max => BoardRng.NextInt(bb, max));
+        var augments = BoardStateHelper.GetAugmentStats(board);
+        var cascade = MatchResolver.Resolve(grid, nextInt: max => BoardRng.NextInt(bb, max), augments: augments);
 
         if (cascade.HasMatches)
         {
@@ -275,7 +302,7 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         ctx.Logger.Log(LogLevel.Debug, _logTag, "Shuffle animation complete.");
     }
 
-    private static void BeginClearPhase(
+    internal static void BeginClearPhase(
         ISndEntity board,
         Dictionary<CellPos, ISndEntity> entityMap,
         MatchResolution resolution,
@@ -293,9 +320,19 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         board.SetData(Match3Keys.PendingClears, BoardStateHelper.SerializeCells(resolution.ClearedCells));
         board.SetData(Match3Keys.PendingSpecials, BoardStateHelper.SerializeSpawns(resolution.Spawns));
 
+        var colorCounts = new int[5];
         foreach (var pos in resolution.ClearedCells)
+        {
             if (entityMap.TryGetValue(pos, out var tile))
+            {
                 tile.SetData(Match3Keys.TileClearing, true);
+                var c = tile.GetData<int>(Match3Keys.TileColor);
+                if (c >= 0 && c < colorCounts.Length)
+                    colorCounts[c]++;
+            }
+        }
+
+        board.SetData(Match3Keys.BoardLastClearedColors, string.Join(',', colorCounts));
 
         ctx.Logger.Log(LogLevel.Debug, _logTag,
             $"Clearing {resolution.ClearedCells.Count} tiles (combo x{combo}, +{scoreGain} pts, specials={resolution.Spawns.Count}).");
@@ -364,5 +401,45 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
             entity.AddActiveStrategy(Match3Keys.BoardResetActive);
         if (!entity.HasActiveStrategy(Match3Keys.BoardDumpActive))
             entity.AddActiveStrategy(Match3Keys.BoardDumpActive);
+        if (!entity.HasActiveStrategy(Match3Keys.BoardApplySkillActive))
+            entity.AddActiveStrategy(Match3Keys.BoardApplySkillActive);
+        if (!entity.HasActiveStrategy(Match3Keys.BoardApplyConfigActive))
+            entity.AddActiveStrategy(Match3Keys.BoardApplyConfigActive);
+    }
+
+    private static void TryTriggerColorBombFactory(
+        ISndEntity board,
+        Dictionary<CellPos, ISndEntity> entityMap,
+        MatchResolution resolution,
+        AugmentBuildStats augments)
+    {
+        if (augments.ColorBombEveryNMoves <= 0)
+            return;
+
+        var battle = board.OwningSession.FindByName(Match3Keys.BattleEntityName);
+        if (battle is null)
+            return;
+
+        var counter = battle.TryGetData<int>(Match3Keys.AugmentsMovesSinceColorBomb).value + 1;
+        if (counter < augments.ColorBombEveryNMoves)
+        {
+            battle.SetData(Match3Keys.AugmentsMovesSinceColorBomb, counter);
+            return;
+        }
+
+        battle.SetData(Match3Keys.AugmentsMovesSinceColorBomb, 0);
+        var cleared = new HashSet<CellPos>(resolution.ClearedCells);
+        foreach (var (pos, tile) in entityMap)
+        {
+            if (cleared.Contains(pos))
+                continue;
+            if ((SpecialKind)tile.GetData<int>(Match3Keys.TileSpecial) != SpecialKind.None)
+                continue;
+
+            tile.SetData(Match3Keys.TileColor, -1);
+            tile.SetData(Match3Keys.TileSpecial, (int)SpecialKind.ColorBomb);
+            BoardStateHelper.SyncSpecialStrategy(tile, SpecialKind.ColorBomb);
+            break;
+        }
     }
 }

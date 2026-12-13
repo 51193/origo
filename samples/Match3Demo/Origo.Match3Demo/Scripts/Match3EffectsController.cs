@@ -133,13 +133,24 @@ public partial class Match3EffectsController : Node
     private static void EnsureBoardDeckBuilt(Node3D stage, ISndEntity board)
     {
         var decor = stage.GetNodeOrNull<Node3D>("BoardDecor");
-        if (decor is null || decor.GetChildCount() > 0)
+        if (decor is null)
             return;
 
         var width = board.GetData<int>(Match3Keys.BoardWidth);
         var height = board.GetData<int>(Match3Keys.BoardHeight);
         var cellSize = board.GetData<float>(Match3Keys.BoardCellSize);
+        var builtSize = decor.HasMeta("origo_board_size") ? (int)decor.GetMeta("origo_board_size") : -1;
+        if (decor.GetChildCount() > 0 && builtSize == width)
+            return;
+
+        foreach (var child in decor.GetChildren())
+        {
+            decor.RemoveChild(child);
+            child.QueueFree();
+        }
+
         GemMeshLibrary.BuildBoardDeck(decor, width, height, cellSize);
+        decor.SetMeta("origo_board_size", width);
     }
 
     private void UpdateAmbientLight(Node3D stage)

@@ -17,6 +17,12 @@ public sealed record SpawnSpecialRequest(int X, int Y, string Kind);
 /// <summary>JSON request payload for <see cref="BoardResetActiveStrategy" />.</summary>
 public sealed record ResetRequest(string? Seed);
 
+/// <summary>JSON request payload for <see cref="BoardApplySkillActiveStrategy" />.</summary>
+public sealed record BoardSkillRequest(string SkillId, int X, int Y);
+
+/// <summary>JSON request payload for <see cref="BoardApplyConfigActiveStrategy" />.</summary>
+public sealed record BoardConfigRequest(int TargetSize, int TargetColorCount);
+
 /// <summary>
 ///     Active service strategy on the board entity for initiating an adjacent tile swap.
 ///     Used uniformly by 3D mouse/drag input, console commands, and automated tests.
@@ -31,8 +37,12 @@ public sealed class BoardTrySwapActiveStrategy : ActiveStrategyJsonBase<SwapRequ
         ArgumentNullException.ThrowIfNull(ctx);
         ArgumentNullException.ThrowIfNull(input);
         var battle = entity.OwningSession.FindByName(Match3Keys.BattleEntityName);
+        if (battle is not null && !battle.TryGetData<bool>(Match3Keys.BattleStarted).value)
+            return ActiveStrategyResults.Err("Game has not started yet.");
         if (battle is not null && battle.TryGetData<bool>(Match3Keys.BattleGameOver).value)
             return ActiveStrategyResults.Err("Game is over. Start a new game or load a save.");
+        if (BoardStateHelper.IsDraftPending(entity))
+            return ActiveStrategyResults.Err("Choose an augment before swapping.");
 
         var phase = entity.GetData<string>(Match3Keys.BoardPhase);
         if (!string.Equals(phase, Match3Keys.PhaseReady, StringComparison.Ordinal))
@@ -144,10 +154,14 @@ public sealed class BoardResetActiveStrategy : ActiveStrategyJsonBase<ResetReque
             ? $"match3-{DateTime.UtcNow:yyyyMMddHHmmss}"
             : input.Seed.Trim();
         entity.SetData(Match3Keys.BoardSeed, seed);
+        entity.SetData(Match3Keys.BoardWidth, Match3Keys.DefaultWidth);
+        entity.SetData(Match3Keys.BoardHeight, Match3Keys.DefaultHeight);
+        entity.SetData(Match3Keys.BoardColorCount, Match3Keys.DefaultColorCount);
+        entity.SetData(Match3Keys.BoardCellSize, Match3Keys.DefaultCellSize);
 
-        var width = entity.GetData<int>(Match3Keys.BoardWidth);
-        var height = entity.GetData<int>(Match3Keys.BoardHeight);
-        var colorCount = entity.GetData<int>(Match3Keys.BoardColorCount);
+        var width = Match3Keys.DefaultWidth;
+        var height = Match3Keys.DefaultHeight;
+        var colorCount = Match3Keys.DefaultColorCount;
 
         BoardRng.InitSeed(session.SessionBlackboard, seed);
         var colors = GravityAndShuffle.GenerateInitialColors(
@@ -226,5 +240,166 @@ public sealed class BoardDumpActiveStrategy : ActiveStrategyBase
         }
 
         return sb.ToString();
+    }
+}
+
+/// <summary>
+///     Active service strategy on the board entity for executing board-targeted
+///     active skills (<c>active_pinpoint_bomb</c>, <c>active_cross_laser</c>,
+///     <c>active_prism_forge</c>) at a player-chosen grid cell.
+/// </summary>
+[StrategyIndex(Match3Keys.BoardApplySkillActive)]
+public sealed class BoardApplySkillActiveStrategy : ActiveStrategyJsonBase<BoardSkillRequest>
+{
+    /// <inheritdoc />
+    protected override object? Execute(ISndEntity entity, IStrategyContext ctx, BoardSkillRequest input)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        ArgumentNullException.ThrowIfNull(ctx);
+        ArgumentNullException.ThrowIfNull(input);
+
+        var phase = entity.GetData<string>(Match3Keys.BoardPhase);
+        if (!string.Equals(phase, Match3Keys.PhaseReady, StringComparison.Ordinal))
+            return ActiveStrategyResults.Err($"Board is busy in phase '{phase}'.");
+
+        var bb = entity.OwningSession.SessionBlackboard;
+        if (string.Equals(input.SkillId, "active_chaos_shuffle", StringComparison.Ordinal))
+        {
+            var gridShuffle = BoardStateHelper.BuildGrid(entity, out var mapShuffle);
+            var colorCount = entity.GetData<int>(Match3Keys.BoardColorCount);
+            var shuffled = GravityAndShuffle.ComputeShuffleColors(gridShuffle, colorCount, max => BoardRng.NextInt(bb, max));
+            var candidates = new System.Collections.Generic.List<ISndEntity>();
+            foreach (var (pos, t) in mapShuffle)
+            {
+                if ((SpecialKind)t.GetData<int>(Match3Keys.TileSpecial) == SpecialKind.None)
+                {
+                    t.SetData(Match3Keys.TileColor, shuffled[pos.X, pos.Y]);
+                    candidates.Add(t);
+                }
+            }
+
+            var forged = 0;
+            while (forged < 3 && candidates.Count > 0)
+            {
+                var idx = BoardRng.NextInt(bb, candidates.Count);
+                var chosen = candidates[idx];
+                candidates.RemoveAt(idx);
+                var kind = BoardRng.NextInt(bb, 3) switch
+                {
+                    0 => SpecialKind.LineH,
+                    1 => SpecialKind.LineV,
+                    _ => SpecialKind.Bomb3x3
+                };
+                chosen.SetData(Match3Keys.TileSpecial, (int)kind);
+                BoardStateHelper.SyncSpecialStrategy(chosen, kind);
+                forged++;
+            }
+
+            entity.SetData(Match3Keys.BoardShuffles, entity.GetData<int>(Match3Keys.BoardShuffles) + 1);
+            return ActiveStrategyResults.Ok();
+        }
+
+        var target = new CellPos(input.X, input.Y);
+        var grid = BoardStateHelper.BuildGrid(entity, out var entityMap);
+        if (!entityMap.TryGetValue(target, out var tile))
+            return ActiveStrategyResults.Err("Target cell is empty or out of bounds.");
+
+        if (string.Equals(input.SkillId, "active_prism_forge", StringComparison.Ordinal))
+        {
+            tile.SetData(Match3Keys.TileColor, -1);
+            tile.SetData(Match3Keys.TileSpecial, (int)SpecialKind.ColorBomb);
+            BoardStateHelper.SyncSpecialStrategy(tile, SpecialKind.ColorBomb);
+            return ActiveStrategyResults.Ok();
+        }
+
+        var augments = BoardStateHelper.GetAugmentStats(entity);
+        var resolution = MatchResolver.ResolveTargetedSkill(
+            grid, target, input.SkillId, augments, max => BoardRng.NextInt(bb, max));
+        if (!resolution.HasMatches)
+            return ActiveStrategyResults.Err($"Unknown or empty board skill '{input.SkillId}'.");
+
+        BoardControllerStrategy.BeginClearPhase(entity, entityMap, resolution, combo: 1, ctx);
+        return ActiveStrategyResults.Ok();
+    }
+}
+
+/// <summary>
+///     Active service strategy on the board entity for applying live structural
+///     augment upgrades: board expansion (8x8 -> 9x9 -> 10x10) and color reduction (5 -> 4).
+/// </summary>
+[StrategyIndex(Match3Keys.BoardApplyConfigActive)]
+public sealed class BoardApplyConfigActiveStrategy : ActiveStrategyJsonBase<BoardConfigRequest>
+{
+    /// <inheritdoc />
+    protected override object? Execute(ISndEntity entity, IStrategyContext ctx, BoardConfigRequest input)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        ArgumentNullException.ThrowIfNull(ctx);
+        ArgumentNullException.ThrowIfNull(input);
+
+        var session = entity.OwningSession;
+        var bb = session.SessionBlackboard;
+        var oldWidth = entity.GetData<int>(Match3Keys.BoardWidth);
+        var oldHeight = entity.GetData<int>(Match3Keys.BoardHeight);
+        var targetColorCount = Math.Clamp(input.TargetColorCount, 3, Match3Keys.DefaultColorCount);
+        var targetSize = Math.Clamp(input.TargetSize, oldWidth, 10);
+
+        entity.SetData(Match3Keys.BoardColorCount, targetColorCount);
+
+        // Recolor any existing tiles whose color index exceeds the new reduced palette.
+        foreach (var existing in session.GetEntities())
+        {
+            if (existing.IsPendingKill)
+                continue;
+            if (existing.TryGetData<string>(Match3Keys.TileKind).value != "tile")
+                continue;
+
+            var color = existing.GetData<int>(Match3Keys.TileColor);
+            if (color >= targetColorCount)
+                existing.SetData(Match3Keys.TileColor, BoardRng.NextInt(bb, targetColorCount));
+        }
+
+        if (targetSize > oldWidth || targetSize > oldHeight)
+        {
+            var newCellSize = (Match3Keys.DefaultWidth * Match3Keys.DefaultCellSize) / targetSize;
+            entity.SetData(Match3Keys.BoardWidth, targetSize);
+            entity.SetData(Match3Keys.BoardHeight, targetSize);
+            entity.SetData(Match3Keys.BoardCellSize, newCellSize);
+
+            var occupied = new System.Collections.Generic.HashSet<CellPos>();
+            foreach (var existing in session.GetEntities())
+            {
+                if (existing.IsPendingKill)
+                    continue;
+                if (existing.TryGetData<string>(Match3Keys.TileKind).value != "tile")
+                    continue;
+                occupied.Add(new CellPos(
+                    existing.GetData<int>(Match3Keys.TileGridX),
+                    existing.GetData<int>(Match3Keys.TileGridY)));
+            }
+
+            var spawnList = new System.Collections.Generic.List<Origo.Core.Snd.Metadata.SndMetaData>();
+            for (var x = 0; x < targetSize; x++)
+            {
+                for (var y = 0; y < targetSize; y++)
+                {
+                    var pos = new CellPos(x, y);
+                    if (occupied.Contains(pos))
+                        continue;
+
+                    var color = BoardRng.NextInt(bb, targetColorCount);
+                    var spawnFrom = new CellPos(x, targetSize + 1);
+                    spawnList.Add(BoardStateHelper.CreateTileMeta(entity, ctx, spawnFrom, pos, color));
+                }
+            }
+
+            if (spawnList.Count > 0)
+                session.RequestSpawnMany(spawnList.ToArray());
+
+            ctx.Logger.Log(LogLevel.Info, "Match3Board",
+                $"Expanded board to {targetSize}x{targetSize} (cellSize={newCellSize:F2}, colors={targetColorCount}).");
+        }
+
+        return ActiveStrategyResults.Ok();
     }
 }

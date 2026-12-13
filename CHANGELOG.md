@@ -17,11 +17,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   3D Match-3 roguelike demo (`Origo.Match3Demo`, `Origo.Match3Demo.Logic`,
   `Origo.Match3Demo.Logic.Tests`) showcasing procedural faceted 3D gemstone
   entities with 3-point lighting, score/combo-scaled camera shake and burst VFX,
-  a Peglin-style 3D side battle corridor with approaching Goblin/Orc/Golem waves
-  and Game Over state, multi-match special tiles (`LineH`, `LineV`, `Bomb3x3`,
-  `ColorBomb`) with combos and chain reactions, cross-entity score observation,
-  session flow state machine, deferred spawning, and anytime / mid-cascade
-  Save/Load.
+  a 3D-backed Main Menu with bilingual ZH/EN localization persisted via
+  `SystemBlackboard`, a Peglin-style 3D side battle corridor with approaching
+  Goblin/Orc/Golem waves and Game Over state, a 35-augment Hextech-style
+  3-choose-1 draft system with Silver/Gold/Prismatic tiers, multi-stage
+  prerequisite chains, live board expansion (8x8 → 9x9 → 10x10), and cooldown
+  active skills (`Q`/`W`/`E`), multi-match special tiles (`LineH`, `LineV`,
+  `Bomb3x3`, `ColorBomb`) with combos and chain reactions, cross-entity score
+  observation, session flow state machine, deferred spawning, and anytime /
+  mid-cascade Save/Load.
 
 - **Evolution Demo organ visuals, live neural graph, observation tools, and
   Origo showcase upgrades** — `EvolutionWorldView` now tracks dynamic viewport
