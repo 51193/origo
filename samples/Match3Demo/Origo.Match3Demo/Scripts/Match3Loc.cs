@@ -43,9 +43,42 @@ public static class Match3Loc
         ["hud.ready"] = ("就绪", "READY"),
         ["hud.aiming"] = ("瞄准中...", "AIMING..."),
         ["hud.aim_banner"] = ("正在瞄准 [{0}]：点击棋盘任意宝石释放（右键 / Esc 取消）", "AIMING [{0}]: Click any gem on the board (Right-Click / Esc to cancel)"),
-        ["draft.header"] = ("海克斯强化 · 三选一", "CHOOSE AN AUGMENT"),
+        ["draft.header"] = ("海克斯强化 · 抉择", "CHOOSE AN AUGMENT"),
         ["draft.select"] = ("选择强化", "SELECT"),
-        ["draft.reroll"] = ("刷新选项 (剩余 {0} 次)", "Reroll Choices ({0} left)"),
+        ["draft.slot_reroll"] = ("↻ 刷新 ({0})", "↻ Reroll ({0})"),
+        ["draft.slot_used"] = ("已刷新", "Used"),
+        ["hud.stage"] = ("关卡", "STAGE"),
+        ["hud.sanctum"] = ("圣坛", "SHIELD"),
+        ["hud.gold"] = ("金币", "GOLD"),
+        ["shop.title"] = ("血月教堂黑市", "BLOOD-MOON BLACK MARKET"),
+        ["shop.reward"] = ("第 {0} 关凯旋！本关收益 +{5}g（基础 +{1} • 三消 +{2} • 无伤 +{3} • 利息 +{4}）", "Stage {0} Cleared! Earned +{5}g (Base +{1} • Score +{2} • No-Hit +{3} • Interest +{4})"),
+        ["shop.buy"] = ("购买 {0}g", "Buy {0}g"),
+        ["shop.sold"] = ("已售罄", "SOLD"),
+        ["shop.lock"] = ("锁定", "Lock"),
+        ["shop.locked"] = ("已锁定", "Locked"),
+        ["shop.reroll"] = ("↻ 刷新货架 ({0}g)", "↻ Reroll Shop ({0}g)"),
+        ["shop.reroll_free"] = ("↻ 免费刷新 ({0})", "↻ Free Reroll ({0})"),
+        ["shop.next_stage"] = ("出发：下一关 →", "Next Stage →"),
+        ["shop.evolve"] = ("⚡ 血月锻造：{0} → 🌟 {1}", "⚡ Blood-Moon Forge: {0} → 🌟 {1}"),
+        ["shop.pair_hint"] = ("★ 超武配对！", "★ Evolution Pair!"),
+        ["shop.sec.weapons"] = ("⚔ 武器栏", "⚔ WEAPONS"),
+        ["shop.sec.relic"] = ("✦ 圣物配饰", "✦ RELIC"),
+        ["shop.sec.merc"] = ("🛡 哥特佣兵", "🛡 MERCENARY"),
+        ["shop.sec.supply"] = ("📜 卷轴补给", "📜 SUPPLY"),
+        ["shop.kind.weapon"] = ("武器", "WEAPON"),
+        ["shop.kind.accessory"] = ("圣物", "RELIC"),
+        ["shop.kind.merc"] = ("佣兵", "MERC"),
+        ["shop.kind.heal"] = ("补给", "ELIXIR"),
+        ["shop.kind.scroll"] = ("卷轴", "SCROLL"),
+        ["shop.elixir.name"] = ("圣银修补圣水", "Sanctum Repair Elixir"),
+        ["shop.elixir.desc"] = ("恢复圣坛护盾耐久", "Restores Sanctum Shield HP"),
+        ["shop.scroll.name"] = ("海克斯契约卷轴", "Hextech Contract Scroll"),
+        ["shop.scroll.desc"] = ("立刻开启一次额外海克斯抉择", "Opens an extra Hextech Augment draft"),
+        ["shop.roster"] = ("当前武装", "LOADOUT"),
+        ["shop.mercs_hint"] = ("点击佣兵调整环阵方位：", "Click mercenary to rotate formation:"),
+        ["wing.top"] = ("北阵", "North"),
+        ["wing.mid"] = ("中阵", "East"),
+        ["wing.bot"] = ("南阵", "South"),
         ["rarity.silver"] = ("白银", "SILVER"),
         ["rarity.gold"] = ("黄金", "GOLD"),
         ["rarity.prismatic"] = ("棱彩", "PRISMATIC"),
@@ -57,7 +90,7 @@ public static class Match3Loc
         ["hud.boss"] = ("【首领降临】", "[BOSS]"),
         ["hud.endless"] = ("无尽", "ENDLESS"),
         ["victory.title"] = ("黎明破晓 · 通关胜利！", "DAWN BREAKS — VICTORY!"),
-        ["victory.sub"] = ("你击败了血月大领主，守护了圣坛！（已完成全部 15 波）", "You vanquished the Blood Moon Lord and cleared all 15 waves!"),
+        ["victory.sub"] = ("你击败了血月三章大领主，守护了圣坛！（已完成全部 9 关）", "You vanquished all 3 Chapter Lords and cleared all 9 stages!"),
         ["victory.endless"] = ("进入血月无尽模式", "Enter Endless Mode"),
         ["victory.replay"] = ("再来一局", "Play Again")
     };
@@ -98,8 +131,62 @@ public static class Match3Loc
         ["active_time_freeze"] = ("【主动】静滞力场", "冻结所有敌人 5.5 秒，期间所有三消伤害 +40%！冷却 18 秒", null),
         ["star_meteor"] = ("星界陨石", "每累计造成 900 点伤害，召唤陨石对全场敌人造成 180 点 AOE 伤害！", null),
         ["combo_perpetual"] = ("连锁永动 II", "每次达成 Combo ≥ 4 时，自动在棋盘随机锻造 2 颗特殊砖块！", "连击 II"),
-        ["active_chaos_shuffle"] = ("【主动】混沌重铸", "立刻重洗整个棋盘，并随机锻造 3 颗特殊砖块！冷却 16 秒", null)
+        ["active_chaos_shuffle"] = ("【主动】混沌重铸", "立刻重洗整个棋盘，并随机锻造 3 颗特殊砖块！冷却 16 秒", null),
+        ["fate_dice"] = ("命运骰子", "每次海克斯抉择时，每个槽位的独立刷新次数 +1！（最多叠加 2 次）", null),
+        ["topaz_gold"] = ("黄玉淘金", "每次消除黄玉宝石时额外获得 +3 金币！", null),
+        ["merc_arsenal"] = ("圣银军械", "所有雇佣的哥特佣兵伤害 +40%，攻击速度 +25%！（最多叠加 2 次）", null),
+        ["black_market_vip"] = ("黑市贵宾", "血月黑市商店全场商品价格永久享 8 折优惠！", null),
+        ["four_choices"] = ("四选一圣典", "之后所有海克斯抉择从 3 选 1 永久升级为 4 选 1！", null),
+        ["compound_chalice"] = ("复利圣杯", "战后金币利息上限从 +5 提升至 +12！", null),
+        ["blood_loan"] = ("血月横财", "立刻获得 +45 金币，且全局武器伤害永久 +15%！", null),
+        ["merc_commander"] = ("军团统帅", "佣兵同时部署上限 +2（最多 5 名佣兵共同作战）！", null),
+        ["master_smith"] = ("天才铁匠", "所有武器只需升至 Lv.4 即可提前在黑市进化为超级武器！", null),
+        ["blood_prophet"] = ("血月预言家", "海克斯单槽刷新保底不降稀有度，且每次进入黑市赠送 2 次免费刷新！", null),
+        ["god_longinus"] = ("【神兵】朗基努斯圣枪", "棱彩独有神兵：每完成 3 次三消发射贯穿 2D 全场的弑神圣光矛！", null),
+        ["god_eclipse_watch"] = ("【神兵】血月日食怀表", "棱彩独有神兵：全体敌人永久减速 25%，每 10 秒触发 2.5 秒血月时停！", null)
     };
+
+    private static readonly Dictionary<string, (string NameZh, string DescZh)> _arsenalZh = new(StringComparer.Ordinal)
+    {
+        ["silver_crossbow"] = ("猎魔银弩", "速射最近威胁 • 进化配【银箭袋】"),
+        ["silver_crossbow.evo"] = ("血月暴雨连弩", "【超武】穿透银光齐射并击退"),
+        ["holy_water"] = ("圣水燃烧瓶", "砸向最密怪群 • 范围减速灼烧"),
+        ["holy_water.evo"] = ("炼狱圣焰地毯", "【超武】大范围蓝金圣火焚烧"),
+        ["whirl_blade"] = ("旋风银刃", "环绕切割贴身怪群 • 进化配【齿轮】"),
+        ["whirl_blade.evo"] = ("永动斩首双镰", "【超武】大范围血银双镰环切"),
+        ["storm_staff"] = ("天罚雷杖", "跨屏连锁闪电 • 进化配【雷徽】"),
+        ["storm_staff.evo"] = ("苍穹审判雷狱", "【超武】多目标天雷并净化锁块"),
+        ["blood_scythe"] = ("血族吸血刃", "锁定精英斩杀 • 进化配【圣杯】"),
+        ["blood_scythe.evo"] = ("德古拉噬魂剑阵", "【超武】斩杀精英并回复护盾"),
+        ["sanctum_hammer"] = ("圣殿重锤", "360°震地击飞周围怪群"),
+        ["sanctum_hammer.evo"] = ("震地裂穹圣锤", "【超武】超大范围击飞并减速"),
+        ["longinus_spear"] = ("朗基努斯圣枪", "【神兵】穿透全场的弑神光矛"),
+        ["eclipse_watch"] = ("血月日食怀表", "【神兵】全局减速与周期时停"),
+        ["silver_quiver"] = ("穿甲银箭袋", "强化武器伤害 • 进化【猎魔银弩】"),
+        ["alchemy_tar"] = ("炼金焦油壶", "扩大范围与减速 • 进化【圣水瓶】"),
+        ["clockwork_gear"] = ("发条齿轮", "加速佣兵与武器 • 进化【旋风刃】"),
+        ["lightning_crest"] = ("避雷圣徽", "提升暴击几率 • 进化【天罚雷杖】"),
+        ["crimson_chalice"] = ("猩红圣杯", "提升护盾上限并回盾 • 进化【吸血刃】"),
+        ["forged_anvil"] = ("重铸铁砧", "强化击退力度 • 进化【圣殿重锤】"),
+        ["merc_paladin"] = ("圣殿盾卫", "🟡黄玉联动 • 圣坛震地击退减速"),
+        ["merc_crossbow"] = ("教会弩手", "🔵蓝宝联动 • 触发三连银弩齐射"),
+        ["merc_nun"] = ("驱魔修女", "🟢翡翠联动 • 圣水减速并净化锁块"),
+        ["merc_whip"] = ("狂热鞭手", "🔴红宝联动 • 血银长鞭广域割草")
+    };
+
+    /// <summary>Gets localized (Name, Description) for a weapon, accessory, or mercenary.</summary>
+    public static (string Name, string Description) TrArsenal(string lang, string id, string fallbackName, string fallbackDesc, bool evolved = false)
+    {
+        if (string.Equals(lang, LangEn, StringComparison.OrdinalIgnoreCase))
+            return (fallbackName, fallbackDesc);
+
+        var key = evolved ? $"{id}.evo" : id;
+        if (_arsenalZh.TryGetValue(key, out var zh))
+            return zh;
+        if (_arsenalZh.TryGetValue(id, out var baseZh))
+            return baseZh;
+        return (fallbackName, fallbackDesc);
+    }
 
     /// <summary>Gets the localized UI string for <paramref name="key" />.</summary>
     public static string Tr(string lang, string key)

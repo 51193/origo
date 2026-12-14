@@ -246,7 +246,7 @@ public static class BoardStateHelper
         return AugmentCatalog.EvaluateStats(owned);
     }
 
-    /// <summary>Returns true when a 3-choose-1 augment draft modal is currently open.</summary>
+    /// <summary>Returns true when a Hextech augment draft modal or Black Market Shop is currently open.</summary>
     public static bool IsDraftPending(ISndEntity anyEntity)
     {
         ArgumentNullException.ThrowIfNull(anyEntity);
@@ -254,7 +254,18 @@ public static class BoardStateHelper
         if (battle is null)
             return false;
 
+        if (battle.TryGetData<bool>(Match3Keys.BattleShopOpen).value)
+            return true;
+
         var pending = AugmentCatalog.DeserializeStringList(battle.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson).value);
         return pending.Count > 0;
+    }
+
+    /// <summary>Returns true when the post-stage Black Market Shop overlay is currently open.</summary>
+    public static bool IsShopOpen(ISndEntity anyEntity)
+    {
+        ArgumentNullException.ThrowIfNull(anyEntity);
+        var battle = anyEntity.OwningSession.FindByName(Match3Keys.BattleEntityName);
+        return battle is not null && battle.TryGetData<bool>(Match3Keys.BattleShopOpen).value;
     }
 }

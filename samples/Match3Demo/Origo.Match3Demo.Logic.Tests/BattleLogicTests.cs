@@ -9,11 +9,11 @@ public sealed class BattleLogicTests
     [Fact]
     public void ApplyDamage_HitsClosestFirstAndSpillsOverToNextEnemy()
     {
-        var enemies = new List<BattleEnemyState>
-        {
-            new() { Id = 2, Kind = BattleEnemyKind.Orc, Hp = 100, MaxHp = 100, Distance = 6.5f, Speed = 0.5f },
-            new() { Id = 1, Kind = BattleEnemyKind.Goblin, Hp = 40, MaxHp = 55, Distance = 2.0f, Speed = 0.7f }
-        };
+        var eFar = new BattleEnemyState { Id = 2, Kind = BattleEnemyKind.Orc, Hp = 100, MaxHp = 100, PosX = 4.0f, PosY = 0f, Speed = 0.5f };
+        eFar.SyncDistance();
+        var eNear = new BattleEnemyState { Id = 1, Kind = BattleEnemyKind.Goblin, Hp = 40, MaxHp = 55, PosX = -1.5f, PosY = 0.5f, Speed = 0.7f };
+        eNear.SyncDistance();
+        var enemies = new List<BattleEnemyState> { eFar, eNear };
 
         var kills = BattleRules.ApplyDamage(enemies, damage: 70, out var firstTargetId);
 
@@ -25,12 +25,11 @@ public sealed class BattleLogicTests
     }
 
     [Fact]
-    public void AdvanceEnemies_TriggersContactWhenAnyEnemyReachesHero()
+    public void AdvanceEnemies_TriggersContactWhenAnyEnemyReachesCenterSanctum()
     {
-        var enemies = new List<BattleEnemyState>
-        {
-            new() { Id = 1, Kind = BattleEnemyKind.Goblin, Hp = 55, MaxHp = 55, Distance = 1.4f, Speed = 1.0f }
-        };
+        var enemy = new BattleEnemyState { Id = 1, Kind = BattleEnemyKind.Goblin, Hp = 55, MaxHp = 55, PosX = -1.6f, PosY = 0.0f, Speed = 1.0f };
+        enemy.SyncDistance();
+        var enemies = new List<BattleEnemyState> { enemy };
 
         Assert.False(BattleRules.AdvanceEnemies(enemies, 0.2f));
         Assert.True(BattleRules.AdvanceEnemies(enemies, 0.5f));
@@ -42,37 +41,112 @@ public sealed class BattleLogicTests
     {
         var original = new List<BattleEnemyState>
         {
-            BattleRules.CreateEnemy(id: 1, wave: 1, initialDistance: 5.5f),
-            BattleRules.CreateEnemy(id: 3, wave: 2, initialDistance: 8.8f)
+            BattleRules.CreateEnemy(id: 1, stage: 1, overrideX: 3.5f, overrideY: -1.9f),
+            BattleRules.CreateEnemy(id: 4, stage: 2, overrideX: -4.2f, overrideY: 2.1f)
         };
-        original[0].Hp = 23;
+        original[0].Hp = 18;
 
         var json = BattleRules.SerializeEnemies(original);
         var restored = BattleRules.DeserializeEnemies(json);
 
         Assert.Equal(2, restored.Count);
         Assert.Equal(1, restored[0].Id);
-        Assert.Equal(23, restored[0].Hp);
-        Assert.Equal(5.5f, restored[0].Distance);
+        Assert.Equal(18, restored[0].Hp);
+        Assert.Equal(3.5f, restored[0].PosX);
+        Assert.Equal(-1.9f, restored[0].PosY);
         Assert.Equal(BattleEnemyKind.Orc, restored[1].Kind);
     }
 
     [Fact]
     public void BossMilestonesAndBansheeCurseTimersAreConfigured()
     {
-        Assert.True(BattleRules.IsBossWave(5));
-        Assert.True(BattleRules.IsBossWave(10));
-        Assert.True(BattleRules.IsBossWave(15));
-        Assert.False(BattleRules.IsBossWave(7));
+        Assert.True(BattleRules.IsBossStage(3));
+        Assert.True(BattleRules.IsBossStage(6));
+        Assert.True(BattleRules.IsBossStage(9));
+        Assert.False(BattleRules.IsBossStage(4));
 
-        var boss15 = BattleRules.CreateBoss(id: 99, wave: 15);
-        Assert.True(boss15.IsBoss);
-        Assert.Equal(BattleEnemyKind.Boss, boss15.Kind);
-        Assert.True(boss15.MaxHp >= 2500);
-        Assert.True(boss15.CurseTimer > 0f);
+        var boss9 = BattleRules.CreateBoss(id: 99, stage: 9);
+        Assert.True(boss9.IsBoss);
+        Assert.Equal(BattleEnemyKind.Boss, boss9.Kind);
+        Assert.Equal(3, boss9.BossVariant);
+        Assert.True(boss9.MaxHp >= 2500);
+        Assert.True(boss9.CurseTimer > 0f);
 
-        var banshee = BattleRules.CreateEnemy(id: 4, wave: 2);
+        var banshee = BattleRules.CreateEnemy(id: 11, stage: 3);
         Assert.Equal(BattleEnemyKind.Banshee, banshee.Kind);
+        Assert.True(banshee.IsElite);
         Assert.True(banshee.CurseTimer > 0f);
+    }
+
+    [Fact]
+    public void TwoDimensionalAoe_ChainLightning_AndPositiveZoneVulnerabilityWork()
+    {
+        // Positive-only 2D quadrant vulnerability: matching in the same 2D quadrant grants 1.25x, never penalizes (< 1.0x).
+        Assert.Equal(1.25f, BattleRules.ComputeZoneVulnerabilityMultiplier(2.2f, 1.8f, 0.5f, 0.4f));
+        Assert.Equal(1.0f, BattleRules.ComputeZoneVulnerabilityMultiplier(-2.2f, -1.8f, 0.5f, 0.4f));
+
+        var e1 = new BattleEnemyState { Id = 1, Hp = 50, MaxHp = 50, PosX = 2.5f, PosY = 0.0f };
+        var e2 = new BattleEnemyState { Id = 2, Hp = 50, MaxHp = 50, PosX = 3.1f, PosY = 0.5f };
+        var e3 = new BattleEnemyState { Id = 3, Hp = 50, MaxHp = 50, PosX = -4.2f, PosY = -2.5f };
+        e1.SyncDistance();
+        e2.SyncDistance();
+        e3.SyncDistance();
+        var enemies = new List<BattleEnemyState> { e1, e2, e3 };
+
+        var (cx, cy) = BattleRules.FindDensestCluster(enemies, radius: 1.5f);
+        Assert.True(cx > 2.0f && cy >= 0.0f);
+
+        var aoeKills = BattleRules.Apply2DAoeDamage(enemies, 2.5f, 0.0f, radius: 1.5f, damage: 30, knockback: 1.0f, slowSeconds: 2.0f);
+        Assert.Equal(0, aoeKills);
+        Assert.Equal(20, enemies[0].Hp);
+        Assert.Equal(20, enemies[1].Hp);
+        Assert.Equal(50, enemies[2].Hp); // Outside 2D radius
+        Assert.True(enemies[0].SlowTimer > 0f);
+
+        var chainKills = BattleRules.Apply2DChainLightning(enemies, maxTargets: 2, damage: 25, out var pts);
+        Assert.Equal(2, chainKills);
+        Assert.Equal(2, pts.Count);
+        Assert.Single(enemies);
+    }
+
+    [Fact]
+    public void MercenaryCircularFormationAndCategorizedShopWork()
+    {
+        var p0 = BattleRules.GetMercenaryPosition(0, 3, 0);
+        var p1 = BattleRules.GetMercenaryPosition(1, 3, 0);
+        var p2 = BattleRules.GetMercenaryPosition(2, 3, 0);
+        var dist01 = System.MathF.Sqrt((p0.X - p1.X) * (p0.X - p1.X) + (p0.Y - p1.Y) * (p0.Y - p1.Y));
+        var dist12 = System.MathF.Sqrt((p1.X - p2.X) * (p1.X - p2.X) + (p1.Y - p2.Y) * (p1.Y - p2.Y));
+        Assert.True(dist01 > 1.0f);
+        Assert.True(dist12 > 1.0f);
+        Assert.Equal(0, ArsenalCatalog.GetMercenaryGemColor("merc_whip"));
+        Assert.Equal(1, ArsenalCatalog.GetMercenaryGemColor("merc_crossbow"));
+        Assert.Equal(2, ArsenalCatalog.GetMercenaryGemColor("merc_nun"));
+        Assert.Equal(3, ArsenalCatalog.GetMercenaryGemColor("merc_paladin"));
+
+        var rng = new System.Random(42);
+        var offers = ArsenalCatalog.RollShopOffers([], [], [], [], maxMercs: 3, sanctumHp: 5, maxSanctumHp: 5, priceMultiplier: 1.0f, rng.Next);
+        Assert.Equal(5, offers.Count);
+        Assert.Equal(ShopOfferKind.Weapon, offers[0].Kind);
+        Assert.Equal(ShopOfferKind.Weapon, offers[1].Kind);
+        Assert.Equal(ShopOfferKind.Accessory, offers[2].Kind);
+        Assert.Equal(ShopOfferKind.Mercenary, offers[3].Kind);
+        Assert.True(offers[4].Kind is ShopOfferKind.SanctumHeal or ShopOfferKind.AugmentScroll);
+    }
+
+    [Fact]
+    public void ArsenalCatalog_WeaponEvolutionAndMercenaryStarsWork()
+    {
+        var weapon = new OwnedWeaponState { Id = "silver_crossbow", Level = 4, Evolved = false };
+        var accessories = new List<string> { "silver_quiver" };
+
+        Assert.False(ArsenalCatalog.CanEvolve(weapon, accessories, requiredLevel: 5));
+        Assert.True(ArsenalCatalog.CanEvolve(weapon, accessories, requiredLevel: 4)); // Master Relic Smith!
+
+        weapon.Level = 5;
+        Assert.True(ArsenalCatalog.CanEvolve(weapon, accessories, requiredLevel: 5));
+        Assert.Equal(1, ArsenalCatalog.StarForCopies(1));
+        Assert.Equal(2, ArsenalCatalog.StarForCopies(2));
+        Assert.Equal(3, ArsenalCatalog.StarForCopies(4));
     }
 }

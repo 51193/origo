@@ -15,19 +15,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **3D Match-3 Sample Demo (`samples/Match3Demo/Origo.Match3Demo`)** — added a playable
   3D Match-3 roguelike demo (`Origo.Match3Demo`, `Origo.Match3Demo.Logic`,
-  `Origo.Match3Demo.Logic.Tests`) showcasing procedural faceted 3D gemstone
-  entities with 3-point lighting, score/combo-scaled camera shake and burst VFX,
-  a 3D-backed Main Menu with bilingual ZH/EN localization persisted via
-  `SystemBlackboard`, a Blood Moon Gothic Cathedral side battle corridor with
-  HD-2D pixel-art `Sprite3D` Vampire Hunter hero and Bat-Fiend, Vampire Noble,
-  Hex Banshee, Blood Gargoyle, and Wave 5/10/15 Boss waves (with curse lock
-  tiles, 15-wave Victory + Endless Mode, and cascade fatigue soft caps), a
-  35-augment Hextech-style
-  3-choose-1 draft system with Silver/Gold/Prismatic tiers, multi-stage
-  prerequisite chains, live board expansion (8x8 → 9x9 → 10x10), and cooldown
-  active skills (`Q`/`W`/`E`), multi-match special tiles (`LineH`, `LineV`,
-  `Bomb3x3`, `ColorBomb`) with combos and chain reactions, cross-entity score
-  observation, session flow state machine, deferred spawning, and anytime /
+  `Origo.Match3Demo.Logic.Tests`) showcasing gothic filigree 3D gemstone
+  entities with custom shaders, mouse-follow drag physics, score/combo-scaled
+  camera shake and burst VFX, a 3D-backed Main Menu with bilingual ZH/EN
+  localization persisted via `SystemBlackboard`, a top-down 2D Blood Moon Gothic
+  Sanctum Plaza arena with a central circular Sanctum Bastion, 360-degree
+  converging undead hordes mixed with Elites and 3 Chapter Bosses (9-stage
+  campaign + Endless Mode), 6 base weapons with Vampire-Survivors-style Blood-Moon
+  Forge super-weapon evolutions and 2 Prismatic god-weapons, 6 relic accessories,
+  4 Gothic mercenaries with gem-color Match-3 synergy (plus Amethyst full-squad
+  bursts), anti-jitter firing-stance animations and bespoke Gothic projectile VFX,
+  a categorized post-stage Black Market Shop, a 46-augment Hextech-style draft
+  system with independent per-slot rerolls, Silver/Gold/Prismatic tiers,
+  multi-stage prerequisite chains, live board expansion (8x8 → 9x9 → 10x10), and
+  cooldown active skills (`Q`/`W`/`E`), multi-match special tiles (`LineH`,
+  `LineV`, `Bomb3x3`, `ColorBomb`) with combos and chain reactions, cross-entity
+  score observation, session flow state machine, deferred spawning, and anytime /
   mid-cascade Save/Load.
 
 - **Evolution Demo organ visuals, live neural graph, observation tools, and

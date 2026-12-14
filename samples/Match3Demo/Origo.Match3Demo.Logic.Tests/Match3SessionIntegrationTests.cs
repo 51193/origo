@@ -244,7 +244,86 @@ public sealed class Match3SessionIntegrationTests
         }
     }
 
-    private static OrigoHost CreateMatch3Host()
+    [Fact]
+    public void PerSlotIndependentReroll_OnlyConsumesTargetSlotAndResetsNextDraft()
+    {
+        using var host = CreateMatch3Host(includeBattle: true);
+        var session = host.Runtime.SessionManager.ForegroundSession!;
+        var battle = session.FindByName(Match3Keys.BattleEntityName)!;
+
+        battle.InvokeStrategy(Match3Keys.BattleStartActive);
+
+        var initialChoices = AugmentCatalog.DeserializeStringList(
+            battle.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson).value);
+        var initialRerolls = AugmentCatalog.DeserializeIntList(
+            battle.TryGetData<string>(Match3Keys.AugmentsSlotRerollsJson).value);
+
+        Assert.Equal(3, initialChoices.Count);
+        Assert.Equal([1, 1, 1], initialRerolls);
+
+        // Reroll slot 1 independently: slot 0 and slot 2 must stay untouched with 1 reroll remaining!
+        battle.InvokeStrategy(Match3Keys.AugmentRerollActive, JsonSerializer.Serialize(new AugmentRerollRequest(1)));
+
+        var afterChoices = AugmentCatalog.DeserializeStringList(
+            battle.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson).value);
+        var afterRerolls = AugmentCatalog.DeserializeIntList(
+            battle.TryGetData<string>(Match3Keys.AugmentsSlotRerollsJson).value);
+
+        Assert.Equal(initialChoices[0], afterChoices[0]);
+        Assert.NotEqual(initialChoices[1], afterChoices[1]);
+        Assert.Equal(initialChoices[2], afterChoices[2]);
+        Assert.Equal([1, 0, 1], afterRerolls);
+
+        // Attempting to reroll exhausted slot 1 again must fail and leave choices unchanged.
+        var secondRes = battle.InvokeStrategy(Match3Keys.AugmentRerollActive, JsonSerializer.Serialize(new AugmentRerollRequest(1)));
+        Assert.Contains("err:", secondRes?.ToString() ?? string.Empty);
+    }
+
+    [Fact]
+    public void BlackMarketShop_BuyLockEvolveAndAdvanceStageWorkEndToEnd()
+    {
+        using var host = CreateMatch3Host(includeBattle: true);
+        var session = host.Runtime.SessionManager.ForegroundSession!;
+        var battle = session.FindByName(Match3Keys.BattleEntityName)!;
+
+        // Pick opening augment so battle runs cleanly.
+        battle.InvokeStrategy(Match3Keys.BattleStartActive);
+        var choices = AugmentCatalog.DeserializeStringList(battle.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson).value);
+        battle.InvokeStrategy(Match3Keys.AugmentPickActive, JsonSerializer.Serialize(new AugmentPickRequest(choices[0])));
+
+        // Simulate clearing Stage 1 -> triggers post-stage gold reward & opens Black Market Shop!
+        battle.SetData(Match3Keys.BattleStageSpawned, battle.GetData<int>(Match3Keys.BattleStageQuota));
+        battle.SetData(Match3Keys.BattleEnemiesJson, "[]");
+        host.DriveFrame(0.05);
+
+        Assert.True(battle.GetData<bool>(Match3Keys.BattleShopOpen));
+        Assert.True(battle.GetData<int>(Match3Keys.BattleGold) > 15);
+
+        // Toggle lock on slot 0 and verify it persists across shop reroll.
+        battle.SetData(Match3Keys.BattleGold, 100);
+        var offersBefore = ArsenalCatalog.DeserializeShopOffers(battle.GetData<string>(Match3Keys.BattleShopOffersJson));
+        Assert.True(offersBefore.Count >= 1);
+        var lockedItemId = offersBefore[0].ItemId;
+        battle.InvokeStrategy(Match3Keys.ShopToggleLockActive, JsonSerializer.Serialize(new ShopLockRequest(0)));
+        battle.InvokeStrategy(Match3Keys.ShopRerollActive);
+        var offersAfter = ArsenalCatalog.DeserializeShopOffers(battle.GetData<string>(Match3Keys.BattleShopOffersJson));
+        Assert.Equal(lockedItemId, offersAfter[0].ItemId);
+        Assert.True(offersAfter[0].Locked);
+
+        // Evolve Lv.5 weapon paired with silver_quiver via Blood-Moon Forge!
+        battle.SetData(Match3Keys.BattleWeaponsJson, ArsenalCatalog.SerializeWeapons([new OwnedWeaponState { Id = "silver_crossbow", Level = 5 }]));
+        battle.SetData(Match3Keys.BattleAccessoriesJson, AugmentCatalog.SerializeStringList(["silver_quiver"]));
+        battle.InvokeStrategy(Match3Keys.ShopEvolveActive, JsonSerializer.Serialize(new ShopEvolveRequest("silver_crossbow")));
+        var weapons = ArsenalCatalog.DeserializeWeapons(battle.GetData<string>(Match3Keys.BattleWeaponsJson));
+        Assert.True(weapons[0].Evolved);
+
+        // Proceed to Stage 2 cleanly.
+        battle.InvokeStrategy(Match3Keys.ShopNextStageActive);
+        Assert.False(battle.GetData<bool>(Match3Keys.BattleShopOpen));
+        Assert.Equal(2, battle.GetData<int>(Match3Keys.BattleStage));
+    }
+
+    private static OrigoHost CreateMatch3Host(bool includeBattle = false)
     {
         var fs = new TestMemoryFileSystem();
         fs.WriteAllText("/entry/entry.json",
@@ -258,8 +337,24 @@ public sealed class Match3SessionIntegrationTests
             """,
             overwrite: true);
 
-        fs.WriteAllText("/initial/levels/board/snd_scene.json",
+        var battleJson = includeBattle
+            ? """
+              ,
+              {
+                "name": "battle",
+                "node": { "pairs": {} },
+                "strategy": {
+                  "lifecycle_indices": ["match3.battle.controller"],
+                  "active_indices": [],
+                  "observer_indices": []
+                },
+                "data": { "pairs": {} }
+              }
             """
+            : string.Empty;
+
+        fs.WriteAllText("/initial/levels/board/snd_scene.json",
+            $$"""
             [
               {
                 "name": "board",
@@ -284,7 +379,7 @@ public sealed class Match3SessionIntegrationTests
                   "observer_indices": []
                 },
                 "data": { "pairs": {} }
-              }
+              }{{battleJson}}
             ]
             """,
             overwrite: true);
@@ -316,6 +411,12 @@ public sealed class Match3SessionIntegrationTests
         world.RegisterStrategy(() => new AugmentPickActiveStrategy());
         world.RegisterStrategy(() => new AugmentRerollActiveStrategy());
         world.RegisterStrategy(() => new AugmentCastSkillActiveStrategy());
+        world.RegisterStrategy(() => new ShopBuyActiveStrategy());
+        world.RegisterStrategy(() => new ShopRerollActiveStrategy());
+        world.RegisterStrategy(() => new ShopToggleLockActiveStrategy());
+        world.RegisterStrategy(() => new ShopEvolveActiveStrategy());
+        world.RegisterStrategy(() => new ShopCycleMercWingActiveStrategy());
+        world.RegisterStrategy(() => new ShopNextStageActiveStrategy());
         world.RegisterStrategy(() => new FlowPushStrategy());
         world.RegisterStrategy(() => new FlowPopStrategy());
         world.RegisterStrategy(() => new ScoreWatcherObserverStrategy());
