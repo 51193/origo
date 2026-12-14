@@ -43,7 +43,7 @@ glow_hdr_scale = 1.35
 environment = SubResource("Env_stage")
 
 [node name="Camera3D" type="Camera3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 0.999391, 0.0348995, 0, -0.0348995, 0.999391, 3.1, -0.15, 16.4)
+transform = Transform3D(1, 0, 0, 0, 0.999391, 0.0348995, 0, -0.0348995, 0.999391, 5.45, 0.0, 16.8)
 current = true
 fov = 44.0
 

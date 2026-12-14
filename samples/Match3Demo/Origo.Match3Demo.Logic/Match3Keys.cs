@@ -31,6 +31,12 @@ public static class Match3Keys
     public const string AugmentPickActive = "match3.augment.pick";
     public const string AugmentRerollActive = "match3.augment.reroll";
     public const string AugmentCastSkillActive = "match3.augment.cast_skill";
+    public const string ShopBuyActive = "match3.shop.buy";
+    public const string ShopRerollActive = "match3.shop.reroll";
+    public const string ShopToggleLockActive = "match3.shop.toggle_lock";
+    public const string ShopEvolveActive = "match3.shop.evolve";
+    public const string ShopCycleMercWingActive = "match3.shop.cycle_merc_wing";
+    public const string ShopNextStageActive = "match3.shop.next_stage";
     public const string BoardApplySkillActive = "match3.board.apply_skill";
     public const string BoardApplyConfigActive = "match3.board.apply_config";
 
@@ -73,6 +79,8 @@ public static class Match3Keys
     public const string BoardShuffles = "board.shuffles";
     public const string BoardLastClearCount = "board.last_clear_count";
     public const string BoardLastClearedColors = "board.last_cleared_colors";
+    public const string BoardLastClearNormX = "board.last_clear_norm_x";
+    public const string BoardLastClearNormY = "board.last_clear_norm_y";
     public const string BoardPerpetualUsed = "board.perpetual_used";
 
     // Transient per-turn board data keys (removed via RemoveData when settled!)
@@ -124,10 +132,34 @@ public static class Match3Keys
     public const string BattleMeteorCounter = "battle.meteor_counter";
     public const string BattleMeteorSeq = "battle.meteor_seq";
     public const string BattleCurseCastSeq = "battle.curse_cast_seq";
+    public const string BattleSanctumHp = "battle.sanctum_hp";
+    public const string BattleSanctumMaxHp = "battle.sanctum_max_hp";
+    public const string BattleSanctumHitSeq = "battle.sanctum_hit_seq";
+    public const string BattleStage = "battle.stage";
+    public const string BattleStageKills = "battle.stage_kills";
+    public const string BattleStageQuota = "battle.stage_quota";
+    public const string BattleStageSpawned = "battle.stage_spawned";
+    public const string BattleStageStartScore = "battle.stage_start_score";
+    public const string BattleStageTookHit = "battle.stage_took_hit";
+    public const string BattleStageBossSpawned = "battle.stage_boss_spawned";
+    public const string BattleGold = "battle.gold";
+    public const string BattleShopOpen = "battle.shop_open";
+    public const string BattleShopOffersJson = "battle.shop_offers_json";
+    public const string BattleShopRerollCost = "battle.shop_reroll_cost";
+    public const string BattleShopFreeRerolls = "battle.shop_free_rerolls";
+    public const string BattleLastRewardJson = "battle.last_reward_json";
+    public const string BattleWeaponsJson = "battle.weapons_json";
+    public const string BattleAccessoriesJson = "battle.accessories_json";
+    public const string BattleMercenariesJson = "battle.mercenaries_json";
+    public const string BattleVfxEventsJson = "battle.vfx_events_json";
+    public const string BattleVfxSeq = "battle.vfx_seq";
+    public const string BattleLonginusCounter = "battle.longinus_counter";
+    public const string BattleEclipseTimer = "battle.eclipse_timer";
 
-    // Hextech-style 3-choose-1 augment & active skill keys (persisted on 'battle')
+    // Hextech-style 3-choose-1 (or 4-choose-1) augment & active skill keys (persisted on 'battle')
     public const string AugmentsOwnedJson = "augment.owned_json";
     public const string AugmentsPendingChoicesJson = "augment.pending_choices_json";
+    public const string AugmentsSlotRerollsJson = "augment.slot_rerolls_json";
     public const string AugmentsDraftCount = "augment.draft_count";
     public const string AugmentsNextKillThreshold = "augment.next_kill_threshold";
     public const string AugmentsRerollsLeft = "augment.rerolls_left";
@@ -137,12 +169,16 @@ public static class Match3Keys
     public const string AugmentsActiveSkillsJson = "augment.active_skills_json";
     public const string AugmentsMovesSinceColorBomb = "augment.moves_since_color_bomb";
     public const string AugmentsDraftSeedCounter = "augment.draft_seed_counter";
+    public const string AugmentsPendingAfterShop = "augment.pending_after_shop";
 
-    // Battle tuning constants
-    public const float BattleArenaLength = 10.0f;
-    public const float BattleHeroContactDistance = 0.95f;
-    public const int BattleMaxConcurrentEnemies = 5;
-    public const int BattleCampaignMaxWave = 15;
+    // Battle tuning constants (2D plane + 3-Chapter 9-Stage campaign)
+    public const float BattleArenaLength = 6.6f;
+    public const float BattleArenaHalfHeight = 6.6f;
+    public const float BattleHeroContactDistance = 1.15f;
+    public const int BattleMaxConcurrentEnemies = 28;
+    public const int BattleCampaignMaxStage = 9;
+    public const int BattleCampaignMaxWave = 9;
+    public const int BattleDefaultSanctumHp = 5;
     public const int BoardMaxLockedTiles = 6;
 
     // Session blackboard keys

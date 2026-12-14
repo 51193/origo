@@ -72,6 +72,22 @@ public sealed class AugmentBuildStats
 
     public int TargetBoardSize { get; set; } = Match3Keys.DefaultWidth;
     public int TargetColorCount { get; set; } = Match3Keys.DefaultColorCount;
+
+    // v2 Economy, Shop, Mercenary, Weapon, and Per-Slot Reroll modifiers
+    public int DraftChoiceCount { get; set; } = 3;
+    public int SlotRerollsPerDraft { get; set; } = 1;
+    public bool PreserveRarityOnReroll { get; set; }
+    public int ShopFreeRerolls { get; set; }
+    public float ShopPriceMultiplier { get; set; } = 1f;
+    public int TopazGoldPerClear { get; set; }
+    public int InterestCap { get; set; } = 5;
+    public int MaxMercenaries { get; set; } = ArsenalCatalog.DefaultMaxMercenaries;
+    public float MercDamageMultiplier { get; set; } = 1f;
+    public float MercSpeedMultiplier { get; set; } = 1f;
+    public float WeaponDamageMultiplier { get; set; } = 1f;
+    public int WeaponEvolveLevel { get; set; } = ArsenalCatalog.DefaultEvolveLevel;
+    public bool HasLonginusSpear { get; set; }
+    public bool HasEclipseWatch { get; set; }
 }
 
 /// <summary>
@@ -129,6 +145,22 @@ public static class AugmentCatalog
 
         new("color_blue_charge", "Sapphire Conduit",
             "Each Sapphire Blue gem cleared reduces all active skill cooldowns by 0.35s.",
+            AugmentRarity.Silver),
+
+        new("fate_dice", "Loaded Fate Dice",
+            "Each Hextech Augment slot gains +1 independent reroll per draft! (Stackable 2x)",
+            AugmentRarity.Silver, MaxStacks: 2),
+
+        new("topaz_gold", "Topaz Alchemist",
+            "Clearing Topaz Gold gems grants +3 bonus Gold per clear turn!",
+            AugmentRarity.Silver),
+
+        new("merc_arsenal", "Sanctified Armory",
+            "All hired Gothic mercenaries gain +40% damage and +25% attack speed.",
+            AugmentRarity.Silver, MaxStacks: 2),
+
+        new("black_market_vip", "Black Market Patron",
+            "All Black Market Shop prices are permanently reduced by 20%!",
             AugmentRarity.Silver),
 
         // ---------------- GOLD (Synergies, Rule Twists & Tier II) ----------------
@@ -232,7 +264,39 @@ public static class AugmentCatalog
 
         new("active_chaos_shuffle", "[ACTIVE] Chaos Reforge",
             "Shuffles the entire board and forges 3 random special tiles immediately! CD: 16s",
-            AugmentRarity.Prismatic, IsActiveSkill: true, ActiveCooldown: 16f, NeedsBoardTarget: false)
+            AugmentRarity.Prismatic, IsActiveSkill: true, ActiveCooldown: 16f, NeedsBoardTarget: false),
+
+        new("four_choices", "Tome of Four Fates",
+            "All future Hextech Augment drafts present 4 choices instead of 3!",
+            AugmentRarity.Gold),
+
+        new("compound_chalice", "Gilded Compound Chalice",
+            "Post-stage Gold interest cap rises from +5 to +12 per stage!",
+            AugmentRarity.Gold),
+
+        new("blood_loan", "Blood-Moon Windfall",
+            "Immediately gain +45 Gold and +15% global weapon damage!",
+            AugmentRarity.Gold),
+
+        new("merc_commander", "Cathedral Commander",
+            "Mercenary deployment cap increases by +2 (up to 5 simultaneous mercenaries)!",
+            AugmentRarity.Gold),
+
+        new("master_smith", "Master Relic Smith",
+            "All weapons can now evolve into Super-Weapons early at Lv.4 instead of Lv.5!",
+            AugmentRarity.Gold),
+
+        new("blood_prophet", "Blood-Moon Prophet",
+            "Hextech slot rerolls never downgrade rarity, and each Shop grants 2 free rerolls!",
+            AugmentRarity.Prismatic),
+
+        new("god_longinus", "[GOD WEAPON] Spear of Longinus",
+            "Prismatic exclusive: Every 3 matches fires a radiant full-arena piercing lance!",
+            AugmentRarity.Prismatic),
+
+        new("god_eclipse_watch", "[GOD WEAPON] Eclipse Pocketwatch",
+            "Prismatic exclusive: Slows all foes 25% and triggers a 2.5s Eclipse Freeze every 10s!",
+            AugmentRarity.Prismatic)
     ];
 
     private static readonly Dictionary<string, AugmentDefinition> _byId =
@@ -355,6 +419,45 @@ public static class AugmentCatalog
                 case "combo_perpetual":
                     stats.Combo4ForgesSpecials = true;
                     break;
+                case "fate_dice":
+                    stats.SlotRerollsPerDraft += 1;
+                    break;
+                case "four_choices":
+                    stats.DraftChoiceCount = 4;
+                    break;
+                case "blood_prophet":
+                    stats.PreserveRarityOnReroll = true;
+                    stats.ShopFreeRerolls += 2;
+                    break;
+                case "topaz_gold":
+                    stats.TopazGoldPerClear += 3;
+                    break;
+                case "black_market_vip":
+                    stats.ShopPriceMultiplier *= 0.80f;
+                    break;
+                case "compound_chalice":
+                    stats.InterestCap = Math.Max(stats.InterestCap, 12);
+                    break;
+                case "blood_loan":
+                    stats.WeaponDamageMultiplier += 0.15f;
+                    break;
+                case "merc_commander":
+                    stats.MaxMercenaries += 2;
+                    break;
+                case "merc_arsenal":
+                    stats.MercDamageMultiplier += 0.40f;
+                    stats.MercSpeedMultiplier += 0.25f;
+                    break;
+                case "master_smith":
+                    stats.WeaponEvolveLevel = Math.Min(stats.WeaponEvolveLevel, 4);
+                    break;
+                case "god_longinus":
+                    stats.HasLonginusSpear = true;
+                    break;
+                case "god_eclipse_watch":
+                    stats.HasEclipseWatch = true;
+                    stats.EnemySpeedMultiplier *= 0.75f;
+                    break;
             }
         }
 
@@ -362,21 +465,22 @@ public static class AugmentCatalog
     }
 
     /// <summary>
-    ///     Deterministically generates up to 3 distinct eligible augment choices,
-    ///     respecting prerequisite chains, stack limits, active skill slot caps,
-    ///     and giving higher weight to unlocked chain follow-ups so players can
-    ///     build intentionally.
+    ///     Deterministically generates up to <paramref name="choiceCount" /> distinct eligible
+    ///     augment choices, respecting prerequisite chains, stack limits, and active skill caps.
     /// </summary>
     public static List<string> GenerateDraftChoices(
         IReadOnlyList<string> ownedIds,
         IReadOnlyList<ActiveSkillSlotState> activeSkills,
         int draftNumber,
-        Func<int, int> nextInt)
+        Func<int, int> nextInt,
+        int choiceCount = 3,
+        AugmentRarity? minRarity = null)
     {
         ArgumentNullException.ThrowIfNull(ownedIds);
         ArgumentNullException.ThrowIfNull(activeSkills);
         ArgumentNullException.ThrowIfNull(nextInt);
 
+        var targetCount = Math.Clamp(choiceCount, 1, 4);
         var ownedCounts = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var id in ownedIds)
             ownedCounts[id] = ownedCounts.GetValueOrDefault(id) + 1;
@@ -393,34 +497,34 @@ public static class AugmentCatalog
                 continue;
             if (def.PrerequisiteId is not null && ownedCounts.GetValueOrDefault(def.PrerequisiteId) == 0)
                 continue;
+            if (minRarity.HasValue && def.Rarity < minRarity.Value)
+                continue;
 
             eligible.Add(def);
         }
 
-        if (eligible.Count <= 3)
+        if (eligible.Count <= targetCount)
             return eligible.Select(static d => d.Id).ToList();
 
-        // Determine rarity weights by draft progression (every 3rd draft guarantees high-tier excitement!).
-        var prismaticRound = draftNumber > 0 && draftNumber % 3 == 2;
+        var prismaticRound = draftNumber >= 2;
         var pool = new List<(AugmentDefinition Def, int Weight)>(eligible.Count);
         foreach (var def in eligible)
         {
             var baseWeight = def.Rarity switch
             {
-                AugmentRarity.Silver => prismaticRound ? 10 : (draftNumber == 0 ? 55 : 35),
-                AugmentRarity.Gold => prismaticRound ? 45 : (draftNumber == 0 ? 38 : 45),
-                _ => prismaticRound ? 75 : (draftNumber == 0 ? 18 : 30)
+                AugmentRarity.Silver => prismaticRound ? 12 : (draftNumber == 0 ? 55 : 30),
+                AugmentRarity.Gold => prismaticRound ? 45 : (draftNumber == 0 ? 40 : 48),
+                _ => prismaticRound ? 70 : (draftNumber == 0 ? 15 : 32)
             };
 
-            // Boost follow-up chain upgrades so players feel rewarded for investing in a build path.
             if (def.PrerequisiteId is not null)
-                baseWeight = (int)(baseWeight * 1.9f);
+                baseWeight = (int)(baseWeight * 1.85f);
 
             pool.Add((def, Math.Max(1, baseWeight)));
         }
 
-        var chosen = new List<string>(3);
-        while (chosen.Count < 3 && pool.Count > 0)
+        var chosen = new List<string>(targetCount);
+        while (chosen.Count < targetCount && pool.Count > 0)
         {
             var totalWeight = 0;
             foreach (var (_, w) in pool)
@@ -445,6 +549,60 @@ public static class AugmentCatalog
 
         return chosen;
     }
+
+    /// <summary>
+    ///     Rolls a single replacement augment for an independent slot reroll, excluding all
+    ///     currently displayed choices so the slot is guaranteed to refresh cleanly.
+    /// </summary>
+    public static string? RollReplacementChoice(
+        IReadOnlyList<string> ownedIds,
+        IReadOnlyList<ActiveSkillSlotState> activeSkills,
+        IReadOnlyList<string> currentChoices,
+        int draftNumber,
+        AugmentRarity? minRarity,
+        Func<int, int> nextInt)
+    {
+        ArgumentNullException.ThrowIfNull(ownedIds);
+        ArgumentNullException.ThrowIfNull(activeSkills);
+        ArgumentNullException.ThrowIfNull(currentChoices);
+        ArgumentNullException.ThrowIfNull(nextInt);
+
+        var ownedCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var id in ownedIds)
+            ownedCounts[id] = ownedCounts.GetValueOrDefault(id) + 1;
+
+        var excluded = new HashSet<string>(currentChoices, StringComparer.Ordinal);
+        var activeSlotsFull = activeSkills.Count >= MaxActiveSkillSlots;
+        var candidates = new List<AugmentDefinition>();
+
+        foreach (var def in _all)
+        {
+            if (excluded.Contains(def.Id))
+                continue;
+            if (ownedCounts.GetValueOrDefault(def.Id) >= def.MaxStacks)
+                continue;
+            if (def.IsActiveSkill && activeSlotsFull)
+                continue;
+            if (def.PrerequisiteId is not null && ownedCounts.GetValueOrDefault(def.PrerequisiteId) == 0)
+                continue;
+            if (minRarity.HasValue && def.Rarity < minRarity.Value)
+                continue;
+            candidates.Add(def);
+        }
+
+        if (candidates.Count == 0 && minRarity.HasValue)
+            return RollReplacementChoice(ownedIds, activeSkills, currentChoices, draftNumber, null, nextInt);
+
+        return candidates.Count == 0 ? null : candidates[nextInt(candidates.Count)].Id;
+    }
+
+    /// <summary>Serializes a list of integers (e.g. per-slot reroll counts) for SND <c>TypedData</c>.</summary>
+    public static string SerializeIntList(List<int> list) =>
+        JsonSerializer.Serialize(list, _jsonOptions);
+
+    /// <summary>Deserializes a list of integers from SND <c>TypedData</c>.</summary>
+    public static List<int> DeserializeIntList(string? json) =>
+        string.IsNullOrWhiteSpace(json) ? [] : (JsonSerializer.Deserialize<List<int>>(json, _jsonOptions) ?? []);
 
     /// <summary>Serializes a list of string IDs for SND <c>TypedData</c>.</summary>
     public static string SerializeStringList(List<string> list) =>

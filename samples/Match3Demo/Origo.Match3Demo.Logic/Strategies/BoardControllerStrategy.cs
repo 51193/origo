@@ -339,6 +339,11 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         board.SetData(Match3Keys.PendingSpecials, BoardStateHelper.SerializeSpawns(resolution.Spawns));
 
         var colorCounts = new int[5];
+        var sumX = 0f;
+        var sumY = 0f;
+        var counted = 0;
+        var width = Math.Max(1, board.GetData<int>(Match3Keys.BoardWidth));
+        var height = Math.Max(1, board.GetData<int>(Match3Keys.BoardHeight));
         foreach (var pos in resolution.ClearedCells)
         {
             if (entityMap.TryGetValue(pos, out var tile))
@@ -347,9 +352,16 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
                 var c = tile.GetData<int>(Match3Keys.TileColor);
                 if (c >= 0 && c < colorCounts.Length)
                     colorCounts[c]++;
+                sumX += pos.X;
+                sumY += pos.Y;
+                counted++;
             }
         }
 
+        var avgNormX = counted > 0 ? ((sumX / counted) / Math.Max(1f, width - 1f)) * 2f - 1f : 0f;
+        var avgNormY = counted > 0 ? ((sumY / counted) / Math.Max(1f, height - 1f)) * 2f - 1f : 0f;
+        board.SetData(Match3Keys.BoardLastClearNormX, avgNormX);
+        board.SetData(Match3Keys.BoardLastClearNormY, avgNormY);
         board.SetData(Match3Keys.BoardLastClearedColors, string.Join(',', colorCounts));
 
         ctx.Logger.Log(LogLevel.Debug, _logTag,
