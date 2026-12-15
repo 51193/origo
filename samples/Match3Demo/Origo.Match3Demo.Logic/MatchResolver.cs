@@ -1,22 +1,47 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json;
 
 namespace Origo.Match3Demo.Logic;
 
 /// <summary>A special tile to be spawned at <paramref name="Position" /> after a multi-match clears.</summary>
 public readonly record struct SpecialSpawn(CellPos Position, int Color, SpecialKind Kind);
 
+/// <summary>One special-tile detonation inside a synchronized clear wave.</summary>
+public sealed class ClearWaveTrigger
+{
+    public int X { get; set; }
+    public int Y { get; set; }
+    public SpecialKind Kind { get; set; }
+    public int TargetColor { get; set; } = -1;
+    public List<CellPos> TargetCells { get; set; } = [];
+}
+
+/// <summary>One authoritative step in a sequential chain-reaction clear queue.</summary>
+public sealed class ClearWave
+{
+    public List<CellPos> Cells { get; set; } = [];
+    public List<ClearWaveTrigger> Triggers { get; set; } = [];
+    public float Duration { get; set; } = Match3Keys.ClearDuration;
+    public int Points { get; set; }
+    public bool ScoreDispatched { get; set; }
+}
+
 /// <summary>Result of evaluating a board state or a player swap.</summary>
 public sealed record MatchResolution(
     IReadOnlyList<CellPos> ClearedCells,
     IReadOnlyList<SpecialSpawn> Spawns,
-    int BasePoints)
+    int BasePoints,
+    IReadOnlyList<ClearWave>? Waves = null)
 {
     /// <summary>Whether any clear or special combo occurred.</summary>
     public bool HasMatches => ClearedCells.Count > 0;
 
+    /// <summary>Ordered sequential clear waves (BFS-layered special chain reactions).</summary>
+    public IReadOnlyList<ClearWave> OrderedWaves => Waves ?? [];
+
     /// <summary>Empty resolution representing no matches.</summary>
-    public static MatchResolution Empty { get; } = new([], [], 0);
+    public static MatchResolution Empty { get; } = new([], [], 0, []);
 }
 
 /// <summary>
@@ -26,6 +51,23 @@ public sealed record MatchResolution(
 /// </summary>
 public static class MatchResolver
 {
+    public const float NormalWaveDuration = 0.30f;
+    public const float SpecialWaveDuration = 0.44f;
+    public const float ColorBombWaveDuration = 0.72f;
+
+    private static readonly JsonSerializerOptions _waveJsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
+
+    /// <summary>Serializes sequential clear waves for Origo SND persistence.</summary>
+    public static string SerializeWaves(IReadOnlyList<ClearWave> waves) =>
+        JsonSerializer.Serialize(waves, _waveJsonOptions);
+
+    /// <summary>Deserializes sequential clear waves from Origo SND data.</summary>
+    public static List<ClearWave> DeserializeWaves(string? json) =>
+        string.IsNullOrWhiteSpace(json) ? [] : (JsonSerializer.Deserialize<List<ClearWave>>(json, _waveJsonOptions) ?? []);
+
     /// <summary>
     ///     Evaluates the board for matches or direct special-tile swap combos.
     ///     When <paramref name="swapA" /> and <paramref name="swapB" /> are supplied,
@@ -53,12 +95,15 @@ public static class MatchResolver
             grid[a.X, a.Y] is { } tileA && grid[b.X, b.Y] is { } tileB)
         {
             var preTriggered = new HashSet<CellPos>();
-            if (TryResolveDirectSpecialSwap(grid, a, tileA, b, tileB, clearSet, preTriggered, augments, out var comboBonus))
+            var initialTriggers = new List<ClearWaveTrigger>();
+            if (TryResolveDirectSpecialSwap(grid, a, tileA, b, tileB, clearSet, preTriggered, initialTriggers, augments, out var comboBonus))
             {
                 bonusPoints += comboBonus;
-                ExpandSpecialChains(grid, clearSet, preTriggered, nextInt, augments);
+                var waves = BuildSequentialWaves(grid, clearSet, preTriggered, initialTriggers, nextInt, augments);
                 var cleared = SortedCells(clearSet);
-                return new MatchResolution(cleared, spawns, cleared.Count * 15 + bonusPoints);
+                var totalPoints = cleared.Count * 15 + bonusPoints;
+                DistributeWavePoints(waves, totalPoints);
+                return new MatchResolution(cleared, spawns, totalPoints, waves);
             }
         }
 
@@ -95,11 +140,14 @@ public static class MatchResolver
         if (clearSet.Count == 0)
             return MatchResolution.Empty;
 
-        // 4. Recursively detonate any pre-existing special tiles caught in the clear set.
-        ExpandSpecialChains(grid, clearSet, [], nextInt, augments);
+        // 4. Build sequential BFS waves: special tiles clear IMMEDIATELY in the wave that hits them,
+        //    and their chain effects detonate from their coordinates on the very next wave!
+        var matchWaves = BuildSequentialWaves(grid, clearSet, [], [], nextInt, augments);
 
         var finalCleared = SortedCells(clearSet);
-        return new MatchResolution(finalCleared, spawns, finalCleared.Count * 10 + bonusPoints);
+        var finalPoints = finalCleared.Count * 10 + bonusPoints;
+        DistributeWavePoints(matchWaves, finalPoints);
+        return new MatchResolution(finalCleared, spawns, finalPoints, matchWaves);
     }
 
     /// <summary>
@@ -120,16 +168,20 @@ public static class MatchResolver
             return MatchResolution.Empty;
 
         var clearSet = new HashSet<CellPos>();
+        var initialTriggers = new List<ClearWaveTrigger>();
         var bonus = 0;
         switch (skillId)
         {
             case "active_pinpoint_bomb":
                 AddArea(grid, target, radius: augments?.BombRadius ?? 1, clearSet);
+                initialTriggers.Add(new ClearWaveTrigger { X = target.X, Y = target.Y, Kind = SpecialKind.Bomb3x3 });
                 bonus = 120;
                 break;
             case "active_cross_laser":
                 AddRow(grid, target.Y, clearSet);
                 AddCol(grid, target.X, clearSet);
+                initialTriggers.Add(new ClearWaveTrigger { X = target.X, Y = target.Y, Kind = SpecialKind.LineH });
+                initialTriggers.Add(new ClearWaveTrigger { X = target.X, Y = target.Y, Kind = SpecialKind.LineV });
                 bonus = 180;
                 break;
             default:
@@ -139,9 +191,11 @@ public static class MatchResolver
         if (clearSet.Count == 0)
             return MatchResolution.Empty;
 
-        ExpandSpecialChains(grid, clearSet, [], nextInt, augments);
+        var waves = BuildSequentialWaves(grid, clearSet, [], initialTriggers, nextInt, augments);
         var finalCleared = SortedCells(clearSet);
-        return new MatchResolution(finalCleared, [], finalCleared.Count * 14 + bonus);
+        var skillPoints = finalCleared.Count * 14 + bonus;
+        DistributeWavePoints(waves, skillPoints);
+        return new MatchResolution(finalCleared, [], skillPoints, waves);
     }
 
     private static void Find2x2Squares(
@@ -201,6 +255,7 @@ public static class MatchResolver
         TileCell tileB,
         HashSet<CellPos> clearSet,
         HashSet<CellPos> preTriggered,
+        List<ClearWaveTrigger> initialTriggers,
         AugmentBuildStats? augments,
         out int bonusPoints)
     {
@@ -216,10 +271,17 @@ public static class MatchResolver
         {
             preTriggered.Add(posA);
             preTriggered.Add(posB);
+            var allTargets = new List<CellPos>();
             for (var x = 0; x < width; x++)
                 for (var y = 0; y < height; y++)
                     if (grid[x, y] is not null)
-                        clearSet.Add(new CellPos(x, y));
+                    {
+                        var p = new CellPos(x, y);
+                        clearSet.Add(p);
+                        if (p != posA && p != posB)
+                            allTargets.Add(p);
+                    }
+            initialTriggers.Add(new ClearWaveTrigger { X = posA.X, Y = posA.Y, Kind = SpecialKind.ColorBomb, TargetColor = -1, TargetCells = allTargets });
             bonusPoints = 500;
             return true;
         }
@@ -252,6 +314,14 @@ public static class MatchResolver
                     AddArea(grid, cell, radius: 1, clearSet);
             }
 
+            initialTriggers.Add(new ClearWaveTrigger
+            {
+                X = bombPos.X,
+                Y = bombPos.Y,
+                Kind = SpecialKind.ColorBomb,
+                TargetColor = targetColor,
+                TargetCells = matchingCells
+            });
             bonusPoints = partner.Special == SpecialKind.None ? 150 : 300;
             return true;
         }
@@ -273,6 +343,8 @@ public static class MatchResolver
             // Cross clear (full row + full column at posB)
             AddRow(grid, posB.Y, clearSet);
             AddCol(grid, posB.X, clearSet);
+            initialTriggers.Add(new ClearWaveTrigger { X = posB.X, Y = posB.Y, Kind = SpecialKind.LineH });
+            initialTriggers.Add(new ClearWaveTrigger { X = posB.X, Y = posB.Y, Kind = SpecialKind.LineV });
             bonusPoints = 180;
             return true;
         }
@@ -286,6 +358,9 @@ public static class MatchResolver
                 AddCol(grid, posB.X + d, clearSet);
             }
 
+            initialTriggers.Add(new ClearWaveTrigger { X = posB.X, Y = posB.Y, Kind = SpecialKind.Bomb3x3 });
+            initialTriggers.Add(new ClearWaveTrigger { X = posB.X, Y = posB.Y, Kind = SpecialKind.LineH });
+            initialTriggers.Add(new ClearWaveTrigger { X = posB.X, Y = posB.Y, Kind = SpecialKind.LineV });
             bonusPoints = 250;
             return true;
         }
@@ -294,6 +369,7 @@ public static class MatchResolver
         {
             // 5x5 mega blast around posB
             AddArea(grid, posB, radius: 2, clearSet);
+            initialTriggers.Add(new ClearWaveTrigger { X = posB.X, Y = posB.Y, Kind = SpecialKind.Bomb3x3 });
             bonusPoints = 240;
             return true;
         }
@@ -301,50 +377,178 @@ public static class MatchResolver
         return false;
     }
 
-    private static void ExpandSpecialChains(
+    /// <summary>
+    ///     Expands special-tile chain reactions in strict BFS depth layers:
+    ///     Every cell hit in Wave k (INCLUDING special tiles themselves!) clears IMMEDIATELY in Wave k,
+    ///     while any hit special tiles fire their own chain-reaction effects from their coordinates in Wave k+1!
+    /// </summary>
+    private static List<ClearWave> BuildSequentialWaves(
         TileCell?[,] grid,
         HashSet<CellPos> clearSet,
         HashSet<CellPos> preTriggered,
+        List<ClearWaveTrigger> initialTriggers,
         Func<int, int>? nextInt,
         AugmentBuildStats? augments)
     {
+        var waves = new List<ClearWave>();
         var triggered = new HashSet<CellPos>(preTriggered);
-        var queue = new Queue<CellPos>(clearSet);
+        var assignedToWave = new HashSet<CellPos>();
 
-        while (queue.Count > 0)
+        // Wave 0 clears ALL initially matched cells immediately (including any special tiles in the match!),
+        // and queues any un-triggered special tiles inside those cells to fire their effects in Wave 1.
+        var wave0Cells = SortedCells(clearSet);
+        var frontier = new List<CellPos>();
+        foreach (var pos in wave0Cells)
         {
-            var pos = queue.Dequeue();
-            if (!triggered.Add(pos))
-                continue;
-            if (grid[pos.X, pos.Y] is not { } tile || tile.Special == SpecialKind.None)
-                continue;
+            assignedToWave.Add(pos);
+            if (!triggered.Contains(pos) && grid[pos.X, pos.Y] is { } tile && tile.Special != SpecialKind.None)
+                frontier.Add(pos);
+        }
 
-            var added = new HashSet<CellPos>();
-            if (tile.Special == SpecialKind.ColorBomb)
+        if (wave0Cells.Count > 0 || initialTriggers.Count > 0)
+        {
+            waves.Add(new ClearWave
             {
-                var targetColor = PickMostFrequentColor(grid, nextInt);
-                if (targetColor >= 0)
+                Cells = [.. wave0Cells],
+                Triggers = initialTriggers,
+                Duration = ComputeWaveDuration(initialTriggers)
+            });
+        }
+
+        // BFS layer by layer: all specials in `frontier` detonate SIMULTANEOUSLY at their coordinates,
+        // clearing every newly hit cell immediately (including newly hit specials, which fire in the NEXT wave!).
+        while (frontier.Count > 0)
+        {
+            var waveTriggers = new List<ClearWaveTrigger>();
+            var waveNewCells = new HashSet<CellPos>();
+            var nextFrontier = new List<CellPos>();
+
+            foreach (var pos in frontier)
+            {
+                if (!triggered.Add(pos))
+                    continue;
+                if (grid[pos.X, pos.Y] is not { } tile || tile.Special == SpecialKind.None)
+                    continue;
+
+                var added = new HashSet<CellPos>();
+                if (tile.Special == SpecialKind.ColorBomb)
                 {
-                    AddAllOfColor(grid, targetColor, added);
-                    if (augments?.AlchemyColorBomb == true)
+                    var targetColor = PickMostFrequentColor(grid, nextInt);
+                    var targetCells = new List<CellPos>();
+                    if (targetColor >= 0)
                     {
-                        var snapshot = new List<CellPos>(added);
-                        foreach (var c in snapshot)
-                            AddArea(grid, c, radius: 1, added);
+                        AddAllOfColor(grid, targetColor, added);
+                        targetCells.AddRange(SortedCells(added));
+                        if (augments?.AlchemyColorBomb == true)
+                        {
+                            var snapshot = new List<CellPos>(added);
+                            foreach (var c in snapshot)
+                                AddArea(grid, c, radius: 1, added);
+                        }
+                    }
+
+                    waveTriggers.Add(new ClearWaveTrigger
+                    {
+                        X = pos.X,
+                        Y = pos.Y,
+                        Kind = SpecialKind.ColorBomb,
+                        TargetColor = targetColor,
+                        TargetCells = targetCells
+                    });
+                }
+                else
+                {
+                    ApplySpecialEffect(grid, pos, tile.Special, added, augments);
+                    waveTriggers.Add(new ClearWaveTrigger
+                    {
+                        X = pos.X,
+                        Y = pos.Y,
+                        Kind = tile.Special
+                    });
+                }
+
+                foreach (var cell in added)
+                {
+                    clearSet.Add(cell);
+                    if (assignedToWave.Contains(cell))
+                        continue;
+
+                    // Clear the hit cell IMMEDIATELY in this wave, and if it's an un-triggered special,
+                    // queue its blast effect for the NEXT wave!
+                    waveNewCells.Add(cell);
+                    if (!triggered.Contains(cell) &&
+                        !frontier.Contains(cell) &&
+                        grid[cell.X, cell.Y] is { } hitTile &&
+                        hitTile.Special != SpecialKind.None &&
+                        !nextFrontier.Contains(cell))
+                    {
+                        nextFrontier.Add(cell);
                     }
                 }
             }
-            else
+
+            var finalizedCells = new List<CellPos>();
+            foreach (var c in SortedCells(waveNewCells))
             {
-                ApplySpecialEffect(grid, pos, tile.Special, added, augments);
+                if (assignedToWave.Add(c))
+                    finalizedCells.Add(c);
             }
 
-            foreach (var cell in added)
+            if (finalizedCells.Count > 0 || waveTriggers.Count > 0)
             {
-                if (clearSet.Add(cell))
-                    queue.Enqueue(cell);
+                waves.Add(new ClearWave
+                {
+                    Cells = finalizedCells,
+                    Triggers = waveTriggers,
+                    Duration = ComputeWaveDuration(waveTriggers)
+                });
+            }
+
+            frontier = nextFrontier;
+        }
+
+        return waves;
+    }
+
+    private static void DistributeWavePoints(List<ClearWave> waves, int totalPoints)
+    {
+        if (waves.Count == 0 || totalPoints <= 0)
+            return;
+
+        var totalWeight = 0;
+        foreach (var w in waves)
+            totalWeight += Math.Max(1, w.Cells.Count + w.Triggers.Count * 2);
+
+        var remaining = totalPoints;
+        for (var i = 0; i < waves.Count; i++)
+        {
+            if (i == waves.Count - 1)
+            {
+                waves[i].Points = Math.Max(1, remaining);
+            }
+            else
+            {
+                var weight = Math.Max(1, waves[i].Cells.Count + waves[i].Triggers.Count * 2);
+                var share = Math.Max(1, (int)MathF.Round(totalPoints * ((float)weight / totalWeight)));
+                share = Math.Min(share, Math.Max(1, remaining - (waves.Count - 1 - i)));
+                waves[i].Points = share;
+                remaining -= share;
             }
         }
+    }
+
+    private static float ComputeWaveDuration(List<ClearWaveTrigger> triggers)
+    {
+        var dur = NormalWaveDuration;
+        foreach (var t in triggers)
+        {
+            if (t.Kind == SpecialKind.ColorBomb)
+                return ColorBombWaveDuration;
+            if (t.Kind != SpecialKind.None)
+                dur = MathF.Max(dur, SpecialWaveDuration);
+        }
+
+        return dur;
     }
 
     private static void ApplySpecialEffect(

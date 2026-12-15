@@ -23,6 +23,9 @@ public partial class BattleArenaRenderer : Node
     private const float _dividerX = 5.95f;
     private const float _plazaScale = 0.65f; // Maps 2D arena [-6.6, +6.6] -> [-4.29, +4.29] inside the 9.35x9.35 plaza
 
+    /// <summary>True while combat projectiles or death bursts are still animating (used by the post-stage barrier).</summary>
+    public static bool HasActiveCombatProjectiles { get; private set; }
+
     private readonly Match3Entry _entry;
     private readonly Dictionary<int, EnemyVisual> _enemyVisuals = [];
     private readonly List<MercVisual> _mercVisuals = [];
@@ -67,6 +70,9 @@ public partial class BattleArenaRenderer : Node
         ArgumentNullException.ThrowIfNull(entry);
         _entry = entry;
     }
+
+    /// <inheritdoc />
+    public override void _ExitTree() => ResetVisuals();
 
     /// <inheritdoc />
     public override void _Process(double delta)
@@ -176,7 +182,8 @@ public partial class BattleArenaRenderer : Node
             _heroRecoilVelX = -(dirX / dirLen) * kick;
             _heroRecoilVelY = -(dirY / dirLen) * kick;
 
-            SpawnSilverBolt(heroOrigin, targetPos, attackDamage, hitRealEnemy);
+            SpawnSilverBolt(heroOrigin, targetPos, attackDamage, hitRealEnemy, targetEnemyId: hitRealEnemy ? attackTargetId : 0);
+            Match3AudioManager.Play(Match3Sfx.HeroShoot, isHeavy ? 0.88f : 1.04f);
         }
         else if (attackSeq < _lastAttackSeq)
         {
@@ -201,6 +208,7 @@ public partial class BattleArenaRenderer : Node
             var wardPos = new Vector3(_plazaCenterX, _plazaCenterY, _plazaWorldZ + 0.22f);
             SpawnShockRing(wardPos, new Color(0.55f, 0.85f, 1.0f), maxScale: 6.2f, lifetime: 0.36f);
             SpawnTimedParticleBurst(wardPos, Colors.White, new Color(0.45f, 0.80f, 1.0f), amount: 22, speed: 4.0f);
+            Match3AudioManager.Play(Match3Sfx.SanctumHit);
         }
         else if (sanctumHitSeq < _lastSanctumHitSeq)
         {
@@ -238,6 +246,7 @@ public partial class BattleArenaRenderer : Node
         UpdateShockRings(dt);
         UpdateOrbitBlades(dt);
         UpdateTimedFx(dt);
+        HasActiveCombatProjectiles = _projectiles.Count > 0 || _bursts.Count > 0;
     }
 
     private void BuildArenaStage(Node3D root)
@@ -326,7 +335,10 @@ public partial class BattleArenaRenderer : Node
                 {
                     Rig = rig,
                     Kind = state.Kind,
+                    MaxHp = state.MaxHp,
                     LastHp = state.Hp,
+                    DisplayedHp = state.Hp,
+                    IsBoss = state.IsBoss,
                     VisualX = targetPos.X,
                     VisualY = targetPos.Y,
                     VisualZ = targetPos.Z,
@@ -336,16 +348,27 @@ public partial class BattleArenaRenderer : Node
                 _enemyVisuals[state.Id] = vis;
             }
 
+            vis.LogicalPosX = state.PosX;
+            vis.LogicalPosY = state.PosY;
+            vis.LogicalDistance = state.Distance;
             if (state.Hp < vis.LastHp)
             {
-                vis.HitFlash = 1.0f;
-                var d = MathF.Max(0.01f, state.Distance);
-                var push = state.IsBoss ? 0.75f : 1.75f;
-                vis.VisualVelX += (state.PosX / d) * push;
-                vis.VisualVelY += (state.PosY / d) * push;
+                vis.LastHp = state.Hp;
+                if (vis.PendingImpactCount == 0)
+                {
+                    vis.DisplayedHp = state.Hp;
+                    vis.HitFlash = 1.0f;
+                    var d = MathF.Max(0.01f, state.Distance);
+                    var push = state.IsBoss ? 0.75f : 1.75f;
+                    vis.VisualVelX += (state.PosX / d) * push;
+                    vis.VisualVelY += (state.PosY / d) * push;
+                }
+            }
+            else if (vis.PendingImpactCount == 0)
+            {
+                vis.DisplayedHp = state.Hp;
             }
 
-            vis.LastHp = state.Hp;
             vis.HitFlash = MathF.Max(0f, vis.HitFlash - dt * 5.8f);
 
             var accX = (targetPos.X - vis.VisualX) * 115f - vis.VisualVelX * 16f;
@@ -355,6 +378,25 @@ public partial class BattleArenaRenderer : Node
             vis.VisualX += vis.VisualVelX * dt;
             vis.VisualY += vis.VisualVelY * dt;
             vis.VisualZ = Mathf.Lerp(vis.VisualZ, targetPos.Z, Mathf.Min(1f, dt * 10f));
+
+            // Smooth off-edge walk-in: enemies spawn outside the stone border and emerge naturally into the plaza!
+            var edgeDist = BattleRules.ArenaHalfExtent - MathF.Max(MathF.Abs(state.PosX), MathF.Abs(state.PosY));
+            if (edgeDist < -0.58f)
+            {
+                vis.Rig.Root.Visible = false;
+                continue;
+            }
+
+            vis.Rig.Root.Visible = true;
+            var enterAlpha = Mathf.Clamp((edgeDist + 0.58f) / 0.88f, 0f, 1f);
+            var enterShade = Mathf.Lerp(0.28f, 1.0f, enterAlpha);
+            vis.Rig.Sprite.Modulate = new Color(enterShade, enterShade, enterShade, enterAlpha);
+            vis.Rig.HpFill.Visible = edgeDist >= -0.05f;
+            if (vis.Rig.HpFill.GetParent() is Node3D hpParent)
+            {
+                // Keep HP bar crisp once inside the stone frame
+                _ = hpParent;
+            }
 
             // Per-species animated walk/flap/float motion (zero cheap rubber stretching!)
             float bobY = 0f;
@@ -413,17 +455,24 @@ public partial class BattleArenaRenderer : Node
             vis.Rig.Sprite.SetInstanceShaderParameter("danger_rim", !frozen && state.Distance < 2.2f ? 1.0f : 0.0f);
             vis.Rig.Sprite.SetInstanceShaderParameter("sway_strength", frozen ? 0.0f : vis.Rig.SwayStrength);
 
-            var ratio = state.MaxHp > 0 ? Mathf.Clamp((float)state.Hp / state.MaxHp, 0.01f, 1f) : 0.01f;
+            var ratio = vis.MaxHp > 0 ? Mathf.Clamp((float)vis.DisplayedHp / vis.MaxHp, 0.01f, 1f) : 0.01f;
             vis.Rig.HpFill.Scale = new Vector3(ratio, 1f, 1f);
             vis.Rig.HpFill.Position = new Vector3(-(1f - ratio) * vis.Rig.HpBarHalfWidth, vis.Rig.HpBarY, 0.02f);
         }
 
-        // Remove slain undead and burst them into crimson ash + silver sparks
+        // Remove slain undead ONLY once any in-flight projectile targeting them has impacted (Impact-Latched Death!).
         var removedIds = new List<int>();
         foreach (var (id, vis) in _enemyVisuals)
         {
             if (liveIds.Contains(id))
                 continue;
+
+            if (vis.PendingImpactCount > 0)
+            {
+                vis.PendingDeath = true;
+                vis.LastHp = 0;
+                continue;
+            }
 
             removedIds.Add(id);
             if (GodotObject.IsInstanceValid(vis.Rig.Root))
@@ -635,10 +684,13 @@ public partial class BattleArenaRenderer : Node
         });
     }
 
-    private void SpawnSilverBolt(Vector3 startPos, Vector3 targetWorldPos, int damage, bool hitRealEnemy)
+    private void SpawnSilverBolt(Vector3 startPos, Vector3 targetWorldPos, int damage, bool hitRealEnemy, int targetEnemyId = 0)
     {
         if (_fxRoot is null || !GodotObject.IsInstanceValid(_fxRoot))
             return;
+
+        if (targetEnemyId > 0 && _enemyVisuals.TryGetValue(targetEnemyId, out var latchedVis))
+            latchedVis.PendingImpactCount++;
 
         var isHeavy = damage >= 120;
         var coreColor = isHeavy ? new Color(1.0f, 0.90f, 0.55f) : new Color(0.85f, 0.96f, 1.0f);
@@ -690,6 +742,7 @@ public partial class BattleArenaRenderer : Node
             ArcHeight = 0.01f,
             ImpactColor = edgeColor,
             ImpactRing = hitRealEnemy,
+            TargetEnemyId = targetEnemyId,
             Age = 0f,
             Lifetime = travelTime
         });
@@ -1018,6 +1071,33 @@ public partial class BattleArenaRenderer : Node
             proj.Age += dt;
             if (!GodotObject.IsInstanceValid(proj.Node) || proj.Age >= proj.Lifetime)
             {
+                if (proj.TargetEnemyId > 0 && _enemyVisuals.TryGetValue(proj.TargetEnemyId, out var hitVis))
+                {
+                    hitVis.PendingImpactCount = Math.Max(0, hitVis.PendingImpactCount - 1);
+                    hitVis.HitFlash = 1.0f;
+                    hitVis.DisplayedHp = hitVis.LastHp;
+                    var d = MathF.Max(0.01f, hitVis.LogicalDistance);
+                    var push = hitVis.IsBoss ? 0.75f : 1.85f;
+                    hitVis.VisualVelX += (hitVis.LogicalPosX / d) * push;
+                    hitVis.VisualVelY += (hitVis.LogicalPosY / d) * push;
+
+                    if (hitVis.PendingDeath && hitVis.PendingImpactCount == 0)
+                    {
+                        if (GodotObject.IsInstanceValid(hitVis.Rig.Root))
+                        {
+                            SpawnDeathBurst(hitVis.Rig.Root.Position + new Vector3(0f, 0.24f, 0.08f), hitVis.Rig.BaseBurstColor);
+                            hitVis.Rig.Root.QueueFree();
+                        }
+
+                        Match3AudioManager.Play(Match3Sfx.EnemyKill);
+                        _enemyVisuals.Remove(proj.TargetEnemyId);
+                    }
+                    else
+                    {
+                        Match3AudioManager.Play(Match3Sfx.EnemyHit);
+                    }
+                }
+
                 if (proj.ImpactRing)
                 {
                     SpawnShockRing(proj.End, proj.ImpactColor, maxScale: proj.ImpactRingScale, lifetime: proj.ImpactRingLifetime);
@@ -1197,6 +1277,7 @@ public partial class BattleArenaRenderer : Node
         _orbitBlades.Clear();
         _timedFx.Clear();
         _renderedMercsKey = string.Empty;
+        HasActiveCombatProjectiles = false;
     }
 
     private static Vector3 ArenaToWorld(float posX, float posY)
@@ -1236,7 +1317,15 @@ public partial class BattleArenaRenderer : Node
     {
         public required GothicCharacterFactory.EnemyRig Rig { get; init; }
         public BattleEnemyKind Kind { get; init; }
+        public int MaxHp { get; init; }
         public int LastHp { get; set; }
+        public int DisplayedHp { get; set; }
+        public bool IsBoss { get; init; }
+        public int PendingImpactCount { get; set; }
+        public bool PendingDeath { get; set; }
+        public float LogicalPosX { get; set; }
+        public float LogicalPosY { get; set; }
+        public float LogicalDistance { get; set; }
         public float HitFlash { get; set; }
         public float VisualX { get; set; }
         public float VisualY { get; set; }
@@ -1256,6 +1345,7 @@ public partial class BattleArenaRenderer : Node
         public bool ImpactRing { get; init; }
         public float ImpactRingScale { get; init; } = 1.15f;
         public float ImpactRingLifetime { get; init; } = 0.24f;
+        public int TargetEnemyId { get; init; }
         public float Age { get; set; }
         public float Lifetime { get; init; }
     }

@@ -65,7 +65,7 @@ public static class BattleRules
 {
     public const float ArenaHalfExtent = 6.6f;
     public const float SanctumContactRadius = 1.15f;
-    public const float SpawnRingRadius = 6.45f;
+    public const float SpawnRingRadius = 7.45f;
 
     private static readonly JsonSerializerOptions _jsonOptions = new()
     {

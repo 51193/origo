@@ -297,6 +297,12 @@ public sealed class BoardApplySkillActiveStrategy : ActiveStrategyJsonBase<Board
                 };
                 chosen.SetData(Match3Keys.TileSpecial, (int)kind);
                 BoardStateHelper.SyncSpecialStrategy(chosen, kind);
+                BoardStateHelper.EmitGemEvent(
+                    entity,
+                    chosen.GetData<int>(Match3Keys.TileGridX),
+                    chosen.GetData<int>(Match3Keys.TileGridY),
+                    "chaos_recast",
+                    chosen.GetData<int>(Match3Keys.TileColor));
                 forged++;
             }
 
@@ -314,6 +320,7 @@ public sealed class BoardApplySkillActiveStrategy : ActiveStrategyJsonBase<Board
             tile.SetData(Match3Keys.TileColor, -1);
             tile.SetData(Match3Keys.TileSpecial, (int)SpecialKind.ColorBomb);
             BoardStateHelper.SyncSpecialStrategy(tile, SpecialKind.ColorBomb);
+            BoardStateHelper.EmitGemEvent(entity, target.X, target.Y, "prism_alchemy", -1);
             return ActiveStrategyResults.Ok();
         }
 

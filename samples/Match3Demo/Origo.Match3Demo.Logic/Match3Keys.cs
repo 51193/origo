@@ -92,6 +92,15 @@ public static class Match3Keys
     public const string SwapEntityB = "board.swap_entity_b";
     public const string PendingClears = "board.pending_clears";
     public const string PendingSpecials = "board.pending_specials";
+    public const string BoardClearWavesJson = "board.clear_waves_json";
+    public const string BoardClearWaveIndex = "board.clear_wave_index";
+    public const string BoardClearWaveSeq = "board.clear_wave_seq";
+    public const string BoardGemEventsJson = "board.gem_events_json";
+    public const string BoardGemEventSeq = "board.gem_event_seq";
+    public const string BoardVisualBarrierEnabled = "board.visual_barrier_enabled";
+    public const string BoardVisualBusy = "board.visual_busy";
+    public const string BattleVisualBusy = "battle.visual_busy";
+    public const string BoardFallSettled = "board.fall_settled";
 
     // Tile entity data keys
     public const string TileKind = "tile.kind";
@@ -103,6 +112,7 @@ public static class Match3Keys
     public const string TileSpecial = "tile.special";
     public const string TileSelected = "tile.selected";
     public const string TileClearing = "tile.clearing";
+    public const string TileCleared = "tile.cleared";
     public const string TileLocked = "tile.locked";
 
     // HUD observer entity data keys
@@ -142,6 +152,7 @@ public static class Match3Keys
     public const string BattleStageStartScore = "battle.stage_start_score";
     public const string BattleStageTookHit = "battle.stage_took_hit";
     public const string BattleStageBossSpawned = "battle.stage_boss_spawned";
+    public const string BattleStageClearPending = "battle.stage_clear_pending";
     public const string BattleGold = "battle.gold";
     public const string BattleShopOpen = "battle.shop_open";
     public const string BattleShopOffersJson = "battle.shop_offers_json";
@@ -192,7 +203,7 @@ public static class Match3Keys
     // Animation durations (seconds)
     public const float SwapDuration = 0.16f;
     public const float RevertDuration = 0.16f;
-    public const float ClearDuration = 0.22f;
+    public const float ClearDuration = 0.30f;
     public const float FallDuration = 0.24f;
     public const float ShuffleDuration = 0.28f;
 

@@ -79,7 +79,8 @@ public static class BoardStateHelper
             .SetInt(Match3Keys.TileColor, color)
             .SetInt(Match3Keys.TileSpecial, (int)special)
             .SetBool(Match3Keys.TileSelected, false)
-            .SetBool(Match3Keys.TileClearing, false);
+            .SetBool(Match3Keys.TileClearing, false)
+            .SetBool(Match3Keys.TileCleared, false);
 
         var specialStrategy = Match3Keys.SpecialStrategyFor(special);
         if (specialStrategy is not null)
@@ -157,6 +158,8 @@ public static class BoardStateHelper
         board.RemoveData(Match3Keys.SwapEntityB);
         board.RemoveData(Match3Keys.PendingClears);
         board.RemoveData(Match3Keys.PendingSpecials);
+        board.RemoveData(Match3Keys.BoardClearWavesJson);
+        board.RemoveData(Match3Keys.BoardClearWaveIndex);
     }
 
     /// <summary>Serializes a list of cleared cells as a compact string for TypedData persistence.</summary>
@@ -233,6 +236,25 @@ public static class BoardStateHelper
 
         return result;
     }
+
+    /// <summary>Appends a typed gem visual/audio event to the board entity for the presentation layer.</summary>
+    public static void EmitGemEvent(ISndEntity board, int x, int y, string kind, int color = -1)
+    {
+        ArgumentNullException.ThrowIfNull(board);
+        var list = DeserializeGemEvents(board.TryGetData<string>(Match3Keys.BoardGemEventsJson).value);
+        // Cap queue to latest 16 events so stale unconsumed events in headless runs never grow unbounded.
+        if (list.Count >= 16)
+            list.RemoveRange(0, list.Count - 15);
+        list.Add(new BoardGemEvent { X = x, Y = y, Kind = kind, Color = color });
+        board.SetData(Match3Keys.BoardGemEventsJson, System.Text.Json.JsonSerializer.Serialize(list));
+        board.SetData(Match3Keys.BoardGemEventSeq, board.TryGetData<int>(Match3Keys.BoardGemEventSeq).value + 1);
+    }
+
+    /// <summary>Deserializes pending gem transform/forge/curse events from the board entity.</summary>
+    public static List<BoardGemEvent> DeserializeGemEvents(string? json) =>
+        string.IsNullOrWhiteSpace(json)
+            ? []
+            : (System.Text.Json.JsonSerializer.Deserialize<List<BoardGemEvent>>(json) ?? []);
 
     /// <summary>Evaluates the current <see cref="AugmentBuildStats" /> from the session's <c>battle</c> entity.</summary>
     public static AugmentBuildStats GetAugmentStats(ISndEntity anyEntity)
