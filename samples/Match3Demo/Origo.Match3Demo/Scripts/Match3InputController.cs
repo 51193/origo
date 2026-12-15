@@ -132,11 +132,16 @@ public partial class Match3InputController : Node
             return;
 
         if (battle is not null &&
-            (battle.TryGetData<bool>(Match3Keys.BattleGameOver).value || BoardStateHelper.IsDraftPending(battle)))
+            (battle.TryGetData<bool>(Match3Keys.BattleGameOver).value ||
+             battle.TryGetData<bool>(Match3Keys.BattleShopOpen).value ||
+             BoardStateHelper.IsDraftPending(battle)))
         {
             PendingTargetSkillId = null;
             return;
         }
+
+        if (Match3EffectsController.GameBoxOpenAmount > 0.10f)
+            return;
 
         if (!string.Equals(board.GetData<string>(Match3Keys.BoardPhase), Match3Keys.PhaseReady, StringComparison.Ordinal))
             return;
@@ -170,9 +175,12 @@ public partial class Match3InputController : Node
         if (hitEntity.TryGetData<bool>(Match3Keys.TileLocked).value)
         {
             TileVisualSyncStrategy.TriggerLockClank(hitEntity);
+            Match3AudioManager.Play(Match3Sfx.CurseLock, 1.35f);
             ClearSelection(session);
             return;
         }
+
+        Match3AudioManager.Play(Match3Sfx.TileSelect);
 
         _dragTileName = hitName;
         _dragStartWorld = ProjectScreenToBoardPlane(screenPos) ?? Vector2.Zero;
@@ -407,7 +415,7 @@ public partial class Match3InputController : Node
 
         var origin = camera.ProjectRayOrigin(screenPos);
         var dir = camera.ProjectRayNormal(screenPos);
-        var query = PhysicsRayQueryParameters3D.Create(origin, origin + dir * 60f);
+        var query = PhysicsRayQueryParameters3D.Create(origin, origin + dir * 85f);
         query.CollideWithAreas = true;
         query.CollideWithBodies = false;
 

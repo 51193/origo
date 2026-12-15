@@ -24,14 +24,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   campaign + Endless Mode), 6 base weapons with Vampire-Survivors-style Blood-Moon
   Forge super-weapon evolutions and 2 Prismatic god-weapons, 6 relic accessories,
   4 Gothic mercenaries with gem-color Match-3 synergy (plus Amethyst full-squad
-  bursts), anti-jitter firing-stance animations and bespoke Gothic projectile VFX,
-  a categorized post-stage Black Market Shop, a 46-augment Hextech-style draft
+  bursts), silhouette rim outlines, off-edge enemy walk-in, impact-latched
+  combat sync, anti-jitter firing-stance animations and bespoke Gothic
+  projectile VFX, a chamfered PBR 3D hinged tabletop collector's box under
+  unified cold moonlight with Gothic window mullions and billowing curtain
+  shadows, a diegetic 4-compartment 3D Black Market Shop with interactive 3D
+  item plaques inside the opened box, a procedural Gothic audio engine with
+  22 synthesized sound effects and mute toggle, a 46-augment Hextech-style draft
   system with independent per-slot rerolls, Silver/Gold/Prismatic tiers,
   multi-stage prerequisite chains, live board expansion (8x8 → 9x9 → 10x10), and
   cooldown active skills (`Q`/`W`/`E`), multi-match special tiles (`LineH`,
-  `LineV`, `Bomb3x3`, `ColorBomb`) with combos and chain reactions, cross-entity
-  score observation, session flow state machine, deferred spawning, and anytime /
-  mid-cascade Save/Load.
+  `LineV`, `Bomb3x3`, `ColorBomb`) with instant-clear sequential BFS chain
+  waves, 3-phase ColorBomb Astrolabe VFX, bespoke gem-transformation animations,
+  physical-fall animation barrier, cross-entity score observation, session flow
+  state machine, deferred spawning, and anytime / mid-cascade Save/Load.
 
 - **Evolution Demo organ visuals, live neural graph, observation tools, and
   Origo showcase upgrades** — `EvolutionWorldView` now tracks dynamic viewport

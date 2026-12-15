@@ -5,6 +5,7 @@ using Origo.Core.Abstractions.Entity;
 using Origo.Core.Abstractions.Lifecycle;
 using Origo.GodotAdapter;
 using Origo.Match3Demo.Logic;
+using Origo.Match3Demo.Logic.Strategies;
 
 namespace Origo.Match3Demo;
 
@@ -18,21 +19,39 @@ public partial class Match3EffectsController : Node
 {
     private const int _maxShardsPerBurst = 48;
 
+    /// <summary>Desired open/closed state of the 3D tabletop game box (driven by shop transitions).</summary>
+    public static bool TargetBoxOpen { get; set; }
+
+    /// <summary>Current normalized 3D tabletop game-box openness in [0, 1].</summary>
+    public static float GameBoxOpenAmount { get; private set; }
+
+    /// <summary>Hinged 3D transform applied to the left lid (Match-3 board + all gems) when the box opens.</summary>
+    public static Transform3D LeftLidTransform { get; private set; } = Transform3D.Identity;
+
     private readonly Match3Entry _entry;
     private readonly List<ActiveShard> _shards = [];
     private readonly List<ActiveWave> _waves = [];
     private readonly List<ActiveLightFlash> _flashes = [];
+    private readonly List<ActiveColorBombSequence> _colorBombs = [];
     private readonly Random _vfxRng = new(20261213);
 
     private ISessionRun? _trackedSession;
     private int _lastScore;
+    private int _lastWaveSeq;
+    private int _lastGemEventSeq;
+    private string _lastBoardPhase = string.Empty;
     private float _elapsed;
 
-    // Camera shake state
+    // Camera shake & 3D Game-Box state
     private Camera3D? _trackedCamera;
     private Transform3D _baseCameraTransform;
     private float _baseCameraFov = 46f;
     private float _shakeTrauma;
+    private OmniLight3D? _boxInteriorLight;
+    private GothicCharacterFactory.MoonlightAtmosphereRig? _moonRig;
+    private Transform3D _baseBoardFrameTransform;
+    private bool _capturedBoardFrameBase;
+    private float _boxProgress;
 
     // Floating combo callout UI
     private CanvasLayer? _calloutLayer;
@@ -81,6 +100,9 @@ public partial class Match3EffectsController : Node
     }
 
     /// <inheritdoc />
+    public override void _ExitTree() => ResetVfxState();
+
+    /// <inheritdoc />
     public override void _Process(double delta)
     {
         if (!_entry.Context.Persistence.Lifecycle.IsBootstrapCompleted)
@@ -99,15 +121,21 @@ public partial class Match3EffectsController : Node
             return;
 
         EnsureBoardDeckBuilt(stage, board);
-        UpdateAmbientLight(stage);
+        EnsureTabletopGameBoxBuilt(stage);
         TrackCamera(stage);
 
         var score = board.GetData<int>(Match3Keys.BoardScore);
+        var waveSeq = board.TryGetData<int>(Match3Keys.BoardClearWaveSeq).value;
+        var gemEventSeq = board.TryGetData<int>(Match3Keys.BoardGemEventSeq).value;
+        var curPhase = board.GetData<string>(Match3Keys.BoardPhase);
         if (!ReferenceEquals(session, _trackedSession))
         {
             // Session changed (initial boot or Save/Load): sync baseline silently without false shake.
             _trackedSession = session;
             _lastScore = score;
+            _lastWaveSeq = waveSeq;
+            _lastGemEventSeq = gemEventSeq;
+            _lastBoardPhase = curPhase;
             _shakeTrauma = 0f;
             ResetVfxState();
         }
@@ -115,19 +143,218 @@ public partial class Match3EffectsController : Node
         {
             // Board reset (New Game): sync baseline silently.
             _lastScore = score;
+            _lastWaveSeq = waveSeq;
+            _lastGemEventSeq = gemEventSeq;
+            _lastBoardPhase = curPhase;
             _shakeTrauma = 0f;
+            ResetVfxState();
         }
-        else if (score > _lastScore)
+        else
         {
-            var deltaScore = score - _lastScore;
-            _lastScore = score;
-            var combo = Math.Max(1, board.GetData<int>(Match3Keys.BoardCombo));
-            OnScoreBurst(session, board, stage, deltaScore, combo);
+            if (!string.Equals(curPhase, _lastBoardPhase, StringComparison.Ordinal))
+            {
+                if (string.Equals(curPhase, Match3Keys.PhaseSwapping, StringComparison.Ordinal))
+                    Match3AudioManager.Play(Match3Sfx.TileSwap);
+                else if (string.Equals(curPhase, Match3Keys.PhaseReverting, StringComparison.Ordinal))
+                    Match3AudioManager.Play(Match3Sfx.TileRevert);
+                _lastBoardPhase = curPhase;
+            }
+
+            if (score > _lastScore)
+            {
+                var deltaScore = score - _lastScore;
+                _lastScore = score;
+                var combo = Math.Max(1, board.GetData<int>(Match3Keys.BoardCombo));
+                var scoreFactor = Mathf.Log(1f + deltaScore / 35f) * 0.24f;
+                var comboFactor = (combo - 1) * 0.14f;
+                _shakeTrauma = Mathf.Min(1.0f, _shakeTrauma + Mathf.Clamp(0.14f + scoreFactor + comboFactor, 0.14f, 0.72f));
+                TriggerCallout(deltaScore, combo);
+            }
+
+            if (waveSeq > _lastWaveSeq)
+            {
+                _lastWaveSeq = waveSeq;
+                var combo = Math.Max(1, board.GetData<int>(Match3Keys.BoardCombo));
+                OnClearWaveActivated(session, board, stage, combo, waveSeq);
+            }
+            else if (waveSeq < _lastWaveSeq)
+            {
+                _lastWaveSeq = waveSeq;
+            }
+
+            if (gemEventSeq > _lastGemEventSeq)
+            {
+                var newCount = Math.Min(16, gemEventSeq - _lastGemEventSeq);
+                _lastGemEventSeq = gemEventSeq;
+                OnGemEventsEmitted(session, board, stage, newCount);
+            }
+            else if (gemEventSeq < _lastGemEventSeq)
+            {
+                _lastGemEventSeq = gemEventSeq;
+            }
         }
 
+        UpdateTabletopGameBox(stage, dt);
+        UpdateMoonlightAtmosphere();
         UpdateCameraShake(dt);
+        UpdateColorBombSequences(board, stage, dt);
         UpdateVfx(dt);
         UpdateCallout(dt);
+        SyncAnimationBarrier(session, board);
+    }
+
+    private void SyncAnimationBarrier(ISessionRun session, ISndEntity board)
+    {
+        // Register presentation-layer Animation Barrier:
+        // - BoardFallSettled waits for physical gem gravity + bounce settle
+        // - BoardVisualBusy ONLY tracks board-side multi-stage VFX (ColorBomb), NEVER blocking on right-side battle particles!
+        // - BattleVisualBusy tracks battle projectiles/death bursts solely for deferring the post-stage Shop!
+        board.SetData(Match3Keys.BoardVisualBarrierEnabled, true);
+
+        var allSettled = true;
+        foreach (var entity in session.GetEntities())
+        {
+            if (entity.IsPendingKill || !entity.Name.StartsWith(Match3Keys.TileNamePrefix, StringComparison.Ordinal))
+                continue;
+            if (!TileVisualSyncStrategy.IsTilePhysicallySettled(entity))
+            {
+                allSettled = false;
+                break;
+            }
+        }
+
+        board.SetData(Match3Keys.BoardFallSettled, allSettled);
+        board.SetData(Match3Keys.BoardVisualBusy, _colorBombs.Count > 0);
+        board.SetData(Match3Keys.BattleVisualBusy, BattleArenaRenderer.HasActiveCombatProjectiles);
+    }
+
+    private void EnsureTabletopGameBoxBuilt(Node3D stage)
+    {
+        if (stage.GetNodeOrNull<Node3D>("GameBoxInterior") is null)
+        {
+            _boxInteriorLight = GothicCharacterFactory.BuildTabletopGameBox(stage);
+            var frame = stage.GetNodeOrNull<Node3D>("BoardFrame");
+            if (frame is not null)
+            {
+                _baseBoardFrameTransform = frame.Transform;
+                _capturedBoardFrameBase = true;
+            }
+        }
+
+        if (stage.GetNodeOrNull<Node3D>("MoonlightAtmosphereRig") is null)
+            _moonRig = GothicCharacterFactory.BuildMoonlightAtmosphere(stage);
+    }
+
+    private void UpdateMoonlightAtmosphere()
+    {
+        if (_moonRig is null)
+            return;
+
+        // Occasional gentle night-breeze gusts sweeping the curtains every ~8-12s
+        var gustEnvelope = MathF.Max(0f, MathF.Sin(_elapsed * 0.31f) * MathF.Sin(_elapsed * 0.17f + 0.9f));
+        var gust = gustEnvelope * gustEnvelope;
+
+        for (var i = 0; i < _moonRig.LeftCurtains.Count; i++)
+        {
+            var strip = _moonRig.LeftCurtains[i];
+            if (!GodotObject.IsInstanceValid(strip))
+                continue;
+            // Lower strips billow further inward with natural phase lag
+            var weight = 0.25f + i * 0.30f;
+            var phase = _elapsed * 1.45f - i * 0.65f;
+            var idleSway = MathF.Sin(phase) * 0.22f * weight;
+            var gustPush = (1.85f + 0.90f * MathF.Sin(phase * 1.35f)) * gust * weight;
+            strip.Position = new Vector3(-14.2f + idleSway + gustPush, 6.8f - i * 4.5f, -0.25f);
+            strip.RotationDegrees = new Vector3(0f, 0f, -2.5f * idleSway - 6.5f * gust * weight);
+        }
+
+        for (var i = 0; i < _moonRig.RightCurtains.Count; i++)
+        {
+            var strip = _moonRig.RightCurtains[i];
+            if (!GodotObject.IsInstanceValid(strip))
+                continue;
+            var weight = 0.25f + i * 0.28f;
+            var phase = _elapsed * 1.32f - i * 0.72f + 1.4f;
+            var idleSway = MathF.Sin(phase) * 0.20f * weight;
+            var gustPush = (1.65f + 0.80f * MathF.Sin(phase * 1.25f)) * gust * weight;
+            strip.Position = new Vector3(14.4f - idleSway - gustPush, 6.8f - i * 4.5f, -0.25f);
+            strip.RotationDegrees = new Vector3(0f, 0f, 2.2f * idleSway + 5.8f * gust * weight);
+        }
+
+        foreach (var mote in _moonRig.Motes)
+        {
+            if (!GodotObject.IsInstanceValid(mote.Node))
+                continue;
+            var t = _elapsed * mote.Speed + mote.Phase;
+            var dx = MathF.Sin(t * 0.85f) * 0.55f + gust * 0.45f;
+            var dy = MathF.Cos(t * 0.62f) * 0.42f;
+            var dz = MathF.Sin(t * 0.48f) * 0.25f;
+            mote.Node.Position = mote.BasePos + new Vector3(dx, dy, dz);
+            var s = 0.75f + 0.35f * MathF.Sin(t * 1.9f);
+            mote.Node.Scale = Vector3.One * s;
+        }
+    }
+
+    private void UpdateTabletopGameBox(Node3D stage, float dt)
+    {
+        var target = TargetBoxOpen ? 1f : 0f;
+        var step = dt * (TargetBoxOpen ? 1.55f : 1.90f);
+        _boxProgress = _boxProgress < target
+            ? MathF.Min(target, _boxProgress + step)
+            : MathF.Max(target, _boxProgress - step);
+
+        // Smooth cubic ease for heavy wooden hinged box lids swinging open along the center seam!
+        var eased = _boxProgress * _boxProgress * (3f - 2f * _boxProgress);
+        GameBoxOpenAmount = eased;
+
+        if (_boxInteriorLight is not null && GodotObject.IsInstanceValid(_boxInteriorLight))
+            _boxInteriorLight.LightEnergy = eased * 1.85f;
+
+        if (eased <= 0.0005f)
+        {
+            LeftLidTransform = Transform3D.Identity;
+            ApplyBoxLidTransforms(stage, Transform3D.Identity, Transform3D.Identity);
+            return;
+        }
+
+        // Left lid (Match-3 board) pivots open outward around left outer hinge (-5.80, 0, -0.35)
+        var leftPivot = new Vector3(-5.80f, 0f, -0.35f);
+        var leftRot = Basis.Identity.Rotated(Vector3.Up, -eased * Mathf.DegToRad(102f));
+        var leftXform = new Transform3D(Basis.Identity, leftPivot)
+            * new Transform3D(leftRot, Vector3.Zero)
+            * new Transform3D(Basis.Identity, -leftPivot);
+
+        // Right lid (2D Sanctum Plaza) pivots open outward around right outer hinge (+16.85, 0, -0.35)
+        var rightPivot = new Vector3(16.85f, 0f, -0.35f);
+        var rightRot = Basis.Identity.Rotated(Vector3.Up, eased * Mathf.DegToRad(102f));
+        var rightXform = new Transform3D(Basis.Identity, rightPivot)
+            * new Transform3D(rightRot, Vector3.Zero)
+            * new Transform3D(Basis.Identity, -rightPivot);
+
+        LeftLidTransform = leftXform;
+        ApplyBoxLidTransforms(stage, leftXform, rightXform);
+    }
+
+    private void ApplyBoxLidTransforms(Node3D stage, Transform3D leftXform, Transform3D rightXform)
+    {
+        var frame = stage.GetNodeOrNull<Node3D>("BoardFrame");
+        if (frame is not null && GodotObject.IsInstanceValid(frame))
+        {
+            var baseFrame = _capturedBoardFrameBase ? _baseBoardFrameTransform : new Transform3D(Basis.Identity, new Vector3(0f, 0f, -0.62f));
+            frame.Transform = leftXform * baseFrame;
+        }
+
+        var decor = stage.GetNodeOrNull<Node3D>("BoardDecor");
+        if (decor is not null && GodotObject.IsInstanceValid(decor))
+            decor.Transform = leftXform;
+
+        var vfx = stage.GetNodeOrNull<Node3D>("VfxRoot");
+        if (vfx is not null && GodotObject.IsInstanceValid(vfx))
+            vfx.Transform = leftXform;
+
+        var arena = stage.GetNodeOrNull<Node3D>("BattleArenaRoot");
+        if (arena is not null && GodotObject.IsInstanceValid(arena))
+            arena.Transform = rightXform;
     }
 
     private static void EnsureBoardDeckBuilt(Node3D stage, ISndEntity board)
@@ -153,19 +380,6 @@ public partial class Match3EffectsController : Node
         decor.SetMeta("origo_board_size", width);
     }
 
-    private void UpdateAmbientLight(Node3D stage)
-    {
-        var light = stage.GetNodeOrNull<OmniLight3D>("AmbientSparkleLight");
-        if (light is null || !GodotObject.IsInstanceValid(light))
-            return;
-
-        light.Position = new Vector3(
-            Mathf.Sin(_elapsed * 0.72f) * 3.1f,
-            1.4f + Mathf.Cos(_elapsed * 0.51f) * 1.6f,
-            5.2f);
-        light.LightEnergy = 0.42f + 0.09f * Mathf.Sin(_elapsed * 1.4f);
-    }
-
     private void TrackCamera(Node3D stage)
     {
         var cam = stage.GetNodeOrNull<Camera3D>("Camera3D");
@@ -180,16 +394,8 @@ public partial class Match3EffectsController : Node
         }
     }
 
-    private void OnScoreBurst(ISessionRun session, ISndEntity board, Node3D stage, int deltaScore, int combo)
+    private void OnClearWaveActivated(ISessionRun session, ISndEntity board, Node3D stage, int combo, int waveSeq)
     {
-        // Trauma scales smoothly with both points earned and combo multiplier.
-        var scoreFactor = Mathf.Log(1f + deltaScore / 35f) * 0.28f;
-        var comboFactor = (combo - 1) * 0.16f;
-        var addedTrauma = Mathf.Clamp(0.16f + scoreFactor + comboFactor, 0.16f, 0.95f);
-        _shakeTrauma = Mathf.Min(1.0f, _shakeTrauma + addedTrauma);
-
-        TriggerCallout(deltaScore, combo);
-
         var vfxRoot = stage.GetNodeOrNull<Node3D>("VfxRoot");
         if (vfxRoot is null || !GodotObject.IsInstanceValid(vfxRoot))
             return;
@@ -198,7 +404,12 @@ public partial class Match3EffectsController : Node
         var height = board.GetData<int>(Match3Keys.BoardHeight);
         var cellSize = board.GetData<float>(Match3Keys.BoardCellSize);
 
-        var clearingTiles = new List<(Vector3 Pos, Color Color, SpecialKind Special)>();
+        var waves = MatchResolver.DeserializeWaves(board.TryGetData<string>(Match3Keys.BoardClearWavesJson).value);
+        var waveIdx = board.TryGetData<int>(Match3Keys.BoardClearWaveIndex).value;
+        var activeWave = (waveIdx >= 0 && waveIdx < waves.Count) ? waves[waveIdx] : null;
+
+        // Build lookup of currently clearing tiles for accurate gem colors
+        var tileColorMap = new Dictionary<CellPos, Color>();
         foreach (var entity in session.GetEntities())
         {
             if (!entity.Name.StartsWith(Match3Keys.TileNamePrefix, StringComparison.Ordinal))
@@ -208,59 +419,461 @@ public partial class Match3EffectsController : Node
 
             var gx = entity.GetData<int>(Match3Keys.TileGridX);
             var gy = entity.GetData<int>(Match3Keys.TileGridY);
-            var (wx, wy) = Match3Keys.GridToWorldXY(gx, gy, width, height, cellSize);
             var colorIdx = entity.GetData<int>(Match3Keys.TileColor);
             var special = (SpecialKind)entity.GetData<int>(Match3Keys.TileSpecial);
-            var color = special == SpecialKind.ColorBomb
-                ? new Color(1f, 0.72f, 1f)
+            tileColorMap[new CellPos(gx, gy)] = special == SpecialKind.ColorBomb
+                ? new Color(1f, 0.84f, 0.45f)
                 : GemMeshLibrary.GetGemColor(colorIdx);
-
-            clearingTiles.Add((new Vector3(wx, wy, 0.18f), color, special));
         }
 
-        if (clearingTiles.Count == 0)
+        var hasColorBomb = false;
+        var colorBombTargets = new HashSet<CellPos>();
+        if (activeWave is not null)
+        {
+            foreach (var trigger in activeWave.Triggers)
+            {
+                var (tx, ty) = Match3Keys.GridToWorldXY(trigger.X, trigger.Y, width, height, cellSize);
+                var origin = new Vector3(tx, ty, 0.24f);
+                var tColor = tileColorMap.TryGetValue(new CellPos(trigger.X, trigger.Y), out var tc)
+                    ? tc
+                    : new Color(0.95f, 0.80f, 0.42f);
+
+                switch (trigger.Kind)
+                {
+                    case SpecialKind.LineH:
+                        SpawnLaserBeam(vfxRoot, origin, horizontal: true, tColor, width * cellSize + 0.6f);
+                        Match3AudioManager.Play(Match3Sfx.LaserBlast);
+                        _shakeTrauma = Mathf.Min(1.0f, _shakeTrauma + 0.22f);
+                        break;
+                    case SpecialKind.LineV:
+                        SpawnLaserBeam(vfxRoot, origin, horizontal: false, tColor, height * cellSize + 0.6f);
+                        Match3AudioManager.Play(Match3Sfx.LaserBlast, 1.08f);
+                        _shakeTrauma = Mathf.Min(1.0f, _shakeTrauma + 0.22f);
+                        break;
+                    case SpecialKind.Bomb3x3:
+                        SpawnBlastSphere(vfxRoot, origin, new Color(0.95f, 0.56f, 0.16f), targetScale: 2.55f, duration: 0.40f);
+                        SpawnShockwaveRing(vfxRoot, origin, new Color(1.0f, 0.72f, 0.25f), targetScale: 3.1f, duration: 0.36f);
+                        SpawnFlashLight(vfxRoot, origin + new Vector3(0f, 0f, 1.4f), new Color(0.95f, 0.58f, 0.18f), 3.4f, 0.38f);
+                        Match3AudioManager.Play(Match3Sfx.BombBlast);
+                        _shakeTrauma = Mathf.Min(1.0f, _shakeTrauma + 0.32f);
+                        break;
+                    case SpecialKind.ColorBomb:
+                        hasColorBomb = true;
+                        foreach (var c in trigger.TargetCells)
+                            colorBombTargets.Add(c);
+                        StartColorBombSequence(vfxRoot, origin, trigger, width, height, cellSize, combo, waveSeq);
+                        Match3AudioManager.Play(Match3Sfx.ColorBombCharge);
+                        break;
+                }
+            }
+        }
+
+        // Spawn immediate crystal shards for non-ColorBomb cells (ColorBomb target gems shatter at Phase 3 t=0.68!)
+        var immediateCells = new List<(Vector3 Pos, Color Color)>();
+        var cellsToProcess = activeWave is not null ? activeWave.Cells : [.. tileColorMap.Keys];
+        foreach (var cell in cellsToProcess)
+        {
+            if (hasColorBomb && colorBombTargets.Contains(cell))
+                continue;
+            var (wx, wy) = Match3Keys.GridToWorldXY(cell.X, cell.Y, width, height, cellSize);
+            var col = tileColorMap.TryGetValue(cell, out var c) ? c : new Color(0.95f, 0.85f, 0.55f);
+            immediateCells.Add((new Vector3(wx, wy, 0.18f), col));
+        }
+
+        if (immediateCells.Count == 0)
             return;
 
+        Match3AudioManager.PlayMatchCombo(combo);
         var centroid = Vector3.Zero;
         var colorSum = new Color(0f, 0f, 0f);
-        var shardsPerTile = Math.Clamp(_maxShardsPerBurst / Math.Max(1, clearingTiles.Count), 2, 5);
-
-        foreach (var (pos, color, special) in clearingTiles)
+        var shardsPerTile = Math.Clamp(_maxShardsPerBurst / Math.Max(1, immediateCells.Count), 2, 5);
+        foreach (var (pos, color) in immediateCells)
         {
             centroid += pos;
             colorSum += color;
             SpawnShards(vfxRoot, pos, color, shardsPerTile, combo);
+        }
 
-            switch (special)
+        centroid /= immediateCells.Count;
+        var avgColor = new Color(
+            Mathf.Clamp(colorSum.R / immediateCells.Count, 0.25f, 1f),
+            Mathf.Clamp(colorSum.G / immediateCells.Count, 0.25f, 1f),
+            Mathf.Clamp(colorSum.B / immediateCells.Count, 0.25f, 1f));
+        var flashColor = combo >= 3 ? avgColor.Lerp(new Color(0.96f, 0.88f, 0.60f), 0.50f) : avgColor;
+        SpawnFlashLight(vfxRoot, centroid + new Vector3(0f, 0f, 1.5f), flashColor, Mathf.Clamp(1.1f + (combo - 1) * 0.42f, 1.1f, 3.2f), 0.30f);
+        SpawnShockwaveRing(vfxRoot, centroid, flashColor, 1.45f + Math.Min(combo, 5) * 0.35f, 0.28f);
+    }
+
+    /// <summary>
+    ///     Renders distinct, bespoke visual &amp; audio feedback for every gem transformation,
+    ///     special forge, curse-lock arrival, and purification event emitted by logic.
+    /// </summary>
+    private void OnGemEventsEmitted(ISessionRun session, ISndEntity board, Node3D stage, int newCount)
+    {
+        var vfxRoot = stage.GetNodeOrNull<Node3D>("VfxRoot");
+        if (vfxRoot is null || !GodotObject.IsInstanceValid(vfxRoot))
+            return;
+
+        var events = BoardStateHelper.DeserializeGemEvents(board.TryGetData<string>(Match3Keys.BoardGemEventsJson).value);
+        if (events.Count == 0)
+            return;
+
+        var width = board.GetData<int>(Match3Keys.BoardWidth);
+        var height = board.GetData<int>(Match3Keys.BoardHeight);
+        var cellSize = board.GetData<float>(Match3Keys.BoardCellSize);
+        var startIdx = Math.Max(0, events.Count - newCount);
+
+        for (var i = startIdx; i < events.Count; i++)
+        {
+            var ev = events[i];
+            var (wx, wy) = Match3Keys.GridToWorldXY(ev.X, ev.Y, width, height, cellSize);
+            var pos = new Vector3(wx, wy, 0.26f);
+            var gemCol = ev.Color >= 0 ? GemMeshLibrary.GetGemColor(ev.Color) : new Color(1.0f, 0.86f, 0.46f);
+
+            // Trigger matching physical tile flip/spin/rattle animation on the target tile entity
+            foreach (var entity in session.GetEntities())
             {
-                case SpecialKind.LineH:
-                    SpawnLaserBeam(vfxRoot, pos, horizontal: true, color, width * cellSize + 0.6f);
+                if (entity.IsPendingKill || !entity.Name.StartsWith(Match3Keys.TileNamePrefix, StringComparison.Ordinal))
+                    continue;
+                if (entity.GetData<int>(Match3Keys.TileGridX) == ev.X && entity.GetData<int>(Match3Keys.TileGridY) == ev.Y)
+                {
+                    TileVisualSyncStrategy.TriggerGemTransformAnim(entity, ev.Kind);
                     break;
-                case SpecialKind.LineV:
-                    SpawnLaserBeam(vfxRoot, pos, horizontal: false, color, height * cellSize + 0.6f);
+                }
+            }
+
+            switch (ev.Kind)
+            {
+                case "forge_special":
+                    // Converging golden-gem anvil forge ring + spark burst!
+                    SpawnShockwaveRing(vfxRoot, pos, new Color(1.0f, 0.86f, 0.42f), targetScale: 1.85f, duration: 0.34f);
+                    SpawnShockwaveRing(vfxRoot, pos, gemCol, targetScale: 1.25f, duration: 0.26f);
+                    SpawnShards(vfxRoot, pos, new Color(1.0f, 0.88f, 0.48f), 6, 2);
+                    SpawnFlashLight(vfxRoot, pos + new Vector3(0f, 0f, 1.3f), new Color(1.0f, 0.86f, 0.45f), 2.8f, 0.30f);
+                    Match3AudioManager.Play(Match3Sfx.SpecialForge);
                     break;
-                case SpecialKind.Bomb3x3:
-                    SpawnBlastSphere(vfxRoot, pos, new Color(0.95f, 0.56f, 0.16f), targetScale: 2.35f, duration: 0.34f);
-                    SpawnFlashLight(vfxRoot, pos + new Vector3(0f, 0f, 1.4f), new Color(0.95f, 0.58f, 0.18f), 3.1f, 0.34f);
+
+                case "forge_augment":
+                    // Crimson-gold furnace forging burst for Overkill Harvest / Perpetual Cascade / ColorBomb Factory
+                    SpawnBlastSphere(vfxRoot, pos, new Color(1.0f, 0.52f, 0.20f), targetScale: 1.45f, duration: 0.34f);
+                    SpawnShockwaveRing(vfxRoot, pos, new Color(1.0f, 0.76f, 0.28f), targetScale: 2.15f, duration: 0.38f);
+                    SpawnShards(vfxRoot, pos, new Color(1.0f, 0.68f, 0.25f), 7, 3);
+                    SpawnFlashLight(vfxRoot, pos + new Vector3(0f, 0f, 1.4f), new Color(1.0f, 0.62f, 0.22f), 3.1f, 0.34f);
+                    Match3AudioManager.Play(Match3Sfx.SpecialForge, 1.12f);
                     break;
-                case SpecialKind.ColorBomb:
-                    SpawnBlastSphere(vfxRoot, pos, new Color(0.80f, 0.52f, 0.95f), targetScale: 3.6f, duration: 0.42f);
-                    SpawnFlashLight(vfxRoot, pos + new Vector3(0f, 0f, 1.8f), new Color(0.90f, 0.82f, 0.98f), 3.8f, 0.40f);
+
+                case "dye_emerald":
+                    // Luminous emerald vortex ring + jade sparkles for Emerald Resonance gem conversion
+                    SpawnShockwaveRing(vfxRoot, pos, new Color(0.24f, 0.96f, 0.56f), targetScale: 1.95f, duration: 0.38f);
+                    SpawnShockwaveRing(vfxRoot, pos, gemCol, targetScale: 1.30f, duration: 0.30f);
+                    SpawnShards(vfxRoot, pos, new Color(0.32f, 0.98f, 0.62f), 6, 2);
+                    SpawnFlashLight(vfxRoot, pos + new Vector3(0f, 0f, 1.2f), new Color(0.28f, 0.95f, 0.58f), 2.5f, 0.32f);
+                    Match3AudioManager.Play(Match3Sfx.GemDyeEmerald);
+                    break;
+
+                case "prism_alchemy":
+                    // Radiant prismatic descent pillar + dual astrolabe rings for Active Prism Forge
+                    SpawnLaserBeam(vfxRoot, pos, horizontal: false, new Color(1.0f, 0.88f, 0.52f), 6.5f);
+                    SpawnShockwaveRing(vfxRoot, pos, new Color(1.0f, 0.85f, 0.42f), targetScale: 2.6f, duration: 0.44f);
+                    SpawnShockwaveRing(vfxRoot, pos, new Color(0.84f, 0.46f, 1.0f), targetScale: 1.9f, duration: 0.36f);
+                    SpawnShards(vfxRoot, pos, new Color(1.0f, 0.90f, 0.58f), 10, 4);
+                    SpawnFlashLight(vfxRoot, pos + new Vector3(0f, 0f, 1.6f), new Color(1.0f, 0.90f, 0.62f), 3.8f, 0.40f);
+                    Match3AudioManager.Play(Match3Sfx.ColorBombCharge, 1.15f);
+                    break;
+
+                case "chaos_recast":
+                    // Deep arcane violet-gold recast burst for Chaos Shuffle
+                    SpawnShockwaveRing(vfxRoot, pos, new Color(0.76f, 0.34f, 1.0f), targetScale: 2.1f, duration: 0.36f);
+                    SpawnShards(vfxRoot, pos, new Color(0.88f, 0.55f, 1.0f), 6, 3);
+                    Match3AudioManager.Play(Match3Sfx.SpecialForge, 0.92f);
+                    break;
+
+                case "curse_lock":
+                    // High-presence Cursed Lock arrival: contracting dark-violet iron ring + cross-lock flash + heavy clank!
+                    SpawnCurseLockArrivalVfx(vfxRoot, pos);
+                    _shakeTrauma = Mathf.Min(1.0f, _shakeTrauma + 0.16f);
+                    Match3AudioManager.Play(Match3Sfx.CurseLock);
+                    break;
+
+                case "purify_lock":
+                    // Radiant sanctuary purification ring + silver sparkles
+                    SpawnShockwaveRing(vfxRoot, pos, new Color(0.55f, 0.98f, 0.82f), targetScale: 2.1f, duration: 0.36f);
+                    SpawnShards(vfxRoot, pos, Colors.White, 7, 2);
+                    SpawnFlashLight(vfxRoot, pos + new Vector3(0f, 0f, 1.2f), new Color(0.65f, 1.0f, 0.88f), 2.6f, 0.30f);
+                    Match3AudioManager.Play(Match3Sfx.PurifyLock);
                     break;
             }
         }
+    }
 
-        centroid /= clearingTiles.Count;
-        var avgColor = new Color(
-            Mathf.Clamp(colorSum.R / clearingTiles.Count, 0.25f, 1f),
-            Mathf.Clamp(colorSum.G / clearingTiles.Count, 0.25f, 1f),
-            Mathf.Clamp(colorSum.B / clearingTiles.Count, 0.25f, 1f));
+    private void SpawnCurseLockArrivalVfx(Node3D vfxRoot, Vector3 pos)
+    {
+        var violet = new Color(0.72f, 0.18f, 0.96f);
+        // Contracting outer thorn ring (starts huge 2.4x -> slams inward to 0.75x onto the locked gem!)
+        var clampMat = new StandardMaterial3D
+        {
+            AlbedoColor = violet,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            EmissionEnabled = true,
+            Emission = violet,
+            EmissionEnergyMultiplier = 1.85f
+        };
+        var clampRing = new MeshInstance3D
+        {
+            Mesh = new TorusMesh { InnerRadius = 0.44f, OuterRadius = 0.56f, Rings = 24, RingSegments = 8 },
+            MaterialOverride = clampMat,
+            Position = pos + new Vector3(0f, 0f, 0.16f),
+            RotationDegrees = new Vector3(90f, 0f, 0f),
+            Scale = Vector3.One * 2.4f
+        };
+        vfxRoot.AddChild(clampRing);
+        _waves.Add(new ActiveWave
+        {
+            Node = clampRing,
+            Material = clampMat,
+            StartScale = Vector3.One * 2.4f,
+            EndScale = Vector3.One * 0.65f,
+            Age = 0f,
+            Lifetime = 0.34f
+        });
 
-        // High combos shift the burst glow toward radiant gold-white.
-        var flashColor = combo >= 3 ? avgColor.Lerp(new Color(0.96f, 0.88f, 0.60f), 0.50f) : avgColor;
-        var flashEnergy = Mathf.Clamp(1.1f + deltaScore / 180f + (combo - 1) * 0.45f, 1.1f, 3.8f);
-        SpawnFlashLight(vfxRoot, centroid + new Vector3(0f, 0f, 1.6f), flashColor, flashEnergy, 0.32f);
-        SpawnShockwaveRing(vfxRoot, centroid, flashColor, 1.55f + Math.Min(combo, 5) * 0.42f, 0.30f);
+        SpawnBlastSphere(vfxRoot, pos, new Color(0.46f, 0.08f, 0.68f), targetScale: 1.55f, duration: 0.34f);
+        SpawnShards(vfxRoot, pos, violet, 8, 2);
+        SpawnFlashLight(vfxRoot, pos + new Vector3(0f, 0f, 1.4f), violet, 3.2f, 0.36f);
+    }
+
+    private void StartColorBombSequence(
+        Node3D vfxRoot,
+        Vector3 bombOrigin,
+        ClearWaveTrigger trigger,
+        int width,
+        int height,
+        float cellSize,
+        int combo,
+        int waveSeq)
+    {
+        var gemColor = trigger.TargetColor >= 0
+            ? GemMeshLibrary.GetGemColor(trigger.TargetColor)
+            : new Color(0.95f, 0.82f, 1.0f);
+        var goldColor = new Color(1.0f, 0.86f, 0.42f);
+
+        var seqRoot = new Node3D { Name = $"ColorBombSeq_{waveSeq}" };
+        vfxRoot.AddChild(seqRoot);
+
+        // Dual counter-rotating Gothic Astrolabe rune rings around the ColorBomb
+        var outerRingMat = new StandardMaterial3D
+        {
+            AlbedoColor = goldColor,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            EmissionEnabled = true,
+            Emission = goldColor,
+            EmissionEnergyMultiplier = 1.6f
+        };
+        var outerRing = new MeshInstance3D
+        {
+            Mesh = new TorusMesh { InnerRadius = 0.52f, OuterRadius = 0.60f, Rings = 32, RingSegments = 10 },
+            MaterialOverride = outerRingMat,
+            Position = bombOrigin + new Vector3(0f, 0f, 0.34f),
+            RotationDegrees = new Vector3(90f, 0f, 0f),
+            Scale = Vector3.One * 0.2f
+        };
+        seqRoot.AddChild(outerRing);
+
+        var innerRingMat = new StandardMaterial3D
+        {
+            AlbedoColor = gemColor,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            EmissionEnabled = true,
+            Emission = gemColor,
+            EmissionEnergyMultiplier = 1.8f
+        };
+        var innerRing = new MeshInstance3D
+        {
+            Mesh = new TorusMesh { InnerRadius = 0.32f, OuterRadius = 0.39f, Rings = 28, RingSegments = 8 },
+            MaterialOverride = innerRingMat,
+            Position = bombOrigin + new Vector3(0f, 0f, 0.36f),
+            RotationDegrees = new Vector3(90f, 0f, 0f),
+            Scale = Vector3.One * 0.15f
+        };
+        seqRoot.AddChild(innerRing);
+
+        var chargeLight = new OmniLight3D
+        {
+            Position = bombOrigin + new Vector3(0f, 0f, 1.5f),
+            LightColor = gemColor.Lerp(goldColor, 0.45f),
+            LightEnergy = 0.5f,
+            OmniRange = 10.5f,
+            OmniAttenuation = 1.3f
+        };
+        seqRoot.AddChild(chargeLight);
+
+        // Pre-build flowing arcane conduit beams + target-lock reticle rings for EVERY targeted same-color gem!
+        var beams = new List<ColorBombBeamLink>(trigger.TargetCells.Count);
+        var beamMat = BattleVfxLibrary.CreateEnergyBoltMaterial(Colors.White, gemColor);
+        var reticleMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(gemColor.R, gemColor.G, gemColor.B, 0.92f),
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            EmissionEnabled = true,
+            Emission = gemColor,
+            EmissionEnergyMultiplier = 1.55f
+        };
+
+        foreach (var cell in trigger.TargetCells)
+        {
+            var (tx, ty) = Match3Keys.GridToWorldXY(cell.X, cell.Y, width, height, cellSize);
+            var targetPos = new Vector3(tx, ty, 0.30f);
+            var diff = targetPos - (bombOrigin + new Vector3(0f, 0f, 0.34f));
+            var fullLen = MathF.Max(0.15f, diff.Length());
+            var angle = MathF.Atan2(diff.Y, diff.X);
+
+            var beamNode = new MeshInstance3D
+            {
+                Mesh = new QuadMesh { Size = new Vector2(fullLen, 0.16f) },
+                MaterialOverride = beamMat,
+                Position = bombOrigin + new Vector3(0f, 0f, 0.34f),
+                Rotation = new Vector3(0f, 0f, angle),
+                Scale = new Vector3(0.001f, 1f, 1f),
+                Visible = false
+            };
+            seqRoot.AddChild(beamNode);
+
+            var reticle = new MeshInstance3D
+            {
+                Mesh = new TorusMesh { InnerRadius = 0.34f, OuterRadius = 0.42f, Rings = 20, RingSegments = 8 },
+                MaterialOverride = reticleMat,
+                Position = targetPos + new Vector3(0f, 0f, 0.04f),
+                RotationDegrees = new Vector3(90f, 0f, 0f),
+                Scale = Vector3.One * 0.2f,
+                Visible = false
+            };
+            seqRoot.AddChild(reticle);
+
+            beams.Add(new ColorBombBeamLink
+            {
+                TargetPos = targetPos,
+                BeamNode = beamNode,
+                ReticleNode = reticle
+            });
+        }
+
+        _colorBombs.Add(new ActiveColorBombSequence
+        {
+            WaveSeq = waveSeq,
+            Root = seqRoot,
+            Origin = bombOrigin + new Vector3(0f, 0f, 0.34f),
+            OuterRing = outerRing,
+            InnerRing = innerRing,
+            OuterRingMat = outerRingMat,
+            InnerRingMat = innerRingMat,
+            ChargeLight = chargeLight,
+            GemColor = gemColor,
+            GoldColor = goldColor,
+            Combo = combo,
+            Links = beams
+        });
+    }
+
+    private void UpdateColorBombSequences(ISndEntity board, Node3D stage, float dt)
+    {
+        if (_colorBombs.Count == 0)
+            return;
+
+        var vfxRoot = stage.GetNodeOrNull<Node3D>("VfxRoot");
+        var phase = board.GetData<string>(Match3Keys.BoardPhase);
+        var waveSeq = board.TryGetData<int>(Match3Keys.BoardClearWaveSeq).value;
+        var timer = board.GetData<float>(Match3Keys.BoardPhaseTimer);
+        var duration = MathF.Max(0.001f, board.GetData<float>(Match3Keys.BoardPhaseDuration));
+
+        for (var i = _colorBombs.Count - 1; i >= 0; i--)
+        {
+            var seq = _colorBombs[i];
+            // Read authoritative normalized progress directly from the board so visual & logic NEVER drift!
+            var isCurrentWave = string.Equals(phase, Match3Keys.PhaseClearing, StringComparison.Ordinal) && waveSeq == seq.WaveSeq;
+            var t = isCurrentWave ? Mathf.Clamp(timer / duration, 0f, 1f) : 1.0f;
+
+            // Phase 1 (0.00 -> 0.25): Astrolabe rings expand & spin up
+            var chargeT = Mathf.Clamp(t / 0.25f, 0f, 1f);
+            var ringScale = Mathf.Lerp(0.25f, 1.55f, 1f - MathF.Pow(1f - chargeT, 2f));
+            seq.OuterRing.Scale = Vector3.One * ringScale;
+            seq.OuterRing.RotateZ(dt * 4.5f);
+            seq.InnerRing.Scale = Vector3.One * (ringScale * 0.78f);
+            seq.InnerRing.RotateZ(-dt * 7.2f);
+            seq.ChargeLight.LightEnergy = t < 0.68f ? Mathf.Lerp(0.8f, 4.2f, t / 0.68f) : Mathf.Lerp(4.2f, 0f, (t - 0.68f) / 0.32f);
+
+            // Phase 2 (0.20 -> 0.68): Arcane beams shoot out & lock onto every targeted same-color gem!
+            if (t >= 0.18f)
+            {
+                var beamGrow = Mathf.Clamp((t - 0.18f) / 0.22f, 0f, 1f);
+                var beamFade = t > 0.68f ? Mathf.Clamp(1f - (t - 0.68f) / 0.28f, 0f, 1f) : 1f;
+                var pulseWidth = (0.85f + 0.35f * MathF.Sin(_elapsed * 42f)) * beamFade;
+
+                foreach (var link in seq.Links)
+                {
+                    link.BeamNode.Visible = beamFade > 0.02f;
+                    var endNow = seq.Origin.Lerp(link.TargetPos, beamGrow);
+                    link.BeamNode.Position = (seq.Origin + endNow) * 0.5f;
+                    link.BeamNode.Scale = new Vector3(MathF.Max(0.01f, beamGrow), MathF.Max(0.05f, pulseWidth), 1f);
+
+                    var reticleVisible = beamGrow >= 0.85f && t < 0.72f;
+                    link.ReticleNode.Visible = reticleVisible;
+                    if (reticleVisible)
+                    {
+                        var rScale = 0.85f + 0.22f * MathF.Sin(_elapsed * 26f);
+                        link.ReticleNode.Scale = Vector3.One * rScale;
+                        link.ReticleNode.RotateZ(dt * 6.5f);
+                    }
+                }
+            }
+
+            // Phase 3 (t >= 0.68): Simultaneous Shatter Explosion across all locked same-color gems!
+            if (!seq.ShatterTriggered && t >= 0.68f)
+            {
+                seq.ShatterTriggered = true;
+                Match3AudioManager.Play(Match3Sfx.ColorBombShatter);
+                _shakeTrauma = Mathf.Min(1.0f, _shakeTrauma + 0.45f);
+                if (vfxRoot is not null && GodotObject.IsInstanceValid(vfxRoot))
+                {
+                    SpawnShockwaveRing(vfxRoot, seq.Origin, seq.GoldColor, targetScale: 4.8f, duration: 0.38f);
+                    SpawnShockwaveRing(vfxRoot, seq.Origin, seq.GemColor, targetScale: 3.6f, duration: 0.32f);
+                    SpawnBlastSphere(vfxRoot, seq.Origin, seq.GemColor, targetScale: 2.8f, duration: 0.30f);
+                    SpawnFlashLight(vfxRoot, seq.Origin + new Vector3(0f, 0f, 1.8f), seq.GemColor.Lerp(Colors.White, 0.45f), 4.2f, 0.34f);
+
+                    var shardsEach = Math.Clamp(64 / Math.Max(1, seq.Links.Count), 3, 6);
+                    foreach (var link in seq.Links)
+                    {
+                        SpawnShards(vfxRoot, link.TargetPos, seq.GemColor, shardsEach, seq.Combo + 1);
+                        SpawnShockwaveRing(vfxRoot, link.TargetPos, seq.GemColor, targetScale: 1.35f, duration: 0.24f);
+                    }
+                }
+            }
+
+            // Fade rings out cleanly during Phase 3 and free when wave finishes
+            if (t >= 0.68f)
+            {
+                var fade = Mathf.Clamp(1f - (t - 0.68f) / 0.32f, 0f, 1f);
+                var oc = seq.OuterRingMat.AlbedoColor;
+                oc.A = fade;
+                seq.OuterRingMat.AlbedoColor = oc;
+                var ic = seq.InnerRingMat.AlbedoColor;
+                ic.A = fade;
+                seq.InnerRingMat.AlbedoColor = ic;
+            }
+
+            if (!isCurrentWave || t >= 0.995f)
+            {
+                if (GodotObject.IsInstanceValid(seq.Root))
+                    seq.Root.QueueFree();
+                _colorBombs.RemoveAt(i);
+            }
+        }
     }
 
     private void SpawnShards(Node3D vfxRoot, Vector3 origin, Color color, int count, int combo)
@@ -432,10 +1045,18 @@ public partial class Match3EffectsController : Node
         if (_trackedCamera is null || !GodotObject.IsInstanceValid(_trackedCamera))
             return;
 
+        // Smoothly glide slightly closer into the open 3D wooden game box while keeping the full box & desk framed!
+        var peek = GameBoxOpenAmount;
+        var camBase = _baseCameraTransform;
+        if (peek > 0.0005f)
+        {
+            camBase.Origin += new Vector3(0f, 0.35f * peek, -2.10f * peek);
+        }
+
         if (_shakeTrauma <= 0.0001f)
         {
-            _trackedCamera.Transform = _baseCameraTransform;
-            _trackedCamera.Fov = _baseCameraFov;
+            _trackedCamera.Transform = camBase;
+            _trackedCamera.Fov = _baseCameraFov + 1.5f * peek;
             return;
         }
 
@@ -445,12 +1066,12 @@ public partial class Match3EffectsController : Node
         var offsetY = (Mathf.Cos(_elapsed * 61f) * 0.65f + Mathf.Sin(_elapsed * 97f) * 0.35f) * 0.48f * shake;
         var rollRad = Mathf.DegToRad((Mathf.Sin(_elapsed * 47f) * 3.1f) * shake);
 
-        var shaken = _baseCameraTransform;
+        var shaken = camBase;
         shaken.Origin += new Vector3(offsetX, offsetY, 0f);
         shaken.Basis = shaken.Basis.Rotated(Vector3.Forward, rollRad);
 
         _trackedCamera.Transform = shaken;
-        _trackedCamera.Fov = _baseCameraFov + 2.4f * shake;
+        _trackedCamera.Fov = _baseCameraFov + 1.5f * peek + 2.4f * shake;
 
         _shakeTrauma = Mathf.Max(0f, _shakeTrauma - dt * 1.95f);
     }
@@ -565,11 +1186,47 @@ public partial class Match3EffectsController : Node
 
     private void ResetVfxState()
     {
+        TargetBoxOpen = false;
+        GameBoxOpenAmount = 0f;
+        LeftLidTransform = Transform3D.Identity;
+        _boxProgress = 0f;
+        foreach (var seq in _colorBombs)
+        {
+            if (GodotObject.IsInstanceValid(seq.Root))
+                seq.Root.QueueFree();
+        }
+        _colorBombs.Clear();
         _shards.Clear();
         _waves.Clear();
         _flashes.Clear();
+        _moonRig = null;
+        _boxInteriorLight = null;
         if (_calloutLabel is not null && GodotObject.IsInstanceValid(_calloutLabel))
             _calloutLabel.Visible = false;
+    }
+
+    private sealed class ColorBombBeamLink
+    {
+        public Vector3 TargetPos { get; init; }
+        public required MeshInstance3D BeamNode { get; init; }
+        public required MeshInstance3D ReticleNode { get; init; }
+    }
+
+    private sealed class ActiveColorBombSequence
+    {
+        public int WaveSeq { get; init; }
+        public required Node3D Root { get; init; }
+        public Vector3 Origin { get; init; }
+        public required MeshInstance3D OuterRing { get; init; }
+        public required MeshInstance3D InnerRing { get; init; }
+        public required StandardMaterial3D OuterRingMat { get; init; }
+        public required StandardMaterial3D InnerRingMat { get; init; }
+        public required OmniLight3D ChargeLight { get; init; }
+        public Color GemColor { get; init; }
+        public Color GoldColor { get; init; }
+        public int Combo { get; init; }
+        public bool ShatterTriggered { get; set; }
+        public required List<ColorBombBeamLink> Links { get; init; }
     }
 
     private sealed class ActiveShard

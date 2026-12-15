@@ -266,6 +266,8 @@ instance uniform float frost_amount = 0.0;
 instance uniform float danger_rim = 0.0;
 instance uniform float attack_glow = 0.0;
 instance uniform float sway_strength = 0.0;
+instance uniform vec3 outline_color = vec3(0.0);
+instance uniform float outline_strength = 0.0;
 
 void fragment() {
     // Gentle organic cloth/wing flutter near the lower/outer silhouette (ZERO rubber stretching!).
@@ -278,19 +280,30 @@ void fragment() {
         discard;
     }
 
-    // Approximate sprite silhouette rim by sampling 4 neighbors for alpha edge detection.
-    float px = 0.009;
+    // Crisp 8-direction alpha-edge detection for clean silhouette rim & hero/merc identity outline.
+    float px = 0.0135;
+    float d = px * 0.707;
     float edge_a = texture(albedo_tex, uv + vec2(px, 0.0)).a
                  * texture(albedo_tex, uv - vec2(px, 0.0)).a
                  * texture(albedo_tex, uv + vec2(0.0, px)).a
-                 * texture(albedo_tex, uv - vec2(0.0, px)).a;
+                 * texture(albedo_tex, uv - vec2(0.0, px)).a
+                 * texture(albedo_tex, uv + vec2(d, d)).a
+                 * texture(albedo_tex, uv - vec2(d, d)).a
+                 * texture(albedo_tex, uv + vec2(d, -d)).a
+                 * texture(albedo_tex, uv - vec2(d, -d)).a;
     float rim = clamp(1.0 - edge_a, 0.0, 1.0);
 
     vec3 col = tex.rgb * 0.96;
     vec3 emit = vec3(0.0);
 
+    // Hero / Mercenary distinct luminous silhouette rim for instant squad readability!
+    if (outline_strength > 0.01) {
+        col = mix(col, outline_color, rim * min(0.75, outline_strength * 0.55));
+        emit += outline_color * rim * outline_strength * 1.15;
+    }
+
     // Subtle warm candlelight rim from cathedral torches.
-    emit += vec3(0.32, 0.18, 0.10) * rim * 0.35;
+    emit += vec3(0.32, 0.18, 0.10) * rim * 0.28;
 
     // Hero attack muzzle rim-light reflection.
     emit += vec3(0.65, 0.88, 1.0) * (rim * 0.95 + 0.18) * attack_glow;

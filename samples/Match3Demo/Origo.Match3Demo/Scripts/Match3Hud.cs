@@ -32,6 +32,7 @@ public partial class Match3Hud : CanvasLayer
     private Button _newRunBtn = null!;
     private Button _autoSaveBtn = null!;
     private Button _slotsToggleBtn = null!;
+    private Button _muteBtn = null!;
     private Button _menuBtn = null!;
     private PanelContainer _savePanel = null!;
     private Control _slotsDivider = null!;
@@ -58,13 +59,12 @@ public partial class Match3Hud : CanvasLayer
     private Label _draftHeaderLabel = null!;
     private HBoxContainer _draftCardsBox = null!;
 
-    // Blood-Moon Black Market Shop modal
-    private ColorRect _shopOverlay = null!;
+    // Blood-Moon Black Market Shop HUD strips (framing the open 3D wooden organizer box!)
+    private Control _shopOverlay = null!;
     private Label _shopTitleLabel = null!;
     private Label _shopGoldLabel = null!;
     private Label _shopRewardLabel = null!;
     private HBoxContainer _shopEvolveBox = null!;
-    private HBoxContainer _shopOffersBox = null!;
     private RichTextLabel _shopLoadoutLabel = null!;
     private HBoxContainer _shopMercsBox = null!;
     private Button _shopRerollBtn = null!;
@@ -92,6 +92,8 @@ public partial class Match3Hud : CanvasLayer
     private string _renderedShopKey = string.Empty;
     private string _renderedSkillsKey = string.Empty;
     private bool _hasActiveRun;
+    private bool _closingShopBox;
+    private bool _wasBoxTargetOpen;
 
     /// <summary>Creates the HUD bound to <paramref name="entry" /> and <paramref name="input" />.</summary>
     public Match3Hud(Match3Entry entry, Match3InputController input)
@@ -225,7 +227,7 @@ public partial class Match3Hud : CanvasLayer
     {
         _savePanel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop };
         _savePanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
-        _savePanel.OffsetLeft = -392;
+        _savePanel.OffsetLeft = -444;
         _savePanel.OffsetTop = 10;
         _savePanel.OffsetRight = -16;
         _savePanel.OffsetBottom = 52;
@@ -255,6 +257,7 @@ public partial class Match3Hud : CanvasLayer
         _newRunBtn = AddButton(actionRow, string.Empty, OnNewGamePressed);
         _autoSaveBtn = AddButton(actionRow, string.Empty, OnAutoSavePressed);
         _slotsToggleBtn = AddButton(actionRow, "▾", OnToggleSlotsPressed);
+        _muteBtn = AddButton(actionRow, "🔊", OnToggleMutePressed);
         _menuBtn = AddButton(actionRow, string.Empty, OnReturnToMenuPressed);
 
         _slotsDivider = new HSeparator { Visible = false };
@@ -267,11 +270,20 @@ public partial class Match3Hud : CanvasLayer
 
     private void OnToggleSlotsPressed()
     {
+        Match3AudioManager.Play(Match3Sfx.UiClick);
         _slotsExpanded = !_slotsExpanded;
         _slotsDivider.Visible = _slotsExpanded;
         _slotsBox.Visible = _slotsExpanded;
         _savePanel.OffsetBottom = _slotsExpanded ? 268 : 52;
         _slotsToggleBtn.Text = _slotsExpanded ? "▴" : "▾";
+    }
+
+    private void OnToggleMutePressed()
+    {
+        Match3AudioManager.IsMuted = !Match3AudioManager.IsMuted;
+        _muteBtn.Text = Match3AudioManager.IsMuted ? "🔇" : "🔊";
+        if (!Match3AudioManager.IsMuted)
+            Match3AudioManager.Play(Match3Sfx.UiClick);
     }
 
     private void BuildActiveSkillBar(Control root)
@@ -453,94 +465,121 @@ public partial class Match3Hud : CanvasLayer
 
     private void BuildShopOverlay(Control root)
     {
-        _shopOverlay = new ColorRect
+        // Unobstructed pass-through container so the player interacts directly with the 3D beveled plaques inside the open box!
+        _shopOverlay = new Control
         {
             Name = "BlackMarketShopOverlay",
-            Color = new Color(0.02f, 0.018f, 0.042f, 0.88f),
             Visible = false,
-            MouseFilter = Control.MouseFilterEnum.Stop
+            MouseFilter = Control.MouseFilterEnum.Ignore
         };
         _shopOverlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         root.AddChild(_shopOverlay);
 
-        var center = new CenterContainer();
-        center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        _shopOverlay.AddChild(center);
-
-        var frame = new PanelContainer { CustomMinimumSize = new Vector2(1120, 0) };
-        frame.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
-            new Color(0.055f, 0.050f, 0.088f, 0.97f),
+        // 1. Slim Top Header Ribbon (Title + Stage Reward + Gold)
+        var topPanel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        topPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide);
+        topPanel.OffsetLeft = 80;
+        topPanel.OffsetRight = -80;
+        topPanel.OffsetTop = 10;
+        topPanel.OffsetBottom = 64;
+        topPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.055f, 0.036f, 0.058f, 0.88f),
             GothicUiTheme.BurnishedGold,
-            borderWidth: 3,
+            borderWidth: 2,
             cornerRadius: 4,
-            shadowSize: 24,
-            shadowColor: new Color(0.50f, 0.12f, 0.16f, 0.40f)));
-        center.AddChild(frame);
+            shadowSize: 12));
+        _shopOverlay.AddChild(topPanel);
 
-        var margin = new MarginContainer();
-        margin.AddThemeConstantOverride("margin_left", 24);
-        margin.AddThemeConstantOverride("margin_right", 24);
-        margin.AddThemeConstantOverride("margin_top", 20);
-        margin.AddThemeConstantOverride("margin_bottom", 20);
-        frame.AddChild(margin);
+        var topMargin = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        topMargin.AddThemeConstantOverride("margin_left", 18);
+        topMargin.AddThemeConstantOverride("margin_right", 18);
+        topMargin.AddThemeConstantOverride("margin_top", 8);
+        topMargin.AddThemeConstantOverride("margin_bottom", 8);
+        topPanel.AddChild(topMargin);
 
-        var rootBox = new VBoxContainer();
-        rootBox.AddThemeConstantOverride("separation", 12);
-        margin.AddChild(rootBox);
+        var headerRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        headerRow.AddThemeConstantOverride("separation", 18);
+        topMargin.AddChild(headerRow);
 
-        var headerRow = new HBoxContainer();
-        rootBox.AddChild(headerRow);
-
-        _shopTitleLabel = new Label { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        GothicUiTheme.StyleGildedTitle(_shopTitleLabel, 26, GothicUiTheme.BrightGold);
+        _shopTitleLabel = new Label { VerticalAlignment = VerticalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
+        GothicUiTheme.StyleGildedTitle(_shopTitleLabel, 22, GothicUiTheme.BrightGold);
         headerRow.AddChild(_shopTitleLabel);
 
-        _shopGoldLabel = new Label { HorizontalAlignment = HorizontalAlignment.Right };
-        GothicUiTheme.StyleGildedTitle(_shopGoldLabel, 24, new Color(1.0f, 0.84f, 0.30f));
+        _shopRewardLabel = new Label
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        _shopRewardLabel.AddThemeFontSizeOverride("font_size", 14);
+        _shopRewardLabel.AddThemeColorOverride("font_color", new Color(0.88f, 0.84f, 0.72f));
+        headerRow.AddChild(_shopRewardLabel);
+
+        _shopGoldLabel = new Label { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
+        GothicUiTheme.StyleGildedTitle(_shopGoldLabel, 22, new Color(1.0f, 0.84f, 0.30f));
         headerRow.AddChild(_shopGoldLabel);
 
-        _shopRewardLabel = new Label();
-        _shopRewardLabel.AddThemeFontSizeOverride("font_size", 14);
-        _shopRewardLabel.AddThemeColorOverride("font_color", new Color(0.86f, 0.82f, 0.70f));
-        rootBox.AddChild(_shopRewardLabel);
+        // 2. Slim Bottom Control Dock (Evolve Forge + Loadout + Mercs + Reroll + Next Stage)
+        var bottomPanel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop };
+        bottomPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomWide);
+        bottomPanel.OffsetLeft = 80;
+        bottomPanel.OffsetRight = -80;
+        bottomPanel.OffsetTop = -126;
+        bottomPanel.OffsetBottom = -10;
+        bottomPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.055f, 0.036f, 0.058f, 0.90f),
+            GothicUiTheme.BurnishedGold,
+            borderWidth: 2,
+            cornerRadius: 4,
+            shadowSize: 14));
+        _shopOverlay.AddChild(bottomPanel);
+
+        var botMargin = new MarginContainer();
+        botMargin.AddThemeConstantOverride("margin_left", 16);
+        botMargin.AddThemeConstantOverride("margin_right", 16);
+        botMargin.AddThemeConstantOverride("margin_top", 8);
+        botMargin.AddThemeConstantOverride("margin_bottom", 8);
+        bottomPanel.AddChild(botMargin);
+
+        var botBox = new VBoxContainer();
+        botBox.AddThemeConstantOverride("separation", 6);
+        botMargin.AddChild(botBox);
 
         _shopEvolveBox = new HBoxContainer { Visible = false };
         _shopEvolveBox.AddThemeConstantOverride("separation", 10);
-        rootBox.AddChild(_shopEvolveBox);
+        botBox.AddChild(_shopEvolveBox);
 
-        rootBox.AddChild(new HSeparator());
-
-        _shopOffersBox = new HBoxContainer();
-        _shopOffersBox.AddThemeConstantOverride("separation", 12);
-        rootBox.AddChild(_shopOffersBox);
-
-        rootBox.AddChild(new HSeparator());
+        var infoRow = new HBoxContainer();
+        infoRow.AddThemeConstantOverride("separation", 14);
+        botBox.AddChild(infoRow);
 
         _shopLoadoutLabel = new RichTextLabel
         {
             BbcodeEnabled = true,
             FitContent = true,
-            ScrollActive = false
+            ScrollActive = false,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
         };
-        _shopLoadoutLabel.AddThemeFontSizeOverride("normal_font_size", 14);
-        rootBox.AddChild(_shopLoadoutLabel);
+        _shopLoadoutLabel.AddThemeFontSizeOverride("normal_font_size", 13);
+        infoRow.AddChild(_shopLoadoutLabel);
 
         _shopMercsBox = new HBoxContainer();
-        _shopMercsBox.AddThemeConstantOverride("separation", 8);
-        rootBox.AddChild(_shopMercsBox);
+        _shopMercsBox.AddThemeConstantOverride("separation", 6);
+        infoRow.AddChild(_shopMercsBox);
 
         var footer = new HBoxContainer();
         footer.AddThemeConstantOverride("separation", 16);
-        rootBox.AddChild(footer);
+        botBox.AddChild(footer);
 
-        _shopRerollBtn = new Button { CustomMinimumSize = new Vector2(220, 42) };
+        _shopRerollBtn = new Button { CustomMinimumSize = new Vector2(210, 38) };
         _shopRerollBtn.Pressed += OnShopRerollPressed;
         footer.AddChild(_shopRerollBtn);
 
         var spacer = new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         footer.AddChild(spacer);
 
-        _shopNextBtn = new Button { CustomMinimumSize = new Vector2(240, 44) };
+        _shopNextBtn = new Button { CustomMinimumSize = new Vector2(230, 40) };
         GothicUiTheme.ApplyCrimsonPrimaryButton(_shopNextBtn);
         _shopNextBtn.Pressed += OnShopNextStagePressed;
         footer.AddChild(_shopNextBtn);
@@ -856,10 +895,33 @@ public partial class Match3Hud : CanvasLayer
             _renderedDraftKey = string.Empty;
         }
 
-        // Blood-Moon Black Market Shop (shown between stages once draft is resolved)
+        // Blood-Moon Black Market Shop: physically opens the 3D tabletop game box along the center seam!
         var shopOpen = battle?.TryGetData<bool>(Match3Keys.BattleShopOpen).value ?? false;
-        _shopOverlay.Visible = !gameOver && !victory && shopOpen && !_draftOverlay.Visible;
-        if (_shopOverlay.Visible && battle is not null)
+        var wantShopVisible = !gameOver && !victory && shopOpen && !_draftOverlay.Visible;
+        if (!wantShopVisible)
+            _closingShopBox = false;
+
+        var targetOpen = wantShopVisible && !_closingShopBox;
+        if (targetOpen && !_wasBoxTargetOpen)
+            Match3AudioManager.Play(Match3Sfx.BoxOpen);
+        _wasBoxTargetOpen = targetOpen;
+        Match3EffectsController.TargetBoxOpen = targetOpen;
+        var boxOpen = Match3EffectsController.GameBoxOpenAmount;
+
+        if (_closingShopBox && boxOpen <= 0.02f)
+        {
+            _closingShopBox = false;
+            battle?.InvokeStrategy(Match3Keys.ShopNextStageActive);
+        }
+
+        // Reveal shop UI smoothly inside the open 3D wooden box once the hinged lids pass 42% open!
+        var shopAlpha = wantShopVisible && !_closingShopBox
+            ? Mathf.Clamp((boxOpen - 0.42f) / 0.48f, 0f, 1f)
+            : 0f;
+        _shopOverlay.Visible = shopAlpha > 0.02f;
+        _shopOverlay.Modulate = new Color(1f, 1f, 1f, shopAlpha);
+        _inGameGroup.Visible = started && shopAlpha <= 0.35f;
+        if (wantShopVisible && battle is not null)
         {
             var offersJson = battle.TryGetData<string>(Match3Keys.BattleShopOffersJson).value ?? "[]";
             var weaponsJson = battle.TryGetData<string>(Match3Keys.BattleWeaponsJson).value ?? "[]";
@@ -873,7 +935,7 @@ public partial class Match3Hud : CanvasLayer
             if (!string.Equals(shopKey, _renderedShopKey, StringComparison.Ordinal))
             {
                 _renderedShopKey = shopKey;
-                RebuildShopUi(battle, gold, sanctumHp, sanctumMaxHp, offersJson, weaponsJson, accJson, mercsJson, rewardJson, rerollCost, freeRerolls);
+                RebuildShopUi(battle, gold, weaponsJson, accJson, mercsJson, rewardJson, rerollCost, freeRerolls);
             }
         }
         else
@@ -1005,9 +1067,6 @@ public partial class Match3Hud : CanvasLayer
     private void RebuildShopUi(
         Origo.Core.Abstractions.Entity.ISndEntity battle,
         int gold,
-        int sanctumHp,
-        int sanctumMaxHp,
-        string offersJson,
         string weaponsJson,
         string accJson,
         string mercsJson,
@@ -1028,7 +1087,6 @@ public partial class Match3Hud : CanvasLayer
         var weapons = ArsenalCatalog.DeserializeWeapons(weaponsJson);
         var accessories = AugmentCatalog.DeserializeStringList(accJson);
         var mercs = ArsenalCatalog.DeserializeMercenaries(mercsJson);
-        var offers = ArsenalCatalog.DeserializeShopOffers(offersJson);
         var stats = BoardStateHelper.GetAugmentStats(battle);
 
         // 1. Blood-Moon Forge Evolution Bar (highlights any weapon ready for Vampire-Survivors evolution!)
@@ -1060,124 +1118,8 @@ public partial class Match3Hud : CanvasLayer
 
         _shopEvolveBox.Visible = anyEvolvable;
 
-        // 2. Categorized 4-section Black Market Shop shelf:
-        //    [Weapons (2)] | [Relic Accessory (1)] | [Mercenary (1)] | [Supply & Scroll (1)]
-        foreach (var child in _shopOffersBox.GetChildren())
-            child.QueueFree();
-
-        (string SectionKey, Color SectionColor, int StartIdx, int Count)[] sections =
-        [
-            ("shop.sec.weapons", new Color(0.92f, 0.72f, 0.30f), 0, 2),
-            ("shop.sec.relic", new Color(0.55f, 0.80f, 1.0f), 2, 1),
-            ("shop.sec.merc", new Color(0.88f, 0.42f, 0.56f), 3, 1),
-            ("shop.sec.supply", new Color(0.76f, 0.56f, 1.0f), 4, 1)
-        ];
-
-        foreach (var (secKey, secColor, startIdx, count) in sections)
-        {
-            var secPanel = new PanelContainer
-            {
-                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-                SizeFlagsStretchRatio = count
-            };
-            secPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
-                new Color(0.042f, 0.044f, 0.072f, 0.88f),
-                new Color(secColor.R, secColor.G, secColor.B, 0.45f),
-                borderWidth: 1, cornerRadius: 4, shadowSize: 4));
-            _shopOffersBox.AddChild(secPanel);
-
-            var secMargin = new MarginContainer();
-            secMargin.AddThemeConstantOverride("margin_left", 8);
-            secMargin.AddThemeConstantOverride("margin_right", 8);
-            secMargin.AddThemeConstantOverride("margin_top", 8);
-            secMargin.AddThemeConstantOverride("margin_bottom", 8);
-            secPanel.AddChild(secMargin);
-
-            var secBox = new VBoxContainer();
-            secBox.AddThemeConstantOverride("separation", 8);
-            secMargin.AddChild(secBox);
-
-            var secHeader = new Label { Text = Match3Loc.Tr(_lang, secKey), HorizontalAlignment = HorizontalAlignment.Center };
-            secHeader.AddThemeFontSizeOverride("font_size", 14);
-            secHeader.AddThemeColorOverride("font_color", secColor);
-            secBox.AddChild(secHeader);
-
-            var cardsRow = new HBoxContainer();
-            cardsRow.AddThemeConstantOverride("separation", 8);
-            secBox.AddChild(cardsRow);
-
-            for (var i = startIdx; i < startIdx + count && i < offers.Count; i++)
-            {
-                var offer = offers[i];
-                var (_, title, desc, borderColor, isPairHint) = DescribeOffer(offer, weapons, accessories, mercs);
-
-                var card = new PanelContainer { CustomMinimumSize = new Vector2(188, 212), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-                card.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
-                    offer.Purchased ? new Color(0.04f, 0.04f, 0.06f, 0.72f) : new Color(0.085f, 0.082f, 0.132f, 0.96f),
-                    offer.Purchased ? new Color(0.24f, 0.23f, 0.28f) : (isPairHint ? GothicUiTheme.BrightGold : borderColor),
-                    borderWidth: 2, cornerRadius: 4, shadowSize: 6));
-                cardsRow.AddChild(card);
-
-                var m = new MarginContainer();
-                m.AddThemeConstantOverride("margin_left", 10);
-                m.AddThemeConstantOverride("margin_right", 10);
-                m.AddThemeConstantOverride("margin_top", 10);
-                m.AddThemeConstantOverride("margin_bottom", 10);
-                card.AddChild(m);
-
-                var box = new VBoxContainer();
-                box.AddThemeConstantOverride("separation", 6);
-                m.AddChild(box);
-
-                if (isPairHint)
-                {
-                    var pLbl = new Label { Text = Match3Loc.Tr(_lang, "shop.pair_hint"), HorizontalAlignment = HorizontalAlignment.Center };
-                    pLbl.AddThemeFontSizeOverride("font_size", 12);
-                    pLbl.AddThemeColorOverride("font_color", GothicUiTheme.BrightGold);
-                    box.AddChild(pLbl);
-                }
-
-                var tLbl = new Label { Text = title, HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-                tLbl.AddThemeFontSizeOverride("font_size", 16);
-                tLbl.AddThemeColorOverride("font_color", GothicUiTheme.ParchmentIvory);
-                box.AddChild(tLbl);
-
-                var dLbl = new Label
-                {
-                    Text = desc,
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    AutowrapMode = TextServer.AutowrapMode.WordSmart,
-                    SizeFlagsVertical = Control.SizeFlags.ExpandFill
-                };
-                dLbl.AddThemeFontSizeOverride("font_size", 13);
-                dLbl.AddThemeColorOverride("font_color", GothicUiTheme.MutedParchment);
-                box.AddChild(dLbl);
-
-                var capturedIdx = i;
-                var canBuy = !offer.Purchased && gold >= offer.Cost && (offer.Kind != ShopOfferKind.SanctumHeal || sanctumHp < sanctumMaxHp);
-                var buyBtn = new Button
-                {
-                    Text = offer.Purchased
-                        ? Match3Loc.Tr(_lang, "shop.sold")
-                        : string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "shop.buy"), offer.Cost),
-                    Disabled = !canBuy,
-                    CustomMinimumSize = new Vector2(0, 34)
-                };
-                if (canBuy)
-                    GothicUiTheme.ApplyCrimsonPrimaryButton(buyBtn);
-                buyBtn.Pressed += () => OnShopBuyPressed(capturedIdx);
-                box.AddChild(buyBtn);
-
-                var lockBtn = new Button
-                {
-                    Text = offer.Locked ? $"🔒 {Match3Loc.Tr(_lang, "shop.locked")}" : Match3Loc.Tr(_lang, "shop.lock"),
-                    Disabled = offer.Purchased,
-                    CustomMinimumSize = new Vector2(0, 26)
-                };
-                lockBtn.Pressed += () => OnShopToggleLockPressed(capturedIdx);
-                box.AddChild(lockBtn);
-            }
-        }
+        // 2. Shop items themselves are rendered & clicked directly as 3D beveled plaques inside
+        //    the 4 velvet compartments by ShopBox3DRenderer (zero 2D shop cards blocking the 3D box!).
 
         // 3. Current Loadout summary + clickable Mercenary 2D wing formation buttons
         var weaponTags = weapons.Select(w =>
@@ -1225,49 +1167,6 @@ public partial class Match3Hud : CanvasLayer
             ? string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "shop.reroll_free"), freeRerolls)
             : string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "shop.reroll"), rerollCost);
         _shopRerollBtn.Disabled = freeRerolls <= 0 && gold < rerollCost;
-    }
-
-    private (string KindLabel, string Title, string Desc, Color Border, bool PairHint) DescribeOffer(
-        ShopOfferState offer,
-        List<OwnedWeaponState> weapons,
-        List<string> accessories,
-        List<OwnedMercenaryState> mercs)
-    {
-        switch (offer.Kind)
-        {
-            case ShopOfferKind.Weapon:
-                var wDef = ArsenalCatalog.FindWeapon(offer.ItemId);
-                if (wDef is null)
-                    return ("WEAPON", offer.ItemId, string.Empty, GothicUiTheme.AntiqueBronze, false);
-                var ownedW = weapons.Find(w => string.Equals(w.Id, wDef.Id, StringComparison.Ordinal));
-                var (wName, wDesc) = Match3Loc.TrArsenal(_lang, wDef.Id, wDef.Name, wDef.Description);
-                var titleW = ownedW is not null ? $"{wName} (Lv.{ownedW.Level}→{ownedW.Level + 1})" : wName;
-                var pairW = accessories.Contains(wDef.PairAccessoryId);
-                return (Match3Loc.Tr(_lang, "shop.kind.weapon"), titleW, wDesc, new Color(0.92f, 0.72f, 0.30f), pairW);
-
-            case ShopOfferKind.Accessory:
-                var aDef = ArsenalCatalog.FindAccessory(offer.ItemId);
-                if (aDef is null)
-                    return ("RELIC", offer.ItemId, string.Empty, GothicUiTheme.AntiqueBronze, false);
-                var (aName, aDesc) = Match3Loc.TrArsenal(_lang, aDef.Id, aDef.Name, aDef.Description);
-                var pairA = weapons.Exists(w => string.Equals(w.Id, aDef.PairWeaponId, StringComparison.Ordinal));
-                return (Match3Loc.Tr(_lang, "shop.kind.accessory"), aName, aDesc, new Color(0.55f, 0.80f, 1.0f), pairA);
-
-            case ShopOfferKind.Mercenary:
-                var mDef = ArsenalCatalog.FindMercenary(offer.ItemId);
-                if (mDef is null)
-                    return ("MERC", offer.ItemId, string.Empty, GothicUiTheme.AntiqueBronze, false);
-                var ownedM = mercs.Find(m => string.Equals(m.Id, mDef.Id, StringComparison.Ordinal));
-                var (mName, mDesc) = Match3Loc.TrArsenal(_lang, mDef.Id, mDef.Name, mDef.Description);
-                var titleM = ownedM is not null ? $"{mName} ({new string('★', ownedM.Star)}+1)" : mName;
-                return (Match3Loc.Tr(_lang, "shop.kind.merc"), titleM, mDesc, new Color(0.88f, 0.42f, 0.56f), false);
-
-            case ShopOfferKind.AugmentScroll:
-                return (Match3Loc.Tr(_lang, "shop.kind.scroll"), Match3Loc.Tr(_lang, "shop.scroll.name"), Match3Loc.Tr(_lang, "shop.scroll.desc"), new Color(0.82f, 0.44f, 1.0f), false);
-
-            default:
-                return (Match3Loc.Tr(_lang, "shop.kind.heal"), Match3Loc.Tr(_lang, "shop.elixir.name"), Match3Loc.Tr(_lang, "shop.elixir.desc"), new Color(0.38f, 0.90f, 0.68f), false);
-        }
     }
 
     private void RebuildActiveSkillBar(List<ActiveSkillSlotState> skills)
@@ -1379,14 +1278,9 @@ public partial class Match3Hud : CanvasLayer
     {
         _menuLoadExpanded = false;
         _menuLoadSlotsBox.Visible = false;
-        if (!_hasActiveRun)
-        {
-            var battle = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BattleEntityName);
-            battle?.InvokeStrategy(Match3Keys.BattleStartActive);
-            return;
-        }
-
         OnNewGamePressed();
+        var battle = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BattleEntityName);
+        battle?.InvokeStrategy(Match3Keys.BattleStartActive);
     }
 
     private void OnResumeRunPressed()
@@ -1411,50 +1305,46 @@ public partial class Match3Hud : CanvasLayer
 
     private void OnAugmentSelected(string augmentId)
     {
+        Match3AudioManager.Play(Match3Sfx.ShopBuy, 1.15f);
         var battle = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BattleEntityName);
         battle?.InvokeStrategy(Match3Keys.AugmentPickActive, JsonSerializer.Serialize(new AugmentPickRequest(augmentId)));
     }
 
     private void OnSlotRerollPressed(int slotIndex)
     {
+        Match3AudioManager.Play(Match3Sfx.UiClick);
         var battle = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BattleEntityName);
         battle?.InvokeStrategy(Match3Keys.AugmentRerollActive, JsonSerializer.Serialize(new AugmentRerollRequest(slotIndex)));
     }
 
-    private void OnShopBuyPressed(int offerIndex)
-    {
-        var battle = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BattleEntityName);
-        battle?.InvokeStrategy(Match3Keys.ShopBuyActive, JsonSerializer.Serialize(new ShopBuyRequest(offerIndex)));
-    }
-
-    private void OnShopToggleLockPressed(int offerIndex)
-    {
-        var battle = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BattleEntityName);
-        battle?.InvokeStrategy(Match3Keys.ShopToggleLockActive, JsonSerializer.Serialize(new ShopLockRequest(offerIndex)));
-    }
-
     private void OnShopRerollPressed()
     {
+        Match3AudioManager.Play(Match3Sfx.UiClick);
         var battle = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BattleEntityName);
         battle?.InvokeStrategy(Match3Keys.ShopRerollActive);
     }
 
     private void OnShopEvolvePressed(string weaponId)
     {
+        Match3AudioManager.Play(Match3Sfx.ShopEvolve);
         var battle = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BattleEntityName);
         battle?.InvokeStrategy(Match3Keys.ShopEvolveActive, JsonSerializer.Serialize(new ShopEvolveRequest(weaponId)));
     }
 
     private void OnShopCycleMercWingPressed(int mercIndex)
     {
+        Match3AudioManager.Play(Match3Sfx.UiClick);
         var battle = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BattleEntityName);
         battle?.InvokeStrategy(Match3Keys.ShopCycleMercWingActive, JsonSerializer.Serialize(new ShopMercWingRequest(mercIndex)));
     }
 
     private void OnShopNextStagePressed()
     {
-        var battle = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BattleEntityName);
-        battle?.InvokeStrategy(Match3Keys.ShopNextStageActive);
+        if (_closingShopBox)
+            return;
+        Match3AudioManager.Play(Match3Sfx.BoxClose);
+        _closingShopBox = true;
+        Match3EffectsController.TargetBoxOpen = false;
     }
 
     private void OnNewGamePressed()
@@ -1464,7 +1354,7 @@ public partial class Match3Hud : CanvasLayer
         if (board is null)
             return;
 
-        var newSeed = $"match3-{DateTime.UtcNow:HHmmss}";
+        var newSeed = $"run-{Guid.NewGuid().ToString("N")[..10]}";
         board.InvokeStrategy(Match3Keys.BoardResetActive, JsonSerializer.Serialize(new ResetRequest(newSeed)));
     }
 

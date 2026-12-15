@@ -33,6 +33,16 @@ public enum SpecialKind
 /// <summary>Immutable snapshot of one tile occupying a board cell.</summary>
 public readonly record struct TileCell(string EntityName, int Color, SpecialKind Special);
 
+/// <summary>Typed visual/audio event emitted whenever a gem is forged, transformed, cursed, or purified.</summary>
+public sealed class BoardGemEvent
+{
+    public int X { get; set; }
+    public int Y { get; set; }
+    /// <summary>Event kind: forge_special, forge_augment, dye_emerald, prism_alchemy, chaos_recast, curse_lock, purify_lock.</summary>
+    public string Kind { get; set; } = string.Empty;
+    public int Color { get; set; } = -1;
+}
+
 /// <summary>
 ///     Deterministic XorShift128+ PRNG persisted directly into an <see cref="IBlackboard" />
 ///     so every tile spawn and deadlock shuffle is save-safe and reproducible.

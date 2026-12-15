@@ -162,6 +162,45 @@ public sealed class MatchResolverTests
         Assert.Contains(gravity.Refills, r => r.To == new CellPos(0, 5) && r.SpawnFrom == new CellPos(0, 8));
     }
 
+    [Fact]
+    public void SequentialWaves_LineHTriggersTwoLineVsInNextWaveAndColorBombRecordsTargets()
+    {
+        // Row 2 has a 3-match at (0,2),(1,2),(2,2) where (1,2) is LineH,
+        // and (3,2) + (4,2) are LineV bombs in the same row.
+        var grid = FilledGrid(6, 6);
+        Set(grid, 0, 2, 0, SpecialKind.None);
+        Set(grid, 1, 2, 0, SpecialKind.LineH);
+        Set(grid, 2, 2, 0, SpecialKind.None);
+        Set(grid, 3, 2, 4, SpecialKind.LineV);
+        Set(grid, 4, 2, 3, SpecialKind.LineV);
+
+        var res = MatchResolver.Resolve(grid);
+        Assert.True(res.OrderedWaves.Count >= 3); // Wave 0: normal 3-match (including LineH tile!), Wave 1: LineH blast (including both LineV tiles!), Wave 2: BOTH LineV blasts simultaneously!
+        Assert.Contains(new CellPos(1, 2), res.OrderedWaves[0].Cells); // Special tile clears IMMEDIATELY in the 3-match!
+
+        var lineHWave = res.OrderedWaves[1];
+        Assert.Single(lineHWave.Triggers);
+        Assert.Equal(SpecialKind.LineH, lineHWave.Triggers[0].Kind);
+        Assert.Contains(new CellPos(3, 2), lineHWave.Cells); // Hit LineV tiles clear IMMEDIATELY in the LineH wave!
+        Assert.Contains(new CellPos(4, 2), lineHWave.Cells);
+
+        var lineVWave = res.OrderedWaves[2];
+        Assert.Equal(2, lineVWave.Triggers.Count);
+        Assert.All(lineVWave.Triggers, static t => Assert.Equal(SpecialKind.LineV, t.Kind));
+
+        // ColorBomb + normal gem => Wave 0 carries ColorBombWaveDuration & explicit TargetCells
+        var cbGrid = FilledGrid(5, 5);
+        Set(cbGrid, 2, 2, -1, SpecialKind.ColorBomb);
+        Set(cbGrid, 3, 2, 1, SpecialKind.None);
+        var cbRes = MatchResolver.Resolve(cbGrid, new CellPos(2, 2), new CellPos(3, 2));
+        Assert.Single(cbRes.OrderedWaves);
+        Assert.Equal(MatchResolver.ColorBombWaveDuration, cbRes.OrderedWaves[0].Duration);
+        var cbTrigger = Assert.Single(cbRes.OrderedWaves[0].Triggers);
+        Assert.Equal(SpecialKind.ColorBomb, cbTrigger.Kind);
+        Assert.Equal(1, cbTrigger.TargetColor);
+        Assert.NotEmpty(cbTrigger.TargetCells);
+    }
+
     private static TileCell?[,] EmptyGrid(int w, int h) => new TileCell?[w, h];
 
     private static TileCell?[,] FilledGrid(int w, int h)

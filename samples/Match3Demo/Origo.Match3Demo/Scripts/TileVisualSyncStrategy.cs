@@ -26,8 +26,11 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
     private const string _tileSeedMeta = "origo_tile_seed";
     private const string _selectProgressMeta = "origo_select_progress";
     private const string _clankTimerMeta = "origo_clank_timer";
+    private const string _transformTimerMeta = "origo_transform_timer";
+    private const string _transformKindMeta = "origo_transform_kind";
     private const string _physPosMeta = "origo_phys_pos";
     private const string _physVelMeta = "origo_phys_vel";
+    private const string _physSettledMeta = "origo_phys_settled";
     private const string _impactSquashMeta = "origo_impact_squash";
     private const string _lastFallFromYMeta = "origo_last_fall_from_y";
     private const string _microParticlesNodeName = "MicroParticles";
@@ -60,6 +63,16 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
         _activeDragNeighborOffset = Vector2.Zero;
     }
 
+    /// <summary>Returns true when <paramref name="entity" /> has physically settled at its grid slot.</summary>
+    public static bool IsTilePhysicallySettled(ISndEntity entity)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        var root = entity.GetNodeFromSnd<Node3D>("main");
+        if (root is null || !GodotObject.IsInstanceValid(root))
+            return true;
+        return !root.HasMeta(_physSettledMeta) || (bool)root.GetMeta(_physSettledMeta);
+    }
+
     /// <summary>
     ///     Triggers a crisp damped metallic chain-clank rattle and violet keyhole flare
     ///     on a cursed-locked tile when the player attempts to select or drag it.
@@ -69,7 +82,25 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
         ArgumentNullException.ThrowIfNull(entity);
         var root = entity.GetNodeFromSnd<Node3D>("main");
         if (root is not null && GodotObject.IsInstanceValid(root))
-            root.SetMeta(_clankTimerMeta, 0.28f);
+            root.SetMeta(_clankTimerMeta, 0.36f);
+    }
+
+    /// <summary>Triggers a distinct physical gem transformation animation (flip, forge spin, or curse slam).</summary>
+    public static void TriggerGemTransformAnim(ISndEntity entity, string kind)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        var root = entity.GetNodeFromSnd<Node3D>("main");
+        if (root is null || !GodotObject.IsInstanceValid(root))
+            return;
+
+        if (string.Equals(kind, "curse_lock", StringComparison.Ordinal))
+        {
+            root.SetMeta(_clankTimerMeta, 0.44f);
+            return;
+        }
+
+        root.SetMeta(_transformTimerMeta, 0.42f);
+        root.SetMeta(_transformKindMeta, kind);
     }
 
     /// <inheritdoc />
@@ -118,7 +149,17 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
         var special = (SpecialKind)entity.GetData<int>(Match3Keys.TileSpecial);
         var selected = entity.TryGetData<bool>(Match3Keys.TileSelected).value;
         var clearing = entity.TryGetData<bool>(Match3Keys.TileClearing).value;
+        var cleared = entity.TryGetData<bool>(Match3Keys.TileCleared).value;
         var locked = entity.TryGetData<bool>(Match3Keys.TileLocked).value;
+
+        // Tiles already shattered in an earlier wave of a sequential chain stay hidden until killed.
+        if (cleared)
+        {
+            root.Visible = false;
+            return;
+        }
+
+        root.Visible = true;
 
         var tileSeed = root.HasMeta(_tileSeedMeta)
             ? (float)root.GetMeta(_tileSeedMeta)
@@ -143,6 +184,14 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
         {
             clankTimer = Mathf.Max(0f, clankTimer - (float)delta);
             root.SetMeta(_clankTimerMeta, clankTimer);
+        }
+
+        var transformTimer = root.HasMeta(_transformTimerMeta) ? (float)root.GetMeta(_transformTimerMeta) : 0f;
+        var transformKind = root.HasMeta(_transformKindMeta) ? (string)root.GetMeta(_transformKindMeta) : string.Empty;
+        if (transformTimer > 0f)
+        {
+            transformTimer = Mathf.Max(0f, transformTimer - (float)delta);
+            root.SetMeta(_transformTimerMeta, transformTimer);
         }
 
         var pickArea = root.GetNodeOrNull<Area3D>("PickArea");
@@ -225,6 +274,7 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
                     {
                         physVel.Y = impactSpeed * 0.22f;
                         impactSquash = Mathf.Max(impactSquash, Mathf.Clamp(impactSpeed * 0.015f, 0.03f, 0.14f));
+                        Match3AudioManager.Play(Match3Sfx.TileDrop, 0.92f + tileSeed * 0.18f);
                     }
                     else
                     {
@@ -279,23 +329,68 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
                 impactSquash = 0f;
         }
 
+        var settled = Mathf.Abs(targetX - physPos.X) < 0.02f
+            && Mathf.Abs(targetY - physPos.Y) < 0.02f
+            && Mathf.Abs(physVel.Y) < 0.25f
+            && impactSquash < 0.025f;
         root.SetMeta(_physPosMeta, physPos);
         root.SetMeta(_physVelMeta, physVel);
+        root.SetMeta(_physSettledMeta, settled);
         root.SetMeta(_impactSquashMeta, impactSquash);
 
         root.Position = physPos;
         entity.SetData(_visualPosKey, physPos);
 
-        // Tactile scale animation: crisp pop-shrink on clear, clean EaseOutBack lift on select/drag,
-        // and velocity/impact-driven squash & stretch — NO cheap rubber breathing on special or locked tiles.
+        // Tactile scale animation locked to authoritative board phase timer (ZERO sync drift!):
+        // - During ColorBomb waves (duration >= 0.65s): ColorBomb rises & charges while target gems
+        //   resonate in anticipation until t = 0.68, then all targeted gems shatter simultaneously!
+        // - During normal / Line / Bomb waves: crisp pop-shrink synchronized to t = timer / duration.
         var scale = Vector3.One;
         if (clearing && duration > 0.0001f)
         {
             var ct = Mathf.Clamp(timer / duration, 0f, 1f);
-            var s = ct < 0.22f
-                ? Mathf.Lerp(1f, 1.24f, ct / 0.22f)
-                : Mathf.Max(0.04f, Mathf.Lerp(1.24f, 0.04f, (ct - 0.22f) / 0.78f));
-            scale = new Vector3(s, s, s);
+            if (ct >= 0.94f)
+            {
+                // Hide cleanly once shatter finishes so ZERO tiny pixel speck remains!
+                root.Visible = false;
+                return;
+            }
+
+            if (duration >= 0.65f)
+            {
+                if (special == SpecialKind.ColorBomb)
+                {
+                    var s = ct < 0.70f
+                        ? 1.0f + 0.30f * Mathf.Sin(ct / 0.70f * Mathf.Pi * 0.5f)
+                        : Mathf.Max(0.01f, Mathf.Lerp(1.30f, 0.01f, (ct - 0.70f) / 0.24f));
+                    scale = new Vector3(s, s, s);
+                    root.Position = physPos + new Vector3(0f, 0f, ct < 0.72f ? 0.36f * (ct / 0.72f) : 0.36f);
+                }
+                else if (ct < 0.68f)
+                {
+                    // Resonant anticipation tremor while ColorBomb arcane beams lock onto this gem!
+                    var lockT = Mathf.Clamp((ct - 0.16f) / 0.52f, 0f, 1f);
+                    var vib = lockT * 0.045f;
+                    var jx = Mathf.Sin(animPhase * 48f + tileSeed * 19f) * vib;
+                    var jy = Mathf.Cos(animPhase * 54f + tileSeed * 23f) * vib;
+                    root.Position = physPos + new Vector3(jx, jy, lockT * 0.16f);
+                    var s = 1.0f + lockT * 0.16f;
+                    scale = new Vector3(s, s, s);
+                }
+                else
+                {
+                    var shatterT = Mathf.Clamp((ct - 0.68f) / 0.26f, 0f, 1f);
+                    var s = Mathf.Max(0.01f, Mathf.Lerp(1.18f, 0.01f, shatterT));
+                    scale = new Vector3(s, s, s);
+                }
+            }
+            else
+            {
+                var s = ct < 0.24f
+                    ? Mathf.Lerp(1f, 1.24f, ct / 0.24f)
+                    : Mathf.Max(0.01f, Mathf.Lerp(1.24f, 0.01f, (ct - 0.24f) / 0.70f));
+                scale = new Vector3(s, s, s);
+            }
         }
         else if (isDragged)
         {
@@ -322,7 +417,34 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
             scale = new Vector3(1f - stretch * 0.45f, 1f + stretch, 1f);
         }
 
-        root.Scale = scale;
+        var tileBasis = Basis.Identity.Scaled(scale);
+        var tilePos = root.Position;
+        if (transformTimer > 0.001f && !clearing)
+        {
+            var u = 1f - Mathf.Clamp(transformTimer / 0.42f, 0f, 1f);
+            var hop = Mathf.Sin(u * Mathf.Pi);
+            tilePos += new Vector3(0f, 0f, 0.36f * hop);
+            if (string.Equals(transformKind, "dye_emerald", StringComparison.Ordinal))
+            {
+                // Crisp 180-degree Y-axis flip during Emerald Resonance color transformation
+                tileBasis = Basis.Identity.Rotated(Vector3.Up, u * Mathf.Pi * 2f).Scaled(scale * (1f + 0.18f * hop));
+            }
+            else
+            {
+                // Energetic 360-degree Z-axis forge spin + pop for special gem forging & prism alchemy
+                tileBasis = Basis.Identity.Rotated(Vector3.Forward, -u * Mathf.Tau).Scaled(scale * (1f + 0.28f * hop));
+            }
+        }
+
+        if (Match3EffectsController.GameBoxOpenAmount > 0.001f)
+        {
+            var local = new Transform3D(tileBasis, tilePos);
+            root.Transform = Match3EffectsController.LeftLidTransform * local;
+        }
+        else
+        {
+            root.Transform = new Transform3D(tileBasis, tilePos);
+        }
 
         var gemSprite = root.GetNodeOrNull<Sprite3D>("GemSprite");
         var specialSprite = root.GetNodeOrNull<Sprite3D>("SpecialSprite");

@@ -442,12 +442,22 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             entity.SetData(Match3Keys.BattleVfxSeq, entity.TryGetData<int>(Match3Keys.BattleVfxSeq).value + 1);
         }
 
-        // 6. Check Stage Clear -> Gold Settlement -> Black Market Shop (+ Milestone Hextech Draft)!
+        // 6. Check Stage Clear -> Wait for ALL Match-3 cascades, falling physics, and scoring to settle -> Open Black Market Shop!
         var stageCleared = stageSpawned >= stageQuota
             && (!BattleRules.IsBossStage(stage) || bossSpawned)
             && enemies.Count == 0;
         if (stageCleared)
         {
+            var boardBusy = !string.Equals(boardPhase, Match3Keys.PhaseReady, StringComparison.Ordinal)
+                || (board?.TryGetData<bool>(Match3Keys.BoardVisualBusy).value ?? false)
+                || (board?.TryGetData<bool>(Match3Keys.BattleVisualBusy).value ?? false);
+            if (boardBusy)
+            {
+                entity.SetData(Match3Keys.BattleStageClearPending, true);
+                return;
+            }
+
+            entity.SetData(Match3Keys.BattleStageClearPending, false);
             var endless = entity.TryGetData<bool>(Match3Keys.BattleEndless).value;
             if (stage >= Match3Keys.BattleCampaignMaxStage && !endless)
             {
@@ -768,6 +778,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         battle.SetData(Match3Keys.BattleStageQuota, BattleRules.EnemyQuotaForStage(nextStage));
         battle.SetData(Match3Keys.BattleStageSpawned, initialEnemies.Count);
         battle.SetData(Match3Keys.BattleStageBossSpawned, false);
+        battle.SetData(Match3Keys.BattleStageClearPending, false);
         battle.SetData(Match3Keys.BattleStageStartScore, boardScore);
         battle.SetData(Match3Keys.BattleStageTookHit, false);
         battle.SetData(Match3Keys.BattleNextEnemyId, nextId);
@@ -788,8 +799,8 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         battle.SetData(Match3Keys.AugmentsDraftSeedCounter, seedCounter);
 
         var stats = AugmentCatalog.EvaluateStats(owned);
-        var rng = new Random(20260717 ^ (draftCount * 7919) ^ (seedCounter * 104729) ^ (owned.Count * 31));
-        var choices = AugmentCatalog.GenerateDraftChoices(owned, skills, draftCount, max => rng.Next(max), stats.DraftChoiceCount);
+        var bb = battle.OwningSession.SessionBlackboard;
+        var choices = AugmentCatalog.GenerateDraftChoices(owned, skills, draftCount, max => BoardRng.NextInt(bb, max), stats.DraftChoiceCount);
 
         // Freshly reset per-slot independent reroll counts for every card slot!
         var slotRerolls = new List<int>(choices.Count);
@@ -825,6 +836,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         entity.SetData(Match3Keys.BattleStageQuota, BattleRules.EnemyQuotaForStage(1));
         entity.SetData(Match3Keys.BattleStageSpawned, initialEnemies.Count);
         entity.SetData(Match3Keys.BattleStageBossSpawned, false);
+        entity.SetData(Match3Keys.BattleStageClearPending, false);
         entity.SetData(Match3Keys.BattleStageStartScore, boardScore);
         entity.SetData(Match3Keys.BattleStageTookHit, false);
         entity.SetData(Match3Keys.BattleNextEnemyId, 4);
@@ -974,6 +986,12 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
 
         var pick = candidates[BoardRng.NextInt(session.SessionBlackboard, candidates.Count)];
         pick.SetData(Match3Keys.TileColor, dominant);
+        BoardStateHelper.EmitGemEvent(
+            board,
+            pick.GetData<int>(Match3Keys.TileGridX),
+            pick.GetData<int>(Match3Keys.TileGridY),
+            "dye_emerald",
+            dominant);
     }
 
     private static void ForgeRandomSpecialsOnBoard(ISndEntity board, int count, bool allowBomb)
@@ -1004,6 +1022,12 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             };
             tile.SetData(Match3Keys.TileSpecial, (int)kind);
             BoardStateHelper.SyncSpecialStrategy(tile, kind);
+            BoardStateHelper.EmitGemEvent(
+                board,
+                tile.GetData<int>(Match3Keys.TileGridX),
+                tile.GetData<int>(Match3Keys.TileGridY),
+                "forge_augment",
+                tile.GetData<int>(Match3Keys.TileColor));
         }
     }
 
@@ -1035,6 +1059,12 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         var victim = candidates[BoardRng.NextInt(session.SessionBlackboard, candidates.Count)];
         victim.SetData(Match3Keys.TileLocked, true);
         victim.SetData(Match3Keys.TileSelected, false);
+        BoardStateHelper.EmitGemEvent(
+            board,
+            victim.GetData<int>(Match3Keys.TileGridX),
+            victim.GetData<int>(Match3Keys.TileGridY),
+            "curse_lock",
+            victim.GetData<int>(Match3Keys.TileColor));
         return true;
     }
 
@@ -1047,6 +1077,12 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             if (e.TryGetData<bool>(Match3Keys.TileLocked).value)
             {
                 e.SetData(Match3Keys.TileLocked, false);
+                BoardStateHelper.EmitGemEvent(
+                    board,
+                    e.GetData<int>(Match3Keys.TileGridX),
+                    e.GetData<int>(Match3Keys.TileGridY),
+                    "purify_lock",
+                    e.GetData<int>(Match3Keys.TileColor));
                 return;
             }
         }
@@ -1273,9 +1309,9 @@ public sealed class AugmentRerollActiveStrategy : ActiveStrategyBase
 
         var seedCounter = entity.TryGetData<int>(Match3Keys.AugmentsDraftSeedCounter).value + 1;
         entity.SetData(Match3Keys.AugmentsDraftSeedCounter, seedCounter);
-        var rng = new Random(20260919 ^ (draftCount * 7919) ^ (seedCounter * 104729) ^ (slotIndex * 997));
+        var bb = entity.OwningSession.SessionBlackboard;
 
-        var replacement = AugmentCatalog.RollReplacementChoice(owned, skills, pending, draftCount, minRarity, max => rng.Next(max));
+        var replacement = AugmentCatalog.RollReplacementChoice(owned, skills, pending, draftCount, minRarity, max => BoardRng.NextInt(bb, max));
         if (replacement is null)
             return ActiveStrategyResults.Err("no_replacement_available");
 
