@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using Origo.Core;
 using Origo.Core.Abstractions.Entity;
@@ -299,16 +301,20 @@ public sealed class Match3SessionIntegrationTests
         Assert.True(battle.GetData<bool>(Match3Keys.BattleShopOpen));
         Assert.True(battle.GetData<int>(Match3Keys.BattleGold) > 15);
 
-        // Toggle lock on slot 0 and verify it persists across shop reroll.
+        // Toggle lock on first stocked offer and verify it persists in its exact fixed shelf bay across reroll.
         battle.SetData(Match3Keys.BattleGold, 100);
         var offersBefore = ArsenalCatalog.DeserializeShopOffers(battle.GetData<string>(Match3Keys.BattleShopOffersJson));
-        Assert.True(offersBefore.Count >= 1);
+        Assert.InRange(offersBefore.Count, 4, ArsenalCatalog.ShopShelfTotalSlots);
+        Assert.All(offersBefore, o => Assert.InRange(o.SlotIndex, 0, ArsenalCatalog.ShopShelfTotalSlots - 1));
         var lockedItemId = offersBefore[0].ItemId;
+        var lockedSlotIndex = offersBefore[0].SlotIndex;
         battle.InvokeStrategy(Match3Keys.ShopToggleLockActive, JsonSerializer.Serialize(new ShopLockRequest(0)));
         battle.InvokeStrategy(Match3Keys.ShopRerollActive);
         var offersAfter = ArsenalCatalog.DeserializeShopOffers(battle.GetData<string>(Match3Keys.BattleShopOffersJson));
-        Assert.Equal(lockedItemId, offersAfter[0].ItemId);
-        Assert.True(offersAfter[0].Locked);
+        var persisted = offersAfter.Find(o => o.SlotIndex == lockedSlotIndex);
+        Assert.NotNull(persisted);
+        Assert.Equal(lockedItemId, persisted.ItemId);
+        Assert.True(persisted.Locked);
 
         // Evolve Lv.5 weapon paired with silver_quiver via Blood-Moon Forge!
         battle.SetData(Match3Keys.BattleWeaponsJson, ArsenalCatalog.SerializeWeapons([new OwnedWeaponState { Id = "silver_crossbow", Level = 5 }]));
@@ -321,6 +327,48 @@ public sealed class Match3SessionIntegrationTests
         battle.InvokeStrategy(Match3Keys.ShopNextStageActive);
         Assert.False(battle.GetData<bool>(Match3Keys.BattleShopOpen));
         Assert.Equal(2, battle.GetData<int>(Match3Keys.BattleStage));
+    }
+
+    [Fact]
+    public void RollShopOffers_UsesFixed12BayGridWithVariableStockCounts()
+    {
+        var counts = new HashSet<int>();
+        for (var seed = 1; seed <= 25; seed++)
+        {
+            var rng = new Random(seed * 97);
+            var offers = ArsenalCatalog.RollShopOffers(
+                [], [new OwnedWeaponState { Id = "silver_crossbow", Level = 1 }], [], [],
+                ArsenalCatalog.DefaultMaxMercenaries, 3, 5, 1f, max => rng.Next(max));
+
+            Assert.InRange(offers.Count, 4, ArsenalCatalog.ShopShelfTotalSlots);
+            Assert.Equal(offers.Count, offers.Select(static o => o.SlotIndex).Distinct().Count());
+            Assert.All(offers, o => Assert.InRange(o.SlotIndex, 0, ArsenalCatalog.ShopShelfTotalSlots - 1));
+            counts.Add(offers.Count);
+        }
+
+        // Across 25 rolls, stock count must vary naturally (more or fewer items per visit).
+        Assert.True(counts.Count >= 3, $"Expected variable stock counts across rolls, got [{string.Join(",", counts)}].");
+    }
+
+    [Fact]
+    public void ShopBuy_SanctumElixirAtFullHpReinforcesMaxHp()
+    {
+        using var host = CreateMatch3Host(includeBattle: true);
+        var battle = host.Runtime.SessionManager.ForegroundSession!.FindByName(Match3Keys.BattleEntityName)!;
+        battle.SetData(Match3Keys.BattleShopOpen, true);
+        battle.SetData(Match3Keys.BattleGold, 50);
+        battle.SetData(Match3Keys.BattleSanctumHp, 5);
+        battle.SetData(Match3Keys.BattleSanctumMaxHp, 5);
+        battle.SetData(Match3Keys.BattleShopOffersJson, ArsenalCatalog.SerializeShopOffers(
+        [
+            new ShopOfferState { SlotIndex = 9, Kind = ShopOfferKind.SanctumHeal, ItemId = "sanctum_elixir", Cost = 12 }
+        ]));
+
+        var res = battle.InvokeStrategy(Match3Keys.ShopBuyActive, JsonSerializer.Serialize(new ShopBuyRequest(0)));
+        Assert.Equal("\"ok\"", res?.ToString());
+        Assert.Equal(38, battle.GetData<int>(Match3Keys.BattleGold));
+        Assert.Equal(6, battle.GetData<int>(Match3Keys.BattleSanctumHp));
+        Assert.Equal(6, battle.GetData<int>(Match3Keys.BattleSanctumMaxHp));
     }
 
     private static OrigoHost CreateMatch3Host(bool includeBattle = false)

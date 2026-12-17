@@ -143,14 +143,15 @@ public partial class ShopBox3DRenderer : Node
 
         if (mb.ButtonIndex == MouseButton.Left)
         {
-            if (!_slots[hitIdx].Purchased && _slots[hitIdx].CanAfford)
+            var slot = _slots[hitIdx];
+            if (slot.OfferIndex >= 0 && !slot.Purchased && slot.CanAfford)
             {
                 var beforeOffers = battle.TryGetData<string>(Match3Keys.BattleShopOffersJson).value;
-                battle.InvokeStrategy(Match3Keys.ShopBuyActive, JsonSerializer.Serialize(new ShopBuyRequest(hitIdx)));
+                battle.InvokeStrategy(Match3Keys.ShopBuyActive, JsonSerializer.Serialize(new ShopBuyRequest(slot.OfferIndex)));
                 var afterOffers = battle.TryGetData<string>(Match3Keys.BattleShopOffersJson).value;
                 if (!string.Equals(beforeOffers, afterOffers, StringComparison.Ordinal))
                 {
-                    _slots[hitIdx].PressBounce = 1f;
+                    slot.PressBounce = 1f;
                     Match3AudioManager.Play(Match3Sfx.ShopBuy);
                 }
                 else
@@ -168,11 +169,12 @@ public partial class ShopBox3DRenderer : Node
         }
         else if (mb.ButtonIndex == MouseButton.Right)
         {
-            if (!_slots[hitIdx].Purchased)
+            var slot = _slots[hitIdx];
+            if (slot.OfferIndex >= 0 && !slot.Purchased)
             {
-                _slots[hitIdx].PressBounce = 0.7f;
+                slot.PressBounce = 0.7f;
                 Match3AudioManager.Play(Match3Sfx.UiClick);
-                battle.InvokeStrategy(Match3Keys.ShopToggleLockActive, JsonSerializer.Serialize(new ShopLockRequest(hitIdx)));
+                battle.InvokeStrategy(Match3Keys.ShopToggleLockActive, JsonSerializer.Serialize(new ShopLockRequest(slot.OfferIndex)));
                 GetViewport().SetInputAsHandled();
             }
         }
@@ -201,20 +203,25 @@ public partial class ShopBox3DRenderer : Node
             (-3.96f, new Color(0.82f, 0.62f, 1.0f))
         ];
 
-        var brassMat = GothicCharacterFactory.CreatePbrMaterial("pbr_bronze", new Color(0.95f, 0.85f, 0.68f), 0.82f, 0.30f, 1.1f, 0.55f);
+        var brassMat = GothicCharacterFactory.CreatePbrMaterial("pbr_bronze", new Color(0.95f, 0.84f, 0.58f), 0.65f, 0.42f, 0.45f, 0.45f, 0.45f);
+        var cradleMat = new StandardMaterial3D { AlbedoColor = new Color(0.055f, 0.032f, 0.048f), Roughness = 0.96f, Metallic = 0.0f };
+        var cradleRimMat = GothicCharacterFactory.CreatePbrMaterial("pbr_bronze", new Color(0.62f, 0.50f, 0.30f), 0.62f, 0.46f, 0.35f, 0.55f, 0.40f);
+        var pinMat = GothicCharacterFactory.CreatePbrMaterial("pbr_bronze", new Color(0.84f, 0.70f, 0.44f), 0.65f, 0.40f, 0.40f, 0.50f, 0.45f);
+        var walnutDividerMat = GothicCharacterFactory.CreatePbrMaterial("pbr_walnut", new Color(0.80f, 0.66f, 0.58f), 0.0f, 0.82f, 0.75f, 0.34f, 0.22f);
+
         foreach (var (ry, rcol) in rows)
         {
-            var tagRoot = new Node3D { Position = new Vector3(-3.65f, ry, plaqueZ) };
+            var tagRoot = new Node3D { Position = new Vector3(-3.85f, ry, plaqueZ) };
             tagRoot.AddChild(new MeshInstance3D
             {
-                Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(3.45f, 1.55f, 0.24f), 0.06f),
+                Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(3.25f, 1.55f, 0.24f), 0.06f),
                 MaterialOverride = brassMat
             });
             var lbl = new Label3D
             {
                 Font = _cjkFont,
-                FontSize = 54,
-                PixelSize = 0.0085f,
+                FontSize = 50,
+                PixelSize = 0.0082f,
                 Modulate = rcol,
                 OutlineModulate = new Color(0.05f, 0.03f, 0.04f),
                 OutlineSize = 10,
@@ -224,24 +231,59 @@ public partial class ShopBox3DRenderer : Node
             tagRoot.AddChild(lbl);
             _plaquesRoot.AddChild(tagRoot);
             _categoryLabels.Add(lbl);
+
+            // Subtle vertical walnut bay-separator ribs dividing each shelf row into 3 physical bays
+            float[] dividerXs = [4.20f, 10.10f];
+            foreach (var dx in dividerXs)
+            {
+                _plaquesRoot.AddChild(new MeshInstance3D
+                {
+                    Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(0.14f, 2.08f, 0.42f), 0.03f),
+                    MaterialOverride = walnutDividerMat,
+                    Position = new Vector3(dx, ry, plaqueZ - 0.14f)
+                });
+            }
         }
 
-        // 5 interactive 3D Beveled Shop Item Plaques resting inside the 4 compartments
-        (Vector3 Pos, Vector3 Size)[] slotLayouts =
-        [
-            (new Vector3(2.45f, 3.96f, plaqueZ), new Vector3(7.45f, 1.98f, 0.34f)),   // Slot 0: Weapon 1
-            (new Vector3(10.85f, 3.96f, plaqueZ), new Vector3(7.45f, 1.98f, 0.34f)),  // Slot 1: Weapon 2
-            (new Vector3(6.65f, 1.32f, plaqueZ), new Vector3(15.85f, 1.98f, 0.34f)),  // Slot 2: Relic Accessory
-            (new Vector3(6.65f, -1.32f, plaqueZ), new Vector3(15.85f, 1.98f, 0.34f)), // Slot 3: Gothic Mercenary
-            (new Vector3(6.65f, -3.96f, plaqueZ), new Vector3(15.85f, 1.98f, 0.34f))  // Slot 4: Supply & Scroll
-        ];
+        // 4×3 = 12 fixed uniform physical shelf bays (every item occupies its own fixed display bay!)
+        float[] colXs = [1.25f, 7.15f, 13.05f];
+        var baySize = new Vector3(5.35f, 1.96f, 0.34f);
+        var pinMesh = new SphereMesh { Radius = 0.055f, Height = 0.11f, RadialSegments = 8, Rings = 5 };
+        var cradleMesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(baySize.X - 0.18f, baySize.Y - 0.16f, 0.08f), 0.03f);
 
-        for (var i = 0; i < slotLayouts.Length; i++)
+        for (var i = 0; i < ArsenalCatalog.ShopShelfTotalSlots; i++)
         {
-            var (pos, size) = slotLayouts[i];
-            var root = new Node3D { Name = $"ShopPlaque_{i}", Position = pos };
+            var row = i / ArsenalCatalog.ShopShelfCols;
+            var col = i % ArsenalCatalog.ShopShelfCols;
+            var pos = new Vector3(colXs[col], rows[row].Y, plaqueZ);
 
-            var bodyMat = GothicCharacterFactory.CreatePbrMaterial("pbr_walnut", new Color(0.42f, 0.34f, 0.44f), 0.08f, 0.82f, 0.75f, 0.35f);
+            // Always-visible dark recessed velvet display cradle + subtle antique-bronze frame & corner pins (empty shelf bay!)
+            var cradleRoot = new Node3D { Name = $"ShopBayCradle_{i}", Position = new Vector3(pos.X, pos.Y, plaqueZ - 0.24f) };
+            cradleRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = new BoxMesh { Size = new Vector3(baySize.X - 0.06f, baySize.Y - 0.06f, 0.04f) },
+                MaterialOverride = cradleRimMat,
+                Position = new Vector3(0f, 0f, -0.02f)
+            });
+            cradleRoot.AddChild(new MeshInstance3D { Mesh = cradleMesh, MaterialOverride = cradleMat });
+            float[] sxList = [-1f, 1f];
+            float[] syList = [-1f, 1f];
+            foreach (var sx in sxList)
+            {
+                foreach (var sy in syList)
+                {
+                    cradleRoot.AddChild(new MeshInstance3D
+                    {
+                        Mesh = pinMesh,
+                        MaterialOverride = pinMat,
+                        Position = new Vector3(sx * (baySize.X * 0.5f - 0.24f), sy * (baySize.Y * 0.5f - 0.22f), 0.055f)
+                    });
+                }
+            }
+            _plaquesRoot.AddChild(cradleRoot);
+
+            var root = new Node3D { Name = $"ShopPlaque_{i}", Position = pos, Visible = false };
+            var bodyMat = GothicCharacterFactory.CreatePbrMaterial("pbr_walnut", new Color(0.42f, 0.34f, 0.44f), 0.0f, 0.86f, 1.0f, 0.38f, 0.20f);
             var rimMat = new StandardMaterial3D
             {
                 AlbedoColor = new Color(0.75f, 0.60f, 0.32f),
@@ -249,33 +291,46 @@ public partial class ShopBox3DRenderer : Node
                 Roughness = 0.28f,
                 EmissionEnabled = true,
                 Emission = new Color(0.75f, 0.60f, 0.32f),
-                EmissionEnergyMultiplier = 0.25f
+                EmissionEnergyMultiplier = 0.24f
             };
 
-            // Outer glowing metallic rim backing + chamfered dark-wood face block
             root.AddChild(new MeshInstance3D
             {
-                Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(size.X + 0.16f, size.Y + 0.16f, size.Z - 0.08f), 0.06f),
+                Mesh = new BoxMesh { Size = new Vector3(baySize.X + 0.14f, baySize.Y + 0.14f, 0.20f) },
                 MaterialOverride = rimMat,
-                Position = new Vector3(0f, 0f, -0.04f)
+                Position = new Vector3(0f, 0f, -0.09f)
             });
             root.AddChild(new MeshInstance3D
             {
-                Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(size, 0.08f),
+                Mesh = new BoxMesh { Size = new Vector3(baySize.X, baySize.Y, baySize.Z) },
                 MaterialOverride = bodyMat
             });
+            // Four antique-brass corner stud rivets giving every plaque handcrafted curio-cabinet relief
+            foreach (var sx in sxList)
+            {
+                foreach (var sy in syList)
+                {
+                    root.AddChild(new MeshInstance3D
+                    {
+                        Mesh = pinMesh,
+                        MaterialOverride = pinMat,
+                        Position = new Vector3(sx * (baySize.X * 0.5f - 0.14f), sy * (baySize.Y * 0.5f - 0.14f), baySize.Z * 0.5f + 0.01f),
+                        Scale = Vector3.One * 0.72f
+                    });
+                }
+            }
 
-            var halfW = size.X * 0.5f;
+            var halfW = baySize.X * 0.5f;
             var titleLbl = new Label3D
             {
                 Font = _cjkFont,
-                FontSize = 52,
-                PixelSize = 0.0082f,
+                FontSize = 42,
+                PixelSize = 0.0074f,
                 HorizontalAlignment = HorizontalAlignment.Left,
                 Modulate = GothicUiTheme.ParchmentIvory,
                 OutlineModulate = new Color(0.03f, 0.02f, 0.04f),
                 OutlineSize = 8,
-                Position = new Vector3(-halfW + 0.34f, 0.38f, size.Z * 0.5f + 0.02f),
+                Position = new Vector3(-halfW + 0.24f, 0.52f, baySize.Z * 0.5f + 0.02f),
                 Shaded = false
             };
             root.AddChild(titleLbl);
@@ -283,15 +338,15 @@ public partial class ShopBox3DRenderer : Node
             var descLbl = new Label3D
             {
                 Font = _cjkFont,
-                FontSize = 36,
-                PixelSize = 0.0072f,
+                FontSize = 31,
+                PixelSize = 0.0066f,
                 HorizontalAlignment = HorizontalAlignment.Left,
                 AutowrapMode = TextServer.AutowrapMode.WordSmart,
-                Width = (size.X - 3.35f) / 0.0072f,
+                Width = (baySize.X - 0.52f) / 0.0066f,
                 Modulate = GothicUiTheme.MutedParchment,
                 OutlineModulate = new Color(0.03f, 0.02f, 0.04f),
                 OutlineSize = 6,
-                Position = new Vector3(-halfW + 0.34f, -0.14f, size.Z * 0.5f + 0.02f),
+                Position = new Vector3(-halfW + 0.24f, -0.02f, baySize.Z * 0.5f + 0.02f),
                 Shaded = false
             };
             root.AddChild(descLbl);
@@ -299,13 +354,13 @@ public partial class ShopBox3DRenderer : Node
             var priceLbl = new Label3D
             {
                 Font = _cjkFont,
-                FontSize = 58,
-                PixelSize = 0.0085f,
+                FontSize = 48,
+                PixelSize = 0.0076f,
                 HorizontalAlignment = HorizontalAlignment.Right,
                 Modulate = new Color(1.0f, 0.85f, 0.32f),
                 OutlineModulate = new Color(0.04f, 0.02f, 0.04f),
-                OutlineSize = 10,
-                Position = new Vector3(halfW - 0.34f, 0.28f, size.Z * 0.5f + 0.02f),
+                OutlineSize = 9,
+                Position = new Vector3(halfW - 0.24f, 0.52f, baySize.Z * 0.5f + 0.02f),
                 Shaded = false
             };
             root.AddChild(priceLbl);
@@ -313,13 +368,13 @@ public partial class ShopBox3DRenderer : Node
             var statusLbl = new Label3D
             {
                 Font = _cjkFont,
-                FontSize = 32,
-                PixelSize = 0.0068f,
+                FontSize = 27,
+                PixelSize = 0.0062f,
                 HorizontalAlignment = HorizontalAlignment.Right,
                 Modulate = new Color(0.76f, 0.82f, 0.94f),
                 OutlineModulate = new Color(0.03f, 0.02f, 0.04f),
                 OutlineSize = 6,
-                Position = new Vector3(halfW - 0.34f, -0.44f, size.Z * 0.5f + 0.02f),
+                Position = new Vector3(halfW - 0.24f, -0.66f, baySize.Z * 0.5f + 0.02f),
                 Shaded = false
             };
             root.AddChild(statusLbl);
@@ -329,7 +384,7 @@ public partial class ShopBox3DRenderer : Node
             {
                 Root = root,
                 BasePos = pos,
-                Size = size,
+                Size = baySize,
                 BodyMaterial = bodyMat,
                 RimMaterial = rimMat,
                 TitleLabel = titleLbl,
@@ -350,11 +405,12 @@ public partial class ShopBox3DRenderer : Node
         var weaponsJson = battle.TryGetData<string>(Match3Keys.BattleWeaponsJson).value ?? "[]";
         var accJson = battle.TryGetData<string>(Match3Keys.BattleAccessoriesJson).value ?? "[]";
         var mercsJson = battle.TryGetData<string>(Match3Keys.BattleMercenariesJson).value ?? "[]";
+        var ownedAugsJson = battle.TryGetData<string>(Match3Keys.AugmentsOwnedJson).value ?? "[]";
         var gold = battle.TryGetData<int>(Match3Keys.BattleGold).value;
         var sanctumHp = battle.TryGetData<int>(Match3Keys.BattleSanctumHp).value;
-        var sanctumMaxHp = Math.Max(1, battle.TryGetData<int>(Match3Keys.BattleSanctumMaxHp).value);
+        var sanctumMaxHp = Math.Max(Match3Keys.BattleDefaultSanctumHp, battle.TryGetData<int>(Match3Keys.BattleSanctumMaxHp).value);
 
-        var key = $"{lang}|{gold}|{sanctumHp}/{sanctumMaxHp}|{offersJson}|{weaponsJson}|{accJson}|{mercsJson}";
+        var key = $"{lang}|{gold}|{sanctumHp}/{sanctumMaxHp}|{offersJson}|{weaponsJson}|{accJson}|{mercsJson}|{ownedAugsJson}";
         if (string.Equals(key, _renderedKey, StringComparison.Ordinal))
             return;
         _renderedKey = key;
@@ -367,21 +423,60 @@ public partial class ShopBox3DRenderer : Node
         var weapons = ArsenalCatalog.DeserializeWeapons(weaponsJson);
         var accessories = AugmentCatalog.DeserializeStringList(accJson);
         var mercs = ArsenalCatalog.DeserializeMercenaries(mercsJson);
+        var maxMercs = AugmentCatalog.EvaluateStats(AugmentCatalog.DeserializeStringList(ownedAugsJson)).MaxMercenaries;
 
         var isEn = string.Equals(lang, Match3Loc.LangEn, StringComparison.Ordinal);
+
+        // Map each stocked offer onto its fixed physical shelf bay (0..11)
+        var bayToOfferIdx = new int[_slots.Count];
+        Array.Fill(bayToOfferIdx, -1);
+        for (var idx = 0; idx < offers.Count; idx++)
+        {
+            var bay = offers[idx].SlotIndex;
+            if (bay < 0 || bay >= _slots.Count || bayToOfferIdx[bay] >= 0)
+            {
+                // Fallback for legacy saves without SlotIndex
+                var row = offers[idx].Kind switch
+                {
+                    ShopOfferKind.Weapon => 0,
+                    ShopOfferKind.Accessory => 1,
+                    ShopOfferKind.Mercenary => 2,
+                    _ => 3
+                };
+                bay = -1;
+                for (var c = 0; c < ArsenalCatalog.ShopShelfCols; c++)
+                {
+                    var candidate = row * ArsenalCatalog.ShopShelfCols + c;
+                    if (candidate < _slots.Count && bayToOfferIdx[candidate] < 0)
+                    {
+                        bay = candidate;
+                        break;
+                    }
+                }
+            }
+
+            if (bay >= 0 && bay < _slots.Count)
+                bayToOfferIdx[bay] = idx;
+        }
+
         for (var i = 0; i < _slots.Count; i++)
         {
             var slot = _slots[i];
-            if (i >= offers.Count)
+            var offerIdx = bayToOfferIdx[i];
+            slot.OfferIndex = offerIdx;
+            if (offerIdx < 0)
             {
                 slot.Root.Visible = false;
+                slot.Purchased = true;
+                slot.CanAfford = false;
                 continue;
             }
 
             slot.Root.Visible = true;
-            var offer = offers[i];
+            var offer = offers[offerIdx];
             var (title, desc, borderCol, isPair) = DescribeOffer(lang, offer, weapons, accessories, mercs);
-            var canBuy = !offer.Purchased && gold >= offer.Cost && (offer.Kind != ShopOfferKind.SanctumHeal || sanctumHp < sanctumMaxHp);
+            var (canBuy, blockReason) = EvaluateBuyState(
+                isEn, offer, gold, sanctumHp, sanctumMaxHp, weapons, accessories, mercs, maxMercs);
 
             slot.Purchased = offer.Purchased;
             slot.CanAfford = canBuy;
@@ -397,14 +492,18 @@ public partial class ShopBox3DRenderer : Node
             slot.PriceLabel.Text = offer.Purchased ? Match3Loc.Tr(lang, "shop.sold") : $"{offer.Cost}g";
             slot.PriceLabel.Modulate = offer.Purchased
                 ? new Color(0.48f, 0.46f, 0.50f)
-                : (canBuy ? new Color(1.0f, 0.86f, 0.34f) : new Color(0.95f, 0.36f, 0.38f));
+                : (canBuy ? new Color(1.0f, 0.86f, 0.34f) : new Color(0.95f, 0.38f, 0.38f));
 
             slot.StatusLabel.Text = offer.Purchased
                 ? string.Empty
                 : (offer.Locked
                     ? $"🔒 {Match3Loc.Tr(lang, "shop.locked")}"
-                    : (isEn ? "LMB Buy • RMB Lock" : "左键购买 • 右键锁定"));
-            slot.StatusLabel.Modulate = offer.Locked ? GothicUiTheme.BrightGold : new Color(0.68f, 0.72f, 0.82f);
+                    : (blockReason is not null
+                        ? blockReason
+                        : (isEn ? "LMB Buy • RMB Lock" : "左键买 • 右键锁")));
+            slot.StatusLabel.Modulate = offer.Locked
+                ? GothicUiTheme.BrightGold
+                : (blockReason is not null ? new Color(0.96f, 0.48f, 0.44f) : new Color(0.68f, 0.72f, 0.82f));
 
             var activeRim = offer.Purchased ? new Color(0.24f, 0.22f, 0.26f) : (isPair ? GothicUiTheme.BrightGold : borderCol);
             slot.RimMaterial.AlbedoColor = activeRim;
@@ -454,6 +553,67 @@ public partial class ShopBox3DRenderer : Node
         }
 
         return bestIdx;
+    }
+
+    private static (bool CanBuy, string? BlockReason) EvaluateBuyState(
+        bool isEn,
+        ShopOfferState offer,
+        int gold,
+        int sanctumHp,
+        int sanctumMaxHp,
+        List<OwnedWeaponState> weapons,
+        List<string> accessories,
+        List<OwnedMercenaryState> mercs,
+        int maxMercs)
+    {
+        if (offer.Purchased)
+            return (false, null);
+
+        switch (offer.Kind)
+        {
+            case ShopOfferKind.Weapon:
+                var ownedW = weapons.Find(w => string.Equals(w.Id, offer.ItemId, StringComparison.Ordinal));
+                if (ownedW is not null)
+                {
+                    if (ownedW.Level >= ArsenalCatalog.DefaultEvolveLevel || ownedW.Evolved)
+                        return (false, isEn ? "Max Level" : "已满级");
+                }
+                else if (weapons.Count >= ArsenalCatalog.MaxWeaponSlots)
+                {
+                    return (false, isEn ? $"Weapons Full ({weapons.Count}/{ArsenalCatalog.MaxWeaponSlots})" : $"武器栏满 ({weapons.Count}/{ArsenalCatalog.MaxWeaponSlots})");
+                }
+                break;
+
+            case ShopOfferKind.Accessory:
+                if (accessories.Contains(offer.ItemId))
+                    return (false, isEn ? "Owned" : "已拥有");
+                if (accessories.Count >= ArsenalCatalog.MaxAccessorySlots)
+                    return (false, isEn ? $"Relics Full ({accessories.Count}/{ArsenalCatalog.MaxAccessorySlots})" : $"圣物栏满 ({accessories.Count}/{ArsenalCatalog.MaxAccessorySlots})");
+                break;
+
+            case ShopOfferKind.Mercenary:
+                var ownedM = mercs.Find(m => string.Equals(m.Id, offer.ItemId, StringComparison.Ordinal));
+                if (ownedM is not null)
+                {
+                    if (ownedM.Star >= 3)
+                        return (false, isEn ? "Max Star" : "已满星");
+                }
+                else if (mercs.Count >= maxMercs)
+                {
+                    return (false, isEn ? $"Squad Full ({mercs.Count}/{maxMercs})" : $"佣兵栏满 ({mercs.Count}/{maxMercs})");
+                }
+                break;
+
+            case ShopOfferKind.SanctumHeal:
+                if (sanctumHp >= sanctumMaxHp && sanctumMaxHp >= 10)
+                    return (false, isEn ? "Sanctum Maxed" : "护盾已达上限");
+                break;
+        }
+
+        if (gold < offer.Cost)
+            return (false, isEn ? "Low Gold" : "金币不足");
+
+        return (true, null);
     }
 
     private static (string Title, string Desc, Color Border, bool PairHint) DescribeOffer(
@@ -509,6 +669,7 @@ public partial class ShopBox3DRenderer : Node
         public required Label3D DescLabel { get; init; }
         public required Label3D PriceLabel { get; init; }
         public required Label3D StatusLabel { get; init; }
+        public int OfferIndex { get; set; } = -1;
         public bool Purchased { get; set; }
         public bool CanAfford { get; set; }
         public bool IsPairHint { get; set; }

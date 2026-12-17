@@ -54,6 +54,7 @@ public static class GothicCharacterFactory
     }
 
     private static readonly Dictionary<string, Texture2D?> _spriteCache = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, ImageTexture?> _roughnessCache = new(StringComparer.Ordinal);
 
     /// <summary>Loads and caches a texture from <c>res://Assets/Sprites/</c>.</summary>
     public static Texture2D? LoadSpriteTexture(string fileName)
@@ -73,7 +74,10 @@ public static class GothicCharacterFactory
             {
                 var img = new Image();
                 if (img.Load(absPath) == Error.Ok)
+                {
+                    img.GenerateMipmaps();
                     tex = ImageTexture.CreateFromImage(img);
+                }
             }
         }
 
@@ -110,25 +114,40 @@ public static class GothicCharacterFactory
             Roughness = 0.28f
         };
 
-        // Ornate Gothic vertical divider column harmonizing the left Match-3 board and right 2D plaza
-        var dividerRoot = new Node3D { Name = "GothicDivider", Position = new Vector3(dividerX, centerY, plazaZ + 0.05f) };
+        // Solid beveled dark-walnut Right Lid Deck Panel completely sealing the right half of the closed box (zero seam gap!)
+        var seamBronzeMat = CreatePbrMaterial("pbr_bronze", new Color(1.0f, 0.88f, 0.58f), metallic: 0.68f, roughness: 0.36f, normalScale: 0.48f, uvScale: 0.45f, specular: 0.50f);
+        var seamWalnutMat = CreatePbrMaterial("pbr_walnut", new Color(0.86f, 0.74f, 0.64f), metallic: 0.0f, roughness: 0.80f, normalScale: 0.82f, uvScale: 0.34f, specular: 0.24f);
+        root.AddChild(new MeshInstance3D
+        {
+            Name = "RightLidWalnutDeck",
+            Mesh = CreateBeveledBoxMesh(new Vector3(10.94f, 10.68f, 0.24f), 0.05f),
+            MaterialOverride = seamWalnutMat,
+            Position = new Vector3(11.43f, centerY, plazaZ - 0.36f)
+        });
+        // Right-lid half of the sculpted Gothic brass-inlaid center seam (swings cleanly open with right lid!)
+        var dividerRoot = new Node3D { Name = "GothicDividerRightLip", Position = new Vector3(dividerX + 0.13f, centerY, plazaZ + 0.04f) };
         dividerRoot.AddChild(new MeshInstance3D
         {
-            Mesh = new BoxMesh { Size = new Vector3(0.24f, plazaSize + 0.35f, 0.16f) },
-            MaterialOverride = frameMat
+            Mesh = CreateBeveledBoxMesh(new Vector3(0.22f, plazaSize + 0.52f, 0.24f), 0.03f),
+            MaterialOverride = seamWalnutMat
         });
         dividerRoot.AddChild(new MeshInstance3D
         {
-            Mesh = new BoxMesh { Size = new Vector3(0.055f, plazaSize + 0.45f, 0.20f) },
-            MaterialOverride = bronzeMat,
-            Position = new Vector3(-0.12f, 0f, 0.02f)
+            Mesh = CreateBeveledBoxMesh(new Vector3(0.055f, plazaSize + 0.58f, 0.28f), 0.015f),
+            MaterialOverride = seamBronzeMat,
+            Position = new Vector3(-0.095f, 0f, 0.02f)
         });
-        dividerRoot.AddChild(new MeshInstance3D
+        var rivetMesh = new SphereMesh { Radius = 0.045f, Height = 0.09f, RadialSegments = 8, Rings = 5 };
+        float[] rivetYs = [-4.30f, -2.35f, 2.35f, 4.30f];
+        foreach (var ry in rivetYs)
         {
-            Mesh = new BoxMesh { Size = new Vector3(0.055f, plazaSize + 0.45f, 0.20f) },
-            MaterialOverride = bronzeMat,
-            Position = new Vector3(0.12f, 0f, 0.02f)
-        });
+            dividerRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = rivetMesh,
+                MaterialOverride = seamBronzeMat,
+                Position = new Vector3(0.02f, ry, 0.13f)
+            });
+        }
         var dividerGemMat = new StandardMaterial3D
         {
             AlbedoColor = new Color(0.86f, 0.16f, 0.28f),
@@ -137,12 +156,6 @@ public static class GothicCharacterFactory
             EmissionEnergyMultiplier = 0.75f
         };
         handles.DividerGemMaterial = dividerGemMat;
-        dividerRoot.AddChild(new MeshInstance3D
-        {
-            Mesh = new PrismMesh { Size = new Vector3(0.32f, 0.52f, 0.24f) },
-            MaterialOverride = dividerGemMat,
-            Position = new Vector3(0f, 0f, 0.10f)
-        });
         root.AddChild(dividerRoot);
 
         // Dark Gothic stone backing slab matching the Match-3 board frame
@@ -497,8 +510,9 @@ public static class GothicCharacterFactory
     }
 
     /// <summary>
-    ///     Builds a triplanar PBR <see cref="StandardMaterial3D" /> backed by generated Albedo +
-    ///     Normal textures so wood grain, damask velvet, and bronze filigree never stretch on any box size.
+    ///     Builds a triplanar PBR <see cref="StandardMaterial3D" /> backed by generated Albedo,
+    ///     Normal, and grain-derived Roughness textures so carved wood reads as dry hand-oiled
+    ///     walnut (zero plastic/clay glaze) while engraved bronze catches crisp metallic highlights.
     /// </summary>
     public static StandardMaterial3D CreatePbrMaterial(
         string prefix,
@@ -506,21 +520,32 @@ public static class GothicCharacterFactory
         float metallic,
         float roughness,
         float normalScale,
-        float uvScale = 0.28f)
+        float uvScale = 0.28f,
+        float specular = 0.26f)
     {
         var albedo = LoadSpriteTexture($"{prefix}_albedo.png");
         var normal = LoadSpriteTexture($"{prefix}_normal.png");
+        // Velvet is plush & uniformly matte (no specular roughness noise); wood & bronze use mipmapped grain roughness!
+        var useRoughMap = !string.Equals(prefix, "pbr_velvet", StringComparison.Ordinal);
+        var roughTex = useRoughMap
+            ? GetOrBuildRoughnessTexture(prefix, Math.Clamp(roughness - 0.10f, 0.30f, 0.94f), Math.Clamp(roughness + 0.14f, 0.44f, 0.98f))
+            : null;
+
         var mat = new StandardMaterial3D
         {
             AlbedoColor = tint,
             AlbedoTexture = albedo,
             Metallic = metallic,
-            Roughness = roughness,
+            MetallicSpecular = specular,
+            Roughness = roughTex is not null ? 1.0f : roughness,
+            RoughnessTexture = roughTex,
+            RoughnessTextureChannel = BaseMaterial3D.TextureChannel.Grayscale,
             Uv1Triplanar = true,
             Uv1WorldTriplanar = true,
-            Uv1Scale = new Vector3(uvScale, uvScale, uvScale)
+            Uv1Scale = new Vector3(uvScale, uvScale, uvScale),
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic
         };
-        if (normal is not null)
+        if (normal is not null && normalScale > 0.01f)
         {
             mat.NormalEnabled = true;
             mat.NormalTexture = normal;
@@ -530,10 +555,44 @@ public static class GothicCharacterFactory
         return mat;
     }
 
+    private static ImageTexture? GetOrBuildRoughnessTexture(string prefix, float minRough, float maxRough)
+    {
+        var key = $"{prefix}_{minRough:F2}_{maxRough:F2}";
+        if (_roughnessCache.TryGetValue(key, out var cached))
+            return cached;
+
+        var albedo = LoadSpriteTexture($"{prefix}_albedo.png");
+        var src = albedo?.GetImage();
+        if (src is null)
+        {
+            _roughnessCache[key] = null;
+            return null;
+        }
+
+        var w = src.GetWidth();
+        var h = src.GetHeight();
+        var dst = Image.CreateEmpty(w, h, useMipmaps: true, Image.Format.L8);
+        for (var y = 0; y < h; y++)
+        {
+            for (var x = 0; x < w; x++)
+            {
+                var c = src.GetPixel(x, y);
+                var lum = c.R * 0.299f + c.G * 0.587f + c.B * 0.114f;
+                var r = Mathf.Lerp(maxRough, minRough, Mathf.Clamp(lum * 1.45f, 0f, 1f));
+                dst.SetPixel(x, y, new Color(r, r, r, 1f));
+            }
+        }
+
+        dst.GenerateMipmaps();
+        var tex = ImageTexture.CreateFromImage(dst);
+        _roughnessCache[key] = tex;
+        return tex;
+    }
+
     /// <summary>
-    ///     Procedurally builds a chamfered 3D beveled box <see cref="ArrayMesh" /> (6 inset main faces,
-    ///     12 45-degree beveled edge strips, 8 triangular corner facets) so wooden walls, shelves,
-    ///     brass brackets, and 3D shop plaques catch realistic specular edge highlights.
+    ///     Procedurally builds an outward-wound (Godot CW front-face) chamfered 3D beveled box
+    ///     <see cref="ArrayMesh" /> with generated tangents so normal maps and beveled edge
+    ///     highlights render cleanly on every face.
     /// </summary>
     public static ArrayMesh CreateBeveledBoxMesh(Vector3 size, float bevel)
     {
@@ -548,23 +607,24 @@ public static class GothicCharacterFactory
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
 
+        // Godot 4 front faces use clockwise winding when viewed from outside (+normal).
         void AddQuad(Vector3 a, Vector3 bPt, Vector3 c, Vector3 d, Vector3 n)
         {
             st.SetNormal(n);
             st.SetUV(new Vector2(0f, 0f)); st.AddVertex(a);
-            st.SetUV(new Vector2(1f, 0f)); st.AddVertex(bPt);
+            st.SetUV(new Vector2(0f, 1f)); st.AddVertex(d);
             st.SetUV(new Vector2(1f, 1f)); st.AddVertex(c);
             st.SetUV(new Vector2(0f, 0f)); st.AddVertex(a);
             st.SetUV(new Vector2(1f, 1f)); st.AddVertex(c);
-            st.SetUV(new Vector2(0f, 1f)); st.AddVertex(d);
+            st.SetUV(new Vector2(1f, 0f)); st.AddVertex(bPt);
         }
 
         void AddTri(Vector3 a, Vector3 bPt, Vector3 c, Vector3 n)
         {
             st.SetNormal(n);
             st.SetUV(new Vector2(0f, 0f)); st.AddVertex(a);
-            st.SetUV(new Vector2(1f, 0f)); st.AddVertex(bPt);
             st.SetUV(new Vector2(0.5f, 1f)); st.AddVertex(c);
+            st.SetUV(new Vector2(1f, 0f)); st.AddVertex(bPt);
         }
 
         // 6 main inset faces
@@ -603,6 +663,7 @@ public static class GothicCharacterFactory
         AddTri(new(ix, -hy, -iz), new(ix, -iy, -hz), new(hx, -iy, -iz), new(c, -c, -c));
         AddTri(new(-ix, -hy, -iz), new(-hx, -iy, -iz), new(-ix, -iy, -hz), new(-c, -c, -c));
 
+        st.GenerateTangents();
         return st.Commit();
     }
 
@@ -626,62 +687,99 @@ public static class GothicCharacterFactory
         const float floorZ = topZ - depth;
         const float wallThick = 0.48f;
 
-        var deskMat = CreatePbrMaterial("pbr_walnut", new Color(0.58f, 0.46f, 0.40f), metallic: 0.10f, roughness: 0.62f, normalScale: 0.75f, uvScale: 0.14f);
-        var walnutMat = CreatePbrMaterial("pbr_walnut", new Color(0.95f, 0.84f, 0.76f), metallic: 0.16f, roughness: 0.46f, normalScale: 1.05f, uvScale: 0.24f);
-        var plinthMat = CreatePbrMaterial("pbr_walnut", new Color(0.70f, 0.58f, 0.50f), metallic: 0.20f, roughness: 0.50f, normalScale: 0.90f, uvScale: 0.22f);
-        var bronzeMat = CreatePbrMaterial("pbr_bronze", new Color(1.0f, 0.92f, 0.78f), metallic: 0.84f, roughness: 0.28f, normalScale: 1.25f, uvScale: 0.42f);
+        // Distinct cool-charcoal weathered Gothic slate-stone study table contrasting sharply against the warm carved walnut box!
+        var deskSlateMat = CreatePbrMaterial("pbr_slate", new Color(0.44f, 0.43f, 0.46f), metallic: 0.0f, roughness: 0.88f, normalScale: 0.90f, uvScale: 0.16f, specular: 0.18f);
+        var darkFloorMat = new StandardMaterial3D { AlbedoColor = new Color(0.015f, 0.018f, 0.030f), Roughness = 0.96f, Metallic = 0.0f };
+        var walnutMat = CreatePbrMaterial("pbr_walnut", new Color(0.96f, 0.84f, 0.74f), metallic: 0.0f, roughness: 0.78f, normalScale: 0.85f, uvScale: 0.34f, specular: 0.24f);
+        var plinthMat = CreatePbrMaterial("pbr_walnut", new Color(0.76f, 0.64f, 0.56f), metallic: 0.0f, roughness: 0.82f, normalScale: 0.78f, uvScale: 0.30f, specular: 0.22f);
+        var bronzeMat = CreatePbrMaterial("pbr_bronze", new Color(0.98f, 0.86f, 0.58f), metallic: 0.65f, roughness: 0.42f, normalScale: 0.48f, uvScale: 0.40f, specular: 0.46f);
 
-        // 1. Wide moonlit Gothic dark-mahogany tabletop desk supporting the collector's game box
+        // 1. Standalone Gothic honed slate-stone study table with carved antique-oak perimeter molding & corner brackets
+        var deskTopZ = floorZ - 0.18f;
+        var tableFrameMat = CreatePbrMaterial("pbr_walnut", new Color(0.42f, 0.34f, 0.30f), metallic: 0.0f, roughness: 0.86f, normalScale: 0.80f, uvScale: 0.28f, specular: 0.20f);
+
         boxRoot.AddChild(new MeshInstance3D
         {
-            Name = "GothicTabletopDesk",
-            Mesh = new BoxMesh { Size = new Vector3(68f, 44f, 0.40f) },
-            MaterialOverride = deskMat,
-            Position = new Vector3(centerX, centerY, floorZ - 0.38f)
+            Name = "ChamberDarkFloor",
+            Mesh = new BoxMesh { Size = new Vector3(92f, 64f, 0.20f) },
+            MaterialOverride = darkFloorMat,
+            Position = new Vector3(centerX, centerY, floorZ - 2.60f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
         boxRoot.AddChild(new MeshInstance3D
         {
-            Name = "DeskTrimTop",
-            Mesh = CreateBeveledBoxMesh(new Vector3(38f, 0.24f, 0.12f), 0.04f),
-            MaterialOverride = bronzeMat,
-            Position = new Vector3(centerX, centerY + 7.65f, floorZ - 0.14f)
+            Name = "GothicSlateStudyTable",
+            Mesh = CreateBeveledBoxMesh(new Vector3(36.2f, 19.6f, 1.40f), 0.18f),
+            MaterialOverride = deskSlateMat,
+            Position = new Vector3(centerX, centerY, deskTopZ - 0.70f)
+        });
+        // Carved antique-oak perimeter table frame + 4 corner brass ornaments framing the stone study table
+        const float tw = 36.2f;
+        const float th = 19.6f;
+        const float rimW = 0.72f;
+        boxRoot.AddChild(new MeshInstance3D
+        {
+            Name = "TableBorderTop",
+            Mesh = CreateBeveledBoxMesh(new Vector3(tw + rimW * 2f, rimW, 1.56f), 0.10f),
+            MaterialOverride = tableFrameMat,
+            Position = new Vector3(centerX, centerY + th * 0.5f + rimW * 0.5f, deskTopZ - 0.68f)
         });
         boxRoot.AddChild(new MeshInstance3D
         {
-            Name = "DeskTrimBottom",
-            Mesh = CreateBeveledBoxMesh(new Vector3(38f, 0.24f, 0.12f), 0.04f),
-            MaterialOverride = bronzeMat,
-            Position = new Vector3(centerX, centerY - 7.65f, floorZ - 0.14f)
+            Name = "TableBorderBottom",
+            Mesh = CreateBeveledBoxMesh(new Vector3(tw + rimW * 2f, rimW, 1.56f), 0.10f),
+            MaterialOverride = tableFrameMat,
+            Position = new Vector3(centerX, centerY - th * 0.5f - rimW * 0.5f, deskTopZ - 0.68f)
         });
         boxRoot.AddChild(new MeshInstance3D
         {
-            Name = "DeskTrimLeft",
-            Mesh = CreateBeveledBoxMesh(new Vector3(0.24f, 15.54f, 0.12f), 0.04f),
-            MaterialOverride = bronzeMat,
-            Position = new Vector3(centerX - 18.88f, centerY, floorZ - 0.14f)
+            Name = "TableBorderLeft",
+            Mesh = CreateBeveledBoxMesh(new Vector3(rimW, th, 1.56f), 0.10f),
+            MaterialOverride = tableFrameMat,
+            Position = new Vector3(centerX - tw * 0.5f - rimW * 0.5f, centerY, deskTopZ - 0.68f)
         });
         boxRoot.AddChild(new MeshInstance3D
         {
-            Name = "DeskTrimRight",
-            Mesh = CreateBeveledBoxMesh(new Vector3(0.24f, 15.54f, 0.12f), 0.04f),
-            MaterialOverride = bronzeMat,
-            Position = new Vector3(centerX + 18.88f, centerY, floorZ - 0.14f)
+            Name = "TableBorderRight",
+            Mesh = CreateBeveledBoxMesh(new Vector3(rimW, th, 1.56f), 0.10f),
+            MaterialOverride = tableFrameMat,
+            Position = new Vector3(centerX + tw * 0.5f + rimW * 0.5f, centerY, deskTopZ - 0.68f)
         });
 
-        // 2. Two-tier stepped beveled collector's box plinth base
+        // 1a. Sculpted AAA Gothic study props resting directly on the slate table outside the wooden box
+        BuildStudyTableProps(boxRoot, deskTopZ, bronzeMat);
+
+        // 1b. Procedural soft Contact Ambient Occlusion (AO) shadow skirt grounding the collector's box onto the desk
+        var aoMat = new StandardMaterial3D
+        {
+            AlbedoTexture = CreateSoftBoxAoTexture(),
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
+        };
+        boxRoot.AddChild(new MeshInstance3D
+        {
+            Name = "BoxContactAoShadow",
+            Mesh = new QuadMesh { Size = new Vector2(boxW + 5.2f, boxH + 5.0f) },
+            MaterialOverride = aoMat,
+            Position = new Vector3(centerX + 0.35f, centerY - 0.35f, floorZ - 0.165f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
+
+        // 2. Two-tier stepped beveled collector's box plinth base (sits cleanly beneath the velvet floor so velvet cavities shine!)
         boxRoot.AddChild(new MeshInstance3D
         {
             Name = "BoxPlinthBase",
-            Mesh = CreateBeveledBoxMesh(new Vector3(boxW + 1.80f, boxH + 1.80f, 0.62f), 0.14f),
+            Mesh = CreateBeveledBoxMesh(new Vector3(boxW + 1.80f, boxH + 1.80f, 0.48f), 0.12f),
             MaterialOverride = plinthMat,
-            Position = new Vector3(centerX, centerY, floorZ + 0.08f)
+            Position = new Vector3(centerX, centerY, floorZ + 0.04f)
         });
         boxRoot.AddChild(new MeshInstance3D
         {
             Name = "BoxPlinthGoldRim",
-            Mesh = CreateBeveledBoxMesh(new Vector3(boxW + 1.15f, boxH + 1.15f, 0.24f), 0.06f),
+            Mesh = CreateBeveledBoxMesh(new Vector3(boxW + 1.15f, boxH + 1.15f, 0.18f), 0.05f),
             MaterialOverride = bronzeMat,
-            Position = new Vector3(centerX, centerY, floorZ + 0.42f)
+            Position = new Vector3(centerX, centerY, floorZ + 0.08f)
         });
 
         // 3. 4-row 3D damask-velvet lined storage compartments (Weapons, Relic, Mercenary, Supply)
@@ -696,7 +794,7 @@ public static class GothicCharacterFactory
         for (var row = 0; row < 4; row++)
         {
             var trayY = (1.5f - row) * (trayH + 0.18f);
-            var velvetMat = CreatePbrMaterial("pbr_velvet", trayTints[row], metallic: 0.06f, roughness: 0.78f, normalScale: 0.85f, uvScale: 0.30f);
+            var velvetMat = CreatePbrMaterial("pbr_velvet", trayTints[row], metallic: 0.0f, roughness: 0.96f, normalScale: 0.32f, uvScale: 0.30f, specular: 0.04f);
             boxRoot.AddChild(new MeshInstance3D
             {
                 Name = $"ShopCompartment_{row}",
@@ -948,15 +1046,858 @@ public static class GothicCharacterFactory
             motes.Add(new MoonMote(node, new Vector3(mx, my, mz), (float)(rng.NextDouble() * Math.Tau), 0.35f + (float)rng.NextDouble() * 0.45f));
         }
 
-        return new MoonlightAtmosphereRig(windowRig, leftCurtains, rightCurtains, motes);
+        // Warm indirect firelight GI bounce from the 4 Sanctum Plaza braziers onto the right walnut box wall & brass hinges
+        var torchBounceLight = new OmniLight3D
+        {
+            Name = "SanctumTorchBounceLight",
+            Position = new Vector3(11.35f, 0.0f, 1.85f),
+            LightColor = new Color(1.0f, 0.62f, 0.26f),
+            LightEnergy = 0.36f,
+            OmniRange = 13.5f,
+            OmniAttenuation = 1.45f
+        };
+        rigRoot.AddChild(torchBounceLight);
+
+        // Two ultra-soft Gaussian-feathered moonlight dust beams along the outer desk margins (zero hard quad edges!)
+        var beamTex = CreateFeatheredBeamTexture();
+        var beamMats = new List<StandardMaterial3D>(2);
+        (Vector3 Pos, Vector2 Size, float RotZ)[] beams =
+        [
+            (new Vector3(-9.2f, 4.6f, -3.2f), new Vector2(8.5f, 22.0f), -32f),
+            (new Vector3(17.8f, 3.8f, -3.2f), new Vector2(7.5f, 20.0f), -32f)
+        ];
+        for (var i = 0; i < beams.Length; i++)
+        {
+            var (bPos, bSize, bRot) = beams[i];
+            var mat = new StandardMaterial3D
+            {
+                AlbedoTexture = beamTex,
+                AlbedoColor = new Color(0.64f, 0.80f, 1.0f, 0.075f),
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled,
+                CullMode = BaseMaterial3D.CullModeEnum.Disabled
+            };
+            beamMats.Add(mat);
+            rigRoot.AddChild(new MeshInstance3D
+            {
+                Name = $"MoonlightFeatherBeam_{i}",
+                Mesh = new QuadMesh { Size = bSize },
+                MaterialOverride = mat,
+                Position = bPos,
+                RotationDegrees = new Vector3(0f, 0f, bRot),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            });
+        }
+
+        return new MoonlightAtmosphereRig(windowRig, leftCurtains, rightCurtains, motes, torchBounceLight, beamMats);
     }
 
-    /// <summary>Live handles for animating the moonlit curtains and dust motes.</summary>
+    private static void BuildStudyTableProps(Node3D boxRoot, float deskTopZ, StandardMaterial3D bronzeMat)
+    {
+        var propsRoot = new Node3D { Name = "StudyTableProps" };
+        boxRoot.AddChild(propsRoot);
+
+        var waxMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.76f, 0.68f, 0.54f),
+            Roughness = 0.72f,
+            Metallic = 0.0f
+        };
+        var wickMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.08f, 0.06f, 0.05f),
+            Roughness = 0.95f
+        };
+        var flameCoreMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(1.0f, 0.96f, 0.72f),
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            EmissionEnabled = true,
+            Emission = new Color(1.0f, 0.88f, 0.45f),
+            EmissionEnergyMultiplier = 3.6f
+        };
+        var flameOuterMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(1.0f, 0.56f, 0.14f, 0.72f),
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
+        };
+        var flameHaloMat = new StandardMaterial3D
+        {
+            AlbedoTexture = CreateRadialGlowTexture(),
+            AlbedoColor = new Color(1.0f, 0.60f, 0.18f, 0.42f),
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
+        };
+        var silverMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.62f, 0.56f, 0.48f),
+            Metallic = 0.52f,
+            Roughness = 0.50f
+        };
+        var coinGoldMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.84f, 0.64f, 0.28f),
+            Metallic = 0.62f,
+            Roughness = 0.44f
+        };
+        var fletchMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.54f, 0.09f, 0.12f),
+            Roughness = 0.86f
+        };
+        var glassMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.42f, 0.46f, 0.54f, 0.32f),
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            Metallic = 0.10f,
+            Roughness = 0.14f,
+            ClearcoatEnabled = true,
+            Clearcoat = 0.80f
+        };
+        var inkGlassMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.06f, 0.08f, 0.14f),
+            Metallic = 0.15f,
+            Roughness = 0.16f,
+            ClearcoatEnabled = true,
+            Clearcoat = 0.80f
+        };
+        var quillTex = LoadSpriteTexture("prop_quill_feather.png");
+        var quillSpriteMat = new StandardMaterial3D
+        {
+            AlbedoTexture = quillTex,
+            AlbedoColor = new Color(0.95f, 0.90f, 0.82f),
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            Roughness = 0.78f,
+            Metallic = 0.0f,
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic
+        };
+        var bloodLiquidMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.42f, 0.02f, 0.04f),
+            Roughness = 0.22f,
+            EmissionEnabled = true,
+            Emission = new Color(0.65f, 0.04f, 0.07f),
+            EmissionEnergyMultiplier = 0.52f
+        };
+        var corkMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.44f, 0.30f, 0.18f),
+            Roughness = 0.94f
+        };
+        var agedPaperMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.46f, 0.39f, 0.30f),
+            Roughness = 0.94f
+        };
+        var manuscriptTex = LoadSpriteTexture("prop_parchment_manuscript.png");
+        var manuscriptMat = new StandardMaterial3D
+        {
+            AlbedoTexture = manuscriptTex,
+            AlbedoColor = new Color(0.88f, 0.84f, 0.78f),
+            Roughness = 0.92f,
+            Metallic = 0.0f,
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic
+        };
+        var manuscriptBackMat = new StandardMaterial3D
+        {
+            AlbedoTexture = manuscriptTex,
+            AlbedoColor = new Color(0.64f, 0.60f, 0.54f),
+            Roughness = 0.94f,
+            Metallic = 0.0f,
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic
+        };
+        var grimoireCoverTex = LoadSpriteTexture("prop_grimoire_cover.png");
+        var grimoireNormalTex = LoadSpriteTexture("prop_grimoire_normal.png");
+        var grimoireCoverMat = new StandardMaterial3D
+        {
+            AlbedoTexture = grimoireCoverTex,
+            AlbedoColor = new Color(1.0f, 0.90f, 0.80f),
+            Roughness = 0.72f,
+            Metallic = 0.10f,
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic
+        };
+        if (grimoireNormalTex is not null)
+        {
+            grimoireCoverMat.NormalEnabled = true;
+            grimoireCoverMat.NormalTexture = grimoireNormalTex;
+            grimoireCoverMat.NormalScale = 0.75f;
+        }
+        var leatherSpineMat = CreatePbrMaterial("pbr_velvet", new Color(0.32f, 0.14f, 0.16f), metallic: 0.0f, roughness: 0.86f, normalScale: 0.35f, uvScale: 0.42f, specular: 0.14f);
+        var silkRibbonMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.48f, 0.06f, 0.10f),
+            Roughness = 0.72f
+        };
+        var compassDialTex = LoadSpriteTexture("prop_compass_dial.png");
+        var compassDialMat = new StandardMaterial3D
+        {
+            AlbedoTexture = compassDialTex,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            Roughness = 0.42f,
+            Metallic = 0.25f,
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic
+        };
+
+        // 1. LEFT-BOTTOM: Ornate Brass Chamberstick with Twin Dripping Wax Candles + 2 Silver Crossbow Bolts
+        var candlePos = new Vector3(-9.75f, -2.55f, deskTopZ);
+        var candleRoot = new Node3D { Name = "DeskCandlestick", Position = candlePos };
+        propsRoot.AddChild(candleRoot);
+        // Stepped brass dish saucer + rim + thumb-ring handle
+        candleRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 0.86f, BottomRadius = 0.72f, Height = 0.12f, RadialSegments = 24 },
+            MaterialOverride = bronzeMat,
+            Position = new Vector3(0f, 0f, 0.06f),
+            RotationDegrees = new Vector3(90f, 0f, 0f)
+        });
+        candleRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = new TorusMesh { InnerRadius = 0.76f, OuterRadius = 0.88f, Rings = 24, RingSegments = 10 },
+            MaterialOverride = bronzeMat,
+            Position = new Vector3(0f, 0f, 0.13f),
+            RotationDegrees = new Vector3(90f, 0f, 0f)
+        });
+        candleRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = new TorusMesh { InnerRadius = 0.22f, OuterRadius = 0.30f, Rings = 18, RingSegments = 8 },
+            MaterialOverride = bronzeMat,
+            Position = new Vector3(-0.96f, -0.35f, 0.24f),
+            RotationDegrees = new Vector3(0f, 20f, 0f)
+        });
+        // Wax pool + Tall primary candle + Shorter secondary candle + wax drips
+        candleRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 0.56f, BottomRadius = 0.62f, Height = 0.08f, RadialSegments = 18 },
+            MaterialOverride = waxMat,
+            Position = new Vector3(0.05f, 0.02f, 0.14f),
+            RotationDegrees = new Vector3(90f, 0f, 0f)
+        });
+        void AddDrippingCandle(Vector2 offset, float radius, float height, bool lit)
+        {
+            candleRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = radius * 0.92f, BottomRadius = radius, Height = height, RadialSegments = 16 },
+                MaterialOverride = waxMat,
+                Position = new Vector3(offset.X, offset.Y, 0.14f + height * 0.5f),
+                RotationDegrees = new Vector3(90f, 0f, 0f)
+            });
+            // Organic melted wax drips clinging to the candle cylinder
+            candleRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = new CapsuleMesh { Radius = radius * 0.24f, Height = height * 0.52f },
+                MaterialOverride = waxMat,
+                Position = new Vector3(offset.X + radius * 0.82f, offset.Y - radius * 0.25f, 0.14f + height * 0.68f),
+                RotationDegrees = new Vector3(90f, 0f, 0f)
+            });
+            candleRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = 0.025f, BottomRadius = 0.025f, Height = 0.14f, RadialSegments = 6 },
+                MaterialOverride = wickMat,
+                Position = new Vector3(offset.X, offset.Y, 0.14f + height + 0.05f),
+                RotationDegrees = new Vector3(90f, 0f, 0f)
+            });
+            if (lit)
+            {
+                var flameRoot = new Node3D { Name = "CandleFlameNode", Position = new Vector3(offset.X, offset.Y, 0.14f + height + 0.19f) };
+                candleRoot.AddChild(flameRoot);
+                flameRoot.AddChild(new MeshInstance3D
+                {
+                    Mesh = new SphereMesh { Radius = 0.075f, Height = 0.22f, RadialSegments = 10, Rings = 6 },
+                    MaterialOverride = flameCoreMat,
+                    Scale = new Vector3(0.85f, 0.85f, 1.55f)
+                });
+                flameRoot.AddChild(new MeshInstance3D
+                {
+                    Mesh = new SphereMesh { Radius = 0.14f, Height = 0.36f, RadialSegments = 10, Rings = 6 },
+                    MaterialOverride = flameOuterMat,
+                    Position = new Vector3(0f, 0f, 0.05f),
+                    Scale = new Vector3(0.90f, 0.90f, 1.65f),
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+                });
+                flameRoot.AddChild(new MeshInstance3D
+                {
+                    Mesh = new QuadMesh { Size = new Vector2(1.45f, 1.45f) },
+                    MaterialOverride = flameHaloMat,
+                    Position = new Vector3(0f, 0f, 0.10f),
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+                });
+            }
+        }
+        AddDrippingCandle(new Vector2(-0.10f, 0.08f), 0.25f, 1.15f, lit: true);
+        AddDrippingCandle(new Vector2(0.32f, -0.20f), 0.20f, 0.62f, lit: true);
+        candleRoot.AddChild(new OmniLight3D
+        {
+            Name = "DeskCandleLight",
+            Position = new Vector3(0.35f, 0.15f, 2.45f),
+            LightColor = new Color(1.0f, 0.62f, 0.22f),
+            LightEnergy = 1.25f,
+            OmniRange = 8.6f,
+            OmniAttenuation = 1.25f
+        });
+
+        // Two weathered silver Vampire-Hunter crossbow bolts resting cleanly clear of the wooden box wall
+        (Vector3 Pos, float Angle)[] bolts =
+        [
+            (new Vector3(-10.15f, -4.55f, deskTopZ + 0.07f), -34f),
+            (new Vector3(-10.45f, -5.15f, deskTopZ + 0.07f), -22f)
+        ];
+        foreach (var (bPos, bAng) in bolts)
+        {
+            var bolt = new Node3D { Position = bPos, RotationDegrees = new Vector3(0f, 0f, bAng) };
+            propsRoot.AddChild(bolt);
+            bolt.AddChild(new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = 0.042f, BottomRadius = 0.042f, Height = 2.45f, RadialSegments = 8 },
+                MaterialOverride = silverMat,
+                RotationDegrees = new Vector3(0f, 0f, 90f)
+            });
+            bolt.AddChild(new MeshInstance3D
+            {
+                Mesh = new PrismMesh { Size = new Vector3(0.18f, 0.34f, 0.05f) },
+                MaterialOverride = silverMat,
+                Position = new Vector3(1.32f, 0f, 0f),
+                RotationDegrees = new Vector3(0f, 0f, -90f)
+            });
+            bolt.AddChild(new MeshInstance3D
+            {
+                Mesh = new BoxMesh { Size = new Vector3(0.45f, 0.22f, 0.025f) },
+                MaterialOverride = fletchMat,
+                Position = new Vector3(-0.95f, 0f, 0.02f)
+            });
+        }
+
+        // 2. LEFT-TOP: Dual Textured Illuminated Vampire-Hunter Manuscripts + Faceted Inkwell & Antique Quill Pen
+        var notesRoot = new Node3D { Name = "DeskParchments", Position = new Vector3(-9.75f, 3.15f, deskTopZ) };
+        propsRoot.AddChild(notesRoot);
+        var backPage = new Node3D { Position = new Vector3(-0.28f, 0.20f, 0.03f), RotationDegrees = new Vector3(0f, 0f, 13f) };
+        notesRoot.AddChild(backPage);
+        backPage.AddChild(new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = new Vector3(2.76f, 3.62f, 0.035f) },
+            MaterialOverride = agedPaperMat
+        });
+        backPage.AddChild(new MeshInstance3D
+        {
+            Mesh = new QuadMesh { Size = new Vector2(2.74f, 3.60f) },
+            MaterialOverride = manuscriptBackMat,
+            Position = new Vector3(0f, 0f, 0.021f),
+            RotationDegrees = new Vector3(0f, 0f, 180f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
+
+        var heroPage = new Node3D { Position = new Vector3(0.18f, -0.14f, 0.075f), RotationDegrees = new Vector3(0f, 0f, -6f) };
+        notesRoot.AddChild(heroPage);
+        heroPage.AddChild(new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = new Vector3(2.78f, 3.66f, 0.035f) },
+            MaterialOverride = agedPaperMat
+        });
+        heroPage.AddChild(new MeshInstance3D
+        {
+            Mesh = new QuadMesh { Size = new Vector2(2.76f, 3.64f) },
+            MaterialOverride = manuscriptMat,
+            Position = new Vector3(0f, 0f, 0.022f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
+
+        // Faceted obsidian-glass inkwell + antique-brass cap + hand-painted antique goose-feather quill pen
+        var inkRoot = new Node3D { Position = new Vector3(-1.38f, -2.10f, 0.0f) };
+        notesRoot.AddChild(inkRoot);
+        inkRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 0.34f, BottomRadius = 0.42f, Height = 0.56f, RadialSegments = 8 },
+            MaterialOverride = inkGlassMat,
+            Position = new Vector3(0f, 0f, 0.28f),
+            RotationDegrees = new Vector3(90f, 0f, 0f)
+        });
+        inkRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 0.22f, BottomRadius = 0.24f, Height = 0.16f, RadialSegments = 12 },
+            MaterialOverride = bronzeMat,
+            Position = new Vector3(0f, 0f, 0.62f),
+            RotationDegrees = new Vector3(90f, 0f, 0f)
+        });
+        inkRoot.AddChild(new MeshInstance3D
+        {
+            Name = "DeskQuillPen",
+            Mesh = new QuadMesh { Size = new Vector2(3.15f, 3.15f) },
+            MaterialOverride = quillSpriteMat,
+            Position = new Vector3(1.25f, 1.05f, 0.16f),
+            RotationDegrees = new Vector3(0f, 0f, -8f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
+
+        // 3. RIGHT-TOP: Embossed Leather Gothic Grimoire (cleanly clear of brass hinge!) + Silk Bookmark + Garnet Blood-Vial
+        var bookRoot = new Node3D
+        {
+            Name = "DeskGrimoire",
+            Position = new Vector3(21.18f, 2.55f, deskTopZ + 0.32f),
+            RotationDegrees = new Vector3(0f, 0f, -12f)
+        };
+        propsRoot.AddChild(bookRoot);
+        bookRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = CreateBeveledBoxMesh(new Vector3(3.38f, 4.42f, 0.62f), 0.06f),
+            MaterialOverride = leatherSpineMat
+        });
+        bookRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = new QuadMesh { Size = new Vector2(3.16f, 4.18f) },
+            MaterialOverride = grimoireCoverMat,
+            Position = new Vector3(0.03f, 0f, 0.316f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
+        bookRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = new Vector3(3.14f, 4.16f, 0.46f) },
+            MaterialOverride = agedPaperMat,
+            Position = new Vector3(0.11f, 0f, 0f)
+        });
+        // 5 raised Gothic leather spine ribs snugly wrapping the left spine edge
+        for (var r = -2; r <= 2; r++)
+        {
+            bookRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = CreateBeveledBoxMesh(new Vector3(0.22f, 0.14f, 0.65f), 0.03f),
+                MaterialOverride = bronzeMat,
+                Position = new Vector3(-1.62f, r * 0.82f, 0.01f)
+            });
+        }
+        // Subtle warm heirloom accent light illuminating the grimoire gold filigree & compass rose on the right table
+        propsRoot.AddChild(new OmniLight3D
+        {
+            Name = "RightDeskAccentLight",
+            Position = new Vector3(20.9f, 0.2f, deskTopZ + 3.8f),
+            LightColor = new Color(0.95f, 0.82f, 0.60f),
+            LightEnergy = 0.52f,
+            OmniRange = 8.2f,
+            OmniAttenuation = 1.45f
+        });
+        bookRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = CreateBeveledBoxMesh(new Vector3(0.56f, 0.34f, 0.66f), 0.04f),
+            MaterialOverride = bronzeMat,
+            Position = new Vector3(1.52f, 0.96f, 0.02f)
+        });
+        bookRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = CreateBeveledBoxMesh(new Vector3(0.56f, 0.34f, 0.66f), 0.04f),
+            MaterialOverride = bronzeMat,
+            Position = new Vector3(1.52f, -0.96f, 0.02f)
+        });
+        bookRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = new Vector3(0.22f, 1.25f, 0.025f) },
+            MaterialOverride = silkRibbonMat,
+            Position = new Vector3(-0.35f, -2.62f, -0.27f),
+            RotationDegrees = new Vector3(0f, 0f, 10f)
+        });
+
+        // Deep Garnet-Ruby Apothecary Blood-Elixir Phial cleanly separated from the bookmark!
+        var vialRoot = new Node3D { Name = "DeskBloodVial", Position = new Vector3(21.72f, -0.78f, deskTopZ) };
+        propsRoot.AddChild(vialRoot);
+        vialRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 0.34f, BottomRadius = 0.38f, Height = 0.72f, RadialSegments = 12 },
+            MaterialOverride = glassMat,
+            Position = new Vector3(0f, 0f, 0.36f),
+            RotationDegrees = new Vector3(90f, 0f, 0f)
+        });
+        vialRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 0.27f, BottomRadius = 0.31f, Height = 0.48f, RadialSegments = 12 },
+            MaterialOverride = bloodLiquidMat,
+            Position = new Vector3(0f, 0f, 0.27f),
+            RotationDegrees = new Vector3(90f, 0f, 0f)
+        });
+        vialRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = new TorusMesh { InnerRadius = 0.19f, OuterRadius = 0.25f, Rings = 16, RingSegments = 8 },
+            MaterialOverride = bronzeMat,
+            Position = new Vector3(0f, 0f, 0.70f),
+            RotationDegrees = new Vector3(90f, 0f, 0f)
+        });
+        vialRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 0.16f, BottomRadius = 0.18f, Height = 0.22f, RadialSegments = 10 },
+            MaterialOverride = corkMat,
+            Position = new Vector3(0f, 0f, 0.80f),
+            RotationDegrees = new Vector3(90f, 0f, 0f)
+        });
+        vialRoot.AddChild(new OmniLight3D
+        {
+            Name = "BloodVialCausticLight",
+            Position = new Vector3(0f, 0f, 0.72f),
+            LightColor = new Color(0.95f, 0.12f, 0.18f),
+            LightEnergy = 0.30f,
+            OmniRange = 2.6f,
+            OmniAttenuation = 1.8f
+        });
+
+        // 4. RIGHT-BOTTOM: Open Antique Brass Astrolabe Pocket Compass + Sculpted Suspension Bow + Hammered Coins
+        var compassRoot = new Node3D { Name = "DeskAstrolabeCompass", Position = new Vector3(20.65f, -3.30f, deskTopZ) };
+        propsRoot.AddChild(compassRoot);
+        compassRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 0.92f, BottomRadius = 0.96f, Height = 0.24f, RadialSegments = 28 },
+            MaterialOverride = bronzeMat,
+            Position = new Vector3(0f, 0f, 0.12f),
+            RotationDegrees = new Vector3(90f, 0f, 0f)
+        });
+        compassRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = new TorusMesh { InnerRadius = 0.82f, OuterRadius = 0.96f, Rings = 28, RingSegments = 10 },
+            MaterialOverride = bronzeMat,
+            Position = new Vector3(0f, 0f, 0.24f),
+            RotationDegrees = new Vector3(90f, 0f, 0f)
+        });
+        compassRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = new QuadMesh { Size = new Vector2(1.70f, 1.70f) },
+            MaterialOverride = compassDialMat,
+            Position = new Vector3(0f, 0f, 0.252f),
+            RotationDegrees = new Vector3(0f, 0f, 18f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
+        // Crown winding post + sculpted brass suspension fob loop (zero floating detached parts!)
+        compassRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 0.11f, BottomRadius = 0.13f, Height = 0.22f, RadialSegments = 12 },
+            MaterialOverride = bronzeMat,
+            Position = new Vector3(0f, 1.00f, 0.16f)
+        });
+        compassRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = new TorusMesh { InnerRadius = 0.22f, OuterRadius = 0.29f, Rings = 18, RingSegments = 8 },
+            MaterialOverride = bronzeMat,
+            Position = new Vector3(0f, 1.24f, 0.16f),
+            RotationDegrees = new Vector3(90f, 0f, 0f)
+        });
+
+        // Stacked & scattered hammered antique gold & tarnished pewter-silver hunter coins (cleanly clear of box wall!)
+        (Vector3 Pos, bool Silver)[] coins =
+        [
+            (new Vector3(-1.05f, 0.86f, 0.04f), false),
+            (new Vector3(-1.03f, 0.88f, 0.11f), false),
+            (new Vector3(-1.07f, 0.84f, 0.18f), true),
+            (new Vector3(-0.78f, 1.32f, 0.04f), true),
+            (new Vector3(-1.02f, -0.62f, 0.04f), false),
+            (new Vector3(-0.46f, -1.30f, 0.04f), false),
+            (new Vector3(0.56f, -1.32f, 0.04f), true)
+        ];
+        foreach (var (cPos, isSilver) in coins)
+        {
+            var cMat = isSilver ? silverMat : coinGoldMat;
+            compassRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = 0.24f, BottomRadius = 0.24f, Height = 0.065f, RadialSegments = 16 },
+                MaterialOverride = cMat,
+                Position = cPos,
+                RotationDegrees = new Vector3(90f, 0f, 0f)
+            });
+            compassRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = new TorusMesh { InnerRadius = 0.17f, OuterRadius = 0.23f, Rings = 16, RingSegments = 6 },
+                MaterialOverride = cMat,
+                Position = cPos + new Vector3(0f, 0f, 0.032f),
+                RotationDegrees = new Vector3(90f, 0f, 0f)
+            });
+        }
+    }
+
+    private static ImageTexture CreateRadialGlowTexture()
+    {
+        const int sz = 64;
+        var img = Image.CreateEmpty(sz, sz, false, Image.Format.Rgba8);
+        for (var y = 0; y < sz; y++)
+        {
+            var ny = (y / (float)(sz - 1)) * 2f - 1f;
+            for (var x = 0; x < sz; x++)
+            {
+                var nx = (x / (float)(sz - 1)) * 2f - 1f;
+                var r2 = nx * nx + ny * ny;
+                var a = MathF.Exp(-4.6f * r2) * Math.Clamp(1f - MathF.Sqrt(r2), 0f, 1f);
+                img.SetPixel(x, y, new Color(1f, 1f, 1f, Math.Clamp(a, 0f, 1f)));
+            }
+        }
+
+        return ImageTexture.CreateFromImage(img);
+    }
+
+    private static ImageTexture CreateSoftBoxAoTexture()
+    {
+        const int w = 128;
+        const int h = 128;
+        var img = Image.CreateEmpty(w, h, false, Image.Format.Rgba8);
+        for (var y = 0; y < h; y++)
+        {
+            var ny = (y / (float)(h - 1)) * 2f - 1f;
+            for (var x = 0; x < w; x++)
+            {
+                var nx = (x / (float)(w - 1)) * 2f - 1f;
+                // Rounded-box signed distance falloff for smooth raytraced contact AO under the box plinth
+                var dx = MathF.Max(0f, MathF.Abs(nx) - 0.68f) / 0.32f;
+                var dy = MathF.Max(0f, MathF.Abs(ny) - 0.68f) / 0.32f;
+                var d = MathF.Sqrt(dx * dx + dy * dy);
+                var alpha = Math.Clamp(1f - d * d, 0f, 1f);
+                alpha = alpha * alpha * 0.72f;
+                img.SetPixel(x, y, new Color(0.01f, 0.012f, 0.025f, alpha));
+            }
+        }
+
+        return ImageTexture.CreateFromImage(img);
+    }
+
+    private static ImageTexture CreateFeatheredBeamTexture()
+    {
+        const int w = 64;
+        const int h = 128;
+        var img = Image.CreateEmpty(w, h, false, Image.Format.Rgba8);
+        for (var y = 0; y < h; y++)
+        {
+            var ny = (y / (float)(h - 1)) * 2f - 1f;
+            var fy = MathF.Exp(-2.8f * ny * ny) * Math.Clamp(1f - MathF.Pow(MathF.Abs(ny), 3f), 0f, 1f);
+            for (var x = 0; x < w; x++)
+            {
+                var nx = (x / (float)(w - 1)) * 2f - 1f;
+                var fx = MathF.Exp(-4.2f * nx * nx) * Math.Clamp(1f - MathF.Pow(MathF.Abs(nx), 3f), 0f, 1f);
+                var a = Math.Clamp(fx * fy, 0f, 1f);
+                img.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+            }
+        }
+
+        return ImageTexture.CreateFromImage(img);
+    }
+
+    /// <summary>
+    ///     Builds the left-lid half of the sculpted Gothic center seam and an ornate, clearly-lit
+    ///     clockwork burnished-gold medallion turn-key latch with a glowing crimson ruby centerpiece
+    ///     at <c>X = 5.95</c>. Rotates 90° to unlock before swinging open cleanly with the left lid.
+    /// </summary>
+    public static CenterLockRig BuildCenterLockAssembly(Node3D stage)
+    {
+        ArgumentNullException.ThrowIfNull(stage);
+
+        const float seamX = 5.95f;
+        const float seamZ = -0.31f;
+        const float seamLen = 9.87f;
+
+        var goldMat = CreatePbrMaterial("pbr_bronze", new Color(0.96f, 0.80f, 0.44f), metallic: 0.68f, roughness: 0.38f, normalScale: 0.55f, uvScale: 0.55f, specular: 0.50f);
+        goldMat.EmissionEnabled = true;
+        goldMat.Emission = new Color(0.42f, 0.28f, 0.08f);
+        goldMat.EmissionEnergyMultiplier = 0.08f;
+
+        var brightTrimMat = CreatePbrMaterial("pbr_bronze", new Color(1.0f, 0.84f, 0.46f), metallic: 0.72f, roughness: 0.34f, normalScale: 0.50f, uvScale: 0.62f, specular: 0.54f);
+        brightTrimMat.EmissionEnabled = true;
+        brightTrimMat.Emission = new Color(0.55f, 0.38f, 0.12f);
+        brightTrimMat.EmissionEnergyMultiplier = 0.09f;
+
+        var obsidianDialMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.06f, 0.05f, 0.09f),
+            Metallic = 0.35f,
+            Roughness = 0.48f
+        };
+        var walnutMat = CreatePbrMaterial("pbr_walnut", new Color(0.84f, 0.72f, 0.64f), metallic: 0.0f, roughness: 0.78f, normalScale: 0.82f, uvScale: 0.34f, specular: 0.24f);
+        var rubyMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.58f, 0.04f, 0.09f),
+            Metallic = 0.12f,
+            Roughness = 0.10f,
+            ClearcoatEnabled = true,
+            Clearcoat = 0.92f,
+            EmissionEnabled = true,
+            Emission = new Color(0.88f, 0.08f, 0.14f),
+            EmissionEnergyMultiplier = 0.78f
+        };
+
+        var lidRoot = new Node3D { Name = "CenterLockAssembly" };
+        stage.AddChild(lidRoot);
+
+        // Solid beveled dark-walnut Left Lid Deck Panel completely sealing the left half of the closed box (zero seam gap!)
+        lidRoot.AddChild(new MeshInstance3D
+        {
+            Name = "LeftLidWalnutDeck",
+            Mesh = CreateBeveledBoxMesh(new Vector3(11.72f, 10.68f, 0.24f), 0.05f),
+            MaterialOverride = walnutMat,
+            Position = new Vector3(0.06f, 0f, seamZ - 0.40f)
+        });
+
+        // Left-lid mating beveled walnut + burnished-gold pinstripe seam lip
+        lidRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = CreateBeveledBoxMesh(new Vector3(0.22f, seamLen, 0.24f), 0.03f),
+            MaterialOverride = walnutMat,
+            Position = new Vector3(seamX - 0.13f, 0f, seamZ)
+        });
+        lidRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = CreateBeveledBoxMesh(new Vector3(0.055f, seamLen + 0.06f, 0.28f), 0.015f),
+            MaterialOverride = goldMat,
+            Position = new Vector3(seamX - 0.035f, 0f, seamZ + 0.02f)
+        });
+
+        var rivetMesh = new SphereMesh { Radius = 0.045f, Height = 0.09f, RadialSegments = 8, Rings = 5 };
+        float[] rivetYs = [-4.30f, -2.35f, 2.35f, 4.30f];
+        foreach (var ry in rivetYs)
+        {
+            lidRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = rivetMesh,
+                MaterialOverride = brightTrimMat,
+                Position = new Vector3(seamX - 0.15f, ry, seamZ + 0.13f)
+            });
+        }
+
+        // Top & bottom sculpted stepped gold-brass latch brackets framing the seam ends
+        float[] shoeYs = [-4.86f, 4.86f];
+        foreach (var sy in shoeYs)
+        {
+            lidRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = CreateBeveledBoxMesh(new Vector3(0.54f, 0.28f, 0.26f), 0.04f),
+                MaterialOverride = goldMat,
+                Position = new Vector3(seamX, sy, seamZ + 0.05f)
+            });
+        }
+
+        // Ornate Gothic Clockwork Compass-Rose Medallion Escutcheon at seam center (5.95, 0.0)
+        var rosettePos = new Vector3(seamX, 0f, seamZ + 0.14f);
+        // Outer gilded scalloped bezel ring (Torus + 12 clockwork gear ticks)
+        lidRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = new TorusMesh { InnerRadius = 0.44f, OuterRadius = 0.58f, Rings = 28, RingSegments = 12 },
+            MaterialOverride = brightTrimMat,
+            Position = rosettePos + new Vector3(0f, 0f, 0.05f),
+            RotationDegrees = new Vector3(90f, 0f, 0f)
+        });
+        lidRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 0.47f, BottomRadius = 0.50f, Height = 0.09f, RadialSegments = 24 },
+            MaterialOverride = obsidianDialMat,
+            Position = rosettePos + new Vector3(0f, 0f, 0.02f),
+            RotationDegrees = new Vector3(90f, 0f, 0f)
+        });
+        for (var i = 0; i < 12; i++)
+        {
+            var angle = i * (MathF.PI / 6f);
+            var isCardinal = i % 3 == 0;
+            var r = isCardinal ? 0.56f : 0.54f;
+            var tooth = new MeshInstance3D
+            {
+                Mesh = CreateBeveledBoxMesh(isCardinal ? new Vector3(0.08f, 0.14f, 0.08f) : new Vector3(0.05f, 0.09f, 0.06f), 0.01f),
+                MaterialOverride = brightTrimMat,
+                Position = rosettePos + new Vector3(MathF.Cos(angle) * r, MathF.Sin(angle) * r, 0.06f),
+                RotationDegrees = new Vector3(0f, 0f, Mathf.RadToDeg(angle) - 90f)
+            };
+            lidRoot.AddChild(tooth);
+        }
+
+        // Rotating Sculpted Gothic Butterfly Turn-Key Knob (turns 90° clockwise to unlock!)
+        var knobBasePos = rosettePos + new Vector3(0f, 0f, 0.14f);
+        var knobPivot = new Node3D { Name = "CenterLockKnob", Position = knobBasePos };
+        lidRoot.AddChild(knobPivot);
+
+        // Inner gilded collar ring around the faceted ruby centerpiece
+        knobPivot.AddChild(new MeshInstance3D
+        {
+            Mesh = new TorusMesh { InnerRadius = 0.15f, OuterRadius = 0.23f, Rings = 20, RingSegments = 10 },
+            MaterialOverride = brightTrimMat,
+            Position = new Vector3(0f, 0f, 0.05f),
+            RotationDegrees = new Vector3(90f, 0f, 0f)
+        });
+
+        // Sculpted tapered diamond-wing turn handle (upper & lower Gothic spear-tip wings)
+        var wingMesh = new PrismMesh { Size = new Vector3(0.24f, 0.44f, 0.12f) };
+        knobPivot.AddChild(new MeshInstance3D
+        {
+            Mesh = wingMesh,
+            MaterialOverride = brightTrimMat,
+            Position = new Vector3(0f, 0.36f, 0.04f)
+        });
+        knobPivot.AddChild(new MeshInstance3D
+        {
+            Mesh = wingMesh,
+            MaterialOverride = brightTrimMat,
+            Position = new Vector3(0f, -0.36f, 0.04f),
+            RotationDegrees = new Vector3(0f, 0f, 180f)
+        });
+        // Delicate tapered side fins for clockwork butterfly-key elegance
+        var sideFinMesh = new PrismMesh { Size = new Vector3(0.11f, 0.22f, 0.08f) };
+        knobPivot.AddChild(new MeshInstance3D
+        {
+            Mesh = sideFinMesh,
+            MaterialOverride = goldMat,
+            Position = new Vector3(0.25f, 0f, 0.02f),
+            RotationDegrees = new Vector3(0f, 0f, -90f)
+        });
+        knobPivot.AddChild(new MeshInstance3D
+        {
+            Mesh = sideFinMesh,
+            MaterialOverride = goldMat,
+            Position = new Vector3(-0.25f, 0f, 0.02f),
+            RotationDegrees = new Vector3(0f, 0f, 90f)
+        });
+
+        // Glowing faceted deep-garnet blood-ruby cabochon held by 4 tiny gilded claw prongs
+        knobPivot.AddChild(new MeshInstance3D
+        {
+            Mesh = new SphereMesh { Radius = 0.145f, Height = 0.24f, RadialSegments = 8, Rings = 5 },
+            MaterialOverride = rubyMat,
+            Position = new Vector3(0f, 0f, 0.09f),
+            Scale = new Vector3(1f, 1f, 0.65f)
+        });
+        Vector2[] prongs = [new(0.11f, 0.11f), new(-0.11f, 0.11f), new(0.11f, -0.11f), new(-0.11f, -0.11f)];
+        foreach (var pr in prongs)
+        {
+            knobPivot.AddChild(new MeshInstance3D
+            {
+                Mesh = new SphereMesh { Radius = 0.032f, Height = 0.064f, RadialSegments = 6, Rings = 4 },
+                MaterialOverride = brightTrimMat,
+                Position = new Vector3(pr.X, pr.Y, 0.135f)
+            });
+        }
+
+        // Micro-range warm-gold specular accent light attached to left lid so the medallion & knob are always crisp & legible!
+        var accentLight = new OmniLight3D
+        {
+            Name = "CenterLockAccentLight",
+            Position = knobBasePos + new Vector3(0f, 0.15f, 1.35f),
+            LightColor = new Color(1.0f, 0.90f, 0.70f),
+            LightEnergy = 0.65f,
+            OmniRange = 3.2f,
+            OmniAttenuation = 1.6f
+        };
+        lidRoot.AddChild(accentLight);
+
+        return new CenterLockRig(lidRoot, knobPivot, knobBasePos, rubyMat, brightTrimMat, accentLight);
+    }
+
+    /// <summary>Live handles for the left-lid seam assembly and rotating center brass lock knob.</summary>
+    public sealed record CenterLockRig(
+        Node3D LidRoot,
+        Node3D KnobPivot,
+        Vector3 KnobBasePos,
+        StandardMaterial3D RubyMaterial,
+        StandardMaterial3D TrimMaterial,
+        OmniLight3D AccentLight);
+
+    /// <summary>Live handles for animating the moonlit curtains, bounce GI, beams, and dust motes.</summary>
     public sealed record MoonlightAtmosphereRig(
         Node3D WindowCaster,
         List<MeshInstance3D> LeftCurtains,
         List<MeshInstance3D> RightCurtains,
-        List<MoonMote> Motes);
+        List<MoonMote> Motes,
+        OmniLight3D TorchBounceLight,
+        List<StandardMaterial3D> BeamMaterials);
 
     /// <summary>Single drifting moonlit dust mote.</summary>
     public sealed record MoonMote(MeshInstance3D Node, Vector3 BasePos, float Phase, float Speed);

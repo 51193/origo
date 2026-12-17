@@ -71,7 +71,7 @@ public static class Match3Loc
         ["shop.kind.heal"] = ("补给", "ELIXIR"),
         ["shop.kind.scroll"] = ("卷轴", "SCROLL"),
         ["shop.elixir.name"] = ("圣银修补圣水", "Sanctum Repair Elixir"),
-        ["shop.elixir.desc"] = ("恢复圣坛护盾耐久", "Restores Sanctum Shield HP"),
+        ["shop.elixir.desc"] = ("恢复圣坛耐久，满血时+1上限", "Heals Sanctum (+1 Max HP if full)"),
         ["shop.scroll.name"] = ("海克斯契约卷轴", "Hextech Contract Scroll"),
         ["shop.scroll.desc"] = ("立刻开启一次额外海克斯抉择", "Opens an extra Hextech Augment draft"),
         ["shop.roster"] = ("当前武装", "LOADOUT"),

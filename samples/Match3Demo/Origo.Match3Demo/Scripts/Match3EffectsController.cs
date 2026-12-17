@@ -25,6 +25,9 @@ public partial class Match3EffectsController : Node
     /// <summary>Current normalized 3D tabletop game-box openness in [0, 1].</summary>
     public static float GameBoxOpenAmount { get; private set; }
 
+    /// <summary>True while either the center brass lock knob or hinged box lids are still non-zero.</summary>
+    public static bool IsBoxAnimating { get; private set; }
+
     /// <summary>Hinged 3D transform applied to the left lid (Match-3 board + all gems) when the box opens.</summary>
     public static Transform3D LeftLidTransform { get; private set; } = Transform3D.Identity;
 
@@ -48,10 +51,14 @@ public partial class Match3EffectsController : Node
     private float _baseCameraFov = 46f;
     private float _shakeTrauma;
     private OmniLight3D? _boxInteriorLight;
+    private OmniLight3D? _deskCandleLight;
     private GothicCharacterFactory.MoonlightAtmosphereRig? _moonRig;
+    private GothicCharacterFactory.CenterLockRig? _centerLockRig;
     private Transform3D _baseBoardFrameTransform;
     private bool _capturedBoardFrameBase;
     private float _boxProgress;
+    private bool _playedLatchForOpen;
+    private bool _playedCreakForOpen;
 
     // Floating combo callout UI
     private CanvasLayer? _calloutLayer;
@@ -100,7 +107,7 @@ public partial class Match3EffectsController : Node
     }
 
     /// <inheritdoc />
-    public override void _ExitTree() => ResetVfxState();
+    public override void _ExitTree() => ResetVfxState(clearStageRigs: true);
 
     /// <inheritdoc />
     public override void _Process(double delta)
@@ -120,10 +127,6 @@ public partial class Match3EffectsController : Node
         if (stage is null || !GodotObject.IsInstanceValid(stage))
             return;
 
-        EnsureBoardDeckBuilt(stage, board);
-        EnsureTabletopGameBoxBuilt(stage);
-        TrackCamera(stage);
-
         var score = board.GetData<int>(Match3Keys.BoardScore);
         var waveSeq = board.TryGetData<int>(Match3Keys.BoardClearWaveSeq).value;
         var gemEventSeq = board.TryGetData<int>(Match3Keys.BoardGemEventSeq).value;
@@ -137,19 +140,24 @@ public partial class Match3EffectsController : Node
             _lastGemEventSeq = gemEventSeq;
             _lastBoardPhase = curPhase;
             _shakeTrauma = 0f;
-            ResetVfxState();
+            ResetVfxState(clearStageRigs: true);
         }
         else if (score < _lastScore)
         {
-            // Board reset (New Game): sync baseline silently.
+            // Board reset (New Game) on the SAME stage: reset transient VFX but keep persistent box/lock rigs!
             _lastScore = score;
             _lastWaveSeq = waveSeq;
             _lastGemEventSeq = gemEventSeq;
             _lastBoardPhase = curPhase;
             _shakeTrauma = 0f;
-            ResetVfxState();
+            ResetVfxState(clearStageRigs: false);
         }
-        else
+
+        EnsureBoardDeckBuilt(stage, board);
+        EnsureTabletopGameBoxBuilt(stage);
+        TrackCamera(stage);
+
+        if (score >= _lastScore && ReferenceEquals(session, _trackedSession))
         {
             if (!string.Equals(curPhase, _lastBoardPhase, StringComparison.Ordinal))
             {
@@ -230,7 +238,8 @@ public partial class Match3EffectsController : Node
 
     private void EnsureTabletopGameBoxBuilt(Node3D stage)
     {
-        if (stage.GetNodeOrNull<Node3D>("GameBoxInterior") is null)
+        var existingBox = stage.GetNodeOrNull<Node3D>("GameBoxInterior");
+        if (existingBox is null)
         {
             _boxInteriorLight = GothicCharacterFactory.BuildTabletopGameBox(stage);
             var frame = stage.GetNodeOrNull<Node3D>("BoardFrame");
@@ -240,9 +249,35 @@ public partial class Match3EffectsController : Node
                 _capturedBoardFrameBase = true;
             }
         }
+        else if (_boxInteriorLight is null || !GodotObject.IsInstanceValid(_boxInteriorLight))
+        {
+            _boxInteriorLight = existingBox.GetNodeOrNull<OmniLight3D>("BoxInteriorLight");
+        }
 
-        if (stage.GetNodeOrNull<Node3D>("MoonlightAtmosphereRig") is null)
+        if (_deskCandleLight is null || !GodotObject.IsInstanceValid(_deskCandleLight))
+            _deskCandleLight = stage.GetNodeOrNull<OmniLight3D>("GameBoxInterior/StudyTableProps/DeskCandlestick/DeskCandleLight");
+
+        if (_moonRig is null || !GodotObject.IsInstanceValid(_moonRig.WindowCaster))
+        {
+            var oldMoon = stage.GetNodeOrNull<Node3D>("MoonlightAtmosphereRig");
+            if (oldMoon is not null && GodotObject.IsInstanceValid(oldMoon))
+            {
+                stage.RemoveChild(oldMoon);
+                oldMoon.QueueFree();
+            }
             _moonRig = GothicCharacterFactory.BuildMoonlightAtmosphere(stage);
+        }
+
+        if (_centerLockRig is null || !GodotObject.IsInstanceValid(_centerLockRig.LidRoot))
+        {
+            var oldLock = stage.GetNodeOrNull<Node3D>("CenterLockAssembly");
+            if (oldLock is not null && GodotObject.IsInstanceValid(oldLock))
+            {
+                stage.RemoveChild(oldLock);
+                oldLock.QueueFree();
+            }
+            _centerLockRig = GothicCharacterFactory.BuildCenterLockAssembly(stage);
+        }
     }
 
     private void UpdateMoonlightAtmosphere()
@@ -281,6 +316,28 @@ public partial class Match3EffectsController : Node
             strip.RotationDegrees = new Vector3(0f, 0f, 2.2f * idleSway + 5.8f * gust * weight);
         }
 
+        // Animate warm indirect Sanctum brazier firelight bounce (dims smoothly as the shop box opens)
+        if (GodotObject.IsInstanceValid(_moonRig.TorchBounceLight))
+        {
+            var closedFactor = 1f - GameBoxOpenAmount;
+            var flicker = 0.88f + 0.12f * MathF.Sin(_elapsed * 7.3f) * MathF.Cos(_elapsed * 4.1f);
+            _moonRig.TorchBounceLight.LightEnergy = 0.38f * flicker * closedFactor;
+        }
+
+        if (_deskCandleLight is not null && GodotObject.IsInstanceValid(_deskCandleLight))
+        {
+            var candleFlicker = 0.90f + 0.10f * MathF.Sin(_elapsed * 8.9f + 0.7f) * MathF.Cos(_elapsed * 5.3f);
+            _deskCandleLight.LightEnergy = 1.25f * candleFlicker;
+        }
+
+        for (var i = 0; i < _moonRig.BeamMaterials.Count; i++)
+        {
+            var mat = _moonRig.BeamMaterials[i];
+            var col = mat.AlbedoColor;
+            col.A = (0.055f + 0.022f * MathF.Sin(_elapsed * 0.52f + i * 1.4f) + 0.024f * gust) * (1f - GameBoxOpenAmount * 0.65f);
+            mat.AlbedoColor = col;
+        }
+
         foreach (var mote in _moonRig.Motes)
         {
             if (!GodotObject.IsInstanceValid(mote.Node))
@@ -297,15 +354,62 @@ public partial class Match3EffectsController : Node
 
     private void UpdateTabletopGameBox(Node3D stage, float dt)
     {
+        const float latchPhaseEnd = 0.30f;
+
         var target = TargetBoxOpen ? 1f : 0f;
-        var step = dt * (TargetBoxOpen ? 1.55f : 1.90f);
+        var step = dt * (TargetBoxOpen ? 1.18f : 1.50f);
+        var prevProgress = _boxProgress;
         _boxProgress = _boxProgress < target
             ? MathF.Min(target, _boxProgress + step)
             : MathF.Max(target, _boxProgress - step);
 
-        // Smooth cubic ease for heavy wooden hinged box lids swinging open along the center seam!
-        var eased = _boxProgress * _boxProgress * (3f - 2f * _boxProgress);
+        // Two-stage tactile sequence:
+        // Stage 1 [0.00 .. 0.30]: Rotate center brass lock knob 90° clockwise with mechanical latch click!
+        // Stage 2 [0.30 .. 1.00]: Swing open the two hinged wooden lids along the center seam!
+        if (TargetBoxOpen)
+        {
+            if (!_playedLatchForOpen && _boxProgress > 0.01f)
+            {
+                _playedLatchForOpen = true;
+                Match3AudioManager.Play(Match3Sfx.BoxLatchTurn, 1.0f);
+            }
+
+            if (!_playedCreakForOpen && _boxProgress >= latchPhaseEnd)
+            {
+                _playedCreakForOpen = true;
+                Match3AudioManager.Play(Match3Sfx.BoxOpen, 1.0f);
+            }
+        }
+        else
+        {
+            if (_playedCreakForOpen && prevProgress >= latchPhaseEnd && _boxProgress < latchPhaseEnd)
+            {
+                _playedCreakForOpen = false;
+                Match3AudioManager.Play(Match3Sfx.BoxLatchTurn, 0.86f);
+            }
+
+            if (_boxProgress <= 0.005f)
+                _playedLatchForOpen = false;
+        }
+
+        var knobT = Mathf.Clamp(_boxProgress / latchPhaseEnd, 0f, 1f);
+        var knobEase = knobT * knobT * (3f - 2f * knobT);
+        var lidT = Mathf.Clamp((_boxProgress - latchPhaseEnd) / (1f - latchPhaseEnd), 0f, 1f);
+        var eased = lidT * lidT * (3f - 2f * lidT);
         GameBoxOpenAmount = eased;
+        IsBoxAnimating = _boxProgress > 0.005f;
+
+        if (_centerLockRig is not null && GodotObject.IsInstanceValid(_centerLockRig.KnobPivot))
+        {
+            // Rotate 90° clockwise around Z + subtle tactile inward press while turning!
+            _centerLockRig.KnobPivot.RotationDegrees = new Vector3(0f, 0f, -90f * knobEase);
+            var pressIn = -0.055f * MathF.Sin(knobT * MathF.PI);
+            _centerLockRig.KnobPivot.Position = _centerLockRig.KnobBasePos + new Vector3(0f, 0f, pressIn);
+            _centerLockRig.RubyMaterial.EmissionEnergyMultiplier = 1.05f + 1.85f * knobEase;
+            _centerLockRig.TrimMaterial.EmissionEnergyMultiplier = 0.22f + 0.58f * knobEase;
+            if (GodotObject.IsInstanceValid(_centerLockRig.AccentLight))
+                _centerLockRig.AccentLight.LightEnergy = 0.65f * (1f - eased);
+        }
 
         if (_boxInteriorLight is not null && GodotObject.IsInstanceValid(_boxInteriorLight))
             _boxInteriorLight.LightEnergy = eased * 1.85f;
@@ -317,14 +421,14 @@ public partial class Match3EffectsController : Node
             return;
         }
 
-        // Left lid (Match-3 board) pivots open outward around left outer hinge (-5.80, 0, -0.35)
+        // Left lid (Match-3 board + left seam + lock knob) pivots open outward around left outer hinge (-5.80, 0, -0.35)
         var leftPivot = new Vector3(-5.80f, 0f, -0.35f);
         var leftRot = Basis.Identity.Rotated(Vector3.Up, -eased * Mathf.DegToRad(102f));
         var leftXform = new Transform3D(Basis.Identity, leftPivot)
             * new Transform3D(leftRot, Vector3.Zero)
             * new Transform3D(Basis.Identity, -leftPivot);
 
-        // Right lid (2D Sanctum Plaza) pivots open outward around right outer hinge (+16.85, 0, -0.35)
+        // Right lid (2D Sanctum Plaza + right seam lip) pivots open outward around right outer hinge (+16.85, 0, -0.35)
         var rightPivot = new Vector3(16.85f, 0f, -0.35f);
         var rightRot = Basis.Identity.Rotated(Vector3.Up, eased * Mathf.DegToRad(102f));
         var rightXform = new Transform3D(Basis.Identity, rightPivot)
@@ -351,6 +455,9 @@ public partial class Match3EffectsController : Node
         var vfx = stage.GetNodeOrNull<Node3D>("VfxRoot");
         if (vfx is not null && GodotObject.IsInstanceValid(vfx))
             vfx.Transform = leftXform;
+
+        if (_centerLockRig is not null && GodotObject.IsInstanceValid(_centerLockRig.LidRoot))
+            _centerLockRig.LidRoot.Transform = leftXform;
 
         var arena = stage.GetNodeOrNull<Node3D>("BattleArenaRoot");
         if (arena is not null && GodotObject.IsInstanceValid(arena))
@@ -1045,12 +1152,12 @@ public partial class Match3EffectsController : Node
         if (_trackedCamera is null || !GodotObject.IsInstanceValid(_trackedCamera))
             return;
 
-        // Smoothly glide slightly closer into the open 3D wooden game box while keeping the full box & desk framed!
+        // Smoothly glide closer into the open 3D wooden game box while keeping the full box & slate desk framed!
         var peek = GameBoxOpenAmount;
         var camBase = _baseCameraTransform;
         if (peek > 0.0005f)
         {
-            camBase.Origin += new Vector3(0f, 0.35f * peek, -2.10f * peek);
+            camBase.Origin += new Vector3(0f, 0.30f * peek, -3.60f * peek);
         }
 
         if (_shakeTrauma <= 0.0001f)
@@ -1184,12 +1291,15 @@ public partial class Match3EffectsController : Node
         _calloutLabel.Modulate = mod;
     }
 
-    private void ResetVfxState()
+    private void ResetVfxState(bool clearStageRigs)
     {
         TargetBoxOpen = false;
         GameBoxOpenAmount = 0f;
+        IsBoxAnimating = false;
         LeftLidTransform = Transform3D.Identity;
         _boxProgress = 0f;
+        _playedLatchForOpen = false;
+        _playedCreakForOpen = false;
         foreach (var seq in _colorBombs)
         {
             if (GodotObject.IsInstanceValid(seq.Root))
@@ -1199,8 +1309,13 @@ public partial class Match3EffectsController : Node
         _shards.Clear();
         _waves.Clear();
         _flashes.Clear();
-        _moonRig = null;
-        _boxInteriorLight = null;
+        if (clearStageRigs)
+        {
+            _moonRig = null;
+            _centerLockRig = null;
+            _boxInteriorLight = null;
+            _deskCandleLight = null;
+        }
         if (_calloutLabel is not null && GodotObject.IsInstanceValid(_calloutLabel))
             _calloutLabel.Visible = false;
     }

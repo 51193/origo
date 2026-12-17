@@ -112,9 +112,20 @@ public sealed class ShopBuyActiveStrategy : ActiveStrategyJsonBase<ShopBuyReques
             case ShopOfferKind.SanctumHeal:
                 var curHp = entity.TryGetData<int>(Match3Keys.BattleSanctumHp).value;
                 var capHp = Math.Max(Match3Keys.BattleDefaultSanctumHp, entity.TryGetData<int>(Match3Keys.BattleSanctumMaxHp).value);
-                if (curHp >= capHp)
-                    return ActiveStrategyResults.Err("sanctum_full");
-                entity.SetData(Match3Keys.BattleSanctumHp, Math.Min(capHp, curHp + 2));
+                if (curHp < capHp)
+                {
+                    entity.SetData(Match3Keys.BattleSanctumHp, Math.Min(capHp, curHp + 2));
+                }
+                else if (capHp < 10)
+                {
+                    // At full HP, Sanctum Elixir reinforces the barrier (+1 Max HP & +1 HP, up to 10)!
+                    entity.SetData(Match3Keys.BattleSanctumMaxHp, capHp + 1);
+                    entity.SetData(Match3Keys.BattleSanctumHp, capHp + 1);
+                }
+                else
+                {
+                    return ActiveStrategyResults.Err("sanctum_maxed");
+                }
                 break;
 
             case ShopOfferKind.AugmentScroll:

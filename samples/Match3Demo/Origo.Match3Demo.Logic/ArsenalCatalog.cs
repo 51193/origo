@@ -75,6 +75,7 @@ public sealed class OwnedMercenaryState
 /// <summary>Serializable runtime state of one shop shelf slot.</summary>
 public sealed class ShopOfferState
 {
+    public int SlotIndex { get; set; } = -1;
     public ShopOfferKind Kind { get; set; }
     public string ItemId { get; set; } = string.Empty;
     public int Cost { get; set; }
@@ -103,6 +104,9 @@ public static class ArsenalCatalog
     public const int MaxAccessorySlots = 4;
     public const int DefaultMaxMercenaries = 3;
     public const int DefaultEvolveLevel = 5;
+    public const int ShopShelfRows = 4;
+    public const int ShopShelfCols = 3;
+    public const int ShopShelfTotalSlots = ShopShelfRows * ShopShelfCols;
 
     private static readonly JsonSerializerOptions _jsonOptions = new()
     {
@@ -257,7 +261,10 @@ public static class ArsenalCatalog
     /// <summary>
     ///     Generates a cleanly categorized 5-slot Black Market Shop shelf:
     ///     [0..1] Weapons, [2] Relic Accessory, [3] Gothic Mercenary, [4] Supply / Scroll.
-    ///     Preserves locked unpurchased items in their exact category slot.
+    /// <summary>
+    ///     Rolls the 4×3 (12-bay) physical Black Market Shop shelf with randomized stock counts
+    ///     per shelf row (more or fewer items each visit) while preserving locked unpurchased
+    ///     items in their exact fixed physical bay (<see cref="ShopOfferState.SlotIndex" />).
     /// </summary>
     public static List<ShopOfferState> RollShopOffers(
         List<ShopOfferState> previousOffers,
@@ -276,28 +283,51 @@ public static class ArsenalCatalog
         ArgumentNullException.ThrowIfNull(ownedMercs);
         ArgumentNullException.ThrowIfNull(nextInt);
 
-        var result = new ShopOfferState?[5];
+        var grid = new ShopOfferState?[ShopShelfTotalSlots];
         var usedWeapons = new HashSet<string>(StringComparer.Ordinal);
+        var usedAccessories = new HashSet<string>(StringComparer.Ordinal);
+        var usedMercs = new HashSet<string>(StringComparer.Ordinal);
+        var usedSupply = new HashSet<string>(StringComparer.Ordinal);
 
-        for (var i = 0; i < previousOffers.Count && i < 5; i++)
+        for (var i = 0; i < previousOffers.Count; i++)
         {
             var prev = previousOffers[i];
-            if (prev.Locked && !prev.Purchased)
+            if (!prev.Locked || prev.Purchased)
+                continue;
+
+            var slotIdx = prev.SlotIndex is >= 0 and < ShopShelfTotalSlots
+                ? prev.SlotIndex
+                : InferFallbackSlot(prev.Kind, grid);
+            if (slotIdx < 0 || grid[slotIdx] is not null)
+                continue;
+
+            grid[slotIdx] = new ShopOfferState
             {
-                result[i] = new ShopOfferState
-                {
-                    Kind = prev.Kind,
-                    ItemId = prev.ItemId,
-                    Cost = prev.Cost,
-                    Purchased = false,
-                    Locked = true
-                };
-                if (prev.Kind == ShopOfferKind.Weapon)
+                SlotIndex = slotIdx,
+                Kind = prev.Kind,
+                ItemId = prev.ItemId,
+                Cost = prev.Cost,
+                Purchased = false,
+                Locked = true
+            };
+            switch (prev.Kind)
+            {
+                case ShopOfferKind.Weapon:
                     usedWeapons.Add(prev.ItemId);
+                    break;
+                case ShopOfferKind.Accessory:
+                    usedAccessories.Add(prev.ItemId);
+                    break;
+                case ShopOfferKind.Mercenary:
+                    usedMercs.Add(prev.ItemId);
+                    break;
+                default:
+                    usedSupply.Add(prev.ItemId);
+                    break;
             }
         }
 
-        // Slots 0 & 1: Weapons (new or upgrades, weighted toward owned weapons)
+        // Row 0 (Bays 0..2): Weapons shelf — stocks 1 to 3 unique weapons
         var weaponPool = new List<ShopOfferState>();
         foreach (var w in _weapons)
         {
@@ -319,66 +349,133 @@ public static class ArsenalCatalog
             }
         }
 
-        for (var slot = 0; slot < 2; slot++)
+        var targetWeapons = RollRowStockCount(nextInt, onePct: 20, twoPct: 50);
+        PopulateShelfRow(grid, row: 0, targetWeapons, weaponPool, usedWeapons, nextInt);
+
+        // Row 1 (Bays 3..5): Relic Accessories shelf — stocks 1 to 3 unique relics
+        var accPool = new List<ShopOfferState>();
+        foreach (var a in _accessories)
         {
-            if (result[slot] is not null)
+            if (ownedAccessories.Contains(a.Id) || ownedAccessories.Count >= MaxAccessorySlots || usedAccessories.Contains(a.Id))
                 continue;
-            var picked = PickUnique(weaponPool, usedWeapons, nextInt);
-            result[slot] = picked ?? new ShopOfferState { Kind = ShopOfferKind.SanctumHeal, ItemId = "sanctum_elixir", Cost = ScalePrice(12, priceMultiplier) };
-        }
-
-        // Slot 2: Relic Accessory (weighted toward owned weapon evolution pairs!)
-        if (result[2] is null)
-        {
-            var accPool = new List<ShopOfferState>();
-            foreach (var a in _accessories)
-            {
-                if (ownedAccessories.Contains(a.Id) || ownedAccessories.Count >= MaxAccessorySlots)
-                    continue;
-                var offer = new ShopOfferState { Kind = ShopOfferKind.Accessory, ItemId = a.Id, Cost = ScalePrice(a.BaseCost, priceMultiplier) };
+            var offer = new ShopOfferState { Kind = ShopOfferKind.Accessory, ItemId = a.Id, Cost = ScalePrice(a.BaseCost, priceMultiplier) };
+            accPool.Add(offer);
+            if (ownedWeapons.Exists(w => string.Equals(w.Id, a.PairWeaponId, StringComparison.Ordinal)))
                 accPool.Add(offer);
-                if (ownedWeapons.Exists(w => string.Equals(w.Id, a.PairWeaponId, StringComparison.Ordinal)))
-                    accPool.Add(offer);
-            }
-
-            result[2] = accPool.Count > 0
-                ? CloneOffer(accPool[nextInt(accPool.Count)])
-                : new ShopOfferState { Kind = ShopOfferKind.SanctumHeal, ItemId = "sanctum_elixir", Cost = ScalePrice(12, priceMultiplier) };
         }
 
-        // Slot 3: Gothic Mercenary (hire or star-up)
-        if (result[3] is null)
+        var targetAccs = RollRowStockCount(nextInt, onePct: 35, twoPct: 45);
+        PopulateShelfRow(grid, row: 1, targetAccs, accPool, usedAccessories, nextInt);
+
+        // Row 2 (Bays 6..8): Gothic Mercenaries shelf — stocks 1 to 3 unique mercenaries
+        var mercPool = new List<ShopOfferState>();
+        foreach (var m in _mercenaries)
         {
-            var mercPool = new List<ShopOfferState>();
-            foreach (var m in _mercenaries)
+            if (usedMercs.Contains(m.Id))
+                continue;
+            var owned = ownedMercs.Find(o => string.Equals(o.Id, m.Id, StringComparison.Ordinal));
+            if (owned is not null)
             {
-                var owned = ownedMercs.Find(o => string.Equals(o.Id, m.Id, StringComparison.Ordinal));
-                if (owned is not null)
-                {
-                    if (owned.Star < 3)
-                        mercPool.Add(new ShopOfferState { Kind = ShopOfferKind.Mercenary, ItemId = m.Id, Cost = ScalePrice(m.BaseCost + owned.Star * 4, priceMultiplier) });
-                }
-                else if (ownedMercs.Count < maxMercs)
-                {
-                    mercPool.Add(new ShopOfferState { Kind = ShopOfferKind.Mercenary, ItemId = m.Id, Cost = ScalePrice(m.BaseCost, priceMultiplier) });
-                }
+                if (owned.Star < 3)
+                    mercPool.Add(new ShopOfferState { Kind = ShopOfferKind.Mercenary, ItemId = m.Id, Cost = ScalePrice(m.BaseCost + owned.Star * 4, priceMultiplier) });
             }
-
-            result[3] = mercPool.Count > 0
-                ? CloneOffer(mercPool[nextInt(mercPool.Count)])
-                : new ShopOfferState { Kind = ShopOfferKind.SanctumHeal, ItemId = "sanctum_elixir", Cost = ScalePrice(12, priceMultiplier) };
+            else if (ownedMercs.Count < maxMercs)
+            {
+                mercPool.Add(new ShopOfferState { Kind = ShopOfferKind.Mercenary, ItemId = m.Id, Cost = ScalePrice(m.BaseCost, priceMultiplier) });
+            }
         }
 
-        // Slot 4: Scroll / Sanctum Supply (Hextech Scroll or Sanctum Elixir)
-        if (result[4] is null)
+        var targetMercs = RollRowStockCount(nextInt, onePct: 40, twoPct: 45);
+        PopulateShelfRow(grid, row: 2, targetMercs, mercPool, usedMercs, nextInt);
+
+        // Row 3 (Bays 9..11): Supply & Scroll shelf — stocks 1 to 2 items (Elixir / Hextech Scroll)
+        var supplyPool = new List<ShopOfferState>();
+        if (!usedSupply.Contains("hextech_scroll"))
+            supplyPool.Add(new ShopOfferState { Kind = ShopOfferKind.AugmentScroll, ItemId = "hextech_scroll", Cost = ScalePrice(34, priceMultiplier) });
+        if (!usedSupply.Contains("sanctum_elixir") && (sanctumHp < maxSanctumHp || nextInt(100) < 65))
+            supplyPool.Add(new ShopOfferState { Kind = ShopOfferKind.SanctumHeal, ItemId = "sanctum_elixir", Cost = ScalePrice(12, priceMultiplier) });
+        if (supplyPool.Count == 0 && !usedSupply.Contains("sanctum_elixir"))
+            supplyPool.Add(new ShopOfferState { Kind = ShopOfferKind.SanctumHeal, ItemId = "sanctum_elixir", Cost = ScalePrice(12, priceMultiplier) });
+
+        var targetSupply = nextInt(100) < 55 ? 1 : 2;
+        PopulateShelfRow(grid, row: 3, targetSupply, supplyPool, usedSupply, nextInt);
+
+        var result = new List<ShopOfferState>(ShopShelfTotalSlots);
+        for (var i = 0; i < grid.Length; i++)
         {
-            var offerScroll = sanctumHp >= maxSanctumHp || nextInt(100) < 42;
-            result[4] = offerScroll
-                ? new ShopOfferState { Kind = ShopOfferKind.AugmentScroll, ItemId = "hextech_scroll", Cost = ScalePrice(34, priceMultiplier) }
-                : new ShopOfferState { Kind = ShopOfferKind.SanctumHeal, ItemId = "sanctum_elixir", Cost = ScalePrice(12, priceMultiplier) };
+            if (grid[i] is { } offer)
+                result.Add(offer);
         }
 
-        return result.Where(static o => o is not null).Select(static o => o!).ToList();
+        return result;
+    }
+
+    private static int RollRowStockCount(Func<int, int> nextInt, int onePct, int twoPct)
+    {
+        var roll = nextInt(100);
+        if (roll < onePct)
+            return 1;
+        return roll < onePct + twoPct ? 2 : 3;
+    }
+
+    private static void PopulateShelfRow(
+        ShopOfferState?[] grid,
+        int row,
+        int targetCount,
+        List<ShopOfferState> pool,
+        HashSet<string> usedIds,
+        Func<int, int> nextInt)
+    {
+        var rowStart = row * ShopShelfCols;
+        var lockedCount = 0;
+        var openBays = new List<int>(ShopShelfCols);
+        for (var col = 0; col < ShopShelfCols; col++)
+        {
+            var idx = rowStart + col;
+            if (grid[idx] is not null)
+                lockedCount++;
+            else
+                openBays.Add(idx);
+        }
+
+        var toAdd = Math.Min(openBays.Count, Math.Max(0, targetCount - lockedCount));
+        if (toAdd == 0 || pool.Count == 0)
+            return;
+
+        // Shuffle open bays on this shelf row so stocked & empty bays vary naturally
+        for (var i = openBays.Count - 1; i > 0; i--)
+        {
+            var j = nextInt(i + 1);
+            (openBays[i], openBays[j]) = (openBays[j], openBays[i]);
+        }
+
+        for (var k = 0; k < toAdd; k++)
+        {
+            var picked = PickUnique(pool, usedIds, nextInt);
+            if (picked is null)
+                break;
+            picked.SlotIndex = openBays[k];
+            grid[openBays[k]] = picked;
+        }
+    }
+
+    private static int InferFallbackSlot(ShopOfferKind kind, ShopOfferState?[] grid)
+    {
+        var row = kind switch
+        {
+            ShopOfferKind.Weapon => 0,
+            ShopOfferKind.Accessory => 1,
+            ShopOfferKind.Mercenary => 2,
+            _ => 3
+        };
+        var rowStart = row * ShopShelfCols;
+        for (var col = 0; col < ShopShelfCols; col++)
+        {
+            if (grid[rowStart + col] is null)
+                return rowStart + col;
+        }
+
+        return -1;
     }
 
     private static ShopOfferState? PickUnique(List<ShopOfferState> pool, HashSet<string> usedIds, Func<int, int> nextInt)
