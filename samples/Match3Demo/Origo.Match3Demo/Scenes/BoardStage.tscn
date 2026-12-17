@@ -12,29 +12,32 @@ clearcoat = 0.3
 clearcoat_roughness = 0.3
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat_stage"]
-sky_top_color = Color(0.025, 0.038, 0.085, 1)
-sky_horizon_color = Color(0.06, 0.085, 0.16, 1)
-ground_bottom_color = Color(0.02, 0.028, 0.05, 1)
-ground_horizon_color = Color(0.05, 0.068, 0.125, 1)
+sky_top_color = Color(0.14, 0.22, 0.44, 1)
+sky_horizon_color = Color(0.28, 0.38, 0.62, 1)
+sky_curve = 0.28
+ground_bottom_color = Color(0.05, 0.035, 0.045, 1)
+ground_horizon_color = Color(0.16, 0.11, 0.13, 1)
+ground_curve = 0.18
 
 [sub_resource type="Sky" id="Sky_stage"]
 sky_material = SubResource("SkyMat_stage")
 
 [sub_resource type="Environment" id="Env_stage"]
 background_mode = 1
-background_color = Color(0.018, 0.026, 0.058, 1)
+background_color = Color(0.014, 0.022, 0.048, 1)
 sky = SubResource("Sky_stage")
 ambient_light_source = 3
-ambient_light_color = Color(0.24, 0.33, 0.52, 1)
-ambient_light_energy = 0.5
+ambient_light_color = Color(0.26, 0.35, 0.54, 1)
+ambient_light_energy = 0.54
+reflected_light_source = 2
 tonemap_mode = 3
-tonemap_exposure = 0.96
+tonemap_exposure = 0.98
 glow_enabled = true
-glow_intensity = 0.3
-glow_strength = 0.56
-glow_bloom = 0.06
+glow_intensity = 0.34
+glow_strength = 0.58
+glow_bloom = 0.07
 glow_blend_mode = 0
-glow_hdr_threshold = 1.15
+glow_hdr_threshold = 1.12
 glow_hdr_scale = 1.35
 
 [node name="BoardStage" type="Node3D"]
@@ -43,9 +46,9 @@ glow_hdr_scale = 1.35
 environment = SubResource("Env_stage")
 
 [node name="Camera3D" type="Camera3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 0.9997, -0.0244, 0, 0.0244, 0.9997, 5.55, -0.55, 21.8)
+transform = Transform3D(1, 0, 0, 0, 0.9997, -0.0244, 0, 0.0244, 0.9997, 5.55, -0.45, 23.6)
 current = true
-fov = 42.0
+fov = 42.5
 
 [node name="KeyLight" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.774, 0.3296, -0.5406, 0, 0.8538, 0.5206, 0.6332, -0.4029, 0.6608, -6, 7, 10)

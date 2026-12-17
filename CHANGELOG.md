@@ -26,10 +26,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   4 Gothic mercenaries with gem-color Match-3 synergy (plus Amethyst full-squad
   bursts), silhouette rim outlines, off-edge enemy walk-in, impact-latched
   combat sync, anti-jitter firing-stance animations and bespoke Gothic
-  projectile VFX, a chamfered PBR 3D hinged tabletop collector's box under
-  unified cold moonlight with Gothic window mullions and billowing curtain
-  shadows, a diegetic 4-compartment 3D Black Market Shop with interactive 3D
-  item plaques inside the opened box, a procedural Gothic audio engine with
+  projectile VFX, a chamfered PBR 3D hinged tabletop collector's box resting on
+  a moonlit Gothic slate study table with bespoke 3D props (illuminated
+  parchment, grimoire, compass astrolabe, antique quill), rotating cast-brass
+  compass-rose lock clasp, mipmapped PBR/GI lighting with Gothic window mullions
+  and billowing curtain shadows, a diegetic 4x3 (12-bay) fixed-slot 3D Black
+  Market Shop with randomized row stock, lock persistence, Sanctum Elixir Max-HP
+  reinforcement, and explicit purchase-state reasons inside the opened box, a
+  procedural Gothic audio engine with
   22 synthesized sound effects and mute toggle, a 46-augment Hextech-style draft
   system with independent per-slot rerolls, Silver/Gold/Prismatic tiers,
   multi-stage prerequisite chains, live board expansion (8x8 → 9x9 → 10x10), and

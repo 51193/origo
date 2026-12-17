@@ -93,7 +93,6 @@ public partial class Match3Hud : CanvasLayer
     private string _renderedSkillsKey = string.Empty;
     private bool _hasActiveRun;
     private bool _closingShopBox;
-    private bool _wasBoxTargetOpen;
 
     /// <summary>Creates the HUD bound to <paramref name="entry" /> and <paramref name="input" />.</summary>
     public Match3Hud(Match3Entry entry, Match3InputController input)
@@ -902,13 +901,10 @@ public partial class Match3Hud : CanvasLayer
             _closingShopBox = false;
 
         var targetOpen = wantShopVisible && !_closingShopBox;
-        if (targetOpen && !_wasBoxTargetOpen)
-            Match3AudioManager.Play(Match3Sfx.BoxOpen);
-        _wasBoxTargetOpen = targetOpen;
         Match3EffectsController.TargetBoxOpen = targetOpen;
         var boxOpen = Match3EffectsController.GameBoxOpenAmount;
 
-        if (_closingShopBox && boxOpen <= 0.02f)
+        if (_closingShopBox && boxOpen <= 0.005f && !Match3EffectsController.IsBoxAnimating)
         {
             _closingShopBox = false;
             battle?.InvokeStrategy(Match3Keys.ShopNextStageActive);

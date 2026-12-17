@@ -24,6 +24,7 @@ public enum Match3Sfx
     EnemyHit,
     EnemyKill,
     SanctumHit,
+    BoxLatchTurn,
     BoxOpen,
     BoxClose,
     ShopBuy,
@@ -131,6 +132,7 @@ public partial class Match3AudioManager : Node
         _bank[Match3Sfx.EnemyHit] = (SynthGlide(0.055f, 280f, 125f, noiseMix: 0.20f, decay: 38f), -18f, 0.06);
         _bank[Match3Sfx.EnemyKill] = (SynthGlide(0.16f, 420f, 160f, noiseMix: 0.26f, decay: 14f), -15f, 0.075);
         _bank[Match3Sfx.SanctumHit] = (SynthChord(0.38f, [196f, 293.66f, 392f], decay: 6.5f), -8f, 0.22);
+        _bank[Match3Sfx.BoxLatchTurn] = (SynthArpeggio(0.18f, [1560f, 1180f, 2140f], decay: 38f), -10f, 0.14);
         _bank[Match3Sfx.BoxOpen] = (SynthGlide(0.28f, 140f, 240f, noiseMix: 0.25f, decay: 7.5f), -10f, 0.25);
         _bank[Match3Sfx.BoxClose] = (SynthGlide(0.22f, 210f, 92f, noiseMix: 0.28f, decay: 11f), -10f, 0.25);
         _bank[Match3Sfx.ShopBuy] = (SynthArpeggio(0.19f, [1318.5f, 1760f], decay: 14f), -11f, 0.07);
