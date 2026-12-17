@@ -129,6 +129,8 @@ public sealed class ShopBuyActiveStrategy : ActiveStrategyJsonBase<ShopBuyReques
                 break;
 
             case ShopOfferKind.AugmentScroll:
+                entity.SetData(Match3Keys.BattleScrollsBought, entity.TryGetData<int>(Match3Keys.BattleScrollsBought).value + 1);
+                entity.SetData(Match3Keys.BattleStageScrollBought, true);
                 var ownedAugs = AugmentCatalog.DeserializeStringList(entity.TryGetData<string>(Match3Keys.AugmentsOwnedJson).value);
                 var skills = AugmentCatalog.DeserializeActiveSkills(entity.TryGetData<string>(Match3Keys.AugmentsActiveSkillsJson).value);
                 BattleControllerStrategy.OpenAugmentDraft(entity, ownedAugs, skills);

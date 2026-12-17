@@ -36,6 +36,10 @@ public sealed class BattleEnemyState
     public float SlowTimer { get; set; }
     public float BurnTimer { get; set; }
     public float BurnDps { get; set; }
+    /// <summary>Rolling leaky-bucket damage accumulator for the Boss DPS soft-cap.</summary>
+    public float DpsWindowDamage { get; set; }
+    /// <summary>Fraction of MaxHp allowed per second before Boss burst compression engages.</summary>
+    public float DpsWindowRatio { get; set; } = 0.14f;
 
     public void SyncDistance() => Distance = MathF.Sqrt(PosX * PosX + PosY * PosY);
 }
@@ -88,23 +92,23 @@ public static class BattleRules
     public static int EnemyQuotaForStage(int stage) => stage switch
     {
         1 => 24,
-        2 => 34,
+        2 => 30,
         3 => 28, // + Chapter 1 Boss (Blood Gargoyle King)
-        4 => 40,
-        5 => 48,
+        4 => 38,
+        5 => 44,
         6 => 36, // + Chapter 2 Boss (Crimson Archbishop)
-        7 => 54,
-        8 => 62,
+        7 => 50,
+        8 => 56,
         9 => 44, // + Chapter 3 Final Boss (Lord Dracula)
-        _ => 56 + (stage - 9) * 10
+        _ => 54 + (stage - 9) * 10
     };
 
     /// <summary>Returns how many swarm foes spawn per wave pulse for <paramref name="stage" />.</summary>
     public static int PackSizeForStage(int stage) => stage switch
     {
-        <= 1 => 2,
-        <= 3 => 3,
-        <= 6 => 4,
+        <= 2 => 2,
+        <= 4 => 3,
+        <= 7 => 4,
         _ => 5
     };
 
@@ -129,11 +133,13 @@ public static class BattleRules
         int id,
         int stage,
         float? overrideX = null,
-        float? overrideY = null)
+        float? overrideY = null,
+        BattleDifficulty difficulty = BattleDifficulty.Normal)
     {
         var kind = SelectEnemyKind(id, stage);
-        var stageScale = 1f + Math.Max(0, stage - 1) * 0.22f + Math.Max(0, stage - 6) * 0.14f;
-        var speedScale = 1f + Math.Min(8, Math.Max(0, stage - 1)) * 0.035f;
+        var profile = Match3Balance.GetProfile(difficulty);
+        var stageScale = Match3Balance.StageHpScale(stage, difficulty);
+        var speedScale = (1f + Math.Min(8, Math.Max(0, stage - 1)) * 0.035f) * profile.EnemySpeedMultiplier;
 
         // Low-HP swarm packs mixed with tough Elites (Golem / Banshee)
         var (baseHp, baseSpeed, curseInterval, isElite) = kind switch
@@ -168,18 +174,20 @@ public static class BattleRules
     }
 
     /// <summary>Creates a Chapter Boss on the outer edge of the 2D plaza.</summary>
-    public static BattleEnemyState CreateBoss(int id, int stage)
+    public static BattleEnemyState CreateBoss(int id, int stage, BattleDifficulty difficulty = BattleDifficulty.Normal)
     {
         var tier = Math.Max(1, (stage + 2) / 3);
         var variant = ((tier - 1) % 3) + 1;
-        var maxHp = tier switch
+        var profile = Match3Balance.GetProfile(difficulty);
+        var baseHp = tier switch
         {
-            1 => 680,
-            2 => 1650,
-            3 => 3200,
-            _ => 3200 + (tier - 3) * 1800
+            1 => 750,
+            2 => 2200,
+            3 => 5200,
+            _ => 5200 + (tier - 3) * 2600
         };
-        var speed = Math.Min(0.32f, 0.20f + (tier - 1) * 0.025f);
+        var maxHp = Math.Max(500, (int)MathF.Round(baseHp * profile.BossHpMultiplier));
+        var speed = Math.Min(0.36f, (0.20f + (tier - 1) * 0.025f) * profile.EnemySpeedMultiplier);
         var boss = new BattleEnemyState
         {
             Id = id,
@@ -192,10 +200,46 @@ public static class BattleRules
             IsElite = true,
             IsBoss = true,
             BossVariant = variant,
-            CurseTimer = tier >= 2 ? 5.2f : 0f
+            CurseTimer = tier >= 2 ? 5.2f : 0f,
+            DpsWindowRatio = profile.BossDpsWindowRatio
         };
         boss.SyncDistance();
         return boss;
+    }
+
+    /// <summary>Drains leaky-bucket Boss DPS soft-cap windows over <paramref name="deltaSeconds" />.</summary>
+    public static void TickBossDpsBuckets(List<BattleEnemyState> enemies, float deltaSeconds)
+    {
+        ArgumentNullException.ThrowIfNull(enemies);
+        if (deltaSeconds <= 0f)
+            return;
+
+        foreach (var enemy in enemies)
+        {
+            if (!enemy.IsBoss || enemy.DpsWindowDamage <= 0f)
+                continue;
+            var drainRate = MathF.Max(80f, enemy.MaxHp * MathF.Max(0.05f, enemy.DpsWindowRatio));
+            enemy.DpsWindowDamage = Math.Max(0f, enemy.DpsWindowDamage - drainRate * deltaSeconds);
+        }
+    }
+
+    /// <summary>Applies damage to a single enemy, enforcing Boss burst compression when applicable.</summary>
+    private static int DealDamageToEnemy(BattleEnemyState enemy, int rawDamage)
+    {
+        if (rawDamage <= 0 || enemy.Hp <= 0)
+            return 0;
+
+        var effective = rawDamage;
+        if (enemy.IsBoss)
+        {
+            effective = Match3Balance.CompressBossBurstDamage(
+                rawDamage, enemy.MaxHp, enemy.DpsWindowDamage, enemy.DpsWindowRatio, out var updatedWindow);
+            enemy.DpsWindowDamage = updatedWindow;
+        }
+
+        var dealt = Math.Min(enemy.Hp, effective);
+        enemy.Hp -= dealt;
+        return dealt;
     }
 
     /// <summary>Returns the horde pack spawn interval in seconds for <paramref name="stage" />.</summary>
@@ -245,10 +289,18 @@ public static class BattleRules
 
             var zoneMult = ComputeZoneVulnerabilityMultiplier(enemy.PosX, enemy.PosY, matchNormX, matchNormY);
             var effectiveBudget = (int)MathF.Round(remaining * zoneMult);
-            var dealt = Math.Min(enemy.Hp, effectiveBudget);
-            enemy.Hp -= dealt;
-            var rawSpent = (int)MathF.Ceiling(dealt / zoneMult);
-            remaining = Math.Max(0, remaining - rawSpent);
+            if (enemy.IsBoss)
+            {
+                _ = DealDamageToEnemy(enemy, effectiveBudget);
+                remaining = 0;
+            }
+            else
+            {
+                var dealt = Math.Min(enemy.Hp, effectiveBudget);
+                enemy.Hp -= dealt;
+                var rawSpent = (int)MathF.Ceiling(dealt / zoneMult);
+                remaining = Math.Max(0, remaining - rawSpent);
+            }
 
             if (enemy.Hp <= 0)
             {
@@ -359,7 +411,7 @@ public static class BattleRules
             if (dx * dx + dy * dy > r2)
                 continue;
 
-            enemy.Hp -= damage;
+            _ = DealDamageToEnemy(enemy, damage);
             if (knockback > 0f)
                 PushRadiallyOutward(enemy, enemy.IsBoss ? knockback * 0.4f : knockback);
             if (slowSeconds > 0f)
@@ -408,7 +460,7 @@ public static class BattleRules
             if (perp > halfWidth)
                 continue;
 
-            enemy.Hp -= damage;
+            _ = DealDamageToEnemy(enemy, damage);
             if (knockback > 0f)
                 PushRadiallyOutward(enemy, enemy.IsBoss ? knockback * 0.4f : knockback);
             if (enemy.Hp <= 0)
@@ -440,7 +492,7 @@ public static class BattleRules
         {
             visited.Add(current.Id);
             hitPoints.Add((current.PosX, current.PosY));
-            current.Hp -= damage;
+            _ = DealDamageToEnemy(current, damage);
             if (current.Hp <= 0)
                 kills++;
 
@@ -505,7 +557,7 @@ public static class BattleRules
         var kills = 0;
         foreach (var enemy in enemies)
         {
-            enemy.Hp -= damage;
+            _ = DealDamageToEnemy(enemy, damage);
             if (enemy.Hp <= 0)
                 kills++;
         }
@@ -518,12 +570,19 @@ public static class BattleRules
     ///     Moves all enemies along 2D vectors converging toward the central Sanctum (0,0),
     ///     applying burn DoT and slow timers, and returns true if any reached contact radius.
     /// </summary>
-    public static bool AdvanceEnemies(List<BattleEnemyState> enemies, float deltaSeconds, float speedMultiplier = 1f)
+    public static bool AdvanceEnemies(
+        List<BattleEnemyState> enemies,
+        float deltaSeconds,
+        float speedMultiplier = 1f,
+        float bossSpeedMultiplier = -1f)
     {
         ArgumentNullException.ThrowIfNull(enemies);
         var reachedSanctum = false;
         foreach (var enemy in enemies)
         {
+            var effectiveSpeedMult = enemy.IsBoss && bossSpeedMultiplier >= 0f
+                ? bossSpeedMultiplier
+                : speedMultiplier;
             var slowMult = enemy.SlowTimer > 0f ? 0.52f : 1f;
             if (enemy.SlowTimer > 0f)
                 enemy.SlowTimer = Math.Max(0f, enemy.SlowTimer - deltaSeconds);
@@ -531,11 +590,11 @@ public static class BattleRules
             if (enemy.BurnTimer > 0f)
             {
                 enemy.BurnTimer = Math.Max(0f, enemy.BurnTimer - deltaSeconds);
-                enemy.Hp -= Math.Max(1, (int)MathF.Round(enemy.BurnDps * deltaSeconds));
+                _ = DealDamageToEnemy(enemy, Math.Max(1, (int)MathF.Round(enemy.BurnDps * deltaSeconds)));
             }
 
             enemy.SyncDistance();
-            var step = enemy.Speed * speedMultiplier * slowMult * deltaSeconds;
+            var step = enemy.Speed * effectiveSpeedMult * slowMult * deltaSeconds;
             if (enemy.Distance > 0.001f)
             {
                 var newDist = Math.Max(0f, enemy.Distance - step);

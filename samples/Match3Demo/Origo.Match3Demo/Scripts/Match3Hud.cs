@@ -47,6 +47,7 @@ public partial class Match3Hud : CanvasLayer
     private Label _menuSubLabel = null!;
     private Button _menuResumeBtn = null!;
     private Button _menuStartBtn = null!;
+    private Button _menuDifficultyBtn = null!;
     private Button _menuContinueBtn = null!;
     private Button _menuLoadToggleBtn = null!;
     private VBoxContainer _menuLoadSlotsBox = null!;
@@ -88,6 +89,7 @@ public partial class Match3Hud : CanvasLayer
 
     private double _refreshTimer;
     private string _lang = Match3Loc.LangZh;
+    private BattleDifficulty _difficulty = BattleDifficulty.Normal;
     private string _renderedDraftKey = string.Empty;
     private string _renderedShopKey = string.Empty;
     private string _renderedSkillsKey = string.Empty;
@@ -107,6 +109,7 @@ public partial class Match3Hud : CanvasLayer
     public override void _Ready()
     {
         LoadLanguagePreference();
+        LoadDifficultyPreference();
 
         _hudRoot = new Control
         {
@@ -183,6 +186,22 @@ public partial class Match3Hud : CanvasLayer
         _renderedSkillsKey = string.Empty;
         ApplyLocalizedStaticLabels();
         RefreshSlotList();
+    }
+
+    private void LoadDifficultyPreference()
+    {
+        var sysBb = _entry.Context.State.Blackboard.SystemBlackboard;
+        var (found, saved) = sysBb.TryGet<int>(Match3Keys.SystemDifficultyKey);
+        _difficulty = found ? Match3Balance.ParseDifficulty(saved) : BattleDifficulty.Normal;
+    }
+
+    private void ToggleDifficulty()
+    {
+        _difficulty = _difficulty == BattleDifficulty.Normal
+            ? BattleDifficulty.BloodMoon
+            : BattleDifficulty.Normal;
+        _entry.Context.State.Blackboard.SystemBlackboard.SetValue(Match3Keys.SystemDifficultyKey, (int)_difficulty);
+        ApplyLocalizedStaticLabels();
     }
 
     private void BuildTopBar(Control root)
@@ -446,6 +465,7 @@ public partial class Match3Hud : CanvasLayer
 
         _menuStartBtn = AddMenuButton(box, OnStartNewRunFromMenuPressed);
         GothicUiTheme.ApplyCrimsonPrimaryButton(_menuStartBtn);
+        _menuDifficultyBtn = AddMenuButton(box, ToggleDifficulty);
         _menuContinueBtn = AddMenuButton(box, OnContinuePressed);
         _menuLoadToggleBtn = AddMenuButton(box, () =>
         {
@@ -743,6 +763,9 @@ public partial class Match3Hud : CanvasLayer
         _menuSubLabel.Text = Match3Loc.Tr(_lang, "subtitle");
         _menuResumeBtn.Text = Match3Loc.Tr(_lang, "menu.resume");
         _menuStartBtn.Text = Match3Loc.Tr(_lang, "menu.start");
+        _menuDifficultyBtn.Text = Match3Loc.Tr(
+            _lang,
+            _difficulty == BattleDifficulty.BloodMoon ? "menu.diff.bloodmoon" : "menu.diff.normal");
         _menuContinueBtn.Text = Match3Loc.Tr(_lang, "menu.continue");
         _menuLoadToggleBtn.Text = Match3Loc.Tr(_lang, "menu.load");
         _menuLangBtn.Text = Match3Loc.Tr(_lang, "menu.lang");
@@ -817,10 +840,14 @@ public partial class Match3Hud : CanvasLayer
         var comboText = combo >= 2
             ? $"  [color=#6e5838]◆[/color]  [color=#ffb84d][b]{Match3Loc.Tr(_lang, "hud.combo")} x{combo}[/b][/color]"
             : string.Empty;
+        var runDifficulty = Match3Balance.ParseDifficulty(battle?.TryGetData<int>(Match3Keys.BattleDifficulty).value ?? 0);
+        var diffTag = runDifficulty == BattleDifficulty.BloodMoon
+            ? $" [color=#e84a5f][b]{Match3Loc.Tr(_lang, "hud.bloodmoon")}[/b][/color]"
+            : string.Empty;
         var bossTag = hasBoss ? $" [color=#ff4d5a][b]{Match3Loc.Tr(_lang, "hud.boss")}[/b][/color]" : string.Empty;
         var shieldColor = sanctumHp <= 2 ? "#ff4d5a" : "#7cd4ff";
         _topStatsLabel.Text =
-            $"[color=#b5a88e]{Match3Loc.Tr(_lang, "hud.stage")}[/color] [color=#f0e6d2][b]{stageStr}[/b][/color]{bossTag}  [color=#6e5838]◆[/color]  " +
+            $"[color=#b5a88e]{Match3Loc.Tr(_lang, "hud.stage")}[/color] [color=#f0e6d2][b]{stageStr}[/b][/color]{diffTag}{bossTag}  [color=#6e5838]◆[/color]  " +
             $"[color=#b5a88e]{Match3Loc.Tr(_lang, "hud.sanctum")}[/color] [color={shieldColor}][b]♥ {sanctumHp}/{sanctumMaxHp}[/b][/color]  [color=#6e5838]◆[/color]  " +
             $"[color=#b5a88e]{Match3Loc.Tr(_lang, "hud.gold")}[/color] [color=#f7d87c][b]{gold}g[/b][/color]  [color=#6e5838]◆[/color]  " +
             $"[color=#b5a88e]{Match3Loc.Tr(_lang, "hud.score")}[/color] [color=#f7d87c][b]{score}[/b][/color]{comboText}  [color=#6e5838]◆[/color]  " +
@@ -849,12 +876,18 @@ public partial class Match3Hud : CanvasLayer
                         "merc_nun" => "#4de68a",
                         _ => "#ffd24d"
                     };
-                    parts.Add($"[color={colorHex}]●[/color] [color=#f0e6d2]{mName}[/color][color=#c9a255]★{m.Star}[/color]");
+                    var starTag = m.Copies == 3 ? "★★+" : $"★{m.Star}";
+                    parts.Add($"[color={colorHex}]●[/color] [color=#f0e6d2]{mName}[/color][color=#c9a255]{starTag}[/color]");
                 }
 
-                var burstLabel = string.Equals(_lang, Match3Loc.LangEn, StringComparison.Ordinal)
-                    ? "[color=#c87dff]● Purple: All Burst![/color]"
-                    : "[color=#c87dff]● 紫晶:全队爆发[/color]";
+                var boardColors = board.TryGetData<int>(Match3Keys.BoardColorCount).value;
+                var burstLabel = boardColors <= 4
+                    ? (string.Equals(_lang, Match3Loc.LangEn, StringComparison.Ordinal)
+                        ? "[color=#c87dff]● Combo x3+/4-Match: All Burst![/color]"
+                        : "[color=#c87dff]● 4色3连击/四消:全队爆发[/color]")
+                    : (string.Equals(_lang, Match3Loc.LangEn, StringComparison.Ordinal)
+                        ? "[color=#c87dff]● Purple: All Burst![/color]"
+                        : "[color=#c87dff]● 紫晶:全队爆发[/color]");
                 parts.Add(burstLabel);
                 _synergyBarLabel.Text = string.Join("  ", parts);
             }

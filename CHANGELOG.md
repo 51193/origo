@@ -40,7 +40,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   cooldown active skills (`Q`/`W`/`E`), multi-match special tiles (`LineH`,
   `LineV`, `Bomb3x3`, `ColorBomb`) with instant-clear sequential BFS chain
   waves, 3-phase ColorBomb Astrolabe VFX, bespoke gem-transformation animations,
-  physical-fall animation barrier, cross-entity score observation, session flow
+  physical-fall animation barrier, a five-invariant mathematical balance
+  framework (`Match3Balance`, Normal and Blood Moon difficulty tiers persisted
+  via `SystemBlackboard`, subcritical cascade damping, cascade-layer trigger
+  normalization, three-bucket damage scaling with Boss leaky-bucket DPS
+  soft-cap and freeze resilience, bounded gold faucets with escalating scroll
+  pricing, weighted independent slot rerolls, and headless Procedural Persona
+  CI balance gates), cross-entity score observation, session flow
   state machine, deferred spawning, and anytime / mid-cascade Save/Load.
 
 - **Evolution Demo organ visuals, live neural graph, observation tools, and

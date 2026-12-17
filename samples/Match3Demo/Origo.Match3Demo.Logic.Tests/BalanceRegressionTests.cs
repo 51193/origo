@@ -1,0 +1,440 @@
+using System;
+using System.Collections.Generic;
+using System.Text.Json;
+using Origo.Core;
+using Origo.Core.Abstractions.Entity;
+using Origo.Core.Logging;
+using Origo.Match3Demo.Logic;
+using Origo.Match3Demo.Logic.Strategies;
+using Origo.TestSupport;
+using Xunit;
+
+namespace Origo.Match3Demo.Logic.Tests;
+
+/// <summary>
+///     Real-path regression tests for balance defects discovered during mathematical modeling
+///     (sticky freeze damage multiplier, uniform reroll rarity exploit, infinite evolved blood_scythe
+///     healing, uncapped topaz_gold faucet, and inner-ring weapons ignoring alchemy_tar AoE scaling).
+/// </summary>
+[Collection("Match3Host")]
+public sealed class BalanceRegressionTests
+{
+    [Fact]
+    public void ActiveTimeFreeze_ResetsFreezeDamageMultiplierWhenTimerExpires()
+    {
+        using var host = CreateBattleHost();
+        var battle = host.Runtime.SessionManager.ForegroundSession!.FindByName(Match3Keys.BattleEntityName)!;
+        StartBattleWithAugments(battle, ["active_time_freeze"]);
+
+        var castRes = battle.InvokeStrategy(
+            Match3Keys.AugmentCastSkillActive,
+            JsonSerializer.Serialize(new CastSkillRequest("active_time_freeze")));
+        Assert.Equal("\"ok\"", castRes?.ToString());
+        Assert.True(battle.GetData<float>(Match3Keys.AugmentsFreezeTimer) > 5.0f);
+        Assert.True(battle.GetData<float>(Match3Keys.AugmentsFreezeDamageMult) > 1.3f);
+
+        // Advance past the 5.5s stasis duration so freeze expires completely.
+        for (var i = 0; i < 70; i++)
+            host.DriveFrame(0.1);
+
+        Assert.Equal(0f, battle.GetData<float>(Match3Keys.AugmentsFreezeTimer));
+        Assert.Equal(1.0f, battle.GetData<float>(Match3Keys.AugmentsFreezeDamageMult));
+    }
+
+    [Fact]
+    public void RollReplacementChoice_PreservesDraftRarityWeightsInsteadOfUniformSampling()
+    {
+        var rng = new Random(2026);
+        var prismaticCount = 0;
+        const int trials = 1200;
+        var current = new List<string> { "sharp_blade", "lucky_crit", "swift_board" };
+
+        for (var i = 0; i < trials; i++)
+        {
+            var pick = AugmentCatalog.RollReplacementChoice([], [], current, draftNumber: 0, minRarity: null, max => rng.Next(max));
+            Assert.NotNull(pick);
+            var def = AugmentCatalog.Find(pick!);
+            Assert.NotNull(def);
+            if (def!.Rarity == AugmentRarity.Prismatic)
+                prismaticCount++;
+        }
+
+        // At Draft #0, weighted Prismatic rate is ~10-12%; uniform bug inflated it to ~28.6%.
+        var prismaticRate = (double)prismaticCount / trials;
+        Assert.InRange(prismaticRate, 0.04, 0.18);
+    }
+
+    [Fact]
+    public void EvolvedBloodScythe_CapsSanctumHealToAtMostOncePerStage()
+    {
+        using var host = CreateBattleHost();
+        var session = host.Runtime.SessionManager.ForegroundSession!;
+        var board = session.FindByName(Match3Keys.BoardEntityName)!;
+        var battle = session.FindByName(Match3Keys.BattleEntityName)!;
+        StartBattleWithAugments(battle, []);
+
+        battle.SetData(Match3Keys.BattleWeaponsJson, ArsenalCatalog.SerializeWeapons(
+            [new OwnedWeaponState { Id = "blood_scythe", Level = 5, Evolved = true }]));
+        battle.SetData(Match3Keys.BattleSanctumMaxHp, 5);
+        battle.SetData(Match3Keys.BattleSanctumHp, 2);
+
+        // Place a tanky enemy so 3 consecutive Match-3 score clears all trigger blood_scythe.
+        var tank = new BattleEnemyState { Id = 10, Kind = BattleEnemyKind.Golem, Hp = 5000, MaxHp = 5000, PosX = 4.5f, PosY = 0f, Speed = 0.05f };
+        tank.SyncDistance();
+        battle.SetData(Match3Keys.BattleEnemiesJson, BattleRules.SerializeEnemies([tank]));
+
+        var score = board.GetData<int>(Match3Keys.BoardScore);
+        for (var step = 0; step < 3; step++)
+        {
+            score += 60;
+            board.SetData(Match3Keys.BoardCombo, 1);
+            board.SetData(Match3Keys.BoardClearWaveIndex, 0);
+            board.SetData(Match3Keys.BoardLastClearCount, 3);
+            board.SetData(Match3Keys.BoardLastClearedColors, "0,0,0,0,3");
+            board.SetData(Match3Keys.BoardScore, score);
+            host.DriveFrame(0.05);
+        }
+
+        // Evolved blood_scythe may restore at most +1 Shield per stage (2 -> 3), never unlimited heals (2 -> 5).
+        Assert.Equal(3, battle.GetData<int>(Match3Keys.BattleSanctumHp));
+    }
+
+    [Fact]
+    public void TopazGold_RespectsPerStageFaucetCap()
+    {
+        using var host = CreateBattleHost();
+        var session = host.Runtime.SessionManager.ForegroundSession!;
+        var board = session.FindByName(Match3Keys.BoardEntityName)!;
+        var battle = session.FindByName(Match3Keys.BattleEntityName)!;
+        StartBattleWithAugments(battle, ["topaz_gold"]);
+
+        var tank = new BattleEnemyState { Id = 10, Kind = BattleEnemyKind.Golem, Hp = 5000, MaxHp = 5000, PosX = 5.0f, PosY = 0f, Speed = 0.01f };
+        tank.SyncDistance();
+        battle.SetData(Match3Keys.BattleEnemiesJson, BattleRules.SerializeEnemies([tank]));
+
+        var startGold = battle.GetData<int>(Match3Keys.BattleGold);
+        var score = board.GetData<int>(Match3Keys.BoardScore);
+        for (var step = 0; step < 30; step++)
+        {
+            score += 30;
+            board.SetData(Match3Keys.BoardCombo, 1);
+            board.SetData(Match3Keys.BoardClearWaveIndex, 0);
+            board.SetData(Match3Keys.BoardLastClearCount, 3);
+            board.SetData(Match3Keys.BoardLastClearedColors, "0,0,0,3,0");
+            board.SetData(Match3Keys.BoardScore, score);
+            host.DriveFrame(0.05);
+        }
+
+        var earned = battle.GetData<int>(Match3Keys.BattleGold) - startGold;
+        Assert.InRange(earned, 10, 24);
+    }
+
+    [Fact]
+    public void WhirlBladeAndSanctumHammer_HonorAlchemyTarAoeMultiplier()
+    {
+        using var host = CreateBattleHost();
+        var session = host.Runtime.SessionManager.ForegroundSession!;
+        var board = session.FindByName(Match3Keys.BoardEntityName)!;
+        var battle = session.FindByName(Match3Keys.BattleEntityName)!;
+        StartBattleWithAugments(battle, []);
+
+        // Equip whirl_blade + alchemy_tar (+22% AoE): base ring 2.45 * 1.22 = 2.989 > 2.85!
+        battle.SetData(Match3Keys.BattleWeaponsJson, ArsenalCatalog.SerializeWeapons(
+            [new OwnedWeaponState { Id = "whirl_blade", Level = 1, Evolved = false }]));
+        battle.SetData(Match3Keys.BattleAccessoriesJson, AugmentCatalog.SerializeStringList(["alchemy_tar"]));
+
+        // Place two enemies: closer bait so primary hero bolt hits bait, plus target at R=2.85 for whirl_blade ring check.
+        var bait = new BattleEnemyState { Id = 1, Kind = BattleEnemyKind.Golem, Hp = 500, MaxHp = 500, PosX = 1.8f, PosY = 0f, Speed = 0f };
+        bait.SyncDistance();
+        var outer = new BattleEnemyState { Id = 2, Kind = BattleEnemyKind.Golem, Hp = 500, MaxHp = 500, PosX = -2.85f, PosY = 0f, Speed = 0f };
+        outer.SyncDistance();
+        battle.SetData(Match3Keys.BattleEnemiesJson, BattleRules.SerializeEnemies([bait, outer]));
+
+        var score = board.GetData<int>(Match3Keys.BoardScore) + 30;
+        board.SetData(Match3Keys.BoardCombo, 1);
+        board.SetData(Match3Keys.BoardClearWaveIndex, 0);
+        board.SetData(Match3Keys.BoardLastClearCount, 3);
+        board.SetData(Match3Keys.BoardLastClearedColors, "3,0,0,0,0");
+        board.SetData(Match3Keys.BoardScore, score);
+        host.DriveFrame(0.05);
+
+        var updated = BattleRules.DeserializeEnemies(battle.GetData<string>(Match3Keys.BattleEnemiesJson));
+        var outerAfter = updated.Find(static e => e.Id == 2);
+        Assert.NotNull(outerAfter);
+        Assert.True(outerAfter!.Hp < 500, $"Expected whirl_blade with alchemy_tar to hit enemy at R=2.85, but HP remained {outerAfter.Hp}.");
+    }
+
+    [Fact]
+    public void ThreeBucketDamageAndBossLeakyBucketCap_BoundBurstOutput()
+    {
+        var stacked = AugmentCatalog.EvaluateStats(
+        [
+            "sharp_blade", "sharp_blade", "combo_mastery_1", "bomb_mastery_1",
+            "color_red_fury", "lucky_crit", "crit_overload", "blood_loan"
+        ]);
+        var mult = Match3Balance.ComputeThreeBucketDamageMultiplier(
+            stacked, accDamageMult: 1.20f, combo: 4, clearCount: 5,
+            freezeTimer: 2.0f, freezeDamageMult: 1.40f, redMatched: true, isCrit: true);
+
+        // Three-bucket formula stays bounded well below the old 8-way product (~16x+).
+        Assert.InRange(mult, 6.0f, 13.0f);
+
+        // Leaky-bucket Boss DPS cap prevents single-frame deletion of Dracula (5,200 HP).
+        var dracula = BattleRules.CreateBoss(id: 99, stage: 9, BattleDifficulty.Normal);
+        var enemies = new List<BattleEnemyState> { dracula };
+        var kills = BattleRules.ApplyDamage(enemies, damage: 10000, out _);
+        Assert.Equal(0, kills);
+        Assert.Single(enemies);
+        Assert.True(dracula.Hp > dracula.MaxHp * 0.65f, $"Expected Boss soft-cap to absorb burst, remaining HP={dracula.Hp}/{dracula.MaxHp}.");
+
+        // Draining the leaky bucket over 1.2s restores full normal-hit damage headroom.
+        BattleRules.TickBossDpsBuckets(enemies, 1.2f);
+        Assert.True(dracula.DpsWindowDamage < dracula.MaxHp * 0.10f);
+    }
+
+    [Fact]
+    public void FourColorBoard_PreservesAmethystBurstAndBloodScytheAffinity()
+    {
+        using var host = CreateBattleHost();
+        var session = host.Runtime.SessionManager.ForegroundSession!;
+        var board = session.FindByName(Match3Keys.BoardEntityName)!;
+        var battle = session.FindByName(Match3Keys.BattleEntityName)!;
+        StartBattleWithAugments(battle, ["color_reduce_4"]);
+
+        Assert.Equal(AugmentRarity.Prismatic, AugmentCatalog.Find("color_reduce_4")!.Rarity);
+        board.SetData(Match3Keys.BoardColorCount, 4);
+        battle.SetData(Match3Keys.BattleWeaponsJson, ArsenalCatalog.SerializeWeapons(
+            [new OwnedWeaponState { Id = "blood_scythe", Level = 1, Evolved = false }]));
+        battle.SetData(Match3Keys.BattleMercenariesJson, ArsenalCatalog.SerializeMercenaries(
+            [new OwnedMercenaryState { Id = "merc_crossbow", Copies = 1, Star = 1, AttackTimer = 99f }]));
+
+        var target = new BattleEnemyState { Id = 1, Kind = BattleEnemyKind.Golem, Hp = 500, MaxHp = 500, PosX = 3.5f, PosY = 0f, Speed = 0f };
+        target.SyncDistance();
+        battle.SetData(Match3Keys.BattleEnemiesJson, BattleRules.SerializeEnemies([target]));
+
+        // Clear Red gems only (no Blue, no Purple) at Combo x3 on a 4-color board:
+        // must STILL trigger merc_crossbow via 4-color squad synergy burst!
+        board.SetData(Match3Keys.BoardCombo, 3);
+        board.SetData(Match3Keys.BoardLastDispatchedWaveIndex, 0);
+        board.SetData(Match3Keys.BoardLastClearCount, 3);
+        board.SetData(Match3Keys.BoardLastClearedColors, "3,0,0,0,0");
+        board.SetData(Match3Keys.BoardScore, board.GetData<int>(Match3Keys.BoardScore) + 45);
+        host.DriveFrame(0.05);
+
+        var cues = BattleRules.DeserializeVfxCues(battle.TryGetData<string>(Match3Keys.BattleVfxEventsJson).value);
+        Assert.Contains(cues, static c => c.Kind == "merc_crossbow" && c.GemColor == 4);
+    }
+
+    [Fact]
+    public void SubWaveNormalization_FiresWeaponsOnlyOnFirstWaveOfLayer()
+    {
+        using var host = CreateBattleHost();
+        var session = host.Runtime.SessionManager.ForegroundSession!;
+        var board = session.FindByName(Match3Keys.BoardEntityName)!;
+        var battle = session.FindByName(Match3Keys.BattleEntityName)!;
+        StartBattleWithAugments(battle, []);
+
+        battle.SetData(Match3Keys.BattleWeaponsJson, ArsenalCatalog.SerializeWeapons(
+            [new OwnedWeaponState { Id = "holy_water", Level = 1, Evolved = false }]));
+        var tank = new BattleEnemyState { Id = 1, Kind = BattleEnemyKind.Golem, Hp = 1000, MaxHp = 1000, PosX = 4.0f, PosY = 0f, Speed = 0f };
+        tank.SyncDistance();
+        battle.SetData(Match3Keys.BattleEnemiesJson, BattleRules.SerializeEnemies([tank]));
+
+        // Wave 0 of cascade layer: holy_water fires once.
+        board.SetData(Match3Keys.BoardCombo, 1);
+        board.SetData(Match3Keys.BoardLastDispatchedWaveIndex, 0);
+        board.SetData(Match3Keys.BoardLastClearedColors, "0,0,3,0,0");
+        board.SetData(Match3Keys.BoardScore, board.GetData<int>(Match3Keys.BoardScore) + 30);
+        host.DriveFrame(0.05);
+        var wave0Cues = BattleRules.DeserializeVfxCues(battle.TryGetData<string>(Match3Keys.BattleVfxEventsJson).value);
+        Assert.Contains(wave0Cues, static c => c.Kind == "holy_water");
+
+        // Wave 1 (BFS sub-wave of same layer): Hero bolt still hits, but holy_water must NOT re-fire.
+        var seqBefore = battle.TryGetData<int>(Match3Keys.BattleVfxSeq).value;
+        board.SetData(Match3Keys.BoardLastDispatchedWaveIndex, 1);
+        board.SetData(Match3Keys.BoardScore, board.GetData<int>(Match3Keys.BoardScore) + 30);
+        host.DriveFrame(0.05);
+        Assert.Equal(seqBefore, battle.TryGetData<int>(Match3Keys.BattleVfxSeq).value);
+    }
+
+    [Fact]
+    public void TimeDilationAndBossFreezeResilience_NeverStallBossCompletely()
+    {
+        using var host = CreateBattleHost();
+        var session = host.Runtime.SessionManager.ForegroundSession!;
+        var board = session.FindByName(Match3Keys.BoardEntityName)!;
+        var battle = session.FindByName(Match3Keys.BattleEntityName)!;
+        StartBattleWithAugments(battle, ["combo_mastery_1", "combo_frost_nova", "combo_time_dilation"]);
+
+        var boss = BattleRules.CreateBoss(id: 50, stage: 3, BattleDifficulty.Normal);
+        var startDist = boss.Distance;
+        battle.SetData(Match3Keys.BattleEnemiesJson, BattleRules.SerializeEnemies([boss]));
+        battle.SetData(Match3Keys.AugmentsFreezeTimer, 3.0f);
+        board.SetData(Match3Keys.BoardPhase, Match3Keys.PhaseClearing);
+
+        for (var i = 0; i < 15; i++)
+            host.DriveFrame(0.1);
+
+        var updated = BattleRules.DeserializeEnemies(battle.GetData<string>(Match3Keys.BattleEnemiesJson));
+        var bossAfter = updated.Find(static e => e.IsBoss);
+        Assert.NotNull(bossAfter);
+        Assert.True(bossAfter!.Distance < startDist, $"Boss must retain partial advance speed even during freeze + time dilation (start={startDist:F2}, after={bossAfter.Distance:F2}).");
+    }
+
+    [Fact]
+    public void EscalatingScrollPricingAndBloodMoonDifficulty_WorkCorrectly()
+    {
+        Assert.Equal(30, Match3Balance.ComputeScrollBaseCost(0));
+        Assert.Equal(48, Match3Balance.ComputeScrollBaseCost(1));
+        Assert.Equal(66, Match3Balance.ComputeScrollBaseCost(2));
+
+        Assert.Equal(1.0f, ArsenalCatalog.DamageMultiplierForCopies(1));
+        Assert.Equal(1.70f, ArsenalCatalog.DamageMultiplierForCopies(2));
+        Assert.Equal(2.15f, ArsenalCatalog.DamageMultiplierForCopies(3));
+        Assert.Equal(2.75f, ArsenalCatalog.DamageMultiplierForCopies(4));
+
+        var normalMob = BattleRules.CreateEnemy(id: 4, stage: 5, difficulty: BattleDifficulty.Normal);
+        var bloodMoonMob = BattleRules.CreateEnemy(id: 4, stage: 5, difficulty: BattleDifficulty.BloodMoon);
+        Assert.True(bloodMoonMob.MaxHp > normalMob.MaxHp * 1.35f);
+
+        var normalBoss = BattleRules.CreateBoss(id: 99, stage: 9, BattleDifficulty.Normal);
+        var bloodMoonBoss = BattleRules.CreateBoss(id: 99, stage: 9, BattleDifficulty.BloodMoon);
+        Assert.True(bloodMoonBoss.MaxHp > normalBoss.MaxHp * 1.45f);
+
+        // Once stageScrollBought == true, RollShopOffers must not offer another hextech_scroll during that shop visit.
+        var rng = new Random(7);
+        for (var i = 0; i < 15; i++)
+        {
+            var offers = ArsenalCatalog.RollShopOffers([], [], [], [], 3, 5, 5, 1f, max => rng.Next(max), scrollsBought: 1, stageScrollBought: true);
+            Assert.DoesNotContain(offers, static o => o.Kind == ShopOfferKind.AugmentScroll);
+        }
+    }
+
+    internal static OrigoHost CreateBattleHost(string seed = "balance-test-seed")
+    {
+        var fs = new TestMemoryFileSystem();
+        fs.WriteAllText("/entry/entry.json",
+            """
+            {
+              "levels": {
+                "board": { "snd_scene": "/initial/levels/board/snd_scene.json", "type": "main_menu" }
+              },
+              "main_menu_level": "board"
+            }
+            """,
+            overwrite: true);
+
+        fs.WriteAllText("/initial/levels/board/snd_scene.json",
+            $$"""
+            [
+              {
+                "name": "board",
+                "node": { "pairs": {} },
+                "strategy": {
+                  "lifecycle_indices": ["match3.board.controller"],
+                  "active_indices": [],
+                  "observer_indices": []
+                },
+                "data": {
+                  "pairs": {
+                    "board.seed": { "type": "String", "data": "{{seed}}" }
+                  }
+                }
+              },
+              {
+                "name": "score_hud",
+                "node": { "pairs": {} },
+                "strategy": {
+                  "lifecycle_indices": ["match3.hud.init"],
+                  "active_indices": [],
+                  "observer_indices": []
+                },
+                "data": { "pairs": {} }
+              },
+              {
+                "name": "battle",
+                "node": { "pairs": {} },
+                "strategy": {
+                  "lifecycle_indices": ["match3.battle.controller"],
+                  "active_indices": [],
+                  "observer_indices": []
+                },
+                "data": { "pairs": {} }
+              }
+            ]
+            """,
+            overwrite: true);
+
+        var host = OrigoHost.Create(new OrigoHostOptions
+        {
+            Meta = new OrigoMeta("Match3BalanceTest", "0.2.0", ":3"),
+            FileSystem = fs,
+            Logger = NullLogger.Instance,
+            AutoDiscoverStrategies = false,
+            EntryConfigPath = "/entry/entry.json",
+            InitialSaveRootPath = "/initial",
+            SaveRootPath = "/saves"
+        });
+
+        var world = host.Runtime.SndWorld;
+        world.RegisterStrategy(() => new BoardControllerStrategy());
+        world.RegisterStrategy(() => new BoardTrySwapActiveStrategy());
+        world.RegisterStrategy(() => new BoardSpawnSpecialActiveStrategy());
+        world.RegisterStrategy(() => new BoardResetActiveStrategy());
+        world.RegisterStrategy(() => new BoardDumpActiveStrategy());
+        world.RegisterStrategy(() => new BoardApplySkillActiveStrategy());
+        world.RegisterStrategy(() => new BoardApplyConfigActiveStrategy());
+        world.RegisterStrategy(() => new BattleControllerStrategy());
+        world.RegisterStrategy(() => new BattleResetActiveStrategy());
+        world.RegisterStrategy(() => new BattleStartActiveStrategy());
+        world.RegisterStrategy(() => new BattleReturnMenuActiveStrategy());
+        world.RegisterStrategy(() => new BattleEnterEndlessActiveStrategy());
+        world.RegisterStrategy(() => new AugmentPickActiveStrategy());
+        world.RegisterStrategy(() => new AugmentRerollActiveStrategy());
+        world.RegisterStrategy(() => new AugmentCastSkillActiveStrategy());
+        world.RegisterStrategy(() => new ShopBuyActiveStrategy());
+        world.RegisterStrategy(() => new ShopRerollActiveStrategy());
+        world.RegisterStrategy(() => new ShopToggleLockActiveStrategy());
+        world.RegisterStrategy(() => new ShopEvolveActiveStrategy());
+        world.RegisterStrategy(() => new ShopCycleMercWingActiveStrategy());
+        world.RegisterStrategy(() => new ShopNextStageActiveStrategy());
+        world.RegisterStrategy(() => new FlowPushStrategy());
+        world.RegisterStrategy(() => new FlowPopStrategy());
+        world.RegisterStrategy(() => new ScoreWatcherObserverStrategy());
+        world.RegisterStrategy(() => new HudInitStrategy());
+        world.RegisterStrategy(() => new SpecialLineHStrategy());
+        world.RegisterStrategy(() => new SpecialLineVStrategy());
+        world.RegisterStrategy(() => new SpecialBombStrategy());
+        world.RegisterStrategy(() => new SpecialColorBombStrategy());
+
+        host.Bootstrap();
+        host.DriveFrame(0);
+        return host;
+    }
+
+    internal static void StartBattleWithAugments(ISndEntity battle, List<string> augmentIds)
+    {
+        battle.InvokeStrategy(Match3Keys.BattleStartActive);
+        battle.SetData(Match3Keys.AugmentsPendingChoicesJson, "[]");
+        battle.SetData(Match3Keys.AugmentsSlotRerollsJson, "[]");
+        battle.SetData(Match3Keys.AugmentsOwnedJson, AugmentCatalog.SerializeStringList(augmentIds));
+
+        var skills = new List<ActiveSkillSlotState>();
+        var stats = AugmentCatalog.EvaluateStats(augmentIds);
+        foreach (var id in augmentIds)
+        {
+            var def = AugmentCatalog.Find(id);
+            if (def is { IsActiveSkill: true })
+            {
+                skills.Add(new ActiveSkillSlotState
+                {
+                    SkillId = def.Id,
+                    CooldownRemaining = 0f,
+                    MaxCooldown = Math.Max(2f, def.ActiveCooldown * stats.CooldownMultiplier)
+                });
+            }
+        }
+
+        battle.SetData(Match3Keys.AugmentsActiveSkillsJson, AugmentCatalog.SerializeActiveSkills(skills));
+    }
+}

@@ -18,6 +18,7 @@ namespace Origo.Match3Demo.Logic.Tests;
 ///     via <c>HasStrategy</c>, cross-entity observer recovery, state-machine stack recovery,
 ///     and mid-cascade Save/Load determinism.
 /// </summary>
+[Collection("Match3Host")]
 public sealed class Match3SessionIntegrationTests
 {
     [Fact]

@@ -28,10 +28,11 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
     public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx)
     {
         ArgumentNullException.ThrowIfNull(entity);
+        ArgumentNullException.ThrowIfNull(ctx);
         EnsureBattleServices(entity);
 
         if (!entity.ContainsData(Match3Keys.BattleEnemiesJson))
-            ResetBattleState(entity, started: false);
+            ResetBattleState(entity, ctx, started: false);
         else
             EnsureV2Defaults(entity);
     }
@@ -83,8 +84,14 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
 
         var freezeTimer = Math.Max(0f, entity.TryGetData<float>(Match3Keys.AugmentsFreezeTimer).value - dt);
         entity.SetData(Match3Keys.AugmentsFreezeTimer, freezeTimer);
+        if (freezeTimer <= 0f)
+            entity.SetData(Match3Keys.AugmentsFreezeDamageMult, 1f);
+
+        var difficulty = Match3Balance.ParseDifficulty(entity.TryGetData<int>(Match3Keys.BattleDifficulty).value);
+        var diffProfile = Match3Balance.GetProfile(difficulty);
 
         var enemies = BattleRules.DeserializeEnemies(entity.TryGetData<string>(Match3Keys.BattleEnemiesJson).value);
+        BattleRules.TickBossDpsBuckets(enemies, dt);
         var kills = entity.TryGetData<int>(Match3Keys.BattleKills).value;
         var stage = Math.Max(1, entity.TryGetData<int>(Match3Keys.BattleStage).value);
         var stageKills = entity.TryGetData<int>(Match3Keys.BattleStageKills).value;
@@ -120,18 +127,28 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             var matchNormX = board?.TryGetData<float>(Match3Keys.BoardLastClearNormX).value ?? 0f;
             var matchNormY = board?.TryGetData<float>(Match3Keys.BoardLastClearNormY).value ?? 0f;
             var colorCounts = ParseColorCounts(board?.TryGetData<string>(Match3Keys.BoardLastClearedColors).value);
+            var waveIndex = board?.TryGetData<int>(Match3Keys.BoardLastDispatchedWaveIndex).value ?? 0;
+            var isFirstWaveInLayer = waveIndex <= 0;
+            var layerWeight = Match3Balance.ComputeCascadeLayerWeight(combo);
+            var boardColors = board?.TryGetData<int>(Match3Keys.BoardColorCount).value ?? Match3Keys.DefaultColorCount;
+            var fourColorSynergy = boardColors <= 4 && (combo >= 3 || clearCount >= 4);
+
+            if (isFirstWaveInLayer)
+                entity.SetData(Match3Keys.BattleLayerMercMask, 0);
 
             var rawDamage = BattleRules.ScoreDeltaToDamage(deltaScore);
-            var mult = stats.DamageMultiplier * stats.WeaponDamageMultiplier * accDamageMult;
-            if (combo > 1 && stats.ComboBonusPerStep > 0f)
-                mult *= 1f + (combo - 1) * stats.ComboBonusPerStep;
-            if (clearCount >= 4)
-                mult *= stats.SpecialDamageMultiplier;
-            if (freezeTimer > 0f)
-                mult *= Math.Max(1f, entity.TryGetData<float>(Match3Keys.AugmentsFreezeDamageMult).value);
+            var freezeDmgMult = entity.TryGetData<float>(Match3Keys.AugmentsFreezeDamageMult).value;
+            var totalCritChance = stats.CritChance + accCritBonus;
+            var isCrit = false;
+            if (totalCritChance > 0f)
+            {
+                var roll = BoardRng.NextInt(entity.OwningSession.SessionBlackboard, 1000);
+                isCrit = roll < (int)(totalCritChance * 1000f);
+            }
 
-            if (stats.RedBonusDamage > 0f && colorCounts[0] > 0)
-                mult *= 1f + stats.RedBonusDamage;
+            var mult = Match3Balance.ComputeThreeBucketDamageMultiplier(
+                stats, accDamageMult, combo, clearCount, freezeTimer, freezeDmgMult,
+                redMatched: colorCounts[0] > 0, isCrit);
 
             if (stats.BlueCooldownReducePerGem > 0f && colorCounts[1] > 0 && skills.Count > 0)
             {
@@ -141,65 +158,72 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                 skillsDirty = true;
             }
 
-            if (stats.TopazGoldPerClear > 0 && colorCounts[3] > 0)
+            var layerMask = entity.TryGetData<int>(Match3Keys.BattleLayerMercMask).value;
+            const int topazLayerBit = 1 << 30;
+            if (stats.TopazGoldPerClear > 0 && colorCounts[3] > 0 && (layerMask & topazLayerBit) == 0)
             {
-                var gold = entity.TryGetData<int>(Match3Keys.BattleGold).value + stats.TopazGoldPerClear;
-                entity.SetData(Match3Keys.BattleGold, gold);
+                layerMask |= topazLayerBit;
+                var stageTopaz = entity.TryGetData<int>(Match3Keys.BattleStageTopazGoldEarned).value;
+                var allowance = Math.Max(0, Match3Balance.TopazGoldStageCap - stageTopaz);
+                var grant = Math.Min(allowance, stats.TopazGoldPerClear);
+                if (grant > 0)
+                {
+                    entity.SetData(Match3Keys.BattleGold, entity.TryGetData<int>(Match3Keys.BattleGold).value + grant);
+                    entity.SetData(Match3Keys.BattleStageTopazGoldEarned, stageTopaz + grant);
+                }
             }
 
-            if (stats.GreenDyeResonance && colorCounts[2] > 0 && board is not null)
+            if (isFirstWaveInLayer && stats.GreenDyeResonance && colorCounts[2] > 0 && board is not null)
                 ApplyGreenDyeResonance(board);
-
-            var totalCritChance = stats.CritChance + accCritBonus;
-            if (totalCritChance > 0f)
-            {
-                var roll = BoardRng.NextInt(entity.OwningSession.SessionBlackboard, 1000);
-                if (roll < (int)(totalCritChance * 1000f))
-                    mult *= stats.CritMultiplier;
-            }
 
             var damage = Math.Max(12, (int)MathF.Round(rawDamage * mult));
             var newKills = 0;
 
-            // Primary hero silver bolt attack (with positive-only +25% 2D quadrant vulnerability!)
+            // Primary hero silver bolt attack (fires on every wave for crisp sequential impact sync!)
             newKills += BattleRules.ApplyDamage(enemies, damage, out var targetId, stats.OverflowMultiplier, matchNormX, matchNormY);
 
-            // Fire all owned Vampire-Survivors-style weapons with complementary 360-degree smart targeting!
-            foreach (var ownedW in weapons)
+            // I2: Fire owned Vampire-Survivors-style weapons once per cascade layer (attenuated by cascade depth).
+            if (isFirstWaveInLayer)
             {
-                var def = ArsenalCatalog.FindWeapon(ownedW.Id);
-                if (def is null || def.IsPrismaticExclusive || enemies.Count == 0)
-                    continue;
+                foreach (var ownedW in weapons)
+                {
+                    var def = ArsenalCatalog.FindWeapon(ownedW.Id);
+                    if (def is null || def.IsPrismaticExclusive || enemies.Count == 0)
+                        continue;
 
-                var affinityBonus = def.AffinityColor >= 0 && def.AffinityColor < colorCounts.Length && colorCounts[def.AffinityColor] > 0
-                    ? 1.35f
-                    : 1.0f;
-                var wDmg = (int)MathF.Round((def.BaseDamage + (ownedW.Level - 1) * def.DamagePerLevel)
-                    * (ownedW.Evolved ? 1.85f : 1.0f) * mult * affinityBonus * 0.65f);
-                var radius = def.AoeRadius * accAoeMult * (ownedW.Evolved ? 1.45f : 1f);
-                var kb = def.Knockback * accKnockbackMult * (ownedW.Evolved ? 1.4f : 1f);
+                    var hasColorAffinity = (def.AffinityColor >= 0 && def.AffinityColor < colorCounts.Length && colorCounts[def.AffinityColor] > 0)
+                        || (def.AffinityColor >= boardColors && fourColorSynergy);
+                    var affinityBonus = hasColorAffinity ? 1.35f : 1.0f;
+                    var wDmg = Math.Max(8, (int)MathF.Round((def.BaseDamage + (ownedW.Level - 1) * def.DamagePerLevel)
+                        * (ownedW.Evolved ? 1.65f : 1.0f) * mult * affinityBonus * 0.62f * layerWeight));
+                    var radius = def.AoeRadius * accAoeMult * (ownedW.Evolved ? 1.45f : 1f);
+                    var kb = def.Knockback * accKnockbackMult * (ownedW.Evolved ? 1.4f : 1f);
 
-                newKills += FireWeapon(entity, board, enemies, def, ownedW.Evolved, wDmg, radius, kb, vfxCues);
+                    newKills += FireWeapon(entity, board, enemies, def, ownedW.Evolved, wDmg, radius, kb, vfxCues);
+                }
             }
 
-            // Gem-Color Mercenary Synergy + Amethyst Full-Squad Synergy Burst!
+            // I2: Gem-Color Mercenary Synergy + Amethyst / 4-Color Full-Squad Burst (at most once per mercenary per layer!).
             if (mercs.Count > 0 && enemies.Count > 0)
             {
-                var amethystBurst = colorCounts[4] > 0;
-                var boardColors = board?.TryGetData<int>(Match3Keys.BoardColorCount).value ?? Match3Keys.DefaultColorCount;
-                for (var mIdx = 0; mIdx < mercs.Count; mIdx++)
+                var amethystBurst = colorCounts[4] > 0 || fourColorSynergy;
+                for (var mIdx = 0; mIdx < mercs.Count && mIdx < 28; mIdx++)
                 {
+                    var mercBit = 1 << mIdx;
+                    if ((layerMask & mercBit) != 0)
+                        continue;
+
                     var merc = mercs[mIdx];
                     var def = ArsenalCatalog.FindMercenary(merc.Id);
                     if (def is null || enemies.Count == 0)
                         continue;
 
                     var colorMatched = def.AffinityColor >= 0 && def.AffinityColor < colorCounts.Length && colorCounts[def.AffinityColor] > 0;
-                    var reducedColorFallback = boardColors <= 4 && combo >= 3 && def.AffinityColor >= boardColors;
-                    if (!amethystBurst && !colorMatched && !reducedColorFallback)
+                    if (!amethystBurst && !colorMatched)
                         continue;
 
-                    var synergyMult = amethystBurst ? 1.40f : (colorMatched ? 1.25f : 0.90f);
+                    layerMask |= mercBit;
+                    var synergyMult = (amethystBurst ? 1.35f : 1.25f) * layerWeight;
                     var triggerColor = amethystBurst ? 4 : def.AffinityColor;
                     newKills += FireMercenaryAttack(
                         board, enemies, merc, def, mIdx, mercs.Count, stats, accAoeMult, accKnockbackMult,
@@ -207,15 +231,17 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                 }
             }
 
-            // Prismatic God-Weapon: Spear of Longinus (every 3 matches fires a 2D piercing ray through densest/closest threat!)
-            if (stats.HasLonginusSpear && enemies.Count > 0)
+            entity.SetData(Match3Keys.BattleLayerMercMask, layerMask);
+
+            // Prismatic God-Weapon: Spear of Longinus (counts once per cascade layer to avoid BFS wave spamming!)
+            if (isFirstWaveInLayer && stats.HasLonginusSpear && enemies.Count > 0)
             {
                 var longinusCnt = entity.TryGetData<int>(Match3Keys.BattleLonginusCounter).value + 1;
                 if (longinusCnt >= 3)
                 {
                     longinusCnt = 0;
                     var (cx, cy) = BattleRules.FindDensestCluster(enemies, 2.2f);
-                    var spearDmg = (int)MathF.Round(135 * mult);
+                    var spearDmg = Math.Max(30, (int)MathF.Round(135 * mult * layerWeight));
                     newKills += BattleRules.Apply2DPierceRay(enemies, cx, cy, 1.35f, spearDmg, 1.1f * accKnockbackMult);
                     var len = MathF.Max(0.01f, MathF.Sqrt(cx * cx + cy * cy));
                     vfxCues.Add(new BattleVfxCue
@@ -247,14 +273,20 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                 entity.SetData(Match3Keys.BattleMeteorCounter, meteorAcc);
             }
 
-            if (newKills > 0 && stats.KillForgesSpecial && board is not null)
-                ForgeRandomSpecialsOnBoard(board, Math.Min(newKills, 2), allowBomb: false);
+            // I1: Volatile Harvest forges at most 1 Line special per player move (and respects cascade fatigue).
+            if (newKills > 0 && stats.KillForgesSpecial && board is not null &&
+                Match3Balance.AllowKillForgeForCombo(combo) &&
+                !board.TryGetData<bool>(Match3Keys.BoardKillForgeUsed).value)
+            {
+                board.SetData(Match3Keys.BoardKillForgeUsed, true);
+                ForgeRandomSpecialsOnBoard(board, 1, allowBomb: false);
+            }
 
             if (combo >= 4 && stats.Combo4ForgesSpecials && board is not null &&
                 !board.TryGetData<bool>(Match3Keys.BoardPerpetualUsed).value)
             {
                 board.SetData(Match3Keys.BoardPerpetualUsed, true);
-                ForgeRandomSpecialsOnBoard(board, 2, allowBomb: true);
+                ForgeRandomSpecialsOnBoard(board, 1, allowBomb: true);
             }
 
             kills += newKills;
@@ -325,14 +357,20 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         }
 
         // 4. Advance surviving enemies on 2D plane & resolve Sanctum Shield breaches!
+        //    I3: Chrono Cascade applies a 75% time slow (0.25x), and Bosses retain partial freeze resilience.
         var boardPhase = board?.TryGetData<string>(Match3Keys.BoardPhase).value ?? Match3Keys.PhaseReady;
         var timeDilated = stats.TimeDilation &&
             (boardPhase == Match3Keys.PhaseClearing || boardPhase == Match3Keys.PhaseFalling);
-        var enemiesFrozen = freezeTimer > 0f || timeDilated;
+        var dilationMult = timeDilated ? Match3Balance.TimeDilationEnemySpeedFactor : 1f;
+        var isStasisFreeze = freezeTimer > 0f && entity.TryGetData<float>(Match3Keys.AugmentsFreezeDamageMult).value > 1.05f;
+        var normalSpeedMult = freezeTimer > 0f ? 0f : stats.EnemySpeedMultiplier * dilationMult;
+        var bossSpeedMult = freezeTimer > 0f
+            ? (isStasisFreeze ? Match3Balance.BossStasisSpeedFactor : diffProfile.BossFreezeSpeedFactor) * stats.EnemySpeedMultiplier * dilationMult
+            : stats.EnemySpeedMultiplier * dilationMult;
 
-        if (!enemiesFrozen)
+        if (normalSpeedMult > 0f || bossSpeedMult > 0f)
         {
-            var breached = BattleRules.AdvanceEnemies(enemies, dt, stats.EnemySpeedMultiplier);
+            var breached = BattleRules.AdvanceEnemies(enemies, dt, normalSpeedMult, bossSpeedMult);
             if (breached)
             {
                 var sanctumHp = entity.TryGetData<int>(Match3Keys.BattleSanctumHp).value;
@@ -383,19 +421,19 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                 }
             }
 
-            // Tick Hex Banshee / Boss curse timers to lock random board gems.
-            if (board is not null)
+            // Tick Hex Banshee / Boss curse timers to lock random board gems (only while unfrozen).
+            if (freezeTimer <= 0f && board is not null)
             {
                 var curseCast = false;
                 foreach (var enemy in enemies)
                 {
                     if (enemy.CurseTimer <= 0f)
                         continue;
-                    enemy.CurseTimer -= dt;
+                    enemy.CurseTimer -= dt * dilationMult;
                     if (enemy.CurseTimer <= 0f)
                     {
                         enemy.CurseTimer = enemy.IsBoss ? 5.2f : 6.0f;
-                        if (ApplyCurseLockToRandomTile(board))
+                        if (ApplyCurseLockToRandomTile(board, diffProfile.MaxLockedTiles))
                             curseCast = true;
                     }
                 }
@@ -415,14 +453,14 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             var packSize = BattleRules.PackSizeForStage(stage);
             for (var p = 0; p < packSize && stageSpawned < stageQuota && enemies.Count < Match3Keys.BattleMaxConcurrentEnemies; p++)
             {
-                enemies.Add(BattleRules.CreateEnemy(nextId++, stage));
+                enemies.Add(BattleRules.CreateEnemy(nextId++, stage, difficulty: difficulty));
                 stageSpawned++;
             }
         }
         else if (stageSpawned >= stageQuota && BattleRules.IsBossStage(stage) && !bossSpawned && enemies.Count <= 4)
         {
             bossSpawned = true;
-            enemies.Add(BattleRules.CreateBoss(nextId++, stage));
+            enemies.Add(BattleRules.CreateBoss(nextId++, stage, difficulty));
             ctx.Logger.Log(LogLevel.Info, "Match3Battle", $"Chapter Boss descended on Stage {stage}!");
         }
 
@@ -509,7 +547,13 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                 }
                 else
                 {
+                    // I4: Twin silver bolts (closest enemy at 100% + second threat at 75%) so starter crossbow EPG matches AoE weapons!
                     kills += BattleRules.ApplyDamage(enemies, damage, out _, 1f);
+                    if (enemies.Count > 0)
+                    {
+                        var secondTarget = enemies.Count > 1 ? enemies[1] : enemies[0];
+                        kills += BattleRules.Apply2DAoeDamage(enemies, secondTarget.PosX, secondTarget.PosY, 0.55f, Math.Max(6, (int)MathF.Round(damage * 0.75f)));
+                    }
                     if (knockback > 0f)
                         BattleRules.KnockbackClosest(enemies, knockback * 0.5f);
                 }
@@ -521,17 +565,16 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                 var (hx, hy) = BattleRules.FindDensestCluster(enemies, radius);
                 kills += BattleRules.Apply2DAoeDamage(
                     enemies, hx, hy, radius, damage, knockback,
-                    slowSeconds: evolved ? 3.2f : 1.8f,
-                    burnDps: evolved ? damage * 0.45f : 0f,
-                    burnSeconds: evolved ? 3.5f : 0f);
+                    slowSeconds: evolved ? 3.0f : 1.8f,
+                    burnDps: evolved ? damage * 0.25f : 0f,
+                    burnSeconds: evolved ? 3.0f : 0f);
                 cues.Add(new BattleVfxCue { Kind = "holy_water", FromX = 0f, FromY = 0f, ToX = hx, ToY = hy, Radius = radius, Evolved = evolved });
                 break;
 
             case "whirl_blade":
-                // 360-degree inner ring slash around the Sanctum (melts surrounding swarms!)
-                var ringR = evolved ? 3.6f : 2.5f;
-                kills += BattleRules.Apply2DAoeDamage(enemies, 0f, 0f, ringR, damage, knockback);
-                cues.Add(new BattleVfxCue { Kind = "whirl_blade", FromX = 0f, FromY = 0f, ToX = 0f, ToY = 0f, Radius = ringR, Evolved = evolved });
+                // 360-degree inner ring slash around the Sanctum (honors alchemy_tar AoE scaling!)
+                kills += BattleRules.Apply2DAoeDamage(enemies, 0f, 0f, radius, damage, knockback);
+                cues.Add(new BattleVfxCue { Kind = "whirl_blade", FromX = 0f, FromY = 0f, ToX = 0f, ToY = 0f, Radius = radius, Evolved = evolved });
                 break;
 
             case "storm_staff":
@@ -557,20 +600,25 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                 {
                     var hp = battle.TryGetData<int>(Match3Keys.BattleSanctumHp).value;
                     var maxHp = battle.TryGetData<int>(Match3Keys.BattleSanctumMaxHp).value;
-                    if (hp < maxHp)
+                    var stageHeals = battle.TryGetData<int>(Match3Keys.BattleStageScytheHeals).value;
+                    if (hp < maxHp && stageHeals < Match3Balance.MaxBloodScytheHealsPerStage)
+                    {
                         battle.SetData(Match3Keys.BattleSanctumHp, Math.Min(maxHp, hp + 1));
+                        battle.SetData(Match3Keys.BattleStageScytheHeals, stageHeals + 1);
+                    }
                     else
-                        kills += BattleRules.ApplyAoeDamage(enemies, damage / 2);
+                    {
+                        kills += BattleRules.ApplyAoeDamage(enemies, Math.Max(6, damage / 4));
+                    }
                 }
 
                 cues.Add(new BattleVfxCue { Kind = "blood_scythe", FromX = 0f, FromY = 0f, ToX = heavy.PosX, ToY = heavy.PosY, Radius = radius, Evolved = evolved });
                 break;
 
             case "sanctum_hammer":
-                // 360-degree radial earthshatter around the Sanctum pushing back all nearby foes!
-                var slamR = evolved ? 3.9f : 2.65f;
-                kills += BattleRules.Apply2DAoeDamage(enemies, 0f, 0f, slamR, damage, knockback, slowSeconds: evolved ? 1.5f : 0.6f);
-                cues.Add(new BattleVfxCue { Kind = "sanctum_hammer", FromX = 0f, FromY = 0f, ToX = 0f, ToY = 0f, Radius = slamR, Evolved = evolved });
+                // 360-degree radial earthshatter around the Sanctum (honors alchemy_tar AoE scaling!)
+                kills += BattleRules.Apply2DAoeDamage(enemies, 0f, 0f, radius, damage, knockback, slowSeconds: evolved ? 1.5f : 0.6f);
+                cues.Add(new BattleVfxCue { Kind = "sanctum_hammer", FromX = 0f, FromY = 0f, ToX = 0f, ToY = 0f, Radius = radius, Evolved = evolved });
                 break;
         }
 
@@ -598,7 +646,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         if (enemies.Count == 0)
             return 0;
 
-        var starMult = merc.Star switch { 3 => 2.8f, 2 => 1.75f, _ => 1.0f };
+        var starMult = ArsenalCatalog.DamageMultiplierForCopies(merc.Copies);
         var mDmg = Math.Max(8, (int)MathF.Round(def.BaseDamage * starMult * stats.MercDamageMultiplier * powerMult));
         var (mx, my) = BattleRules.GetMercenaryPosition(mercIndex, mercCount, merc.WingSlot);
         var radius = def.AoeRadius * accAoeMult * (gemColor >= 0 ? 1.15f : 1.0f);
@@ -710,7 +758,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         {
             ClearedStage = clearedStage,
             BaseBounty = 16 + clearedStage * 4,
-            ScoreBonus = Math.Max(0, (boardScore - startScore) / 140),
+            ScoreBonus = Match3Balance.ComputeScoreBonus(clearedStage, boardScore - startScore),
             NoHitBonus = tookHit ? 0 : 10,
             InterestBonus = Math.Min(stats.InterestCap, gold / 10)
         };
@@ -730,6 +778,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         entity.SetData(Match3Keys.BattleShopOpen, true);
         entity.SetData(Match3Keys.BattleShopRerollCost, 4);
         entity.SetData(Match3Keys.BattleShopFreeRerolls, stats.ShopFreeRerolls);
+        entity.SetData(Match3Keys.BattleStageScrollBought, false);
         RollShopShelf(entity, preserveLocked: true);
 
         // Milestone Hextech Augment Draft after every Chapter Boss (Stages 3, 6, 9, 12...)!
@@ -753,9 +802,13 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         var maxHp = Math.Max(Match3Keys.BattleDefaultSanctumHp, battle.TryGetData<int>(Match3Keys.BattleSanctumMaxHp).value);
         var bb = battle.OwningSession.SessionBlackboard;
 
+        var scrollsBought = battle.TryGetData<int>(Match3Keys.BattleScrollsBought).value;
+        var stageScrollBought = battle.TryGetData<bool>(Match3Keys.BattleStageScrollBought).value;
+
         var rolled = ArsenalCatalog.RollShopOffers(
             prev, weapons, accessories, mercs, stats.MaxMercenaries, hp, maxHp,
-            stats.ShopPriceMultiplier, max => BoardRng.NextInt(bb, max));
+            stats.ShopPriceMultiplier, max => BoardRng.NextInt(bb, max),
+            scrollsBought, stageScrollBought);
         battle.SetData(Match3Keys.BattleShopOffersJson, ArsenalCatalog.SerializeShopOffers(rolled));
     }
 
@@ -765,12 +818,13 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         var board = battle.OwningSession.FindByName(Match3Keys.BoardEntityName);
         var boardScore = board?.TryGetData<int>(Match3Keys.BoardScore).value ?? 0;
         var nextId = Math.Max(1, battle.TryGetData<int>(Match3Keys.BattleNextEnemyId).value);
+        var difficulty = Match3Balance.ParseDifficulty(battle.TryGetData<int>(Match3Keys.BattleDifficulty).value);
 
         var initialEnemies = new List<BattleEnemyState>
         {
-            BattleRules.CreateEnemy(nextId++, nextStage),
-            BattleRules.CreateEnemy(nextId++, nextStage),
-            BattleRules.CreateEnemy(nextId++, nextStage)
+            BattleRules.CreateEnemy(nextId++, nextStage, difficulty: difficulty),
+            BattleRules.CreateEnemy(nextId++, nextStage, difficulty: difficulty),
+            BattleRules.CreateEnemy(nextId++, nextStage, difficulty: difficulty)
         };
         battle.SetData(Match3Keys.BattleStage, nextStage);
         battle.SetData(Match3Keys.BattleWave, nextStage);
@@ -781,6 +835,10 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         battle.SetData(Match3Keys.BattleStageClearPending, false);
         battle.SetData(Match3Keys.BattleStageStartScore, boardScore);
         battle.SetData(Match3Keys.BattleStageTookHit, false);
+        battle.SetData(Match3Keys.BattleStageTopazGoldEarned, 0);
+        battle.SetData(Match3Keys.BattleStageScytheHeals, 0);
+        battle.SetData(Match3Keys.BattleStageScrollBought, false);
+        battle.SetData(Match3Keys.BattleLayerMercMask, 0);
         battle.SetData(Match3Keys.BattleNextEnemyId, nextId);
         battle.SetData(Match3Keys.BattleSpawnTimer, 0f);
         battle.SetData(Match3Keys.BattleEnemiesJson, BattleRules.SerializeEnemies(initialEnemies));
@@ -812,16 +870,20 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         battle.SetData(Match3Keys.AugmentsRerollsLeft, stats.SlotRerollsPerDraft * choices.Count);
     }
 
-    internal static void ResetBattleState(ISndEntity entity, bool started)
+    internal static void ResetBattleState(ISndEntity entity, IStrategyContext ctx, bool started)
     {
         var board = entity.OwningSession.FindByName(Match3Keys.BoardEntityName);
         var boardScore = board?.TryGetData<int>(Match3Keys.BoardScore).value ?? 0;
+        var (hasDiff, savedDiff) = ctx.SystemBlackboard.TryGet<int>(Match3Keys.SystemDifficultyKey);
+        var difficulty = hasDiff
+            ? Match3Balance.ParseDifficulty(savedDiff)
+            : Match3Balance.ParseDifficulty(entity.TryGetData<int>(Match3Keys.BattleDifficulty).value);
 
         var initialEnemies = new List<BattleEnemyState>
         {
-            BattleRules.CreateEnemy(id: 1, stage: 1),
-            BattleRules.CreateEnemy(id: 2, stage: 1),
-            BattleRules.CreateEnemy(id: 3, stage: 1)
+            BattleRules.CreateEnemy(id: 1, stage: 1, difficulty: difficulty),
+            BattleRules.CreateEnemy(id: 2, stage: 1, difficulty: difficulty),
+            BattleRules.CreateEnemy(id: 3, stage: 1, difficulty: difficulty)
         };
         var starterWeapons = new List<OwnedWeaponState>
         {
@@ -870,12 +932,17 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         entity.SetData(Match3Keys.BattleVfxSeq, 0);
         entity.SetData(Match3Keys.BattleLonginusCounter, 0);
         entity.SetData(Match3Keys.BattleEclipseTimer, 0f);
+        entity.SetData(Match3Keys.BattleDifficulty, (int)difficulty);
+        entity.SetData(Match3Keys.BattleStageTopazGoldEarned, 0);
+        entity.SetData(Match3Keys.BattleStageScytheHeals, 0);
+        entity.SetData(Match3Keys.BattleScrollsBought, 0);
+        entity.SetData(Match3Keys.BattleStageScrollBought, false);
+        entity.SetData(Match3Keys.BattleLayerMercMask, 0);
 
         entity.SetData(Match3Keys.AugmentsOwnedJson, "[]");
         entity.SetData(Match3Keys.AugmentsPendingChoicesJson, "[]");
         entity.SetData(Match3Keys.AugmentsSlotRerollsJson, "[]");
         entity.SetData(Match3Keys.AugmentsDraftCount, 0);
-        entity.SetData(Match3Keys.AugmentsNextKillThreshold, 0);
         entity.SetData(Match3Keys.AugmentsRerollsLeft, 0);
         entity.SetData(Match3Keys.AugmentsFreezeTimer, 0f);
         entity.SetData(Match3Keys.AugmentsFreezeDamageMult, 1f);
@@ -1031,7 +1098,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         }
     }
 
-    private static bool ApplyCurseLockToRandomTile(ISndEntity board)
+    private static bool ApplyCurseLockToRandomTile(ISndEntity board, int maxLockedTiles)
     {
         var session = board.OwningSession;
         var lockedCount = 0;
@@ -1053,7 +1120,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             candidates.Add(e);
         }
 
-        if (lockedCount >= Match3Keys.BoardMaxLockedTiles || candidates.Count == 0)
+        if (lockedCount >= maxLockedTiles || candidates.Count == 0)
             return false;
 
         var victim = candidates[BoardRng.NextInt(session.SessionBlackboard, candidates.Count)];
@@ -1097,7 +1164,8 @@ public sealed class BattleResetActiveStrategy : ActiveStrategyBase
     public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input = null)
     {
         ArgumentNullException.ThrowIfNull(entity);
-        BattleControllerStrategy.ResetBattleState(entity, started: true);
+        ArgumentNullException.ThrowIfNull(ctx);
+        BattleControllerStrategy.ResetBattleState(entity, ctx, started: true);
 
         // Offer Opening Milestone Hextech Draft #1 right at the start of Stage 1!
         BattleControllerStrategy.OpenAugmentDraft(entity, [], []);

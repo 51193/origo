@@ -149,6 +149,9 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         board.SetData(Match3Keys.BoardBestCombo, 0);
         board.SetData(Match3Keys.BoardShuffles, 0);
         board.SetData(Match3Keys.BoardLastClearCount, 0);
+        board.SetData(Match3Keys.BoardPerpetualUsed, false);
+        board.SetData(Match3Keys.BoardKillForgeUsed, false);
+        board.SetData(Match3Keys.BoardLastDispatchedWaveIndex, 0);
         BoardStateHelper.CleanupTransientTurnKeys(board);
     }
 
@@ -275,10 +278,14 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         // Ensure all stationary tiles have From == Grid before applying gravity drops.
         SnapAllTilesToGrid(board);
 
-        // Compute downward gravity and top refills on the post-clear grid.
+        // Compute downward gravity and top refills on the post-clear grid (with deep-cascade anti-run damping).
         var colorCount = board.GetData<int>(Match3Keys.BoardColorCount);
+        var clearCombo = board.GetData<int>(Match3Keys.BoardCombo);
         var gravity = GravityAndShuffle.ComputeGravity(
-            grid, colorCount, max => BoardRng.NextInt(session.SessionBlackboard, max));
+            grid,
+            colorCount,
+            max => BoardRng.NextInt(session.SessionBlackboard, max),
+            Match3Balance.ShouldDampCascadeRefills(clearCombo));
 
         foreach (var drop in gravity.Drops)
         {
@@ -293,8 +300,9 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
             var augments = BoardStateHelper.GetAugmentStats(board);
             var currentCombo = board.GetData<int>(Match3Keys.BoardCombo);
             var bb = session.SessionBlackboard;
-            // Cascade fatigue soft-cap: stop spawning natural specials once combo >= 6 to avoid endless loops.
-            var specialChanceThousandths = currentCombo >= 6 ? 0 : (int)(augments.NaturalSpecialChance * 1000f);
+            // I1 subcritical cascade damping: smoothly decay natural special spawns during deep cascades.
+            var dampedChance = Match3Balance.ComputeNaturalSpecialChance(augments.NaturalSpecialChance, currentCombo);
+            var specialChanceThousandths = (int)MathF.Round(dampedChance * 1000f);
             var newMetas = new SndMetaData[gravity.Refills.Count];
             for (var i = 0; i < gravity.Refills.Count; i++)
             {
@@ -328,8 +336,8 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         var bb = board.OwningSession.SessionBlackboard;
         var augments = BoardStateHelper.GetAugmentStats(board);
         var currentCombo = board.GetData<int>(Match3Keys.BoardCombo);
-        // Cascade fatigue soft-cap: suppress 2x2 auto-bombs once combo >= 6 so chains settle cleanly.
-        if (currentCombo >= 6 && augments.Enable2x2Bomb)
+        // I1 subcritical cascade damping: suppress 2x2 auto-bombs once combo reaches fatigue threshold.
+        if (!Match3Balance.Allow2x2ForCombo(currentCombo) && augments.Enable2x2Bomb)
             augments.Enable2x2Bomb = false;
 
         var cascade = MatchResolver.Resolve(grid, nextInt: max => BoardRng.NextInt(bb, max), augments: augments);
@@ -337,7 +345,12 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         if (cascade.HasMatches)
         {
             var nextCombo = board.GetData<int>(Match3Keys.BoardCombo) + 1;
-            BeginClearPhase(board, entityMap, cascade, nextCombo, ctx);
+            // I1: During deep auto-cascades (combo >= 4), matches still clear and detonate existing specials,
+            // but stop minting fresh special tiles from random refills so the branching mean stays subcritical.
+            var regulated = Match3Balance.AllowCascadeSpecialForging(nextCombo) || cascade.Spawns.Count == 0
+                ? cascade
+                : cascade with { Spawns = [] };
+            BeginClearPhase(board, entityMap, regulated, nextCombo, ctx);
             return;
         }
 
@@ -363,6 +376,7 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
 
         board.SetData(Match3Keys.BoardCombo, 0);
         board.SetData(Match3Keys.BoardPerpetualUsed, false);
+        board.SetData(Match3Keys.BoardKillForgeUsed, false);
         BoardStateHelper.CleanupTransientTurnKeys(board);
         EnterPhase(board, Match3Keys.PhaseReady, 0f);
     }
@@ -371,6 +385,7 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
     {
         board.SetData(Match3Keys.BoardCombo, 0);
         board.SetData(Match3Keys.BoardPerpetualUsed, false);
+        board.SetData(Match3Keys.BoardKillForgeUsed, false);
         BoardStateHelper.CleanupTransientTurnKeys(board);
         EnterPhase(board, Match3Keys.PhaseReady, 0f);
         ctx.Logger.Log(LogLevel.Debug, _logTag, "Shuffle animation complete.");
@@ -422,7 +437,7 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         board.SetData(Match3Keys.BoardClearWavesJson, MatchResolver.SerializeWaves(waves));
 
         var combo = Math.Max(1, board.GetData<int>(Match3Keys.BoardCombo));
-        var waveScore = Math.Max(10, wave.Points * combo);
+        var waveScore = Match3Balance.ComputeLogComboScore(wave.Points, combo);
         _ = BoardStateHelper.BuildGrid(board, out var entityMap);
 
         var colorCounts = new int[5];
@@ -450,6 +465,7 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         board.SetData(Match3Keys.BoardLastClearNormX, avgNormX);
         board.SetData(Match3Keys.BoardLastClearNormY, avgNormY);
         board.SetData(Match3Keys.BoardLastClearedColors, string.Join(',', colorCounts));
+        board.SetData(Match3Keys.BoardLastDispatchedWaveIndex, waveIdx);
         board.SetData(Match3Keys.BoardScore, board.GetData<int>(Match3Keys.BoardScore) + waveScore);
     }
 

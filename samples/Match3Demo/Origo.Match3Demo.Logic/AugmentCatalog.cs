@@ -152,7 +152,7 @@ public static class AugmentCatalog
             AugmentRarity.Silver, MaxStacks: 2),
 
         new("topaz_gold", "Topaz Alchemist",
-            "Clearing Topaz Gold gems grants +3 bonus Gold per clear turn!",
+            "Clearing Topaz Gold gems grants +2 bonus Gold per cascade layer (up to 20g/stage).",
             AugmentRarity.Silver),
 
         new("merc_arsenal", "Sanctified Armory",
@@ -186,7 +186,7 @@ public static class AugmentCatalog
 
         new("color_reduce_4", "Prismatic Focus",
             "Reduces gem colors from 5 to 4 — massively boosts cascades & special tiles!",
-            AugmentRarity.Gold),
+            AugmentRarity.Prismatic),
 
         new("greedy_overflow", "Cleaving Overkill",
             "Excess damage spilling onto the next enemy is amplified by +35%!",
@@ -201,7 +201,7 @@ public static class AugmentCatalog
             AugmentRarity.Gold),
 
         new("overkill_detonate", "Volatile Harvest",
-            "Every enemy slain automatically forges a random Line special tile on the board!",
+            "Slaying an enemy forges 1 random Line special tile on the board (max 1 per move).",
             AugmentRarity.Gold),
 
         new("active_pinpoint_bomb", "[ACTIVE] Pinpoint Blast",
@@ -227,7 +227,7 @@ public static class AugmentCatalog
             AugmentRarity.Prismatic, PrerequisiteId: "bomb_2x2", ChainBadge: "BOMB III"),
 
         new("combo_time_dilation", "Chrono Cascade III",
-            "While gems are clearing or falling, enemy time freezes completely!",
+            "While gems are clearing or falling, enemy advance slows by 75%!",
             AugmentRarity.Prismatic, PrerequisiteId: "combo_frost_nova", ChainBadge: "CASCADE III"),
 
         new("alchemy_color_bomb", "Alchemical Prism III",
@@ -259,7 +259,7 @@ public static class AugmentCatalog
             AugmentRarity.Prismatic),
 
         new("combo_perpetual", "Perpetual Cascade II",
-            "Reaching Combo x4+ automatically forges 2 random special tiles on the board!",
+            "Reaching Combo x4+ automatically forges 1 random special tile on the board (once per move)!",
             AugmentRarity.Prismatic, PrerequisiteId: "combo_mastery_1", ChainBadge: "CASCADE II"),
 
         new("active_chaos_shuffle", "[ACTIVE] Chaos Reforge",
@@ -308,17 +308,6 @@ public static class AugmentCatalog
     /// <summary>Looks up an augment definition by ID, or returns null.</summary>
     public static AugmentDefinition? Find(string id) =>
         _byId.TryGetValue(id, out var def) ? def : null;
-
-    /// <summary>Returns the kill threshold required to trigger the <paramref name="draftIndex" />-th (0-based) augment draft.</summary>
-    public static int KillThresholdForDraft(int draftIndex) => draftIndex switch
-    {
-        0 => 2,
-        1 => 5,
-        2 => 9,
-        3 => 14,
-        4 => 20,
-        _ => 20 + (draftIndex - 4) * 7
-    };
 
     /// <summary>Computes the effective board and combat modifiers from <paramref name="ownedIds" />.</summary>
     public static AugmentBuildStats EvaluateStats(IReadOnlyList<string> ownedIds)
@@ -430,7 +419,7 @@ public static class AugmentCatalog
                     stats.ShopFreeRerolls += 2;
                     break;
                 case "topaz_gold":
-                    stats.TopazGoldPerClear += 3;
+                    stats.TopazGoldPerClear += Match3Balance.TopazGoldPerLayer;
                     break;
                 case "black_market_vip":
                     stats.ShopPriceMultiplier *= 0.80f;
@@ -506,43 +495,14 @@ public static class AugmentCatalog
         if (eligible.Count <= targetCount)
             return eligible.Select(static d => d.Id).ToList();
 
-        var prismaticRound = draftNumber >= 2;
         var pool = new List<(AugmentDefinition Def, int Weight)>(eligible.Count);
         foreach (var def in eligible)
-        {
-            var baseWeight = def.Rarity switch
-            {
-                AugmentRarity.Silver => prismaticRound ? 12 : (draftNumber == 0 ? 55 : 30),
-                AugmentRarity.Gold => prismaticRound ? 45 : (draftNumber == 0 ? 40 : 48),
-                _ => prismaticRound ? 70 : (draftNumber == 0 ? 15 : 32)
-            };
-
-            if (def.PrerequisiteId is not null)
-                baseWeight = (int)(baseWeight * 1.85f);
-
-            pool.Add((def, Math.Max(1, baseWeight)));
-        }
+            pool.Add((def, ComputeDraftWeight(def, draftNumber)));
 
         var chosen = new List<string>(targetCount);
         while (chosen.Count < targetCount && pool.Count > 0)
         {
-            var totalWeight = 0;
-            foreach (var (_, w) in pool)
-                totalWeight += w;
-
-            var roll = nextInt(totalWeight);
-            var acc = 0;
-            var pickedIndex = pool.Count - 1;
-            for (var i = 0; i < pool.Count; i++)
-            {
-                acc += pool[i].Weight;
-                if (roll < acc)
-                {
-                    pickedIndex = i;
-                    break;
-                }
-            }
-
+            var pickedIndex = PickWeightedIndex(pool, nextInt);
             chosen.Add(pool[pickedIndex].Def.Id);
             pool.RemoveAt(pickedIndex);
         }
@@ -551,8 +511,8 @@ public static class AugmentCatalog
     }
 
     /// <summary>
-    ///     Rolls a single replacement augment for an independent slot reroll, excluding all
-    ///     currently displayed choices so the slot is guaranteed to refresh cleanly.
+    ///     Rolls a single weighted replacement augment for an independent slot reroll, excluding all
+    ///     currently displayed choices while preserving draft rarity and prerequisite-chain weights.
     /// </summary>
     public static string? RollReplacementChoice(
         IReadOnlyList<string> ownedIds,
@@ -573,7 +533,7 @@ public static class AugmentCatalog
 
         var excluded = new HashSet<string>(currentChoices, StringComparer.Ordinal);
         var activeSlotsFull = activeSkills.Count >= MaxActiveSkillSlots;
-        var candidates = new List<AugmentDefinition>();
+        var pool = new List<(AugmentDefinition Def, int Weight)>();
 
         foreach (var def in _all)
         {
@@ -587,13 +547,47 @@ public static class AugmentCatalog
                 continue;
             if (minRarity.HasValue && def.Rarity < minRarity.Value)
                 continue;
-            candidates.Add(def);
+            pool.Add((def, ComputeDraftWeight(def, draftNumber)));
         }
 
-        if (candidates.Count == 0 && minRarity.HasValue)
+        if (pool.Count == 0 && minRarity.HasValue)
             return RollReplacementChoice(ownedIds, activeSkills, currentChoices, draftNumber, null, nextInt);
 
-        return candidates.Count == 0 ? null : candidates[nextInt(candidates.Count)].Id;
+        return pool.Count == 0 ? null : pool[PickWeightedIndex(pool, nextInt)].Def.Id;
+    }
+
+    private static int ComputeDraftWeight(AugmentDefinition def, int draftNumber)
+    {
+        var prismaticRound = draftNumber >= 2;
+        var baseWeight = def.Rarity switch
+        {
+            AugmentRarity.Silver => prismaticRound ? 12 : (draftNumber == 0 ? 55 : 30),
+            AugmentRarity.Gold => prismaticRound ? 45 : (draftNumber == 0 ? 40 : 48),
+            _ => prismaticRound ? 70 : (draftNumber == 0 ? 15 : 32)
+        };
+
+        if (def.PrerequisiteId is not null)
+            baseWeight = (int)(baseWeight * 1.85f);
+
+        return Math.Max(1, baseWeight);
+    }
+
+    private static int PickWeightedIndex(List<(AugmentDefinition Def, int Weight)> pool, Func<int, int> nextInt)
+    {
+        var totalWeight = 0;
+        foreach (var (_, w) in pool)
+            totalWeight += w;
+
+        var roll = nextInt(totalWeight);
+        var acc = 0;
+        for (var i = 0; i < pool.Count; i++)
+        {
+            acc += pool[i].Weight;
+            if (roll < acc)
+                return i;
+        }
+
+        return pool.Count - 1;
     }
 
     /// <summary>Serializes a list of integers (e.g. per-slot reroll counts) for SND <c>TypedData</c>.</summary>
