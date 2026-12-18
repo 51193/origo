@@ -152,6 +152,8 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             var mult = Match3Balance.ComputeThreeBucketDamageMultiplier(
                 stats, accDamageMult, combo, clearCount, freezeTimer, freezeDmgMult,
                 redMatched: colorCounts[0] > 0, isCrit);
+            if (boardColors <= 4)
+                mult *= Match3Balance.FourColorDamageMultiplier;
 
             if (stats.BlueCooldownReducePerGem > 0f && colorCounts[1] > 0 && skills.Count > 0)
             {
@@ -280,13 +282,14 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                 entity.SetData(Match3Keys.BattleMeteorCounter, meteorAcc);
             }
 
-            // I1: Volatile Harvest forges at most 1 Line special per player move (and respects cascade fatigue).
+            // I1: Volatile Harvest has a 55% chance to forge at most 1 Line special per qualifying kill-move.
             if (newKills > 0 && stats.KillForgesSpecial && board is not null &&
                 Match3Balance.AllowKillForgeForCombo(combo) &&
                 !board.TryGetData<bool>(Match3Keys.BoardKillForgeUsed).value)
             {
                 board.SetData(Match3Keys.BoardKillForgeUsed, true);
-                ForgeRandomSpecialsOnBoard(board, 1, allowBomb: false);
+                if (BoardRng.NextInt(entity.OwningSession.SessionBlackboard, 100) < Match3Balance.KillForgeSpecialChancePct)
+                    ForgeRandomSpecialsOnBoard(board, 1, allowBomb: false);
             }
 
             if (combo >= 4 && stats.Combo4ForgesSpecials && board is not null &&
@@ -376,10 +379,10 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         if (stats.HasEclipseWatch)
         {
             var eTimer = entity.TryGetData<float>(Match3Keys.BattleEclipseTimer).value + dt;
-            if (eTimer >= 10f)
+            if (eTimer >= Match3Balance.EclipseWatchIntervalSeconds)
             {
                 eTimer = 0f;
-                freezeTimer = Math.Max(freezeTimer, 2.5f);
+                freezeTimer = Math.Max(freezeTimer, Match3Balance.EclipseWatchFreezeSeconds);
                 entity.SetData(Match3Keys.AugmentsFreezeTimer, freezeTimer);
                 var eKills = BattleRules.ApplyAoeDamage(enemies, 70);
                 kills += eKills;
@@ -496,6 +499,8 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             // Tick Hex Banshee / Boss curse timers to lock random board gems (only while unfrozen).
             if (freezeTimer <= 0f && board is not null)
             {
+                var boardSize = board.TryGetData<int>(Match3Keys.BoardWidth).value;
+                var maxLocked = Match3Balance.ComputeMaxLockedTiles(difficulty, boardSize > 0 ? boardSize : Match3Keys.DefaultWidth);
                 var curseCast = false;
                 foreach (var enemy in enemies)
                 {
@@ -504,8 +509,8 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                     enemy.CurseTimer -= dt * dilationMult;
                     if (enemy.CurseTimer <= 0f)
                     {
-                        enemy.CurseTimer = enemy.IsBoss ? 5.2f : 6.0f;
-                        if (ApplyCurseLockToRandomTile(board, diffProfile.MaxLockedTiles))
+                        enemy.CurseTimer = (enemy.IsBoss ? 5.2f : 6.0f) * diffProfile.CurseIntervalMultiplier;
+                        if (ApplyCurseLockToRandomTile(board, maxLocked))
                             curseCast = true;
                     }
                 }
@@ -521,12 +526,12 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
 
         // 5. Spawn 360-degree horde packs for the current stage (+ Chapter Boss when quota spawns finish).
         spawnTimer += dt;
-        var interval = BattleRules.SpawnIntervalForWave(stage);
+        var interval = BattleRules.SpawnIntervalForWave(stage, difficulty);
         if (stageSpawned < stageQuota && enemies.Count < Match3Keys.BattleMaxConcurrentEnemies &&
             (spawnTimer >= interval || enemies.Count <= 1))
         {
             spawnTimer = 0f;
-            var packSize = BattleRules.PackSizeForStage(stage);
+            var packSize = BattleRules.PackSizeForStage(stage, difficulty);
             for (var p = 0; p < packSize && stageSpawned < stageQuota && enemies.Count < Match3Keys.BattleMaxConcurrentEnemies; p++)
             {
                 enemies.Add(BattleRules.CreateEnemy(nextId++, stage, difficulty: difficulty));
@@ -591,6 +596,15 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         {
             entity.SetData(Match3Keys.BattleVfxEventsJson, BattleRules.SerializeVfxCues(vfxCues));
             entity.SetData(Match3Keys.BattleVfxSeq, entity.TryGetData<int>(Match3Keys.BattleVfxSeq).value + 1);
+        }
+
+        // 5b. Mouse-Only Ergonomic Smart Auto-Cast for Active Skills (enabled by default, toggleable via HUD button!)
+        var autoCastEnabled = !entity.ContainsData(Match3Keys.BattleAutoCastSkills) ||
+            entity.TryGetData<bool>(Match3Keys.BattleAutoCastSkills).value;
+        if (autoCastEnabled && skills.Count > 0 && enemies.Count > 0 &&
+            string.Equals(boardPhase, Match3Keys.PhaseReady, StringComparison.Ordinal))
+        {
+            TryAutoCastReadySkill(entity, board, enemies, skills);
         }
 
         // 6. Check Stage Clear -> Wait for ALL Match-3 cascades, falling physics, and scoring to settle -> Open Black Market Shop!
@@ -1134,6 +1148,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         entity.SetData(Match3Keys.AugmentsDraftSeedCounter, 0);
         entity.SetData(Match3Keys.AugmentsPendingAfterShop, false);
         entity.SetData(Match3Keys.BattlePaused, false);
+        entity.SetData(Match3Keys.BattleAutoCastSkills, true);
 
         if (started)
         {
@@ -1188,6 +1203,117 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             entity.SetData(Match3Keys.BattleShopOffersJson, "[]");
         if (!entity.ContainsData(Match3Keys.AugmentsSlotRerollsJson))
             entity.SetData(Match3Keys.AugmentsSlotRerollsJson, "[]");
+        if (!entity.ContainsData(Match3Keys.BattleAutoCastSkills))
+            entity.SetData(Match3Keys.BattleAutoCastSkills, true);
+    }
+
+    private static void TryAutoCastReadySkill(
+        ISndEntity battle,
+        ISndEntity? board,
+        List<BattleEnemyState> enemies,
+        List<ActiveSkillSlotState> skills)
+    {
+        var minDist = float.MaxValue;
+        var hasBoss = false;
+        foreach (var e in enemies)
+        {
+            if (e.Distance < minDist)
+                minDist = e.Distance;
+            if (e.IsBoss)
+                hasBoss = true;
+        }
+
+        var lockedCount = board is not null ? CountLockedTiles(board) : 0;
+
+        foreach (var slot in skills)
+        {
+            if (slot.CooldownRemaining > 0.05f)
+                continue;
+
+            var shouldCast = false;
+            var tx = -1;
+            var ty = -1;
+
+            switch (slot.SkillId)
+            {
+                case "active_shockwave":
+                    shouldCast = minDist <= 3.2f;
+                    break;
+                case "active_time_freeze":
+                    shouldCast = minDist <= 3.5f || enemies.Count >= 6 || hasBoss;
+                    break;
+                case "active_chaos_shuffle":
+                    shouldCast = lockedCount >= 2 || enemies.Count >= 4;
+                    break;
+                case "active_pinpoint_bomb":
+                case "active_cross_laser":
+                    if (board is not null && (lockedCount > 0 || enemies.Count >= 3 || hasBoss))
+                    {
+                        (tx, ty) = PickSmartBoardTarget(board, preferLockedCluster: true);
+                        shouldCast = tx >= 0 && ty >= 0;
+                    }
+                    break;
+                case "active_prism_forge":
+                    if (board is not null && (enemies.Count >= 2 || hasBoss))
+                    {
+                        (tx, ty) = PickSmartBoardTarget(board, preferLockedCluster: false);
+                        shouldCast = tx >= 0 && ty >= 0;
+                    }
+                    break;
+            }
+
+            if (!shouldCast)
+                continue;
+
+            battle.InvokeStrategy(
+                Match3Keys.AugmentCastSkillActive,
+                JsonSerializer.Serialize(new CastSkillRequest(slot.SkillId, tx, ty)));
+            return;
+        }
+    }
+
+    private static (int X, int Y) PickSmartBoardTarget(ISndEntity board, bool preferLockedCluster)
+    {
+        var w = Math.Max(1, board.GetData<int>(Match3Keys.BoardWidth));
+        var h = Math.Max(1, board.GetData<int>(Match3Keys.BoardHeight));
+        var cx = w / 2;
+        var cy = h / 2;
+        var bestX = cx;
+        var bestY = cy;
+        var bestScore = int.MinValue;
+
+        foreach (var tile in board.OwningSession.GetEntities())
+        {
+            if (tile.IsPendingKill || tile.TryGetData<string>(Match3Keys.TileKind).value != "tile")
+                continue;
+
+            var gx = tile.GetData<int>(Match3Keys.TileGridX);
+            var gy = tile.GetData<int>(Match3Keys.TileGridY);
+            var locked = tile.TryGetData<bool>(Match3Keys.TileLocked).value;
+            var special = (SpecialKind)tile.GetData<int>(Match3Keys.TileSpecial);
+            var distCenter = Math.Abs(gx - cx) + Math.Abs(gy - cy);
+
+            int score;
+            if (preferLockedCluster)
+            {
+                score = (locked ? 100 : 0) + (special != SpecialKind.None ? 25 : 0) - distCenter * 3;
+            }
+            else
+            {
+                if (locked || special != SpecialKind.None)
+                    continue;
+                score = 50 - distCenter * 4;
+            }
+
+            if (score > bestScore)
+            {
+                bestScore = score;
+                bestX = gx;
+                bestY = gy;
+            }
+        }
+
+        return (bestX, bestY);
     }
 
     private static void EnsureBattleServices(ISndEntity entity)
@@ -1200,6 +1326,8 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             entity.AddActiveStrategy(Match3Keys.BattleReturnMenuActive);
         if (!entity.HasActiveStrategy(Match3Keys.BattleTogglePauseActive))
             entity.AddActiveStrategy(Match3Keys.BattleTogglePauseActive);
+        if (!entity.HasActiveStrategy(Match3Keys.BattleToggleAutoCastActive))
+            entity.AddActiveStrategy(Match3Keys.BattleToggleAutoCastActive);
         if (!entity.HasActiveStrategy(Match3Keys.BattleEnterEndlessActive))
             entity.AddActiveStrategy(Match3Keys.BattleEnterEndlessActive);
         if (!entity.HasActiveStrategy(Match3Keys.AugmentPickActive))
@@ -1454,6 +1582,30 @@ public sealed class BattleTogglePauseActiveStrategy : ActiveStrategyBase
             Match3Telemetry.Emit("battle_pause_toggled", new Dictionary<string, object?>
             {
                 ["paused"] = nextPaused
+            });
+        }
+
+        return ActiveStrategyResults.Ok();
+    }
+}
+
+/// <summary>ActiveStrategy toggling mouse-only smart auto-cast for equipped active skills.</summary>
+[StrategyIndex(Match3Keys.BattleToggleAutoCastActive)]
+public sealed class BattleToggleAutoCastActiveStrategy : ActiveStrategyBase
+{
+    /// <inheritdoc />
+    public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input = null)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        var current = !entity.ContainsData(Match3Keys.BattleAutoCastSkills) ||
+            entity.TryGetData<bool>(Match3Keys.BattleAutoCastSkills).value;
+        var next = !current;
+        entity.SetData(Match3Keys.BattleAutoCastSkills, next);
+        if (Match3Telemetry.HasListeners)
+        {
+            Match3Telemetry.Emit("battle_autocast_toggled", new Dictionary<string, object?>
+            {
+                ["auto_cast"] = next
             });
         }
 

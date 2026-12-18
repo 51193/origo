@@ -28,6 +28,7 @@ public static class Match3Keys
     public const string BattleStartActive = "match3.battle.start";
     public const string BattleReturnMenuActive = "match3.battle.return_menu";
     public const string BattleTogglePauseActive = "match3.battle.toggle_pause";
+    public const string BattleToggleAutoCastActive = "match3.battle.toggle_auto_cast";
     public const string BattleEnterEndlessActive = "match3.battle.enter_endless";
     public const string AugmentPickActive = "match3.augment.pick";
     public const string AugmentRerollActive = "match3.augment.reroll";
@@ -143,6 +144,7 @@ public static class Match3Keys
     public const string BattleLastBossWave = "battle.last_boss_wave";
     public const string BattleStarted = "battle.started";
     public const string BattlePaused = "battle.paused";
+    public const string BattleAutoCastSkills = "battle.auto_cast_skills";
     public const string BattleMeteorCounter = "battle.meteor_counter";
     public const string BattleMeteorSeq = "battle.meteor_seq";
     public const string BattleCurseCastSeq = "battle.curse_cast_seq";

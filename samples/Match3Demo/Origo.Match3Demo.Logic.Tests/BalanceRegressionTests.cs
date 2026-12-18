@@ -284,9 +284,12 @@ public sealed class BalanceRegressionTests
     [Fact]
     public void EscalatingScrollPricingAndBloodMoonDifficulty_WorkCorrectly()
     {
-        Assert.Equal(30, Match3Balance.ComputeScrollBaseCost(0));
-        Assert.Equal(48, Match3Balance.ComputeScrollBaseCost(1));
-        Assert.Equal(66, Match3Balance.ComputeScrollBaseCost(2));
+        Assert.Equal(34, Match3Balance.ComputeScrollBaseCost(0));
+        Assert.Equal(56, Match3Balance.ComputeScrollBaseCost(1));
+        Assert.Equal(78, Match3Balance.ComputeScrollBaseCost(2));
+        Assert.Equal(4, ArsenalCatalog.DefaultEvolveLevel);
+        Assert.Equal(10, Match3Balance.ComputeMaxLockedTiles(BattleDifficulty.BloodMoon, 9));
+        Assert.Equal(12, Match3Balance.ComputeMaxLockedTiles(BattleDifficulty.BloodMoon, 10));
 
         Assert.Equal(1.0f, ArsenalCatalog.DamageMultiplierForCopies(1));
         Assert.Equal(1.70f, ArsenalCatalog.DamageMultiplierForCopies(2));
@@ -308,6 +311,41 @@ public sealed class BalanceRegressionTests
             var offers = ArsenalCatalog.RollShopOffers([], [], [], [], 3, 5, 5, 1f, max => rng.Next(max), scrollsBought: 1, stageScrollBought: true);
             Assert.DoesNotContain(offers, static o => o.Kind == ShopOfferKind.AugmentScroll);
         }
+    }
+
+    [Fact]
+    public void AutoCastActiveSkills_TriggersSmartlyAndRespectsToggle()
+    {
+        using var host = CreateBattleHost("autocast-test-seed");
+        var session = host.Runtime.SessionManager.ForegroundSession!;
+        var battle = session.FindByName(Match3Keys.BattleEntityName)!;
+
+        StartBattleWithAugments(battle, ["active_shockwave"]);
+        Assert.True(battle.TryGetData<bool>(Match3Keys.BattleAutoCastSkills).value);
+
+        // Place an enemy within close threat range (2.5 <= 3.2): smart auto-cast should fire shockwave automatically!
+        var closeEnemy = BattleRules.CreateEnemy(id: 50, stage: 2, overrideX: 2.5f, overrideY: 0f);
+        battle.SetData(Match3Keys.BattleEnemiesJson, BattleRules.SerializeEnemies([closeEnemy]));
+
+        host.DriveFrame(0.05);
+
+        var skillsAfter = AugmentCatalog.DeserializeActiveSkills(battle.TryGetData<string>(Match3Keys.AugmentsActiveSkillsJson).value);
+        Assert.Single(skillsAfter);
+        Assert.True(skillsAfter[0].CooldownRemaining > 5f, "Auto-cast shockwave should have fired and entered cooldown.");
+        var enemiesAfter = BattleRules.DeserializeEnemies(battle.TryGetData<string>(Match3Keys.BattleEnemiesJson).value);
+        Assert.True(enemiesAfter[0].Distance > 4.0f, "Auto-cast shockwave should have knocked the close enemy back.");
+
+        // Toggle Auto-Cast OFF, reset cooldown, place close enemy again: must NOT auto-fire while manual!
+        battle.InvokeStrategy(Match3Keys.BattleToggleAutoCastActive);
+        Assert.False(battle.TryGetData<bool>(Match3Keys.BattleAutoCastSkills).value);
+        skillsAfter[0].CooldownRemaining = 0f;
+        battle.SetData(Match3Keys.AugmentsActiveSkillsJson, AugmentCatalog.SerializeActiveSkills(skillsAfter));
+        battle.SetData(Match3Keys.BattleEnemiesJson, BattleRules.SerializeEnemies([BattleRules.CreateEnemy(id: 51, stage: 2, overrideX: 2.5f, overrideY: 0f)]));
+
+        host.DriveFrame(0.05);
+
+        var skillsManual = AugmentCatalog.DeserializeActiveSkills(battle.TryGetData<string>(Match3Keys.AugmentsActiveSkillsJson).value);
+        Assert.Equal(0f, skillsManual[0].CooldownRemaining, precision: 3);
     }
 
     [Fact]
@@ -526,6 +564,7 @@ public sealed class BalanceRegressionTests
         world.RegisterStrategy(() => new BattleStartActiveStrategy());
         world.RegisterStrategy(() => new BattleReturnMenuActiveStrategy());
         world.RegisterStrategy(() => new BattleTogglePauseActiveStrategy());
+        world.RegisterStrategy(() => new BattleToggleAutoCastActiveStrategy());
         world.RegisterStrategy(() => new BattleEnterEndlessActiveStrategy());
         world.RegisterStrategy(() => new AugmentPickActiveStrategy());
         world.RegisterStrategy(() => new AugmentRerollActiveStrategy());

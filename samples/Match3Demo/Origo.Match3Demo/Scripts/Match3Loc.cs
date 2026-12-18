@@ -68,7 +68,9 @@ public static class Match3Loc
         ["hud.load"] = ("读档", "Load"),
         ["hud.del"] = ("删", "Del"),
         ["hud.empty"] = ("(空)", "(empty)"),
-        ["hud.skills_hint"] = ("主动技能 (Q/W/E)：通过海克斯强化解锁", "Active Skills (Q/W/E): Unlock via Augments"),
+        ["hud.skills_hint"] = ("主动技（智能自动施法 / 右键宝石瞬发 / QWE）", "Active Skills (Smart Auto-Cast / Right-Click Gem / QWE)"),
+        ["hud.autocast_on"] = ("⚡自动\n已开启", "⚡AUTO\nON"),
+        ["hud.autocast_off"] = ("✋手动\n右键放", "✋MANUAL\nR-CLICK"),
         ["hud.ready"] = ("就绪", "READY"),
         ["hud.aiming"] = ("瞄准中...", "AIMING..."),
         ["hud.aim_banner"] = ("正在瞄准 [{0}]：点击棋盘任意宝石释放（右键 / Esc 取消）", "AIMING [{0}]: Click any gem on the board (Right-Click / Esc to cancel)"),
@@ -145,7 +147,7 @@ public static class Match3Loc
         ["greedy_overflow"] = ("贪婪溢伤", "击杀敌人后穿透到下一名敌人的溢出伤害额外放大 +35%！", null),
         ["last_stand"] = ("绝境反击", "每局限 1 次：敌人首次触碰主角时不致死，而是将全体敌人震退回半场！", null),
         ["color_green_convert"] = ("翡翠共振", "消除绿翡翠时，随机将场上 1 颗普通宝石染成数量最多的颜色。", null),
-        ["overkill_detonate"] = ("过载收割", "击杀敌人时自动在棋盘随机锻造 1 颗射线特殊砖块（每回合最多触发 1 次）。", null),
+        ["overkill_detonate"] = ("过载收割", "击杀敌人时有 55% 概率在棋盘随机锻造 1 颗射线特殊砖块（每回合最多 1 次）。", null),
         ["active_pinpoint_bomb"] = ("【主动】定点爆破", "点击棋盘任意宝石，立刻引爆 3×3（巨型核芯为 5×5）范围！冷却 10 秒", null),
         ["active_shockwave"] = ("【主动】斥力冲击波", "立刻将所有敌人击退 3.5 格并短暂冻结！冷却 14 秒", "控场 II"),
         ["board_expand_9"] = ("巨型棋盘 I (9×9)", "棋盘实时扩展至 9×9，解锁更高连击与特殊块！解锁【10×10】。", "棋盘 I"),
@@ -169,10 +171,10 @@ public static class Match3Loc
         ["compound_chalice"] = ("复利圣杯", "战后金币利息上限从 +5 提升至 +12！", null),
         ["blood_loan"] = ("血月横财", "立刻获得 +45 金币，且全局武器伤害永久 +15%！", null),
         ["merc_commander"] = ("军团统帅", "佣兵同时部署上限 +2（最多 5 名佣兵共同作战）！", null),
-        ["master_smith"] = ("天才铁匠", "所有武器只需升至 Lv.4 即可提前在黑市进化为超级武器！", null),
+        ["master_smith"] = ("天才铁匠", "所有武器只需升至 Lv.3 即可提前在黑市进化为超级武器！", null),
         ["blood_prophet"] = ("血月预言家", "海克斯单槽刷新保底不降稀有度，且每次进入黑市赠送 2 次免费刷新！", null),
         ["god_longinus"] = ("【神兵】朗基努斯圣枪", "棱彩独有神兵：每完成 3 次三消发射贯穿 2D 全场的弑神圣光矛！", null),
-        ["god_eclipse_watch"] = ("【神兵】血月日食怀表", "棱彩独有神兵：全体敌人永久减速 25%，每 10 秒触发 2.5 秒血月时停！", null)
+        ["god_eclipse_watch"] = ("【神兵】血月日食怀表", "棱彩独有神兵：全体敌人永久减速 18%，每 14 秒触发 1.45 秒血月时停与冲击波！", null)
     };
 
     private static readonly Dictionary<string, (string NameZh, string DescZh)> _arsenalZh = new(StringComparer.Ordinal)

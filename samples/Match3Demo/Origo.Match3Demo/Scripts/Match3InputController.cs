@@ -83,6 +83,63 @@ public partial class Match3InputController : Node
     /// <summary>Cancels any active board-cell targeting mode.</summary>
     public void CancelTargeting() => PendingTargetSkillId = null;
 
+    private void TryRightClickCastSkill(Vector2 screenPos)
+    {
+        if (Match3EffectsController.GameBoxOpenAmount > 0.10f || Match3EffectsController.MenuPoseAmount > 0.08f)
+            return;
+
+        var session = _entry.Runtime.SessionManager.ForegroundSession;
+        var board = session?.FindByName(Match3Keys.BoardEntityName);
+        var battle = session?.FindByName(Match3Keys.BattleEntityName);
+        if (session is null || board is null || battle is null)
+            return;
+
+        if (!battle.TryGetData<bool>(Match3Keys.BattleStarted).value ||
+            battle.TryGetData<bool>(Match3Keys.BattlePaused).value ||
+            battle.TryGetData<bool>(Match3Keys.BattleGameOver).value ||
+            battle.TryGetData<bool>(Match3Keys.BattleShopOpen).value ||
+            BoardStateHelper.IsDraftPending(battle))
+            return;
+
+        var skills = AugmentCatalog.DeserializeActiveSkills(
+            battle.TryGetData<string>(Match3Keys.AugmentsActiveSkillsJson).value);
+        if (skills.Count == 0)
+            return;
+
+        // Find the first ready active skill; if board-targeted, cast directly on the gem under the cursor!
+        var hitName = RaycastTileEntityName(screenPos);
+        var hitEntity = hitName is not null ? session.FindByName(hitName) : null;
+
+        foreach (var slot in skills)
+        {
+            if (slot.CooldownRemaining > 0.05f)
+                continue;
+
+            var def = AugmentCatalog.Find(slot.SkillId);
+            if (def is null)
+                continue;
+
+            if (def.NeedsBoardTarget)
+            {
+                if (hitEntity is null || hitEntity.IsPendingKill)
+                    continue;
+                var gx = hitEntity.GetData<int>(Match3Keys.TileGridX);
+                var gy = hitEntity.GetData<int>(Match3Keys.TileGridY);
+                ClearSelection(session);
+                battle.InvokeStrategy(
+                    Match3Keys.AugmentCastSkillActive,
+                    JsonSerializer.Serialize(new CastSkillRequest(def.Id, gx, gy)));
+                return;
+            }
+
+            ClearSelection(session);
+            battle.InvokeStrategy(
+                Match3Keys.AugmentCastSkillActive,
+                JsonSerializer.Serialize(new CastSkillRequest(def.Id)));
+            return;
+        }
+    }
+
     private void TryTogglePause()
     {
         var session = _entry.Runtime.SessionManager.ForegroundSession;
@@ -133,9 +190,12 @@ public partial class Match3InputController : Node
 
         if (@event is InputEventMouseButton mb)
         {
-            if (mb.ButtonIndex == MouseButton.Right && mb.Pressed && PendingTargetSkillId is not null)
+            if (mb.ButtonIndex == MouseButton.Right && mb.Pressed)
             {
-                CancelTargeting();
+                if (PendingTargetSkillId is not null)
+                    CancelTargeting();
+                else
+                    TryRightClickCastSkill(mb.Position);
                 return;
             }
 

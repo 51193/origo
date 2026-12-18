@@ -930,12 +930,15 @@ public partial class Match3Hud : CanvasLayer
 
         var skillsJson = battle?.TryGetData<string>(Match3Keys.AugmentsActiveSkillsJson).value ?? "[]";
         var skills = AugmentCatalog.DeserializeActiveSkills(skillsJson);
-        var skillRenderKey = $"{_lang}|" + string.Join("|", skills.Select(s =>
+        var autoCast = battle is null
+            || !battle.ContainsData(Match3Keys.BattleAutoCastSkills)
+            || battle.TryGetData<bool>(Match3Keys.BattleAutoCastSkills).value;
+        var skillRenderKey = $"{_lang}|{autoCast}|" + string.Join("|", skills.Select(s =>
             $"{s.SkillId}:{MathF.Round(s.CooldownRemaining, 1).ToString(CultureInfo.InvariantCulture)}")) + $"|{_input.PendingTargetSkillId}";
         if (!string.Equals(skillRenderKey, _renderedSkillsKey, StringComparison.Ordinal))
         {
             _renderedSkillsKey = skillRenderKey;
-            RebuildActiveSkillBar(skills);
+            RebuildActiveSkillBar(skills, autoCast);
         }
 
         _gameOverOverlay.Visible = gameOver;
@@ -1159,7 +1162,7 @@ public partial class Match3Hud : CanvasLayer
         _shopRerollBtn.Disabled = freeRerolls <= 0 && gold < rerollCost;
     }
 
-    private void RebuildActiveSkillBar(List<ActiveSkillSlotState> skills)
+    private void RebuildActiveSkillBar(List<ActiveSkillSlotState> skills, bool autoCast)
     {
         foreach (var child in _skillBarBox.GetChildren())
             child.QueueFree();
@@ -1174,6 +1177,17 @@ public partial class Match3Hud : CanvasLayer
             });
             return;
         }
+
+        // Mouse-only Auto-Cast toggle right on the skill bar (ON by default; Right-Click board also instant-casts!)
+        var autoBtn = new Button
+        {
+            Text = Match3Loc.Tr(_lang, autoCast ? "hud.autocast_on" : "hud.autocast_off"),
+            CustomMinimumSize = new Vector2(92, 54)
+        };
+        if (autoCast)
+            GothicUiTheme.ApplyCrimsonPrimaryButton(autoBtn);
+        autoBtn.Pressed += OnToggleAutoCastPressed;
+        _skillBarBox.AddChild(autoBtn);
 
         for (var i = 0; i < skills.Count && i < _skillHotkeys.Length; i++)
         {
@@ -1254,6 +1268,13 @@ public partial class Match3Hud : CanvasLayer
     {
         var battle = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BattleEntityName);
         battle?.InvokeStrategy(Match3Keys.BattleEnterEndlessActive);
+    }
+
+    private void OnToggleAutoCastPressed()
+    {
+        Match3AudioManager.Play(Match3Sfx.UiClick);
+        var battle = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BattleEntityName);
+        battle?.InvokeStrategy(Match3Keys.BattleToggleAutoCastActive);
     }
 
     private void OnTogglePausePressed()

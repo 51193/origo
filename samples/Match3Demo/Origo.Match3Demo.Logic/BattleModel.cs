@@ -103,14 +103,18 @@ public static class BattleRules
         _ => 54 + (stage - 9) * 10
     };
 
-    /// <summary>Returns how many swarm foes spawn per wave pulse for <paramref name="stage" />.</summary>
-    public static int PackSizeForStage(int stage) => stage switch
+    /// <summary>Returns how many swarm foes spawn per wave pulse for <paramref name="stage" /> and <paramref name="difficulty" />.</summary>
+    public static int PackSizeForStage(int stage, BattleDifficulty difficulty = BattleDifficulty.Normal)
     {
-        <= 2 => 2,
-        <= 4 => 3,
-        <= 7 => 4,
-        _ => 5
-    };
+        var basePack = stage switch
+        {
+            <= 2 => 2,
+            <= 4 => 3,
+            <= 7 => 4,
+            _ => 5
+        };
+        return difficulty == BattleDifficulty.BloodMoon && stage >= 6 ? basePack + 1 : basePack;
+    }
 
     /// <summary>Returns true if <paramref name="stage" /> culminates in a Chapter Boss (Stages 3, 6, 9...).</summary>
     public static bool IsBossStage(int stage) => stage > 0 && stage % 3 == 0;
@@ -187,7 +191,7 @@ public static class BattleRules
             _ => 5200 + (tier - 3) * 2600
         };
         var maxHp = Math.Max(500, (int)MathF.Round(baseHp * profile.BossHpMultiplier));
-        var speed = Math.Min(0.36f, (0.20f + (tier - 1) * 0.025f) * profile.EnemySpeedMultiplier);
+        var speed = Math.Min(0.42f, (0.20f + (tier - 1) * 0.025f) * profile.EnemySpeedMultiplier);
         var boss = new BattleEnemyState
         {
             Id = id,
@@ -242,9 +246,12 @@ public static class BattleRules
         return dealt;
     }
 
-    /// <summary>Returns the horde pack spawn interval in seconds for <paramref name="stage" />.</summary>
-    public static float SpawnIntervalForWave(int stage) =>
-        Math.Max(1.65f, 3.1f - Math.Max(0, stage - 1) * 0.14f);
+    /// <summary>Returns the horde pack spawn interval in seconds for <paramref name="stage" /> and <paramref name="difficulty" />.</summary>
+    public static float SpawnIntervalForWave(int stage, BattleDifficulty difficulty = BattleDifficulty.Normal)
+    {
+        var baseInterval = Math.Max(1.32f, 3.05f - Math.Max(0, stage - 1) * 0.16f);
+        return Math.Max(1.05f, baseInterval * Match3Balance.GetProfile(difficulty).SpawnIntervalMultiplier);
+    }
 
     /// <summary>
     ///     Positive-only 2D quadrant vulnerability bonus: enemies in the same 2D direction

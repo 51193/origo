@@ -103,7 +103,7 @@ public static class ArsenalCatalog
     public const int MaxWeaponSlots = 4;
     public const int MaxAccessorySlots = 4;
     public const int DefaultMaxMercenaries = 3;
-    public const int DefaultEvolveLevel = 5;
+    public const int DefaultEvolveLevel = 4;
     public const int ShopShelfRows = 4;
     public const int ShopShelfCols = 3;
     public const int ShopShelfTotalSlots = ShopShelfRows * ShopShelfCols;
@@ -167,10 +167,10 @@ public static class ArsenalCatalog
             IsPrismaticExclusive: true),
 
         new("eclipse_watch", "Blood-Moon Eclipse Watch",
-            "PRISMATIC RELIC: Slows all enemies 25% and triggers periodic 2.5s Eclipse Freeze!",
+            "PRISMATIC RELIC: Slows all enemies 18% and triggers periodic 1.45s Eclipse Freeze!",
             AffinityColor: -1, PairAccessoryId: string.Empty,
             EvolvedName: "Blood-Moon Eclipse Watch",
-            EvolvedDescription: "PRISMATIC RELIC: Slows all enemies 25% and triggers periodic 2.5s Eclipse Freeze!",
+            EvolvedDescription: "PRISMATIC RELIC: Slows all enemies 18% and triggers periodic 1.45s Eclipse Freeze!",
             BaseDamage: 65, DamagePerLevel: 20, AoeRadius: 3.50f, Knockback: 0.50f, BaseCost: 99,
             IsPrismaticExclusive: true)
     ];
@@ -352,6 +352,7 @@ public static class ArsenalCatalog
                     var offer = new ShopOfferState { Kind = ShopOfferKind.Weapon, ItemId = w.Id, Cost = ScalePrice(w.BaseCost + owned.Level * 3, priceMultiplier) };
                     weaponPool.Add(offer);
                     weaponPool.Add(offer);
+                    weaponPool.Add(offer);
                 }
             }
             else if (ownedWeapons.Count < MaxWeaponSlots)
@@ -372,7 +373,10 @@ public static class ArsenalCatalog
             var offer = new ShopOfferState { Kind = ShopOfferKind.Accessory, ItemId = a.Id, Cost = ScalePrice(a.BaseCost, priceMultiplier) };
             accPool.Add(offer);
             if (ownedWeapons.Exists(w => string.Equals(w.Id, a.PairWeaponId, StringComparison.Ordinal)))
+            {
                 accPool.Add(offer);
+                accPool.Add(offer);
+            }
         }
 
         var targetAccs = RollRowStockCount(nextInt, onePct: 35, twoPct: 45);

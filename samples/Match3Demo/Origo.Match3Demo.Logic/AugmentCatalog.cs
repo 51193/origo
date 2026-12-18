@@ -438,14 +438,14 @@ public static class AugmentCatalog
                     stats.MercSpeedMultiplier += 0.25f;
                     break;
                 case "master_smith":
-                    stats.WeaponEvolveLevel = Math.Min(stats.WeaponEvolveLevel, 4);
+                    stats.WeaponEvolveLevel = Math.Min(stats.WeaponEvolveLevel, 3);
                     break;
                 case "god_longinus":
                     stats.HasLonginusSpear = true;
                     break;
                 case "god_eclipse_watch":
                     stats.HasEclipseWatch = true;
-                    stats.EnemySpeedMultiplier *= 0.75f;
+                    stats.EnemySpeedMultiplier *= Match3Balance.EclipseWatchSlowMultiplier;
                     break;
             }
         }

@@ -20,7 +20,9 @@ public sealed record DifficultyProfile(
     float BossHpMultiplier,
     int MaxLockedTiles,
     float BossFreezeSpeedFactor,
-    float BossDpsWindowRatio);
+    float BossDpsWindowRatio,
+    float SpawnIntervalMultiplier,
+    float CurseIntervalMultiplier);
 
 /// <summary>
 ///     Authoritative mathematical balance kernel enforcing the five Match3Demo invariants:
@@ -45,27 +47,53 @@ public static class Match3Balance
     /// <summary>Boss advance speed factor during the active Stasis Field ultimate skill.</summary>
     public const float BossStasisSpeedFactor = 0.15f;
 
+    /// <summary>Damage normalization factor on 4-color boards to balance ~2.4x higher per-move gem clears.</summary>
+    public const float FourColorDamageMultiplier = 0.76f;
+
+    /// <summary>Percentage chance (0..100) for Volatile Harvest to forge a Line special on a qualifying kill move.</summary>
+    public const int KillForgeSpecialChancePct = 55;
+
+    /// <summary>Cooldown interval in seconds between Blood-Moon Eclipse Watch stasis pulses.</summary>
+    public const float EclipseWatchIntervalSeconds = 14.0f;
+
+    /// <summary>Duration in seconds of each Blood-Moon Eclipse Watch stasis pulse.</summary>
+    public const float EclipseWatchFreezeSeconds = 1.45f;
+
+    /// <summary>Global enemy movement speed multiplier applied while Blood-Moon Eclipse Watch is equipped (-18% slow).</summary>
+    public const float EclipseWatchSlowMultiplier = 0.82f;
+
     private static readonly DifficultyProfile _normalProfile = new(
         BattleDifficulty.Normal,
         EnemyHpMultiplier: 1.0f,
-        EnemySpeedMultiplier: 1.0f,
+        EnemySpeedMultiplier: 1.05f,
         BossHpMultiplier: 1.0f,
         MaxLockedTiles: 6,
         BossFreezeSpeedFactor: 0.30f,
-        BossDpsWindowRatio: 0.14f);
+        BossDpsWindowRatio: 0.14f,
+        SpawnIntervalMultiplier: 1.0f,
+        CurseIntervalMultiplier: 1.0f);
 
     private static readonly DifficultyProfile _bloodMoonProfile = new(
         BattleDifficulty.BloodMoon,
-        EnemyHpMultiplier: 1.45f,
-        EnemySpeedMultiplier: 1.15f,
-        BossHpMultiplier: 1.55f,
+        EnemyHpMultiplier: 1.65f,
+        EnemySpeedMultiplier: 1.34f,
+        BossHpMultiplier: 1.70f,
         MaxLockedTiles: 8,
-        BossFreezeSpeedFactor: 0.42f,
-        BossDpsWindowRatio: 0.12f);
+        BossFreezeSpeedFactor: 0.48f,
+        BossDpsWindowRatio: 0.12f,
+        SpawnIntervalMultiplier: 0.78f,
+        CurseIntervalMultiplier: 0.75f);
 
     /// <summary>Returns the immutable <see cref="DifficultyProfile" /> for <paramref name="difficulty" />.</summary>
     public static DifficultyProfile GetProfile(BattleDifficulty difficulty) =>
         difficulty == BattleDifficulty.BloodMoon ? _bloodMoonProfile : _normalProfile;
+
+    /// <summary>
+    ///     Computes the maximum simultaneous Cursed Locks permitted on a board of size
+    ///     <paramref name="boardSize" />, scaling proportionally when expanded to 9x9 or 10x10.
+    /// </summary>
+    public static int ComputeMaxLockedTiles(BattleDifficulty difficulty, int boardSize) =>
+        GetProfile(difficulty).MaxLockedTiles + Math.Max(0, boardSize - Match3Keys.DefaultWidth) * 2;
 
     /// <summary>Converts a persisted integer difficulty code into a valid <see cref="BattleDifficulty" />.</summary>
     public static BattleDifficulty ParseDifficulty(int raw) =>
@@ -205,5 +233,5 @@ public static class Match3Balance
 
     /// <summary>I5: Escalating base cost for Hextech Contract Scrolls purchased in the Black Market Shop.</summary>
     public static int ComputeScrollBaseCost(int scrollsAlreadyBought) =>
-        30 + Math.Max(0, scrollsAlreadyBought) * 18;
+        34 + Math.Max(0, scrollsAlreadyBought) * 22;
 }

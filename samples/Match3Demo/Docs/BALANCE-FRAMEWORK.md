@@ -46,17 +46,24 @@ by `Origo.Match3Demo.Logic` (`Match3Balance.cs`) and continuously verified by
 
 4. **I4 — Smooth Threat Curves, Weapon/Mercenary Parity & Difficulty Tiers**:
    - `BattleDifficulty` offers **Normal** (accessible casual Match-3 pacing) and
-     **BloodMoon** (+45% enemy HP, +15% speed, +55% Boss HP, max 8 curse locks,
-     higher Boss freeze resilience), persisted in `SystemBlackboard`.
-   - Stage 2 keeps `PackSize = 2`, starter `silver_crossbow` fires twin silver
-     bolts, `whirl_blade` and `sanctum_hammer` honor `alchemy_tar` AoE scaling,
-     and Mercenary Copy #3 provides an immediate `2.15x` interim power boost.
+     **BloodMoon** (+65% enemy HP, +34% speed, +70% Boss HP, 0.78x spawn
+     interval, 0.75x curse interval, board-size-scaled curse lock caps, and
+     +1 mob per pack from Stage 6 onward), persisted in `SystemBlackboard`.
+   - `god_eclipse_watch` applies `-18%` slow and a `1.45s` freeze every `14s`;
+     4-color boards normalize per-wave damage by `0.76x`; `overkill_detonate`
+     has a `55%` forge chance per qualifying kill-move.
+   - Base weapons evolve at **Lv.4** (**Lv.3** with `master_smith`) and receive
+     boosted upgrade/pair-relic shop weights so super-weapon evolutions are
+     achievable without reroll spam.
+   - Active skills support **mouse-only play**: Smart Auto-Cast (enabled by
+     default, toggleable on the skill bar) plus direct Right-Click instant-cast
+     on any board gem.
 
 5. **I5 — Bounded Economy Faucets & Weighted Slot Rerolls**:
    - `topaz_gold` grants `+2g` per yellow-gem cascade layer up to `20g` per stage.
    - Post-stage `ScoreBonus` is bounded by `22 + 3 * stage`.
    - `hextech_scroll` is limited to 1 purchase per shop visit with escalating
-     base cost (`30 + 18 * scrollsBought`).
+     base cost (`34 + 22 * scrollsBought`).
    - `AugmentCatalog.RollReplacementChoice` uses the exact same draft rarity and
      prerequisite-chain weights as `GenerateDraftChoices`.
 

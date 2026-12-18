@@ -44,8 +44,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   procedural Gothic audio engine with
   26 synthesized sound effects and mute toggle, a 46-augment Hextech-style draft
   system with independent per-slot rerolls, Silver/Gold/Prismatic tiers,
-  multi-stage prerequisite chains, live board expansion (8x8 → 9x9 → 10x10), and
-  cooldown active skills (`Q`/`W`/`E`), multi-match special tiles (`LineH`,
+  multi-stage prerequisite chains, live board expansion (8x8 → 9x9 → 10x10),
+  mid-battle pause (`P`/`Esc` + HUD button), and mouse-only active skills
+  (smart auto-cast toggle, right-click gem instant-cast, and optional `Q`/`W`/`E`
+  hotkeys), multi-match special tiles (`LineH`,
   `LineV`, `Bomb3x3`, `ColorBomb`) with instant-clear sequential BFS chain
   waves, 3-phase ColorBomb Astrolabe VFX, bespoke gem-transformation animations,
   physical-fall animation barrier, a five-invariant mathematical balance
