@@ -71,12 +71,30 @@ public sealed class GodotPackedSceneNodeFactory : INodeFactory
             _cache[resourceId] = scene;
         }
 
+        if (!GodotObject.IsInstanceValid(_parent))
+            throw new ObjectDisposedException(
+                nameof(GodotPackedSceneNodeFactory),
+                $"Cannot attach node '{logicalName}' because the parent Godot node has been freed.");
+
         var node = scene.Instantiate<Node>()
             ?? throw new InvalidOperationException(
                 $"Instantiation of PackedScene '{resourceId}' for logicalName='{logicalName}' " +
                 "returned null (a script error inside the scene root).");
-        node.Name = logicalName;
-        _parent.AddChild(node);
-        return new GodotNodeHandle(node);
+        try
+        {
+            node.Name = logicalName;
+            _parent.AddChild(node);
+            return new GodotNodeHandle(node);
+        }
+        catch
+        {
+            if (GodotObject.IsInstanceValid(node))
+            {
+                node.GetParent()?.RemoveChild(node);
+                node.Free();
+            }
+
+            throw;
+        }
     }
 }

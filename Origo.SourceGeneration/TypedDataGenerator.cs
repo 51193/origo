@@ -31,7 +31,7 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
         var inputProvider = context.CompilationProvider
-            .Select((compilation, ct) => ExtractGenerationInput(compilation))
+            .Select((compilation, ct) => ExtractGenerationInput(compilation, includeLocations: false))
             .WithComparer(GenerationInputEqualityComparer.Instance);
 
         // Diagnostics are reported through a separate output that includes
@@ -42,14 +42,14 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
         // diagnostic output always runs against the current compilation.
         var diagnosticProvider = context.CompilationProvider.Select(
             (compilation, ct) => (Compilation: compilation,
-                Input: ExtractGenerationInput(compilation)));
+                Input: ExtractGenerationInput(compilation, includeLocations: true)));
 
         context.RegisterSourceOutput(inputProvider, GenerateTypedDataExtensions);
         context.RegisterSourceOutput(diagnosticProvider,
             (spc, pair) => ReportDiagnostics(spc, pair.Input));
     }
 
-    private static GenerationInput ExtractGenerationInput(Compilation compilation)
+    private static GenerationInput ExtractGenerationInput(Compilation compilation, bool includeLocations)
     {
         var isHome = IsHomeAssembly(compilation);
         var typeGroups = new List<TypeGroup>();
@@ -62,11 +62,12 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
             if (attributeData.AttributeClass?.ToDisplayString() != _attributeFullName)
                 continue;
 
-            attributeLocation ??= attributeData.ApplicationSyntaxReference?
-                .GetSyntax().GetLocation();
+            if (includeLocations)
+                attributeLocation ??= attributeData.ApplicationSyntaxReference?
+                    .GetSyntax().GetLocation();
             var startKind = ExtractStartKind(attributeData);
             var types = ExtractTypes(
-                attributeData, startKind, out var hasNullElement, out var nullElementLocation);
+                attributeData, startKind, includeLocations, out var hasNullElement, out var nullElementLocation);
             if (hasNullElement)
             {
                 hasNullInlineType = true;
@@ -87,9 +88,9 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
             IsHome = isHome,
             HasTypedDataFriendAccess = hasTypedDataFriendAccess,
             AssemblyName = compilation.AssemblyName ?? "<unknown>",
-            AdapterDiagnosticLocation = assemblyLocation,
+            AdapterDiagnosticLocation = includeLocations ? assemblyLocation : null,
             HasNullInlineType = hasNullInlineType,
-            NullInlineTypeLocation = nullInlineTypeLocation,
+            NullInlineTypeLocation = includeLocations ? nullInlineTypeLocation : null,
             TypeGroups = typeGroups
         };
     }
@@ -140,6 +141,7 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
     private static List<InlineTypeInfo> ExtractTypes(
         AttributeData attr,
         int startKind,
+        bool includeLocations,
         out bool hasNullElement,
         out Location? firstNullElementLocation)
     {
@@ -147,7 +149,9 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
         var kindOffset = 0;
         hasNullElement = false;
         firstNullElementLocation = null;
-        var attrLocation = attr.ApplicationSyntaxReference?.GetSyntax().GetLocation() ?? Location.None;
+        var attrLocation = includeLocations
+            ? (attr.ApplicationSyntaxReference?.GetSyntax().GetLocation() ?? Location.None)
+            : null;
 
         foreach (var ctorArg in attr.ConstructorArguments)
         {
@@ -191,7 +195,7 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
         return result;
     }
 
-    private static InlineTypeInfo CreateTypeInfo(ITypeSymbol typeSymbol, int rawKind, Location location)
+    private static InlineTypeInfo CreateTypeInfo(ITypeSymbol typeSymbol, int rawKind, Location? location)
     {
         var kindName = GenerateKindName(typeSymbol);
         var clrName = typeSymbol.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
@@ -212,10 +216,7 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
             TypeKind = typeSymbol.TypeKind,
             SpecialType = typeSymbol.SpecialType,
             FitsInline = IsInlineCandidate(typeSymbol),
-            Location = location,
-            LocationKey = location.SourceTree is null
-                ? location.GetLineSpan().ToString()
-                : $"{location.SourceTree.FilePath}:{location.SourceSpan.Start}-{location.SourceSpan.End}"
+            Location = location
         };
     }
 
@@ -665,8 +666,7 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
                         || tx.IsTypedReference != ty.IsTypedReference
                         || tx.TypeKind != ty.TypeKind
                         || tx.SpecialType != ty.SpecialType
-                        || tx.FitsInline != ty.FitsInline
-                        || !string.Equals(tx.LocationKey, ty.LocationKey, StringComparison.Ordinal))
+                        || tx.FitsInline != ty.FitsInline)
                         return false;
                 }
             }
@@ -701,7 +701,6 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
                     hash.Add(t.TypeKind);
                     hash.Add(t.SpecialType);
                     hash.Add(t.FitsInline);
-                    hash.Add(t.LocationKey);
                 }
             }
 
@@ -732,14 +731,6 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
         public SpecialType SpecialType { get; set; }
         public bool FitsInline { get; set; }
         public Location? Location { get; set; }
-
-        /// <summary>
-        ///     Stable string key for <see cref="Location" />, used by the
-        ///     generation-input comparer so moved-but-unchanged declarations
-        ///     are still detected (the raw <see cref="Location" /> object has
-        ///     no value equality across compilations).
-        /// </summary>
-        public string LocationKey { get; set; } = string.Empty;
     }
 
     /// <summary>

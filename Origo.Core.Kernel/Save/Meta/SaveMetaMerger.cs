@@ -38,6 +38,10 @@ internal static class SaveMetaMerger
                 if (string.IsNullOrWhiteSpace(kv.Key))
                     throw new InvalidOperationException(
                         $"Save meta contributor '{c.GetType().FullName}' returned a blank key.");
+                if (kv.Key.StartsWith(WellKnownKeys.FrameworkMetaKeyPrefix, StringComparison.OrdinalIgnoreCase))
+                    throw new ArgumentException(
+                        $"Save meta contributor '{c.GetType().FullName}' used reserved framework key prefix " +
+                        $"'{WellKnownKeys.FrameworkMetaKeyPrefix}' in key '{kv.Key}'.");
                 if (kv.Value is null)
                     throw new InvalidOperationException(
                         $"Save meta contributor '{c.GetType().FullName}' returned a null value for key '{kv.Key}'.");

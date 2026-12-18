@@ -112,7 +112,7 @@ CACHE_GODOT = _action(
     "Cache Godot binary", action="actions/cache", with_inputs=GODOT_CACHE
 )
 INSTALL_PYTHON_DEPS = _run(
-    "Install Python validation dependencies", ("python -m pip install pyyaml",)
+    "Install Python validation dependencies", ("python -m pip install pyyaml==6.0.2",)
 )
 
 JOBS = {

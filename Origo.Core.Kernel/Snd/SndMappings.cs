@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using Origo.Core.Abstractions.Logging;
 using Origo.Core.DataSource;
 using Origo.Core.Logging;
@@ -122,6 +123,30 @@ internal sealed class SndMappings
         logger.Log(LogLevel.Info, nameof(SndMappings),
             new LogMessageBuilder().AddContext("filePath", mapFilePath)
                 .Build($"Loaded {_templatePaths.Count} Snd templates."));
+    }
+
+    /// <summary>Checks whether a template with the given alias is currently loaded.</summary>
+    public bool HasTemplate(string alias)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(alias);
+        return _templateResolver is not null && _templatePaths.ContainsKey(alias);
+    }
+
+    /// <summary>
+    ///     Attempts to resolve an SndMetaData template by alias without throwing
+    ///     when templates are unloaded or the alias is missing.
+    /// </summary>
+    public bool TryResolveTemplate(string alias, [NotNullWhen(true)] out SndMetaData? metaData)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(alias);
+        if (_templateResolver is null || !_templatePaths.ContainsKey(alias))
+        {
+            metaData = null;
+            return false;
+        }
+
+        metaData = _templateResolver.Resolve(alias);
+        return true;
     }
 
     /// <summary>

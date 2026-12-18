@@ -95,14 +95,15 @@ internal sealed class SndEntityCollection<T>
 
     public void RemoveAllEntities()
     {
-        for (var i = _entities.Count - 1; i >= 0; i--)
+        var snapshot = _entities.ToArray();
+        _entities.Clear();
+        _mutationVersion++;
+        for (var i = snapshot.Length - 1; i >= 0; i--)
         {
-            var entity = _entities[i];
+            var entity = snapshot[i];
             entity.DetachFromManager();
             _detachCallback?.Invoke(entity);
         }
-        _entities.Clear();
-        _mutationVersion++;
     }
 
     public ISndEntity CreateEntity(SndMetaData metaData)

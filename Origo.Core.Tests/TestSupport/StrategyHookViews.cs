@@ -41,6 +41,8 @@ internal sealed class StrategyBeforeSaveHookView(StrategyTestContext owner, long
     public IStrategyArchiveWriteAccess ArchiveFiles { get; } =
         new StrategyBeforeSaveArchiveAccess(owner.ArchiveFileAccess, owner, windowId);
 
+    IStrategyArchiveReadAccess IStrategyReadContext.ArchiveFiles => ArchiveFiles;
+
     public IStrategyContentReadAccess Content => ((IBeforeSaveContext)owner).Content;
 
     public IBlackboard SystemBlackboard => owner.SystemBlackboard;
@@ -66,10 +68,4 @@ internal sealed class StrategyBeforeQuitHookView(StrategyTestContext owner) : IB
     public IBlackboard SystemBlackboard => owner.SystemBlackboard;
 
     public IBlackboard? ProgressBlackboard => owner.ProgressBlackboard;
-
-    public void EnqueueBusinessDeferred(Action action) => owner.EnqueueBusinessDeferred(action);
-
-    public int GetPendingPersistenceRequestCount() => owner.GetPendingPersistenceRequestCount();
-
-    public bool IsPersistenceIdle => owner.IsPersistenceIdle;
 }

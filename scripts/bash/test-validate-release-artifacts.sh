@@ -35,6 +35,9 @@ expected_assets() {
         "origo-evolution-demo-${version}-linux-x86_64.tar.gz" \
         "origo-evolution-demo-${version}-windows-x86_64.zip" \
         "origo-evolution-demo-${version}-macos-universal.zip" \
+        "origo-match3-demo-${version}-linux-x86_64.tar.gz" \
+        "origo-match3-demo-${version}-windows-x86_64.zip" \
+        "origo-match3-demo-${version}-macos-universal.zip" \
         "origo-framework-${version}.zip" \
         "origo-framework-${version}.tar.gz" \
         "nuget.config"

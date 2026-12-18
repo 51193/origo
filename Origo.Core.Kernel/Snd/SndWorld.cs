@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using Origo.Core.Abstractions.Logging;
 using Origo.Core.Abstractions.Node;
@@ -100,6 +101,24 @@ internal sealed class SndWorld : ISndWorldAccess
     {
         ArgumentNullException.ThrowIfNull(registerMappings);
         registerMappings(TypeMapping);
+    }
+
+    /// <summary>Checks whether a template with the given alias is currently loaded.</summary>
+    public bool HasTemplate(string templateAlias) => Mappings.HasTemplate(templateAlias);
+
+    /// <summary>
+    ///     Attempts to resolve and deep-clone an SndMetaData template by alias.
+    /// </summary>
+    public bool TryResolveTemplate(string templateAlias, [NotNullWhen(true)] out SndMetaData? metaData)
+    {
+        if (!Mappings.TryResolveTemplate(templateAlias, out var resolved))
+        {
+            metaData = null;
+            return false;
+        }
+
+        metaData = CloneMetaData(resolved);
+        return true;
     }
 
     /// <summary>

@@ -106,7 +106,7 @@ public readonly partial struct TypedData : IEquatable<TypedData>
 
     /// <summary>
     ///     Value equality: same kind, and equal reference values or equal
-    ///     inline bits.
+    ///     inline bits (with IEEE-754 signed zeros normalized).
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool Equals(TypedData other)
@@ -115,7 +115,7 @@ public readonly partial struct TypedData : IEquatable<TypedData>
         if (_kind == 0) return true;
         if (_ref is not null || other._ref is not null)
             return Equals(_ref, other._ref);
-        return _inlineBits == other._inlineBits;
+        return CanonicalizeInlineBits(_kind, _inlineBits) == CanonicalizeInlineBits(other._kind, other._inlineBits);
     }
 
     /// <summary>Value equality against another boxed <see cref="TypedData" />.</summary>
@@ -124,7 +124,17 @@ public readonly partial struct TypedData : IEquatable<TypedData>
 
     /// <summary>Combined hash of the kind, inline bits, and reference value.</summary>
     public override int GetHashCode() =>
-        HashCode.Combine(_kind, _inlineBits, _ref);
+        HashCode.Combine(_kind, CanonicalizeInlineBits(_kind, _inlineBits), _ref);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static long CanonicalizeInlineBits(byte kind, long bits)
+    {
+        if (kind == KindMap.Single && bits == unchecked((long)int.MinValue))
+            return 0;
+        if (kind == KindMap.Double && bits == long.MinValue)
+            return 0;
+        return bits;
+    }
 
     /// <summary>Value equality operator.</summary>
     public static bool operator ==(TypedData left, TypedData right) =>

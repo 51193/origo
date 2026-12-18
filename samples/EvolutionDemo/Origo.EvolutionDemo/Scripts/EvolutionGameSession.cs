@@ -2,7 +2,6 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using Origo.Core.Abstractions.Lifecycle;
 using Origo.EvolutionDemo.Logic.Gameplay;
 
@@ -12,7 +11,6 @@ namespace Origo.EvolutionDemo;
 public sealed class EvolutionGameSession
 {
     private const int MaxQueuedEvents = 16;
-    private static readonly ConditionalWeakTable<ISessionRun, EvolutionGameSession> RunSessions = [];
     private readonly ConcurrentQueue<string> _events = new();
     private readonly Func<ISessionManager> _sessionsProvider;
     private readonly BoxUnlockProfile _defaultProfile;
@@ -58,7 +56,7 @@ public sealed class EvolutionGameSession
     public static bool TryForSession(ISessionRun session, out EvolutionGameSession? value)
     {
         ArgumentNullException.ThrowIfNull(session);
-        return RunSessions.TryGetValue(session, out value);
+        return session.TryGetRuntimeService(out value);
     }
 
     /// <summary>Binds a session to its owning box host.</summary>
@@ -68,7 +66,7 @@ public sealed class EvolutionGameSession
     {
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(session);
-        RunSessions.AddOrUpdate(run, session);
+        run.SetRuntimeService(session);
     }
 
     /// <summary>Resolves the host registered for a session.</summary>
@@ -76,7 +74,7 @@ public sealed class EvolutionGameSession
     public static EvolutionGameSession ForSession(ISessionRun session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        return RunSessions.TryGetValue(session, out var value)
+        return session.TryGetRuntimeService<EvolutionGameSession>(out var value)
             ? value
             : throw new InvalidOperationException($"No evolution gameplay session is registered for level '{session.LevelId}'.");
     }

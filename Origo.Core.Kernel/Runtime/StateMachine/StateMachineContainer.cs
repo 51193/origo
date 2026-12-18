@@ -307,10 +307,10 @@ internal sealed class StateMachineContainer : IStateMachineContainer
 
     private IEnumerable<StackStateMachine> EnumerateMachinesInInsertionOrder()
     {
-        foreach (var key in _machineOrder)
+        foreach (var key in _machineOrder.ToArray())
         {
             if (!_machines.TryGetValue(key, out var sm))
-                throw new InvalidOperationException($"StateMachineContainer order contains missing key '{key}'.");
+                continue;
             yield return sm;
         }
     }

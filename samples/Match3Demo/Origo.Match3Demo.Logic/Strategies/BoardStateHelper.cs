@@ -21,12 +21,9 @@ public static class BoardStateHelper
         var grid = new TileCell?[width, height];
         entityMap = new Dictionary<CellPos, ISndEntity>(width * height);
 
-        foreach (var entity in board.OwningSession.GetEntities())
+        foreach (var entity in board.OwningSession.FindByData(Match3Keys.TileKind, "tile"))
         {
             if (entity.IsPendingKill)
-                continue;
-            var (isTile, kind) = entity.TryGetData<string>(Match3Keys.TileKind);
-            if (!isTile || !string.Equals(kind, "tile", StringComparison.Ordinal))
                 continue;
 
             var x = entity.GetData<int>(Match3Keys.TileGridX);
@@ -59,12 +56,7 @@ public static class BoardStateHelper
         board.SetData(Match3Keys.BoardNextTileId, serial + 1);
         var name = $"{Match3Keys.TileNamePrefix}{serial:D6}";
 
-        SndMetaData baseMeta;
-        try
-        {
-            baseMeta = ctx.Content.CloneTemplate(Match3Keys.TileTemplateKey, name);
-        }
-        catch (InvalidOperationException)
+        if (!ctx.Content.TryCloneTemplate(Match3Keys.TileTemplateKey, name, out var baseMeta))
         {
             // Headless pure-Core tests without a template map fall back to a minimal builder.
             baseMeta = new SndMetaFluentBuilder(name).Build();

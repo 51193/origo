@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using Origo.Core.Abstractions.Blackboard;
 using Origo.Core.Abstractions.Entity;
 using Origo.Core.Abstractions.Lifecycle;
@@ -64,9 +65,10 @@ public class SndEntityOwningSessionTests
     public void SndEntityFactory_Spawn_CreatesEntityAndFiresAfterSpawnHooks()
     {
         var events = new List<string>();
+        _trackingEvents.Value = events;
         var host = CreateHost(w =>
         {
-            w.RegisterStrategy(() => new TrackingStrategy(events));
+            w.RegisterStrategy(() => new TrackingStrategy());
         });
 
         SndEntityFactory.Spawn(host, CreateMetaWithStrategy("E", _trackingIdx));
@@ -79,9 +81,10 @@ public class SndEntityOwningSessionTests
     public void SndEntityFactory_SpawnMany_CreatesMultipleEntitiesAndFiresHooks()
     {
         var events = new List<string>();
+        _trackingEvents.Value = events;
         var host = CreateHost(w =>
         {
-            w.RegisterStrategy(() => new TrackingStrategy(events));
+            w.RegisterStrategy(() => new TrackingStrategy());
         });
 
         SndEntityFactory.SpawnMany(host,
@@ -139,13 +142,13 @@ public class SndEntityOwningSessionTests
     };
 
     private const string _trackingIdx = "owntest.tracking";
+    private static readonly AsyncLocal<List<string>?> _trackingEvents = new();
 
     [StrategyIndex(_trackingIdx)]
-    private sealed class TrackingStrategy(List<string> events) : LifecycleStrategyBase
+    private sealed class TrackingStrategy : LifecycleStrategyBase
     {
-        private readonly List<string>? _events = events;
-
-        public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx) => _events?.Add($"AfterSpawn:{entity.Name}");
+        public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx) =>
+            _trackingEvents.Value?.Add($"AfterSpawn:{entity.Name}");
     }
 
     private sealed class StubSessionRun : ISessionRun, IDisposable
@@ -156,6 +159,11 @@ public class SndEntityOwningSessionTests
         public ISessionManager SessionManager => throw new NotSupportedException();
         public IStateMachineContainer GetSessionStateMachines() => throw new NotSupportedException();
         public ISndEntity? FindByName(string name) => null;
+        public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByData<T>(string dataKey, T expectedValue) => [];
+        public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByStrategy(string strategyIndex) => [];
+        public void SetRuntimeService<TService>(TService service) where TService : class => throw new System.NotSupportedException();
+        public bool TryGetRuntimeService<TService>([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out TService? service) where TService : class { service = null; return false; }
+        public bool RemoveRuntimeService<TService>() where TService : class => false;
         public IReadOnlyCollection<ISndEntity> GetEntities() => [];
         public ISndEntity Spawn(SndMetaData meta) => throw new NotSupportedException();
         public void SpawnMany(params SndMetaData[] metaList) => throw new NotSupportedException();

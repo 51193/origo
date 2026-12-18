@@ -267,6 +267,8 @@ public class SessionRunLoadRollbackMaskingTests
 
         public ISndEntity? FindByName(string name) =>
             _entities.FirstOrDefault(e => string.Equals(e.Name, name, StringComparison.Ordinal));
+        public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByData<T>(string dataKey, T expectedValue) => [];
+        public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByStrategy(string strategyIndex) => [];
 
         public IReadOnlyList<SndMetaData> BuildMetaList() =>
             [.. _entities.Select(e => ((IEntityLifecycle)e).BuildMetaData())];

@@ -112,20 +112,15 @@ public partial class DemoEntry : OrigoDefaultEntry
         if (controller is null)
             return metadata;
 
-        var creatures = 0;
+        var creatureEntities = context.SceneAccess.FindByData(DemoKeys.Kind, DemoKeys.CreatureKind);
         var lineages = new HashSet<int>();
-        foreach (var entity in context.SceneAccess.GetEntities())
+        foreach (var entity in creatureEntities)
         {
-            var (isCreature, kind) = entity.TryGetData<string>(DemoKeys.Kind);
-            if (!isCreature || !string.Equals(kind, DemoKeys.CreatureKind, StringComparison.Ordinal))
-                continue;
-
-            creatures++;
             if (entity.TryGetData<int>(DemoKeys.Lineage).found)
                 lineages.Add(entity.TryGetData<int>(DemoKeys.Lineage).value);
         }
 
-        var population = creatures.ToString(CultureInfo.InvariantCulture);
+        var population = creatureEntities.Count.ToString(CultureInfo.InvariantCulture);
         metadata["demo.population"] = population;
         metadata["demo.time"] = ReadFloat(controller, DemoKeys.Time).ToString("0.0", CultureInfo.InvariantCulture);
         metadata["demo.generation"] = ReadInt(controller, DemoKeys.MaxGeneration).ToString(CultureInfo.InvariantCulture);

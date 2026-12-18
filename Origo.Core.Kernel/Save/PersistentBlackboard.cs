@@ -217,7 +217,26 @@ internal sealed class PersistentBlackboard : IBlackboard
             _metaAccess.Rename(_filePath, backupPath);
         }
 
-        _metaAccess.Rename(tempPath, _filePath);
+        try
+        {
+            _metaAccess.Rename(tempPath, _filePath);
+        }
+        catch
+        {
+            if (hadExisting && _metaAccess.FileExists(backupPath) && !_metaAccess.FileExists(_filePath))
+            {
+                try
+                {
+                    _metaAccess.Rename(backupPath, _filePath);
+                }
+                catch
+                {
+                    // Best-effort rollback; LoadFromDisk still recovers .bak.json on next startup.
+                }
+            }
+
+            throw;
+        }
 
         if (hadExisting)
             _metaAccess.Delete(backupPath);

@@ -47,6 +47,8 @@ public sealed class DataSourceConverterRegistry
         // InvalidCastException (or, worse, a silently drifted value type).
         var fallback = FindConverter(typeof(T));
         var value = fallback.ReadObject(node);
+        if (value is null && default(T) is null)
+            return default!;
         if (value is T typed)
             return typed;
         throw new InvalidOperationException(

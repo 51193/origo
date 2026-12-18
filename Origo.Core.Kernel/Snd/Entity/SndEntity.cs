@@ -24,7 +24,7 @@ namespace Origo.Core.Snd.Entity;
 ///         subscription channel for ObserverTopology, explicit implementation).
 ///     </para>
 /// </summary>
-internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSubscription, ISndEntityStrategyQuery
+internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSubscription
 {
     private const string _logTag = nameof(SndEntity);
     private readonly ActiveStrategyManager _activeStrategyManager;
@@ -129,6 +129,7 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
     public void UnmountObserverStrategy(ISndEntity target, string observerIndex)
     {
         ArgumentNullException.ThrowIfNull(target);
+        ArgumentException.ThrowIfNullOrWhiteSpace(observerIndex);
         _observerTopology.Unmount((ISndEntity)this, target, observerIndex);
     }
 
@@ -218,8 +219,6 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
     void ISndEntityRawSubscription.SubscribeDataRaw(string name, Action<ISndEntity, TypedData, TypedData> callback,
         Func<ISndEntity, TypedData, TypedData, bool>? filter) => _dataManager.Subscribe(name, callback, filter);
 
-    bool ISndEntityStrategyQuery.HasStrategyMounted(string index) => HasStrategyMounted(index);
-
     void ISndEntityRawSubscription.UnsubscribeDataRaw(string name, Action<ISndEntity, TypedData, TypedData> callback) => _dataManager.Unsubscribe(name, callback);
 
     void IEntityLifecycle.RecoverForLifecycle(SndMetaData metaData)
@@ -243,13 +242,26 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
         {
             // Each sub-manager rolls back its own partial state, but a failure
             // in a later phase (e.g. active strategy recovery) leaves the
-            // acquisitions of earlier phases (passive strategies, nodes) in
+            // acquisitions of earlier phases (passive strategies, nodes, data) in
             // place. Release everything before rethrowing so no global pool
             // reference or node handle leaks, regardless of which scene host
-            // invoked this method. All releases are idempotent.
+            // invoked this method. All releases are idempotent; rollback cleanup
+            // failures must not mask the original recovery error.
             _activeStrategyManager.ReleaseAll();
             _strategyManager.ReleaseStrategiesOnly();
-            _nodeHost.Release();
+            try
+            {
+                _nodeHost.Release();
+            }
+            catch (Exception cleanupEx)
+            {
+                _logger.Log(LogLevel.Warning, _logTag,
+                    new LogMessageBuilder()
+                        .AddContext("entityName", Name)
+                        .Build($"Node rollback release after recovery failure failed: {cleanupEx.Message}"));
+            }
+
+            _dataManager.Release();
             throw;
         }
     }
@@ -287,8 +299,14 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
 
     void IEntityLifecycle.TeardownOnly()
     {
-        _nodeHost.Release();
-        _dataManager.Release();
+        try
+        {
+            _nodeHost.Release();
+        }
+        finally
+        {
+            _dataManager.Release();
+        }
     }
 
     void IEntityLifecycle.TeardownObserverBindings() =>

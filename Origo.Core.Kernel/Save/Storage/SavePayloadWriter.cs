@@ -91,7 +91,8 @@ internal static class SavePayloadWriter
 
     public static void WriteToCurrent(
         SaveFileHandle handle,
-        SaveGamePayload payload)
+        SaveGamePayload payload,
+        bool keepTransactionMarker = false)
     {
         ArgumentNullException.ThrowIfNull(handle);
         ArgumentNullException.ThrowIfNull(payload);
@@ -137,7 +138,8 @@ internal static class SavePayloadWriter
         // the rejected state.
         PruneStaleLevelDirectories(handle, currentRel, payload.Levels);
 
-        handle.MetaAccess.Delete(markerAbs);
+        if (!keepTransactionMarker)
+            handle.MetaAccess.Delete(markerAbs);
     }
 
     internal static void EnsureNoCaseVariantLevelDirectory(

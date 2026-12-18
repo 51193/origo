@@ -1,4 +1,3 @@
-using Origo.Core.Abstractions.Logging;
 using Origo.Core.Abstractions.Snd;
 
 namespace Origo.Core.Snd;
@@ -13,11 +12,8 @@ namespace Origo.Core.Snd;
 ///     invoked from this save phase (for example a spawned entity's
 ///     <c>AfterSpawn</c>) are also rejected.
 /// </summary>
-public interface IBeforeSaveContext : ISndBlackboardAccess, ISndDeferredActions
+public interface IBeforeSaveContext : IStrategyReadContext, ISndDeferredActions
 {
-    /// <summary>Structured logger for save-hook diagnostics.</summary>
-    ILogger Logger { get; }
-
     /// <summary>
     ///     Save-scoped extra/ file access. Reads stay available; writes are
     ///     accepted only during the save window that created this context.
@@ -25,8 +21,5 @@ public interface IBeforeSaveContext : ISndBlackboardAccess, ISndDeferredActions
     ///     mutate <c>current/</c> after its snapshot is installed or during a
     ///     later save.
     /// </summary>
-    IStrategyArchiveWriteAccess ArchiveFiles { get; }
-
-    /// <summary>Read-only static content access and template cloning.</summary>
-    IStrategyContentReadAccess Content { get; }
+    new IStrategyArchiveWriteAccess ArchiveFiles { get; }
 }

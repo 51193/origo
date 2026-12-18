@@ -5,7 +5,13 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 
-SHELL_FILES=(scripts/bash/*.sh dotnet .githooks/*)
+SHELL_FILES=(
+    scripts/bash/*.sh
+    samples/EvolutionDemo/Origo.EvolutionDemo/*.sh
+    samples/Match3Demo/Origo.Match3Demo/*.sh
+    dotnet
+    .githooks/*
+)
 
 for script in "${SHELL_FILES[@]}"; do
     bash -n "$script"

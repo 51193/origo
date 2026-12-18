@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using Origo.Core.Abstractions.Blackboard;
 using Origo.Core.Abstractions.Entity;
 using Origo.Core.Abstractions.StateMachine;
@@ -50,6 +51,37 @@ public interface ISessionRun
 
     /// <summary>Get all entities currently in this session.</summary>
     IReadOnlyCollection<ISndEntity> GetEntities();
+
+    /// <summary>
+    ///     Finds all entities in this session whose typed data entry for
+    ///     <paramref name="dataKey" /> equals <paramref name="expectedValue" />.
+    /// </summary>
+    IReadOnlyList<ISndEntity> FindByData<T>(string dataKey, T expectedValue);
+
+    /// <summary>
+    ///     Finds all entities in this session that currently have the lifecycle
+    ///     strategy <paramref name="strategyIndex" /> mounted.
+    /// </summary>
+    IReadOnlyList<ISndEntity> FindByStrategy(string strategyIndex);
+
+    // ── Non-serialized session runtime services ──
+
+    /// <summary>
+    ///     Registers or replaces a non-serialized, session-scoped runtime
+    ///     service or cache object keyed by <typeparamref name="TService" />.
+    ///     Cleared automatically when the session is disposed or reset on load failure.
+    /// </summary>
+    void SetRuntimeService<TService>(TService service) where TService : class;
+
+    /// <summary>
+    ///     Retrieves a previously registered session-scoped runtime service.
+    /// </summary>
+    bool TryGetRuntimeService<TService>([NotNullWhen(true)] out TService? service) where TService : class;
+
+    /// <summary>
+    ///     Removes a session-scoped runtime service if present.
+    /// </summary>
+    bool RemoveRuntimeService<TService>() where TService : class;
 
     /// <summary>Spawn a new entity from metadata into this session.</summary>
     ISndEntity Spawn(SndMetaData meta);

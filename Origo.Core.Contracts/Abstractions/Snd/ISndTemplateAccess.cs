@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using Origo.Core.DataSource;
 using Origo.Core.Snd.Metadata;
 
@@ -13,8 +14,23 @@ namespace Origo.Core.Abstractions.Snd;
 /// </summary>
 public interface ISndTemplateAccess
 {
+    /// <summary>Checks whether a template with the given key is currently loaded.</summary>
+    bool HasTemplate(string templateKey);
+
     /// <summary>Clone a template and optionally override the name, for batch entity creation.</summary>
     SndMetaData CloneTemplate(string templateKey, string? overrideName = null);
+
+    /// <summary>
+    ///     Attempts to clone a loaded template by key without throwing when the
+    ///     template map is unloaded or the key does not exist.
+    /// </summary>
+    bool TryCloneTemplate(string templateKey, [NotNullWhen(true)] out SndMetaData? metaData);
+
+    /// <summary>
+    ///     Attempts to clone a loaded template by key and optionally override
+    ///     the entity name, returning <c>false</c> when unavailable.
+    /// </summary>
+    bool TryCloneTemplate(string templateKey, string? overrideName, [NotNullWhen(true)] out SndMetaData? metaData);
 
     /// <summary>
     ///     Resolves a JSON array into entity metadata, expanding template

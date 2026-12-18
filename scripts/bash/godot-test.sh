@@ -118,7 +118,8 @@ if [[ $EXIT_CODE -eq 0 ]]; then
     # gate so those integration-level assertions cannot rot outside CI.
     DEMO_SMOKE_HOME="$(mktemp -d "${TMPDIR:-/tmp}/origo-demo-smoke.XXXXXX")"
     DEMO_CONTINUE_HOME="$(mktemp -d "${TMPDIR:-/tmp}/origo-demo-continue.XXXXXX")"
-    trap 'rm -rf "$DEMO_SMOKE_HOME" "$DEMO_CONTINUE_HOME"' EXIT
+    MATCH3_SMOKE_HOME="$(mktemp -d "${TMPDIR:-/tmp}/origo-match3-smoke.XXXXXX")"
+    trap 'rm -rf "$DEMO_SMOKE_HOME" "$DEMO_CONTINUE_HOME" "$MATCH3_SMOKE_HOME"' EXIT
     echo ""
     echo "Building Evolution Demo for the headless acceptance smoke..."
     dotnet build "$ROOT/samples/EvolutionDemo/Origo.EvolutionDemo/Origo.EvolutionDemo.csproj"         --configuration Debug --nologo --verbosity quiet
@@ -140,6 +141,29 @@ if [[ $EXIT_CODE -eq 0 ]]; then
     set -e
     printf '%s\n' "$DEMO_CONTINUE_OUTPUT"
     require_demo_continue_markers "$DEMO_CONTINUE_EXIT" "$DEMO_CONTINUE_OUTPUT" 2 || exit 1
+
+    echo ""
+    echo "Building Match-3 Demo for the headless acceptance smoke..."
+    dotnet build "$ROOT/samples/Match3Demo/Origo.Match3Demo/Origo.Match3Demo.csproj" --configuration Debug --nologo --verbosity quiet
+    echo "Running Match-3 Demo headless acceptance smoke..."
+    set +e
+    MATCH3_OUTPUT=$(MATCH3_DEMO_SMOKE_HOME="$MATCH3_SMOKE_HOME" \
+        bash "$ROOT/samples/Match3Demo/Origo.Match3Demo/run-demo.sh" --no-build --headless 2>&1)
+    MATCH3_EXIT=$?
+    set -e
+    printf '%s\n' "$MATCH3_OUTPUT"
+    if [[ "$MATCH3_EXIT" -ne 0 ]]; then
+        echo "Match-3 Demo smoke FAILED (exit code: $MATCH3_EXIT)." >&2
+        exit 1
+    fi
+    if [[ "$MATCH3_OUTPUT" != *"MATCH3_SMOKE_OK"* ]]; then
+        echo "Match-3 Demo smoke FAILED: missing MATCH3_SMOKE_OK marker." >&2
+        exit 1
+    fi
+    if [[ "$MATCH3_OUTPUT" == *"ObjectDB instances were leaked"* ]]; then
+        echo "Match-3 Demo smoke FAILED: Godot reported leaked ObjectDB instances." >&2
+        exit 1
+    fi
 fi
 
 exit $EXIT_CODE

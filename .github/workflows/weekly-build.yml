@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           fetch-depth: 0
@@ -136,6 +136,9 @@ jobs:
               "origo-evolution-demo-${version}-linux-x86_64.tar.gz" \
               "origo-evolution-demo-${version}-windows-x86_64.zip" \
               "origo-evolution-demo-${version}-macos-universal.zip" \
+              "origo-match3-demo-${version}-linux-x86_64.tar.gz" \
+              "origo-match3-demo-${version}-windows-x86_64.zip" \
+              "origo-match3-demo-${version}-macos-universal.zip" \
               "origo-framework-${version}.zip" \
               "origo-framework-${version}.tar.gz" \
               "nuget.config" \

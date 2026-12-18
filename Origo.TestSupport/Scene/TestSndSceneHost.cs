@@ -62,6 +62,21 @@ public sealed class TestSndSceneHost : ISndSceneHost
     }
 
     /// <inheritdoc/>
+    public IReadOnlyList<ISndEntity> FindByData<T>(string dataKey, T expectedValue)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(dataKey);
+        var comparer = EqualityComparer<T>.Default;
+        return [.. _entities.Where(e => e.TryGetData<T>(dataKey, out var actual) && comparer.Equals(actual!, expectedValue))];
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ISndEntity> FindByStrategy(string strategyIndex)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(strategyIndex);
+        return [.. _entities.Where(e => e.HasStrategy(strategyIndex))];
+    }
+
+    /// <inheritdoc/>
     public void ProcessAll(double delta)
     {
     }

@@ -190,6 +190,11 @@ public class ObserverTopologyBenchmarkTests(ITestOutputHelper output)
 
         public Origo.Core.Abstractions.Entity.ISndEntity? FindByName(string name) => null;
         public IReadOnlyCollection<Origo.Core.Abstractions.Entity.ISndEntity> GetEntities() => [];
+        public IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByData<T>(string dataKey, T expectedValue) => [];
+        public IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByStrategy(string strategyIndex) => [];
+        public void SetRuntimeService<TService>(TService service) where TService : class => throw new NotSupportedException();
+        public bool TryGetRuntimeService<TService>([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out TService? service) where TService : class { service = null; return false; }
+        public bool RemoveRuntimeService<TService>() where TService : class => false;
         public Origo.Core.Abstractions.Entity.ISndEntity Spawn(Origo.Core.Snd.Metadata.SndMetaData meta) =>
             throw new NotSupportedException();
         public void SpawnMany(params Origo.Core.Snd.Metadata.SndMetaData[] metaList) =>

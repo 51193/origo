@@ -36,10 +36,10 @@ public static class PathUtility
             return path.Length == 0 ? path : path[..1];
         }
 
-        // "C:\" trims to the drive-relative "C:"; keep the separator so the
-        // result stays an absolute root.
+        // "C:\" trims to the drive-relative "C:"; keep a single separator so the
+        // result stays an absolute root without extra trailing separators.
         if (trimmed.Length == 2 && trimmed[1] == ':' && char.IsLetter(trimmed[0]))
-            return path;
+            return path.Length > 2 ? path[..3] : path;
 
         return trimmed;
     }
@@ -65,25 +65,30 @@ public static class PathUtility
 
         // The traversal guard applies to every branch, including an empty
         // base (where Combine would otherwise pass the relative path
-        // through untouched) and scheme roots.
+        // through untouched) and scheme roots. Check exact path segments so
+        // legitimate names like "save.." or "foo../a.json" are not rejected.
         if (relativePath.Contains("..", StringComparison.Ordinal))
         {
             var normalized = relativePath.Replace('\\', '/');
-            if (normalized.Contains("../", StringComparison.Ordinal)
-                || normalized.EndsWith("..", StringComparison.Ordinal))
-                throw new ArgumentException(
-                    $"Relative path must not contain path traversal sequences: '{relativePath}'",
-                    nameof(relativePath));
+            foreach (var segment in normalized.Split('/'))
+            {
+                if (segment == "..")
+                    throw new ArgumentException(
+                        $"Relative path must not contain path traversal sequences: '{relativePath}'",
+                        nameof(relativePath));
+            }
         }
 
         if (basePath.Length == 0)
             return relativePath;
 
+        var trimmedRelative = relativePath.TrimStart('/', '\\');
+
         // A scheme root ("user://", "user:///") must keep its double slash;
         // trimming it would produce the invalid "user:/" prefix.
         if (TryGetSchemeRoot(basePath, out var schemeRoot))
-            return $"{schemeRoot}{relativePath.TrimStart('/')}";
-        return $"{basePath.TrimEnd('/', '\\')}/{relativePath.TrimStart('/')}";
+            return $"{schemeRoot}{trimmedRelative}";
+        return $"{basePath.TrimEnd('/', '\\')}/{trimmedRelative}";
     }
 
     /// <summary>
@@ -94,7 +99,10 @@ public static class PathUtility
     {
         root = string.Empty;
         var schemeIndex = path.IndexOf("://", StringComparison.Ordinal);
-        if (schemeIndex <= 0)
+        // Require a multi-character scheme (e.g. "user://", "res://") so a
+        // single-letter Windows drive root with extra slashes ("C:///") is not
+        // misclassified as a scheme root ("C://").
+        if (schemeIndex <= 1)
             return false;
         for (var index = schemeIndex + 3; index < path.Length; index++)
         {

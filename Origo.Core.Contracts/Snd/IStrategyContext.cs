@@ -1,4 +1,3 @@
-using Origo.Core.Abstractions.Logging;
 using Origo.Core.Abstractions.Snd;
 using Origo.Core.Abstractions.StateMachine;
 
@@ -13,11 +12,8 @@ namespace Origo.Core.Snd;
 ///     bootstrap, shutdown, console submission, and static resource writes) is
 ///     deliberately host/UI-only and absent here.
 /// </summary>
-public interface IStrategyContext : ISndBlackboardAccess, ISndDeferredActions
+public interface IStrategyContext : IStrategyReadContext, ISndDeferredActions
 {
-    /// <summary>Structured logger for strategy diagnostics.</summary>
-    ILogger Logger { get; }
-
     /// <summary>
     ///     Progress-level string-stack state machine container; null when no
     ///     progress run is active. Container and machine mutations are rejected
@@ -25,10 +21,4 @@ public interface IStrategyContext : ISndBlackboardAccess, ISndDeferredActions
     ///     runtime hooks invoked from that phase; reads remain available.
     /// </summary>
     IStateMachineContainer? ProgressStateMachines { get; }
-
-    /// <summary>Read-only access to the active save's extra/ files.</summary>
-    IStrategyArchiveReadAccess ArchiveFiles { get; }
-
-    /// <summary>Read-only static content access and template cloning.</summary>
-    IStrategyContentReadAccess Content { get; }
 }
