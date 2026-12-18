@@ -25,14 +25,17 @@
   are stamped by `.github/workflows/release.yml` on a **tag-only release
   commit**; the workflow never pushes commits back to `main`.
 
-## 3. Release Artifacts (17 Assets)
+## 3. Release Artifacts (12 Archives)
 
-Each formal or snapshot release publishes 17 verified assets (enforced by
-`scripts/bash/validate-release-artifacts.sh`):
+Each formal or snapshot release publishes 12 verified archive assets (enforced
+by `scripts/bash/validate-release-artifacts.sh`); loose `.nupkg` files and
+`nuget.config` are bundled inside the framework archives rather than attached
+individually:
 
-- 4 framework NuGet packages (`Origo.Core.Contracts`, `Origo.Core`,
-  `Origo.GodotAdapter`, `Origo.ConsoleBridge`) + 4 `.snupkg` symbol packages
-- 3 standalone framework archives (Linux, Windows, macOS)
+- 2 framework bundle archives (`origo-framework-<ver>.zip`, `.tar.gz` —
+  containing all 4 NuGet packages, `nuget.config`, `README.txt`, `SHA256SUMS`)
+- 2 documentation snapshot archives (`origo-docs-<ver>.zip`, `.tar.gz`)
+- 2 source archives (`origo-source-<ver>.zip`, `.tar.gz`)
 - 3 playable Evolution Demo archives (Linux, Windows, macOS)
 - 3 playable Match-3 Demo archives (Linux, Windows, macOS)
 
@@ -50,7 +53,7 @@ Before tagging `vx.y.z` from `main`:
    release readiness.
 5. Run full `bash scripts/bash/ci.sh` and `bash scripts/bash/lint-commits.sh`.
 6. Dispatch `.github/workflows/release.yml` (or push tag `vx.y.z` once ready)
-   and verify all 17 assets, NuGet packages, and GitHub Release notes.
+   and verify all 12 archive assets and GitHub Release notes.
 
 ## 5. Weekly Snapshots
 

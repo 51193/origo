@@ -298,34 +298,34 @@ jobs:
         run: bash scripts/bash/package-consumer-smoke.sh
 
       - name: Pack Origo.Core.Contracts
-        run: dotnet pack Origo.Core.Contracts/Origo.Core.Contracts.csproj --no-build --configuration Release --output ./artifacts
+        run: dotnet pack Origo.Core.Contracts/Origo.Core.Contracts.csproj --no-build --configuration Release --output ./packages-staging
 
       - name: Pack Origo.Core
-        run: dotnet pack Origo.Core/Origo.Core.csproj --no-build --configuration Release --output ./artifacts
+        run: dotnet pack Origo.Core/Origo.Core.csproj --no-build --configuration Release --output ./packages-staging
 
       - name: Pack Origo.GodotAdapter
-        run: dotnet pack Origo.GodotAdapter/Origo.GodotAdapter.csproj --no-build --configuration Release --output ./artifacts
+        run: dotnet pack Origo.GodotAdapter/Origo.GodotAdapter.csproj --no-build --configuration Release --output ./packages-staging
 
       - name: Pack Origo.ConsoleBridge
-        run: dotnet pack Origo.ConsoleBridge/Origo.ConsoleBridge.csproj --no-build --configuration Release --output ./artifacts
+        run: dotnet pack Origo.ConsoleBridge/Origo.ConsoleBridge.csproj --no-build --configuration Release --output ./packages-staging
 
       - name: Normalize Origo package dependency ranges
         env:
           TAG: ${{ steps.resolve-tag.outputs.tag }}
-        run: python3 scripts/python/normalize_package_dependencies.py ./artifacts "${TAG#v}"
+        run: python3 scripts/python/normalize_package_dependencies.py ./packages-staging "${TAG#v}"
 
       - name: Validate release package set
         env:
           TAG: ${{ steps.resolve-tag.outputs.tag }}
-        run: bash scripts/bash/validate-release-packages.sh ./artifacts "${TAG#v}"
+        run: bash scripts/bash/validate-release-packages.sh ./packages-staging "${TAG#v}"
 
-      - name: Copy NuGet config to artifacts
-        run: cp nuget.config.example ./artifacts/nuget.config
+      - name: Copy NuGet config to package staging
+        run: cp nuget.config.example ./packages-staging/nuget.config
 
       - name: Package framework artifacts
         env:
           TAG: ${{ steps.resolve-tag.outputs.tag }}
-        run: bash scripts/bash/package-framework-artifacts.sh ./artifacts "${TAG#v}"
+        run: bash scripts/bash/package-framework-artifacts.sh ./packages-staging "${TAG#v}" ./artifacts
 
       - name: Package documentation snapshot
         env:
