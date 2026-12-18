@@ -52,17 +52,20 @@ public partial class Match3EffectsController : Node
     /// <summary>Optional deterministic scrub override in [0, 1] used exclusively by automated visual audits.</summary>
     public static float? AuditTransitionOverride { get; set; }
 
+    /// <summary>Optional deterministic shroud hover override in [0, 1] used exclusively by automated visual audits.</summary>
+    public static float? AuditShroudHoverOverride { get; set; }
+
     /// <summary>Current live smooth Blood-Moon atmosphere blend in [0, 1].</summary>
     public static float BloodMoonBlend { get; private set; }
 
     /// <summary>Seated first-person hunter camera eye position facing the shrouded box &amp; arched window.</summary>
-    public static readonly Vector3 SeatedCameraOrigin = new(5.55f, -20.8f, 6.2f);
+    public static readonly Vector3 SeatedCameraOrigin = new(5.55f, -23.0f, 7.1f);
 
     /// <summary>Seated camera X-pitch in degrees (looking smoothly across the desk toward the window).</summary>
-    public const float SeatedCameraPitchDeg = 71.0f;
+    public const float SeatedCameraPitchDeg = 69.5f;
 
     /// <summary>Seated camera vertical FOV in degrees.</summary>
-    public const float SeatedCameraFov = 54.0f;
+    public const float SeatedCameraFov = 54.5f;
 
     private readonly Match3Entry _entry;
     private readonly List<ActiveShard> _shards = [];
@@ -84,6 +87,8 @@ public partial class Match3EffectsController : Node
     private float _baseCameraFov = 42.5f;
     private float _shakeTrauma;
     private OmniLight3D? _boxInteriorLight;
+    private OmniLight3D? _boxLeftWingLight;
+    private OmniLight3D? _boxRightWingLight;
     private OmniLight3D? _deskCandleLight;
     private DirectionalLight3D? _keyLight;
     private GothicCharacterFactory.MoonlightAtmosphereRig? _moonRig;
@@ -306,6 +311,11 @@ public partial class Match3EffectsController : Node
             _boxInteriorLight = existingBox.GetNodeOrNull<OmniLight3D>("BoxInteriorLight");
         }
 
+        if (_boxLeftWingLight is null || !GodotObject.IsInstanceValid(_boxLeftWingLight))
+            _boxLeftWingLight = stage.GetNodeOrNull<OmniLight3D>("GameBoxInterior/BoxLeftWingLight");
+        if (_boxRightWingLight is null || !GodotObject.IsInstanceValid(_boxRightWingLight))
+            _boxRightWingLight = stage.GetNodeOrNull<OmniLight3D>("GameBoxInterior/BoxRightWingLight");
+
         if (_deskCandleLight is null || !GodotObject.IsInstanceValid(_deskCandleLight))
             _deskCandleLight = stage.GetNodeOrNull<OmniLight3D>("GameBoxInterior/StudyTableProps/DeskCandlestick/DeskCandleLight");
 
@@ -395,19 +405,21 @@ public partial class Match3EffectsController : Node
         var liftT = Mathf.Clamp(_menuTransitionProgress / 0.86f, 0f, 1f);
         ClothLiftAmount = liftT * liftT * (3f - 2f * liftT);
 
-        // Phase B [0.12 .. 1.00]: Camera rises smoothly along a curved arc from seated hunter POV into overhead gameplay POV
-        var camT = Mathf.Clamp((_menuTransitionProgress - 0.12f) / 0.88f, 0f, 1f);
-        var camEase = camT * camT * camT * (camT * (camT * 6f - 15f) + 10f);
+        // Phase B [0.15 .. 1.00]: Camera rises smoothly along a forward-leaning Bezier arc from seated hunter POV into overhead gameplay POV
+        var camT = Mathf.Clamp((_menuTransitionProgress - 0.15f) / 0.85f, 0f, 1f);
+        var camEase = camT * camT * (3f - 2f * camT);
         MenuPoseAmount = 1f - camEase;
         IsMenuTransitioning = _menuTransitionProgress > 0.005f && _menuTransitionProgress < 0.995f;
 
         // Smooth hover ripple on the shroud while in Main Menu
-        var hoverGoal = MenuPoseAmount > 0.75f ? ShroudHoverTarget : 0f;
-        _shroudHoverSmooth = Mathf.Lerp(_shroudHoverSmooth, hoverGoal, MathF.Min(1f, dt * 8.5f));
+        var hoverGoal = AuditShroudHoverOverride ?? (MenuPoseAmount > 0.75f ? ShroudHoverTarget : 0f);
+        _shroudHoverSmooth = AuditShroudHoverOverride.HasValue
+            ? hoverGoal
+            : Mathf.Lerp(_shroudHoverSmooth, hoverGoal, MathF.Min(1f, dt * 8.5f));
 
         if (_shroudRig is not null && GodotObject.IsInstanceValid(_shroudRig.Root))
         {
-            var visible = ClothLiftAmount < 0.992f;
+            var visible = ClothLiftAmount < 0.88f;
             _shroudRig.Root.Visible = visible;
             if (visible)
             {
@@ -416,7 +428,7 @@ public partial class Match3EffectsController : Node
                 _shroudRig.ClothShader.SetShaderParameter("u_time", _elapsed);
                 _shroudRig.ClothShader.SetShaderParameter("u_blood_moon", _bloodMoonBlend);
 
-                var showTassels = ClothLiftAmount < 0.24f;
+                var showTassels = ClothLiftAmount < 0.05f;
                 for (var i = 0; i < _shroudRig.CornerTassels.Count; i++)
                 {
                     var tNode = _shroudRig.CornerTassels[i];
@@ -425,26 +437,82 @@ public partial class Match3EffectsController : Node
                     tNode.Visible = showTassels;
                     if (showTassels)
                     {
-                        // Front tassels lift lightly with hover and fade out cleanly once cloth starts sweeping
-                        var isFront = i < 2;
-                        var baseZ = -4.84f + (isFront ? _shroudHoverSmooth * 0.48f : 0f) + ClothLiftAmount * 4.5f;
+                        // Corner tassels stay tucked gently beneath the waterfall pleats (ZERO sharp bottom-left gold poke!)
+                        var baseY = i < 2 ? -6.24f : 6.24f;
                         var pos = tNode.Position;
-                        tNode.Position = new Vector3(pos.X, pos.Y, baseZ);
+                        tNode.Position = new Vector3(pos.X, baseY, -4.90f);
                     }
                 }
 
                 if (GodotObject.IsInstanceValid(_shroudRig.HoverLight))
                 {
                     var crestFade = 1f - ClothLiftAmount;
-                    _shroudRig.HoverLight.LightEnergy = (0.48f + 0.85f * _shroudHoverSmooth) * crestFade;
+                    _shroudRig.HoverLight.LightEnergy = (0.36f + 1.15f * _shroudHoverSmooth) * crestFade;
+                }
+
+                if (GodotObject.IsInstanceValid(_shroudRig.HoverPeekLight))
+                {
+                    // Warm golden spotlight revealing the full ornate antique-brass keyhole & pull-ring under the hover arch in 02!
+                    var peekFade = 1f - MathF.Min(1f, ClothLiftAmount * 8f);
+                    _shroudRig.HoverPeekLight.LightEnergy = 3.65f * _shroudHoverSmooth * peekFade;
+                }
+
+                if (GodotObject.IsInstanceValid(_shroudRig.HoverCastShadow))
+                {
+                    var shadowAlpha = _shroudHoverSmooth * (1f - MathF.Min(1f, ClothLiftAmount * 8f)) * 0.90f;
+                    _shroudRig.HoverCastShadow.Visible = shadowAlpha > 0.02f;
+                    _shroudRig.HoverCastShadowMat.AlbedoColor = new Color(0.004f, 0.002f, 0.006f, shadowAlpha);
+                }
+
+                // Grounded velvet-to-box cast shadow hugging the diagonal rising hem across the exposed walnut chest face during early peel (04)!
+                if (GodotObject.IsInstanceValid(_shroudRig.LiftCastShadow))
+                {
+                    var peelEnv = Mathf.Clamp(ClothLiftAmount / 0.11f, 0f, 1f) * (1f - Mathf.Clamp((ClothLiftAmount - 0.24f) / 0.28f, 0f, 1f));
+                    var liftShadowAlpha = peelEnv * 0.98f;
+                    _shroudRig.LiftCastShadow.Visible = liftShadowAlpha > 0.02f;
+                    _shroudRig.LiftCastShadow.Position = new Vector3(
+                        11.6f - (ClothLiftAmount - 0.11f) * 14.0f,
+                        -6.08f,
+                        -2.25f + (ClothLiftAmount - 0.11f) * 5.0f);
+                    _shroudRig.LiftCastShadow.RotationDegrees = new Vector3(90f, 0f, 22f);
+                    _shroudRig.LiftCastShadowMat.AlbedoColor = new Color(0.002f, 0.001f, 0.004f, liftShadowAlpha);
+                    var deskShadow = _shroudRig.Root.GetNodeOrNull<MeshInstance3D>("AirborneClothDeskShadow");
+                    if (deskShadow is not null && GodotObject.IsInstanceValid(deskShadow))
+                    {
+                        deskShadow.Visible = liftShadowAlpha > 0.02f;
+                        deskShadow.Position = new Vector3(20.6f - (ClothLiftAmount - 0.11f) * 8.0f, -1.6f + (ClothLiftAmount - 0.11f) * 6.0f, -5.042f);
+                    }
                 }
             }
         }
 
-        // Prevent tall Sanctum corner-brazier fire particles from poking through the sealed velvet shroud while fully draped!
+        // Keep the right lid (BattleArenaRoot) continuously visible now that the velvet shroud is hardware Z-buffered opaque!
         var arena = stage.GetNodeOrNull<Node3D>("BattleArenaRoot");
         if (arena is not null && GodotObject.IsInstanceValid(arena))
-            arena.Visible = ClothLiftAmount > 0.015f;
+            arena.Visible = true;
+
+        // Unified physical study tabletop: ALL flanking props (Candle+Bolts, Bestiary Chart+Silver Dagger, Midnight-Navy Field Ledger,
+        // Smoked-Garnet Phial, Brass Compass) stay 100% permanently seated at their real world coordinates across 01->06
+        // (ZERO prop teleportation, ZERO pop-in, ZERO box-wall clipping — back-flank props naturally emerge from behind the tall box as the camera rises!).
+        var propsRoot = stage.GetNodeOrNull<Node3D>("GameBoxInterior/StudyTableProps");
+        if (propsRoot is not null && GodotObject.IsInstanceValid(propsRoot))
+        {
+            var showDeskProps = GameBoxOpenAmount < 0.30f;
+            propsRoot.Visible = showDeskProps;
+            if (showDeskProps)
+            {
+                string[] staticDeskProps = ["DeskBloodVial", "DeskAstrolabeCompass", "DeskParchments", "DeskGrimoire"];
+                foreach (var propName in staticDeskProps)
+                {
+                    var prop = propsRoot.GetNodeOrNull<Node3D>(propName);
+                    if (prop is not null && GodotObject.IsInstanceValid(prop))
+                    {
+                        prop.Visible = true;
+                        prop.Scale = Vector3.One;
+                    }
+                }
+            }
+        }
     }
 
     private void UpdateMoonlightAtmosphere(float dt)
@@ -462,35 +530,37 @@ public partial class Match3EffectsController : Node
 
         if (_keyLight is not null && GodotObject.IsInstanceValid(_keyLight))
         {
-            // Preserve crisp gemstone color fidelity in overhead gameplay while allowing full crimson drama in the seated menu!
-            var menuCrimson = new Color(0.95f, 0.44f, 0.52f);
-            var gameCrimson = new Color(0.76f, 0.66f, 0.78f);
-            var silverMoon = new Color(0.66f, 0.80f, 1.00f);
+            // Clean neutral-silver moonlight in Normal mode; restrained rose-crimson rim tint in Blood Moon (NO muddy red wash!)
+            var menuCrimson = new Color(0.96f, 0.66f, 0.70f);
+            var gameCrimson = new Color(0.86f, 0.76f, 0.82f);
+            var silverMoon = new Color(0.84f, 0.89f, 0.98f);
             var bloodTarget = gameCrimson.Lerp(menuCrimson, MenuPoseAmount);
             _keyLight.LightColor = silverMoon.Lerp(bloodTarget, _bloodMoonBlend);
-            // Dip KeyLight gently during mid-arc grazing angle so crystal gems never glare out!
             var midArcGlareDip = 4f * MenuPoseAmount * (1f - MenuPoseAmount);
-            _keyLight.LightEnergy = Mathf.Lerp(1.30f, 1.38f, MenuPoseAmount) - 0.24f * midArcGlareDip;
+            _keyLight.LightEnergy = Mathf.Lerp(1.24f, 1.32f, MenuPoseAmount) - 0.18f * midArcGlareDip;
         }
 
         if (_studyRig is not null && GodotObject.IsInstanceValid(_studyRig.Root))
         {
             var silverSky = new Color(0.76f, 0.88f, 1.05f);
-            var crimsonSky = new Color(1.00f, 0.26f, 0.30f);
+            var crimsonSky = new Color(1.00f, 0.24f, 0.28f);
             _studyRig.WindowSkyMaterial.Emission = silverSky.Lerp(crimsonSky, _bloodMoonBlend);
-            _studyRig.WindowSkyMaterial.AlbedoColor = new Color(0.95f, 0.98f, 1.04f).Lerp(new Color(1.0f, 0.48f, 0.48f), _bloodMoonBlend);
-            _studyRig.WindowSkyMaterial.EmissionEnergyMultiplier = Mathf.Lerp(0.88f, 1.15f, _bloodMoonBlend);
+            _studyRig.WindowSkyMaterial.AlbedoColor = new Color(0.95f, 0.98f, 1.04f).Lerp(new Color(1.0f, 0.44f, 0.44f), _bloodMoonBlend);
+            _studyRig.WindowSkyMaterial.EmissionEnergyMultiplier = Mathf.Lerp(0.88f, 1.24f, _bloodMoonBlend);
 
-            var haloCol = new Color(0.72f, 0.86f, 1.0f, 0.38f).Lerp(new Color(1.0f, 0.22f, 0.26f, 0.52f), _bloodMoonBlend);
+            var haloCol = new Color(0.72f, 0.86f, 1.0f, 0.42f).Lerp(new Color(1.0f, 0.20f, 0.24f, 0.58f), _bloodMoonBlend);
             _studyRig.WindowHaloMaterial.AlbedoColor = haloCol;
 
-            var shaftBaseCol = new Color(0.68f, 0.84f, 1.0f).Lerp(new Color(0.96f, 0.32f, 0.36f), _bloodMoonBlend);
+            var shaftBaseCol = new Color(0.68f, 0.84f, 1.0f).Lerp(new Color(0.98f, 0.28f, 0.34f), _bloodMoonBlend);
             for (var i = 0; i < _studyRig.VolumetricBeamMaterials.Count; i++)
             {
                 var mat = _studyRig.VolumetricBeamMaterials[i];
                 var a = (0.072f + 0.022f * MathF.Sin(_elapsed * 0.55f + i * 1.3f) + 0.022f * gust) * MenuPoseAmount;
                 mat.AlbedoColor = new Color(shaftBaseCol.R, shaftBaseCol.G, shaftBaseCol.B, a);
             }
+
+            // Drive dynamic moonlight / Blood-Moon Fresnel rim lighting on the midnight-indigo study curtains!
+            _studyRig.CurtainShader.SetShaderParameter("u_blood_moon", _bloodMoonBlend);
 
             // Gentle breeze sway on the fluted interior study curtains
             for (var i = 0; i < _studyRig.WindowCurtains.Count; i++)
@@ -502,21 +572,60 @@ public partial class Match3EffectsController : Node
                 c.RotationDegrees = new Vector3(90f, sway * (i < 4 ? 1f : -1f), 0f);
             }
 
-            // Warm flickering cathedral wall sconces + Rembrandt front study fill light
+            // Warm flickering cathedral wall sconces + Rembrandt front study fill light (warm gold stays warm in Blood Moon!)
             for (var i = 0; i < _studyRig.SconceLights.Count; i++)
             {
                 var l = _studyRig.SconceLights[i];
                 if (!GodotObject.IsInstanceValid(l))
                     continue;
                 var f = 0.88f + 0.12f * MathF.Sin(_elapsed * 8.1f + i * 2.1f) * MathF.Cos(_elapsed * 4.7f + i);
-                l.LightEnergy = (3.10f * f) * (0.20f + 0.80f * MenuPoseAmount);
+                l.LightEnergy = (4.15f * f) * (0.28f + 0.72f * MenuPoseAmount);
             }
 
             if (GodotObject.IsInstanceValid(_studyRig.SeatedFillLight))
             {
-                var fillWarm = new Color(1.0f, 0.82f, 0.58f).Lerp(new Color(1.0f, 0.58f, 0.50f), _bloodMoonBlend * 0.45f);
+                // Preserve rich warm-gold candlelight pools in Blood Moon so gold trim stays truly GOLD against crimson moonlight!
+                var fillWarm = new Color(1.0f, 0.82f, 0.56f).Lerp(new Color(1.0f, 0.68f, 0.48f), _bloodMoonBlend * 0.45f);
                 _studyRig.SeatedFillLight.LightColor = fillWarm;
-                _studyRig.SeatedFillLight.LightEnergy = 1.65f * MenuPoseAmount;
+                var fillFactor = Mathf.Clamp(MenuPoseAmount * 1.05f + (1f - MenuPoseAmount) * 0.35f, 0f, 1.12f);
+                _studyRig.SeatedFillLight.LightEnergy = 3.05f * fillFactor;
+            }
+
+            if (GodotObject.IsInstanceValid(_studyRig.ChamberBounceLight))
+            {
+                // Cool slate-indigo shadow fill in BOTH modes (shifts slightly plum-indigo in Blood Moon — NEVER red soup!)
+                var coolBounce = new Color(0.76f, 0.80f, 0.92f);
+                var bloodBounce = new Color(0.62f, 0.44f, 0.68f);
+                _studyRig.ChamberBounceLight.LightColor = coolBounce.Lerp(bloodBounce, _bloodMoonBlend * 0.85f);
+                _studyRig.ChamberBounceLight.LightEnergy = Mathf.Lerp(2.85f, 2.75f, _bloodMoonBlend) * (0.35f + 0.65f * MenuPoseAmount);
+            }
+
+            if (GodotObject.IsInstanceValid(_studyRig.LeftWallWarmFill))
+            {
+                // Symmetric architectural masonry fill lifting the far-left wall & Blood Moon upper corners out of shadow crush!
+                var coolWall = new Color(0.76f, 0.82f, 0.96f);
+                var bloodWall = new Color(0.86f, 0.44f, 0.56f);
+                _studyRig.LeftWallWarmFill.LightColor = coolWall.Lerp(bloodWall, _bloodMoonBlend * 0.78f);
+                _studyRig.LeftWallWarmFill.LightEnergy = Mathf.Lerp(3.25f, 3.95f, _bloodMoonBlend) * (0.35f + 0.65f * MenuPoseAmount);
+            }
+
+            foreach (var bLight in _studyRig.BookshelfLights)
+            {
+                if (!GodotObject.IsInstanceValid(bLight))
+                    continue;
+                var warmBook = new Color(1.0f, 0.78f, 0.48f);
+                var crimsonBook = new Color(1.0f, 0.66f, 0.46f);
+                bLight.LightColor = warmBook.Lerp(crimsonBook, _bloodMoonBlend * 0.45f);
+                bLight.LightEnergy = Mathf.Lerp(4.05f, 4.65f, _bloodMoonBlend) * (0.30f + 0.70f * MenuPoseAmount);
+            }
+
+            if (GodotObject.IsInstanceValid(_studyRig.BoxFrontShowcaseLight))
+            {
+                // Illuminates carved walnut front drawer panels & brass keyhole during cloth-lift (04/05)
+                var frontCol = new Color(1.0f, 0.80f, 0.52f).Lerp(new Color(1.0f, 0.66f, 0.46f), _bloodMoonBlend * 0.40f);
+                _studyRig.BoxFrontShowcaseLight.LightColor = frontCol;
+                var showFactor = Mathf.Clamp(MenuPoseAmount * 1.15f + (1f - MenuPoseAmount) * 0.25f, 0f, 1.25f);
+                _studyRig.BoxFrontShowcaseLight.LightEnergy = 3.15f * showFactor;
             }
 
             for (var i = 0; i < _studyRig.SconceFlames.Count; i++)
@@ -570,7 +679,7 @@ public partial class Match3EffectsController : Node
         if (_deskCandleLight is not null && GodotObject.IsInstanceValid(_deskCandleLight))
         {
             var candleFlicker = 0.90f + 0.10f * MathF.Sin(_elapsed * 8.9f + 0.7f) * MathF.Cos(_elapsed * 5.3f);
-            _deskCandleLight.LightEnergy = 1.25f * candleFlicker;
+            _deskCandleLight.LightEnergy = 4.65f * candleFlicker;
         }
 
         for (var i = 0; i < _moonRig.BeamMaterials.Count; i++)
@@ -655,7 +764,11 @@ public partial class Match3EffectsController : Node
         }
 
         if (_boxInteriorLight is not null && GodotObject.IsInstanceValid(_boxInteriorLight))
-            _boxInteriorLight.LightEnergy = eased * 1.85f;
+            _boxInteriorLight.LightEnergy = eased * 1.95f;
+        if (_boxLeftWingLight is not null && GodotObject.IsInstanceValid(_boxLeftWingLight))
+            _boxLeftWingLight.LightEnergy = eased * 4.95f;
+        if (_boxRightWingLight is not null && GodotObject.IsInstanceValid(_boxRightWingLight))
+            _boxRightWingLight.LightEnergy = eased * 2.55f;
 
         if (eased <= 0.0005f)
         {
@@ -664,15 +777,15 @@ public partial class Match3EffectsController : Node
             return;
         }
 
-        // Left lid (Match-3 board + left seam + lock knob) pivots open outward around left outer hinge (-5.80, 0, -0.35)
-        var leftPivot = new Vector3(-5.80f, 0f, -0.35f);
+        // Left lid (Match-3 board + left seam + lock knob) pivots flush around left hinge barrel (-5.80, 0, -0.56)
+        var leftPivot = new Vector3(-5.80f, 0f, -0.56f);
         var leftRot = Basis.Identity.Rotated(Vector3.Up, -eased * Mathf.DegToRad(102f));
         var leftXform = new Transform3D(Basis.Identity, leftPivot)
             * new Transform3D(leftRot, Vector3.Zero)
             * new Transform3D(Basis.Identity, -leftPivot);
 
-        // Right lid (2D Sanctum Plaza + right seam lip) pivots open outward around right outer hinge (+16.85, 0, -0.35)
-        var rightPivot = new Vector3(16.85f, 0f, -0.35f);
+        // Right lid (2D Sanctum Plaza + right seam lip) pivots flush around right hinge barrel (+16.85, 0, -0.56)
+        var rightPivot = new Vector3(16.85f, 0f, -0.56f);
         var rightRot = Basis.Identity.Rotated(Vector3.Up, eased * Mathf.DegToRad(102f));
         var rightXform = new Transform3D(Basis.Identity, rightPivot)
             * new Transform3D(rightRot, Vector3.Zero)
@@ -1410,9 +1523,9 @@ public partial class Match3EffectsController : Node
             var overheadOrigin = _baseCameraTransform.Origin;
             var overheadBasis = _baseCameraTransform.Basis;
 
-            // Quadratic Bezier arc through an elevated mid-air control point so the hunter smoothly stands & leans over the box!
+            // Quadratic Bezier arc through an elevated forward-leaning control point so the hunter stands & leans over the box cleanly!
             var arcT = 1f - menuPose;
-            var ctrlOrigin = new Vector3(5.55f, -10.8f, 17.8f);
+            var ctrlOrigin = new Vector3(5.55f, -4.70f, 16.65f);
             var inv = 1f - arcT;
             var pos = (inv * inv) * seatedOrigin
                 + (2f * inv * arcT) * ctrlOrigin
@@ -1429,11 +1542,12 @@ public partial class Match3EffectsController : Node
             baseFov = _baseCameraFov;
         }
 
-        // 2. Smoothly glide closer into the open 3D wooden game box while keeping the full box & slate desk framed!
+        // 2. Pull back slightly when the 3D wooden collector's box opens so ALL 4 top/bottom brass corner hinges & cornice
+        //    sit cleanly framed between the top HUD header and bottom control dock (ZERO top-bracket HUD cropping in 08!).
         var peek = GameBoxOpenAmount;
         if (peek > 0.0005f)
         {
-            camBase.Origin += new Vector3(0f, 0.30f * peek, -3.60f * peek);
+            camBase.Origin += new Vector3(0f, -0.52f * peek, 0.95f * peek);
         }
 
         if (_shakeTrauma <= 0.0001f || menuPose > 0.5f)

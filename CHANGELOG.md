@@ -15,51 +15,58 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **3D Match-3 Sample Demo (`samples/Match3Demo/Origo.Match3Demo`)** — added a playable
   3D Match-3 roguelike demo (`Origo.Match3Demo`, `Origo.Match3Demo.Logic`,
-  `Origo.Match3Demo.Logic.Tests`) showcasing gothic filigree 3D gemstone
-  entities with custom shaders, mouse-follow drag physics, score/combo-scaled
-  camera shake and burst VFX, a narrative first-person 3D diegetic Gothic study
-  Main Menu (moonlit cathedral arched window, bookshelves, warm flickering wall
-  sconces, GPU vertex-animated gold-embroidered crimson velvet table shroud,
-  and interactive desk heirlooms for New Run, Resume silver bolt, Continue
-  Chronicle Grimoire, Load Save fan-out wax-sealed scrolls, Normal/Blood Moon
-  room-lighting Astrolabe, ZH/EN Illuminated Folio & Quill, and Quit candle
-  snuffer) with zero-black-screen velvet cloth-peel and Bezier camera-arc
-  transitions into gameplay and bilingual ZH/EN localization persisted via
-  `SystemBlackboard`, a top-down 2D Blood Moon Gothic
-  Sanctum Plaza arena with a central circular Sanctum Bastion, 360-degree
-  converging undead hordes mixed with Elites and 3 Chapter Bosses (9-stage
-  campaign + Endless Mode), 6 base weapons with Vampire-Survivors-style Blood-Moon
-  Forge super-weapon evolutions and 2 Prismatic god-weapons, 6 relic accessories,
-  4 Gothic mercenaries with gem-color Match-3 synergy (plus Amethyst full-squad
-  bursts), silhouette rim outlines, off-edge enemy walk-in, impact-latched
-  combat sync, anti-jitter firing-stance animations and bespoke Gothic
-  projectile VFX, a chamfered PBR 3D hinged tabletop collector's box with carved
-  front relief moldings, keyhole escutcheon, and brass feet resting on
-  a moonlit Gothic slate study table with bespoke 3D props (illuminated
-  parchment, grimoire, compass astrolabe, antique quill), rotating cast-brass
-  compass-rose lock clasp, mipmapped PBR/GI lighting with Gothic window mullions
-  and billowing curtain shadows, a diegetic 4x3 (12-bay) fixed-slot 3D Black
-  Market Shop with randomized row stock, lock persistence, Sanctum Elixir Max-HP
-  reinforcement, and explicit purchase-state reasons inside the opened box, a
-  procedural Gothic audio engine with
-  26 synthesized sound effects and mute toggle, a 46-augment Hextech-style draft
-  system with independent per-slot rerolls, Silver/Gold/Prismatic tiers,
-  multi-stage prerequisite chains, live board expansion (8x8 → 9x9 → 10x10),
-  mid-battle pause (`P`/`Esc` + HUD button), and mouse-only active skills
-  (smart auto-cast toggle, right-click gem instant-cast, and optional `Q`/`W`/`E`
-  hotkeys), multi-match special tiles (`LineH`,
-  `LineV`, `Bomb3x3`, `ColorBomb`) with instant-clear sequential BFS chain
-  waves, 3-phase ColorBomb Astrolabe VFX, bespoke gem-transformation animations,
-  physical-fall animation barrier, a five-invariant mathematical balance
-  framework (`Match3Balance`, Normal and Blood Moon difficulty tiers persisted
-  via `SystemBlackboard`, subcritical cascade damping, cascade-layer trigger
-  normalization, three-bucket damage scaling with Boss leaky-bucket DPS
-  soft-cap and freeze resilience, bounded gold faucets with escalating scroll
-  pricing, weighted independent slot rerolls, and headless Procedural Persona
-  CI balance gates), comprehensive live behavioral telemetry (`Match3Telemetry`
-  + `Match3TelemetryRecorder` JSONL logger) with a standalone zero-dependency
-  Python funnel and difficulty-calibration analytics report tool
-  (`samples/Match3Demo/tools/analyze_telemetry.py`), cross-entity score
+  `Origo.Match3Demo.Logic.Tests`) showcasing faceted 3D crystal gemstone
+  entities with filigree bezels and custom shaders, mouse-follow drag physics,
+  score/combo-scaled camera shake and burst VFX, a narrative first-person 3D
+  diegetic Gothic study Main Menu (moonlit cathedral arched window, bookshelves,
+  warm flickering wall sconces, fold-proof double-sided gold-embroidered
+  crimson damask velvet table shroud with hover-arch keyhole reveal, and
+  interactive desk heirlooms for New Run, Resume sculpted mahogany silver
+  crossbow case, Continue Chronicle Grimoire, Load Save unfurling tabletop
+  lectern scrolls, Normal/Blood Moon room-lighting Astrolabe, ZH/EN Illuminated
+  Folio & Quill, and Quit brass candle snuffer) with zero-black-screen velvet
+  cloth-peel and forward-leaning Bezier camera-arc transitions into gameplay
+  and bilingual ZH/EN localization persisted via `SystemBlackboard`, a top-down
+  2D Blood Moon Gothic Sanctum Plaza arena with a central circular Sanctum
+  Bastion, 360-degree converging undead hordes mixed with Elites and 3 Chapter
+  Bosses (9-stage campaign + Endless Mode), 6 base weapons with
+  Vampire-Survivors-style Blood-Moon Forge super-weapon evolutions and 2
+  Prismatic god-weapons, 6 relic accessories, 4 Gothic mercenaries with
+  color-coded enamel base rings and gem-color Match-3 synergy (plus Amethyst
+  full-squad bursts), silhouette rim outlines, off-edge enemy walk-in,
+  impact-latched combat sync, anti-jitter firing-stance animations and bespoke
+  Gothic projectile VFX, a bilaterally symmetrical chamfered PBR 3D hinged
+  tabletop collector's box with carved front relief drawers, centered keyhole
+  escutcheon and ring-pull, exterior brass hinges, crimson damask interior door
+  linings with inlaid gold astrolabe filigree, and continuous flanking study
+  table props (bestiary chart with forged silver dagger and brass loupe,
+  chamberstick with bolts, silver-bound field ledger, smoked-garnet elixir
+  phial, brass compass and coins), rotating cast-brass compass-rose lock clasp,
+  mipmapped PBR/GI lighting with Gothic window mullions and billowing curtain
+  shadows, a diegetic 4x3 (12-bay) fixed-slot 3D Black Market Shop with
+  bespoke painterly circular relic/mercenary medallions, randomized row stock,
+  lock persistence, Sanctum Elixir Max-HP reinforcement, and explicit
+  purchase-state reasons inside the opened box, a procedural Gothic audio
+  engine with 26 synthesized sound effects and mute toggle, a 46-augment
+  Hextech-style draft system with bespoke circular medallion art, Silver / Gold
+  / Prismatic Art Deco Gothic frames, independent per-slot rerolls, multi-stage
+  prerequisite chains, live board expansion (8x8 → 9x9 → 10x10), mid-battle
+  pause (`P`/`Esc` + HUD button), and mouse-only active skills (smart auto-cast
+  toggle, right-click gem instant-cast, and optional `Q`/`W`/`E` hotkeys),
+  multi-match special tiles (`LineH`, `LineV`, `Bomb3x3`, `ColorBomb`) with
+  instant-clear sequential BFS chain waves, 3-phase ColorBomb Astrolabe VFX,
+  bespoke gem-transformation animations, physical-fall animation barrier, a
+  five-invariant mathematical balance framework (`Match3Balance`, Normal and
+  Blood Moon difficulty tiers persisted via `SystemBlackboard`, subcritical
+  cascade damping, cascade-layer trigger normalization, three-bucket damage
+  scaling with Boss leaky-bucket DPS soft-cap and freeze resilience, bounded
+  gold faucets with escalating scroll pricing, weighted independent slot
+  rerolls, and headless Procedural Persona CI balance gates), comprehensive
+  live behavioral telemetry (`Match3Telemetry` + `Match3TelemetryRecorder`
+  JSONL logger) with a standalone zero-dependency Python funnel and
+  difficulty-calibration analytics report tool
+  (`samples/Match3Demo/tools/analyze_telemetry.py`), an automated 8-scene
+  visual audit capture harness (`Match3VisualAuditRunner`), cross-entity score
   observation, session flow state machine, deferred spawning, and anytime /
   mid-cascade Save/Load.
 

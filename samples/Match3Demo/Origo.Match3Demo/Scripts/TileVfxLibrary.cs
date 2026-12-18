@@ -45,6 +45,19 @@ public static class TileVfxLibrary
         if (tex is not null)
             mat.SetShaderParameter("albedo_tex", tex);
 
+        if (special != SpecialKind.ColorBomb)
+        {
+            // Harmonize gem palette under warm candlelight: calm Sapphire glare, warm honey Topaz, rich orchid Amethyst!
+            var tint = colorIndex switch
+            {
+                1 => new Vector3(0.92f, 0.96f, 0.90f),
+                3 => new Vector3(1.02f, 0.93f, 0.80f),
+                4 => new Vector3(1.22f, 0.78f, 1.06f),
+                _ => new Vector3(1.0f, 1.0f, 1.0f)
+            };
+            mat.SetShaderParameter("gem_tint", tint);
+        }
+
         _materialCache[key] = mat;
         return mat;
     }
@@ -275,6 +288,7 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_disabled;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
+uniform vec3 gem_tint = vec3(1.0);
 
 instance uniform float tile_seed = 0.0;
 instance uniform float select_boost = 0.0;
@@ -287,25 +301,29 @@ void fragment() {
         discard;
     }
 
-    // Eye-comfortable deep jewel base tone.
-    vec3 col = tex.rgb * 0.94;
+    // Eye-comfortable refined jewel base tone + subtle directional 3D table-cut facet shading (eliminates flat identical stamp look!)
+    float ang = tile_seed * 6.28318;
+    vec2 light_dir = normalize(vec2(-0.55 + 0.16 * cos(ang), -0.65 + 0.14 * sin(ang)));
+    float facet_grad = dot(UV - vec2(0.5), light_dir);
+    float bevel_rim = smoothstep(0.32, 0.49, length(UV - vec2(0.5)));
+    vec3 col = tex.rgb * gem_tint * (0.86 + facet_grad * 0.18) * (1.0 - bevel_rim * 0.12);
 
     // Occasional restrained diagonal candlelight glint sweeping across gem facets.
     float cycle = fract(TIME * 0.16 + tile_seed * 0.37);
     float sweep = cycle * 4.8 - 0.6;
     float diag = UV.x * 0.78 + UV.y * 0.62;
     float band = exp(-pow((diag - sweep) * 14.0, 2.0));
-    float luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
-    float facet_mask = smoothstep(0.16, 0.52, luma);
-    float glint = band * facet_mask * (1.0 - lock_darken * 0.7) * 0.24;
+    float luma = dot(col, vec3(0.299, 0.587, 0.114));
+    float facet_mask = smoothstep(0.18, 0.54, luma);
+    float glint = band * facet_mask * (1.0 - lock_darken * 0.7) * 0.22;
 
     // Subtle cool desaturation when cursed-locked.
     vec3 locked_col = mix(col, vec3(luma * 0.78) * vec3(0.86, 0.78, 1.05), lock_darken * 0.58);
     col = locked_col;
 
     // Crisp selection highlight (no rubber scaling needed).
-    col *= 1.0 + select_boost * 0.18;
-    vec3 emit = vec3(0.95, 0.88, 0.76) * glint + col * (select_boost * 0.16);
+    col *= 1.0 + select_boost * 0.20;
+    vec3 emit = vec3(0.95, 0.88, 0.76) * glint + col * (0.04 + select_boost * 0.18);
 
     // Clear pop flash.
     col = mix(col, vec3(1.0, 0.96, 0.88), clear_flash * 0.55);
@@ -313,8 +331,10 @@ void fragment() {
 
     ALBEDO = col;
     EMISSION = emit;
-    ROUGHNESS = 0.34;
-    METALLIC = 0.12;
+    // Matte-satin quad response eliminates harsh flat specular blowout during angled camera transitions!
+    ROUGHNESS = 0.72;
+    METALLIC = 0.02;
+    SPECULAR = 0.12;
 }
 """
     };
@@ -364,13 +384,32 @@ void fragment() {
     float sheen_pos = fract(TIME * 0.38 + tile_seed * 0.61) * 2.6 - 0.8;
     float sheen = exp(-pow((axis + cross_axis * 0.4 - sheen_pos) * 10.0, 2.0)) * (1.0 - bolt) * 0.18;
 
-    vec3 metal_col = tex.rgb * (1.0 + sheen);
-    vec3 bolt_col = tex.rgb * surge + vec3(0.42, 0.88, 1.0) * (pulse1 * 0.48 * bolt);
-    vec3 final_col = mix(metal_col, bolt_col, bolt);
-    final_col += vec3(0.75, 0.95, 1.0) * (clear_flash * 0.8);
+    // Forged antique-gold beveled directional spearheads + glowing royal-sapphire & molten-gold central rune channel
+    // (harmonizes 100% with Bomb3x3 gilded X-arrows & ColorBomb — ZERO flat unshaded solid-white 2D graphic!)
+    float cross_dist = abs(cross_axis - 0.5);
+    float bevel_shade = clamp(1.0 - cross_dist * 3.8, 0.28, 1.0);
+    float edge_outline = smoothstep(0.08, 0.30, tex.a) * (1.0 - smoothstep(0.60, 0.90, tex.a));
+    float aura_band = exp(-pow(cross_dist * 7.5, 2.0)) * (1.0 - smoothstep(0.34, 0.46, abs(axis - 0.5)));
+    float center_groove = exp(-pow(cross_dist * 22.0, 2.0)) * (1.0 - smoothstep(0.26, 0.42, abs(axis - 0.5)));
+
+    // Sculpted gilded bronze-gold arrow body with rich metallic top-lit gradient (never flat white!)
+    float tex_luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
+    vec3 dark_bronze = vec3(0.26, 0.18, 0.08);
+    vec3 burnished_gold = vec3(0.92, 0.72, 0.30);
+    vec3 highlight_gold = vec3(1.0, 0.88, 0.54);
+    float top_light = clamp(0.65 + (0.5 - cross_axis) * 1.4, 0.35, 1.15);
+    vec3 gilded_metal = mix(dark_bronze, burnished_gold, clamp(tex_luma * bevel_shade * top_light, 0.0, 1.0));
+    gilded_metal = mix(gilded_metal, highlight_gold, clamp(sheen * 1.6, 0.0, 0.75));
+    gilded_metal = mix(gilded_metal, dark_bronze * 0.65, edge_outline * 0.70);
+
+    // Rich sapphire-cyan arcane lightning groove running cleanly through the forged gold spear shaft!
+    vec3 arcane_core = mix(vec3(0.14, 0.54, 0.96), vec3(0.56, 0.92, 1.0), clamp(pulse1 * 0.85 + 0.25, 0.0, 1.0)) * surge;
+    vec3 final_col = mix(gilded_metal, arcane_core, clamp(bolt * 0.68 + center_groove * 0.78, 0.0, 0.92));
+    final_col += vec3(0.20, 0.66, 0.98) * aura_band * 0.28;
+    final_col += vec3(0.95, 0.88, 0.68) * (clear_flash * 0.8);
 
     ALBEDO = final_col;
-    ALPHA = tex.a;
+    ALPHA = clamp(tex.a + aura_band * 0.20, 0.0, 1.0);
 }
 """
     };
@@ -423,13 +462,23 @@ void fragment() {
     float wave_r = fract(TIME * 0.55 + tile_seed * 0.43) * 0.78;
     float heat_wave = exp(-pow((r - wave_r) * 8.5, 2.0));
 
-    vec3 iron_col = tex.rgb * 0.96;
-    vec3 lava_col = tex.rgb * (magma + heat_wave * 0.55) + vec3(1.0, 0.42, 0.06) * (heat_wave * 0.42);
+    // Crisp gilded forged-iron bezel + vivid incandescent molten-gold core & 4 blazing fire vents (pops cleanly even on dark Amethyst!)
+    float bezel_edge = smoothstep(0.16, 0.36, tex.a) * (1.0 - smoothstep(0.55, 0.85, tex.a));
+    vec3 iron_col = tex.rgb * 1.18 + vec3(0.76, 0.58, 0.26) * (0.28 + bezel_edge * 0.55);
+    vec3 lava_col = tex.rgb * (magma * 1.48 + heat_wave * 0.85) + vec3(1.0, 0.72, 0.24) * (0.78 + heat_wave * 0.72);
     vec3 final_col = mix(iron_col, lava_col, is_lava);
+    // Crisp glowing molten-gold explosive perimeter rune ring + silver-gold spark glint
+    float bomb_halo = exp(-pow((r - 0.39) * 14.0, 2.0)) * (0.72 + 0.28 * sin(TIME * 4.5 + tile_seed * 6.0));
+    float inner_ember = exp(-r * r * 32.0) * (0.55 + 0.45 * sin(TIME * 5.2 + tile_seed * 4.0));
+    final_col += vec3(1.0, 0.74, 0.28) * bomb_halo * 0.92 + vec3(1.0, 0.88, 0.48) * inner_ember * 0.45;
     final_col += vec3(1.0, 0.65, 0.25) * (clear_flash * 0.85);
 
+    // Open a wider transparent jewel aperture so the amethyst/ruby/emerald facets beneath read effortlessly at a glance!
+    float core_window = 1.0 - smoothstep(0.16, 0.34, r);
+    float out_alpha = clamp(tex.a * (1.0 - core_window * (1.0 - is_lava) * 0.68) + bomb_halo * 0.56, 0.0, 1.0);
+
     ALBEDO = final_col;
-    ALPHA = tex.a;
+    ALPHA = out_alpha;
 }
 """
     };
@@ -474,22 +523,30 @@ void fragment() {
     float sweep = fract(TIME * 0.34 + tile_seed * 0.5) * 3.2 - 1.1;
     float sheen = exp(-pow((UV.x * 0.75 + UV.y * 0.65 - sweep) * 10.0, 2.0)) * outer_mask * 0.28;
 
-    // Gentle internal prismatic facet shimmer inside the crystal core (no flat HSV wash).
+    // Authentic Dark-Gothic Faceted Obsidian & Blood-Diamond Arcane Prism inside rotating antique-gold astrolabe!
+    // Showcases the genuine sculpted jewel texture (NO casual Photoshop rainbow color-wheel overwrite!)
     float ang = atan(p.y, p.x);
-    float caustic = (0.5 + 0.5 * sin(ang * 5.0 + TIME * 2.1 + r * 18.0)) * (1.0 - outer_mask);
-    vec3 prism = vec3(
-        0.5 + 0.5 * sin(ang * 2.0 + TIME * 1.4),
-        0.5 + 0.5 * sin(ang * 2.0 + TIME * 1.4 + 2.094),
-        0.5 + 0.5 * sin(ang * 2.0 + TIME * 1.4 + 4.188)
-    );
+    float facet_glint = pow(max(0.0, abs(cos(ang * 4.0 - TIME * 1.15))), 6.0) * (1.0 - outer_mask);
+    float star_glint = pow(0.5 + 0.5 * cos(ang * 6.0 - TIME * 1.8), 7.0) * (1.0 - outer_mask) * smoothstep(0.04, 0.22, r);
+    float inner_ring_glow = exp(-pow((r - 0.265) * 24.0, 2.0));
 
-    vec3 col = tex.rgb * (0.96 + select_boost * 0.16);
-    col += vec3(1.0, 0.90, 0.66) * sheen;
-    col += prism * (caustic * 0.14);
+    // Restrained pearlescent champagne-gold / royal-amethyst / ice-sapphire crystalline dispersion ONLY on sharp facet edges!
+    float disp_t = ang * 1.5 + TIME * 0.85;
+    vec3 crystal_disp = mix(
+        mix(vec3(0.45, 0.74, 1.0), vec3(0.96, 0.78, 0.36), 0.5 + 0.5 * sin(disp_t)),
+        vec3(0.84, 0.34, 0.72),
+        0.35 + 0.35 * cos(disp_t * 1.3));
+
+    // Preserve 84% of the dark faceted obsidian/gem artwork so it belongs 100% to the Gothic jewel board!
+    vec3 core_dark = tex.rgb * vec3(0.76, 0.72, 0.86) + crystal_disp * (facet_glint * 0.42 + star_glint * 0.34);
+    vec3 ring_gold = tex.rgb * 1.04 + vec3(1.0, 0.86, 0.52) * sheen * 1.15;
+    vec3 col = mix(core_dark, ring_gold, outer_mask) * (1.02 + select_boost * 0.16);
+    col += vec3(0.96, 0.84, 0.54) * (inner_ring_glow * 0.38);
+    col = min(col, vec3(0.96, 0.94, 0.98));
     col += vec3(1.0, 0.96, 0.88) * (clear_flash * 0.85);
 
     ALBEDO = col;
-    ALPHA = tex.a;
+    ALPHA = clamp(tex.a + inner_ring_glow * 0.30, 0.0, 1.0);
 }
 """
     };

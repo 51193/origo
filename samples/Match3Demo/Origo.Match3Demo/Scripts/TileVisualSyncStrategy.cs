@@ -34,6 +34,11 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
     private const string _impactSquashMeta = "origo_impact_squash";
     private const string _lastFallFromYMeta = "origo_last_fall_from_y";
     private const string _microParticlesNodeName = "MicroParticles";
+    private const string _gemPlinthNodeName = "GemPlinth3D";
+    private const string _gemCrystalNodeName = "GemCrystalBody3D";
+    private static QuadMesh? _sharedGemShadowMesh;
+    private static StandardMaterial3D? _sharedGemShadowMat;
+    private static readonly System.Collections.Generic.Dictionary<string, StandardMaterial3D> _crystalBodyMatCache = new(StringComparer.Ordinal);
 
     // Ephemeral visual-only mouse drag preview state (never persisted to Origo save data).
     private static string? _activeDragTileName;
@@ -217,9 +222,10 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
         var selectEased = selectProgress > 0.001f ? EaseOutBack(selectProgress, 1.15f) : 0f;
         var targetX = toWx + (isDragged ? _activeDragOffset.X : isDragNeighbor ? _activeDragNeighborOffset.X : 0f);
         var targetY = toWy + (isDragged ? _activeDragOffset.Y : isDragNeighbor ? _activeDragNeighborOffset.Y : 0f);
+        // Recess settled gems cleanly INSIDE the golden tray bezel (Z = -0.23, below TrimTop crest at -0.03 — ZERO back-row overflow in 05!)
         var baseZ = isDragged
-            ? 0.34f
-            : 0.04f + 0.22f * Mathf.Clamp(selectEased, 0f, 1.15f);
+            ? 0.08f
+            : -0.23f + 0.20f * Mathf.Clamp(selectEased, 0f, 1.15f);
 
         // Initialize or retrieve physical position & velocity.
         Vector3 physPos;
@@ -457,6 +463,7 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
         var appliedCell = root.HasMeta(_appliedCellSizeMeta) ? (float)root.GetMeta(_appliedCellSizeMeta) : -1f;
         if (appliedColor != color || appliedSpecial != (int)special || Mathf.Abs(appliedCell - cellSize) > 0.001f)
         {
+            EnsureGemPlinth3D(root, color, special, cellSize);
             ApplyMedallionSprites(gemSprite, specialSprite, statusSprite, selectionRing, color, special, cellSize, tileSeed);
             root.SetMeta(_appliedColorMeta, color);
             root.SetMeta(_appliedSpecialMeta, (int)special);
@@ -470,6 +477,126 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
             isDragged ? 1f : selectProgress, clankTimer, physVel, animPhase, dt);
     }
 
+    private static void EnsureGemPlinth3D(Node3D root, int color, SpecialKind special, float cellSize)
+    {
+        // Grounded directional obsidian contact drop-shadow on the recessed board cell floor (visible in BOTH oblique 05 & overhead 06!).
+        _sharedGemShadowMesh ??= new QuadMesh { Size = new Vector2(1.04f, 1.04f) };
+        if (_sharedGemShadowMat is null)
+        {
+            const int sz = 64;
+            var img = Image.CreateEmpty(sz, sz, false, Image.Format.Rgba8);
+            for (var y = 0; y < sz; y++)
+            {
+                var ny = (y / (float)(sz - 1)) * 2f - 1f;
+                for (var x = 0; x < sz; x++)
+                {
+                    var nx = (x / (float)(sz - 1)) * 2f - 1f;
+                    var r = MathF.Sqrt(nx * nx + ny * ny);
+                    var a = MathF.Exp(-2.6f * r * r) * Math.Clamp(1f - r, 0f, 1f) * 0.88f;
+                    img.SetPixel(x, y, new Color(0.008f, 0.006f, 0.014f, a));
+                }
+            }
+
+            _sharedGemShadowMat = new StandardMaterial3D
+            {
+                AlbedoTexture = ImageTexture.CreateFromImage(img),
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
+            };
+        }
+
+        var shadow = root.GetNodeOrNull<MeshInstance3D>(_gemPlinthNodeName);
+        if (shadow is null)
+        {
+            shadow = new MeshInstance3D
+            {
+                Name = _gemPlinthNodeName,
+                Mesh = _sharedGemShadowMesh,
+                MaterialOverride = _sharedGemShadowMat,
+                Position = new Vector3(0.065f, -0.085f, -0.112f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            };
+            root.AddChild(shadow);
+        }
+
+        var s = cellSize / Match3Keys.DefaultCellSize;
+        shadow.Scale = new Vector3(s, s, 1f);
+
+        // True extruded 3D faceted crystal prism seated strictly BENEATH the Style-B painted medallion face (top peak Z <= 0.132 < GemSprite Z=0.142!)
+        // giving crisp volumetric crystal sidewalls in oblique 05 while keeping 100% razor-sharp Style-B relic artwork on top in BOTH 05 & 06!
+        var crystal = root.GetNodeOrNull<MeshInstance3D>(_gemCrystalNodeName);
+        if (crystal is null)
+        {
+            crystal = new MeshInstance3D
+            {
+                Name = _gemCrystalNodeName,
+                Position = new Vector3(0f, 0f, 0.010f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            };
+            root.AddChild(crystal);
+        }
+
+        crystal.Mesh = special == SpecialKind.ColorBomb
+            ? GemMeshLibrary.GetColorBombCoreMesh()
+            : GemMeshLibrary.GetGemMesh(color);
+        crystal.Position = new Vector3(0f, 0f, -0.020f);
+        crystal.MaterialOverride = GetCrystalSideMaterial(color, special);
+        crystal.Scale = special == SpecialKind.ColorBomb
+            ? new Vector3(s * 0.90f, s * 0.90f, s * 0.40f)
+            : new Vector3(s * 0.94f, s * 0.94f, s * 0.50f);
+    }
+
+    private static StandardMaterial3D GetCrystalSideMaterial(int colorIndex, SpecialKind special)
+    {
+        var key = special == SpecialKind.ColorBomb ? "cb" : $"c{colorIndex}_{(special != SpecialKind.None ? 1 : 0)}";
+        if (_crystalBodyMatCache.TryGetValue(key, out var cached))
+            return cached;
+
+        StandardMaterial3D mat;
+        if (special == SpecialKind.ColorBomb)
+        {
+            mat = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(0.86f, 0.78f, 0.96f),
+                Metallic = 0.62f,
+                Roughness = 0.16f,
+                ClearcoatEnabled = true,
+                Clearcoat = 0.90f,
+                ClearcoatRoughness = 0.10f,
+                RimEnabled = true,
+                Rim = 0.52f,
+                RimTint = 0.65f,
+                EmissionEnabled = true,
+                Emission = new Color(0.68f, 0.44f, 0.88f),
+                EmissionEnergyMultiplier = 0.42f
+            };
+        }
+        else
+        {
+            var baseCol = GemMeshLibrary.GetGemColor(colorIndex);
+            var deepFacet = new Color(baseCol.R * 0.60f, baseCol.G * 0.60f, baseCol.B * 0.60f);
+            mat = new StandardMaterial3D
+            {
+                AlbedoColor = deepFacet,
+                Metallic = 0.38f,
+                Roughness = 0.22f,
+                ClearcoatEnabled = true,
+                Clearcoat = 0.86f,
+                ClearcoatRoughness = 0.10f,
+                RimEnabled = true,
+                Rim = 0.44f,
+                RimTint = 0.45f,
+                EmissionEnabled = true,
+                Emission = deepFacet,
+                EmissionEnergyMultiplier = special != SpecialKind.None ? 0.24f : 0.12f
+            };
+        }
+
+        _crystalBodyMatCache[key] = mat;
+        return mat;
+    }
+
     private static void ApplyMedallionSprites(
         Sprite3D? gemSprite,
         Sprite3D? specialSprite,
@@ -480,13 +607,14 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
         float cellSize,
         float tileSeed)
     {
-        var pixelSize = (cellSize * 1.02f) / 160f;
+        var pixelSize = (cellSize * 0.94f) / 160f;
 
         if (gemSprite is not null)
         {
             var gemTex = GemMeshLibrary.GetRelicGemTexture(color, special);
             gemSprite.Texture = gemTex;
             gemSprite.PixelSize = pixelSize;
+            gemSprite.Position = new Vector3(0f, 0f, 0.160f);
             gemSprite.RenderPriority = 0;
             gemSprite.MaterialOverride = TileVfxLibrary.GetGemShaderMaterial(color, special, gemTex);
             gemSprite.SetInstanceShaderParameter("tile_seed", tileSeed);
@@ -496,7 +624,8 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
         {
             var overlayTex = GemMeshLibrary.GetSpecialOverlayTexture(special);
             specialSprite.Texture = overlayTex;
-            specialSprite.PixelSize = pixelSize * 1.04f;
+            specialSprite.PixelSize = special is SpecialKind.LineH or SpecialKind.LineV ? pixelSize * 1.14f : pixelSize * 1.06f;
+            specialSprite.Position = new Vector3(0f, 0f, 0.178f);
             specialSprite.Visible = overlayTex is not null;
             specialSprite.RenderPriority = 1;
             specialSprite.MaterialOverride = TileVfxLibrary.GetSpecialShaderMaterial(special, overlayTex);
@@ -506,6 +635,7 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
 
         if (statusSprite is not null)
         {
+            statusSprite.Position = new Vector3(0f, 0f, 0.194f);
             var curseTex = statusSprite.Texture ?? GemMeshLibrary.LoadGemTexture("overlay_curse.png");
             statusSprite.Texture = curseTex;
             statusSprite.PixelSize = pixelSize * 1.02f;
@@ -620,14 +750,15 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
             {
                 gemSprite.Rotation = gemSprite.Rotation.Lerp(Vector3.Zero, Mathf.Min(1f, dt * 10f));
                 var gemShake = clankTimer > 0f ? Mathf.Sin(clankTimer * 56f) * clankTimer * 0.10f : 0f;
-                gemSprite.Position = new Vector3(gemShake, 0f, 0f);
+                gemSprite.Position = new Vector3(gemShake, 0f, 0.160f);
             }
             else
             {
-                gemSprite.Position = Vector3.Zero;
-                // Velocity-driven 3D physical tilt + gentle ambient light catch.
-                var tiltX = Mathf.Clamp(-physVel.Y * 0.032f, -0.26f, 0.26f) + 0.02f * Mathf.Sin(animPhase * 1.1f);
-                var tiltY = Mathf.Clamp(physVel.X * 0.032f, -0.26f, 0.26f) + 0.025f * Mathf.Cos(animPhase * 0.9f);
+                // Keep Style-B medallion seated cleanly ATOP the extruded 3D faceted crystal crown (Z=0.160 > crystal peak 0.150)
+                // so oblique 05 shows bold volumetric crystal sidewalls AND both 05/06 keep razor-sharp painted jewel crowns!
+                gemSprite.Position = new Vector3(0f, 0f, 0.160f);
+                var tiltX = Mathf.Clamp(-physVel.Y * 0.032f, -0.22f, 0.22f) + 0.015f * Mathf.Sin(animPhase * 1.1f);
+                var tiltY = Mathf.Clamp(physVel.X * 0.032f, -0.22f, 0.22f) + 0.018f * Mathf.Cos(animPhase * 0.9f);
                 gemSprite.Rotation = gemSprite.Rotation.Lerp(new Vector3(tiltX, tiltY, 0f), Mathf.Min(1f, dt * 14f));
             }
         }
@@ -650,7 +781,7 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
                 var clankNorm = Mathf.Clamp(clankTimer / 0.28f, 0f, 1f);
                 var rattleX = clankTimer > 0f ? Mathf.Sin(clankTimer * 62f) * clankNorm * 0.075f : 0f;
                 var rattleRot = clankTimer > 0f ? Mathf.Sin(clankTimer * 54f) * clankNorm * 0.09f : 0f;
-                statusSprite.Position = new Vector3(rattleX, 0f, 0.10f);
+                statusSprite.Position = new Vector3(rattleX, 0f, 0.194f);
                 statusSprite.Rotation = new Vector3(0f, 0f, rattleRot);
                 statusSprite.SetInstanceShaderParameter("clank_glow", clankNorm);
             }

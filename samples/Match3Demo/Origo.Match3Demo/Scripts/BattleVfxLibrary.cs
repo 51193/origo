@@ -18,6 +18,7 @@ public static class BattleVfxLibrary
     private static Shader? _holyPillarShader;
     private static Shader? _energyBoltShader;
     private static Shader? _curseOrbShader;
+    private static Shader? _shockRingShader;
 
     private static readonly Dictionary<string, ShaderMaterial> _materialCache = new(StringComparer.Ordinal);
     private static QuadMesh? _sparkQuad;
@@ -79,6 +80,15 @@ public static class BattleVfxLibrary
     {
         Shader = GetCurseOrbShader()
     };
+
+    /// <summary>Returns an atmospheric Gothic arcane rune-ripple shader material for ground impact rings.</summary>
+    public static ShaderMaterial CreateShockRingMaterial(Color color)
+    {
+        var mat = new ShaderMaterial { Shader = GetShockRingShader() };
+        mat.SetShaderParameter("ring_color", color);
+        mat.SetShaderParameter("ring_alpha", 0.46f);
+        return mat;
+    }
 
     /// <summary>Creates a realistic flickering torch fire + rising ember particle emitter.</summary>
     public static CpuParticles3D CreateTorchFireParticles() => new()
@@ -217,8 +227,34 @@ public static class BattleVfxLibrary
         return g;
     }
 
+    private static ImageTexture? _softParticleTex;
+
+    private static ImageTexture GetSoftParticleTexture()
+    {
+        if (_softParticleTex is not null)
+            return _softParticleTex;
+
+        const int sz = 32;
+        var img = Image.CreateEmpty(sz, sz, false, Image.Format.Rgba8);
+        for (var y = 0; y < sz; y++)
+        {
+            var ny = (y / (float)(sz - 1)) * 2f - 1f;
+            for (var x = 0; x < sz; x++)
+            {
+                var nx = (x / (float)(sz - 1)) * 2f - 1f;
+                var r2 = nx * nx + ny * ny;
+                var a = MathF.Exp(-4.0f * r2) * Math.Clamp(1f - MathF.Sqrt(r2), 0f, 1f);
+                img.SetPixel(x, y, new Color(1f, 1f, 1f, Math.Clamp(a, 0f, 1f)));
+            }
+        }
+
+        _softParticleTex = ImageTexture.CreateFromImage(img);
+        return _softParticleTex;
+    }
+
     private static StandardMaterial3D CreateAdditiveQuadMat() => new()
     {
+        AlbedoTexture = GetSoftParticleTexture(),
         ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
         Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
         BlendMode = BaseMaterial3D.BlendModeEnum.Add,
@@ -268,6 +304,7 @@ instance uniform float attack_glow = 0.0;
 instance uniform float sway_strength = 0.0;
 instance uniform vec3 outline_color = vec3(0.0);
 instance uniform float outline_strength = 0.0;
+instance uniform float ally_boost = 0.0;
 
 void fragment() {
     // Gentle organic cloth/wing flutter near the lower/outer silhouette (ZERO rubber stretching!).
@@ -280,8 +317,8 @@ void fragment() {
         discard;
     }
 
-    // Crisp 8-direction alpha-edge detection for clean silhouette rim & hero/merc identity outline.
-    float px = 0.0135;
+    // Ultra-delicate painterly rim-light edge detection (ZERO bright-white 2D cutout sticker outline feel!).
+    float px = 0.0034;
     float d = px * 0.707;
     float edge_a = texture(albedo_tex, uv + vec2(px, 0.0)).a
                  * texture(albedo_tex, uv - vec2(px, 0.0)).a
@@ -293,20 +330,22 @@ void fragment() {
                  * texture(albedo_tex, uv - vec2(d, -d)).a;
     float rim = clamp(1.0 - edge_a, 0.0, 1.0);
 
-    vec3 col = tex.rgb * 0.96;
-    vec3 emit = vec3(0.0);
+    // Grounded warm brazier ambient light integration + clear heroic shoulder highlight lift on allies (pops instantly against dark undead!)
+    float upper_shoulders = 1.0 - smoothstep(0.10, 0.72, UV.y);
+    vec3 col = tex.rgb * (0.94 + ally_boost * (0.14 + 0.12 * upper_shoulders));
+    vec3 emit = tex.rgb * (0.06 + ally_boost * 0.10) + vec3(0.08, 0.042, 0.016) * (0.45 + 0.55 * rim);
 
-    // Hero / Mercenary distinct luminous silhouette rim for instant squad readability!
+    // Subtle painterly tabletop figurine rim (class color anchored by the 3D circular base pedestal; never blows out to white!)
     if (outline_strength > 0.01) {
-        col = mix(col, outline_color, rim * min(0.75, outline_strength * 0.55));
-        emit += outline_color * rim * outline_strength * 1.15;
+        col = mix(col, outline_color, rim * min(0.24, outline_strength * 0.30));
+        emit += outline_color * rim * outline_strength * 0.24;
     }
 
-    // Subtle warm candlelight rim from cathedral torches.
-    emit += vec3(0.32, 0.18, 0.10) * rim * 0.28;
+    // Warm candlelight bounce rim from the four corner Sanctum braziers integrating miniatures physically into the lit 3D stone arena!
+    emit += vec3(0.38, 0.21, 0.09) * rim * (0.22 + 0.14 * upper_shoulders);
 
-    // Hero attack muzzle rim-light reflection.
-    emit += vec3(0.65, 0.88, 1.0) * (rim * 0.95 + 0.18) * attack_glow;
+    // Restrained edge-only attack rim reflection (NEVER washes out bright white/silver mercenary interiors!)
+    emit += vec3(0.36, 0.58, 0.80) * (rim * 0.20) * attack_glow;
 
     // Danger proximity crimson rim aura (keeps body art crisp instead of flashing solid red).
     float d_pulse = 0.65 + 0.35 * sin(TIME * 9.5 + char_seed * 5.0);
@@ -433,13 +472,20 @@ uniform vec4 core_color : source_color = vec4(0.85, 0.97, 1.0, 1.0);
 uniform vec4 edge_color : source_color = vec4(0.35, 0.78, 1.0, 1.0);
 
 void fragment() {
-    // Tapered glowing lance energy profile: bright spear tip, fiery/arcane trailing tail.
-    float along = UV.y;
-    float pulse = 0.85 + 0.25 * sin(along * 18.0 - TIME * 34.0);
-    float core = smoothstep(0.0, 0.35, along);
-    vec3 col = mix(edge_color.rgb, core_color.rgb, core) * (1.45 * pulse);
-    ALBEDO = col;
-    ALPHA = clamp(0.45 + core * 0.55, 0.0, 1.0);
+    // True tapered magical comet / arcane lance profile along UV.x (tail at 0 -> hot spear tip at 0.85 -> 0 at 1.0)!
+    float x = UV.x;
+    float y = abs(UV.y - 0.5) * 2.0; // 0 at centerline, 1 at top/bottom edges
+    float width_env = smoothstep(0.0, 0.78, x) * (1.0 - smoothstep(0.78, 1.0, x));
+    float half_w = max(0.02, width_env * 0.88);
+    float cross_falloff = exp(-pow(y / half_w, 2.0) * 3.2) * (1.0 - smoothstep(0.82, 1.0, y));
+    float length_fade = smoothstep(0.0, 0.25, x) * (1.0 - smoothstep(0.88, 1.0, x));
+    float spear_head = exp(-pow((x - 0.82) * 5.2, 2.0) - pow(y * 2.6, 2.0));
+    float flicker = 0.86 + 0.14 * sin(x * 24.0 - TIME * 28.0);
+
+    float intensity = clamp((cross_falloff * length_fade * 0.85 + spear_head * 1.15) * flicker, 0.0, 1.0);
+    vec3 col = mix(edge_color.rgb, core_color.rgb, clamp(spear_head * 0.85 + cross_falloff * 0.45, 0.0, 1.0));
+    ALBEDO = col * 1.18;
+    ALPHA = intensity * 0.92;
 }
 """
     };
@@ -455,6 +501,34 @@ void fragment() {
     vec3 col = mix(vec3(0.28, 0.04, 0.48), vec3(0.88, 0.34, 1.0), swirl);
     ALBEDO = col * 1.35;
     ALPHA = 0.92;
+}
+"""
+    };
+
+    private static Shader GetShockRingShader() => _shockRingShader ??= new Shader
+    {
+        Code = """
+shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform vec4 ring_color : source_color = vec4(0.45, 0.85, 1.0, 1.0);
+uniform float ring_alpha = 0.90;
+
+void fragment() {
+    vec2 p = (UV - vec2(0.5)) * 2.0;
+    float r = length(p);
+    float ang = atan(p.y, p.x);
+
+    // Restrained crisp translucent etched Gothic rune ripple (NEVER solid pure-white bloom washing out defenders!)
+    float outer = exp(-pow((r - 0.86) * 26.0, 2.0));
+    float inner = exp(-pow((r - 0.68) * 28.0, 2.0)) * (0.40 + 0.60 * sin(ang * 12.0 + TIME * 4.5));
+    float aura = exp(-pow((r - 0.82) * 9.0, 2.0)) * 0.14;
+    float edge_cut = 1.0 - smoothstep(0.93, 1.0, r);
+
+    float intensity = clamp((outer * 0.78 + inner * 0.34 + aura) * edge_cut, 0.0, 1.0);
+    vec3 col = ring_color.rgb * (0.86 + outer * 0.24);
+    ALBEDO = col;
+    ALPHA = intensity * ring_alpha;
 }
 """
     };

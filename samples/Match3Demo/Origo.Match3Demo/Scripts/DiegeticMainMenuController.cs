@@ -131,10 +131,9 @@ public partial class DiegeticMainMenuController : Node
         var started = battle?.TryGetData<bool>(Match3Keys.BattleStarted).value ?? true;
         var gameOver = battle?.TryGetData<bool>(Match3Keys.BattleGameOver).value ?? false;
         var victory = battle?.TryGetData<bool>(Match3Keys.BattleVictory).value ?? false;
-        if (started)
-            HasActiveRun = true;
-
         var menuPose = Match3EffectsController.MenuPoseAmount;
+        if (started && menuPose < 0.25f)
+            HasActiveRun = true;
         var interactive = !started && menuPose > 0.72f && _quitSnuffTimer < 0f;
 
         if (!started)
@@ -149,8 +148,23 @@ public partial class DiegeticMainMenuController : Node
 
         if (interactive)
         {
-            var mousePos = GetViewport().GetMousePosition();
-            UpdateHoverFromMouse(mousePos, !gameOver && !victory);
+            if (Match3EffectsController.AuditShroudHoverOverride is { } auditHover)
+            {
+                var forcedAction = auditHover > 0.5f ? "start" : null;
+                if (!string.Equals(_hoveredActionId, forcedAction, StringComparison.Ordinal) || _hoveredScrollSlot is not null)
+                {
+                    _hoveredActionId = forcedAction;
+                    _hoveredScrollSlot = null;
+                    UpdateWhisperText();
+                }
+
+                Match3EffectsController.ShroudHoverTarget = auditHover;
+            }
+            else
+            {
+                var mousePos = GetViewport().GetMousePosition();
+                UpdateHoverFromMouse(mousePos, !gameOver && !victory);
+            }
         }
         else
         {
@@ -284,24 +298,44 @@ public partial class DiegeticMainMenuController : Node
         titleVignette.OffsetBottom = 148;
         _overlayRoot.AddChild(titleVignette);
 
-        // Top floating gilded Gothic title crest nestled gently over the moonlit arched cathedral window
+        // Ornate Gothic wrought-brass & obsidian-damask heraldic crest banner — sleek compact height leaves full moon unobstructed!
+        var titleCard = new PanelContainer
+        {
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            GrowHorizontal = Control.GrowDirection.Both
+        };
+        titleCard.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop);
+        titleCard.OffsetLeft = -280;
+        titleCard.OffsetRight = 280;
+        titleCard.OffsetTop = 6;
+        titleCard.OffsetBottom = 80;
+        titleCard.AddThemeStyleboxOverride("panel", GothicUiTheme.CreateOrnateTarotCardStyle(
+            "ui_menu_header_banner.png",
+            new Color(0.032f, 0.022f, 0.042f, 0.88f),
+            new Color(0.84f, 0.68f, 0.36f, 0.90f)));
+        _overlayRoot.AddChild(titleCard);
+
+        var titleMargin = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        titleMargin.AddThemeConstantOverride("margin_left", 36);
+        titleMargin.AddThemeConstantOverride("margin_right", 36);
+        titleMargin.AddThemeConstantOverride("margin_top", 8);
+        titleMargin.AddThemeConstantOverride("margin_bottom", 8);
+        titleCard.AddChild(titleMargin);
+
         var titleBox = new VBoxContainer
         {
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
-        titleBox.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide);
-        titleBox.OffsetTop = 14;
-        titleBox.OffsetBottom = 112;
-        titleBox.AddThemeConstantOverride("separation", 4);
-        _overlayRoot.AddChild(titleBox);
+        titleBox.AddThemeConstantOverride("separation", 2);
+        titleMargin.AddChild(titleBox);
 
         _titleLabel = new Label
         {
             HorizontalAlignment = HorizontalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
-        GothicUiTheme.StyleGildedTitle(_titleLabel, 34, GothicUiTheme.BrightGold);
-        _titleLabel.AddThemeConstantOverride("outline_size", 8);
+        GothicUiTheme.StyleGildedTitle(_titleLabel, 28, GothicUiTheme.BrightGold);
+        _titleLabel.AddThemeConstantOverride("outline_size", 6);
         _titleLabel.AddThemeColorOverride("font_outline_color", new Color(0.03f, 0.02f, 0.05f, 0.96f));
         titleBox.AddChild(_titleLabel);
 
@@ -310,35 +344,33 @@ public partial class DiegeticMainMenuController : Node
             HorizontalAlignment = HorizontalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
-        _subtitleLabel.AddThemeFontSizeOverride("font_size", 14);
-        _subtitleLabel.AddThemeColorOverride("font_color", new Color(0.90f, 0.86f, 0.76f, 0.96f));
-        _subtitleLabel.AddThemeConstantOverride("outline_size", 6);
+        _subtitleLabel.AddThemeFontSizeOverride("font_size", 12);
+        _subtitleLabel.AddThemeColorOverride("font_color", new Color(0.88f, 0.82f, 0.70f, 0.96f));
+        _subtitleLabel.AddThemeConstantOverride("outline_size", 4);
         _subtitleLabel.AddThemeColorOverride("font_outline_color", new Color(0.03f, 0.02f, 0.05f, 0.95f));
         titleBox.AddChild(_subtitleLabel);
 
-        // Subtle atmospheric narrative whisper pinned cleanly along the very bottom frame margin
+        // Sleek ornate Gothic wrought-brass bottom whisper banner proportioned cleanly to match the top title crest!
         _whisperPanel = new PanelContainer
         {
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
         _whisperPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterBottom);
-        _whisperPanel.OffsetLeft = -420;
-        _whisperPanel.OffsetRight = 420;
-        _whisperPanel.OffsetTop = -46;
-        _whisperPanel.OffsetBottom = -10;
-        _whisperPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
-            new Color(0.035f, 0.028f, 0.052f, 0.72f),
-            new Color(0.76f, 0.60f, 0.30f, 0.72f),
-            borderWidth: 1,
-            cornerRadius: 4,
-            shadowSize: 8));
+        _whisperPanel.OffsetLeft = -295;
+        _whisperPanel.OffsetRight = 295;
+        _whisperPanel.OffsetTop = -40;
+        _whisperPanel.OffsetBottom = -6;
+        _whisperPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreateOrnateTarotCardStyle(
+            "ui_menu_header_banner.png",
+            new Color(0.035f, 0.024f, 0.046f, 0.86f),
+            new Color(0.80f, 0.64f, 0.34f, 0.84f)));
         _overlayRoot.AddChild(_whisperPanel);
 
         var margin = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        margin.AddThemeConstantOverride("margin_left", 16);
-        margin.AddThemeConstantOverride("margin_right", 16);
+        margin.AddThemeConstantOverride("margin_left", 28);
+        margin.AddThemeConstantOverride("margin_right", 28);
         margin.AddThemeConstantOverride("margin_top", 5);
-        margin.AddThemeConstantOverride("margin_bottom", 5);
+        margin.AddThemeConstantOverride("margin_bottom", 6);
         _whisperPanel.AddChild(margin);
 
         _whisperLabel = new Label
@@ -601,7 +633,7 @@ public partial class DiegeticMainMenuController : Node
         if (_rig is null || !GodotObject.IsInstanceValid(_rig.Root))
             return;
 
-        var showProps = menuPose > 0.05f;
+        var showProps = menuPose > 0.10f;
         _rig.Root.Visible = showProps;
         if (!showProps)
             return;
@@ -611,25 +643,47 @@ public partial class DiegeticMainMenuController : Node
 
         var bloodBlend = Match3EffectsController.BloodMoonBlend;
         if (GodotObject.IsInstanceValid(_rig.BloodMoonRimLight))
-            _rig.BloodMoonRimLight.LightEnergy = bloodBlend * 2.15f * menuPose;
+            _rig.BloodMoonRimLight.LightEnergy = bloodBlend * 3.40f * menuPose;
 
-        // Fade foreground nameplates & menu artifacts completely by 25% cloth lift for pure unobstructed cinema!
-        var clothFade = Mathf.Clamp(1f - Match3EffectsController.ClothLiftAmount * 4.2f, 0f, 1f);
-        var appearT = Mathf.Clamp((menuPose - 0.14f) / 0.68f, 0f, 1f) * clothFade;
-        var appearEase = appearT * appearT * (3f - 2f * appearT);
+        // Physically grounded unified desk: ALL 5 foreground relics stay 100% stationary at Y=-8.74 across 01->04->05
+        // (ZERO teleportation, ZERO fake sliding, ZERO mid-transition vanishing — the forward-leaning camera naturally clears them!).
+        var lift = Match3EffectsController.ClothLiftAmount;
+        var bannerFade = Mathf.Clamp(1f - lift * 12.0f, 0f, 1f);
+        var appearEase = Mathf.Clamp((menuPose - 0.14f) / 0.45f, 0f, 1f);
+        var labelAlpha = bannerFade * Mathf.Clamp((menuPose - 0.25f) / 0.65f, 0f, 1f);
+
+        // Decorative center Hunter's Guild signet press remains physically anchored at Y=-8.74 (never slides or vanishes in view!)
+        if (GodotObject.IsInstanceValid(_rig.CenterSignetDecor))
+        {
+            var showSignet = !(HasActiveRun && canResume) && appearEase > 0.02f;
+            _rig.CenterSignetDecor.Visible = showSignet;
+            if (showSignet)
+            {
+                _rig.CenterSignetDecor.Position = new Vector3(5.55f, -8.74f, -5.01f);
+                _rig.CenterSignetDecor.Scale = Vector3.One;
+            }
+        }
 
         foreach (var art in _rig.Artifacts)
         {
             if (!GodotObject.IsInstanceValid(art.Root))
                 continue;
 
+            var isStart = string.Equals(art.ActionId, "start", StringComparison.Ordinal);
+            var isQuit = string.Equals(art.ActionId, "quit", StringComparison.Ordinal);
             if (string.Equals(art.ActionId, "resume", StringComparison.Ordinal))
             {
-                art.Root.Visible = HasActiveRun && canResume && appearEase > 0.05f;
+                art.Root.Visible = HasActiveRun && canResume && appearEase > 0.04f;
             }
-            else if (string.Equals(art.ActionId, "start", StringComparison.Ordinal))
+            else if (isStart)
             {
-                art.Root.Visible = Match3EffectsController.ClothLiftAmount < 0.20f;
+                // Cleanly yield the velvet tabletop CTA plaque while the 3 save scrolls rest on the tabletop lectern!
+                art.Root.Visible = bannerFade > 0.06f && _scrollsOpenBlend < 0.25f;
+            }
+            else if (isQuit)
+            {
+                // Keep candle snuffer physically seated through early cloth-lift (04), tucking away cleanly once camera leans forward (05)!
+                art.Root.Visible = appearEase > 0.04f && menuPose > 0.72f;
             }
             else
             {
@@ -639,28 +693,49 @@ public partial class DiegeticMainMenuController : Node
             if (!art.Root.Visible)
                 continue;
 
-            var isHovered = string.Equals(_hoveredActionId, art.ActionId, StringComparison.Ordinal);
+            var auditStartHover = isStart && (Match3EffectsController.AuditShroudHoverOverride ?? 0f) > 0.5f;
+            var isHovered = string.Equals(_hoveredActionId, art.ActionId, StringComparison.Ordinal) || auditStartHover;
             var isDisabled = string.Equals(art.ActionId, "continue", StringComparison.Ordinal) && !_hasAnySave;
-            art.HoverAmount = Mathf.Lerp(art.HoverAmount, isHovered ? 1f : 0f, MathF.Min(1f, dt * 10f));
+            art.HoverAmount = auditStartHover
+                ? 1f
+                : Mathf.Lerp(art.HoverAmount, isHovered ? 1f : 0f, MathF.Min(1f, dt * 10f));
             var h = art.HoverAmount;
 
-            // Tactile elevation & scale on hover
-            var sinkZ = string.Equals(art.ActionId, "start", StringComparison.Ordinal)
-                ? Match3EffectsController.ClothLiftAmount * 3.0f
-                : (1f - appearEase) * -1.1f;
-            var liftZ = h * (string.Equals(art.ActionId, "start", StringComparison.Ordinal) ? 0.36f : 0.24f);
-            art.Root.Position = art.BasePos + new Vector3(0f, 0f, liftZ + sinkZ);
-            art.Root.Scale = Vector3.One * (1f + h * 0.065f);
+            // Every physical desk artifact stays truthfully seated at BasePos (ZERO teleporting or sliding across the tabletop!)
+            var liftZ = h * (isStart ? 0.24f : 0.22f);
+            art.Root.Position = art.BasePos + new Vector3(0f, 0f, liftZ);
 
-            // Nameplate crisp fade + gilded highlight on hover
+            var menuPopScale = Mathf.Clamp((menuPose - 0.14f) / 0.45f, 0f, 1f);
+            var appearScale = (isStart || isQuit) ? 1f : (0.85f + 0.15f * menuPopScale);
+            art.Root.Scale = Vector3.One * (appearScale * (1f + h * 0.065f));
+
+            // Clean AAA diegetic focus:
+            // - At rest (01), display ONLY the hero shroud CTA ("掀开天鹅绒 · 开启新局") so zero floating tag boxes clutter the gold velvet hem;
+            //   peripheral desk relics reveal their floating plaques dynamically on mouse hover!
+            // - When save scrolls are unfurled (03), keep only the scroll cradle & resume crossbow plaques visible for crisp modal guidance.
+            var shroudHoverFocus = (Match3EffectsController.AuditShroudHoverOverride ?? 0f) > 0.5f
+                || string.Equals(_hoveredActionId, "start", StringComparison.Ordinal);
+            var scrollsFocus = _scrollsExpanded || AuditForceScrollsExpanded || _scrollsOpenBlend > 0.5f;
+            var keepInScrollFocus = string.Equals(art.ActionId, "load_toggle", StringComparison.Ordinal)
+                || string.Equals(art.ActionId, "resume", StringComparison.Ordinal);
+            var lblA = isStart
+                ? bannerFade
+                : (shroudHoverFocus
+                    ? 0f
+                    : (scrollsFocus
+                        ? (keepInScrollFocus ? labelAlpha : 0f)
+                        : (isHovered ? labelAlpha : 0f)));
+            if (art.Nameplate.GetParent() is Node3D plaquePivot)
+                plaquePivot.Visible = lblA > 0.06f;
+
             var baseLblCol = isDisabled
-                ? new Color(0.56f, 0.52f, 0.48f, appearEase * 0.72f)
-                : new Color(0.95f, 0.90f, 0.76f, appearEase * 0.92f).Lerp(new Color(1.0f, 0.88f, 0.42f, appearEase), h);
+                ? new Color(0.76f, 0.70f, 0.62f, lblA * 0.88f)
+                : new Color(0.96f, 0.91f, 0.78f, lblA * 0.96f).Lerp(new Color(1.0f, 0.92f, 0.44f, lblA), h);
             art.Nameplate.Modulate = baseLblCol;
             var outCol = art.Nameplate.OutlineModulate;
-            outCol.A = appearEase * 0.96f;
+            outCol.A = lblA * 0.96f;
             art.Nameplate.OutlineModulate = outCol;
-            art.Nameplate.Scale = Vector3.One * (1f + h * 0.10f);
+            art.Nameplate.Scale = Vector3.One * (1f + h * 0.09f);
 
             art.AccentMaterial.EmissionEnergyMultiplier = art.BaseEmission + h * 0.95f;
             if (art.LocalLight is not null && GodotObject.IsInstanceValid(art.LocalLight))
@@ -682,6 +757,14 @@ public partial class DiegeticMainMenuController : Node
                     {
                         var openDeg = isDisabled ? 0f : -22f * h;
                         art.AnimPartA.RotationDegrees = new Vector3(0f, openDeg, 0f);
+                    }
+                    break;
+
+                case "load_toggle":
+                    if (art.AnimPartA is not null && GodotObject.IsInstanceValid(art.AnimPartA))
+                    {
+                        // Physically empty the rolled scroll cradle when the 3 scrolls are unfurled onto the tabletop lectern!
+                        art.AnimPartA.Visible = _scrollsOpenBlend < 0.22f;
                     }
                     break;
 
@@ -717,21 +800,30 @@ public partial class DiegeticMainMenuController : Node
                     {
                         var snuffT = _quitSnuffTimer >= 0f ? Math.Clamp(_quitSnuffTimer / 0.30f, 0f, 1f) : h * 0.72f;
                         art.AnimPartA.Position = new Vector3(
-                            Mathf.Lerp(0.65f, 0.02f, snuffT),
-                            Mathf.Lerp(-1.10f, -0.02f, snuffT),
-                            Mathf.Lerp(1.05f, 1.38f - (_quitSnuffTimer >= 0f ? 0.28f * snuffT : 0f), snuffT));
-                        art.AnimPartA.RotationDegrees = new Vector3(0f, 0f, Mathf.Lerp(0f, -26f, snuffT));
+                            Mathf.Lerp(0f, -0.25f, snuffT),
+                            Mathf.Lerp(0f, 0.35f, snuffT),
+                            Mathf.Lerp(0f, 0.55f - (_quitSnuffTimer >= 0f ? 0.22f * snuffT : 0f), snuffT));
+                        art.AnimPartA.RotationDegrees = new Vector3(0f, 0f, Mathf.Lerp(0f, -18f, snuffT));
                     }
                     break;
             }
         }
 
-        // Update 3 physical wax-sealed save scrolls fanning out gracefully above the left foreground desk
+        // Update 3 physical wax-sealed save scrolls + their antique-brass gallery hanger rail
         var wantScrolls = (_scrollsExpanded || AuditForceScrollsExpanded) && menuPose > 0.72f;
         var scrollGoal = wantScrolls ? 1f : 0f;
+        var prevScrollsOpen = _scrollsOpenBlend > 0.5f;
         _scrollsOpenBlend = AuditForceScrollsExpanded
             ? 1f
             : Mathf.Lerp(_scrollsOpenBlend, scrollGoal, MathF.Min(1f, dt * 8.5f));
+        if ((_scrollsOpenBlend > 0.5f) != prevScrollsOpen)
+            UpdateWhisperText();
+        if (GodotObject.IsInstanceValid(_rig.SaveScrollRail))
+        {
+            _rig.SaveScrollRail.Visible = _scrollsOpenBlend > 0.08f;
+            var railEase = _scrollsOpenBlend * _scrollsOpenBlend * (3f - 2f * _scrollsOpenBlend);
+            _rig.SaveScrollRail.Scale = new Vector3(0.35f + 0.65f * railEase, 1f, 1f);
+        }
 
         for (var i = 0; i < _rig.SaveScrolls.Count; i++)
         {
@@ -758,8 +850,8 @@ public partial class DiegeticMainMenuController : Node
 
     private void UpdateAtmosphericOverlay(float menuPose)
     {
-        // Vanish menu chrome completely by 24% cloth lift so the mid-peel & camera-rise are 100% pure cinema!
-        var clothFade = Mathf.Clamp(1f - Match3EffectsController.ClothLiftAmount * 4.4f, 0f, 1f);
+        // Vanish title crest & whisper bar completely before t = 0.14 cloth lift so transitions are 100% pure cinema!
+        var clothFade = Mathf.Clamp(1f - Match3EffectsController.ClothLiftAmount * 11.5f, 0f, 1f);
         var alpha = Mathf.Clamp((menuPose - 0.25f) / 0.65f, 0f, 1f) * clothFade;
         _overlayRoot.Visible = alpha > 0.01f;
         _overlayRoot.Modulate = new Color(1f, 1f, 1f, alpha);
@@ -842,22 +934,23 @@ public partial class DiegeticMainMenuController : Node
             if (!GodotObject.IsInstanceValid(scroll.Label))
                 continue;
 
+            var scrollTitle = Match3Loc.Tr(_lang, $"menu.scroll.{i + 1}");
             var hasSave = _cachedSaves.TryGetValue(scroll.SlotId, out var meta);
             scroll.HasSave = hasSave;
             if (hasSave && meta is not null)
             {
                 var score = meta.MetaData.TryGetValue("match3.score", out var s) ? s : "0";
                 var savedAt = meta.MetaData.TryGetValue("match3.saved", out var t) ? t : string.Empty;
-                scroll.Label.Text = $"{scroll.SlotId.ToUpperInvariant()}\n{Match3Loc.Tr(_lang, "hud.score")}: {score}" +
+                scroll.Label.Text = $"{scrollTitle}\n{Match3Loc.Tr(_lang, "hud.score")} {score}" +
                     (string.IsNullOrEmpty(savedAt) ? string.Empty : $"\n{savedAt}");
                 scroll.SealMaterial.AlbedoColor = new Color(0.76f, 0.10f, 0.14f);
                 scroll.SealMaterial.Emission = new Color(0.76f, 0.10f, 0.14f);
             }
             else
             {
-                scroll.Label.Text = $"{scroll.SlotId.ToUpperInvariant()}\n{Match3Loc.Tr(_lang, "hud.empty")}";
-                scroll.SealMaterial.AlbedoColor = new Color(0.54f, 0.46f, 0.38f);
-                scroll.SealMaterial.Emission = new Color(0.45f, 0.36f, 0.28f);
+                scroll.Label.Text = $"{scrollTitle}\n{Match3Loc.Tr(_lang, "menu.scroll.unsealed")}";
+                scroll.SealMaterial.AlbedoColor = new Color(0.76f, 0.08f, 0.12f);
+                scroll.SealMaterial.Emission = new Color(0.62f, 0.06f, 0.09f);
             }
         }
     }
@@ -874,6 +967,12 @@ public partial class DiegeticMainMenuController : Node
                 CultureInfo.InvariantCulture,
                 Match3Loc.Tr(_lang, hasSave ? "menu.whisper.scroll_load" : "menu.whisper.scroll_empty"),
                 slotId.ToUpperInvariant());
+            return;
+        }
+
+        if (_hoveredActionId is null && (_scrollsExpanded || AuditForceScrollsExpanded || _scrollsOpenBlend > 0.5f))
+        {
+            _whisperLabel.Text = Match3Loc.Tr(_lang, "menu.whisper.scrolls_open");
             return;
         }
 

@@ -531,7 +531,7 @@ public partial class Match3InputController : Node
         if (Mathf.Abs(dir.Z) < 0.0001f)
             return null;
 
-        var t = -origin.Z / dir.Z;
+        var t = (-0.23f - origin.Z) / dir.Z;
         if (t < 0f)
             return null;
 

@@ -205,23 +205,21 @@ public static class GemMeshLibrary
 
         var cellLightMat = new StandardMaterial3D
         {
-            AlbedoColor = new Color(0.11f, 0.14f, 0.23f),
-            Metallic = 0.38f,
-            Roughness = 0.36f,
-            ClearcoatEnabled = true,
-            Clearcoat = 0.35f
+            AlbedoColor = new Color(0.062f, 0.056f, 0.074f),
+            Metallic = 0.14f,
+            Roughness = 0.76f,
+            ClearcoatEnabled = false
         };
 
         var cellDarkMat = new StandardMaterial3D
         {
-            AlbedoColor = new Color(0.075f, 0.095f, 0.165f),
-            Metallic = 0.42f,
-            Roughness = 0.32f,
-            ClearcoatEnabled = true,
-            Clearcoat = 0.45f
+            AlbedoColor = new Color(0.040f, 0.036f, 0.048f),
+            Metallic = 0.16f,
+            Roughness = 0.80f,
+            ClearcoatEnabled = false
         };
 
-        var cellMesh = new BoxMesh { Size = new Vector3(cellSize * 0.91f, cellSize * 0.91f, 0.14f) };
+        var cellMesh = new BoxMesh { Size = new Vector3(cellSize * 0.92f, cellSize * 0.92f, 0.08f) };
 
         for (var y = 0; y < height; y++)
         {
@@ -233,57 +231,57 @@ public static class GemMeshLibrary
                     Name = $"Cell_{x}_{y}",
                     Mesh = cellMesh,
                     MaterialOverride = ((x + y) & 1) == 0 ? cellLightMat : cellDarkMat,
-                    Position = new Vector3(wx, wy, -0.36f)
+                    Position = new Vector3(wx, wy, -0.39f)
                 };
                 decorRoot.AddChild(tileSlot);
             }
         }
 
-        // Metallic trim bars framing the board perimeter.
-        var spanX = width * cellSize + 0.46f;
-        var spanY = height * cellSize + 0.46f;
-        var trimMat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.55f, 0.48f, 0.34f),
-            Metallic = 0.82f,
-            Roughness = 0.24f,
-            ClearcoatEnabled = true,
-            Clearcoat = 0.6f,
-            EmissionEnabled = true,
-            Emission = new Color(0.32f, 0.26f, 0.16f),
-            EmissionEnergyMultiplier = 0.22f
-        };
+        // Engraved antique-bronze PBR perimeter trim with real metallic grain & patina (eliminates flat matte-yellow bars!)
+        var spanX = width * cellSize + 0.44f;
+        var spanY = height * cellSize + 0.44f;
+        var trimMat = GothicCharacterFactory.CreatePbrMaterial(
+            "pbr_bronze",
+            new Color(0.84f, 0.70f, 0.42f),
+            metallic: 0.62f,
+            roughness: 0.46f,
+            normalScale: 0.58f,
+            uvScale: 0.62f,
+            specular: 0.28f);
+        trimMat.EmissionEnabled = true;
+        trimMat.Emission = new Color(0.20f, 0.14f, 0.06f);
+        trimMat.EmissionEnergyMultiplier = 0.12f;
 
-        var hBarMesh = new BoxMesh { Size = new Vector3(spanX + 0.18f, 0.14f, 0.32f) };
-        var vBarMesh = new BoxMesh { Size = new Vector3(0.14f, spanY + 0.18f, 0.32f) };
+        var hBarMesh = new BoxMesh { Size = new Vector3(spanX + 0.16f, 0.15f, 0.34f) };
+        var vBarMesh = new BoxMesh { Size = new Vector3(0.15f, spanY + 0.16f, 0.34f) };
 
         decorRoot.AddChild(new MeshInstance3D
         {
             Name = "TrimTop",
             Mesh = hBarMesh,
             MaterialOverride = trimMat,
-            Position = new Vector3(0f, spanY * 0.5f, -0.34f)
+            Position = new Vector3(0f, spanY * 0.5f, -0.20f)
         });
         decorRoot.AddChild(new MeshInstance3D
         {
             Name = "TrimBottom",
             Mesh = hBarMesh,
             MaterialOverride = trimMat,
-            Position = new Vector3(0f, -spanY * 0.5f, -0.34f)
+            Position = new Vector3(0f, -spanY * 0.5f, -0.20f)
         });
         decorRoot.AddChild(new MeshInstance3D
         {
             Name = "TrimLeft",
             Mesh = vBarMesh,
             MaterialOverride = trimMat,
-            Position = new Vector3(-spanX * 0.5f, 0f, -0.34f)
+            Position = new Vector3(-spanX * 0.5f, 0f, -0.20f)
         });
         decorRoot.AddChild(new MeshInstance3D
         {
             Name = "TrimRight",
             Mesh = vBarMesh,
             MaterialOverride = trimMat,
-            Position = new Vector3(spanX * 0.5f, 0f, -0.34f)
+            Position = new Vector3(spanX * 0.5f, 0f, -0.20f)
         });
     }
 
