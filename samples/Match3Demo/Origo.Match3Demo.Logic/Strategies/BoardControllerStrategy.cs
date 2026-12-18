@@ -57,7 +57,12 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         ArgumentNullException.ThrowIfNull(ctx);
         var phase = entity.GetData<string>(Match3Keys.BoardPhase);
         if (string.Equals(phase, Match3Keys.PhaseReady, StringComparison.Ordinal))
+        {
+            Match3Telemetry.TickBoardIdle((float)Math.Clamp(delta, 0.0, 0.1));
             return;
+        }
+
+        Match3Telemetry.TickBoardAnimating((float)Math.Clamp(delta, 0.0, 0.1));
 
         var augments = BoardStateHelper.GetAugmentStats(entity);
         var combo = entity.GetData<int>(Match3Keys.BoardCombo);
@@ -171,6 +176,20 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
 
         if (!resolution.HasMatches)
         {
+            var idleMs = Match3Telemetry.ConsumeThinkTimeAndBeginMove(validMove: false);
+            if (Match3Telemetry.HasListeners)
+            {
+                Match3Telemetry.Emit("board_swap_resolved", new Dictionary<string, object?>
+                {
+                    ["move_idx"] = board.GetData<int>(Match3Keys.BoardMoves),
+                    ["from"] = $"{posA.X},{posA.Y}",
+                    ["to"] = $"{posB.X},{posB.Y}",
+                    ["valid"] = false,
+                    ["free_swap"] = augments.FreeSwap,
+                    ["think_time_ms"] = idleMs
+                });
+            }
+
             if (augments.FreeSwap)
             {
                 // Unbound Hands augment: keep swapped positions without revert penalty!
@@ -192,7 +211,28 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         }
 
         // Valid swap: count move, start combo = 1, enter clearing phase.
-        board.SetData(Match3Keys.BoardMoves, board.GetData<int>(Match3Keys.BoardMoves) + 1);
+        var nextMove = board.GetData<int>(Match3Keys.BoardMoves) + 1;
+        board.SetData(Match3Keys.BoardMoves, nextMove);
+        var thinkMs = Match3Telemetry.ConsumeThinkTimeAndBeginMove(validMove: true);
+        if (Match3Telemetry.HasListeners)
+        {
+            var forged = new List<string>(resolution.Spawns.Count);
+            foreach (var sp in resolution.Spawns)
+                forged.Add(sp.Kind.ToString());
+            Match3Telemetry.Emit("board_swap_resolved", new Dictionary<string, object?>
+            {
+                ["move_idx"] = nextMove,
+                ["from"] = $"{posA.X},{posA.Y}",
+                ["to"] = $"{posB.X},{posB.Y}",
+                ["valid"] = true,
+                ["free_swap"] = false,
+                ["think_time_ms"] = thinkMs,
+                ["initial_cleared"] = resolution.ClearedCells.Count,
+                ["initial_waves"] = resolution.OrderedWaves.Count,
+                ["specials_forged"] = forged
+            });
+        }
+
         TryTriggerColorBombFactory(board, entityMap, resolution, augments);
         BeginClearPhase(board, entityMap, resolution, combo: 1, ctx);
     }
@@ -369,11 +409,13 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
                         tile.SetData(Match3Keys.TileColor, shuffled[x, y]);
 
             board.SetData(Match3Keys.BoardShuffles, board.GetData<int>(Match3Keys.BoardShuffles) + 1);
+            Match3Telemetry.MarkMoveDeadlockShuffled();
             ctx.Logger.Log(LogLevel.Info, _logTag, "Deadlock detected; board shuffled.");
             EnterPhase(board, Match3Keys.PhaseShuffling, Match3Keys.ShuffleDuration);
             return;
         }
 
+        EmitMoveSettledTelemetry(board, entityMap);
         board.SetData(Match3Keys.BoardCombo, 0);
         board.SetData(Match3Keys.BoardPerpetualUsed, false);
         board.SetData(Match3Keys.BoardKillForgeUsed, false);
@@ -383,12 +425,28 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
 
     private static void CompleteShufflePhase(ISndEntity board, IStrategyContext ctx)
     {
+        _ = BoardStateHelper.BuildGrid(board, out var entityMap);
+        EmitMoveSettledTelemetry(board, entityMap);
         board.SetData(Match3Keys.BoardCombo, 0);
         board.SetData(Match3Keys.BoardPerpetualUsed, false);
         board.SetData(Match3Keys.BoardKillForgeUsed, false);
         BoardStateHelper.CleanupTransientTurnKeys(board);
         EnterPhase(board, Match3Keys.PhaseReady, 0f);
         ctx.Logger.Log(LogLevel.Debug, _logTag, "Shuffle animation complete.");
+    }
+
+    private static void EmitMoveSettledTelemetry(ISndEntity board, Dictionary<CellPos, ISndEntity> entityMap)
+    {
+        var locked = 0;
+        foreach (var tile in entityMap.Values)
+            if (tile.TryGetData<bool>(Match3Keys.TileLocked).value)
+                locked++;
+
+        Match3Telemetry.FlushMoveSettled(
+            board.GetData<int>(Match3Keys.BoardMoves),
+            board.GetData<int>(Match3Keys.BoardWidth),
+            board.GetData<int>(Match3Keys.BoardColorCount),
+            locked);
     }
 
     internal static void BeginClearPhase(
@@ -467,6 +525,25 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         board.SetData(Match3Keys.BoardLastClearedColors, string.Join(',', colorCounts));
         board.SetData(Match3Keys.BoardLastDispatchedWaveIndex, waveIdx);
         board.SetData(Match3Keys.BoardScore, board.GetData<int>(Match3Keys.BoardScore) + waveScore);
+
+        Match3Telemetry.RecordMoveWave(wave.Cells.Count, waveScore, combo);
+        if (Match3Telemetry.HasListeners)
+        {
+            var triggers = new List<string>(wave.Triggers.Count);
+            foreach (var tr in wave.Triggers)
+                triggers.Add(tr.Kind.ToString());
+            Match3Telemetry.Emit("board_cascade_wave", new Dictionary<string, object?>
+            {
+                ["move_idx"] = board.GetData<int>(Match3Keys.BoardMoves),
+                ["combo"] = combo,
+                ["wave_idx"] = waveIdx,
+                ["wave_cells"] = wave.Cells.Count,
+                ["wave_points"] = wave.Points,
+                ["score_delta"] = waveScore,
+                ["color_counts"] = colorCounts,
+                ["triggers"] = triggers
+            });
+        }
     }
 
     private static void ActivateClearWave(

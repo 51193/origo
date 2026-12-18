@@ -310,6 +310,79 @@ public sealed class BalanceRegressionTests
         }
     }
 
+    [Fact]
+    public void TelemetryBus_CapturesFullBehavioralEventPipeline()
+    {
+        var recorded = new List<Match3TelemetryEvent>();
+        void OnEvent(Match3TelemetryEvent ev) => recorded.Add(ev);
+
+        Match3Telemetry.EventEmitted += OnEvent;
+        try
+        {
+            using var host = CreateBattleHost("telemetry-e2e-seed");
+            var session = host.Runtime.SessionManager.ForegroundSession!;
+            var board = session.FindByName(Match3Keys.BoardEntityName)!;
+            var battle = session.FindByName(Match3Keys.BattleEntityName)!;
+
+            battle.InvokeStrategy(Match3Keys.BattleResetActive);
+            var draft = AugmentCatalog.DeserializeStringList(battle.GetData<string>(Match3Keys.AugmentsPendingChoicesJson));
+            Assert.NotEmpty(draft);
+            battle.InvokeStrategy(Match3Keys.AugmentPickActive, JsonSerializer.Serialize(new AugmentPickRequest(draft[0])));
+
+            // Run 1.2s of live combat + 1 valid swap so heartbeat, swap, cascade, move_settled, and attack_volley all fire!
+            for (var i = 0; i < 12; i++)
+                host.DriveFrame(0.1);
+
+            var grid = BoardStateHelper.BuildGrid(board, out _);
+            var swapped = false;
+            for (var x = 0; x < 7 && !swapped; x++)
+            {
+                for (var y = 0; y < 8 && !swapped; y++)
+                {
+                    var clone = (TileCell?[,])grid.Clone();
+                    (clone[x, y], clone[x + 1, y]) = (clone[x + 1, y], clone[x, y]);
+                    if (MatchResolver.Resolve(clone, new CellPos(x, y), new CellPos(x + 1, y)).HasMatches)
+                    {
+                        board.InvokeStrategy(Match3Keys.BoardTrySwapActive, JsonSerializer.Serialize(new SwapRequest(x, y, x + 1, y)));
+                        swapped = true;
+                    }
+                }
+            }
+
+            Assert.True(swapped);
+            for (var i = 0; i < 80; i++)
+                host.DriveFrame(0.05);
+
+            // Clear Stage 1 -> verify stage_clear & shop_buy telemetry
+            battle.SetData(Match3Keys.BattleStageSpawned, battle.GetData<int>(Match3Keys.BattleStageQuota));
+            battle.SetData(Match3Keys.BattleEnemiesJson, "[]");
+            host.DriveFrame(0.05);
+
+            Assert.Contains(recorded, static e => e.Event == "run_start");
+            Assert.Contains(recorded, static e => e.Event == "draft_opened");
+            Assert.Contains(recorded, static e => e.Event == "draft_pick");
+            Assert.Contains(recorded, static e => e.Event == "battle_heartbeat");
+            Assert.Contains(recorded, static e => e.Event == "board_swap_resolved");
+            Assert.Contains(recorded, static e => e.Event == "board_cascade_wave");
+            Assert.Contains(recorded, static e => e.Event == "board_move_settled");
+            Assert.Contains(recorded, static e => e.Event == "battle_attack_volley");
+            Assert.Contains(recorded, static e => e.Event == "battle_stage_clear");
+
+            // Every serialized JSONL line must parse back as valid JSON!
+            foreach (var ev in recorded)
+            {
+                var line = Match3Telemetry.SerializeLine(ev);
+                Assert.DoesNotContain("\n", line, StringComparison.Ordinal);
+                using var doc = JsonDocument.Parse(line);
+                Assert.Equal(1, doc.RootElement.GetProperty("schema").GetInt32());
+            }
+        }
+        finally
+        {
+            Match3Telemetry.EventEmitted -= OnEvent;
+        }
+    }
+
     internal static OrigoHost CreateBattleHost(string seed = "balance-test-seed")
     {
         var fs = new TestMemoryFileSystem();

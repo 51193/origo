@@ -31,14 +31,18 @@ ambient_light_color = Color(0.26, 0.35, 0.54, 1)
 ambient_light_energy = 0.54
 reflected_light_source = 2
 tonemap_mode = 3
-tonemap_exposure = 0.98
+tonemap_exposure = 1.02
+ssao_enabled = true
+ssao_radius = 1.35
+ssao_intensity = 1.45
+ssao_power = 1.4
 glow_enabled = true
-glow_intensity = 0.34
-glow_strength = 0.58
-glow_bloom = 0.07
+glow_intensity = 0.30
+glow_strength = 0.56
+glow_bloom = 0.06
 glow_blend_mode = 0
-glow_hdr_threshold = 1.12
-glow_hdr_scale = 1.35
+glow_hdr_threshold = 1.15
+glow_hdr_scale = 1.32
 
 [node name="BoardStage" type="Node3D"]
 

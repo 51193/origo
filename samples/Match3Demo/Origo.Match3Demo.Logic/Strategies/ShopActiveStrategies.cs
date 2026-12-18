@@ -139,8 +139,24 @@ public sealed class ShopBuyActiveStrategy : ActiveStrategyJsonBase<ShopBuyReques
 
         offer.Purchased = true;
         offer.Locked = false;
-        entity.SetData(Match3Keys.BattleGold, gold - offer.Cost);
+        var goldAfter = gold - offer.Cost;
+        entity.SetData(Match3Keys.BattleGold, goldAfter);
         entity.SetData(Match3Keys.BattleShopOffersJson, ArsenalCatalog.SerializeShopOffers(offers));
+        if (Match3Telemetry.HasListeners)
+        {
+            Match3Telemetry.Emit("shop_buy", new Dictionary<string, object?>
+            {
+                ["offer_idx"] = input.OfferIndex,
+                ["slot_idx"] = offer.SlotIndex,
+                ["kind"] = offer.Kind.ToString(),
+                ["item_id"] = offer.ItemId,
+                ["cost"] = offer.Cost,
+                ["gold_before"] = gold,
+                ["gold_after"] = goldAfter,
+                ["accepted"] = true
+            });
+        }
+
         ctx.Logger.Log(LogLevel.Info, "Match3Shop", $"Purchased {offer.Kind}:{offer.ItemId} for {offer.Cost}g.");
         return ActiveStrategyResults.Ok();
     }
@@ -163,7 +179,9 @@ public sealed class ShopRerollActiveStrategy : ActiveStrategyBase
         var rerollCost = Math.Max(2, entity.TryGetData<int>(Match3Keys.BattleShopRerollCost).value);
         var gold = entity.TryGetData<int>(Match3Keys.BattleGold).value;
 
-        if (freeRerolls > 0)
+        var usedFree = freeRerolls > 0;
+        var paidCost = 0;
+        if (usedFree)
         {
             entity.SetData(Match3Keys.BattleShopFreeRerolls, freeRerolls - 1);
         }
@@ -171,11 +189,22 @@ public sealed class ShopRerollActiveStrategy : ActiveStrategyBase
         {
             if (gold < rerollCost)
                 return ActiveStrategyResults.Err("insufficient_gold");
+            paidCost = rerollCost;
             entity.SetData(Match3Keys.BattleGold, gold - rerollCost);
             entity.SetData(Match3Keys.BattleShopRerollCost, rerollCost + 2);
         }
 
         BattleControllerStrategy.RollShopShelf(entity, preserveLocked: true);
+        if (Match3Telemetry.HasListeners)
+        {
+            Match3Telemetry.Emit("shop_reroll", new Dictionary<string, object?>
+            {
+                ["free_used"] = usedFree,
+                ["cost"] = paidCost,
+                ["gold_after"] = entity.TryGetData<int>(Match3Keys.BattleGold).value
+            });
+        }
+
         return ActiveStrategyResults.Ok();
     }
 }
@@ -199,6 +228,16 @@ public sealed class ShopToggleLockActiveStrategy : ActiveStrategyJsonBase<ShopLo
 
         offers[input.OfferIndex].Locked = !offers[input.OfferIndex].Locked;
         entity.SetData(Match3Keys.BattleShopOffersJson, ArsenalCatalog.SerializeShopOffers(offers));
+        if (Match3Telemetry.HasListeners)
+        {
+            Match3Telemetry.Emit("shop_lock", new Dictionary<string, object?>
+            {
+                ["offer_idx"] = input.OfferIndex,
+                ["item_id"] = offers[input.OfferIndex].ItemId,
+                ["locked"] = offers[input.OfferIndex].Locked
+            });
+        }
+
         return ActiveStrategyResults.Ok();
     }
 }
@@ -224,6 +263,8 @@ public sealed class ShopEvolveActiveStrategy : ActiveStrategyJsonBase<ShopEvolve
 
         target.Evolved = true;
         entity.SetData(Match3Keys.BattleWeaponsJson, ArsenalCatalog.SerializeWeapons(weapons));
+        if (Match3Telemetry.HasListeners)
+            Match3Telemetry.Emit("shop_evolve", new Dictionary<string, object?> { ["weapon_id"] = target.Id });
         ctx.Logger.Log(LogLevel.Info, "Match3Shop", $"Blood-Moon Forge evolved weapon '{target.Id}'!");
         return ActiveStrategyResults.Ok();
     }
@@ -266,6 +307,21 @@ public sealed class ShopNextStageActiveStrategy : ActiveStrategyBase
 
         if (!entity.TryGetData<bool>(Match3Keys.BattleShopOpen).value)
             return ActiveStrategyResults.Err("shop_closed");
+
+        if (Match3Telemetry.HasListeners)
+        {
+            var weapons = ArsenalCatalog.DeserializeWeapons(entity.TryGetData<string>(Match3Keys.BattleWeaponsJson).value);
+            var accessories = AugmentCatalog.DeserializeStringList(entity.TryGetData<string>(Match3Keys.BattleAccessoriesJson).value);
+            var mercs = ArsenalCatalog.DeserializeMercenaries(entity.TryGetData<string>(Match3Keys.BattleMercenariesJson).value);
+            Match3Telemetry.Emit("shop_exit_next_stage", new Dictionary<string, object?>
+            {
+                ["leaving_stage"] = entity.TryGetData<int>(Match3Keys.BattleStage).value,
+                ["gold_remaining"] = entity.TryGetData<int>(Match3Keys.BattleGold).value,
+                ["weapons_count"] = weapons.Count,
+                ["accessories_count"] = accessories.Count,
+                ["mercs_count"] = mercs.Count
+            });
+        }
 
         BattleControllerStrategy.AdvanceToNextStage(entity, ctx);
         return ActiveStrategyResults.Ok();

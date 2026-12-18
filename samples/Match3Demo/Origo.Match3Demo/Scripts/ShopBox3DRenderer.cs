@@ -163,6 +163,17 @@ public partial class ShopBox3DRenderer : Node
             }
             else
             {
+                if (Match3Telemetry.HasListeners)
+                {
+                    Match3Telemetry.Emit("shop_buy", new Dictionary<string, object?>
+                    {
+                        ["slot_idx"] = hitIdx,
+                        ["offer_idx"] = slot.OfferIndex,
+                        ["accepted"] = false,
+                        ["reason"] = slot.Purchased ? "already_purchased" : "cannot_afford_or_blocked"
+                    });
+                }
+
                 Match3AudioManager.Play(Match3Sfx.TileRevert, 1.15f);
                 GetViewport().SetInputAsHandled();
             }

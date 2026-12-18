@@ -697,54 +697,72 @@ public static class GothicCharacterFactory
         // 1. Standalone Gothic honed slate-stone study table with carved antique-oak perimeter molding & corner brackets
         var deskTopZ = floorZ - 0.18f;
         var tableFrameMat = CreatePbrMaterial("pbr_walnut", new Color(0.42f, 0.34f, 0.30f), metallic: 0.0f, roughness: 0.86f, normalScale: 0.80f, uvScale: 0.28f, specular: 0.20f);
+        const float tableCenterY = -0.45f;
+        const float tw = 37.2f;
+        const float th = 20.8f;
+        const float rimW = 0.72f;
 
         boxRoot.AddChild(new MeshInstance3D
         {
             Name = "ChamberDarkFloor",
-            Mesh = new BoxMesh { Size = new Vector3(92f, 64f, 0.20f) },
+            Mesh = new BoxMesh { Size = new Vector3(96f, 70f, 0.20f) },
             MaterialOverride = darkFloorMat,
-            Position = new Vector3(centerX, centerY, floorZ - 2.60f),
+            Position = new Vector3(centerX, tableCenterY, floorZ - 2.60f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
         boxRoot.AddChild(new MeshInstance3D
         {
             Name = "GothicSlateStudyTable",
-            Mesh = CreateBeveledBoxMesh(new Vector3(36.2f, 19.6f, 1.40f), 0.18f),
+            Mesh = CreateBeveledBoxMesh(new Vector3(tw, th, 1.40f), 0.18f),
             MaterialOverride = deskSlateMat,
-            Position = new Vector3(centerX, centerY, deskTopZ - 0.70f)
+            Position = new Vector3(centerX, tableCenterY, deskTopZ - 0.70f)
         });
-        // Carved antique-oak perimeter table frame + 4 corner brass ornaments framing the stone study table
-        const float tw = 36.2f;
-        const float th = 19.6f;
-        const float rimW = 0.72f;
+        // Carved antique-oak perimeter table frame + 4 corner antique-bronze table brackets
         boxRoot.AddChild(new MeshInstance3D
         {
             Name = "TableBorderTop",
             Mesh = CreateBeveledBoxMesh(new Vector3(tw + rimW * 2f, rimW, 1.56f), 0.10f),
             MaterialOverride = tableFrameMat,
-            Position = new Vector3(centerX, centerY + th * 0.5f + rimW * 0.5f, deskTopZ - 0.68f)
+            Position = new Vector3(centerX, tableCenterY + th * 0.5f + rimW * 0.5f, deskTopZ - 0.68f)
         });
         boxRoot.AddChild(new MeshInstance3D
         {
             Name = "TableBorderBottom",
             Mesh = CreateBeveledBoxMesh(new Vector3(tw + rimW * 2f, rimW, 1.56f), 0.10f),
             MaterialOverride = tableFrameMat,
-            Position = new Vector3(centerX, centerY - th * 0.5f - rimW * 0.5f, deskTopZ - 0.68f)
+            Position = new Vector3(centerX, tableCenterY - th * 0.5f - rimW * 0.5f, deskTopZ - 0.68f)
         });
         boxRoot.AddChild(new MeshInstance3D
         {
             Name = "TableBorderLeft",
             Mesh = CreateBeveledBoxMesh(new Vector3(rimW, th, 1.56f), 0.10f),
             MaterialOverride = tableFrameMat,
-            Position = new Vector3(centerX - tw * 0.5f - rimW * 0.5f, centerY, deskTopZ - 0.68f)
+            Position = new Vector3(centerX - tw * 0.5f - rimW * 0.5f, tableCenterY, deskTopZ - 0.68f)
         });
         boxRoot.AddChild(new MeshInstance3D
         {
             Name = "TableBorderRight",
             Mesh = CreateBeveledBoxMesh(new Vector3(rimW, th, 1.56f), 0.10f),
             MaterialOverride = tableFrameMat,
-            Position = new Vector3(centerX + tw * 0.5f + rimW * 0.5f, centerY, deskTopZ - 0.68f)
+            Position = new Vector3(centerX + tw * 0.5f + rimW * 0.5f, tableCenterY, deskTopZ - 0.68f)
         });
+        float[] tblSignX = [-1f, 1f];
+        float[] tblSignY = [-1f, 1f];
+        foreach (var sx in tblSignX)
+        {
+            foreach (var sy in tblSignY)
+            {
+                boxRoot.AddChild(new MeshInstance3D
+                {
+                    Mesh = CreateBeveledBoxMesh(new Vector3(1.18f, 1.18f, 1.66f), 0.10f),
+                    MaterialOverride = bronzeMat,
+                    Position = new Vector3(
+                        centerX + sx * (tw * 0.5f + rimW * 0.35f),
+                        tableCenterY + sy * (th * 0.5f + rimW * 0.35f),
+                        deskTopZ - 0.68f)
+                });
+            }
+        }
 
         // 1a. Sculpted AAA Gothic study props resting directly on the slate table outside the wooden box
         BuildStudyTableProps(boxRoot, deskTopZ, bronzeMat);
@@ -879,6 +897,7 @@ public static class GothicCharacterFactory
         }
 
         // Front & back engraved brass clasp latches aligned with the center seam (X = 5.95)
+        var frontWallY = centerY - boxH * 0.5f - wallThick;
         boxRoot.AddChild(new MeshInstance3D
         {
             Mesh = CreateBeveledBoxMesh(new Vector3(1.25f, 0.42f, 0.72f), 0.08f),
@@ -891,6 +910,89 @@ public static class GothicCharacterFactory
             MaterialOverride = bronzeMat,
             Position = new Vector3(5.95f, centerY + boxH * 0.5f + wallThick * 0.72f, topZ - 0.35f)
         });
+
+        // AAA Front Collector's Chest Relief Molding, Gilded Keyhole Escutcheon & Ring-Pull (prominent during seated POV & cloth-lift!)
+        var frontPanelCenters = new[] { 0.05f, 11.45f };
+        foreach (var px in frontPanelCenters)
+        {
+            // Raised carved walnut relief frame on the front chest face
+            boxRoot.AddChild(new MeshInstance3D
+            {
+                Name = $"FrontReliefPanel_{px:F1}",
+                Mesh = CreateBeveledBoxMesh(new Vector3(8.4f, 0.16f, 2.35f), 0.05f),
+                MaterialOverride = plinthMat,
+                Position = new Vector3(px, frontWallY - 0.06f, wallMidZ)
+            });
+            // Fine inlaid antique-bronze trim frame around each carved relief panel
+            boxRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = CreateBeveledBoxMesh(new Vector3(8.65f, 0.10f, 0.12f), 0.02f),
+                MaterialOverride = bronzeMat,
+                Position = new Vector3(px, frontWallY - 0.10f, wallMidZ + 1.18f)
+            });
+            boxRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = CreateBeveledBoxMesh(new Vector3(8.65f, 0.10f, 0.12f), 0.02f),
+                MaterialOverride = bronzeMat,
+                Position = new Vector3(px, frontWallY - 0.10f, wallMidZ - 1.18f)
+            });
+            // Decorative centered bronze diamond stud inside each panel
+            boxRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = CreateBeveledBoxMesh(new Vector3(0.54f, 0.16f, 0.54f), 0.04f),
+                MaterialOverride = bronzeMat,
+                Position = new Vector3(px, frontWallY - 0.12f, wallMidZ),
+                RotationDegrees = new Vector3(0f, 45f, 0f)
+            });
+        }
+
+        // Sculpted Gothic bronze front keyhole escutcheon plate + obsidian keyhole recess + brass ring-pull
+        var keyholeMat = new StandardMaterial3D { AlbedoColor = new Color(0.02f, 0.02f, 0.03f), Roughness = 0.95f };
+        boxRoot.AddChild(new MeshInstance3D
+        {
+            Name = "FrontLockEscutcheon",
+            Mesh = CreateBeveledBoxMesh(new Vector3(1.48f, 0.18f, 1.95f), 0.06f),
+            MaterialOverride = bronzeMat,
+            Position = new Vector3(5.95f, frontWallY - 0.09f, wallMidZ + 0.18f)
+        });
+        boxRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 0.12f, BottomRadius = 0.12f, Height = 0.14f, RadialSegments = 12 },
+            MaterialOverride = keyholeMat,
+            Position = new Vector3(5.95f, frontWallY - 0.16f, wallMidZ + 0.45f)
+        });
+        boxRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = new Vector3(0.11f, 0.14f, 0.42f) },
+            MaterialOverride = keyholeMat,
+            Position = new Vector3(5.95f, frontWallY - 0.16f, wallMidZ + 0.18f)
+        });
+        boxRoot.AddChild(new MeshInstance3D
+        {
+            Name = "FrontLockRingPull",
+            Mesh = new TorusMesh { InnerRadius = 0.28f, OuterRadius = 0.38f, Rings = 22, RingSegments = 10 },
+            MaterialOverride = bronzeMat,
+            Position = new Vector3(5.95f, frontWallY - 0.24f, wallMidZ - 0.46f),
+            RotationDegrees = new Vector3(8f, 0f, 0f)
+        });
+
+        // Four sculpted brass bun feet grounding the collector's plinth corners onto the slate desk
+        foreach (var sx in cxSigns)
+        {
+            foreach (var sy in cySigns)
+            {
+                boxRoot.AddChild(new MeshInstance3D
+                {
+                    Mesh = new CylinderMesh { TopRadius = 0.56f, BottomRadius = 0.42f, Height = 0.24f, RadialSegments = 16 },
+                    MaterialOverride = bronzeMat,
+                    Position = new Vector3(
+                        centerX + sx * (boxW * 0.5f + 0.45f),
+                        centerY + sy * (boxH * 0.5f + 0.45f),
+                        floorZ - 0.10f),
+                    RotationDegrees = new Vector3(90f, 0f, 0f)
+                });
+            }
+        }
 
         float[] hingeYs = [-3.2f, 3.2f];
         foreach (var hy in hingeYs)
@@ -1247,7 +1349,7 @@ public static class GothicCharacterFactory
         };
 
         // 1. LEFT-BOTTOM: Ornate Brass Chamberstick with Twin Dripping Wax Candles + 2 Silver Crossbow Bolts
-        var candlePos = new Vector3(-9.75f, -2.55f, deskTopZ);
+        var candlePos = new Vector3(-10.70f, -2.75f, deskTopZ);
         var candleRoot = new Node3D { Name = "DeskCandlestick", Position = candlePos };
         propsRoot.AddChild(candleRoot);
         // Stepped brass dish saucer + rim + thumb-ring handle

@@ -17,8 +17,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   3D Match-3 roguelike demo (`Origo.Match3Demo`, `Origo.Match3Demo.Logic`,
   `Origo.Match3Demo.Logic.Tests`) showcasing gothic filigree 3D gemstone
   entities with custom shaders, mouse-follow drag physics, score/combo-scaled
-  camera shake and burst VFX, a 3D-backed Main Menu with bilingual ZH/EN
-  localization persisted via `SystemBlackboard`, a top-down 2D Blood Moon Gothic
+  camera shake and burst VFX, a narrative first-person 3D diegetic Gothic study
+  Main Menu (moonlit cathedral arched window, bookshelves, warm flickering wall
+  sconces, GPU vertex-animated gold-embroidered crimson velvet table shroud,
+  and interactive desk heirlooms for New Run, Resume silver bolt, Continue
+  Chronicle Grimoire, Load Save fan-out wax-sealed scrolls, Normal/Blood Moon
+  room-lighting Astrolabe, ZH/EN Illuminated Folio & Quill, and Quit candle
+  snuffer) with zero-black-screen velvet cloth-peel and Bezier camera-arc
+  transitions into gameplay and bilingual ZH/EN localization persisted via
+  `SystemBlackboard`, a top-down 2D Blood Moon Gothic
   Sanctum Plaza arena with a central circular Sanctum Bastion, 360-degree
   converging undead hordes mixed with Elites and 3 Chapter Bosses (9-stage
   campaign + Endless Mode), 6 base weapons with Vampire-Survivors-style Blood-Moon
@@ -26,7 +33,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   4 Gothic mercenaries with gem-color Match-3 synergy (plus Amethyst full-squad
   bursts), silhouette rim outlines, off-edge enemy walk-in, impact-latched
   combat sync, anti-jitter firing-stance animations and bespoke Gothic
-  projectile VFX, a chamfered PBR 3D hinged tabletop collector's box resting on
+  projectile VFX, a chamfered PBR 3D hinged tabletop collector's box with carved
+  front relief moldings, keyhole escutcheon, and brass feet resting on
   a moonlit Gothic slate study table with bespoke 3D props (illuminated
   parchment, grimoire, compass astrolabe, antique quill), rotating cast-brass
   compass-rose lock clasp, mipmapped PBR/GI lighting with Gothic window mullions
@@ -34,7 +42,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Market Shop with randomized row stock, lock persistence, Sanctum Elixir Max-HP
   reinforcement, and explicit purchase-state reasons inside the opened box, a
   procedural Gothic audio engine with
-  22 synthesized sound effects and mute toggle, a 46-augment Hextech-style draft
+  26 synthesized sound effects and mute toggle, a 46-augment Hextech-style draft
   system with independent per-slot rerolls, Silver/Gold/Prismatic tiers,
   multi-stage prerequisite chains, live board expansion (8x8 → 9x9 → 10x10), and
   cooldown active skills (`Q`/`W`/`E`), multi-match special tiles (`LineH`,
@@ -46,8 +54,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   normalization, three-bucket damage scaling with Boss leaky-bucket DPS
   soft-cap and freeze resilience, bounded gold faucets with escalating scroll
   pricing, weighted independent slot rerolls, and headless Procedural Persona
-  CI balance gates), cross-entity score observation, session flow
-  state machine, deferred spawning, and anytime / mid-cascade Save/Load.
+  CI balance gates), comprehensive live behavioral telemetry (`Match3Telemetry`
+  + `Match3TelemetryRecorder` JSONL logger) with a standalone zero-dependency
+  Python funnel and difficulty-calibration analytics report tool
+  (`samples/Match3Demo/tools/analyze_telemetry.py`), cross-entity score
+  observation, session flow state machine, deferred spawning, and anytime /
+  mid-cascade Save/Load.
 
 - **Evolution Demo organ visuals, live neural graph, observation tools, and
   Origo showcase upgrades** — `EvolutionWorldView` now tracks dynamic viewport

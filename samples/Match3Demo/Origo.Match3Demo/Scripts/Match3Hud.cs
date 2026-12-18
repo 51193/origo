@@ -41,20 +41,6 @@ public partial class Match3Hud : CanvasLayer
     private HBoxContainer _skillBarBox = null!;
     private RichTextLabel _synergyBarLabel = null!;
 
-    // Main Menu overlay
-    private ColorRect _mainMenuOverlay = null!;
-    private Label _menuTitleLabel = null!;
-    private Label _menuSubLabel = null!;
-    private Button _menuResumeBtn = null!;
-    private Button _menuStartBtn = null!;
-    private Button _menuDifficultyBtn = null!;
-    private Button _menuContinueBtn = null!;
-    private Button _menuLoadToggleBtn = null!;
-    private VBoxContainer _menuLoadSlotsBox = null!;
-    private Button _menuLangBtn = null!;
-    private Button _menuQuitBtn = null!;
-    private bool _menuLoadExpanded;
-
     // Augment Draft modal (with per-slot independent rerolls)
     private ColorRect _draftOverlay = null!;
     private Label _draftHeaderLabel = null!;
@@ -89,11 +75,9 @@ public partial class Match3Hud : CanvasLayer
 
     private double _refreshTimer;
     private string _lang = Match3Loc.LangZh;
-    private BattleDifficulty _difficulty = BattleDifficulty.Normal;
     private string _renderedDraftKey = string.Empty;
     private string _renderedShopKey = string.Empty;
     private string _renderedSkillsKey = string.Empty;
-    private bool _hasActiveRun;
     private bool _closingShopBox;
 
     /// <summary>Creates the HUD bound to <paramref name="entry" /> and <paramref name="input" />.</summary>
@@ -108,8 +92,7 @@ public partial class Match3Hud : CanvasLayer
     /// <inheritdoc />
     public override void _Ready()
     {
-        LoadLanguagePreference();
-        LoadDifficultyPreference();
+        SyncLanguagePreference();
 
         _hudRoot = new Control
         {
@@ -137,7 +120,6 @@ public partial class Match3Hud : CanvasLayer
         BuildDraftOverlay(_hudRoot);
         BuildGameOverOverlay(_hudRoot);
         BuildVictoryOverlay(_hudRoot);
-        BuildMainMenuOverlay(_hudRoot);
 
         ApplyLocalizedStaticLabels();
     }
@@ -158,50 +140,28 @@ public partial class Match3Hud : CanvasLayer
         }
     }
 
-    private void LoadLanguagePreference()
+    private void SyncLanguagePreference()
     {
         var sysBb = _entry.Context.State.Blackboard.SystemBlackboard;
         var (found, savedLang) = sysBb.TryGet<string>(Match3Keys.SystemLangKey);
-        if (found && savedLang is not null &&
+        var nextLang = found && savedLang is not null &&
             (string.Equals(savedLang, Match3Loc.LangEn, StringComparison.OrdinalIgnoreCase) ||
-             string.Equals(savedLang, Match3Loc.LangZh, StringComparison.OrdinalIgnoreCase)))
-        {
-            _lang = savedLang.ToLowerInvariant();
-        }
-        else
-        {
-            _lang = Match3Loc.LangZh;
-        }
-    }
-
-    private void ToggleLanguage()
-    {
-        _lang = string.Equals(_lang, Match3Loc.LangZh, StringComparison.Ordinal)
-            ? Match3Loc.LangEn
+             string.Equals(savedLang, Match3Loc.LangZh, StringComparison.OrdinalIgnoreCase))
+            ? savedLang.ToLowerInvariant()
             : Match3Loc.LangZh;
 
-        _entry.Context.State.Blackboard.SystemBlackboard.SetValue(Match3Keys.SystemLangKey, _lang);
-        _renderedDraftKey = string.Empty;
-        _renderedShopKey = string.Empty;
-        _renderedSkillsKey = string.Empty;
-        ApplyLocalizedStaticLabels();
-        RefreshSlotList();
-    }
-
-    private void LoadDifficultyPreference()
-    {
-        var sysBb = _entry.Context.State.Blackboard.SystemBlackboard;
-        var (found, saved) = sysBb.TryGet<int>(Match3Keys.SystemDifficultyKey);
-        _difficulty = found ? Match3Balance.ParseDifficulty(saved) : BattleDifficulty.Normal;
-    }
-
-    private void ToggleDifficulty()
-    {
-        _difficulty = _difficulty == BattleDifficulty.Normal
-            ? BattleDifficulty.BloodMoon
-            : BattleDifficulty.Normal;
-        _entry.Context.State.Blackboard.SystemBlackboard.SetValue(Match3Keys.SystemDifficultyKey, (int)_difficulty);
-        ApplyLocalizedStaticLabels();
+        if (!string.Equals(nextLang, _lang, StringComparison.Ordinal))
+        {
+            _lang = nextLang;
+            _renderedDraftKey = string.Empty;
+            _renderedShopKey = string.Empty;
+            _renderedSkillsKey = string.Empty;
+            if (_newRunBtn is not null)
+            {
+                ApplyLocalizedStaticLabels();
+                RefreshSlotList();
+            }
+        }
     }
 
     private void BuildTopBar(Control root)
@@ -406,80 +366,6 @@ public partial class Match3Hud : CanvasLayer
         _targetingBanner.AddThemeFontSizeOverride("font_size", 17);
         _targetingBanner.AddThemeColorOverride("font_color", new Color(0.75f, 0.97f, 1.0f));
         margin.AddChild(_targetingBanner);
-    }
-
-    private void BuildMainMenuOverlay(Control root)
-    {
-        _mainMenuOverlay = new ColorRect
-        {
-            Name = "MainMenuOverlay",
-            Color = new Color(0.025f, 0.020f, 0.045f, 0.78f),
-            Visible = true,
-            MouseFilter = Control.MouseFilterEnum.Stop
-        };
-        _mainMenuOverlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        root.AddChild(_mainMenuOverlay);
-
-        var center = new CenterContainer();
-        center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        _mainMenuOverlay.AddChild(center);
-
-        var card = new PanelContainer { CustomMinimumSize = new Vector2(480, 0) };
-        card.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
-            new Color(0.055f, 0.052f, 0.092f, 0.96f),
-            GothicUiTheme.BurnishedGold,
-            borderWidth: 3,
-            cornerRadius: 4,
-            shadowSize: 22,
-            shadowColor: new Color(0.45f, 0.06f, 0.12f, 0.42f)));
-        center.AddChild(card);
-
-        var margin = new MarginContainer();
-        margin.AddThemeConstantOverride("margin_left", 34);
-        margin.AddThemeConstantOverride("margin_right", 34);
-        margin.AddThemeConstantOverride("margin_top", 30);
-        margin.AddThemeConstantOverride("margin_bottom", 30);
-        card.AddChild(margin);
-
-        var box = new VBoxContainer();
-        box.AddThemeConstantOverride("separation", 12);
-        margin.AddChild(box);
-
-        _menuTitleLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
-        GothicUiTheme.StyleGildedTitle(_menuTitleLabel, 30, GothicUiTheme.BrightGold);
-        box.AddChild(_menuTitleLabel);
-
-        _menuSubLabel = new Label
-        {
-            HorizontalAlignment = HorizontalAlignment.Center
-        };
-        _menuSubLabel.AddThemeFontSizeOverride("font_size", 14);
-        _menuSubLabel.AddThemeColorOverride("font_color", GothicUiTheme.MutedParchment);
-        box.AddChild(_menuSubLabel);
-
-        box.AddChild(new HSeparator());
-
-        _menuResumeBtn = AddMenuButton(box, OnResumeRunPressed);
-        GothicUiTheme.ApplyCrimsonPrimaryButton(_menuResumeBtn);
-        _menuResumeBtn.Visible = false;
-
-        _menuStartBtn = AddMenuButton(box, OnStartNewRunFromMenuPressed);
-        GothicUiTheme.ApplyCrimsonPrimaryButton(_menuStartBtn);
-        _menuDifficultyBtn = AddMenuButton(box, ToggleDifficulty);
-        _menuContinueBtn = AddMenuButton(box, OnContinuePressed);
-        _menuLoadToggleBtn = AddMenuButton(box, () =>
-        {
-            _menuLoadExpanded = !_menuLoadExpanded;
-            _menuLoadSlotsBox.Visible = _menuLoadExpanded;
-            RefreshSlotList();
-        });
-
-        _menuLoadSlotsBox = new VBoxContainer { Visible = false };
-        _menuLoadSlotsBox.AddThemeConstantOverride("separation", 6);
-        box.AddChild(_menuLoadSlotsBox);
-
-        _menuLangBtn = AddMenuButton(box, ToggleLanguage);
-        _menuQuitBtn = AddMenuButton(box, () => GetTree().Quit(0));
     }
 
     private void BuildShopOverlay(Control root)
@@ -759,18 +645,6 @@ public partial class Match3Hud : CanvasLayer
 
     private void ApplyLocalizedStaticLabels()
     {
-        _menuTitleLabel.Text = Match3Loc.Tr(_lang, "title");
-        _menuSubLabel.Text = Match3Loc.Tr(_lang, "subtitle");
-        _menuResumeBtn.Text = Match3Loc.Tr(_lang, "menu.resume");
-        _menuStartBtn.Text = Match3Loc.Tr(_lang, "menu.start");
-        _menuDifficultyBtn.Text = Match3Loc.Tr(
-            _lang,
-            _difficulty == BattleDifficulty.BloodMoon ? "menu.diff.bloodmoon" : "menu.diff.normal");
-        _menuContinueBtn.Text = Match3Loc.Tr(_lang, "menu.continue");
-        _menuLoadToggleBtn.Text = Match3Loc.Tr(_lang, "menu.load");
-        _menuLangBtn.Text = Match3Loc.Tr(_lang, "menu.lang");
-        _menuQuitBtn.Text = Match3Loc.Tr(_lang, "menu.quit");
-
         _newRunBtn.Text = Match3Loc.Tr(_lang, "hud.new_run");
         _autoSaveBtn.Text = Match3Loc.Tr(_lang, "hud.auto_save");
         _menuBtn.Text = Match3Loc.Tr(_lang, "hud.menu");
@@ -790,6 +664,8 @@ public partial class Match3Hud : CanvasLayer
 
     private void UpdateStatsAndModals()
     {
+        SyncLanguagePreference();
+
         var session = _entry.Runtime.SessionManager.ForegroundSession;
         var board = session?.FindByName(Match3Keys.BoardEntityName);
         var hud = session?.FindByName(Match3Keys.HudEntityName);
@@ -802,9 +678,10 @@ public partial class Match3Hud : CanvasLayer
         var victory = battle?.TryGetData<bool>(Match3Keys.BattleVictory).value ?? false;
         var endless = battle?.TryGetData<bool>(Match3Keys.BattleEndless).value ?? false;
 
-        _mainMenuOverlay.Visible = !started;
-        _inGameGroup.Visible = started;
-        _menuResumeBtn.Visible = !started && _hasActiveRun && !gameOver && !victory;
+        var menuPose = Match3EffectsController.MenuPoseAmount;
+        var hudReveal = started ? Mathf.Clamp((1f - menuPose - 0.55f) / 0.45f, 0f, 1f) : 0f;
+        _inGameGroup.Visible = hudReveal > 0.02f;
+        _inGameGroup.Modulate = new Color(1f, 1f, 1f, hudReveal);
 
         if (!started)
         {
@@ -815,7 +692,7 @@ public partial class Match3Hud : CanvasLayer
             return;
         }
 
-        _hasActiveRun = true;
+        DiegeticMainMenuController.HasActiveRun = true;
 
         var score = hud?.TryGetData<int>(Match3Keys.HudObservedScore).value ?? board.GetData<int>(Match3Keys.BoardScore);
         var combo = hud?.TryGetData<int>(Match3Keys.HudObservedCombo).value ?? board.GetData<int>(Match3Keys.BoardCombo);
@@ -907,12 +784,12 @@ public partial class Match3Hud : CanvasLayer
             _targetingPanel.Visible = false;
         }
 
-        // Hextech Augment Draft (renders ABOVE shop when both open on Boss clears)
+        // Hextech Augment Draft (deferred until the zero-black-screen cloth-lift & camera-rise settles!)
         var pendingJson = battle?.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson).value ?? "[]";
         var slotRerollsJson = battle?.TryGetData<string>(Match3Keys.AugmentsSlotRerollsJson).value ?? "[]";
         var pendingList = AugmentCatalog.DeserializeStringList(pendingJson);
         var slotRerolls = AugmentCatalog.DeserializeIntList(slotRerollsJson);
-        _draftOverlay.Visible = !gameOver && !victory && pendingList.Count > 0;
+        _draftOverlay.Visible = !gameOver && !victory && pendingList.Count > 0 && menuPose < 0.08f;
         if (_draftOverlay.Visible)
         {
             var draftKey = $"{_lang}|{pendingJson}|{slotRerollsJson}";
@@ -949,7 +826,7 @@ public partial class Match3Hud : CanvasLayer
             : 0f;
         _shopOverlay.Visible = shopAlpha > 0.02f;
         _shopOverlay.Modulate = new Color(1f, 1f, 1f, shopAlpha);
-        _inGameGroup.Visible = started && shopAlpha <= 0.35f;
+        _inGameGroup.Visible = started && hudReveal > 0.02f && shopAlpha <= 0.35f;
         if (wantShopVisible && battle is not null)
         {
             var offersJson = battle.TryGetData<string>(Match3Keys.BattleShopOffersJson).value ?? "[]";
@@ -1251,8 +1128,6 @@ public partial class Match3Hud : CanvasLayer
     {
         foreach (var child in _slotsBox.GetChildren())
             child.QueueFree();
-        foreach (var child in _menuLoadSlotsBox.GetChildren())
-            child.QueueFree();
 
         Dictionary<string, SaveMetaDataEntry> existing;
         try
@@ -1264,8 +1139,6 @@ public partial class Match3Hud : CanvasLayer
         {
             existing = [];
         }
-
-        _menuContinueBtn.Disabled = existing.Count == 0;
 
         foreach (var slot in _manualSlots)
         {
@@ -1290,32 +1163,7 @@ public partial class Match3Hud : CanvasLayer
             loadBtn.Disabled = !hasSave;
             var delBtn = AddButton(buttons, Match3Loc.Tr(_lang, "hud.del"), () => RequestDelete(capturedSlot));
             delBtn.Disabled = !hasSave;
-
-            // Main Menu load slot row
-            var menuLoadBtn = new Button
-            {
-                Text = $"{Match3Loc.Tr(_lang, "hud.load")} {summary}",
-                Disabled = !hasSave,
-                CustomMinimumSize = new Vector2(0, 34)
-            };
-            menuLoadBtn.Pressed += () => RequestLoad(capturedSlot);
-            _menuLoadSlotsBox.AddChild(menuLoadBtn);
         }
-    }
-
-    private void OnStartNewRunFromMenuPressed()
-    {
-        _menuLoadExpanded = false;
-        _menuLoadSlotsBox.Visible = false;
-        OnNewGamePressed();
-        var battle = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BattleEntityName);
-        battle?.InvokeStrategy(Match3Keys.BattleStartActive);
-    }
-
-    private void OnResumeRunPressed()
-    {
-        var battle = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BattleEntityName);
-        battle?.InvokeStrategy(Match3Keys.BattleStartActive);
     }
 
     private void OnEnterEndlessPressed()
@@ -1428,14 +1276,6 @@ public partial class Match3Hud : CanvasLayer
     private static Button AddButton(Container parent, string text, Action onPressed)
     {
         var btn = new Button { Text = text, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        btn.Pressed += onPressed;
-        parent.AddChild(btn);
-        return btn;
-    }
-
-    private static Button AddMenuButton(Container parent, Action onPressed)
-    {
-        var btn = new Button { CustomMinimumSize = new Vector2(0, 42) };
         btn.Pressed += onPressed;
         parent.AddChild(btn);
         return btn;

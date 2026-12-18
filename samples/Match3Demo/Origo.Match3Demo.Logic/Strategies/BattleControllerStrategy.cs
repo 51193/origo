@@ -89,6 +89,8 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
 
         var difficulty = Match3Balance.ParseDifficulty(entity.TryGetData<int>(Match3Keys.BattleDifficulty).value);
         var diffProfile = Match3Balance.GetProfile(difficulty);
+        var stageForClock = Math.Max(1, entity.TryGetData<int>(Match3Keys.BattleStage).value);
+        var emitHeartbeat = Match3Telemetry.TickBattleClock(dt, stageForClock, difficulty, out var stageElapsed);
 
         var enemies = BattleRules.DeserializeEnemies(entity.TryGetData<string>(Match3Keys.BattleEnemiesJson).value);
         BattleRules.TickBossDpsBuckets(enemies, dt);
@@ -178,6 +180,8 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
 
             var damage = Math.Max(12, (int)MathF.Round(rawDamage * mult));
             var newKills = 0;
+            var weaponsFiredCount = 0;
+            var mercsFiredCount = 0;
 
             // Primary hero silver bolt attack (fires on every wave for crisp sequential impact sync!)
             newKills += BattleRules.ApplyDamage(enemies, damage, out var targetId, stats.OverflowMultiplier, matchNormX, matchNormY);
@@ -199,6 +203,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                     var radius = def.AoeRadius * accAoeMult * (ownedW.Evolved ? 1.45f : 1f);
                     var kb = def.Knockback * accKnockbackMult * (ownedW.Evolved ? 1.4f : 1f);
 
+                    weaponsFiredCount++;
                     newKills += FireWeapon(entity, board, enemies, def, ownedW.Evolved, wDmg, radius, kb, vfxCues);
                 }
             }
@@ -223,6 +228,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                         continue;
 
                     layerMask |= mercBit;
+                    mercsFiredCount++;
                     var synergyMult = (amethystBurst ? 1.35f : 1.25f) * layerWeight;
                     var triggerColor = amethystBurst ? 4 : def.AffinityColor;
                     newKills += FireMercenaryAttack(
@@ -307,6 +313,33 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             entity.SetData(Match3Keys.BattleLastAttackDamage, damage);
             entity.SetData(Match3Keys.BattleLastAttackSeq, attackSeq);
             entity.SetData(Match3Keys.BattleLastAttackTargetId, targetId);
+
+            if (Match3Telemetry.HasListeners)
+            {
+                var minDist = enemies.Count > 0 ? float.MaxValue : -1f;
+                var totalHpLeft = 0;
+                foreach (var e in enemies)
+                {
+                    if (e.Distance < minDist)
+                        minDist = e.Distance;
+                    totalHpLeft += e.Hp;
+                }
+
+                Match3Telemetry.Emit("battle_attack_volley", new Dictionary<string, object?>
+                {
+                    ["wave_idx"] = waveIndex,
+                    ["combo"] = combo,
+                    ["mult"] = Math.Round(mult, 3),
+                    ["layer_weight"] = Math.Round(layerWeight, 3),
+                    ["hero_dmg"] = damage,
+                    ["weapons_fired"] = weaponsFiredCount,
+                    ["mercs_fired"] = mercsFiredCount,
+                    ["kills"] = newKills,
+                    ["enemies_alive"] = enemies.Count,
+                    ["min_enemy_dist"] = Math.Round(minDist, 2),
+                    ["total_enemy_hp"] = totalHpLeft
+                }, stage);
+            }
         }
 
         // 2. Tick baseline autonomous patrol for Gothic Mercenaries on the Sanctum Bastion
@@ -375,11 +408,14 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             {
                 var sanctumHp = entity.TryGetData<int>(Match3Keys.BattleSanctumHp).value;
                 var hpLoss = 0;
+                var bossBreached = false;
                 for (var i = enemies.Count - 1; i >= 0; i--)
                 {
                     if (enemies[i].Distance > Match3Keys.BattleHeroContactDistance)
                         continue;
 
+                    if (enemies[i].IsBoss)
+                        bossBreached = true;
                     hpLoss += enemies[i].IsBoss ? 2 : 1;
                     if (enemies[i].IsBoss)
                     {
@@ -396,18 +432,42 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                 entity.SetData(Match3Keys.BattleStageTookHit, true);
                 entity.SetData(Match3Keys.BattleSanctumHitSeq, entity.TryGetData<int>(Match3Keys.BattleSanctumHitSeq).value + 1);
 
+                var lastStandTriggered = false;
                 if (sanctumHp <= 0)
                 {
                     if (stats.HasLastStand && !entity.TryGetData<bool>(Match3Keys.AugmentsLastStandUsed).value)
                     {
+                        lastStandTriggered = true;
                         entity.SetData(Match3Keys.AugmentsLastStandUsed, true);
                         entity.SetData(Match3Keys.BattleSanctumHp, 2);
+                        sanctumHp = 2;
                         BattleRules.KnockbackAll(enemies, 4.5f, minDistance: 5.5f);
                         entity.SetData(Match3Keys.AugmentsFreezeTimer, Math.Max(freezeTimer, 2.2f));
                         ctx.Logger.Log(LogLevel.Info, "Match3Battle", "Last Stand triggered! Sanctum restored to 2 HP.");
                     }
                     else
                     {
+                        if (Match3Telemetry.HasListeners)
+                        {
+                            Match3Telemetry.Emit("battle_enemy_breach", new Dictionary<string, object?>
+                            {
+                                ["hp_loss"] = hpLoss,
+                                ["sanctum_hp_after"] = 0,
+                                ["boss_breach"] = bossBreached,
+                                ["last_stand"] = false
+                            }, stage);
+                            Match3Telemetry.Emit("run_end", new Dictionary<string, object?>
+                            {
+                                ["outcome"] = "gameover",
+                                ["score"] = boardScore,
+                                ["kills"] = kills,
+                                ["total_damage"] = entity.TryGetData<int>(Match3Keys.BattleTotalDamage).value,
+                                ["sanctum_hp"] = 0,
+                                ["gold"] = entity.TryGetData<int>(Match3Keys.BattleGold).value,
+                                ["augments_count"] = owned.Count
+                            }, stage);
+                        }
+
                         entity.SetData(Match3Keys.BattleGameOver, true);
                         entity.SetData(Match3Keys.BattleEnemiesJson, BattleRules.SerializeEnemies(enemies));
                         ctx.Logger.Log(LogLevel.Info, "Match3Battle", $"Sanctum fell on Stage {stage} (kills={kills}).");
@@ -418,6 +478,17 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                 {
                     // Sanctum Ward Blast knocks remaining enemies back so player has room to recover!
                     BattleRules.KnockbackAll(enemies, 2.8f, minDistance: 3.5f);
+                }
+
+                if (Match3Telemetry.HasListeners)
+                {
+                    Match3Telemetry.Emit("battle_enemy_breach", new Dictionary<string, object?>
+                    {
+                        ["hp_loss"] = hpLoss,
+                        ["sanctum_hp_after"] = sanctumHp,
+                        ["boss_breach"] = bossBreached,
+                        ["last_stand"] = lastStandTriggered
+                    }, stage);
                 }
             }
 
@@ -439,7 +510,11 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                 }
 
                 if (curseCast)
+                {
                     entity.SetData(Match3Keys.BattleCurseCastSeq, entity.TryGetData<int>(Match3Keys.BattleCurseCastSeq).value + 1);
+                    if (Match3Telemetry.HasListeners)
+                        Match3Telemetry.Emit("battle_curse_cast", new Dictionary<string, object?> { ["locked_tiles"] = CountLockedTiles(board) }, stage);
+                }
             }
         }
 
@@ -460,8 +535,45 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         else if (stageSpawned >= stageQuota && BattleRules.IsBossStage(stage) && !bossSpawned && enemies.Count <= 4)
         {
             bossSpawned = true;
-            enemies.Add(BattleRules.CreateBoss(nextId++, stage, difficulty));
+            var boss = BattleRules.CreateBoss(nextId++, stage, difficulty);
+            enemies.Add(boss);
+            Match3Telemetry.RecordBossSpawn(stage, boss.BossVariant, boss.MaxHp);
             ctx.Logger.Log(LogLevel.Info, "Match3Battle", $"Chapter Boss descended on Stage {stage}!");
+        }
+
+        // Detect Boss death for exact TTK telemetry
+        Match3Telemetry.CheckBossKilled(stage, enemies.Exists(static e => e.IsBoss));
+
+        // Periodic 1.0s combat threat heartbeat for time-series pressure & min-distance analytics
+        if (emitHeartbeat && Match3Telemetry.HasListeners)
+        {
+            var minDist = enemies.Count > 0 ? float.MaxValue : -1f;
+            var totalHp = 0;
+            var bossHp = 0;
+            foreach (var e in enemies)
+            {
+                if (e.Distance < minDist)
+                    minDist = e.Distance;
+                totalHp += e.Hp;
+                if (e.IsBoss)
+                    bossHp = e.Hp;
+            }
+
+            Match3Telemetry.Emit("battle_heartbeat", new Dictionary<string, object?>
+            {
+                ["stage_elapsed_s"] = Math.Round(stageElapsed, 2),
+                ["enemies_alive"] = enemies.Count,
+                ["total_enemy_hp"] = totalHp,
+                ["min_enemy_dist"] = Math.Round(minDist, 2),
+                ["boss_hp"] = bossHp,
+                ["freeze_timer"] = Math.Round(freezeTimer, 2),
+                ["time_dilated"] = timeDilated,
+                ["board_phase"] = boardPhase,
+                ["sanctum_hp"] = entity.TryGetData<int>(Match3Keys.BattleSanctumHp).value,
+                ["sanctum_max_hp"] = entity.TryGetData<int>(Match3Keys.BattleSanctumMaxHp).value,
+                ["gold"] = entity.TryGetData<int>(Match3Keys.BattleGold).value,
+                ["locked_tiles"] = board is not null ? CountLockedTiles(board) : 0
+            }, stage);
         }
 
         // Persist updated combat state & VFX cues
@@ -496,15 +608,45 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             }
 
             entity.SetData(Match3Keys.BattleStageClearPending, false);
+            var movesNow = board?.TryGetData<int>(Match3Keys.BoardMoves).value ?? 0;
+            var (stageDuration, movesInStage) = Match3Telemetry.ConsumeStageClearMetrics(movesNow);
+
             var endless = entity.TryGetData<bool>(Match3Keys.BattleEndless).value;
             if (stage >= Match3Keys.BattleCampaignMaxStage && !endless)
             {
+                if (Match3Telemetry.HasListeners)
+                {
+                    Match3Telemetry.Emit("battle_stage_clear", new Dictionary<string, object?>
+                    {
+                        ["stage_duration_s"] = Math.Round(stageDuration, 2),
+                        ["moves_in_stage"] = movesInStage,
+                        ["kills_in_stage"] = stageKills,
+                        ["took_hit"] = entity.TryGetData<bool>(Match3Keys.BattleStageTookHit).value,
+                        ["topaz_gold"] = entity.TryGetData<int>(Match3Keys.BattleStageTopazGoldEarned).value,
+                        ["total_gold"] = entity.TryGetData<int>(Match3Keys.BattleGold).value,
+                        ["weapons"] = weapons.ConvertAll(static w => $"{w.Id}:L{w.Level}{(w.Evolved ? "E" : string.Empty)}"),
+                        ["accessories"] = accessories,
+                        ["mercs"] = mercs.ConvertAll(static m => $"{m.Id}:C{m.Copies}"),
+                        ["augments"] = owned
+                    }, stage);
+                    Match3Telemetry.Emit("run_end", new Dictionary<string, object?>
+                    {
+                        ["outcome"] = "victory",
+                        ["score"] = boardScore,
+                        ["kills"] = kills,
+                        ["total_damage"] = entity.TryGetData<int>(Match3Keys.BattleTotalDamage).value,
+                        ["sanctum_hp"] = entity.TryGetData<int>(Match3Keys.BattleSanctumHp).value,
+                        ["gold"] = entity.TryGetData<int>(Match3Keys.BattleGold).value,
+                        ["augments_count"] = owned.Count
+                    }, stage);
+                }
+
                 entity.SetData(Match3Keys.BattleVictory, true);
                 ctx.Logger.Log(LogLevel.Info, "Match3Battle", $"Campaign Victory! Cleared Stage {stage} (kills={kills}).");
                 return;
             }
 
-            OpenPostStageShop(entity, stage, boardScore, stats, owned, skills, accessories, ctx);
+            OpenPostStageShop(entity, stage, boardScore, stats, owned, skills, accessories, weapons, mercs, stageDuration, movesInStage, stageKills, ctx);
         }
     }
 
@@ -748,6 +890,11 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         List<string> owned,
         List<ActiveSkillSlotState> skills,
         List<string> accessories,
+        List<OwnedWeaponState> weapons,
+        List<OwnedMercenaryState> mercs,
+        float stageDuration,
+        int movesInStage,
+        int stageKills,
         IStrategyContext ctx)
     {
         var gold = entity.TryGetData<int>(Match3Keys.BattleGold).value;
@@ -766,6 +913,27 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         gold += reward.TotalEarned;
         entity.SetData(Match3Keys.BattleGold, gold);
         entity.SetData(Match3Keys.BattleLastRewardJson, ArsenalCatalog.SerializeReward(reward));
+
+        if (Match3Telemetry.HasListeners)
+        {
+            Match3Telemetry.Emit("battle_stage_clear", new Dictionary<string, object?>
+            {
+                ["stage_duration_s"] = Math.Round(stageDuration, 2),
+                ["moves_in_stage"] = movesInStage,
+                ["kills_in_stage"] = stageKills,
+                ["took_hit"] = tookHit,
+                ["base_bounty"] = reward.BaseBounty,
+                ["score_bonus"] = reward.ScoreBonus,
+                ["no_hit_bonus"] = reward.NoHitBonus,
+                ["interest_bonus"] = reward.InterestBonus,
+                ["topaz_gold"] = entity.TryGetData<int>(Match3Keys.BattleStageTopazGoldEarned).value,
+                ["total_gold"] = gold,
+                ["weapons"] = weapons.ConvertAll(static w => $"{w.Id}:L{w.Level}{(w.Evolved ? "E" : string.Empty)}"),
+                ["accessories"] = accessories,
+                ["mercs"] = mercs.ConvertAll(static m => $"{m.Id}:C{m.Copies}"),
+                ["augments"] = owned
+            }, clearedStage);
+        }
 
         // Crimson Sanctum Chalice restores +1 Shield on stage clear.
         if (accessories.Contains("crimson_chalice"))
@@ -868,6 +1036,16 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         battle.SetData(Match3Keys.AugmentsPendingChoicesJson, AugmentCatalog.SerializeStringList(choices));
         battle.SetData(Match3Keys.AugmentsSlotRerollsJson, AugmentCatalog.SerializeIntList(slotRerolls));
         battle.SetData(Match3Keys.AugmentsRerollsLeft, stats.SlotRerollsPerDraft * choices.Count);
+
+        if (Match3Telemetry.HasListeners)
+        {
+            Match3Telemetry.Emit("draft_opened", new Dictionary<string, object?>
+            {
+                ["draft_num"] = draftCount,
+                ["offered_ids"] = choices,
+                ["rerolls_per_slot"] = stats.SlotRerollsPerDraft
+            });
+        }
     }
 
     internal static void ResetBattleState(ISndEntity entity, IStrategyContext ctx, bool started)
@@ -951,6 +1129,38 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         entity.SetData(Match3Keys.AugmentsMovesSinceColorBomb, 0);
         entity.SetData(Match3Keys.AugmentsDraftSeedCounter, 0);
         entity.SetData(Match3Keys.AugmentsPendingAfterShop, false);
+
+        if (started)
+        {
+            var seed = board?.TryGetData<string>(Match3Keys.BoardSeed).value ?? Match3Keys.DefaultSeed;
+            Match3Telemetry.BeginRun(seed, difficulty, stage: 1);
+            if (Match3Telemetry.HasListeners)
+            {
+                Match3Telemetry.Emit("run_start", new Dictionary<string, object?>
+                {
+                    ["seed"] = seed,
+                    ["difficulty"] = difficulty.ToString(),
+                    ["sanctum_max_hp"] = Match3Keys.BattleDefaultSanctumHp,
+                    ["start_gold"] = 15
+                }, stageOverride: 1);
+            }
+        }
+    }
+
+    private static int CountLockedTiles(ISndEntity board)
+    {
+        var count = 0;
+        foreach (var e in board.OwningSession.GetEntities())
+        {
+            if (!e.IsPendingKill &&
+                e.TryGetData<string>(Match3Keys.TileKind).value == "tile" &&
+                e.TryGetData<bool>(Match3Keys.TileLocked).value)
+            {
+                count++;
+            }
+        }
+
+        return count;
     }
 
     private static void EnsureV2Defaults(ISndEntity entity)
@@ -1321,6 +1531,18 @@ public sealed class AugmentPickActiveStrategy : ActiveStrategyJsonBase<AugmentPi
         entity.SetData(Match3Keys.AugmentsPendingChoicesJson, "[]");
         entity.SetData(Match3Keys.AugmentsSlotRerollsJson, "[]");
 
+        if (Match3Telemetry.HasListeners)
+        {
+            Match3Telemetry.Emit("draft_pick", new Dictionary<string, object?>
+            {
+                ["draft_num"] = nextDraftCount - 1,
+                ["picked_id"] = def.Id,
+                ["rarity"] = def.Rarity.ToString(),
+                ["offered_ids"] = pending,
+                ["owned_count"] = owned.Count
+            });
+        }
+
         ctx.Logger.Log(LogLevel.Info, "Match3Augment", $"Picked augment '{def.Name}' ({def.Rarity}).");
         return ActiveStrategyResults.Ok();
     }
@@ -1383,6 +1605,7 @@ public sealed class AugmentRerollActiveStrategy : ActiveStrategyBase
         if (replacement is null)
             return ActiveStrategyResults.Err("no_replacement_available");
 
+        var oldId = pending[slotIndex];
         pending[slotIndex] = replacement;
         slotRerolls[slotIndex]--;
 
@@ -1393,6 +1616,17 @@ public sealed class AugmentRerollActiveStrategy : ActiveStrategyBase
         entity.SetData(Match3Keys.AugmentsPendingChoicesJson, AugmentCatalog.SerializeStringList(pending));
         entity.SetData(Match3Keys.AugmentsSlotRerollsJson, AugmentCatalog.SerializeIntList(slotRerolls));
         entity.SetData(Match3Keys.AugmentsRerollsLeft, totalLeft);
+        if (Match3Telemetry.HasListeners)
+        {
+            Match3Telemetry.Emit("draft_reroll", new Dictionary<string, object?>
+            {
+                ["draft_num"] = draftCount,
+                ["slot_idx"] = slotIndex,
+                ["old_id"] = oldId,
+                ["new_id"] = replacement
+            });
+        }
+
         return ActiveStrategyResults.Ok();
     }
 }
@@ -1455,6 +1689,25 @@ public sealed class AugmentCastSkillActiveStrategy : ActiveStrategyJsonBase<Cast
         slot.MaxCooldown = Math.Max(2f, def.ActiveCooldown * stats.CooldownMultiplier);
         slot.CooldownRemaining = slot.MaxCooldown;
         entity.SetData(Match3Keys.AugmentsActiveSkillsJson, AugmentCatalog.SerializeActiveSkills(skills));
+        if (Match3Telemetry.HasListeners)
+        {
+            var curEnemies = BattleRules.DeserializeEnemies(entity.TryGetData<string>(Match3Keys.BattleEnemiesJson).value);
+            var minDist = curEnemies.Count > 0 ? float.MaxValue : -1f;
+            foreach (var e in curEnemies)
+                if (e.Distance < minDist)
+                    minDist = e.Distance;
+            Match3Telemetry.Emit("skill_cast", new Dictionary<string, object?>
+            {
+                ["skill_id"] = def.Id,
+                ["target_x"] = input.TargetX,
+                ["target_y"] = input.TargetY,
+                ["cooldown_s"] = Math.Round(slot.MaxCooldown, 2),
+                ["enemies_alive"] = curEnemies.Count,
+                ["min_enemy_dist"] = Math.Round(minDist, 2),
+                ["sanctum_hp"] = entity.TryGetData<int>(Match3Keys.BattleSanctumHp).value
+            });
+        }
+
         ctx.Logger.Log(LogLevel.Info, "Match3Skill", $"Cast active skill '{def.Name}'.");
         return ActiveStrategyResults.Ok();
     }

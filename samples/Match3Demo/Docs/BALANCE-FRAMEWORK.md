@@ -74,3 +74,35 @@ Personas, the test suite drives the real `OrigoHost` runtime without mocks:
   `>= 2.0s`).
 - **G7**: Lv1 weapon Expected Power per Gold (EPG) stays fair across all 6
   weapons ($\text{CV} \le 0.22$, every weapon $\ge 1.65$).
+
+## Behavioral Telemetry & Funnel Analytics
+
+Real player sessions are instrumented end-to-end without violating Origo's
+stateless pooled strategy contract:
+
+- **Event Bus & Observational Accumulators (`Match3Telemetry.cs`)**: Pure C#
+  bus invoked by `BoardControllerStrategy`, `BattleControllerStrategy`,
+  `ShopActiveStrategies`, `Match3InputController`, `ShopBox3DRenderer`, and
+  `DiegeticMainMenuController`. Records inputs (`input_tile_select`,
+  `input_drag_cancelled`, `input_swap_submitted`, `menu_object_clicked`),
+  board pacing (`board_swap_resolved`, `board_cascade_wave`,
+  `board_move_settled` with idle think time), combat & threat (`run_start`,
+  `battle_attack_volley`, `battle_enemy_breach`, `battle_boss_spawn`,
+  `battle_boss_killed`, `battle_curse_cast`, `battle_heartbeat` every 1.0s,
+  `battle_stage_clear`, `run_end`), and progression choices (`draft_opened`,
+  `draft_reroll`, `draft_pick`, `skill_cast`, `shop_buy`, `shop_reroll`,
+  `shop_lock`, `shop_evolve`, `shop_exit_next_stage`).
+- **JSONL Recorder (`Match3TelemetryRecorder.cs`)**: Automatically streams
+  flushed newline-delimited JSON logs to `user://match3_demo_telemetry/` and
+  mirrors them into `samples/Match3Demo/.telemetry/` during local play
+  (skipped in headless smoke unless `ORIGO_MATCH3_TELEMETRY=1`).
+- **Funnel & Balance Analyzer (`samples/Match3Demo/tools/analyze_telemetry.py`)**:
+  Zero-dependency Python 3 report generator that auto-discovers recorded logs
+  and produces Markdown, JSON, and a dark-gothic interactive HTML dashboard
+  with stage survival funnels, pressure/breach rates, Boss TTK, think-time
+  histograms, augment/weapon pick rates, economy flow, and automated
+  difficulty calibration diagnostics:
+
+```bash
+python3 samples/Match3Demo/tools/analyze_telemetry.py
+```
