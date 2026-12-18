@@ -32,6 +32,7 @@ public partial class Match3Hud : CanvasLayer
     private Button _newRunBtn = null!;
     private Button _autoSaveBtn = null!;
     private Button _slotsToggleBtn = null!;
+    private Button _pauseBtn = null!;
     private Button _muteBtn = null!;
     private Button _menuBtn = null!;
     private PanelContainer _savePanel = null!;
@@ -72,6 +73,13 @@ public partial class Match3Hud : CanvasLayer
     private Label _victorySummaryLabel = null!;
     private Button _victoryEndlessBtn = null!;
     private Button _victoryReplayBtn = null!;
+
+    // Mid-battle Pause overlay
+    private ColorRect _pauseOverlay = null!;
+    private Label _pauseTitleLabel = null!;
+    private Label _pauseSubLabel = null!;
+    private Button _pauseResumeBtn = null!;
+    private Button _pauseMenuBtn = null!;
 
     private double _refreshTimer;
     private string _lang = Match3Loc.LangZh;
@@ -120,6 +128,7 @@ public partial class Match3Hud : CanvasLayer
         BuildDraftOverlay(_hudRoot);
         BuildGameOverOverlay(_hudRoot);
         BuildVictoryOverlay(_hudRoot);
+        BuildPauseOverlay(_hudRoot);
 
         ApplyLocalizedStaticLabels();
     }
@@ -205,7 +214,7 @@ public partial class Match3Hud : CanvasLayer
     {
         _savePanel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop };
         _savePanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
-        _savePanel.OffsetLeft = -444;
+        _savePanel.OffsetLeft = -528;
         _savePanel.OffsetTop = 10;
         _savePanel.OffsetRight = -16;
         _savePanel.OffsetBottom = 52;
@@ -235,6 +244,7 @@ public partial class Match3Hud : CanvasLayer
         _newRunBtn = AddButton(actionRow, string.Empty, OnNewGamePressed);
         _autoSaveBtn = AddButton(actionRow, string.Empty, OnAutoSavePressed);
         _slotsToggleBtn = AddButton(actionRow, "▾", OnToggleSlotsPressed);
+        _pauseBtn = AddButton(actionRow, string.Empty, OnTogglePausePressed);
         _muteBtn = AddButton(actionRow, "🔊", OnToggleMutePressed);
         _menuBtn = AddButton(actionRow, string.Empty, OnReturnToMenuPressed);
 
@@ -643,11 +653,78 @@ public partial class Match3Hud : CanvasLayer
         _victoryReplayBtn = AddButton(buttons, string.Empty, OnNewGamePressed);
     }
 
+    private void BuildPauseOverlay(Control root)
+    {
+        _pauseOverlay = new ColorRect
+        {
+            Name = "PauseOverlay",
+            Color = new Color(0.025f, 0.022f, 0.048f, 0.72f),
+            Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Stop
+        };
+        _pauseOverlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        root.AddChild(_pauseOverlay);
+
+        var center = new CenterContainer();
+        center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _pauseOverlay.AddChild(center);
+
+        var card = new PanelContainer { CustomMinimumSize = new Vector2(430, 210) };
+        card.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.06f, 0.052f, 0.095f, 0.96f),
+            GothicUiTheme.BurnishedGold,
+            borderWidth: 3,
+            cornerRadius: 4,
+            shadowSize: 20,
+            shadowColor: new Color(0.10f, 0.06f, 0.18f, 0.50f)));
+        center.AddChild(card);
+
+        var margin = new MarginContainer();
+        margin.AddThemeConstantOverride("margin_left", 30);
+        margin.AddThemeConstantOverride("margin_right", 30);
+        margin.AddThemeConstantOverride("margin_top", 26);
+        margin.AddThemeConstantOverride("margin_bottom", 26);
+        card.AddChild(margin);
+
+        var box = new VBoxContainer();
+        box.AddThemeConstantOverride("separation", 14);
+        margin.AddChild(box);
+
+        _pauseTitleLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
+        GothicUiTheme.StyleGildedTitle(_pauseTitleLabel, 30, GothicUiTheme.BrightGold);
+        box.AddChild(_pauseTitleLabel);
+
+        _pauseSubLabel = new Label
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart
+        };
+        _pauseSubLabel.AddThemeFontSizeOverride("font_size", 14);
+        _pauseSubLabel.AddThemeColorOverride("font_color", GothicUiTheme.MutedParchment);
+        box.AddChild(_pauseSubLabel);
+
+        box.AddChild(new HSeparator());
+
+        var buttons = new HBoxContainer();
+        buttons.AddThemeConstantOverride("separation", 12);
+        box.AddChild(buttons);
+
+        _pauseResumeBtn = AddButton(buttons, string.Empty, OnTogglePausePressed);
+        GothicUiTheme.ApplyCrimsonPrimaryButton(_pauseResumeBtn);
+        _pauseMenuBtn = AddButton(buttons, string.Empty, OnReturnToMenuPressed);
+    }
+
     private void ApplyLocalizedStaticLabels()
     {
         _newRunBtn.Text = Match3Loc.Tr(_lang, "hud.new_run");
         _autoSaveBtn.Text = Match3Loc.Tr(_lang, "hud.auto_save");
+        _pauseBtn.Text = Match3Loc.Tr(_lang, "hud.pause");
         _menuBtn.Text = Match3Loc.Tr(_lang, "hud.menu");
+
+        _pauseTitleLabel.Text = Match3Loc.Tr(_lang, "pause.title");
+        _pauseSubLabel.Text = Match3Loc.Tr(_lang, "pause.sub");
+        _pauseResumeBtn.Text = Match3Loc.Tr(_lang, "pause.resume");
+        _pauseMenuBtn.Text = Match3Loc.Tr(_lang, "pause.menu");
 
         _draftHeaderLabel.Text = Match3Loc.Tr(_lang, "draft.header");
         _shopTitleLabel.Text = Match3Loc.Tr(_lang, "shop.title");
@@ -674,6 +751,7 @@ public partial class Match3Hud : CanvasLayer
             return;
 
         var started = battle?.TryGetData<bool>(Match3Keys.BattleStarted).value ?? true;
+        var paused = battle?.TryGetData<bool>(Match3Keys.BattlePaused).value ?? false;
         var gameOver = battle?.TryGetData<bool>(Match3Keys.BattleGameOver).value ?? false;
         var victory = battle?.TryGetData<bool>(Match3Keys.BattleVictory).value ?? false;
         var endless = battle?.TryGetData<bool>(Match3Keys.BattleEndless).value ?? false;
@@ -689,6 +767,7 @@ public partial class Match3Hud : CanvasLayer
             _draftOverlay.Visible = false;
             _gameOverOverlay.Visible = false;
             _victoryOverlay.Visible = false;
+            _pauseOverlay.Visible = false;
             return;
         }
 
@@ -876,6 +955,11 @@ public partial class Match3Hud : CanvasLayer
                 Match3Loc.Tr(_lang, "gameover.summary"),
                 score, kills, stage, ownedCount, bestCombo);
         }
+
+        var canPause = !gameOver && !victory && !_draftOverlay.Visible && !shopOpen && menuPose < 0.08f;
+        _pauseBtn.Disabled = !canPause;
+        _pauseBtn.Text = Match3Loc.Tr(_lang, paused ? "hud.resume" : "hud.pause");
+        _pauseOverlay.Visible = paused && canPause;
     }
 
     private void RebuildDraftCards(List<string> choiceIds, List<int> slotRerolls)
@@ -1170,6 +1254,14 @@ public partial class Match3Hud : CanvasLayer
     {
         var battle = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BattleEntityName);
         battle?.InvokeStrategy(Match3Keys.BattleEnterEndlessActive);
+    }
+
+    private void OnTogglePausePressed()
+    {
+        Match3AudioManager.Play(Match3Sfx.UiClick);
+        _input.CancelTargeting();
+        var battle = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BattleEntityName);
+        battle?.InvokeStrategy(Match3Keys.BattleTogglePauseActive);
     }
 
     private void OnReturnToMenuPressed()

@@ -46,7 +46,9 @@ public partial class Match3InputController : Node
         if (session is null || battle is null)
             return;
 
-        if (battle.TryGetData<bool>(Match3Keys.BattleGameOver).value || BoardStateHelper.IsDraftPending(battle))
+        if (battle.TryGetData<bool>(Match3Keys.BattleGameOver).value ||
+            battle.TryGetData<bool>(Match3Keys.BattlePaused).value ||
+            BoardStateHelper.IsDraftPending(battle))
             return;
 
         var skills = AugmentCatalog.DeserializeActiveSkills(
@@ -81,6 +83,23 @@ public partial class Match3InputController : Node
     /// <summary>Cancels any active board-cell targeting mode.</summary>
     public void CancelTargeting() => PendingTargetSkillId = null;
 
+    private void TryTogglePause()
+    {
+        var session = _entry.Runtime.SessionManager.ForegroundSession;
+        var battle = session?.FindByName(Match3Keys.BattleEntityName);
+        if (battle is null || !battle.HasActiveStrategy(Match3Keys.BattleTogglePauseActive))
+            return;
+        if (!battle.TryGetData<bool>(Match3Keys.BattleStarted).value ||
+            battle.TryGetData<bool>(Match3Keys.BattleGameOver).value ||
+            battle.TryGetData<bool>(Match3Keys.BattleVictory).value ||
+            BoardStateHelper.IsDraftPending(battle))
+            return;
+
+        CancelTargeting();
+        Match3AudioManager.Play(Match3Sfx.UiClick);
+        battle.InvokeStrategy(Match3Keys.BattleTogglePauseActive);
+    }
+
     /// <inheritdoc />
     public override void _UnhandledInput(InputEvent @event)
     {
@@ -100,8 +119,14 @@ public partial class Match3InputController : Node
                 case Key.E:
                     TriggerSkillSlot(2);
                     return;
+                case Key.P:
+                    TryTogglePause();
+                    return;
                 case Key.Escape:
-                    CancelTargeting();
+                    if (PendingTargetSkillId is not null)
+                        CancelTargeting();
+                    else
+                        TryTogglePause();
                     return;
             }
         }
@@ -138,6 +163,7 @@ public partial class Match3InputController : Node
 
         if (battle is not null &&
             (battle.TryGetData<bool>(Match3Keys.BattleGameOver).value ||
+             battle.TryGetData<bool>(Match3Keys.BattlePaused).value ||
              battle.TryGetData<bool>(Match3Keys.BattleShopOpen).value ||
              BoardStateHelper.IsDraftPending(battle)))
         {

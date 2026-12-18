@@ -383,6 +383,70 @@ public sealed class BalanceRegressionTests
         }
     }
 
+    [Fact]
+    public void TelemetryThinkTime_ExcludesShopAndPause_AndPauseFreezesBattle()
+    {
+        var captured = new List<Match3TelemetryEvent>();
+        void OnEvent(Match3TelemetryEvent ev) => captured.Add(ev);
+        Match3Telemetry.EventEmitted += OnEvent;
+        try
+        {
+            using var host = CreateBattleHost("telemetry-pause-fix-seed");
+            var session = host.Runtime.SessionManager.ForegroundSession!;
+            var board = session.FindByName(Match3Keys.BoardEntityName)!;
+            var battle = session.FindByName(Match3Keys.BattleEntityName)!;
+
+            // Sit in Main Menu for 3.0s: think_time_ms must NOT accumulate.
+            for (var i = 0; i < 30; i++)
+                host.DriveFrame(0.1);
+
+            StartBattleWithAugments(battle, []);
+
+            // Sit in Shop for 4.0s: think_time_ms must NOT accumulate.
+            battle.SetData(Match3Keys.BattleShopOpen, true);
+            for (var i = 0; i < 40; i++)
+                host.DriveFrame(0.1);
+            battle.SetData(Match3Keys.BattleShopOpen, false);
+
+            // Toggle Pause on, tick 3.0s: enemies, battle clock, and think_time_ms must freeze!
+            var pauseRes = battle.InvokeStrategy(Match3Keys.BattleTogglePauseActive);
+            Assert.Equal("ok", pauseRes?.ToString());
+            Assert.True(battle.TryGetData<bool>(Match3Keys.BattlePaused).value);
+            var enemiesBeforePause = BattleRules.DeserializeEnemies(battle.TryGetData<string>(Match3Keys.BattleEnemiesJson).value);
+            var distBefore = enemiesBeforePause[0].Distance;
+            var clockBefore = Match3Telemetry.ElapsedSeconds;
+
+            for (var i = 0; i < 30; i++)
+                host.DriveFrame(0.1);
+
+            var enemiesAfterPause = BattleRules.DeserializeEnemies(battle.TryGetData<string>(Match3Keys.BattleEnemiesJson).value);
+            Assert.Equal(distBefore, enemiesAfterPause[0].Distance, precision: 4);
+            Assert.Equal(clockBefore, Match3Telemetry.ElapsedSeconds, precision: 4);
+
+            // Resume pause, think actively for 0.5s, then submit a swap and verify think_time_ms ≈ 500ms (not 10,500ms!).
+            battle.InvokeStrategy(Match3Keys.BattleTogglePauseActive);
+            Assert.False(battle.TryGetData<bool>(Match3Keys.BattlePaused).value);
+            for (var i = 0; i < 5; i++)
+                host.DriveFrame(0.1);
+
+            board.InvokeStrategy(Match3Keys.BoardSpawnSpecialActive, JsonSerializer.Serialize(new SpawnSpecialRequest(2, 2, "bomb_3x3")));
+            board.InvokeStrategy(Match3Keys.BoardSpawnSpecialActive, JsonSerializer.Serialize(new SpawnSpecialRequest(2, 3, "line_h")));
+            board.InvokeStrategy(Match3Keys.BoardTrySwapActive, JsonSerializer.Serialize(new SwapRequest(2, 2, 2, 3)));
+            for (var i = 0; i < 3; i++)
+                host.DriveFrame(0.1);
+
+            var swapEv = captured.FindLast(static e => e.Event == "board_swap_resolved");
+            Assert.NotNull(swapEv);
+            var thinkMs = Convert.ToInt32(swapEv!.Data["think_time_ms"], System.Globalization.CultureInfo.InvariantCulture);
+            Assert.InRange(thinkMs, 350, 750);
+            Assert.Equal(2, captured.FindAll(static e => e.Event == "battle_pause_toggled").Count);
+        }
+        finally
+        {
+            Match3Telemetry.EventEmitted -= OnEvent;
+        }
+    }
+
     internal static OrigoHost CreateBattleHost(string seed = "balance-test-seed")
     {
         var fs = new TestMemoryFileSystem();
@@ -461,6 +525,7 @@ public sealed class BalanceRegressionTests
         world.RegisterStrategy(() => new BattleResetActiveStrategy());
         world.RegisterStrategy(() => new BattleStartActiveStrategy());
         world.RegisterStrategy(() => new BattleReturnMenuActiveStrategy());
+        world.RegisterStrategy(() => new BattleTogglePauseActiveStrategy());
         world.RegisterStrategy(() => new BattleEnterEndlessActiveStrategy());
         world.RegisterStrategy(() => new AugmentPickActiveStrategy());
         world.RegisterStrategy(() => new AugmentRerollActiveStrategy());

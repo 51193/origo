@@ -55,10 +55,17 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(ctx);
+
+        if (BoardStateHelper.IsBattlePaused(entity))
+            return;
+
         var phase = entity.GetData<string>(Match3Keys.BoardPhase);
         if (string.Equals(phase, Match3Keys.PhaseReady, StringComparison.Ordinal))
         {
-            Match3Telemetry.TickBoardIdle((float)Math.Clamp(delta, 0.0, 0.1));
+            if (BoardStateHelper.IsActiveCombatPlayable(entity))
+                Match3Telemetry.TickBoardIdle((float)Math.Clamp(delta, 0.0, 0.1));
+            else
+                Match3Telemetry.ResetBoardIdle();
             return;
         }
 

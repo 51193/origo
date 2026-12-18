@@ -51,7 +51,8 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(ctx);
 
-        if (!entity.TryGetData<bool>(Match3Keys.BattleStarted).value)
+        if (!entity.TryGetData<bool>(Match3Keys.BattleStarted).value ||
+            entity.TryGetData<bool>(Match3Keys.BattlePaused).value)
             return;
 
         if (entity.TryGetData<bool>(Match3Keys.BattleGameOver).value ||
@@ -1011,6 +1012,8 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         battle.SetData(Match3Keys.BattleSpawnTimer, 0f);
         battle.SetData(Match3Keys.BattleEnemiesJson, BattleRules.SerializeEnemies(initialEnemies));
         battle.SetData(Match3Keys.BattleShopOpen, false);
+        battle.SetData(Match3Keys.BattlePaused, false);
+        Match3Telemetry.ResetBoardIdle();
 
         ctx.Logger.Log(LogLevel.Info, "Match3Battle", $"Entered Stage {nextStage} (quota={BattleRules.EnemyQuotaForStage(nextStage)}).");
     }
@@ -1120,6 +1123,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         entity.SetData(Match3Keys.AugmentsOwnedJson, "[]");
         entity.SetData(Match3Keys.AugmentsPendingChoicesJson, "[]");
         entity.SetData(Match3Keys.AugmentsSlotRerollsJson, "[]");
+        Match3Telemetry.ResetBoardIdle();
         entity.SetData(Match3Keys.AugmentsDraftCount, 0);
         entity.SetData(Match3Keys.AugmentsRerollsLeft, 0);
         entity.SetData(Match3Keys.AugmentsFreezeTimer, 0f);
@@ -1129,6 +1133,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         entity.SetData(Match3Keys.AugmentsMovesSinceColorBomb, 0);
         entity.SetData(Match3Keys.AugmentsDraftSeedCounter, 0);
         entity.SetData(Match3Keys.AugmentsPendingAfterShop, false);
+        entity.SetData(Match3Keys.BattlePaused, false);
 
         if (started)
         {
@@ -1193,6 +1198,8 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             entity.AddActiveStrategy(Match3Keys.BattleStartActive);
         if (!entity.HasActiveStrategy(Match3Keys.BattleReturnMenuActive))
             entity.AddActiveStrategy(Match3Keys.BattleReturnMenuActive);
+        if (!entity.HasActiveStrategy(Match3Keys.BattleTogglePauseActive))
+            entity.AddActiveStrategy(Match3Keys.BattleTogglePauseActive);
         if (!entity.HasActiveStrategy(Match3Keys.BattleEnterEndlessActive))
             entity.AddActiveStrategy(Match3Keys.BattleEnterEndlessActive);
         if (!entity.HasActiveStrategy(Match3Keys.AugmentPickActive))
@@ -1392,6 +1399,8 @@ public sealed class BattleStartActiveStrategy : ActiveStrategyBase
     {
         ArgumentNullException.ThrowIfNull(entity);
         entity.SetData(Match3Keys.BattleStarted, true);
+        entity.SetData(Match3Keys.BattlePaused, false);
+        Match3Telemetry.ResetBoardIdle();
 
         var owned = AugmentCatalog.DeserializeStringList(entity.TryGetData<string>(Match3Keys.AugmentsOwnedJson).value);
         var pending = AugmentCatalog.DeserializeStringList(entity.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson).value);
@@ -1415,6 +1424,39 @@ public sealed class BattleReturnMenuActiveStrategy : ActiveStrategyBase
     {
         ArgumentNullException.ThrowIfNull(entity);
         entity.SetData(Match3Keys.BattleStarted, false);
+        entity.SetData(Match3Keys.BattlePaused, false);
+        Match3Telemetry.ResetBoardIdle();
+        return ActiveStrategyResults.Ok();
+    }
+}
+
+/// <summary>ActiveStrategy to toggle mid-battle pause state while preserving exact board &amp; battlefield timers.</summary>
+[StrategyIndex(Match3Keys.BattleTogglePauseActive)]
+public sealed class BattleTogglePauseActiveStrategy : ActiveStrategyBase
+{
+    /// <inheritdoc />
+    public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input = null)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        if (!entity.TryGetData<bool>(Match3Keys.BattleStarted).value ||
+            entity.TryGetData<bool>(Match3Keys.BattleGameOver).value ||
+            entity.TryGetData<bool>(Match3Keys.BattleVictory).value ||
+            BoardStateHelper.IsDraftPending(entity))
+        {
+            return ActiveStrategyResults.Err("cannot_pause_now");
+        }
+
+        var nextPaused = !entity.TryGetData<bool>(Match3Keys.BattlePaused).value;
+        entity.SetData(Match3Keys.BattlePaused, nextPaused);
+        Match3Telemetry.ResetBoardIdle();
+        if (Match3Telemetry.HasListeners)
+        {
+            Match3Telemetry.Emit("battle_pause_toggled", new Dictionary<string, object?>
+            {
+                ["paused"] = nextPaused
+            });
+        }
+
         return ActiveStrategyResults.Ok();
     }
 }
@@ -1530,6 +1572,7 @@ public sealed class AugmentPickActiveStrategy : ActiveStrategyJsonBase<AugmentPi
         entity.SetData(Match3Keys.AugmentsDraftCount, nextDraftCount);
         entity.SetData(Match3Keys.AugmentsPendingChoicesJson, "[]");
         entity.SetData(Match3Keys.AugmentsSlotRerollsJson, "[]");
+        Match3Telemetry.ResetBoardIdle();
 
         if (Match3Telemetry.HasListeners)
         {
@@ -1642,7 +1685,9 @@ public sealed class AugmentCastSkillActiveStrategy : ActiveStrategyJsonBase<Cast
         ArgumentNullException.ThrowIfNull(ctx);
         ArgumentNullException.ThrowIfNull(input);
 
-        if (entity.TryGetData<bool>(Match3Keys.BattleGameOver).value || BoardStateHelper.IsDraftPending(entity))
+        if (entity.TryGetData<bool>(Match3Keys.BattleGameOver).value ||
+            entity.TryGetData<bool>(Match3Keys.BattlePaused).value ||
+            BoardStateHelper.IsDraftPending(entity))
             return ActiveStrategyResults.Err("paused");
 
         var skills = AugmentCatalog.DeserializeActiveSkills(

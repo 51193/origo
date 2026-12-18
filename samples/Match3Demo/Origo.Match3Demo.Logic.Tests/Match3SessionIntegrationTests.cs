@@ -456,6 +456,7 @@ public sealed class Match3SessionIntegrationTests
         world.RegisterStrategy(() => new BattleResetActiveStrategy());
         world.RegisterStrategy(() => new BattleStartActiveStrategy());
         world.RegisterStrategy(() => new BattleReturnMenuActiveStrategy());
+        world.RegisterStrategy(() => new BattleTogglePauseActiveStrategy());
         world.RegisterStrategy(() => new BattleEnterEndlessActiveStrategy());
         world.RegisterStrategy(() => new AugmentPickActiveStrategy());
         world.RegisterStrategy(() => new AugmentRerollActiveStrategy());

@@ -119,12 +119,15 @@ public static class Match3Telemetry
         return false;
     }
 
-    /// <summary>Accumulates idle think time while the board is in <c>ready</c> phase.</summary>
+    /// <summary>Accumulates idle think time while the board is in <c>ready</c> phase during active play.</summary>
     public static void TickBoardIdle(float dt)
     {
         if (dt > 0f)
             _readyIdleSeconds += dt;
     }
+
+    /// <summary>Resets idle think-time accumulation (called while paused, in shop/draft, or in menus).</summary>
+    public static void ResetBoardIdle() => _readyIdleSeconds = 0f;
 
     /// <summary>Accumulates board animation time while resolving a move.</summary>
     public static void TickBoardAnimating(float dt)
