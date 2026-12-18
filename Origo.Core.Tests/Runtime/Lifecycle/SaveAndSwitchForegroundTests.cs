@@ -36,7 +36,7 @@ public class SaveAndSwitchForegroundTests
         Assert.True(fs.Exists("root/current/progress.json"));
         Assert.True(fs.Exists("root/current/progress_state_machines.json"));
 
-        var (found, topology) = ctx.Blackboard.ProgressBlackboard!
+        var (found, topology) = ctx.StateFacet.ProgressBlackboard!
             .TryGet<string>(WellKnownKeys.SessionTopology);
         Assert.True(found);
         Assert.Contains("bg1=bg_level=true", topology);
@@ -448,7 +448,7 @@ public class SaveAndSwitchForegroundTests
             "{\"machines\":[]}");
 
         var executionOrder = new List<string>();
-        ctx.Deferred.EnqueueBusinessDeferred(() => executionOrder.Add("business"));
+        ctx.RuntimeFacet.EnqueueBusinessDeferred(() => executionOrder.Add("business"));
         ctx.Save.RequestSwitchForegroundLevel("after");
         ctx.FlushFrame();
 
@@ -639,7 +639,7 @@ public class SaveAndSwitchForegroundTests
     {
         var logger = new TestLogger();
         var host = new TestSndSceneHost();
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("res://entry/entry.json", "{ \"levels\": { \"main_menu\": { \"snd_scene\": \"res://levels/main_menu.json\" } }, \"main_menu_level\": \"main_menu\" }");
         fs.SeedFile("res://levels/main_menu.json", "[]"); ;
         var dataSourceIo = DataSourceFactory.CreateDefaultIoGateway(fs);

@@ -294,7 +294,7 @@ public class SaveMetaContributorRegistrationTests
     }
 
     private static Dictionary<string, string> SnapshotFiles(
-        TestMemoryFileSystem fs, string directoryPath)
+        MemoryFileSystem fs, string directoryPath)
     {
         var snapshot = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var filePath in fs.EnumerateFiles(directoryPath, "*", true))
@@ -329,19 +329,19 @@ public class SaveMetaNullAndSessionContextTests
 
 internal static class SndContextTestHelper
 {
-    public static SndContext Create(out TestMemoryFileSystem fs)
+    public static SndContext Create(out MemoryFileSystem fs)
     {
         var logger = new TestLogger();
         var host = new TestSndSceneHost();
         var runtime = TestFactory.CreateRuntime(logger, host);
-        fs = new TestMemoryFileSystem();
+        fs = new MemoryFileSystem();
         var dataSourceIo = DataSourceFactory.CreateDefaultIoGateway(fs);
         var metaAccess = DataSourceFactory.CreateFileMetaAccess(fs);
         var pathResolver = DataSourceFactory.CreatePathResolver(fs);
         return new SndContext(new SndContextParameters(runtime, dataSourceIo, metaAccess, pathResolver, "root", "res://initial", "entry.json"));
     }
 
-    public static void SetupProgressRun(SndContext ctx, TestMemoryFileSystem fs)
+    public static void SetupProgressRun(SndContext ctx, MemoryFileSystem fs)
     {
         fs.SeedFile("entry.json", "{ \"levels\": { \"main_menu\": { \"snd_scene\": \"res://levels/main_menu.json\" } }, \"main_menu_level\": \"main_menu\" }");
         fs.SeedFile("res://levels/main_menu.json", "[]"); ;

@@ -167,11 +167,11 @@ public class SwitchForegroundCleanupTests
         Assert.Equal("level_b", fgAfter.LevelId);
     }
 
-    private static (SndContext ctx, TestMemoryFileSystem fs, TestLogger logger) CreateContext()
+    private static (SndContext ctx, MemoryFileSystem fs, TestLogger logger) CreateContext()
     {
         var logger = new TestLogger();
         var host = new FullMemorySndSceneHost(logger);
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("res://entry/entry.json",
             "{ \"levels\": { \"main_menu\": { \"snd_scene\": \"res://levels/main_menu.json\" } }, \"main_menu_level\": \"main_menu\" }");
         fs.SeedFile("res://levels/main_menu.json", "[]");
@@ -198,14 +198,14 @@ public class SwitchForegroundCleanupTests
         return (ctx, fs, logger);
     }
 
-    private static void SeedEmptyLevel(TestMemoryFileSystem fs, string levelId)
+    private static void SeedEmptyLevel(MemoryFileSystem fs, string levelId)
     {
         fs.SeedFile($"root/current/level_{levelId}/snd_scene.json", "[]");
         fs.SeedFile($"root/current/level_{levelId}/session.json", "{}");
         fs.SeedFile($"root/current/level_{levelId}/session_state_machines.json", "{\"machines\":[]}");
     }
 
-    private static void SeedBadLevel(TestMemoryFileSystem fs, string levelId)
+    private static void SeedBadLevel(MemoryFileSystem fs, string levelId)
     {
         fs.SeedFile($"root/current/level_{levelId}/snd_scene.json",
             """

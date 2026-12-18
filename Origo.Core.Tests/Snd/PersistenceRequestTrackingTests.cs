@@ -12,7 +12,7 @@ namespace Origo.Core.Tests;
 
 public class PersistenceRequestTrackingTests
 {
-    private static SndContext CreateContext(TestMemoryFileSystem fs)
+    private static SndContext CreateContext(MemoryFileSystem fs)
     {
         var io = TestFactory.CreateIoGateway(fs);
         var metaAccess = TestFactory.CreateFileMetaAccess(fs);
@@ -34,22 +34,22 @@ public class PersistenceRequestTrackingTests
     [Fact]
     public void RequestSaveGame_IsTrackedUntilFlushed()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var ctx = CreateContext(fs);
         ctx.Lifecycle.RequestLoadMainMenuEntrySave();
         ctx.FlushFrame();
 
         ctx.Save.RequestSaveGame("tracked_slot");
-        Assert.Equal(1, ctx.Deferred.GetPendingPersistenceRequestCount());
+        Assert.Equal(1, ctx.RuntimeFacet.GetPendingPersistenceRequestCount());
 
         ctx.FlushFrame();
-        Assert.Equal(0, ctx.Deferred.GetPendingPersistenceRequestCount());
+        Assert.Equal(0, ctx.RuntimeFacet.GetPendingPersistenceRequestCount());
     }
 
     [Fact]
     public void RequestContinueGame_IsTrackedUntilFlushed()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var ctx = CreateContext(fs);
         ctx.Lifecycle.RequestLoadMainMenuEntrySave();
         ctx.FlushFrame();
@@ -57,10 +57,10 @@ public class PersistenceRequestTrackingTests
         ctx.FlushFrame();
 
         Assert.True(ctx.Lifecycle.RequestContinueGame());
-        Assert.Equal(1, ctx.Deferred.GetPendingPersistenceRequestCount());
+        Assert.Equal(1, ctx.RuntimeFacet.GetPendingPersistenceRequestCount());
 
         ctx.FlushFrame();
-        Assert.Equal(0, ctx.Deferred.GetPendingPersistenceRequestCount());
+        Assert.Equal(0, ctx.RuntimeFacet.GetPendingPersistenceRequestCount());
     }
 
     [Fact]
@@ -69,45 +69,45 @@ public class PersistenceRequestTrackingTests
         // Loading the initial save requires an initial-storage snapshot that
         // this harness does not provide; only the tracking semantics of the
         // request are verified here.
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var ctx = CreateContext(fs);
 
         ctx.Lifecycle.RequestLoadInitialSave();
-        Assert.Equal(1, ctx.Deferred.GetPendingPersistenceRequestCount());
+        Assert.Equal(1, ctx.RuntimeFacet.GetPendingPersistenceRequestCount());
     }
 
     [Fact]
     public void RequestLoadMainMenuEntrySave_IsTrackedUntilFlushed()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var ctx = CreateContext(fs);
 
         ctx.Lifecycle.RequestLoadMainMenuEntrySave();
-        Assert.Equal(1, ctx.Deferred.GetPendingPersistenceRequestCount());
+        Assert.Equal(1, ctx.RuntimeFacet.GetPendingPersistenceRequestCount());
 
         ctx.FlushFrame();
-        Assert.Equal(0, ctx.Deferred.GetPendingPersistenceRequestCount());
+        Assert.Equal(0, ctx.RuntimeFacet.GetPendingPersistenceRequestCount());
     }
 
     [Fact]
     public void RequestSwitchForegroundLevel_IsTrackedUntilFlushed()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var ctx = CreateContext(fs);
         ctx.Lifecycle.RequestLoadMainMenuEntrySave();
         ctx.FlushFrame();
 
         ctx.Save.RequestSwitchForegroundLevel("other_level");
-        Assert.Equal(1, ctx.Deferred.GetPendingPersistenceRequestCount());
+        Assert.Equal(1, ctx.RuntimeFacet.GetPendingPersistenceRequestCount());
 
         ctx.FlushFrame();
-        Assert.Equal(0, ctx.Deferred.GetPendingPersistenceRequestCount());
+        Assert.Equal(0, ctx.RuntimeFacet.GetPendingPersistenceRequestCount());
     }
 
     [Fact]
     public void FailedTrackedRequest_DiscardingLaterTrackedRequest_ReturnsPendingCountToZero()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var ctx = CreateContext(fs);
         ctx.Lifecycle.RequestLoadMainMenuEntrySave();
         ctx.FlushFrame();
@@ -118,31 +118,31 @@ public class PersistenceRequestTrackingTests
         // pending and must release its persistence-request count.
         ctx.Lifecycle.RequestLoadInitialSave();
         ctx.Save.RequestSaveGame("doomed");
-        Assert.Equal(2, ctx.Deferred.GetPendingPersistenceRequestCount());
+        Assert.Equal(2, ctx.RuntimeFacet.GetPendingPersistenceRequestCount());
 
         Assert.Throws<InvalidOperationException>(() => ctx.FlushFrame());
 
-        Assert.Equal(0, ctx.Deferred.GetPendingPersistenceRequestCount());
+        Assert.Equal(0, ctx.RuntimeFacet.GetPendingPersistenceRequestCount());
     }
 
     [Fact]
     public void IsPersistenceIdle_ReflectsPendingRequestTracking()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var ctx = CreateContext(fs);
-        Assert.True(ctx.Deferred.IsPersistenceIdle);
+        Assert.True(ctx.RuntimeFacet.IsPersistenceIdle);
 
         ctx.Lifecycle.RequestLoadMainMenuEntrySave();
-        Assert.False(ctx.Deferred.IsPersistenceIdle);
+        Assert.False(ctx.RuntimeFacet.IsPersistenceIdle);
 
         ctx.FlushFrame();
-        Assert.True(ctx.Deferred.IsPersistenceIdle);
+        Assert.True(ctx.RuntimeFacet.IsPersistenceIdle);
 
         ctx.Save.RequestSaveGame("idle_slot");
-        Assert.False(ctx.Deferred.IsPersistenceIdle);
+        Assert.False(ctx.RuntimeFacet.IsPersistenceIdle);
 
         ctx.FlushFrame();
-        Assert.True(ctx.Deferred.IsPersistenceIdle);
+        Assert.True(ctx.RuntimeFacet.IsPersistenceIdle);
     }
 
     [Fact]
@@ -152,7 +152,7 @@ public class PersistenceRequestTrackingTests
         // allocation must be atomic: two callers released at the same
         // millisecond must not receive the same slot id. The id counter is also
         // monotonic by construction, which is asserted sequentially below.
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var ctx = CreateContext(fs);
         const int threadCount = 8;
         const int callsPerThread = 2;
@@ -208,7 +208,7 @@ public class PersistenceRequestTrackingTests
         // first queued save fails fast and the deferred queue discards the
         // rest, which releases every tracked persistence counter.
         Assert.Throws<InvalidOperationException>(() => ctx.FlushFrame());
-        Assert.Equal(0, ctx.Deferred.GetPendingPersistenceRequestCount());
+        Assert.Equal(0, ctx.RuntimeFacet.GetPendingPersistenceRequestCount());
     }
 
     [Fact]
@@ -218,7 +218,7 @@ public class PersistenceRequestTrackingTests
         // RequestSaveGame's pre-check but before it enqueues. Shutdown then
         // completes. The late enqueue must fail instead of leaving a pending
         // request on a terminal context.
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var io = TestFactory.CreateIoGateway(fs);
         var blockingMeta = new BlockingDirectoryMetaAccess(TestFactory.CreateFileMetaAccess(fs));
         var pathResolver = TestFactory.CreatePathResolver(fs);
@@ -251,22 +251,22 @@ public class PersistenceRequestTrackingTests
             TestContext.Current.CancellationToken);
 
         Assert.IsType<InvalidOperationException>(workerFailure);
-        Assert.Equal(0, ctx.Deferred.GetPendingPersistenceRequestCount());
-        Assert.True(ctx.Deferred.IsPersistenceIdle);
+        Assert.Equal(0, ctx.RuntimeFacet.GetPendingPersistenceRequestCount());
+        Assert.True(ctx.RuntimeFacet.IsPersistenceIdle);
     }
 
     [Fact]
     public void Shutdown_CancelsQueuedPersistenceRequests_AndRunsDiscardCallbacks()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var ctx = CreateContext(fs);
 
         // A save queued before shutdown must not stay pending (it would keep
         // IsPersistenceIdle false and throw on a later frame because the
         // context is terminal).
         ctx.Save.RequestSaveGame("queued_slot");
-        Assert.Equal(1, ctx.Deferred.GetPendingPersistenceRequestCount());
-        Assert.False(ctx.Deferred.IsPersistenceIdle);
+        Assert.Equal(1, ctx.RuntimeFacet.GetPendingPersistenceRequestCount());
+        Assert.False(ctx.RuntimeFacet.IsPersistenceIdle);
 
         // An action queued with a discard callback must still have that callback
         // run when shutdown cancels it.
@@ -278,8 +278,8 @@ public class PersistenceRequestTrackingTests
         ctx.Shutdown();
 
         Assert.Equal(1, discarded);
-        Assert.Equal(0, ctx.Deferred.GetPendingPersistenceRequestCount());
-        Assert.True(ctx.Deferred.IsPersistenceIdle);
+        Assert.Equal(0, ctx.RuntimeFacet.GetPendingPersistenceRequestCount());
+        Assert.True(ctx.RuntimeFacet.IsPersistenceIdle);
         Assert.False(fs.DirectoryExists("root/save_queued_slot"));
 
         // A frame after shutdown must not throw from the cancelled queue.
@@ -290,7 +290,7 @@ public class PersistenceRequestTrackingTests
     [Fact]
     public void Shutdown_WhenDiscardCallbackThrows_ClearsQueueAndRemainsRetryable()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var ctx = CreateContext(fs);
 
         // A cancelled action's discard callback runs during shutdown. If that

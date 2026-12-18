@@ -6,31 +6,6 @@
 
 The implementation layer of the runtime's four-layer lifecycle. Defines the complete startup, run, and shutdown flow from the system level down to the session level. All types are constructed through structured parameter objects; dependencies flow strictly one-way downward.
 
-## Included Files
-
-| File | Responsibility |
-|------|------|
-| `SystemParameters.cs` | System-layer construction parameters (including `AdapterSceneHost`) |
-| `SystemRuntime.cs` | System-level runtime container: holds SystemRun, SystemBlackboard, SndWorld |
-| `SystemRun.cs` | System-layer startup: holds OrigoRuntime (SndWorld created in its constructor) → constructs ProgressRuntime |
-| `ProgressParameters.cs` | Progress-layer construction parameters |
-| `ProgressRuntime.cs` | Progress-level runtime container: holds Logger, StorageService, SndWorld, AdapterSceneHost, StateMachineContext, SndContext, and SavePathPolicy |
-| `ProgressRun.cs` | Progress-layer main logic: level switching, save read/write, session lifecycle orchestration |
-| `ProgressRun.Persistence.cs` | Progress-layer persistence delegation (via SaveCoordinator) |
-| `ProgressRun.SessionLoading.cs` | Progress-layer session loading branch (partial class) |
-| `SessionParameters.cs` | Session-layer construction parameters |
-| `SessionManager.cs` | Session manager full implementation (implements `ISessionManagerFrameDriver`) |
-| `ISessionManagerFrameDriver.cs` | Kernel-internal frame-step interface over `ISessionManager` (`ProcessAllSessions`/`KillPendingAllSessions`) |
-| `SessionManagerRuntime.cs` | Session manager runtime container |
-| `SessionRun.cs` | Session-level runtime implementation (implements `ISessionRun`) |
-| `SessionTopologyCodec.cs` | Session topology codec (foreground + background session relations) |
-| `SessionStateMachineContext.cs` | internal: session-level state machine context adapter binding SessionBlackboard/SceneAccess to the current session |
-| `EmptySessionManager.cs` | No-op session manager implementing `ISessionManagerFrameDriver` (tests / empty scenarios) |
-| `RunStateScope.cs` | Runtime state scope utility |
-| `TopologyInvariant.cs` | internal — topology invariant validation utility |
-
-> The `ISessionManager` and `ISessionRun` interfaces are defined in the `Origo.Core.Abstractions.Lifecycle` namespace so the Abstractions layer does not depend on the Runtime layer. This layer holds the concrete implementations.
-
 ## Four-Layer Container Model
 
 ```

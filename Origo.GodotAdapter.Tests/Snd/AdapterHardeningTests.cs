@@ -46,7 +46,6 @@ public sealed class AdapterHardeningTests
         public Origo.Core.Abstractions.Lifecycle.ISessionRun OwningSession => throw new NotSupportedException();
         public void SetData<T>(string name, T value) => throw new NotSupportedException();
         public (bool found, T? value) TryGetData<T>(string name) => (false, default);
-        public bool TryGetData<T>(string name, out T? value) { value = default; return false; }
         public T GetData<T>(string name) where T : notnull => throw new NotSupportedException();
         public bool RemoveData(string name) => false;
         public bool ContainsData(string name) => false;

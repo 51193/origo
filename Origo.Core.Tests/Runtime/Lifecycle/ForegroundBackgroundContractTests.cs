@@ -41,7 +41,7 @@ public class ForegroundBackgroundContractTests
 
         using var bg = (SessionRun)ctx.Runtime.SessionManager.CreateBackgroundSession("bg", "bg");
         // Verify session can be populated via save/load round-trip
-        ctx.Blackboard.ProgressBlackboard!.SetValue(
+        ctx.StateFacet.ProgressBlackboard!.SetValue(
             WellKnownKeys.SessionTopology,
             $"{ISessionManager.ForegroundKey}=default=false,bg=bg=false");
         ctx.Save.RequestSaveGame("test_load_rt");
@@ -289,12 +289,12 @@ public class ForegroundBackgroundContractTests
 
     // ── Helpers ────────────────────────────────────────────────────────
 
-    private static (SndContext ctx, TestMemoryFileSystem fs) CreateContext(
+    private static (SndContext ctx, MemoryFileSystem fs) CreateContext(
         Action<SndWorld>? configureWorld = null)
     {
         var logger = new TestLogger();
         var host = new TestSndSceneHost();
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("res://entry/entry.json", "{ \"levels\": { \"main_menu\": { \"snd_scene\": \"res://levels/main_menu.json\" } }, \"main_menu_level\": \"main_menu\" }");
         fs.SeedFile("res://levels/main_menu.json", "[]"); ;
         var dataSourceIo = DataSourceFactory.CreateDefaultIoGateway(fs);

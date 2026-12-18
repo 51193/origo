@@ -34,7 +34,7 @@ public sealed class ShellApi020ContractTests
     [Fact]
     public void TemplateAccess_HasTemplateAndTryCloneTemplate_WorkBeforeAndAfterLoad()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.WriteAllText("/res/templates.map", "hero: /res/hero.json", overwrite: true);
         fs.WriteAllText("/res/hero.json", """{"name":"Hero","nodes":{},"strategies":{"lifecycle":[],"active":[],"observer":[]},"data":{}}""", overwrite: true);
 
@@ -103,7 +103,7 @@ public sealed class ShellApi020ContractTests
     [Fact]
     public void SessionRun_RuntimeServices_StoreRetrieveRemoveAndClearOnDispose()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.WriteAllText("/entry.json", """{"main_menu_level":"menu","levels":{"menu":{"snd_scene":"/initial/level_menu/snd_scene.json"}}}""", overwrite: true);
         fs.WriteAllText("/initial/level_menu/snd_scene.json", "[]", overwrite: true);
         fs.WriteAllText("/initial/progress.json", """{"activeLevel":"level1","blackboard":{}}""", overwrite: true);

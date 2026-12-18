@@ -106,9 +106,6 @@ internal partial class GodotSndEntity : Node, ISndEntity, IEntityLifecycle, ISnd
     public (bool found, T? value) TryGetData<T>(string name) => Entity.TryGetData<T>(name);
 
     /// <inheritdoc/>
-    public bool TryGetData<T>(string name, out T? value) => Entity.TryGetData<T>(name, out value);
-
-    /// <inheritdoc/>
     public bool RemoveData(string name) => Entity.RemoveData(name);
 
     /// <inheritdoc/>

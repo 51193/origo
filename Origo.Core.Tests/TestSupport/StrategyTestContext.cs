@@ -22,8 +22,8 @@ using Origo.Core.Snd.Metadata;
 
 namespace Origo.Core.Tests;
 
-internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISndContextState, ISndContextPersistence, ISndContextContent, ISndBlackboardAccess, ISndDeferredActions,
-    ISndTemplateAccess, ISndConsoleAccess, ISndStateMachineAccess, ISndSaveOperations,
+internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISndContextState, ISndContextPersistence, ISndContextContent,
+    ISndTemplateAccess, ISndSaveOperations,
     ISndLifecycleOperations, IStateMachineContext,
     IStrategyContext, IBeforeSaveContext, IBeforeQuitContext, ISndHookContextSource
 {
@@ -44,7 +44,7 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
         SessionManager = new TestSessionManager(session);
         ((IOwningSessionBindable)session.SceneHost).SetOwningSession(session);
 
-        var fileSystem = new TestMemoryFileSystem();
+        var fileSystem = new MemoryFileSystem();
         _metaAccess = DataSourceFactory.CreateFileMetaAccess(fileSystem);
         _dataSourceIo = DataSourceFactory.CreateDefaultIoGateway(fileSystem);
         _converterRegistry = DataSourceFactory.CreateDefaultRegistry(new TypeStringMapping());
@@ -66,22 +66,18 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
     public string InitialSaveRootPath => string.Empty;
     public string EntryConfigPath => string.Empty;
 
-    public ISndBlackboardAccess Blackboard => this;
-    public ISndDeferredActions Deferred => this;
     public ISndTemplateAccess Template => this;
-    public ISndConsoleAccess ConsoleAccess => this;
     public ILogger Logger { get; set; } = NullLogger.Instance;
     public ISndContextRuntime Runtime => this;
     public ISndContextState State => this;
     public ISndContextPersistence Persistence => this;
     public ISndContextContent Content => this;
-    public ISndStateMachineAccess StateMachines => this;
     public ISndSaveOperations Save => this;
     public ISndLifecycleOperations Lifecycle => this;
     public ISndFileAccess FileAccess { get; }
-    public ISndArchiveFileAccess ArchiveFileAccess { get; }
+    public IStrategyArchiveWriteAccess ArchiveFileAccess { get; }
     public IStateMachineContext StateMachineContext => this;
-    IStateMachineContainer? IStrategyContext.ProgressStateMachines => GetProgressStateMachines();
+    public IStateMachineContainer? ProgressStateMachines => null;
 
     IStrategyArchiveReadAccess IStrategyReadContext.ArchiveFiles =>
         _readArchiveFileAccess ??= new StrategyArchiveReadAccess(ArchiveFileAccess);
@@ -203,8 +199,6 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
         throw new NotSupportedException(
             "StrategyTestContext does not expose console output; it is host-only.");
 
-    public IStateMachineContainer? GetProgressStateMachines() => null;
-
     public IReadOnlyList<string> ListSaves() => [];
 
     public IReadOnlyList<SaveMetaDataEntry> ListSavesWithMetaData() => [];
@@ -298,7 +292,7 @@ internal sealed class StrategyFileAccess(
 internal sealed class StrategyArchiveFileAccess(
     IDataSourceIoGateway dataSourceIo,
     IFileMetaAccess metaAccess,
-    DataSourceConverterRegistry converterRegistry) : ISndArchiveFileAccess
+    DataSourceConverterRegistry converterRegistry) : IStrategyArchiveWriteAccess
 {
     private readonly IDataSourceIoGateway _dataSourceIo = dataSourceIo;
     private readonly IFileMetaAccess _metaAccess = metaAccess;
@@ -341,7 +335,7 @@ internal sealed class StrategyArchiveFileAccess(
     }
 }
 
-internal sealed class StrategyArchiveReadAccess(ISndArchiveFileAccess inner) : IStrategyArchiveReadAccess
+internal sealed class StrategyArchiveReadAccess(IStrategyArchiveWriteAccess inner) : IStrategyArchiveReadAccess
 {
     public DataSourceNode ReadFile(string relativePath) => inner.ReadFile(relativePath);
 
@@ -383,7 +377,7 @@ internal sealed class StrategyContentReadAccess(StrategyTestContext owner) : ISt
 }
 
 internal sealed class StrategyBeforeSaveArchiveAccess(
-    ISndArchiveFileAccess inner,
+    IStrategyArchiveWriteAccess inner,
     StrategyTestContext owner,
     long windowId) : IStrategyArchiveWriteAccess
 {
@@ -445,13 +439,6 @@ internal sealed class MinimalTestEntity : ISndEntity
         if (_data.TryGetValue(name, out var value) && value is T cast)
             return (true, cast);
         return (false, default);
-    }
-
-    public bool TryGetData<T>(string name, out T? value)
-    {
-        var (found, stored) = TryGetData<T>(name);
-        value = stored;
-        return found;
     }
 
     public bool RemoveData(string name) => _data.Remove(name);
@@ -629,7 +616,7 @@ internal sealed class TestSceneHost : ISndSceneHost, IOwningSessionBindable
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(dataKey);
         var comparer = EqualityComparer<T>.Default;
-        return [.. _entities.Where(e => e.TryGetData<T>(dataKey, out var actual) && comparer.Equals(actual!, expectedValue))];
+        return [.. _entities.Where(e => { var (found, actual) = e.TryGetData<T>(dataKey); return found && comparer.Equals(actual!, expectedValue); })];
     }
 
     public IReadOnlyList<ISndEntity> FindByStrategy(string strategyIndex)

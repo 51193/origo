@@ -6,37 +6,37 @@ namespace Origo.Core.Tests;
 
 // ── KeyValueFileParser ─────────────────────────────────────────────────
 
-public class TestMemoryFileSystemAdditionalTests
+public class MemoryFileSystemAdditionalTests
 {
     [Fact]
-    public void TestMemoryFileSystem_WriteAllText_And_ReadAllText()
+    public void MemoryFileSystem_WriteAllText_And_ReadAllText()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.WriteAllText("root/file.txt", "content", false);
         Assert.Equal("content", fs.ReadAllText("root/file.txt"));
     }
 
     [Fact]
-    public void TestMemoryFileSystem_WriteAllText_Overwrite()
+    public void MemoryFileSystem_WriteAllText_Overwrite()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.WriteAllText("file.txt", "v1", false);
         fs.WriteAllText("file.txt", "v2", true);
         Assert.Equal("v2", fs.ReadAllText("file.txt"));
     }
 
     [Fact]
-    public void TestMemoryFileSystem_WriteAllText_NoOverwrite_Throws()
+    public void MemoryFileSystem_WriteAllText_NoOverwrite_Throws()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.WriteAllText("file.txt", "v1", false);
         Assert.Throws<IOException>(() => fs.WriteAllText("file.txt", "v2", false));
     }
 
     [Fact]
-    public void TestMemoryFileSystem_Delete_RemovesFile()
+    public void MemoryFileSystem_Delete_RemovesFile()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("file.txt", "data");
         Assert.True(fs.Exists("file.txt"));
         fs.Delete("file.txt");
@@ -44,23 +44,23 @@ public class TestMemoryFileSystemAdditionalTests
     }
 
     [Fact]
-    public void TestMemoryFileSystem_CombinePath_CombinesCorrectly()
+    public void MemoryFileSystem_CombinePath_CombinesCorrectly()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         Assert.Equal("root/sub/file.txt", fs.CombinePath("root/sub", "file.txt"));
     }
 
     [Fact]
-    public void TestMemoryFileSystem_GetParentDirectory()
+    public void MemoryFileSystem_GetParentDirectory()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         Assert.Equal("root/sub", fs.GetParentDirectory("root/sub/file.txt"));
     }
 
     [Fact]
-    public void TestMemoryFileSystem_EnumerateDirectories()
+    public void MemoryFileSystem_EnumerateDirectories()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("root/a/file1.txt", "");
         fs.SeedFile("root/b/file2.txt", "");
 
@@ -70,9 +70,9 @@ public class TestMemoryFileSystemAdditionalTests
     }
 
     [Fact]
-    public void TestMemoryFileSystem_Rename_MovesAllFilesAndDirectories()
+    public void MemoryFileSystem_Rename_MovesAllFilesAndDirectories()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("src/a.txt", "hello");
         fs.SeedFile("src/sub/b.txt", "world");
 
@@ -87,9 +87,9 @@ public class TestMemoryFileSystemAdditionalTests
     }
 
     [Fact]
-    public void TestMemoryFileSystem_DeleteDirectory_RemovesAllContents()
+    public void MemoryFileSystem_DeleteDirectory_RemovesAllContents()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("dir/a.txt", "1");
         fs.SeedFile("dir/sub/b.txt", "2");
         fs.CreateDirectory("dir/empty");

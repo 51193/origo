@@ -6,12 +6,6 @@
 
 The default in-memory implementation of the `IBlackboard` interface. Uses `Dictionary<string, TypedData>` as the underlying storage with `StringComparer.Ordinal` key comparison, ensuring case-sensitive exact matching of key names.
 
-## Included Files
-
-| File | Responsibility |
-|------|---------------|
-| `Blackboard.cs` | `sealed` implementation of `IBlackboard`; key-value pairs preserve type through `TypedData` |
-
 ## Implementation Details
 
 - **Key validation**: Both `SetValue` and `TryGet` perform defensive checks on empty/null keys, throwing `ArgumentException`

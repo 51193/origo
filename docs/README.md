@@ -106,3 +106,4 @@ bash scripts/bash/docs.sh check
 
 Windows uses `scripts/powershell/docs.ps1` with the same modes. Both local lint
 gates run the check automatically.
+- [Pre-0.1.0 Changelog Archive](archive/CHANGELOG-0.0.x.md)

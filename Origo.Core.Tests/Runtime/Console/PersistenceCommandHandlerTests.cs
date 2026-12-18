@@ -57,7 +57,7 @@ public class PersistenceCommandHandlerTests
         ctx.Runtime.Console!.ProcessPending();
 
         Assert.Contains(messages, m => m.Contains("Save request queued", StringComparison.Ordinal));
-        Assert.True(ctx.Deferred.GetPendingPersistenceRequestCount() > 0);
+        Assert.True(ctx.RuntimeFacet.GetPendingPersistenceRequestCount() > 0);
 
         ctx.FlushFrame();
 
@@ -101,7 +101,7 @@ public class PersistenceCommandHandlerTests
         ctx.Runtime.Console!.ProcessPending();
 
         Assert.Contains(messages, m => m.Contains("not allowed", StringComparison.Ordinal));
-        Assert.Equal(0, ctx.Deferred.GetPendingPersistenceRequestCount());
+        Assert.Equal(0, ctx.RuntimeFacet.GetPendingPersistenceRequestCount());
     }
 
     [Fact]
@@ -117,7 +117,7 @@ public class PersistenceCommandHandlerTests
         ctx.Runtime.Console!.ProcessPending();
 
         Assert.Contains(messages, m => m.Contains("Level switch queued", StringComparison.Ordinal));
-        Assert.True(ctx.Deferred.GetPendingPersistenceRequestCount() > 0);
+        Assert.True(ctx.RuntimeFacet.GetPendingPersistenceRequestCount() > 0);
 
         ctx.FlushFrame();
 
@@ -134,7 +134,7 @@ public class PersistenceCommandHandlerTests
 
         Assert.Contains(messages, m => m.Contains("not allowed", StringComparison.Ordinal));
         Assert.DoesNotContain(messages, m => m.Contains("queued", StringComparison.Ordinal));
-        Assert.Equal(0, ctx.Deferred.GetPendingPersistenceRequestCount());
+        Assert.Equal(0, ctx.RuntimeFacet.GetPendingPersistenceRequestCount());
     }
 
     [Fact]
@@ -158,7 +158,7 @@ public class PersistenceCommandHandlerTests
         ctx.Runtime.Console!.ProcessPending();
 
         Assert.Contains(messages, m => m.Contains("not allowed", StringComparison.Ordinal));
-        Assert.Equal(0, ctx.Deferred.GetPendingPersistenceRequestCount());
+        Assert.Equal(0, ctx.RuntimeFacet.GetPendingPersistenceRequestCount());
     }
 
     [Fact]
@@ -207,7 +207,7 @@ public class PersistenceCommandHandlerTests
     }
 
     private static SndContext CreateContext(
-        out TestMemoryFileSystem fs,
+        out MemoryFileSystem fs,
         out ConsoleInputBuffer input,
         out ConsoleOutputChannel output,
         out List<string> messages)
@@ -218,7 +218,7 @@ public class PersistenceCommandHandlerTests
         var bb = new Blackboard.Blackboard();
         input = new ConsoleInputBuffer();
         output = new ConsoleOutputChannel();
-        fs = new TestMemoryFileSystem();
+        fs = new MemoryFileSystem();
         var io = TestFactory.CreateIoGateway(fs);
         var metaAccess = TestFactory.CreateFileMetaAccess(fs);
         var pathResolver = TestFactory.CreatePathResolver(fs);
@@ -231,7 +231,7 @@ public class PersistenceCommandHandlerTests
             runtime, io, metaAccess, pathResolver, "root", "res://initial", "entry.json"));
     }
 
-    private static void SetupProgressRun(SndContext ctx, TestMemoryFileSystem fs)
+    private static void SetupProgressRun(SndContext ctx, MemoryFileSystem fs)
     {
         fs.SeedFile("entry.json",
             """{ "levels": { "main_menu": { "snd_scene": "res://levels/main_menu.json" } }, "main_menu_level": "main_menu" }""");
@@ -241,7 +241,7 @@ public class PersistenceCommandHandlerTests
     }
 
     private static void SeedSaveSnapshot(
-        TestMemoryFileSystem fs,
+        MemoryFileSystem fs,
         string saveId,
         string activeLevelId,
         string? metaMap = null)

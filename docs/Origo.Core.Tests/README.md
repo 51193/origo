@@ -7,7 +7,7 @@
 
 The tests for `Origo.Core`, `Origo.Core.Contracts`, and `Origo.Core.Kernel` follow a **behavior-oriented, contract-oriented** approach:
 
-- **Verify through public contracts first**: Each test verifies a behavioral contract described in `usage/` or module documentation rather than internal code shape. When behavior is reachable through `OrigoHost`, `ISndContext`, `ISessionManager`, or `ISessionRun`, do not reach into `internal` types via `InternalsVisibleTo`. Permitted exemptions are governed by the [InternalsVisibleTo Whitelist Principle](META-TEST.md#internalsvisibleto-whitelist-principle).
+- **Verify through public contracts first**: Each test verifies a behavioral contract described in `usage/` or module documentation rather than internal code shape. When behavior is reachable through `OrigoHost`, `ISndContext`, `ISessionManager`, or `ISessionRun`, do not reach into `internal` types via `InternalsVisibleTo`. Permitted exemptions are governed by the [InternalsVisibleTo Whitelist Principle](META-TEST.md#2-internalsvisibleto-whitelist).
 - **Happy, error, and boundary paths**: Every capability covers normal orchestration, fail-fast exception contracts, and boundary inputs.
 - **In-memory I/O (`TestMemoryFileSystem`)**: Core file operations cross `IDataSourceIoGateway`, `IFileMetaAccess`, and `IPathResolver` rather than `System.IO.File`, so persistence and template tests run against `TestMemoryFileSystem` without disk side effects.
 - **Strategy isolation (`StrategyTestScenario`)**: Single-strategy lifecycle and active-strategy scenarios can run without constructing a full host (see [Strategy Testing](../usage/strategy-testing.md)).
@@ -41,7 +41,7 @@ Internal `Origo.TestSupport` facilities (`LevelBuilder`, `StubSndSceneHost`, `St
 
 | Test Directory / Area | Verification Scope | Owning Production / Usage Docs |
 |-----------------------|--------------------|-------------------------------|
-| `Architecture/` | Engine isolation, Contracts/Kernel dependency direction, `ISndContext` pure companion composition, strategy statelessness, `_camelCase` field naming, dead-code analyzer MSBuild flags, shell API classification completeness, negative controls | [Architecture Overview](../architecture/overview.md), [Shell API Classification](../architecture/shell-api-classification.md) |
+| `Architecture/` | Engine isolation, Contracts/Kernel dependency direction, `ISndContext` pure companion composition, strategy statelessness, `_camelCase` field naming, dead-code analyzer MSBuild flags, shell API classification completeness, negative controls | [Architecture Overview](../architecture/overview.md), [Shell API Classification](../architecture/shell-api-baseline.md) |
 | `Abstractions/` | `TestMemoryFileSystem`, `NullLogger`, and test-double contract parity | [Origo.TestSupport](../Origo.TestSupport/README.md) |
 | `Blackboard/` | `Blackboard` CRUD, key validation, unregistered-null rejection, full-replacement serialization | [Contracts/Blackboard](../Origo.Core.Contracts/Blackboard/README.md) |
 | `Compatibility/` | Public `OrigoHost` entry lifecycle ordering, observer recovery, fail-fast startup sealing, background session transitions, `HostKernelPort` / `AdapterHostKernelPort` binder and option projection guards | [Shell/Kernel Boundary](../architecture/shell-kernel-boundary.md), [Kernel/Ports](../Origo.Core.Kernel/Ports/README.md) |

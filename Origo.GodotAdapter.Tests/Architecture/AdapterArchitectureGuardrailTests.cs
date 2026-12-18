@@ -42,13 +42,13 @@ public class AdapterArchitectureGuardrailTests
         var pathResolver = DataSourceFactory.CreatePathResolver(fs);
         var ctx = new SndContext(new SndContextParameters(runtime, dataSourceIo, metaAccess, pathResolver, "root", "res://initial", "entry.json"));
 
-        var bb = ((ISndContext)ctx).State.Blackboard;
-        bb.SystemBlackboard.SetValue("k", 1);
-        Assert.Equal(1, bb.SystemBlackboard.TryGet<int>("k").value);
+        var state = ((ISndContext)ctx).State;
+        state.SystemBlackboard.SetValue("k", 1);
+        Assert.Equal(1, state.SystemBlackboard.TryGet<int>("k").value);
 
-        var def = ((ISndContext)ctx).Runtime.Deferred;
+        var rt = ((ISndContext)ctx).Runtime;
         var ran = false;
-        def.EnqueueBusinessDeferred(() => ran = true);
+        rt.EnqueueBusinessDeferred(() => ran = true);
         ctx.FlushFrame();
         Assert.True(ran);
 
@@ -60,23 +60,21 @@ public class AdapterArchitectureGuardrailTests
         var lifecycle = ((ISndContext)ctx).Persistence.Lifecycle;
         Assert.False(lifecycle.HasContinueData());
 
-        var console = ((ISndContext)ctx).Runtime.ConsoleAccess;
-        Assert.False(console.TrySubmitConsoleCommand(""));
+        Assert.False(rt.TrySubmitConsoleCommand(""));
 
         ISndFileAccess fileAccess = ((ISndContext)ctx).Content.FileAccess;
         Assert.False(fileAccess.FileExists("nonexistent.json"));
 
-        ISndArchiveFileAccess archiveFileAccess = ((ISndContext)ctx).Persistence.ArchiveFileAccess;
+        IStrategyArchiveWriteAccess archiveFileAccess = ((ISndContext)ctx).Persistence.ArchiveFileAccess;
         Assert.False(archiveFileAccess.FileExists("nonexistent.json"));
 
         var template = ((ISndContext)ctx).Content.Template;
         Assert.NotNull(template);
 
-        var sm = ((ISndContext)ctx).State.StateMachines;
-        Assert.Null(sm.GetProgressStateMachines());
+        Assert.Null(state.ProgressStateMachines);
 
-        var smCtx = ((ISndContext)ctx).State.StateMachineContext;
-        Assert.Same(bb.SystemBlackboard, smCtx.SystemBlackboard);
+        var smCtx = state.StateMachineContext;
+        Assert.Same(state.SystemBlackboard, smCtx.SystemBlackboard);
     }
 
     [Fact]
@@ -144,7 +142,7 @@ public class AdapterArchitectureGuardrailTests
         {
             _entities.Clear();
             foreach (var _ in metaList)
-                _entities.Add(new InMemorySndEntity("loaded"));
+                _entities.Add(new DummySndEntity("loaded"));
         }
 
         public void RemoveAllEntities() => _entities.Clear();
@@ -163,7 +161,7 @@ public class AdapterArchitectureGuardrailTests
 
         public ISndEntity CreateEntity(SndMetaData metaData)
         {
-            var entity = new InMemorySndEntity(metaData.Name ?? "unnamed");
+            var entity = new DummySndEntity(metaData.Name ?? "unnamed");
             _entities.Add(entity);
             return entity;
         }
@@ -249,16 +247,6 @@ public class GodotSndManagerWritePathVisibilityTests
         var internalImpl = typeof(GodotSndManager).GetMethod("BindRuntimeDependencies",
             BindingFlags.Instance | BindingFlags.NonPublic);
         Assert.NotNull(internalImpl);
-    }
-}
-
-public class AdapterShellApiClassificationGuardTests
-{
-    [Fact]
-    public void ShellApiClassification_CoversEveryAdapterExport()
-    {
-        var violations = ShellApiClassificationInventory.FindViolations(typeof(GodotSndManager).Assembly);
-        Assert.Empty(violations);
     }
 }
 

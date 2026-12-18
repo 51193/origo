@@ -12,11 +12,11 @@ namespace Origo.Core.Snd;
 /// </summary>
 internal sealed class SndBeforeSaveArchiveAccess : IStrategyArchiveWriteAccess
 {
-    private readonly ISndArchiveFileAccess _inner;
+    private readonly IStrategyArchiveWriteAccess _inner;
     private readonly SndContext _owner;
     private readonly long _windowId;
 
-    internal SndBeforeSaveArchiveAccess(ISndArchiveFileAccess inner, SndContext owner, long windowId)
+    internal SndBeforeSaveArchiveAccess(IStrategyArchiveWriteAccess inner, SndContext owner, long windowId)
     {
         ArgumentNullException.ThrowIfNull(inner);
         ArgumentNullException.ThrowIfNull(owner);

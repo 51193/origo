@@ -5,14 +5,6 @@
 ## Overview
 Save serialization layer implementation. `BlackboardSerializer` and `SndSceneSerializer` for data transformation; `SaveContext` aggregates these capabilities. All operations produce `DataSourceNode`, never touching file I/O directly. Strategy hooks batch-triggered by `SessionRun`.
 
-## Included Files
-
-| File | Responsibility |
-|------|------|
-| `BlackboardSerializer.cs` | Blackboard ↔ DataSourceNode (via TypedData + ConverterRegistry) |
-| `SndSceneSerializer.cs` | SND scene ↔ DataSourceNode |
-| `SaveContext.cs` | Save orchestration: holds serializers + builds SaveGamePayload |
-
 ## Module Details
 
 ### BlackboardSerializer

@@ -53,11 +53,6 @@ public class SndEntityNodeExtensionsIntegrationTests
         public T GetData<T>(string name) where T : notnull => default!;
         public (bool found, T? value) TryGetData<T>(string name) => (false, default);
 
-        public bool TryGetData<T>(string name, out T? value)
-        {
-            value = default;
-            return false;
-        }
         public bool RemoveData(string name) => false;
         public bool ContainsData(string name) => false;
         public System.Collections.Generic.IReadOnlyCollection<string> GetDataKeys() => [];

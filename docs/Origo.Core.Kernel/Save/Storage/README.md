@@ -6,22 +6,6 @@
 
 Complete implementation of the save storage layer. Responsible for file I/O (read/write, directory management, snapshots), path layout strategy, and Payload construction. All file operations go through `IFileMetaAccess` + `IDataSourceIoGateway` + `IPathResolver`; no direct `File.*` API calls (`IFileSystem` is an adapter-layer extension point injected by the host).
 
-## Included Files
-
-| File | Responsibility |
-|------|---------------|
-| `ISaveStorageService.cs` | Internal save read/write/delete service interface, exposed to tests and shell assemblies through `InternalsVisibleTo` |
-| `ISavePathPolicy.cs` | Save path policy interface (replaceable layout, slot/level discovery, and interrupted-snapshot enumeration) |
-| `DefaultSaveStorageService.cs` | Default ISaveStorageService implementation; delegates snapshot reads to the recovery-aware facade and other I/O to SaveFileHandle + SavePayloadWriter/Reader |
-| `DefaultSavePathPolicy.cs` | Default ISavePathPolicy implementation, delegates to SavePathLayout |
-| `SaveFileHandle.cs` | Unified I/O context: encapsulates IFileMetaAccess + IDataSourceIoGateway + IPathResolver + saveRootPath + ISavePathPolicy, combining path utility methods and gateway creation |
-| `SavePathLayout.cs` | Standard path layout constants and methods (current/, save_*, level_*) |
-| `SavePayloadWriter.cs` | Save write orchestration (two-phase write + marker management) |
-| `SavePayloadReader.cs` | Save read orchestration (strict reading + integrity validation) |
-| `SaveGamePayloadFactory.cs` | Constructs SaveGamePayload (business data aggregation) |
-| `SaveStorageFacade.cs` | Save I/O orchestration layer (internal static): EnumerateSaveIds / EnumerateSavesWithMetaData / read/write orchestration / slot and remnant deletion / snapshot copy. Pure orchestration logic; concrete file parsing/serialization delegated to SavePayloadReader / SavePayloadWriter; atomic write logic delegated to SaveAtomicWriter |
-| `SaveAtomicWriter.cs` | Atomic write helper (internal static): SHA-256 idempotent dedup, write-in-progress marker management, temp directory preparation, backup-replace snapshot swap. Called exclusively by SaveStorageFacade |
-
 ## File Layout
 
 ```

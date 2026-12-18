@@ -193,7 +193,7 @@ public partial class OrigoAutoHost : Node
     ///     Creates the SND context for a derived entry through the adapter kernel
     ///     port, which binds the context to the Godot scene host.
     /// </summary>
-    private protected ISndContext CreateSndContext(AdapterContextOptions options) =>
+    private protected ISndContext CreateSndContext(OrigoHostOptions options) =>
         AdapterHostKernelPort.CreateContext(RuntimeBundle, options);
 
     /// <summary>Registers one adapter console handler through the stable runtime contract.</summary>

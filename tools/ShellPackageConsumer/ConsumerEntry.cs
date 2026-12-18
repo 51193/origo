@@ -35,7 +35,7 @@ public partial class ConsumerEntry : OrigoDefaultEntry
 
             PumpUntil(() => Runtime.SessionManager.ForegroundSession is not null
                 && Context.Persistence.Lifecycle.IsBootstrapCompleted
-                && Context.Runtime.Deferred.IsPersistenceIdle,
+                && Context.Runtime.IsPersistenceIdle,
                 "the main-menu entry did not complete bootstrap");
 
             // Content facet: the only path to the entry config, static files,
@@ -73,16 +73,16 @@ public partial class ConsumerEntry : OrigoDefaultEntry
 
             // Save the authored state, mutate it, then load the snapshot back.
             Context.Persistence.Save.RequestSaveGame(SaveId);
-            if (Context.Runtime.Deferred.IsPersistenceIdle)
+            if (Context.Runtime.IsPersistenceIdle)
                 throw new InvalidOperationException("The save request completed before the frame boundary.");
-            PumpUntil(() => Context.Runtime.Deferred.IsPersistenceIdle,
+            PumpUntil(() => Context.Runtime.IsPersistenceIdle,
                 "the save request did not become idle");
             if (!Context.Persistence.Save.ListSaves().Contains(SaveId, StringComparer.Ordinal))
                 throw new InvalidOperationException($"Save '{SaveId}' was not listed after saving.");
 
             initial.SetData("hp", 1);
             Context.Persistence.Save.RequestLoadGame(SaveId);
-            PumpUntil(() => Context.Runtime.Deferred.IsPersistenceIdle,
+            PumpUntil(() => Context.Runtime.IsPersistenceIdle,
                 "the load request did not become idle");
 
             var restored = RequirePlayer(Runtime.SessionManager.ForegroundSession!);

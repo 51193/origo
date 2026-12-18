@@ -95,7 +95,7 @@ public class SndEntityRecoveryRollbackTests
 
     private static SndContext CreateContext(OrigoRuntime runtime)
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var io = TestFactory.CreateIoGateway(fs);
         var metaAccess = TestFactory.CreateFileMetaAccess(fs);
         var pathResolver = TestFactory.CreatePathResolver(fs);

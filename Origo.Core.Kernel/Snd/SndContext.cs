@@ -135,11 +135,7 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
             DataSourceIo, MetaAccess, Runtime.SndWorld.ConverterRegistry,
             PathResolver, SaveRootPath, SavePathPolicy);
 
-        Blackboard = new SndContextBlackboardAccess(this);
-        Deferred = new SndContextDeferredActions(this);
         Template = new SndContextTemplateAccess(this);
-        ConsoleAccess = new SndContextConsoleAccess(this);
-        StateMachines = new SndContextStateMachineAccess(this);
         Save = new SndContextSaveOperations(this);
         Lifecycle = new SndContextLifecycleOperations(this);
         StateMachineContext = new SndContextStateMachineContext(this);
@@ -383,21 +379,22 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
 
     // ── Capability companions (some public via the contracts, some internal; each delegates to a companion object) ──
 
-    /// <summary>System and progress-level blackboard access.</summary>
-    internal ISndBlackboardAccess Blackboard { get; }
-    /// <summary>Deferred action scheduling (business queue, frame flush, persistence tracking).</summary>
-    internal ISndDeferredActions Deferred { get; }
-
     private SndContextRuntime? _runtimeFacet;
     private SndContextState? _stateFacet;
     private SndContextPersistence? _persistenceFacet;
     private SndContextContent? _contentFacet;
 
-    /// <inheritdoc />
-    ISndContextRuntime ISndContext.Runtime => _runtimeFacet ??= new SndContextRuntime(this);
+    /// <summary>Runtime facet (deferred actions, console I/O, logger).</summary>
+    internal ISndContextRuntime RuntimeFacet => _runtimeFacet ??= new SndContextRuntime(this);
+
+    /// <summary>State facet (blackboards, progress state machines, state-machine context).</summary>
+    internal ISndContextState StateFacet => _stateFacet ??= new SndContextState(this);
 
     /// <inheritdoc />
-    ISndContextState ISndContext.State => _stateFacet ??= new SndContextState(this);
+    ISndContextRuntime ISndContext.Runtime => RuntimeFacet;
+
+    /// <inheritdoc />
+    ISndContextState ISndContext.State => StateFacet;
 
     /// <inheritdoc />
     ISndContextPersistence ISndContext.Persistence => _persistenceFacet ??= new SndContextPersistence(this);
@@ -415,10 +412,6 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
     SndHookContexts ISndHookContextSource.HookContexts => HookContexts;
     /// <summary>Template cloning and metadata resolution.</summary>
     internal ISndTemplateAccess Template { get; }
-    /// <summary>Console command submission and output subscription.</summary>
-    internal ISndConsoleAccess ConsoleAccess { get; }
-    /// <summary>Progress-level state machine container access.</summary>
-    internal ISndStateMachineAccess StateMachines { get; }
     /// <summary>Save game operations (list, load, save, auto-save, continue target).</summary>
     internal ISndSaveOperations Save { get; }
     /// <summary>Lifecycle entry points (continue, initial save, main menu).</summary>
@@ -426,7 +419,7 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
     /// <summary>File access for reading/writing DataSourceNode trees and typed objects.</summary>
     internal ISndFileAccess FileAccess { get; }
     /// <summary>Save-archive-scoped file access with path traversal protection.</summary>
-    internal ISndArchiveFileAccess ArchiveFileAccess { get; }
+    internal IStrategyArchiveWriteAccess ArchiveFileAccess { get; }
     /// <summary>State machine context that composes system, progress, and session blackboards.</summary>
     internal IStateMachineContext StateMachineContext { get; }
 
@@ -784,27 +777,61 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
     }
 
     /// <summary>
-    ///     Runtime facet over <see cref="SndContext" />'s deferred and console
-    ///     companions; exposed through <see cref="ISndContext.Runtime" />.
+    ///     Runtime facet over <see cref="SndContext" />: deferred actions,
+    ///     console I/O, and logger; exposed through <see cref="ISndContext.Runtime" />.
     /// </summary>
     private sealed class SndContextRuntime(SndContext owner) : ISndContextRuntime
     {
-        public ISndDeferredActions Deferred => owner.Deferred;
-
-        public ISndConsoleAccess ConsoleAccess => owner.ConsoleAccess;
-
         public ILogger Logger => owner.Runtime.Logger;
+
+        public void EnqueueBusinessDeferred(Action action) => owner.Runtime.EnqueueBusinessDeferred(action);
+
+        public int GetPendingPersistenceRequestCount() =>
+            Volatile.Read(ref owner._pendingPersistenceRequests);
+
+        public bool IsPersistenceIdle =>
+            Volatile.Read(ref owner._pendingPersistenceRequests) == 0 && !owner.IsWorkflowInProgress;
+
+        public bool TrySubmitConsoleCommand(string commandLine)
+        {
+            if (string.IsNullOrWhiteSpace(commandLine))
+                return false;
+
+            owner.Runtime.ConsoleInput?.Enqueue(commandLine.Trim());
+            return owner.Runtime.ConsoleInput is not null;
+        }
+
+        public long SubscribeConsoleOutput(Action<string> onLine)
+        {
+            ArgumentNullException.ThrowIfNull(onLine);
+            var channel = owner.Runtime.ConsoleOutputChannel
+                          ?? throw new InvalidOperationException("Console output channel is not available.");
+            return channel.Subscribe(line => onLine(line ?? string.Empty));
+        }
+
+        public void UnsubscribeConsoleOutput(long subscriptionId)
+        {
+            if (subscriptionId <= 0)
+                return;
+            owner.Runtime.ConsoleOutputChannel?.Unsubscribe(subscriptionId);
+        }
     }
 
     /// <summary>
-    ///     State facet over <see cref="SndContext" />'s blackboard and state-machine
-    ///     companions; exposed through <see cref="ISndContext.State" />.
+    ///     State facet over <see cref="SndContext" />: blackboards, progress
+    ///     state machines, and state-machine context; exposed through
+    ///     <see cref="ISndContext.State" />.
     /// </summary>
     private sealed class SndContextState(SndContext owner) : ISndContextState
     {
-        public ISndBlackboardAccess Blackboard => owner.Blackboard;
+        public Origo.Core.Abstractions.Blackboard.IBlackboard SystemBlackboard =>
+            owner._systemRun.SystemBlackboard;
 
-        public ISndStateMachineAccess StateMachines => owner.StateMachines;
+        public Origo.Core.Abstractions.Blackboard.IBlackboard? ProgressBlackboard =>
+            owner._progressRun?.ProgressBlackboard;
+
+        public IStateMachineContainer? ProgressStateMachines =>
+            owner._progressRun?.GetProgressStateMachines();
 
         public IStateMachineContext StateMachineContext => owner.StateMachineContext;
     }
@@ -820,7 +847,7 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
 
         public ISndLifecycleOperations Lifecycle => owner.Lifecycle;
 
-        public ISndArchiveFileAccess ArchiveFileAccess => owner.ArchiveFileAccess;
+        public IStrategyArchiveWriteAccess ArchiveFileAccess => owner.ArchiveFileAccess;
 
         public string SaveRootPath => owner.SaveRootPath;
 

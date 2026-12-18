@@ -8,6 +8,8 @@ using Origo.Core.Snd.Metadata;
 using Origo.GodotAdapter.Console;
 using Xunit;
 
+using Origo.TestSupport;
+
 namespace Origo.GodotAdapter.Tests;
 
 public class PressButtonCommandHandlerTests
@@ -76,7 +78,7 @@ public class PressButtonCommandHandlerTests
     {
         var (runtime, sceneHost) = TestRuntimeHelper.CreateRuntime();
         TestRuntimeHelper.BootstrapForegroundSession(runtime);
-        sceneHost.AddEntity(new InMemorySndEntity("DummyEntity"));
+        sceneHost.AddEntity(new DummySndEntity("DummyEntity"));
         var handler = new PressButtonCommandHandler(runtime);
         var output = new ConsoleOutputChannel();
 

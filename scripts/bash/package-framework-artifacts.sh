@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
 # Bundle the four framework NuGet packages and nuget.config into a zip and a
-# tar.gz. Individual packages remain attached to the release; this is the
-# one-download convenience artifact for consumers that use the whole shell
-# package set.
+# tar.gz. Consumers download the complete archive instead of loose packages.
 set -euo pipefail
 
 ARTIFACTS_DIR="${1:-}"
 VERSION="${2:-}"
+OUTPUT_DIR="${3:-$ARTIFACTS_DIR}"
 
 if [[ -z "$ARTIFACTS_DIR" || -z "$VERSION" ]]; then
-    echo "ERROR: usage: $0 <artifacts-dir> <version>" >&2
+    echo "ERROR: usage: $0 <packages-dir> <version> [output-dir]" >&2
     exit 2
 fi
 if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
@@ -20,10 +19,10 @@ if [[ ! -d "$ARTIFACTS_DIR" ]]; then
     echo "ERROR: artifacts directory not found: $ARTIFACTS_DIR" >&2
     exit 2
 fi
-# Resolve the caller's path before the archive commands run: they change the
-# working directory to the temporary bundle directory, so a relative artifacts
-# path would resolve there and no archive could be created.
+mkdir -p "$OUTPUT_DIR"
+# Resolve paths before the archive commands run in the temporary bundle directory.
 ARTIFACTS_DIR="$(cd "$ARTIFACTS_DIR" && pwd)"
+OUTPUT_DIR="$(cd "$OUTPUT_DIR" && pwd)"
 
 packages=(
     "Origo.ConsoleBridge.${VERSION}.nupkg"
@@ -70,11 +69,11 @@ Use nuget.config when restoring packages from a local or private feed.
 SHA256SUMS lists the archive contents.
 README
 ( cd "$WORK" && "${SHA256[@]}" "${packages[@]}" nuget.config > SHA256SUMS )
-( cd "$WORK" && zip -q -r "${ARTIFACTS_DIR}/origo-framework-${VERSION}.zip" README.txt SHA256SUMS "${packages[@]}" nuget.config )
-tar -C "$WORK" -czf "${ARTIFACTS_DIR}/origo-framework-${VERSION}.tar.gz" \
+( cd "$WORK" && zip -q -r "${OUTPUT_DIR}/origo-framework-${VERSION}.zip" README.txt SHA256SUMS "${packages[@]}" nuget.config )
+tar -C "$WORK" -czf "${OUTPUT_DIR}/origo-framework-${VERSION}.tar.gz" \
     README.txt SHA256SUMS "${packages[@]}" nuget.config
 
 echo "Framework bundles:"
-echo "  ${ARTIFACTS_DIR}/origo-framework-${VERSION}.zip"
-echo "  ${ARTIFACTS_DIR}/origo-framework-${VERSION}.tar.gz"
-unzip -Z1 "${ARTIFACTS_DIR}/origo-framework-${VERSION}.zip" | sort
+echo "  ${OUTPUT_DIR}/origo-framework-${VERSION}.zip"
+echo "  ${OUTPUT_DIR}/origo-framework-${VERSION}.tar.gz"
+unzip -Z1 "${OUTPUT_DIR}/origo-framework-${VERSION}.zip" | sort

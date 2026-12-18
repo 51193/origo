@@ -157,7 +157,7 @@ public partial class Match3Hud : CanvasLayer
 
     private void LoadLanguagePreference()
     {
-        var sysBb = _entry.Context.State.Blackboard.SystemBlackboard;
+        var sysBb = _entry.Context.State.SystemBlackboard;
         var (found, savedLang) = sysBb.TryGet<string>(Match3Keys.SystemLangKey);
         if (found && savedLang is not null &&
             (string.Equals(savedLang, Match3Loc.LangEn, StringComparison.OrdinalIgnoreCase) ||
@@ -177,7 +177,7 @@ public partial class Match3Hud : CanvasLayer
             ? Match3Loc.LangEn
             : Match3Loc.LangZh;
 
-        _entry.Context.State.Blackboard.SystemBlackboard.SetValue(Match3Keys.SystemLangKey, _lang);
+        _entry.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemLangKey, _lang);
         _renderedDraftKey = string.Empty;
         _renderedShopKey = string.Empty;
         _renderedSkillsKey = string.Empty;

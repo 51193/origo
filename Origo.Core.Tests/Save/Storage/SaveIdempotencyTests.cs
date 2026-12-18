@@ -84,7 +84,7 @@ public class SaveIdempotencyTests
     [Fact]
     public void WriteSavePayloadToCurrentThenSnapshot_CollidingMeta_WritesMeta()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var logger = new TestLogger();
         var handle = new SaveFileHandle(
@@ -137,7 +137,7 @@ public class SaveIdempotencyTests
     [Fact]
     public void WriteSavePayloadToCurrentThenSnapshot_UnpairedSurrogateNodeText_ThrowsBeforeWriting()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var logger = new TestLogger();
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root",
@@ -193,7 +193,7 @@ public class SaveIdempotencyTests
     [Fact]
     public void WriteToCurrent_CreatesPayloadShaFile()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var payload = CreateMinimalPayload("001", "default");
         var policy = new DefaultSavePathPolicy();
@@ -211,7 +211,7 @@ public class SaveIdempotencyTests
     [Fact]
     public void WriteSavePayloadToCurrentThenSnapshot_SamePayloadTwice_SecondSkips()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var logger = new TestLogger();
         var policy = new DefaultSavePathPolicy();
@@ -242,7 +242,7 @@ public class SaveIdempotencyTests
     [Fact]
     public void WriteSavePayloadToCurrentThenSnapshot_DifferentPayload_Overwrites()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var logger = new TestLogger();
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root", new DefaultSavePathPolicy());
@@ -263,7 +263,7 @@ public class SaveIdempotencyTests
     [Fact]
     public void WriteSavePayloadToCurrentThenSnapshot_NewSaveId_AlwaysWrites()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var logger = new TestLogger();
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root", new DefaultSavePathPolicy());
@@ -277,7 +277,7 @@ public class SaveIdempotencyTests
     [Fact]
     public void WriteSavePayloadToCurrentThenSnapshot_ExistingSaveNoSha_WritesAndCreatesSha()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var logger = new TestLogger();
         var policy = new DefaultSavePathPolicy();
@@ -300,7 +300,7 @@ public class SaveIdempotencyTests
     [Fact]
     public void WriteSavePayloadToCurrentThenSnapshot_CorruptedShaFile_WritesAndOverwrites()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var logger = new TestLogger();
         var policy = new DefaultSavePathPolicy();
@@ -325,7 +325,7 @@ public class SaveIdempotencyTests
     [Fact]
     public void WriteSavePayloadToCurrentThenSnapshot_ShaReadError_PropagatesException()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, _, pathResolver) = CreateGateways(fs);
         var policy = new DefaultSavePathPolicy();
         var snapshotRel = policy.GetSaveDirectory("001");
@@ -349,7 +349,7 @@ public class SaveIdempotencyTests
     [Fact]
     public void SnapshotCurrentToSave_CopiesPayloadShaFile()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var policy = new DefaultSavePathPolicy();
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root", policy);
@@ -380,7 +380,7 @@ public class SaveIdempotencyTests
     [Fact]
     public void WriteSavePayloadToCurrentThenSnapshot_WhenWriteMarkerExists_StillThrows()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var logger = new TestLogger();
         var policy = new DefaultSavePathPolicy();
@@ -457,7 +457,7 @@ public class SaveIdempotencyTests
     [Fact]
     public void WriteSavePayloadToCurrentThenSnapshot_IdempotentSkip_PreservesExistingSnapshot()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var logger = new TestLogger();
         var payload = CreateMinimalPayload("001", "default");
@@ -525,9 +525,9 @@ public class SaveIdempotencyTests
          DataSourceFactory.CreateDefaultIoGateway(fs),
          DataSourceFactory.CreatePathResolver(fs));
 
-    private sealed class ThrowingOnReadFileSystem(TestMemoryFileSystem inner, string throwOnReadPath) : IFileSystem
+    private sealed class ThrowingOnReadFileSystem(MemoryFileSystem inner, string throwOnReadPath) : IFileSystem
     {
-        private readonly TestMemoryFileSystem _inner = inner;
+        private readonly MemoryFileSystem _inner = inner;
         private readonly string _throwOnReadPath = throwOnReadPath;
 
         public bool Exists(string path) => _inner.Exists(path);

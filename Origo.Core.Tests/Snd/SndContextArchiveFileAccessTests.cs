@@ -9,20 +9,20 @@ using Xunit;
 namespace Origo.Core.Tests;
 
 /// <summary>
-///     ISndArchiveFileAccess behavior tests on SndContext: correct / error / boundary paths.
-///     All file I/O uses TestMemoryFileSystem (in-memory), no real disk operations.
+///     IStrategyArchiveWriteAccess behavior tests on SndContext: correct / error / boundary paths.
+///     All file I/O uses MemoryFileSystem (in-memory), no real disk operations.
 /// </summary>
 public class SndContextArchiveFileAccessTests
 {
     // ── Helpers ──
 
-    private static SndContext CreateContext(out TestMemoryFileSystem fs, out TestLogger logger)
+    private static SndContext CreateContext(out MemoryFileSystem fs, out TestLogger logger)
     {
         logger = new TestLogger();
         var host = new TestSndSceneHost();
         var tm = new TypeStringMapping();
         var bb = new Blackboard.Blackboard();
-        fs = new TestMemoryFileSystem();
+        fs = new MemoryFileSystem();
         var io = TestFactory.CreateIoGateway(fs);
         var metaAccess = TestFactory.CreateFileMetaAccess(fs);
         var pathResolver = TestFactory.CreatePathResolver(fs);
@@ -30,7 +30,7 @@ public class SndContextArchiveFileAccessTests
         return new SndContext(new SndContextParameters(runtime, io, metaAccess, pathResolver, "root", "res://initial", "entry.json"));
     }
 
-    private static ISndArchiveFileAccess AsFileAccess(SndContext ctx) => ((ISndContext)ctx).Persistence.ArchiveFileAccess;
+    private static IStrategyArchiveWriteAccess AsFileAccess(SndContext ctx) => ((ISndContext)ctx).Persistence.ArchiveFileAccess;
 
     // ── Correct path: ReadFile ──
 

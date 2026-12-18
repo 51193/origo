@@ -94,12 +94,12 @@ public class TemplateAccessPublicPathTests
             ctx.Runtime.SndWorld.Mappings.ResolveSceneAlias("hero_scene"));
     }
 
-    private static (SndContext ctx, TestMemoryFileSystem fs) CreateContext(
+    private static (SndContext ctx, MemoryFileSystem fs) CreateContext(
         string? templateMapPath,
         string? sceneAliasMapPath)
     {
         var logger = new TestLogger();
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var host = new FullMemorySndSceneHost(logger);
         var dataSourceIo = DataSourceFactory.CreateDefaultIoGateway(fs);
         var runtime = TestFactory.CreateRuntime(

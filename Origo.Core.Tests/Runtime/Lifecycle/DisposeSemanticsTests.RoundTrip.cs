@@ -53,7 +53,7 @@ public class DisposeSemanticsTestsRoundTrip
     public void Save_ThenDispose_ThenContinue_ProgressBlackboardPreserved()
     {
         var (ctx, fs) = DisposeSemanticsTestInfrastructure.CreateForegroundContext();
-        ctx.Blackboard.ProgressBlackboard!.SetValue("global_score", 9001);
+        ctx.StateFacet.ProgressBlackboard!.SetValue("global_score", 9001);
 
         ctx.Save.RequestSaveGame("score_save");
         ctx.FlushFrame();
@@ -64,7 +64,7 @@ public class DisposeSemanticsTestsRoundTrip
         ctx.Save.RequestLoadGame("score_save");
         ctx.FlushFrame();
 
-        var (found, score) = ctx.Blackboard.ProgressBlackboard!.TryGet<int>("global_score");
+        var (found, score) = ctx.StateFacet.ProgressBlackboard!.TryGet<int>("global_score");
         Assert.True(found);
         Assert.Equal(9001, score);
     }

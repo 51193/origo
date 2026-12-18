@@ -152,7 +152,7 @@ public sealed class RuntimeStateMachineSaveHardeningTests
     [Fact]
     public void PersistentBlackboard_Persist_RenameFailure_RollsBackBackup()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var io = TestFactory.CreateIoGateway(fs);
         var innerMeta = TestFactory.CreateFileMetaAccess(fs);
         var meta = new FailRenameMetaAccess(innerMeta);

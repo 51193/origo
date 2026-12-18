@@ -1,8 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <TargetFramework>net10.0</TargetFramework>
-        <Nullable>enable</Nullable>
         <IsPackable>false</IsPackable>
         <IsTestProject>true</IsTestProject>
         <RootNamespace>Origo.Match3Demo.Logic.Tests</RootNamespace>
@@ -16,7 +14,6 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\..\..\Origo.Core.Contracts\Origo.Core.Contracts.csproj" />
         <ProjectReference Include="..\..\..\Origo.Core\Origo.Core.csproj" />
         <ProjectReference Include="..\..\..\Origo.TestSupport\Origo.TestSupport.csproj" />
         <ProjectReference Include="..\Origo.Match3Demo.Logic\Origo.Match3Demo.Logic.csproj" />

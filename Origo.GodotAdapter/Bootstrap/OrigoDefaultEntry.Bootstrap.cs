@@ -1,4 +1,5 @@
 using System;
+using Origo.Core;
 using Origo.Core.Kernel.Ports;
 using Origo.Core.Snd;
 using Origo.GodotAdapter.Console;
@@ -28,15 +29,18 @@ public partial class OrigoDefaultEntry
 
             RegisterConsoleCommandHandlers();
 
-            var context = CreateSndContext(new AdapterContextOptions(
-                SaveRootPath,
-                InitialSaveRootPath,
-                ConfigPath,
-                AutoDiscoverStrategies,
-                AutoDiscoverStrategies ? _godotSkipPrefixes : null,
-                SceneAliasMapPath,
-                SndTemplateMapPath,
-                RegisterCustomConverters));
+            var context = CreateSndContext(new OrigoHostOptions
+            {
+                Meta = Runtime.Meta,
+                SaveRootPath = SaveRootPath,
+                InitialSaveRootPath = InitialSaveRootPath,
+                EntryConfigPath = ConfigPath,
+                AutoDiscoverStrategies = AutoDiscoverStrategies,
+                DiscoverySkipPrefixes = AutoDiscoverStrategies ? _godotSkipPrefixes : null,
+                SceneAliasMapPath = SceneAliasMapPath,
+                SndTemplateMapPath = SndTemplateMapPath,
+                ConfigureConverters = RegisterCustomConverters,
+            });
 
             Context = context;
             ConfigureSaveMetadataContributors(context);

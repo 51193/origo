@@ -10,7 +10,7 @@ public class SaveSnapshotMarkerTests
     [Fact]
     public void Snapshot_DoesNotContainWriteInProgressMarker()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var io = TestFactory.CreateIoGateway(fs);
         var metaAccess = TestFactory.CreateFileMetaAccess(fs);
         var pathResolver = TestFactory.CreatePathResolver(fs);

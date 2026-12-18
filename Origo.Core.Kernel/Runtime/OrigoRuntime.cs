@@ -30,8 +30,8 @@ namespace Origo.Core.Runtime;
 /// </summary>
 internal sealed class OrigoRuntime : IOrigoRuntime
 {
-    private readonly ActionScheduler _businessDeferredScheduler;
-    private readonly ActionScheduler _systemDeferredScheduler;
+    private readonly ConcurrentActionQueue _businessDeferredQueue;
+    private readonly ConcurrentActionQueue _systemDeferredQueue;
     private readonly ISndSceneHost _adapterSceneHost;
     private Func<ISessionManagerFrameDriver> _sessionManagerProvider = static () => EmptySessionManager.Instance;
 
@@ -65,8 +65,8 @@ internal sealed class OrigoRuntime : IOrigoRuntime
         ArgumentNullException.ThrowIfNull(dataSourceIo);
         SndWorld = new SndWorld(typeStringMapping, Logger, converterRegistry, dataSourceIo);
         _adapterSceneHost = sndSceneHost;
-        _businessDeferredScheduler = new ActionScheduler(Logger);
-        _systemDeferredScheduler = new ActionScheduler(Logger);
+        _businessDeferredQueue = new ConcurrentActionQueue(Logger);
+        _systemDeferredQueue = new ConcurrentActionQueue(Logger);
 
         ArgumentNullException.ThrowIfNull(systemBlackboard);
         SystemBlackboard = systemBlackboard;
@@ -148,17 +148,17 @@ internal sealed class OrigoRuntime : IOrigoRuntime
     ///     <see cref="FlushEndOfFrameDeferred" />.
     ///     Suitable for game logic that should run at end of frame.
     /// </summary>
-    internal void EnqueueBusinessDeferred(Action action) => _businessDeferredScheduler.Enqueue(action);
+    internal void EnqueueBusinessDeferred(Action action) => _businessDeferredQueue.Enqueue(action);
 
     /// <summary>
     ///     Enqueues a system-level deferred action to be executed on the next
     ///     <see cref="FlushEndOfFrameDeferred" /> (after the business queue).
     ///     Suitable for system orchestration operations such as saving and level transitions.
     /// </summary>
-    internal void EnqueueSystemDeferred(Action action) => _systemDeferredScheduler.Enqueue(action);
+    internal void EnqueueSystemDeferred(Action action) => _systemDeferredQueue.Enqueue(action);
 
     internal void EnqueueSystemDeferred(Action action, Action onDiscard) =>
-        _systemDeferredScheduler.Enqueue(action, onDiscard);
+        _systemDeferredQueue.Enqueue(action, onDiscard);
 
     /// <summary>
     ///     Injects a provider for the current session manager's frame-driver view.
@@ -188,10 +188,10 @@ internal sealed class OrigoRuntime : IOrigoRuntime
     /// </summary>
     internal void FlushEndOfFrameDeferred()
     {
-        _businessDeferredScheduler.Tick();
+        _businessDeferredQueue.ExecuteAll();
         _sessionManagerProvider().KillPendingAllSessions();
         _sessionManagerProvider().SpawnPendingAllSessions();
-        _systemDeferredScheduler.Tick();
+        _systemDeferredQueue.ExecuteAll();
     }
 
     /// <summary>
@@ -215,7 +215,7 @@ internal sealed class OrigoRuntime : IOrigoRuntime
         Exception? firstFailure = null;
         try
         {
-            _businessDeferredScheduler.Clear();
+            _businessDeferredQueue.Clear();
         }
         catch (Exception ex)
         {
@@ -224,7 +224,7 @@ internal sealed class OrigoRuntime : IOrigoRuntime
 
         try
         {
-            _systemDeferredScheduler.Clear();
+            _systemDeferredQueue.Clear();
         }
         catch (Exception ex)
         {

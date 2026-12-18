@@ -6,6 +6,8 @@ using Origo.GodotAdapter;
 using Origo.GodotAdapter.Snd;
 using Xunit;
 
+using Origo.TestSupport;
+
 namespace Origo.GodotAdapter.Tests;
 
 internal sealed class FakeNodeHandle : INodeHandle
@@ -27,7 +29,7 @@ public class SndEntityNodeExtensionsTests
     [Fact]
     public void GetNodeFromSnd_NonGodotEntityWithoutRegisteredNode_Throws()
     {
-        var entity = new InMemorySndEntity("Dummy");
+        var entity = new DummySndEntity("Dummy");
         Assert.Throws<InvalidOperationException>(() => entity.GetNodeFromSnd<Godot.Node>("sprite"));
     }
 

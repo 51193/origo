@@ -170,7 +170,7 @@ public class SessionDecouplingTests
     [Fact]
     public void DefaultSaveStorageService_Uses_Injected_PathPolicy()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var dataSourceIo = DataSourceFactory.CreateDefaultIoGateway(fs);
         var metaAccess = DataSourceFactory.CreateFileMetaAccess(fs);
         var pathResolver = DataSourceFactory.CreatePathResolver(fs);
@@ -205,7 +205,7 @@ public class SessionDecouplingTests
     [Fact]
     public void LevelBuilder_Commit_UsesStorageService()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var dataSourceIo = DataSourceFactory.CreateDefaultIoGateway(fs);
         var metaAccess = DataSourceFactory.CreateFileMetaAccess(fs);
         var pathResolver = DataSourceFactory.CreatePathResolver(fs);
@@ -228,12 +228,12 @@ public class SessionDecouplingTests
 
     // ── Helpers ────────────────────────────────────────────────────────
 
-    private static (SndContext ctx, TestMemoryFileSystem fs) CreateContext(
+    private static (SndContext ctx, MemoryFileSystem fs) CreateContext(
         Action<SndWorld>? configureWorld = null)
     {
         var logger = new TestLogger();
         var host = new TestSndSceneHost();
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("res://entry/entry.json", "{ \"levels\": { \"main_menu\": { \"snd_scene\": \"res://levels/main_menu.json\" } }, \"main_menu_level\": \"main_menu\" }");
         fs.SeedFile("res://levels/main_menu.json", "[]"); ;
         var dataSourceIo = DataSourceFactory.CreateDefaultIoGateway(fs);

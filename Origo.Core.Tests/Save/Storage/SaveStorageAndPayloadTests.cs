@@ -15,7 +15,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_WriteAndReadCurrent_RoundTrip()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "user://origo_saves");
         var progressSm = """{"machines":[]}""";
@@ -72,7 +72,7 @@ public class SaveStorageAndPayloadTests
         // the combined hash in the snapshot slot. A retry with identical
         // content must not take the idempotent skip (which would leave
         // current/ refusing reads); it must rewrite and clear the marker.
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         var logger = new TestLogger();
@@ -113,7 +113,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_WriteLevelPayloadOnly_NullStateMachines_NoFilesWritten()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
 
@@ -135,7 +135,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_EnumerateSaveIds_ReservedSuffixDirectories_AreNotSlots()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         fs.CreateDirectory("root/save_foo.tmp");
@@ -152,7 +152,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_EnumerateSaveIds_InvalidDirectory_IsSkipped()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         fs.CreateDirectory("root/save_bad space");
@@ -169,7 +169,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SnapshotCurrentToSave_IncompleteStaging_KeepsExistingSlotAndRemovesTemp()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var storage = new DefaultSaveStorageService(metaAccess, dataSourceIo, pathResolver, "root");
         fs.SeedFile("root/save_001/progress.json", "{\"old\":true}");
@@ -213,7 +213,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SnapshotCurrentToSave_WithoutProgressFiles_ThrowsAndDoesNotInstallSlot()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         fs.SeedFile("root/current/data.txt", "not a save");
@@ -226,7 +226,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_HasCaseVariantSlot_DetectsLegacyUppercaseSlot()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         fs.CreateDirectory("root/save_Legacy");
@@ -243,7 +243,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void DefaultSaveStorageService_WriteToCaseVariantLegacySlot_Throws()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var storage = new DefaultSaveStorageService(metaAccess, dataSourceIo, pathResolver, "root");
         fs.CreateDirectory("root/save_Legacy");
@@ -258,7 +258,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SavePayloadWriter_CaseVariantLegacyLevel_Throws()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         fs.CreateDirectory("root/current/level_Town");
@@ -272,7 +272,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_RecoverInterruptedSnapshots_RestoresCompleteBackup()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         SeedCompleteSnapshot(fs, "root/save_recovered.bak");
@@ -287,7 +287,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_ReadProgressFromSnapshot_RecoversCompleteBackup()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         SeedCompleteSnapshot(fs, "root/save_recovered.bak");
@@ -302,7 +302,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void DefaultSaveStorageService_ReadProgressFromSnapshot_RecoversCompleteBackup()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         SeedCompleteSnapshot(fs, "root/save_recovered.bak");
         var service = new DefaultSaveStorageService(metaAccess, dataSourceIo, pathResolver, "root");
@@ -317,7 +317,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void DefaultSaveStorageService_TryReadLevelPayloadFromSnapshot_RecoversCompleteBackup()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         SeedCompleteSnapshot(fs, "root/save_recovered.bak");
         var service = new DefaultSaveStorageService(metaAccess, dataSourceIo, pathResolver, "root");
@@ -334,7 +334,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_EnumerateSaveIds_UsesPolicyRecovery()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(
             metaAccess, dataSourceIo, pathResolver, "root", new PrefixedRecoveryPathPolicy());
@@ -350,7 +350,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_EnumerateSaveIds_RecoversCaseVariantBackupSuffix()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         SeedCompleteSnapshot(fs, "root/save_recovered.BAK");
@@ -365,7 +365,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void DefaultSaveStorageService_ReadProgressFromSnapshot_RecoversCaseVariantBackupSuffix()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         SeedCompleteSnapshot(fs, "root/save_recovered.BAK");
         var service = new DefaultSaveStorageService(metaAccess, dataSourceIo, pathResolver, "root");
@@ -417,7 +417,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void DefaultSaveStorageService_ReadSavePayloadFromSnapshot_RecoversCompleteBackup()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         SeedCompleteSnapshot(fs, "root/save_recovered.bak");
         var service = new DefaultSaveStorageService(metaAccess, dataSourceIo, pathResolver, "root");
@@ -434,7 +434,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void DefaultSaveStorageService_WriteSavePayloadToCurrent_PrunesCustomLevelDirectories()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var service = new DefaultSaveStorageService(
             metaAccess, dataSourceIo, pathResolver, "root", new PrefixedRecoveryPathPolicy());
@@ -470,7 +470,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void DefaultSaveStorageService_ReadSavePayloadFromSnapshot_RecoversCustomLayout()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         SeedCompleteCustomSnapshot(fs, "root/custom_save_recovered.bak");
         var service = new DefaultSaveStorageService(
@@ -488,7 +488,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_RecoverInterruptedSnapshots_LeavesIncompleteBackup()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         fs.SeedFile("root/save_incomplete.bak/progress.json", "{}");
@@ -502,7 +502,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_ReadProgressFromSnapshot_LegacyLevelInOnlyBackup_ThrowsMigrationError()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         SeedLegacyLevelSnapshot(fs, "root/save_legacy.bak");
@@ -524,7 +524,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_ReadSavePayloadFromSnapshot_LegacyLevelInOnlyBackup_ThrowsMigrationError()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         SeedLegacyLevelSnapshot(fs, "root/save_legacy.bak");
@@ -541,7 +541,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_TryReadLevelPayloadFromSnapshot_LegacyLevelInOnlyBackup_ThrowsMigrationError()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         SeedLegacyLevelSnapshot(fs, "root/save_legacy.bak");
@@ -557,7 +557,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void DefaultSaveStorageService_ReadSavePayloadFromSnapshot_LegacyLevelInOnlyBackup_ThrowsMigrationError()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var service = new DefaultSaveStorageService(metaAccess, dataSourceIo, pathResolver, "root");
         SeedLegacyLevelSnapshot(fs, "root/save_legacy.bak");
@@ -574,7 +574,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_ReadProgressFromSnapshot_MultipleLegacyLevelsInBackup_ThrowsMigrationErrorNamingAll()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         SeedLegacyLevelSnapshot(fs, "root/save_legacy.bak");
@@ -594,7 +594,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_ReadProgressFromSnapshot_DotOnlyLegacyLevelInOnlyBackup_ThrowsMigrationError()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         SeedSnapshotRootFiles(fs, "root/save_legacy.bak");
@@ -616,7 +616,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_ReadProgressFromSnapshot_TrailingDotsLegacyLevelInOnlyBackup_ThrowsMigrationError()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         SeedSnapshotRootFiles(fs, "root/save_legacy.bak");
@@ -633,7 +633,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_EnumerateSaveIds_EmptyDotOnlyLevelBackup_DoesNotThrowOrPromote()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         SeedSnapshotRootFiles(fs, "root/save_legacy.bak");
@@ -653,7 +653,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_ReadProgressFromSnapshot_LegacyLevelBackupWithValidSibling_ThrowsMigrationError()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         SeedCompleteSnapshot(fs, "root/save_legacy.bak");
@@ -673,7 +673,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_ReadProgressFromSnapshot_IncompleteLegacyLevelBackup_ReturnsNull()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         SeedLegacyLevelSnapshot(fs, "root/save_legacy.bak");
@@ -691,7 +691,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_ReadProgressFromSnapshot_LegacyLevelWithIncompleteValidSibling_ReturnsNull()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         SeedCompleteSnapshot(fs, "root/save_legacy.bak");
@@ -710,7 +710,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_EnumerateSaveIds_LegacyLevelBackupWithValidSibling_DoesNotPromote()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         SeedCompleteSnapshot(fs, "root/save_legacy.bak");
@@ -728,7 +728,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void DefaultSaveStorageService_ReadSavePayloadFromSnapshot_CustomLayoutLegacyLevelBackup_ThrowsMigrationError()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var service = new DefaultSaveStorageService(
             metaAccess, dataSourceIo, pathResolver, "root", new PrefixedRecoveryPathPolicy());
@@ -749,7 +749,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_SnapshotCurrentToSave_PreservesRootMarkerButCopiesArchiveMarker()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         fs.SeedFile("root/current/progress.json", "{}");
@@ -805,7 +805,7 @@ public class SaveStorageAndPayloadTests
         }
     };
 
-    private static void SeedCompleteSnapshot(TestMemoryFileSystem fs, string root)
+    private static void SeedCompleteSnapshot(MemoryFileSystem fs, string root)
     {
         fs.SeedFile($"{root}/progress.json", "{}");
         fs.SeedFile($"{root}/progress_state_machines.json", """{"machines":[]}""");
@@ -814,19 +814,19 @@ public class SaveStorageAndPayloadTests
         fs.SeedFile($"{root}/level_default/session_state_machines.json", """{"machines":[]}""");
     }
 
-    private static void SeedLegacyLevelSnapshot(TestMemoryFileSystem fs, string root)
+    private static void SeedLegacyLevelSnapshot(MemoryFileSystem fs, string root)
     {
         SeedSnapshotRootFiles(fs, root);
         SeedLevelFiles(fs, root, "level_Town");
     }
 
-    private static void SeedSnapshotRootFiles(TestMemoryFileSystem fs, string root)
+    private static void SeedSnapshotRootFiles(MemoryFileSystem fs, string root)
     {
         fs.SeedFile($"{root}/progress.json", "{}");
         fs.SeedFile($"{root}/progress_state_machines.json", """{"machines":[]}""");
     }
 
-    private static void SeedLevelFiles(TestMemoryFileSystem fs, string root, string levelDirectoryName)
+    private static void SeedLevelFiles(MemoryFileSystem fs, string root, string levelDirectoryName)
     {
         fs.SeedFile($"{root}/{levelDirectoryName}/snd_scene.json", "[]");
         fs.SeedFile($"{root}/{levelDirectoryName}/session.json", "{}");
@@ -834,7 +834,7 @@ public class SaveStorageAndPayloadTests
     }
 
     private static void SeedSnapshotWithLevels(
-        TestMemoryFileSystem fs, string root, params string[] levelDirectoryNames)
+        MemoryFileSystem fs, string root, params string[] levelDirectoryNames)
     {
         fs.SeedFile($"{root}/progress.json", "{}");
         fs.SeedFile($"{root}/progress_state_machines.json", """{"machines":[]}""");
@@ -846,7 +846,7 @@ public class SaveStorageAndPayloadTests
         }
     }
 
-    private static void SeedCompleteCustomSnapshot(TestMemoryFileSystem fs, string root)
+    private static void SeedCompleteCustomSnapshot(MemoryFileSystem fs, string root)
     {
         fs.SeedFile($"{root}/progress.json", "{}");
         fs.SeedFile($"{root}/progress_state_machines.json", """{"machines":[]}""");
@@ -865,7 +865,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_DeleteSave_RemovesSlotAndRemnants()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         fs.SeedFile("root/save_slot/progress.json", "{}");
@@ -885,7 +885,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_DeleteSave_BackupDeleteFailure_DoesNotResurrectSlot()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         SeedCompleteSnapshot(fs, "root/save_slot");
@@ -908,7 +908,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_DeleteSave_RemovesCaseVariantBackup()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         fs.SeedFile("root/save_slot/progress.json", "{}");
@@ -925,7 +925,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_EnumerateSaveIds_MalformedLevelInBackup_DoesNotThrow()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         SeedCompleteSnapshot(fs, "root/save_incomplete.bak");
@@ -942,7 +942,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_DeleteSave_MissingSlot_Throws()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
 
@@ -955,7 +955,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_DeleteSave_DoesNotTouchCurrentDirectory()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         fs.SeedFile("root/current/progress.json", "{}");
@@ -971,7 +971,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_SnapshotCurrentToSave_MissingCurrentDirectory_Throws()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
 
@@ -986,7 +986,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_SnapshotCurrentToSave_WhitespaceNewSaveId_Throws()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         Assert.Throws<ArgumentException>(() => SaveStorageFacade.SnapshotCurrentToSave(handle, "  "));
@@ -995,7 +995,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_ReadSavePayloadFromSnapshot_WhitespaceSaveId_Throws()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
 
@@ -1008,7 +1008,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_ReadProgressNodeFromSnapshot_Missing_ReturnsNull()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         Assert.Null(SaveStorageFacade.ReadProgressNodeFromSnapshot(handle, "missing"));
@@ -1017,7 +1017,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_ReadProgressNodeFromSnapshot_WhenPresent_ReturnsContent()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         fs.SeedFile("root/save_042/progress.json", """{"k":1}""");
@@ -1029,7 +1029,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_EnumerateSavesWithMetaData_SlotWithoutMetaMap_StillListed()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         fs.CreateDirectory("root/save_007");
@@ -1042,7 +1042,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_ReadCurrent_MissingProgressStateMachines_Throws()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var root = "root";
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, root);
@@ -1067,7 +1067,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_ReadCurrent_MissingSessionStateMachines_Throws()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var root = "root";
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, root);
@@ -1091,7 +1091,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_SnapshotCurrentToSave_AndEnumerateSaveIds_Works()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         var payload = new SaveGamePayload
@@ -1122,7 +1122,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_SnapshotCurrentToSave_UsesTempDirectoryThenRename()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         fs.SeedFile("root/current/progress.json", "{}");
@@ -1149,7 +1149,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SnapshotCurrentToSave_OverwritingExistingSave_ReplacesContentAndLeavesNoBackup()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
 
@@ -1173,7 +1173,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void WriteToCurrent_WhenActiveLevelMissing_ThrowsWithoutWritingCurrent()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         var payload = new SaveGamePayload
@@ -1204,7 +1204,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void WriteSavePayloadToCurrentThenSnapshot_SaveIdMismatch_ThrowsBeforeWriting()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         var payload = TestFactory.CreateMinimalPayload("001", "default");
@@ -1221,7 +1221,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void DefaultSaveStorageService_WriteSavePayloadToCurrentThenSnapshot_SaveIdMismatch_Throws()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var storage = new DefaultSaveStorageService(metaAccess, dataSourceIo, pathResolver, "root");
         var payload = TestFactory.CreateMinimalPayload("001", "default");
@@ -1236,7 +1236,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void WriteSavePayloadToCurrentThenSnapshot_EmptyPayloadSaveId_UsesTargetId()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         var payload = TestFactory.CreateMinimalPayload("001", "default");
@@ -1254,7 +1254,7 @@ public class SaveStorageAndPayloadTests
         // The target id names save_{id}/ and must be non-empty; a payload that
         // states an identity cannot be written to an unnamed slot. The facade
         // rejects the mismatch before any I/O.
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         var payload = TestFactory.CreateMinimalPayload("001", "default");
@@ -1271,7 +1271,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_ReadCurrent_ActiveLevelPartial_MissingSession_Throws()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var root = "root";
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, root);
@@ -1290,7 +1290,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_ReadCurrent_BackgroundLevelPartial_MissingStateMachines_Throws()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var root = "root";
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, root);
@@ -1317,7 +1317,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_ReadFromSnapshot_LegacyMixedCaseLevelDirectory_ThrowsMigrationError()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         SeedSnapshotWithLevels(fs, "root/save_legacy", "level_default", "level_Town", "level_Bad");
@@ -1352,7 +1352,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_ReadFromSnapshot_LegacyMixedCaseActiveLevelId_ThrowsMigrationError()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         SeedSnapshotWithLevels(fs, "root/save_legacy", "level_Town");
@@ -1368,7 +1368,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SaveStorageFacade_ReadCurrent_WhenWriteMarkerExists_Throws()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var root = "root";
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, root);
@@ -1391,7 +1391,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SavePayloadReader_TryReadLevelPayloadFromCurrent_AllFilesAbsent_ReturnsNull()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         fs.SeedFile("root/current/progress.json", "{}");
@@ -1403,7 +1403,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void SavePayloadReader_TryReadLevelPayloadFromCurrent_WhenWriteMarkerExists_Throws()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         fs.SeedFile("root/current/level_default/snd_scene.json", "[]");
@@ -1420,7 +1420,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void DefaultSaveStorageService_ResolveLevelPayload_WhenWriteMarkerExists_Throws()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var service = new DefaultSaveStorageService(metaAccess, dataSourceIo, pathResolver, "root");
         fs.SeedFile("root/current/level_default/snd_scene.json", "[]");
@@ -1439,7 +1439,7 @@ public class SaveStorageAndPayloadTests
     [Fact]
     public void WriteSavePayloadToCurrentThenSnapshot_NullLogger_Throws()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         var payload = new SaveGamePayload
@@ -1591,14 +1591,14 @@ public class SaveStorageAndPayloadTests
          DataSourceFactory.CreatePathResolver(fs));
 
     /// <summary>
-    ///     File system that delegates to <see cref="TestMemoryFileSystem" /> but
+    ///     File system that delegates to <see cref="MemoryFileSystem" /> but
     ///     throws when enumerating a directory that does not exist, matching
     ///     the Godot file-system behavior that a missing save root must not be
     ///     enumerated.
     /// </summary>
     private sealed class ThrowOnMissingRootEnumerationFileSystem : IFileSystem
     {
-        private readonly TestMemoryFileSystem _inner = new();
+        private readonly MemoryFileSystem _inner = new();
 
         public bool Exists(string path) => _inner.Exists(path);
 
@@ -1727,14 +1727,14 @@ public class SaveStorageAndPayloadTests
     }
 
     /// <summary>
-    ///     A file system that delegates to <see cref="TestMemoryFileSystem" /> but can be
+    ///     A file system that delegates to <see cref="MemoryFileSystem" /> but can be
     ///     configured to fail the temp-to-final rename in
     ///     <see cref="SaveAtomicWriter.SwapSnapshotDirectory" />. Used to simulate
     ///     an interrupted backup-replace swap.
     /// </summary>
     private sealed class FailOnRenameFileSystem : IFileSystem
     {
-        private readonly TestMemoryFileSystem _inner = new();
+        private readonly MemoryFileSystem _inner = new();
 
         public bool FailTempToFinalRename { get; set; }
 
@@ -1788,14 +1788,14 @@ public class SaveStorageAndPayloadTests
     }
 
     /// <summary>
-    ///     A file system that delegates to <see cref="TestMemoryFileSystem" /> but throws on
+    ///     A file system that delegates to <see cref="MemoryFileSystem" /> but throws on
     ///     <see cref="IFileSystem.Copy" /> when the destination path contains the configured substring.
     ///     Used to simulate snapshot copy failures.
     /// </summary>
     private sealed class FailOnCopyFileSystem(string failTargetSubstring) : IFileSystem
     {
         private readonly string _failTargetSubstring = failTargetSubstring;
-        private readonly TestMemoryFileSystem _inner = new();
+        private readonly MemoryFileSystem _inner = new();
 
         public bool Exists(string path) => _inner.Exists(path);
 

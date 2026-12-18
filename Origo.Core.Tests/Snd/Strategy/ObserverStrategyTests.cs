@@ -162,7 +162,7 @@ public class ObserverStrategyTests : IDisposable
         var logger = new TestLogger();
         var runtime = TestFactory.CreateRuntime(logger, new TestSndSceneHost());
         runtime.SndWorld.RegisterStrategy(() => new ThrowOnUnmountObserver());
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var io = TestFactory.CreateIoGateway(fs);
         var metaAccess = TestFactory.CreateFileMetaAccess(fs);
         var pathResolver = TestFactory.CreatePathResolver(fs);
@@ -255,7 +255,7 @@ public class ObserverStrategyTests : IDisposable
     public void SessionDestroy_WhenOnUnmountedThrows_PoolReferenceStillReleased()
     {
         var logger = new TestLogger();
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var host = new FullMemorySndSceneHost(logger);
         var runtime = TestFactory.CreateRuntime(
             logger,
@@ -742,7 +742,7 @@ public class ObserverStrategyTests : IDisposable
         var host = new FullMemorySndSceneHost(logger);
         var world = TestFactory.CreateSndWorld(logger: logger);
         host.BindWorld(world);
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("res://entry/entry.json", "{ \"levels\": { \"main_menu\": { \"snd_scene\": \"res://levels/main_menu.json\" } }, \"main_menu_level\": \"main_menu\" }");
         fs.SeedFile("res://levels/main_menu.json", "[]"); ;
         var runtime = TestFactory.CreateRuntime(logger, host);
@@ -777,7 +777,7 @@ public class ObserverStrategyTests : IDisposable
         var host = new FullMemorySndSceneHost(logger);
         var world = TestFactory.CreateSndWorld(logger: logger);
         host.BindWorld(world);
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("res://entry/entry.json", "{ \"levels\": { \"main_menu\": { \"snd_scene\": \"res://levels/main_menu.json\" } }, \"main_menu_level\": \"main_menu\" }");
         fs.SeedFile("res://levels/main_menu.json", "[]"); ;
         var runtime = TestFactory.CreateRuntime(logger, new TestSndSceneHost());
@@ -871,7 +871,7 @@ public class ObserverStrategyTests : IDisposable
         runtime.SndWorld.RegisterStrategy(() => new MemoryObserver());
         runtime.SndWorld.RegisterStrategy(() => new ThrowOnMountObserver());
         runtime.SndWorld.RegisterStrategy(() => new ThrowOnUnmountObserver());
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var io = TestFactory.CreateIoGateway(fs);
         var metaAccess = TestFactory.CreateFileMetaAccess(fs);
         var pathResolver = TestFactory.CreatePathResolver(fs);
@@ -1069,7 +1069,7 @@ public class ObserverStrategyTests : IDisposable
         world.RegisterStrategy(() => new SelfWatchObserver());
         world.RegisterStrategy(() => new MultiKeyObserver());
         host.BindWorld(world);
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("res://entry/entry.json", "{ \"levels\": { \"main_menu\": { \"snd_scene\": \"res://levels/main_menu.json\" } }, \"main_menu_level\": \"main_menu\" }");
         fs.SeedFile("res://levels/main_menu.json", "[]"); ;
         var runtime = TestFactory.CreateRuntime(logger, new TestSndSceneHost());

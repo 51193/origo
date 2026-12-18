@@ -44,8 +44,7 @@ public class ApiDocumentationGuardrailTests
                 var relative = Path.GetRelativePath(repoRoot, file).Replace('\\', '/');
                 if (relative.Contains("/obj/", StringComparison.Ordinal)
                     || relative.Contains("/bin/", StringComparison.Ordinal)
-                    || relative.Contains("/.godot/", StringComparison.Ordinal)
-                    || relative.Contains("FastNoiseLite.cs", StringComparison.Ordinal))
+                    || relative.Contains("/.godot/", StringComparison.Ordinal))
                     continue;
 
                 var text = await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken);
@@ -69,8 +68,7 @@ public class ApiDocumentationGuardrailTests
                 var relative = Path.GetRelativePath(repoRoot, file).Replace('\\', '/');
                 if (relative.Contains("/obj/", StringComparison.Ordinal)
                     || relative.Contains("/bin/", StringComparison.Ordinal)
-                    || relative.Contains("/.godot/", StringComparison.Ordinal)
-                    || relative.Contains("FastNoiseLite.cs", StringComparison.Ordinal))
+                    || relative.Contains("/.godot/", StringComparison.Ordinal))
                     continue;
 
                 var text = await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken);

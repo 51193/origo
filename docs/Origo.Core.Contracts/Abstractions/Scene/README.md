@@ -5,23 +5,6 @@
 ## Overview
 Defines the public read-only scene contract. `ISndSceneReadAccess` is the read-only view used by state-machine hooks and save-meta contributors; the internal orchestration interfaces `ISndSceneAccess`, `ISndSceneHost`, and `IOwningSessionBindable` live in [Origo.Core.Kernel/Abstractions/Scene](../../../Origo.Core.Kernel/Abstractions/Scene/README.md). The context-binding interface `ISndContextAttachableSceneHost` lives in [Snd/Scene](../../../Origo.Core.Kernel/Snd/Scene/README.md).
 
-## Included Files
-
-| File | Responsibility |
-|------|------|
-| `ISndSceneReadAccess.cs` | Public read-only scene access: `GetEntities` / `FindByName`; state-machine hooks and save-meta contributors query scenes through this |
-
-## Interface Details
-
-### ISndSceneReadAccess (public)
-
-| Member | Description |
-|------|------|
-| `GetEntities()` | Snapshot of all currently alive entities |
-| `FindByName(name)` | Look up an entity by stable name; null when not found |
-
-> The `internal` interfaces `ISndSceneAccess`, `ISndSceneHost`, and `IOwningSessionBindable` are declared in Origo.Core.Kernel; their member tables live in [Origo.Core.Kernel/Abstractions/Scene](../../../Origo.Core.Kernel/Abstractions/Scene/README.md).
-
 ## Design Decisions
 
 ### Why separate read-only access from orchestration interfaces

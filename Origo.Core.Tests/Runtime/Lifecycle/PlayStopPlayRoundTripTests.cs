@@ -177,7 +177,7 @@ public class PlayStopPlayRoundTripTests
         ctx2.FlushFrame();
 
         // ProgressBlackboard data is restored and shared.
-        var (found, val) = ctx2.Blackboard.ProgressBlackboard!.TryGet<string>("global_flag");
+        var (found, val) = ctx2.StateFacet.ProgressBlackboard!.TryGet<string>("global_flag");
         Assert.True(found);
         Assert.Equal("hello_world", val);
     }
@@ -265,14 +265,14 @@ public class PlayStopPlayRoundTripTests
         // No external blackboard injection is supported.
         var progressRun = TestFactory.CreateProgressRun(
             "001", new TestLogger(),
-            DataSourceFactory.CreateFileMetaAccess(new TestMemoryFileSystem()),
-            DataSourceFactory.CreatePathResolver(new TestMemoryFileSystem()),
+            DataSourceFactory.CreateFileMetaAccess(new MemoryFileSystem()),
+            DataSourceFactory.CreatePathResolver(new MemoryFileSystem()),
             "root",
             TestFactory.CreateRuntime(),
             new SndContext(new SndContextParameters(TestFactory.CreateRuntime(),
-                DataSourceFactory.CreateDefaultIoGateway(new TestMemoryFileSystem()),
-                DataSourceFactory.CreateFileMetaAccess(new TestMemoryFileSystem()),
-                DataSourceFactory.CreatePathResolver(new TestMemoryFileSystem()),
+                DataSourceFactory.CreateDefaultIoGateway(new MemoryFileSystem()),
+                DataSourceFactory.CreateFileMetaAccess(new MemoryFileSystem()),
+                DataSourceFactory.CreatePathResolver(new MemoryFileSystem()),
                 "root",
                 "initial", "entry.json")));
 
@@ -316,7 +316,7 @@ public class PlayStopPlayRoundTripTests
         Assert.True(ctx2.Runtime.SessionManager.ForegroundSession!.IsFrontSession);
         Assert.Equal("level_x", ctx2.Runtime.SessionManager.ForegroundSession!.LevelId);
 
-        var (found, val) = ctx2.Blackboard.ProgressBlackboard!.TryGet<string>("user_data");
+        var (found, val) = ctx2.StateFacet.ProgressBlackboard!.TryGet<string>("user_data");
         Assert.True(found);
         Assert.Equal("important", val);
 
@@ -357,14 +357,14 @@ public class PlayStopPlayRoundTripTests
         ctx2.FlushFrame();
 
         Assert.Equal("first_level", ctx2.Runtime.SessionManager.ForegroundSession!.LevelId);
-        Assert.True(ctx2.Blackboard.ProgressBlackboard!.TryGet<string>("first_data").found);
+        Assert.True(ctx2.StateFacet.ProgressBlackboard!.TryGet<string>("first_data").found);
 
         // Override with save-2.
         ctx2.Save.RequestLoadGame("save-2");
         ctx2.FlushFrame();
 
         Assert.Equal("second_level", ctx2.Runtime.SessionManager.ForegroundSession!.LevelId);
-        Assert.True(ctx2.Blackboard.ProgressBlackboard!.TryGet<string>("second_data").found);
+        Assert.True(ctx2.StateFacet.ProgressBlackboard!.TryGet<string>("second_data").found);
         Assert.NotNull(ctx2.Runtime.SessionManager.TryGet("bg2"));
         TickProbeStrategy.Reset();
         ((IOrigoFrameDriver)ctx2.Runtime).DriveFrame(0.016);
@@ -403,11 +403,11 @@ public class PlayStopPlayRoundTripTests
 
     // ── Helpers ─────────────────────────────────────────────────────────
 
-    private static (SndContext ctx, TestMemoryFileSystem fs) CreateContext(TestMemoryFileSystem? sharedFs = null)
+    private static (SndContext ctx, MemoryFileSystem fs) CreateContext(MemoryFileSystem? sharedFs = null)
     {
         var logger = new TestLogger();
         var host = new TestSndSceneHost();
-        var fs = sharedFs ?? new TestMemoryFileSystem();
+        var fs = sharedFs ?? new MemoryFileSystem();
         fs.SeedFile("res://entry/entry.json", "{ \"levels\": { \"main_menu\": { \"snd_scene\": \"res://levels/main_menu.json\" } }, \"main_menu_level\": \"main_menu\" }");
         fs.SeedFile("res://levels/main_menu.json", "[]"); ;
         var dataSourceIo = DataSourceFactory.CreateDefaultIoGateway(fs);

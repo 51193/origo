@@ -54,7 +54,7 @@ internal static class TestFactory
         tm ??= new TypeStringMapping();
         logger ??= new TestLogger();
         var reg = CreateRegistry(tm);
-        return new SndWorld(tm, logger, reg, CreateIoGateway(fileSystem ?? new TestMemoryFileSystem()));
+        return new SndWorld(tm, logger, reg, CreateIoGateway(fileSystem ?? new MemoryFileSystem()));
     }
 
     public static OrigoRuntime CreateRuntime(
@@ -70,7 +70,7 @@ internal static class TestFactory
         systemBb ??= new Blackboard.Blackboard();
         meta ??= new OrigoMeta("Origo", "test", string.Empty);
         var reg = CreateRegistry(tm);
-        var io = CreateIoGateway(new TestMemoryFileSystem());
+        var io = CreateIoGateway(new MemoryFileSystem());
         return new OrigoRuntime(
             meta, logger, sceneHost, tm, reg, io, systemBb);
     }
@@ -116,7 +116,7 @@ internal static class TestFactory
     {
         meta ??= new OrigoMeta("Origo", "test", string.Empty);
         var reg = CreateRegistry(tm);
-        var io = sharedDataSourceIo ?? CreateIoGateway(new TestMemoryFileSystem());
+        var io = sharedDataSourceIo ?? CreateIoGateway(new MemoryFileSystem());
         return new OrigoRuntime(
             meta, logger, sceneHost, tm, reg, io, systemBb, consoleInput, consoleOutput);
     }
@@ -144,7 +144,7 @@ internal static class TestFactory
         OrigoRuntime runtime,
         IDataSourceIoGateway? dataSourceIo = null)
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("entry.json", "{ \"levels\": { \"main_menu\": { \"snd_scene\": \"res://levels/main_menu.json\" } }, \"main_menu_level\": \"main_menu\" }");
         fs.SeedFile("res://levels/main_menu.json", "[]"); ;
         var io = dataSourceIo ?? CreateIoGateway(fs);

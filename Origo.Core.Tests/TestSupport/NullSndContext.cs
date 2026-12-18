@@ -23,8 +23,8 @@ namespace Origo.Core.Tests;
 /// </summary>
 #pragma warning disable CA1822
 #pragma warning disable IDE0060
-public sealed class NullSndContext : ISndContext, ISndContextRuntime, ISndContextState, ISndContextPersistence, ISndContextContent, ISndBlackboardAccess, ISndDeferredActions,
-    ISndTemplateAccess, ISndConsoleAccess, ISndStateMachineAccess, ISndSaveOperations,
+public sealed class NullSndContext : ISndContext, ISndContextRuntime, ISndContextState, ISndContextPersistence, ISndContextContent,
+    ISndTemplateAccess, ISndSaveOperations,
     ISndLifecycleOperations, IStateMachineContext,
     IStrategyContext, IBeforeSaveContext, IBeforeQuitContext, ISndHookContextSource
 {
@@ -48,21 +48,18 @@ public sealed class NullSndContext : ISndContext, ISndContextRuntime, ISndContex
     public string InitialSaveRootPath => string.Empty;
     public string EntryConfigPath => string.Empty;
 
-    public ISndBlackboardAccess Blackboard => this;
-    public ISndDeferredActions Deferred => this;
     public ISndTemplateAccess Template => this;
-    public ISndConsoleAccess ConsoleAccess => this;
     public ILogger Logger => NullLogger.Instance;
     public ISndContextRuntime Runtime => this;
     public ISndContextState State => this;
     public ISndContextPersistence Persistence => this;
     public ISndContextContent Content => this;
-    public ISndStateMachineAccess StateMachines => this;
     public ISndSaveOperations Save => this;
     public ISndLifecycleOperations Lifecycle => this;
     public ISndFileAccess FileAccess => NullFileAccess.Instance;
-    public ISndArchiveFileAccess ArchiveFileAccess => NullArchiveFileAccess.Instance;
+    public IStrategyArchiveWriteAccess ArchiveFileAccess => NullArchiveFileAccess.Instance;
     public IStateMachineContext StateMachineContext => this;
+    public IStateMachineContainer? ProgressStateMachines => null;
     IStateMachineContainer? IStrategyContext.ProgressStateMachines => GetProgressStateMachines();
 
     IStrategyArchiveReadAccess IStrategyReadContext.ArchiveFiles => NullArchiveReadAccess.Instance;
@@ -193,7 +190,7 @@ public sealed class NullSndContext : ISndContext, ISndContextRuntime, ISndContex
             throw new InvalidOperationException("NullSndContext does not support file access.");
     }
 
-    private sealed class NullArchiveFileAccess : ISndArchiveFileAccess, IStrategyArchiveWriteAccess
+    private sealed class NullArchiveFileAccess : IStrategyArchiveWriteAccess
     {
         public static readonly NullArchiveFileAccess Instance = new();
 

@@ -112,7 +112,7 @@ Concrete value types and interface members follow the public surface of
 `Origo.Core.Contracts` and the shell assemblies. Every public type and member is
 classified as a shell contract, tooling extension, kernel implementation, or
 test-only before the contract is frozen. The current exports are listed in
-[shell-api-classification](shell-api-classification.md); kernel
+[shell-api-classification](shell-api-baseline.md); kernel
 implementation and test-only types do not enter the shell compilation surface.
 
 ### TypedData registration scope
@@ -218,110 +218,7 @@ contracts, and compatibility tests only. It does not relax single access paths,
 fail-fast behavior, or architectural isolation.
 
 Source and documentation describe current state and do not use
-version-evolution markers. Every compatible shell API records an
-owner and a default removal condition in the contract baseline.
-
-## Implementation plan
-
-### Phase one: Contracts extraction and API baseline
-
-1. Create `Origo.Core.Contracts` and move stable interfaces, pure data types,
-   metadata, strategy base classes, and data-source contracts into it.
-2. Build a Roslyn API inventory tool that emits a reproducible JSON shell API
-   baseline.
-3. Add compile probes: a shell-only consumer compiles, while referencing kernel
-   types fails.
-4. Update project references and test assemblies so existing Core tests pass
-   under the new layering.
-
-### Phase two: Core kernel and Core shell
-
-1. Create the `Origo.Core.Kernel` implementation assembly and move runtime construction, SND internals,
-   persistence, storage, and codecs into it.
-2. Implement `IOrigoRuntime`, `ISndWorldAccess`, and the `OrigoHost` shell
-   facade; concrete `OrigoRuntime`, `SndWorld`, `SndContext`, and
-   `SndContextParameters` remain in kernel.
-3. Establish the `Origo.Core.Kernel.Ports` namespace and contract tests; the
-   host-construction port lives there.
-4. `Origo.Core` shell uses Contracts as its main compilation surface and packs
-   the kernel assembly inside the same package.
-5. Handle `InternalsVisibleTo`, Source Generator host assembly identity, and
-   ORIGOSG007 diagnostics.
-
-### Phase three: single GodotAdapter shell package
-
-1. Keep `OrigoAutoHost`, `OrigoDefaultEntry`, and the other public Godot types
-   in the `Origo.GodotAdapter` shell assembly with real `Node` type identity.
-2. Adapter uses Core kernel ports for scene-host, observer-topology, and
-   lifecycle binding.
-3. Non-shell Godot implementation stays internal; public signatures use only
-   Contracts and shell types.
-4. Verify entry discovery, `.tscn` references, script selection, exit cleanup,
-   and headless startup in Godot.
-5. Run the consumer smoke from a clean `PackageReference` environment.
-
-### Phase four: ConsoleBridge and package validation
-
-1. `Origo.ConsoleBridge` remains shell-only and references
-   `Origo.Core.Contracts` directly.
-2. Extension capabilities continue through `IConsoleInputSource`,
-   `IConsoleOutputChannel`, and `IConsoleCommandHandler`; the bridge package
-   does not add a second command path.
-3. Validate `ref`/`lib`/analyzer assets, runtime dependencies, and kernel
-   isolation for every shell package.
-4. Add the local feed, consumer demo, and package smoke to CI.
-
-### Phase five: compatibility gates and release
-
-1. API diff fails when a shell public member is added, removed, or changed
-   unless the baseline is updated in the same change.
-2. Run the stable-shell contract test matrix against current kernel builds.
-3. Run save-format golden tests, failure-semantics tests, and generated-code and
-   diagnostic snapshots.
-4. Update `AGENTS.md`, `docs/META.*`, and the release process with the bounded
-   shell exception and packaging requirements.
-5. Record the 0.1.0 boundary design and breaking changes in the Changelog, then
-   publish 0.1.0 after the full CI, release verification, and commit-lint loop.
-
-## Current implementation status
-
-The Core contracts/kernel/shell split is implemented in the repository:
-`Origo.Core.Contracts` carries the stable consumer surface and shared pure
-helpers, `Origo.Core.Kernel` carries runtime/SND/save/data-source/console
-implementations plus the internal `HostKernelPort` and exports no types, and
-`Origo.Core` is the shell package with `OrigoHost` that contains the kernel
-assembly. `IOrigoRuntime` and
-`ISndWorldAccess` are stable Contracts interfaces; the classification guard
-verifies that no kernel implementation type leaks into the Core shell compile
-surface and that a new public kernel type cannot appear unclassified.
-`Origo.ConsoleBridge` references `Origo.Core.Contracts` directly, so a
-bridge-only consumer receives no Core shell or kernel runtime assets. The
-adapter remains one shell package: its Godot
-`Node` entries are real public types, its bridge/manager implementations are
-internal, and startup constructs and binds the runtime, observer topology,
-and SND context through `AdapterHostKernelPort`. The shell compatibility
-contract tests (#40) now drive lifecycle ordering, observer recovery,
-fail-fast validation, and background-session transitions through the public
-`OrigoHost` entry; `AdapterHostKernelPort` covers explicit failure when the
-runtime binder, context binder, or file system is missing; and the
-in-repository `origo.format_version=1` golden snapshot covers the current
-format, a save without the version key, and atomic rejection of a
-future format. The shell API and generated-code gate (#41) is also in
-place: `scripts/bash/api-inventory.sh` verifies a tracked Roslyn JSON baseline of
-the Contracts/Core/Adapter/ConsoleBridge export surface, nullable annotations,
-and generated nested types; unapproved additions, removals, or signature changes fail in
-normal CI, `scripts/bash/ci.sh`, and the Release workflow. Previous-package
-validation is explicitly skipped before the first formal release with the
-first-release behavior stated. Packaged consumption (#42) is in place:
-`scripts/bash/package-consumer-smoke.sh` restores the Core-only and Core +
-Adapter NuGet packages in isolated temporary directories, builds with warnings
-as errors, proves kernel compile-asset isolation with inaccessible-type negative probes (CS0122/CS0246),
-verifies the kernel runtime assembly, starts `OrigoHost` in a console process
-without Godot, and starts `OrigoDefaultEntry` headlessly; the
-four-package set, analyzer asset, and Godot SDK pin of the packed feed are
-asserted by `scripts/bash/validate-release-packages.sh`, which the smoke runs
-against the same feed. It runs in the normal CI Godot job and local `scripts/bash/ci.sh`.
-The release pipeline (#43) is implemented in `.github/workflows/release.yml`: the workflow packs the four shell packages, validates the set with `scripts/bash/validate-release-packages.sh`, builds and validates the source archive with `scripts/bash/validate-release-source.sh`, and attaches the seventeen release artifacts (four packages, the source and documentation `.tar.gz`/`.zip` archive pairs, the six playable-demo archives for Evolution Demo and Match-3 Demo, the framework bundle `.zip`/`.tar.gz`, and `nuget.config`) to the GitHub Release. The version-stamp commit exists only as the tag target; `main` stays on its development baseline.
+version-evolution markers.
 
 ## Verification and gates
 

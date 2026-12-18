@@ -24,7 +24,7 @@ public class SaveStorageContractTests
     public void WriteSaveToCurrent_CreatesMarkerDuringWrite()
     {
         var (ctx, fs) = CreateForegroundContext();
-        ctx.Blackboard.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
+        ctx.StateFacet.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
             @"__foreground__=test_level=false");
 
         ctx.StorageService.WriteSavePayloadToCurrent(
@@ -38,7 +38,7 @@ public class SaveStorageContractTests
     public void ReadSavePayloadFromCurrent_WhenWriteInProgressMarkerExists_Throws()
     {
         var (ctx, fs) = CreateForegroundContext();
-        ctx.Blackboard.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
+        ctx.StateFacet.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
             @"__foreground__=test_level=false");
         ctx.StorageService.WriteSavePayloadToCurrent(
             BuildPayload("test_level", "slot"));
@@ -53,7 +53,7 @@ public class SaveStorageContractTests
     public void ReadSavePayloadFromCurrent_WhenNoMarker_Succeeds()
     {
         var (ctx, fs) = CreateForegroundContext();
-        ctx.Blackboard.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
+        ctx.StateFacet.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
             @"__foreground__=test_level=false");
         ctx.StorageService.WriteSavePayloadToCurrent(
             BuildPayload("test_level", "slot"));
@@ -83,7 +83,7 @@ public class SaveStorageContractTests
     [Fact]
     public void WriteProgressOnlyToCurrent_Failure_LeavesMarkerSoReadersReject()
     {
-        var inner = new TestMemoryFileSystem();
+        var inner = new MemoryFileSystem();
         var fs = new FailOnSecondWriteFileSystem(inner);
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var storage = new DefaultSaveStorageService(metaAccess, dataSourceIo, pathResolver, "root");
@@ -154,7 +154,7 @@ public class SaveStorageContractTests
         // A failed checkpoint of level_b leaves the shared current/ marker.
         // A later successful checkpoint of level_a must not erase that marker
         // and declare the whole directory healthy.
-        var fs = new FailOnSecondWriteFileSystem(new TestMemoryFileSystem());
+        var fs = new FailOnSecondWriteFileSystem(new MemoryFileSystem());
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var storage = new DefaultSaveStorageService(metaAccess, dataSourceIo, pathResolver, "root");
         var markerAbs = "root/current/.write_in_progress";
@@ -264,7 +264,7 @@ public class SaveStorageContractTests
     public void WriteSavePayloadToCurrent_WritesAllExpectedFiles()
     {
         var (ctx, fs) = CreateForegroundContext();
-        ctx.Blackboard.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
+        ctx.StateFacet.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
             @"__foreground__=test_level=false");
 
         ctx.StorageService.WriteSavePayloadToCurrent(
@@ -281,7 +281,7 @@ public class SaveStorageContractTests
     public void WriteSavePayloadToCurrentThenSnapshot_CreatesSnapshotDirectory()
     {
         var (ctx, fs) = CreateForegroundContext();
-        ctx.Blackboard.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
+        ctx.StateFacet.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
             @"__foreground__=test_level=false");
         var payload = BuildPayload("test_level", "snap_save");
 
@@ -296,7 +296,7 @@ public class SaveStorageContractTests
     public void WriteSavePayloadToCurrentThenSnapshot_ThenReadBackRoundTrip()
     {
         var (ctx, _) = CreateForegroundContext();
-        ctx.Blackboard.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
+        ctx.StateFacet.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
             @"__foreground__=test_level=false");
         var payload = BuildPayload("test_level", "round_save");
         payload.ProgressNode = BuildNode(
@@ -317,7 +317,7 @@ public class SaveStorageContractTests
     public void SnapshotCurrentToSave_WritesAllLevelFiles()
     {
         var (ctx, fs) = CreateForegroundContext();
-        ctx.Blackboard.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
+        ctx.StateFacet.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
             @"__foreground__=test_level=false");
         ctx.StorageService.WriteSavePayloadToCurrent(
             BuildPayload("test_level", "pre_snap"));
@@ -334,7 +334,7 @@ public class SaveStorageContractTests
     public void WriteSavePayloadToCurrent_ValidPayload_WritesSuccessfully()
     {
         var (ctx, fs) = CreateForegroundContext();
-        ctx.Blackboard.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
+        ctx.StateFacet.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
             @"__foreground__=test_level=false");
         var payload = BuildPayload("test_level", "valid_save");
 
@@ -348,7 +348,7 @@ public class SaveStorageContractTests
     public void WriteSavePayloadToCurrent_EmptySaveId_StillWrites()
     {
         var (ctx, fs) = CreateForegroundContext();
-        ctx.Blackboard.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
+        ctx.StateFacet.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
             @"__foreground__=test_level=false");
         var payload = BuildPayload("test_level", string.Empty);
 
@@ -363,7 +363,7 @@ public class SaveStorageContractTests
     public void WriteSavePayloadToCurrentThenSnapshot_WithCustomMeta_WritesMetaMap()
     {
         var (ctx, fs) = CreateForegroundContext();
-        ctx.Blackboard.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
+        ctx.StateFacet.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
             @"__foreground__=test_level=false");
         var payload = BuildPayload("test_level", "meta_save");
         payload.CustomMeta = new Dictionary<string, string>
@@ -385,7 +385,7 @@ public class SaveStorageContractTests
     public void WriteSavePayloadToCurrentThenSnapshot_WithoutCustomMeta_MetaMapNotCreated()
     {
         var (ctx, fs) = CreateForegroundContext();
-        ctx.Blackboard.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
+        ctx.StateFacet.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
             @"__foreground__=test_level=false");
         var payload = BuildPayload("test_level", "no_meta_save");
         payload.CustomMeta = null;
@@ -404,7 +404,7 @@ public class SaveStorageContractTests
     public void DefaultSaveStorageService_WithCustomPathPolicy_UsesCustomLayout()
     {
         var policy = new CustomSavePathPolicy();
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var storageService = new DefaultSaveStorageService(metaAccess, dataSourceIo, pathResolver, "custom_root", policy);
 
@@ -437,7 +437,7 @@ public class SaveStorageContractTests
     public void EnumerateSaveIds_ReturnsCorrectList()
     {
         var (ctx, _) = CreateForegroundContext();
-        ctx.Blackboard.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
+        ctx.StateFacet.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
             @"__foreground__=test_level=false");
 
         ctx.StorageService.WriteSavePayloadToCurrentThenSnapshot(
@@ -469,7 +469,7 @@ public class SaveStorageContractTests
     public void DeleteCurrentDirectory_RemovesAllCurrentFiles()
     {
         var (ctx, fs) = CreateForegroundContext();
-        ctx.Blackboard.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
+        ctx.StateFacet.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
             @"__foreground__=test_level=false");
         ctx.StorageService.WriteSavePayloadToCurrent(
             BuildPayload("test_level", "tmp_save"));
@@ -496,7 +496,7 @@ public class SaveStorageContractTests
     public void StaleWriteMarker_AfterDeleteCurrentDirectory_WriteThenSucceeds()
     {
         var (ctx, fs) = CreateForegroundContext();
-        ctx.Blackboard.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
+        ctx.StateFacet.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
             @"__foreground__=test_level=false");
 
         ctx.StorageService.WriteSavePayloadToCurrent(
@@ -508,7 +508,7 @@ public class SaveStorageContractTests
         ctx.StorageService.DeleteCurrentDirectory();
         Assert.False(fs.Exists("root/current/.write_in_progress"));
 
-        ctx.Blackboard.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
+        ctx.StateFacet.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
             @"__foreground__=test_level=false");
         var ex = Record.Exception(() =>
             ctx.StorageService.WriteSavePayloadToCurrent(
@@ -520,7 +520,7 @@ public class SaveStorageContractTests
     public void RecoverFromStaleWriteMarker_CleanStateAfterRecovery()
     {
         var (ctx, fs) = CreateForegroundContext();
-        ctx.Blackboard.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
+        ctx.StateFacet.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
             @"__foreground__=test_level=false");
 
         ctx.StorageService.WriteSavePayloadToCurrent(
@@ -530,7 +530,7 @@ public class SaveStorageContractTests
 
         ctx.StorageService.DeleteCurrentDirectory();
 
-        ctx.Blackboard.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
+        ctx.StateFacet.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
             @"__foreground__=test_level=false");
         ctx.StorageService.WriteSavePayloadToCurrent(
             BuildPayload("test_level", "recovery_test"));
@@ -544,12 +544,12 @@ public class SaveStorageContractTests
 
     // ── Helpers ──────────────────────────────────────────────────────
 
-    private static (SndContext ctx, TestMemoryFileSystem fs) CreateForegroundContext()
+    private static (SndContext ctx, MemoryFileSystem fs) CreateForegroundContext()
     {
         var logger = new TestLogger();
         var host = new TestSndSceneHost();
         var runtime = TestFactory.CreateRuntime(logger, host);
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         fs.SeedFile("entry.json", "{ \"levels\": { \"main_menu\": { \"snd_scene\": \"res://levels/main_menu.json\" } }, \"main_menu_level\": \"main_menu\" }");
         fs.SeedFile("res://levels/main_menu.json", "[]"); ;
@@ -649,7 +649,7 @@ public class SaveStorageContractTests
     ///     read only; the current/ read is framework-internal).
     /// </summary>
     private static SaveGamePayload ReadFromCurrent(
-        TestMemoryFileSystem fs, string saveId, string activeLevelId)
+        MemoryFileSystem fs, string saveId, string activeLevelId)
     {
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");

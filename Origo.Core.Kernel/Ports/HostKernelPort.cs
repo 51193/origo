@@ -25,28 +25,6 @@ internal static class HostKernelPort
     internal static OrigoHostBundle Create(OrigoHostOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        return new CoreHostKernelPort().Create(options);
-    }
-}
-
-/// <summary>Internal kernel port contract for shell host construction.</summary>
-internal interface IHostKernelPort
-{
-    OrigoHostBundle Create(OrigoHostOptions options);
-}
-
-/// <summary>
-///     Result of host construction: stable shell interfaces plus the internal
-///     SND context used by the facade.
-/// </summary>
-internal sealed record OrigoHostBundle(IOrigoRuntime Runtime, ISndContext Context);
-
-/// <summary>Default host construction port.</summary>
-internal sealed class CoreHostKernelPort : IHostKernelPort
-{
-    public OrigoHostBundle Create(OrigoHostOptions options)
-    {
-        ArgumentNullException.ThrowIfNull(options);
 
         var fileSystem = options.FileSystem ?? HostUnavailableFileSystem.Instance;
         var services = HostConstruction.CreateServices(
@@ -83,6 +61,12 @@ internal sealed class CoreHostKernelPort : IHostKernelPort
         return new OrigoHostBundle(runtime, context);
     }
 }
+
+/// <summary>
+///     Result of host construction: stable shell interfaces plus the internal
+///     SND context used by the facade.
+/// </summary>
+internal sealed record OrigoHostBundle(IOrigoRuntime Runtime, ISndContext Context);
 
 /// <summary>
 ///     Fail-fast placeholder used when a host is created without a file

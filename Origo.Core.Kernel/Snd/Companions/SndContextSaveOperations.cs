@@ -20,8 +20,8 @@ internal sealed class SndContextSaveOperations(SndContext owner) : ISndSaveOpera
 
     private void EnsureNoCaseVariantSlot(string saveId)
     {
-        if (owner.StorageService is ICaseVariantSaveIdQuery query
-            && query.HasCaseVariantSlot(saveId))
+        if (owner.StorageService is DefaultSaveStorageService defaultStorage
+            && defaultStorage.HasCaseVariantSlot(saveId))
             throw new ArgumentException(
                 $"Save id '{saveId}' differs only by case from a legacy slot. " +
                 "Rename the legacy slot to the lowercase id before using it; " +
