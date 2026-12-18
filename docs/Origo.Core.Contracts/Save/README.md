@@ -6,15 +6,6 @@
 
 Save consumer-contract layer defining display-metadata contracts for `meta.map` — the lightweight save-selection metadata separated from gameplay payloads: the contributor interface, the read-only build context handed to contributors, the read-only blackboard wrapper, and the save-slot listing entry model. Merge orchestration and delegate adaptation live in [Origo.Core.Kernel/Save/Meta](../../Origo.Core.Kernel/Save/Meta/README.md).
 
-## Included Files (`Save/Meta/`)
-
-| File | Responsibility |
-|------|----------------|
-| `ISaveMetaContributor.cs` | Contributor contract: `Contribute(in SaveMetaBuildContext)` returns a key-value dictionary of display metadata |
-| `SaveMetaBuildContext.cs` | `readonly struct` context for one save operation: `SaveId`, `CurrentLevelId`, read-only `Progress` and `Session` blackboards, and read-only `ISndSceneReadAccess` |
-| `ReadOnlyBlackboard.cs` | `internal` read-only `IBlackboard` wrapper: reads pass through; `SetValue`, `Clear`, and `DeserializeAll` throw `InvalidOperationException` |
-| `SaveMetaDataEntry.cs` | Save-slot listing record carrying `SaveId` plus display metadata read from `meta.map` via `ISndSaveOperations.ListSavesWithMetaData()` |
-
 ## Metadata Contribution Contract
 
 1. Register contributors via `ISndSaveOperations.RegisterSaveMetaContributor()`.

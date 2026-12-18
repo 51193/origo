@@ -5,14 +5,6 @@
 ## Overview
 Concrete codec implementations for `IDataSourceCodec`, converting between `DataSourceNode` and external data formats (JSON, the custom `.map` format, raw text). All codecs are `internal`, invoked only through `DataSourceIoGateway` by file suffix routing. All file content I/O goes through codec routing — zero bypass.
 
-## Included Files
-
-| File | Responsibility |
-|------|------|
-| `JsonDataSourceCodec.cs` | JSON ↔ DataSourceNode, supports lazy expansion |
-| `MapDataSourceCodec.cs` | key:value (`.map`) codec, flat structure, strict mode (malformed format throws `FormatException`) |
-| `RawStringDataSourceCodec.cs` | Raw text ↔ DataSourceNode (`.sha`/`.write_in_progress`), wraps/unwraps the entire file content as a single string node |
-
 ## Implementation Details
 
 ### JsonDataSourceCodec

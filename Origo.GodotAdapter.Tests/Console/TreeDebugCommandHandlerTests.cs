@@ -3,6 +3,8 @@ using Origo.Core.Runtime.Console;
 using Origo.GodotAdapter.Console;
 using Xunit;
 
+using Origo.TestSupport;
+
 namespace Origo.GodotAdapter.Tests;
 
 public class TreeDebugCommandHandlerTests
@@ -91,7 +93,7 @@ public class TreeDebugCommandHandlerTests
     {
         var (runtime, sceneHost) = TestRuntimeHelper.CreateRuntime();
         TestRuntimeHelper.BootstrapForegroundSession(runtime);
-        sceneHost.AddEntity(new InMemorySndEntity("DummyEntity"));
+        sceneHost.AddEntity(new DummySndEntity("DummyEntity"));
         var handler = new TreeDebugCommandHandler(runtime);
         var output = new ConsoleOutputChannel();
 

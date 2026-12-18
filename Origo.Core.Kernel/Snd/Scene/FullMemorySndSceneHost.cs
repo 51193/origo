@@ -79,7 +79,8 @@ internal sealed class FullMemorySndSceneHost
         var comparer = EqualityComparer<T>.Default;
         foreach (var entry in _entries)
         {
-            if (entry.Entity.TryGetData<T>(dataKey, out var actual) && comparer.Equals(actual!, expectedValue))
+            var (found, actual) = entry.Entity.TryGetData<T>(dataKey);
+            if (found && comparer.Equals(actual!, expectedValue))
                 result.Add(entry.Entity);
         }
 

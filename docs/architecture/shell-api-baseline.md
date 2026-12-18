@@ -1,6 +1,6 @@
 # Shell API Baseline and Gate
 
-> [↑ Back to architecture](README.md) · [↔ shell/kernel boundary](shell-kernel-boundary.md) · [↔ API classification](shell-api-classification.md)
+> [↑ Back to architecture](README.md) · [↔ shell/kernel boundary](shell-kernel-boundary.md) · [↔ API classification](shell-api-baseline.md)
 
 This document defines the 0.1.0 shell API baseline gate: a tracked Roslyn inventory produces deterministic JSON from a real Release build, and every unapproved shell API addition, removal, or signature change must update the baseline in the same reviewed change. Signature changes include generic variance and the whitelisted nullable-flow attributes, because both change what a nullable-enabled consumer can compile.
 

@@ -105,7 +105,7 @@ public sealed class FrameworkCapabilityAdditionsTests
     [Fact]
     public void PersistentBlackboard_RemoveAndContainsKey_PersistAcrossReload()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var meta = DataSourceFactory.CreateFileMetaAccess(fs);
         var io = DataSourceFactory.CreateDefaultIoGateway(fs);
         var pathResolver = DataSourceFactory.CreatePathResolver(fs);
@@ -330,7 +330,7 @@ public sealed class FrameworkCapabilityAdditionsTests
         ILogger logger,
         Action<Origo.Core.Abstractions.Runtime.ISndWorldAccess> registerStrategies)
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.WriteAllText("/entry/entry.json",
             """
             {

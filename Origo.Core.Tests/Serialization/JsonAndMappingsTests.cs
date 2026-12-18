@@ -54,7 +54,7 @@ public class JsonAndMappingsTests
     [Fact]
     public void SndMappings_LoadSceneAliases_DuplicateKey_LastWins()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("maps/dup_scenes.map", "hero: res://first.tscn\nhero: res://second.tscn\n");
         var io = TestFactory.CreateIoGateway(fs);
         var mappings = new SndMappings();
@@ -67,7 +67,7 @@ public class JsonAndMappingsTests
     [Fact]
     public void SndMappings_ReloadFailure_KeepsPreviousSceneAliases()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("maps/scenes.map", "hero: res://hero.tscn");
         var io = TestFactory.CreateIoGateway(fs);
         var mappings = new SndMappings();
@@ -82,7 +82,7 @@ public class JsonAndMappingsTests
     [Fact]
     public void SndMappings_ReloadFailure_KeepsPreviousTemplates()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("maps/templates.map", "hero_template: templates/hero.json");
         fs.SeedFile("templates/hero.json", """{"name":"TemplateHero"}""");
         var io = TestFactory.CreateIoGateway(fs);
@@ -99,7 +99,7 @@ public class JsonAndMappingsTests
     [Fact]
     public void SndMappings_LoadSceneAliases_NullValue_Throws()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("maps/scenes.json", """{"hero": null}""");
         var io = TestFactory.CreateIoGateway(fs);
         var mappings = new SndMappings();
@@ -116,7 +116,7 @@ public class JsonAndMappingsTests
     [Fact]
     public void SndMappings_LoadTemplates_NullValue_Throws()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("maps/templates.json", """{"hero_template": null}""");
         var io = TestFactory.CreateIoGateway(fs);
         var registry = TestFactory.CreateRegistry(new TypeStringMapping());
@@ -134,7 +134,7 @@ public class JsonAndMappingsTests
     [Fact]
     public void SndMappings_LoadSceneAliasesAndTemplates_ResolveExpectedValues()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("maps/scenes.map", "# comment\nhero: res://hero.tscn\nui: res://ui/menu.tscn");
         fs.SeedFile("maps/templates.map", "hero_template: templates/hero.json");
         fs.SeedFile("templates/hero.json",
@@ -170,7 +170,7 @@ public class JsonAndMappingsTests
     [Fact]
     public void SndWorld_ResolveTemplate_MutationDoesNotPolluteTemplateCache()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("maps/templates.map", "hero_template: templates/hero.json");
         fs.SeedFile("templates/hero.json",
             """{"name":"TemplateHero","node":{"pairs":{"root":"hero"}}}""");
@@ -191,7 +191,7 @@ public class JsonAndMappingsTests
     [Fact]
     public void SndMappings_ResolveMetaListFromJsonArray_SupportsTemplateAndInlineMix()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("maps/templates.map", "enemy_template: templates/enemy.json");
         fs.SeedFile("templates/enemy.json",
             """
@@ -272,7 +272,7 @@ public class JsonAndMappingsTests
     [Fact]
     public void SndMappings_ResolveTemplate_AfterLoadTemplatesWithEmptyMap_Throws()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("maps/empty_templates.map", "# no entries\n");
         var io = TestFactory.CreateIoGateway(fs);
         var registry = TestFactory.CreateRegistry(new TypeStringMapping());
@@ -286,7 +286,7 @@ public class JsonAndMappingsTests
     [Fact]
     public void SndMappings_ResolveTemplate_InvalidJson_Throws()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("maps/templates.map", "bad_template: templates/bad.json");
         fs.SeedFile("templates/bad.json", "{ invalid-json");
         var io = TestFactory.CreateIoGateway(fs);

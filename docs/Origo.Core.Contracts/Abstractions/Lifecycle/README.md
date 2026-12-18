@@ -5,13 +5,6 @@
 ## Overview
 Defines abstract interfaces for session management. `ISessionManager` and `ISessionRun` provide the strategy layer with session access capabilities decoupled from concrete implementations. These interfaces reside in the Abstractions layer, ensuring `ISndEntity` (which declares `OwningSession`) does not depend on the Runtime layer.
 
-## Included Files
-
-| File | Responsibility |
-|------|------|
-| `ISessionManager.cs` | Session manager: create/destroy/find sessions, manage full lifecycle of foreground and background sessions |
-| `ISessionRun.cs` | Session runtime (does not inherit `IDisposable`; destruction goes through `ISessionManager.DestroySession` only): SessionBlackboard + entity operation facade (FindByName/GetEntities/Spawn/SpawnMany/RequestKillEntity) + SessionManager + LevelId + IsFrontSession + state machine container |
-
 ## ISessionManager Members
 
 | Member | Description |

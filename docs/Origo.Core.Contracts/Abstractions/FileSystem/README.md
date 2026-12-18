@@ -5,31 +5,6 @@
 ## Overview
 Defines the platform-independent file system abstraction interface `IFileSystem`. The Core layer has no awareness of the underlying file system (engine virtual paths, OS local paths); all path operations are handled by the implementation to correctly process platform-specific path semantics (such as Godot's `res://` and `user://` prefixes).
 
-## Included Files
-
-| File | Responsibility |
-|------|------|
-| `IFileSystem.cs` | Complete file system abstraction: read/write, enumeration, directory management, path joining |
-| `IPathResolver.cs` | Platform path computation: CombinePath, GetParentDirectory |
-
-## Interface Members
-
-| Method | Description |
-|------|------|
-| `Exists(path)` | Check if a file exists |
-| `DirectoryExists(path)` | Check if a directory exists |
-| `ReadAllText(path)` | Read entire file text |
-| `WriteAllText(path, content, overwrite)` | Write text; controllable overwrite behavior |
-| `Copy(src, dst, overwrite)` | Copy a file or directory |
-| `EnumerateFiles(dir, pattern, recursive)` | Enumerate files with search pattern and recursion |
-| `EnumerateDirectories(dir)` | Enumerate directories (non-recursive) |
-| `CreateDirectory(path)` | Create a directory (including parent directories) |
-| `Delete(path)` | Delete a file; silently ignored if non-existent |
-| `DeleteDirectory(path)` | Recursively delete a directory; silently ignored if non-existent |
-| `Rename(src, dst)` | Atomic rename/move |
-| `CombinePath(base, relative)` | Platform-correct path joining |
-| `GetParentDirectory(path)` | Get parent directory path |
-
 ## Design Decisions
 
 ### Why IFileSystem includes path operations

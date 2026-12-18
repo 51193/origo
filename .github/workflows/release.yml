@@ -425,24 +425,5 @@ jobs:
           target_commitish: ${{ steps.release-commit.outputs.sha }}
           files: ./artifacts/*
           generate_release_notes: true
-          # Mark at creation/finalization, not only in the later edit step:
-          # a cancelled/failed edit must not leave a snapshot as the stable
-          # repository Latest release.
+          # Mark at creation/finalization so a snapshot never becomes Latest.
           prerelease: ${{ inputs.snapshot || contains(steps.resolve-tag.outputs.tag, '-') }}
-
-      - name: Mark snapshot release as pre-release
-        # A boolean workflow input is a Boolean in the inputs context;
-        # comparing it with the string 'true' is always false. Any
-        # hyphenated tag is a snapshot, including one dispatched without
-        # snapshot=true, so it must never become the repository's Latest.
-        if: ${{ inputs.snapshot || contains(steps.resolve-tag.outputs.tag, '-') }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ steps.resolve-tag.outputs.tag }}
-        run: |
-          # The snapshot input and any hyphenated tag force a pre-release, so a
-          # snapshot can never take over as the repository's Latest release. Only
-          # a formal x.y.z tag pushed or released by hand keeps the state chosen
-          # on GitHub.
-          gh release edit "${TAG}" --prerelease
-          echo "Marked ${TAG} as a pre-release."

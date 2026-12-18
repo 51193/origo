@@ -5,14 +5,6 @@
 ## Overview
 Defines the string-stack state machine system. The state machine only stores strings; Push/Pop semantics are by associated strategy hooks. Also defines `IStateMachineContext` and `IStateMachineContainer`.
 
-## Included Files
-
-| File | Responsibility |
-|------|------|
-| `IStateMachine.cs` | String-stack state machine: Push/Pop/Peek/Snapshot + persistence |
-| `IStateMachineContext.cs` | Strategy hook runtime context: blackboard + scene + deferred queue |
-| `IStateMachineContainer.cs` | Container: CreateOrGet/TryGet/Remove/Clear |
-
 ## IStateMachine Members
 
 | Method | Description |

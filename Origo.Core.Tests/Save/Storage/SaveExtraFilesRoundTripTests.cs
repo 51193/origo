@@ -25,7 +25,7 @@ public class SaveExtraFilesRoundTripTests
     [Fact]
     public void CopyDirectoryFromSnapshot_SeededFiles_AllCopiedToCurrent()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
 
@@ -43,7 +43,7 @@ public class SaveExtraFilesRoundTripTests
     [Fact]
     public void CopyDirectoryFromSnapshot_SubdirectoryStructurePreserved()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
 
@@ -61,7 +61,7 @@ public class SaveExtraFilesRoundTripTests
     [Fact]
     public void CopyDirectoryFromSnapshot_SourceDirectoryDoesNotExist_ReturnsSilently()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
 
@@ -75,7 +75,7 @@ public class SaveExtraFilesRoundTripTests
     [Fact]
     public void CopyDirectoryFromSnapshot_EmptySourceDirectory_DoesNothing()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
 
@@ -97,7 +97,7 @@ public class SaveExtraFilesRoundTripTests
     [Fact]
     public void CopyDirectoryFromSnapshot_EmptySaveId_Throws()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
 
@@ -110,7 +110,7 @@ public class SaveExtraFilesRoundTripTests
     [Fact]
     public void CopyDirectoryFromSnapshot_EmptyDirName_Throws()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
 
@@ -125,7 +125,7 @@ public class SaveExtraFilesRoundTripTests
     [Fact]
     public void RestoreExtraFilesFromSourceSnapshot_CopiesAcrossStorageRoots()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var source = new DefaultSaveStorageService(
             metaAccess, dataSourceIo, pathResolver, "res://initial");
@@ -146,7 +146,7 @@ public class SaveExtraFilesRoundTripTests
     [Fact]
     public void RestoreExtraFilesFromSourceSnapshot_SourceWithoutExtra_ReturnsSilently()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var source = new DefaultSaveStorageService(
             metaAccess, dataSourceIo, pathResolver, "res://initial");
@@ -163,7 +163,7 @@ public class SaveExtraFilesRoundTripTests
     [Fact]
     public void RestoreExtraFilesFromSourceSnapshot_NullSource_Throws()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var destination = new DefaultSaveStorageService(
             metaAccess, dataSourceIo, pathResolver, "root");
@@ -175,7 +175,7 @@ public class SaveExtraFilesRoundTripTests
     [Fact]
     public void CopyDirectoryFromSnapshot_ExistingFilesInCurrent_Overwrites()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
 
@@ -404,7 +404,7 @@ public class SaveExtraFilesRoundTripTests
     [Fact]
     public void ComputeCombinedHash_NoExtraDirectoryAndEmptyExtraDirectory_ProduceSameHash()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         var payload = TestFactory.CreateMinimalPayload("001", "default");
@@ -421,7 +421,7 @@ public class SaveExtraFilesRoundTripTests
     [Fact]
     public void ComputeCombinedHash_ExtraFileContent_ProduceDifferentHashes()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         var payload = TestFactory.CreateMinimalPayload("001", "default");
@@ -471,7 +471,7 @@ public class SaveExtraFilesRoundTripTests
     [Fact]
     public void IdempotentSkip_UnchangedPayloadAndExtra_SkipHappens()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var logger = new TestLogger();
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root", new DefaultSavePathPolicy());
@@ -489,7 +489,7 @@ public class SaveExtraFilesRoundTripTests
     [Fact]
     public void RestoreExtraFilesFromSnapshot_CustomExtraDirectory_UsesPolicy()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var service = new DefaultSaveStorageService(
             metaAccess, dataSourceIo, pathResolver, "root", new CustomExtraPolicy());
@@ -504,7 +504,7 @@ public class SaveExtraFilesRoundTripTests
     [Fact]
     public void ComputeCombinedHash_CustomExtraDirectory_IncludesExtraData()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var handle = new SaveFileHandle(
             metaAccess, dataSourceIo, pathResolver, "root", new CustomExtraPolicy());
@@ -543,13 +543,13 @@ public class SaveExtraFilesRoundTripTests
 
     // ── Helpers ────────────────────────────────────────────────────────
 
-    private static SndContext CreateContextWithEntry(out TestMemoryFileSystem fs)
+    private static SndContext CreateContextWithEntry(out MemoryFileSystem fs)
     {
         var logger = new TestLogger();
         var host = new TestSndSceneHost();
         var tm = new TypeStringMapping();
         var bb = new Blackboard.Blackboard();
-        fs = new TestMemoryFileSystem();
+        fs = new MemoryFileSystem();
         var io = TestFactory.CreateIoGateway(fs);
         var metaAccess = TestFactory.CreateFileMetaAccess(fs);
         var pathResolver = TestFactory.CreatePathResolver(fs);

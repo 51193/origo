@@ -6,14 +6,6 @@
 
 The implementation layer for the `ILogger` interface. Provides two implementations: a production-ready structured log builder `LogMessageBuilder`, and `NullLogger` for testing or silent scenarios.
 
-## Included Files
-
-| File | Responsibility |
-|------|---------------|
-| `LogMessageBuilder.cs` | Fluent builder for structured log messages (context + elapsed time) |
-| `NullLogger.cs` | No-output log implementation, singleton pattern |
-| `Logger.cs` | `Logger<T>` generic wrapper: wraps any `ILogger` as `ILogger<T>`, automatically using `typeof(T).Name` as the tag |
-
 ## Implementation Details
 
 ### LogMessageBuilder

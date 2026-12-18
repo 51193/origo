@@ -6,25 +6,6 @@
 
 Defines the generic key-value blackboard interface `IBlackboard`, providing global/progress/session-level shared state for the Core layer. All blackboard operations maintain type safety through generic methods, internally using `TypedData` to preserve type information and ensure types are not lost after serialization/deserialization.
 
-## Included Files
-
-| File | Responsibility |
-|------|------|
-| `IBlackboard.cs` | Core blackboard interface: SetValue/Get/Clear/Keys + Serialize/Deserialize |
-
-## Interface Members
-
-| Method | Description |
-|------|------|
-| `SetValue<T>(string key, T value)` | Write a key-value pair, preserving full type information; a null of an unregistered reference type throws `ArgumentNullException` (null of a registered reference kind such as `string` remains supported) |
-| `TryGet<T>(string key)` | Safe read: returns a `(found, T? value)` tuple. A stored null of a registered reference kind (for example `string`) reports `found = true` with a null value; the nullable result tells callers that a found value may still be null |
-| `Clear()` | Clear all key-value entries |
-| `Remove(string key)` | Remove the entry for the given key if present; returns `true` when removed |
-| `ContainsKey(string key)` | Returns whether an entry exists for the given key |
-| `GetKeys()` | Returns a snapshot of the stored key names; later changes do not affect it |
-| `SerializeAll()` | Export all entries as a `TypedData` dictionary for persistence |
-| `DeserializeAll(...)` | Restore all entries from a persistence dictionary, replacing current contents |
-
 ## Design Decisions
 
 ### Why use TypedData to wrap values

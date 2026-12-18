@@ -438,7 +438,7 @@ public class DataSourceFactoryTests
     [Fact]
     public void FileMetaAccess_DirectoryExists_RejectsNullOrWhitespacePath()
     {
-        var metaAccess = new FileMetaAccess(new TestMemoryFileSystem());
+        var metaAccess = new FileMetaAccess(new MemoryFileSystem());
 
         Assert.Throws<ArgumentException>(() => metaAccess.DirectoryExists(null!));
         Assert.Throws<ArgumentException>(() => metaAccess.DirectoryExists("   "));

@@ -125,7 +125,8 @@ internal partial class GodotSndManager
         var comparer = EqualityComparer<T>.Default;
         foreach (var entity in _collection.GetEntities())
         {
-            if (entity.TryGetData<T>(dataKey, out var actual) && comparer.Equals(actual!, expectedValue))
+            var (found, actual) = entity.TryGetData<T>(dataKey);
+            if (found && comparer.Equals(actual!, expectedValue))
                 result.Add(entity);
         }
 
@@ -211,7 +212,7 @@ internal partial class GodotSndManager
     /// </summary>
     public override void _ExitTree()
     {
-        if (Context is not null && Context.State.Blackboard.ProgressBlackboard is not null)
+        if (Context is not null && Context.State.ProgressBlackboard is not null)
         {
             try
             {

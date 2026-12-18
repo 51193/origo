@@ -108,7 +108,7 @@ public class StateMachineIntegrationTests
             .WithStrategy(() => new ProgressTopologyPoisonStrategy())
             .Build();
 
-        var sm = harness.Context.StateMachines.GetProgressStateMachines()!
+        var sm = harness.Context.StateFacet.ProgressStateMachines!
             .CreateOrGet("flow", "test.int.sm.progress_topology_poison", "test.int.sm.progress_topology_poison");
         sm.Push("loaded");
         harness.DriveFrame();
@@ -247,7 +247,7 @@ public class StateMachineIntegrationTests
         HookRecordingStateMachineStrategy.Events = events;
         try
         {
-            var sm = harness.Context.StateMachines.GetProgressStateMachines()!
+            var sm = harness.Context.StateFacet.ProgressStateMachines!
                 .CreateOrGet("flow", "test.int.sm.hook_recorder", "test.int.sm.hook_recorder");
             sm.Push("in_game");
             harness.DriveFrame();
@@ -275,7 +275,7 @@ public class StateMachineIntegrationTests
         ProgressQuitSceneProbeStrategy.Events = events;
         try
         {
-            var sm = harness.Context.StateMachines.GetProgressStateMachines()!
+            var sm = harness.Context.StateFacet.ProgressStateMachines!
                 .CreateOrGet("quit_probe", "test.int.sm.progress_quit_scene", "test.int.sm.progress_quit_scene");
             sm.Push("in_game");
 

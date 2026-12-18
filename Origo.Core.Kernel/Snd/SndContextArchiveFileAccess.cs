@@ -18,7 +18,7 @@ internal sealed class SndContextArchiveFileAccess(
     DataSourceConverterRegistry converterRegistry,
     IPathResolver pathResolver,
     string saveRootPath,
-    ISavePathPolicy savePathPolicy) : ISndArchiveFileAccess
+    ISavePathPolicy savePathPolicy) : IStrategyArchiveWriteAccess
 {
     /// <inheritdoc/>
     public DataSourceNode ReadFile(string relativePath)

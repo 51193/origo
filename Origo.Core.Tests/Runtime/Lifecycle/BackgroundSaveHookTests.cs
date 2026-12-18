@@ -94,7 +94,7 @@ public class BackgroundSaveHookTests
         harness.Context.Save.RequestSaveGame("bg_throwing_topology_save");
         Assert.Throws<InvalidOperationException>(() => harness.Context.FlushFrame());
 
-        var (found, topology) = ((ISndContext)harness.Context).State.Blackboard.ProgressBlackboard!
+        var (found, topology) = ((ISndContext)harness.Context).State.ProgressBlackboard!
             .TryGet<string>(WellKnownKeys.SessionTopology);
         Assert.True(found);
         Assert.Contains(ISessionManager.ForegroundKey, topology!, StringComparison.Ordinal);
@@ -116,7 +116,7 @@ public class BackgroundSaveHookTests
         context.Save.RequestSaveGame("fg_throwing_topology_save");
         Assert.Throws<InvalidOperationException>(() => context.FlushFrame());
 
-        var (found, topology) = ((ISndContext)context).State.Blackboard.ProgressBlackboard!
+        var (found, topology) = ((ISndContext)context).State.ProgressBlackboard!
             .TryGet<string>(WellKnownKeys.SessionTopology);
         Assert.True(found);
         Assert.Contains(ISessionManager.ForegroundKey, topology!, StringComparison.Ordinal);

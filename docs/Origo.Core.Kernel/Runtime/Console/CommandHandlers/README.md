@@ -5,27 +5,6 @@
 ## Overview
 Concrete built-in console command handlers. All are `internal`, registered via `OrigoConsole`.
 
-## Included Files
-
-| File | Command | Function |
-|------|------|------|
-| `HelpCommandHandler.cs` | `help` | Lists all registered commands |
-| `BlackboardGetCommandHandler.cs` | `bb_get` | Reads key value from blackboard layer |
-| `BlackboardSetCommandHandler.cs` | `bb_set` | Writes value (auto-infer type) |
-| `BlackboardKeysCommandHandler.cs` | `bb_keys` | Lists all key names in a layer |
-| `SpawnTemplateCommandHandler.cs` | `spawn` | Spawns entity from template |
-| `FindEntityCommandHandler.cs` | `find_entity` | Finds entity by name, shows node info |
-| `KillAllCommandHandler.cs` | `kill_all` | Marks all entities for destruction (end of frame) |
-| `SndCountCommandHandler.cs` | `snd_count` | Displays entity count |
-| `GetEntityDataCommandHandler.cs` | `entity_get_data` | Reads entity data (value + type) |
-| `SetEntityDataCommandHandler.cs` | `entity_set_data` | Sets entity data (preserves existing type; non-finite float literals are rejected) |
-| `InvokeStrategyCommandHandler.cs` | `invoke_strategy` | Invokes active strategy with optional JSON input |
-| `ListSavesCommandHandler.cs` | `list_saves` | Lists save slots and display metadata |
-| `SaveGameCommandHandler.cs` | `save` | Queues a save request for the named slot |
-| `LoadGameCommandHandler.cs` | `load` | Validates that the slot exists, then queues a load request |
-| `DeleteSaveCommandHandler.cs` | `delete_save` | Deletes an inactive slot and its `.tmp`/`.bak` remnants |
-| `SwitchLevelCommandHandler.cs` | `switch_level` | Queues a foreground-level switch request |
-
 ## Command Details
 
 ### bb_get

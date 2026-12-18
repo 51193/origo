@@ -227,17 +227,17 @@ public class EntityKillTests
         KillProbeStrategy.Events = [];
         try
         {
-            ctx.Deferred.EnqueueBusinessDeferred(() =>
+            ctx.RuntimeFacet.EnqueueBusinessDeferred(() =>
             {
                 events.Add("business:mark_a");
                 session.RequestKillEntity("A");
             });
-            ctx.Deferred.EnqueueBusinessDeferred(() =>
+            ctx.RuntimeFacet.EnqueueBusinessDeferred(() =>
             {
                 events.Add("business:mark_b");
                 session.RequestKillEntity("B");
             });
-            ctx.Deferred.EnqueueBusinessDeferred(() => events.Add("business:after_marks"));
+            ctx.RuntimeFacet.EnqueueBusinessDeferred(() => events.Add("business:after_marks"));
 
             ctx.FlushFrame();
 
@@ -384,7 +384,7 @@ public class EntityKillTests
         var world = TestFactory.CreateSndWorld(logger: logger);
         world.RegisterStrategy(() => new QuitProbeStrategy());
         host.BindWorld(world);
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var dataSourceIo = DataSourceFactory.CreateDefaultIoGateway(fs);
         var metaAccess = DataSourceFactory.CreateFileMetaAccess(fs);
         var pathResolver = DataSourceFactory.CreatePathResolver(fs);
@@ -504,7 +504,7 @@ public class EntityKillTests
         if (registerThrowingBeforeDead)
             world.RegisterStrategy(() => new ThrowingBeforeDeadStrategy());
         host.BindWorld(world);
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("entry.json", "{ \"levels\": { \"main_menu\": { \"snd_scene\": \"res://levels/main_menu.json\" } }, \"main_menu_level\": \"main_menu\" }");
         fs.SeedFile("res://levels/main_menu.json", "[]"); ;
         var io = DataSourceFactory.CreateDefaultIoGateway(fs);
@@ -568,7 +568,7 @@ public class EntityKillTests
         var world = TestFactory.CreateSndWorld(logger: logger);
         world.RegisterStrategy(() => new KillProbeStrategy());
         host.BindWorld(world);
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("entry.json", "{ \"levels\": { \"main_menu\": { \"snd_scene\": \"res://levels/main_menu.json\" } }, \"main_menu_level\": \"main_menu\" }");
         fs.SeedFile("res://levels/main_menu.json", "[]"); ;
         var io = DataSourceFactory.CreateDefaultIoGateway(fs);
@@ -595,7 +595,7 @@ public class EntityKillTests
     {
         var logger = new TestLogger();
         var runtime = TestFactory.CreateRuntime(logger, new TestSndSceneHost());
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var entryJson = """
                         {
                           "levels": {
@@ -634,7 +634,7 @@ public class EntityKillTests
             host,
             new TypeStringMapping(),
             DataSourceFactory.CreateDefaultRegistry(new TypeStringMapping()),
-            DataSourceFactory.CreateDefaultIoGateway(new TestMemoryFileSystem()),
+            DataSourceFactory.CreateDefaultIoGateway(new MemoryFileSystem()),
             new Blackboard.Blackboard(),
             input,
             output);

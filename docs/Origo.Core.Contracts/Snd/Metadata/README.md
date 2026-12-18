@@ -6,19 +6,6 @@
 
 The data model for SND entity metadata. These models are pure data containers with no business logic, serving solely as the standard contract for passing entity information between subsystems of the Core layer. Used for serialization/deserialization, network transmission, and save storage.
 
-## Included Files
-
-| File | Responsibility |
-|------|---------------|
-| `TypedData.cs` | Inline storage struct with type information (`readonly partial struct`); the `internal` `RegisterKind()` method is called by generated module initializers |
-| `SndMetaFluentBuilder.cs` | SND entity metadata fluent builder; new builders emit recoverable Node/Strategy/Data sections by default and provide a fluent observer-binding API |
-| `SndInlineTypesAttribute.cs` | Assembly-level attribute declaring which types are stored inline in TypedData + optional `StartKind` offset |
-| `TypedDataLayeredRegistry.cs` | Multi-layer adapter extension points: KindResolver / FromObject / ToObject delegate chain registration |
-| `DataMetaData.cs` | Entity data dictionary container |
-| `NodeMetaData.cs` | Node metadata (logical name → resource ID mapping) |
-| `StrategyMetaData.cs` | Strategy index lists |
-| `SndMetaData.cs` | Entity metadata aggregate: Name + Node + Strategy + Data |
-
 ## Model Details
 
 ### TypedData

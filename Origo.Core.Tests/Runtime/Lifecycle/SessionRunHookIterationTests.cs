@@ -111,11 +111,11 @@ public class SessionRunHookIterationTests
         Assert.Contains("did not converge", ex.Message, StringComparison.Ordinal);
     }
 
-    private static (SndContext ctx, TestMemoryFileSystem fs, TestLogger logger) CreateContext()
+    private static (SndContext ctx, MemoryFileSystem fs, TestLogger logger) CreateContext()
     {
         var logger = new TestLogger();
         var host = new LiveViewSndSceneHost(logger);
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("res://entry/entry.json",
             "{ \"levels\": { \"main_menu\": { \"snd_scene\": \"res://levels/main_menu.json\" } }, \"main_menu_level\": \"main_menu\" }");
         fs.SeedFile("res://levels/main_menu.json", "[]");
@@ -191,83 +191,4 @@ public class SessionRunHookIterationTests
     }
 
     // ── Live-view scene host: GetEntities returns the backing list ─────
-
-    private sealed class LiveViewSndSceneHost : ISndSceneHost, ISndContextAttachableSceneHost, IOwningSessionBindable
-    {
-        private readonly ILogger _logger;
-        private readonly List<ISndEntity> _entities = [];
-        private readonly HashSet<string> _pendingKill = [];
-        private SndWorld? _world;
-        private SndHookContexts? _hookContexts;
-        private ISessionRun? _session;
-
-        internal LiveViewSndSceneHost(ILogger logger) => _logger = logger;
-
-        internal void BindWorld(SndWorld world) => _world = world;
-
-        public void BindContext(ISndContext context, SndHookContexts hookContexts)
-        {
-            ArgumentNullException.ThrowIfNull(context);
-            _hookContexts = hookContexts;
-        }
-
-        public void SetOwningSession(ISessionRun session) => _session = session;
-
-        public ISndEntity CreateEntity(SndMetaData metaData)
-        {
-            var topology = new ObserverTopology(_world!.StrategyPool, _logger);
-            var contexts = _hookContexts
-                           ?? throw new InvalidOperationException("Strategy hook contexts are not bound.");
-            topology.BindContext(contexts.Strategy);
-            var entity = _world.CreateEntity(new TestNodeFactory(), contexts, _logger, topology);
-            entity.Name = metaData.Name;
-            _entities.Add(entity);
-            ((IEntityLifecycle)entity).RecoverForLifecycle(metaData);
-            if (_session is not null)
-                entity.BindSession(_session);
-            return entity;
-        }
-
-        public IReadOnlyCollection<ISndEntity> GetEntities() => _entities;
-
-        public ISndEntity? FindByName(string name) =>
-            _entities.FirstOrDefault(e => string.Equals(e.Name, name, StringComparison.Ordinal));
-        public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByData<T>(string dataKey, T expectedValue) => [];
-        public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByStrategy(string strategyIndex) => [];
-
-        public IReadOnlyList<SndMetaData> BuildMetaList() =>
-            [.. _entities.Select(e => ((IEntityLifecycle)e).BuildMetaData())];
-
-        public void RecoverFromMetaList(IEnumerable<SndMetaData> metaList)
-        {
-            foreach (var meta in metaList)
-                CreateEntity(meta);
-        }
-
-        public void RemoveAllEntities()
-        {
-            _entities.Clear();
-            _pendingKill.Clear();
-        }
-
-        public void RemoveEntity(string name)
-        {
-            var entity = FindByName(name)
-                         ?? throw new InvalidOperationException($"No entity with name '{name}'.");
-            _entities.Remove(entity);
-            _pendingKill.Remove(name);
-        }
-
-        public void RequestKillEntity(string name)
-        {
-            if (FindByName(name) is null)
-                throw new InvalidOperationException($"No entity with name '{name}'.");
-            if (!_pendingKill.Add(name))
-                throw new InvalidOperationException($"Entity '{name}' is already pending kill.");
-        }
-
-        public void ProcessAll(double delta)
-        {
-        }
-    }
 }

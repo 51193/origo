@@ -5,20 +5,6 @@
 ## Overview
 Role interface decomposition of ISndContext. The Snd role interfaces plus `IStateMachineContext` (from the StateMachine module) are decomposed by responsibility (ISP). ISndContext does not inherit any role interfaces; all capabilities are accessed through typed companion properties.
 
-## Included Files
-
-| File | Responsibility |
-|------|------|
-| `ISndBlackboardAccess.cs` | System + progress-level blackboard access |
-| `ISndDeferredActions.cs` | Deferred action queue: enqueue + pending-persistence count + persistence-idle state |
-| `ISndTemplateAccess.cs` | Template load/reload, deep clone by key, JSON entity-list resolution (including template shorthand) |
-| `ISndConsoleAccess.cs` | Console command submit/output subscribe/output unsubscribe |
-| `ISndStateMachineAccess.cs` | Progress-level state machine container. Returns `IStateMachineContainer?` |
-| `ISndSaveOperations.cs` | Save list/read/write/delete + level switch + continue + meta contributor |
-| `ISndLifecycleOperations.cs` | Bootstrap completion state + Continue/Initial/MainMenu entry points |
-| `ISndFileAccess.cs` | File access: structured + strongly-typed + exists. All via IDataSourceIoGateway boundary |
-| `ISndArchiveFileAccess.cs` | In-save file access: structured + strongly-typed + exists + delete |
-
 ## ISndContext Companion Properties
 
 ISndContext declares only the two lifecycle methods and the typed companion properties:
@@ -27,7 +13,6 @@ ISndContext declares only the two lifecycle methods and the typed companion prop
 |------|------|
 | `Bootstrap()` | Entry point: strategy discovery → ordering validation and registration freeze → alias/template loading → entry save loading |
 | `Shutdown()` | Idempotent teardown: run progress/session quit hooks, release the active progress run, and delete the temporary `current/` working directory; later bootstrap and persistence mutations fail explicitly. Rejected while a load/save/change-level workflow is in progress, from a `BeforeSave` or `BeforeQuit` hook phase, or during level-switch teardown |
-
 
 ISndContext does not inherit any role interfaces; all capabilities are accessed through typed companion properties:
 

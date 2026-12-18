@@ -23,7 +23,7 @@ public class SndContextWorkflowTests
 {
     /// <summary>Helper: seed a complete save snapshot under root/save_{saveId}/.</summary>
     private static void SeedSaveSnapshot(
-        TestMemoryFileSystem fs,
+        MemoryFileSystem fs,
         string root,
         string saveId,
         string activeLevelId,
@@ -38,7 +38,7 @@ public class SndContextWorkflowTests
         fs.SeedFile($"{levelDir}/session_state_machines.json", """{"machines":[]}""");
     }
 
-    private static void SeedInitialSave(TestMemoryFileSystem fs, string initialRoot, string levelId = "default")
+    private static void SeedInitialSave(MemoryFileSystem fs, string initialRoot, string levelId = "default")
     {
         var saveDir = $"{initialRoot}/save_000";
         var levelDir = $"{saveDir}/level_{levelId}";
@@ -127,7 +127,7 @@ public class SndContextWorkflowTests
     {
         var ctx = CreateContext(out var fs, out _);
         SeedSaveSnapshot(fs, "root", "active_slot", "default");
-        ctx.Blackboard.SystemBlackboard.SetValue(WellKnownKeys.ActiveSaveId, "active_slot");
+        ctx.StateFacet.SystemBlackboard.SetValue(WellKnownKeys.ActiveSaveId, "active_slot");
 
         var ex = Assert.Throws<InvalidOperationException>(() => ctx.Save.DeleteSave("active_slot"));
 
@@ -140,7 +140,7 @@ public class SndContextWorkflowTests
     {
         var ctx = CreateContext(out var fs, out _);
         SeedSaveSnapshot(fs, "root", "active_slot", "default");
-        ctx.Blackboard.SystemBlackboard.SetValue(WellKnownKeys.ActiveSaveId, "Active_Slot");
+        ctx.StateFacet.SystemBlackboard.SetValue(WellKnownKeys.ActiveSaveId, "Active_Slot");
 
         var ex = Assert.Throws<InvalidOperationException>(() => ctx.Save.DeleteSave("active_slot"));
 
@@ -247,12 +247,12 @@ public class SndContextWorkflowTests
         var ctx = CreateContext(out var fs, out _);
         SetupProgressRun(ctx, fs);
         fs.SeedFile("root/current/shutdown_probe.txt", "probe");
-        Assert.NotNull(ctx.Blackboard.ProgressBlackboard);
+        Assert.NotNull(ctx.StateFacet.ProgressBlackboard);
         Assert.True(fs.DirectoryExists("root/current"));
 
         ctx.Shutdown();
 
-        Assert.Null(ctx.Blackboard.ProgressBlackboard);
+        Assert.Null(ctx.StateFacet.ProgressBlackboard);
         Assert.False(fs.DirectoryExists("root/current"));
         ctx.Shutdown();
         Assert.Throws<InvalidOperationException>(() => ctx.Bootstrap());
@@ -277,7 +277,7 @@ public class SndContextWorkflowTests
             new Origo.Core.Blackboard.Blackboard(),
             input,
             new ConsoleOutputChannel());
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var ctx = new SndContext(new SndContextParameters(
             runtime,
             TestFactory.CreateIoGateway(fs),
@@ -308,7 +308,7 @@ public class SndContextWorkflowTests
             new Origo.Core.Blackboard.Blackboard(),
             input,
             new ConsoleOutputChannel());
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var ctx = new SndContext(new SndContextParameters(
             runtime,
             TestFactory.CreateIoGateway(fs),
@@ -330,8 +330,8 @@ public class SndContextWorkflowTests
         input.QueueSaveOnClear = true;
         ctx.Shutdown();
 
-        Assert.Equal(0, ctx.Deferred.GetPendingPersistenceRequestCount());
-        Assert.True(ctx.Deferred.IsPersistenceIdle);
+        Assert.Equal(0, ctx.RuntimeFacet.GetPendingPersistenceRequestCount());
+        Assert.True(ctx.RuntimeFacet.IsPersistenceIdle);
         Assert.False(fs.DirectoryExists("root/save_queued_by_console_clear"));
         Assert.Null(Record.Exception(() => ctx.FlushFrame()));
         Assert.Throws<InvalidOperationException>(() => ctx.Bootstrap());
@@ -407,7 +407,7 @@ public class SndContextWorkflowTests
         ctx.FlushFrame();
 
         Assert.True(fs.Exists("root/save_slot_01/progress.json"));
-        var (found, saveId) = ctx.Blackboard.SystemBlackboard.TryGet<string>(WellKnownKeys.ActiveSaveId);
+        var (found, saveId) = ctx.StateFacet.SystemBlackboard.TryGet<string>(WellKnownKeys.ActiveSaveId);
         Assert.True(found);
         Assert.Equal("slot_01", saveId);
     }
@@ -420,9 +420,9 @@ public class SndContextWorkflowTests
 
         ctx.Save.RequestSaveGame("slot_02");
         // Before flush, count should be > 0
-        Assert.True(ctx.Deferred.GetPendingPersistenceRequestCount() > 0);
+        Assert.True(ctx.RuntimeFacet.GetPendingPersistenceRequestCount() > 0);
         ctx.FlushFrame();
-        Assert.Equal(0, ctx.Deferred.GetPendingPersistenceRequestCount());
+        Assert.Equal(0, ctx.RuntimeFacet.GetPendingPersistenceRequestCount());
     }
 
     // ── RequestSaveGameAuto ──
@@ -477,9 +477,9 @@ public class SndContextWorkflowTests
         ctx.Save.RequestLoadGame("save1");
         ctx.FlushFrame();
 
-        Assert.NotNull(ctx.Blackboard.ProgressBlackboard);
+        Assert.NotNull(ctx.StateFacet.ProgressBlackboard);
         Assert.NotNull(ctx.Runtime.SessionManager.ForegroundSession);
-        var (found, saveId) = ctx.Blackboard.SystemBlackboard.TryGet<string>(WellKnownKeys.ActiveSaveId);
+        var (found, saveId) = ctx.StateFacet.SystemBlackboard.TryGet<string>(WellKnownKeys.ActiveSaveId);
         Assert.True(found);
         Assert.Equal("save1", saveId);
     }
@@ -491,9 +491,9 @@ public class SndContextWorkflowTests
         SeedSaveSnapshot(fs, "root", "save2", "default");
 
         ctx.Save.RequestLoadGame("save2");
-        Assert.True(ctx.Deferred.GetPendingPersistenceRequestCount() > 0);
+        Assert.True(ctx.RuntimeFacet.GetPendingPersistenceRequestCount() > 0);
         ctx.FlushFrame();
-        Assert.Equal(0, ctx.Deferred.GetPendingPersistenceRequestCount());
+        Assert.Equal(0, ctx.RuntimeFacet.GetPendingPersistenceRequestCount());
     }
 
     // ── HasContinueData / SetContinueTarget / RequestContinueGame ──
@@ -549,7 +549,7 @@ public class SndContextWorkflowTests
         Assert.True(ctx.Lifecycle.RequestContinueGame());
         ctx.FlushFrame();
 
-        Assert.NotNull(ctx.Blackboard.ProgressBlackboard);
+        Assert.NotNull(ctx.StateFacet.ProgressBlackboard);
         Assert.NotNull(ctx.Runtime.SessionManager.ForegroundSession);
     }
 
@@ -558,13 +558,13 @@ public class SndContextWorkflowTests
     {
         var ctx = CreateContext(out var fs, out _);
         SeedSaveSnapshot(fs, "root", "slot", "default");
-        ctx.Blackboard.SystemBlackboard.SetValue(WellKnownKeys.ActiveSaveId, "Slot");
+        ctx.StateFacet.SystemBlackboard.SetValue(WellKnownKeys.ActiveSaveId, "Slot");
 
         Assert.True(ctx.Lifecycle.HasContinueData());
         Assert.True(ctx.Lifecycle.RequestContinueGame());
         ctx.FlushFrame();
 
-        Assert.NotNull(ctx.Blackboard.ProgressBlackboard);
+        Assert.NotNull(ctx.StateFacet.ProgressBlackboard);
         Assert.NotNull(ctx.Runtime.SessionManager.ForegroundSession);
     }
 
@@ -579,10 +579,10 @@ public class SndContextWorkflowTests
         ctx.Lifecycle.RequestLoadInitialSave();
         ctx.FlushFrame();
 
-        Assert.NotNull(ctx.Blackboard.ProgressBlackboard);
+        Assert.NotNull(ctx.StateFacet.ProgressBlackboard);
         Assert.NotNull(ctx.Runtime.SessionManager.ForegroundSession);
         // After initial load, active save id should be cleared
-        var (found, saveId) = ctx.Blackboard.SystemBlackboard.TryGet<string>(WellKnownKeys.ActiveSaveId);
+        var (found, saveId) = ctx.StateFacet.SystemBlackboard.TryGet<string>(WellKnownKeys.ActiveSaveId);
         Assert.True(found);
         Assert.Equal(string.Empty, saveId);
     }
@@ -596,7 +596,7 @@ public class SndContextWorkflowTests
         // mount path does; otherwise they join the new session and are persisted
         // as phantom entities on the next save.
         var logger = new TestLogger();
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var host = new FullMemorySndSceneHost(logger);
         var runtime = TestFactory.CreateRuntime(
             logger, host, new TypeStringMapping(), new Blackboard.Blackboard(), fs);
@@ -644,7 +644,7 @@ public class SndContextWorkflowTests
         var logger = new TestLogger();
         var host = new TestSndSceneHost();
         var runtime = TestFactory.CreateRuntime(logger, host);
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var io = TestFactory.CreateIoGateway(fs);
         var metaAccess = TestFactory.CreateFileMetaAccess(fs);
         var pathResolver = TestFactory.CreatePathResolver(fs);
@@ -729,7 +729,7 @@ public class SndContextWorkflowTests
     {
         var logger = new TestLogger();
         var host = new TestSndSceneHost();
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         SeedTemplate(fs, "tmpl_a", "OriginalName");
         var runtime = TestFactory.CreateRuntime(logger, host, new TypeStringMapping(),
             new Blackboard.Blackboard(), fs);
@@ -749,7 +749,7 @@ public class SndContextWorkflowTests
     {
         var logger = new TestLogger();
         var host = new TestSndSceneHost();
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         SeedTemplate(fs, "tmpl_b", "KeepMe");
         var runtime = TestFactory.CreateRuntime(logger, host, new TypeStringMapping(),
             new Blackboard.Blackboard(), fs);
@@ -763,7 +763,7 @@ public class SndContextWorkflowTests
         Assert.Equal("KeepMe", cloned.Name);
     }
 
-    private static void SeedTemplate(TestMemoryFileSystem fs, string alias, string name)
+    private static void SeedTemplate(MemoryFileSystem fs, string alias, string name)
     {
         fs.SeedFile("maps/templates.map", $"{alias}: templates/{alias}.json");
         fs.SeedFile($"templates/{alias}.json",
@@ -783,22 +783,22 @@ public class SndContextWorkflowTests
     public void TrySubmitConsoleCommand_ReturnsFalseForEmptyCommand()
     {
         var ctx = CreateContext(out _, out _);
-        Assert.False(ctx.ConsoleAccess.TrySubmitConsoleCommand(""));
-        Assert.False(ctx.ConsoleAccess.TrySubmitConsoleCommand("   "));
+        Assert.False(ctx.RuntimeFacet.TrySubmitConsoleCommand(""));
+        Assert.False(ctx.RuntimeFacet.TrySubmitConsoleCommand("   "));
     }
 
     [Fact]
     public void TrySubmitConsoleCommand_ReturnsTrueWhenConsoleInputExists()
     {
         var ctx = CreateContextWithConsole(out _, out _, out _);
-        Assert.True(ctx.ConsoleAccess.TrySubmitConsoleCommand("snd_count"));
+        Assert.True(ctx.RuntimeFacet.TrySubmitConsoleCommand("snd_count"));
     }
 
     [Fact]
     public void TrySubmitConsoleCommand_ReturnsFalseWhenNoConsoleInput()
     {
         var ctx = CreateContext(out _, out _);
-        Assert.False(ctx.ConsoleAccess.TrySubmitConsoleCommand("snd_count"));
+        Assert.False(ctx.RuntimeFacet.TrySubmitConsoleCommand("snd_count"));
     }
 
     [Fact]
@@ -808,7 +808,7 @@ public class SndContextWorkflowTests
         var received = new List<string>();
         output.Subscribe(line => received.Add(line));
 
-        ctx.ConsoleAccess.TrySubmitConsoleCommand("snd_count");
+        ctx.RuntimeFacet.TrySubmitConsoleCommand("snd_count");
         ((IOrigoFrameDriver)ctx.Runtime).DriveFrame(0);
 
         Assert.Contains(received, s => s.Contains("Snd count:"));
@@ -818,7 +818,7 @@ public class SndContextWorkflowTests
     public void SubscribeConsoleOutput_ReturnsPositiveId()
     {
         var ctx = CreateContextWithConsole(out _, out _, out _);
-        var id = ctx.ConsoleAccess.SubscribeConsoleOutput(_ => { });
+        var id = ctx.RuntimeFacet.SubscribeConsoleOutput(_ => { });
         Assert.True(id > 0);
     }
 
@@ -826,7 +826,7 @@ public class SndContextWorkflowTests
     public void SubscribeConsoleOutput_ThrowsWhenNoChannel()
     {
         var ctx = CreateContext(out _, out _);
-        var ex = Assert.Throws<InvalidOperationException>(() => ctx.ConsoleAccess.SubscribeConsoleOutput(_ => { }));
+        var ex = Assert.Throws<InvalidOperationException>(() => ctx.RuntimeFacet.SubscribeConsoleOutput(_ => { }));
         Assert.Contains("Console", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -835,8 +835,8 @@ public class SndContextWorkflowTests
     {
         var ctx = CreateContextWithConsole(out _, out _, out var output);
         var received = new List<string>();
-        var subId = ctx.ConsoleAccess.SubscribeConsoleOutput(line => received.Add(line));
-        ctx.ConsoleAccess.UnsubscribeConsoleOutput(subId);
+        var subId = ctx.RuntimeFacet.SubscribeConsoleOutput(line => received.Add(line));
+        ctx.RuntimeFacet.UnsubscribeConsoleOutput(subId);
 
         output.Publish("test");
         Assert.Empty(received);
@@ -847,7 +847,7 @@ public class SndContextWorkflowTests
     {
         var ctx = CreateContextWithConsole(out _, out _, out _);
 
-        var ex = Record.Exception(() => ctx.ConsoleAccess.UnsubscribeConsoleOutput(0));
+        var ex = Record.Exception(() => ctx.RuntimeFacet.UnsubscribeConsoleOutput(0));
         Assert.Null(ex);
     }
 
@@ -856,7 +856,7 @@ public class SndContextWorkflowTests
     {
         var ctx = CreateContextWithConsole(out _, out _, out _);
 
-        var ex = Record.Exception(() => ctx.ConsoleAccess.UnsubscribeConsoleOutput(-1));
+        var ex = Record.Exception(() => ctx.RuntimeFacet.UnsubscribeConsoleOutput(-1));
         Assert.Null(ex);
     }
 
@@ -866,7 +866,7 @@ public class SndContextWorkflowTests
     public void GetPendingPersistenceRequestCount_InitiallyZero()
     {
         var ctx = CreateContext(out _, out _);
-        Assert.Equal(0, ctx.Deferred.GetPendingPersistenceRequestCount());
+        Assert.Equal(0, ctx.RuntimeFacet.GetPendingPersistenceRequestCount());
     }
 
     [Fact]
@@ -874,7 +874,7 @@ public class SndContextWorkflowTests
     {
         var ctx = CreateContext(out _, out _);
         var executed = false;
-        ctx.Deferred.EnqueueBusinessDeferred(() => executed = true);
+        ctx.RuntimeFacet.EnqueueBusinessDeferred(() => executed = true);
         Assert.False(executed);
         ctx.FlushFrame();
         Assert.True(executed);
@@ -886,7 +886,7 @@ public class SndContextWorkflowTests
     public void GetProgressStateMachines_NullWhenNoProgress()
     {
         var ctx = CreateContext(out _, out _);
-        Assert.Null(ctx.StateMachines.GetProgressStateMachines());
+        Assert.Null(ctx.StateFacet.ProgressStateMachines);
     }
 
     [Fact]
@@ -894,7 +894,7 @@ public class SndContextWorkflowTests
     {
         var ctx = CreateContext(out var fs, out _);
         SetupProgressRun(ctx, fs);
-        Assert.NotNull(ctx.StateMachines.GetProgressStateMachines());
+        Assert.NotNull(ctx.StateFacet.ProgressStateMachines);
     }
 
     // ── SndContext constructor validation ──
@@ -902,7 +902,7 @@ public class SndContextWorkflowTests
     [Fact]
     public void Constructor_ThrowsOnNullRuntime()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var io = TestFactory.CreateIoGateway(fs);
         var metaAccess = TestFactory.CreateFileMetaAccess(fs);
         var pathResolver = TestFactory.CreatePathResolver(fs);
@@ -911,10 +911,10 @@ public class SndContextWorkflowTests
     }
 
     [Fact]
-    public void Constructor_ThrowsOnNullFileSystem()
+    public void Constructor_ThrowsOnMemoryFileSystem()
     {
         var runtime = TestFactory.CreateRuntime();
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var metaAccess = TestFactory.CreateFileMetaAccess(fs);
         var pathResolver = TestFactory.CreatePathResolver(fs);
         Assert.Throws<ArgumentNullException>(() =>
@@ -925,7 +925,7 @@ public class SndContextWorkflowTests
     public void Constructor_ThrowsOnEmptySaveRootPath()
     {
         var runtime = TestFactory.CreateRuntime();
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var io = TestFactory.CreateIoGateway(fs);
         var metaAccess = TestFactory.CreateFileMetaAccess(fs);
         var pathResolver = TestFactory.CreatePathResolver(fs);
@@ -937,7 +937,7 @@ public class SndContextWorkflowTests
     public void Constructor_ThrowsOnEmptyInitialSaveRootPath()
     {
         var runtime = TestFactory.CreateRuntime();
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var io = TestFactory.CreateIoGateway(fs);
         var metaAccess = TestFactory.CreateFileMetaAccess(fs);
         var pathResolver = TestFactory.CreatePathResolver(fs);
@@ -949,7 +949,7 @@ public class SndContextWorkflowTests
     public void Constructor_ThrowsOnEmptyEntryConfigPath()
     {
         var runtime = TestFactory.CreateRuntime();
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var io = TestFactory.CreateIoGateway(fs);
         var metaAccess = TestFactory.CreateFileMetaAccess(fs);
         var pathResolver = TestFactory.CreatePathResolver(fs);
@@ -961,7 +961,7 @@ public class SndContextWorkflowTests
     public void Constructor_ThrowsOnBlankInitialLevelId()
     {
         var runtime = TestFactory.CreateRuntime();
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var io = TestFactory.CreateIoGateway(fs);
         var metaAccess = TestFactory.CreateFileMetaAccess(fs);
         var pathResolver = TestFactory.CreatePathResolver(fs);
@@ -976,7 +976,7 @@ public class SndContextWorkflowTests
     public void Constructor_ThrowsOnInvalidInitialLevelId()
     {
         var runtime = TestFactory.CreateRuntime();
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var io = TestFactory.CreateIoGateway(fs);
         var metaAccess = TestFactory.CreateFileMetaAccess(fs);
         var pathResolver = TestFactory.CreatePathResolver(fs);
@@ -993,9 +993,9 @@ public class SndContextWorkflowTests
     public void InitialState_NoProgressBlackboard_NoForegroundSession()
     {
         var ctx = CreateContext(out _, out _);
-        Assert.Null(ctx.Blackboard.ProgressBlackboard);
+        Assert.Null(ctx.StateFacet.ProgressBlackboard);
         Assert.Null(ctx.Runtime.SessionManager.ForegroundSession);
-        Assert.NotNull(ctx.Blackboard.SystemBlackboard);
+        Assert.NotNull(ctx.StateFacet.SystemBlackboard);
         Assert.NotNull(ctx.Runtime.SessionManager);
         Assert.NotNull(ctx.Runtime.SessionManager);
     }
@@ -1021,12 +1021,12 @@ public class SndContextWorkflowTests
 
     // ── Helpers ──
 
-    private static SndContext CreateContext(out TestMemoryFileSystem fs, out TestLogger logger)
+    private static SndContext CreateContext(out MemoryFileSystem fs, out TestLogger logger)
     {
         logger = new TestLogger();
         var host = new TestSndSceneHost();
         var runtime = TestFactory.CreateRuntime(logger, host);
-        fs = new TestMemoryFileSystem();
+        fs = new MemoryFileSystem();
         var io = TestFactory.CreateIoGateway(fs);
         var metaAccess = TestFactory.CreateFileMetaAccess(fs);
         var pathResolver = TestFactory.CreatePathResolver(fs);
@@ -1034,7 +1034,7 @@ public class SndContextWorkflowTests
     }
 
     private static SndContext CreateContextWithConsole(
-        out TestMemoryFileSystem fs,
+        out MemoryFileSystem fs,
         out TestLogger logger,
         out ConsoleOutputChannel output)
     {
@@ -1045,14 +1045,14 @@ public class SndContextWorkflowTests
         var bb = new Blackboard.Blackboard();
         var tm = new TypeStringMapping();
         var runtime = TestFactory.CreateRuntime(logger, host, tm, bb, input, output);
-        fs = new TestMemoryFileSystem();
+        fs = new MemoryFileSystem();
         var io = TestFactory.CreateIoGateway(fs);
         var metaAccess = TestFactory.CreateFileMetaAccess(fs);
         var pathResolver = TestFactory.CreatePathResolver(fs);
         return new SndContext(new SndContextParameters(runtime, io, metaAccess, pathResolver, "root", "res://initial", "entry.json"));
     }
 
-    private static void SetupProgressRun(SndContext ctx, TestMemoryFileSystem fs)
+    private static void SetupProgressRun(SndContext ctx, MemoryFileSystem fs)
     {
         // Load main menu entry to establish a ProgressRun
         fs.SeedFile("entry.json", "{ \"levels\": { \"main_menu\": { \"snd_scene\": \"res://levels/main_menu.json\" } }, \"main_menu_level\": \"main_menu\" }");

@@ -121,7 +121,7 @@ public class HookContextViewTests
         public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
             var contentIsHost = ctx.Content is ISndTemplateAccess;
-            var archiveIsHost = ctx.ArchiveFiles is ISndArchiveFileAccess;
+            var archiveIsHost = ctx.ArchiveFiles is IStrategyArchiveWriteAccess;
             var machineIsHost = ctx.ProgressStateMachines is StateMachineContainer;
             entity.SetData(
                 "cast_probe_result",

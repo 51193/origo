@@ -5,50 +5,6 @@
 ## Overview
 Defines the frame-driven and stable host/runtime abstractions. `IOrigoFrameDriver` is the frame boundary between the host environment and Core — the adapter layer transfers frame control via `DriveFrame(delta)`. The kernel-internal scheduling contract and implementation live in [Origo.Core.Kernel/Scheduling](../../../Origo.Core.Kernel/Scheduling/README.md).
 
-## Included Files
-
-| File | Responsibility |
-|------|------|
-| `IOrigoFrameDriver.cs` | External frame boundary: `DriveFrame(double delta)` |
-| `IOrigoRuntime.cs` | Stable host/runtime contract: metadata, logger, world, console channels, and sessions |
-| `ISndWorldAccess.cs` | Stable SND world access: strategy registration, type mappings, metadata conversion, and data-source gateway |
-
-## Interface Members
-
-### IOrigoFrameDriver
-
-| Member | Description |
-|------|------|
-| `DriveFrame(double delta)` | Frame boundary entry. Core internal order: entity processing → business queue → kill entities → system queue → console pump |
-
-### IOrigoRuntime
-
-| Member | Description |
-|--------|-------------|
-| `Meta` | Framework metadata |
-| `Logger` | Runtime logger |
-| `SndWorld` | Stable SND world access surface |
-| `ConsoleInput` | Console input queue; null when the host did not inject one |
-| `ConsoleOutputChannel` | Console output channel; null when the host did not inject one |
-| `SessionManager` | Current session manager |
-| `RegisterConsoleCommandHandler(handler)` | Registers an `IConsoleCommandHandler` through the runtime console router; fails explicitly when either console channel is missing |
-
-### ISndWorldAccess
-
-| Member | Description |
-|--------|-------------|
-| `ConverterRegistry` | Typed data-source converter registry |
-| `DataSourceIo` | Data-source I/O gateway |
-| `GetRegisteredStrategyIndices()` | Returns a snapshot of all registered strategy indices; later changes do not affect it |
-| `IsStrategyRegistered(index)` | Returns whether a strategy index is registered |
-| `RegisterStrategy<TStrategy>(factory)` | Registers a strategy factory; fails after Bootstrap freezes registration |
-| `RegisterTypeMappings(registerMappings)` | Adds stable type-name mappings |
-| `CloneMetaData(meta)` | Deep-clones entity metadata |
-| `ResolveTemplate(templateAlias)` | Resolves a template alias |
-| `ReadMetaNode(node)` / `ReadMetaListNode(node)` | Reads one entity or a metadata list |
-| `WriteMetaNode(meta)` / `WriteMetaListNode(metaDataList)` | Writes one entity or a metadata list |
-| `ReadTypedDataMap(node)` | Reads a typed-data map |
-
 ## Design Decisions
 
 ### Why the system blackboard has one shell access path

@@ -10,19 +10,6 @@ Strategy lifecycle hooks are triggered via phased methods exposed by the `IEntit
 
 `SndEntity` is also a participant in the observation system: observer strategies (`ObserverStrategyBase`) are mounted onto target entities via `MountObserverStrategy`, with per-scene-host `ObserverTopology` managing the binding topology, wiring target data changes through `ISndEntityRawSubscription`, and auto-unmounting when the entity quits or dies.
 
-## Included Files
-
-| File | Responsibility |
-|------|---------------|
-| `SndEntity.cs` | Entity aggregate root: combines four managers (data/nodes/passive strategies/active strategies) + injected `ObserverTopology` reference, implements `ISndEntity` + `IEntityLifecycle` + `ISndEntityRawSubscription` |
-| `SndDataManager.cs` | `internal` — Entity data dictionary management + observer change notification |
-| `SndNodeManager.cs` | `internal` — Entity node management: from metadata recovery to node creation/lookup/release |
-| `DataObserverManager.cs` | `internal` — Generic data observer subscription/notification infrastructure (key → callback list) |
-
-> The `internal` raw data subscription interface `ISndEntityRawSubscription` (`SubscribeDataRaw` / `UnsubscribeDataRaw`) lives in [Origo.Core.Contracts/Snd/Entity](../../../Origo.Core.Contracts/Snd/README.md). `ObserverTopology` uses it in internal pipelines to operate directly on the target entity's `SndDataManager`, wiring observer strategies into data changes.
-
-> Numeric values use the declared type: read `SetData("k", 5)` with `TryGetData<int>("k")`. The former `TryGetNumeric` / `GetNumeric` cross-type coercion extensions were removed in 0.2.0; consumers that stored a different numeric type must read that type or coerce explicitly.
-
 ## Module Details
 
 ### SndEntity (Aggregate Root)

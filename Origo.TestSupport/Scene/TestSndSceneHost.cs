@@ -22,6 +22,9 @@ public sealed class TestSndSceneHost : ISndSceneHost
     /// <summary>Number of times <see cref="RemoveAllEntities" /> has been called.</summary>
     public int ClearAllCount { get; private set; }
 
+    /// <summary>Registers a pre-constructed test entity directly in this scene host.</summary>
+    public void AddEntity(ISndEntity entity) => _entities.Add(entity);
+
     /// <inheritdoc/>
     public ISndEntity CreateEntity(SndMetaData metaData)
     {
@@ -66,7 +69,7 @@ public sealed class TestSndSceneHost : ISndSceneHost
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(dataKey);
         var comparer = EqualityComparer<T>.Default;
-        return [.. _entities.Where(e => e.TryGetData<T>(dataKey, out var actual) && comparer.Equals(actual!, expectedValue))];
+        return [.. _entities.Where(e => { var (found, actual) = e.TryGetData<T>(dataKey); return found && comparer.Equals(actual!, expectedValue); })];
     }
 
     /// <inheritdoc/>
@@ -157,19 +160,6 @@ public sealed class DummySndEntity : ISndEntity
         if (_data.TryGetValue(name, out var value) && value is T cast)
             return (true, cast);
         return (false, default);
-    }
-
-    /// <inheritdoc/>
-    public bool TryGetData<T>(string name, out T? value)
-    {
-        if (_data.TryGetValue(name, out var stored) && stored is T cast)
-        {
-            value = cast;
-            return true;
-        }
-
-        value = default;
-        return false;
     }
 
     /// <inheritdoc/>

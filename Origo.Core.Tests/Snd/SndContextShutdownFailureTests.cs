@@ -31,7 +31,7 @@ public class SndContextShutdownFailureTests
     {
         var logger = new TestLogger();
         var host = new TestSndSceneHost();
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var runtime = TestFactory.CreateRuntime(logger, host, new TypeStringMapping(), new Blackboard.Blackboard(), fs);
         runtime.SndWorld.RegisterStrategy(() => new NoopPushStrategy());
         runtime.SndWorld.RegisterStrategy(() => new ThrowOnQuitPopStrategy());
@@ -72,7 +72,7 @@ public class SndContextShutdownFailureTests
     [Fact]
     public void Workflow_ShutdownFromQuitHook_WhenCurrentDeleteFails_RemainsRetryable()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var host = OrigoHost.Create(new OrigoHostOptions
         {
             Meta = new OrigoMeta("ShutdownRetry", "1.0.0", "test"),
@@ -126,7 +126,7 @@ public class SndContextShutdownFailureTests
         // terminal context and the persistence counter never drains. Hook save
         // requests are intentionally host-only, so the test enqueues the
         // tracked work through the kernel API to exercise the cancellation.
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var ctx = CreateEntryContext(fs);
         ctx.Runtime.SndWorld.RegisterStrategy(() => new QueueTrackedPersistenceThenShutdownOnQuitStrategy());
         ShutdownTestContext.Set(ctx);
@@ -143,8 +143,8 @@ public class SndContextShutdownFailureTests
         var ex = Assert.Throws<InvalidOperationException>(() => ctx.FlushFrame());
         Assert.Contains("shut down", ex.Message, StringComparison.Ordinal);
 
-        Assert.Equal(0, ctx.Deferred.GetPendingPersistenceRequestCount());
-        Assert.True(ctx.Deferred.IsPersistenceIdle);
+        Assert.Equal(0, ctx.RuntimeFacet.GetPendingPersistenceRequestCount());
+        Assert.True(ctx.RuntimeFacet.IsPersistenceIdle);
         Assert.False(fs.DirectoryExists("root/save_queued_after_quit"));
 
         // No deferred action survives to throw from the next frame.
@@ -161,7 +161,7 @@ public class SndContextShutdownFailureTests
         // cannot enqueue after the clear and leave pending work on the
         // terminal context.
         BlockDiscardThenShutdownOnQuitStrategy.DiscardEntered.Reset();
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var ctx = CreateEntryContext(fs);
         ctx.Runtime.SndWorld.RegisterStrategy(() => new BlockDiscardThenShutdownOnQuitStrategy());
         ShutdownTestContext.Set(ctx);
@@ -196,8 +196,8 @@ public class SndContextShutdownFailureTests
         await worker.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
         Assert.IsType<InvalidOperationException>(workerFailure);
-        Assert.Equal(0, ctx.Deferred.GetPendingPersistenceRequestCount());
-        Assert.True(ctx.Deferred.IsPersistenceIdle);
+        Assert.Equal(0, ctx.RuntimeFacet.GetPendingPersistenceRequestCount());
+        Assert.True(ctx.RuntimeFacet.IsPersistenceIdle);
     }
 
     [Fact]
@@ -205,7 +205,7 @@ public class SndContextShutdownFailureTests
     {
         var logger = new TestLogger();
         var host = new TestSndSceneHost();
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var runtime = TestFactory.CreateRuntime(logger, host, new TypeStringMapping(), new Blackboard.Blackboard(), fs);
         var dataSourceIo = TestFactory.CreateIoGateway(fs);
         var metaAccess = TestFactory.CreateFileMetaAccess(fs);
@@ -235,7 +235,7 @@ public class SndContextShutdownFailureTests
     {
         var logger = new TestLogger();
         var host = new TestSndSceneHost();
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var runtime = TestFactory.CreateRuntime(logger, host, new TypeStringMapping(), new Blackboard.Blackboard(), fs);
         var dataSourceIo = TestFactory.CreateIoGateway(fs);
         var metaAccess = TestFactory.CreateFileMetaAccess(fs);
@@ -259,7 +259,7 @@ public class SndContextShutdownFailureTests
         };
 
         Assert.Throws<IOException>(() => ctx.Shutdown());
-        Assert.Null(ctx.Blackboard.ProgressBlackboard);
+        Assert.Null(ctx.StateFacet.ProgressBlackboard);
         Assert.True(fs.DirectoryExists("root/current"));
 
         // The retry must only run idempotent cleanup: no progress run exists,
@@ -277,7 +277,7 @@ public class SndContextShutdownFailureTests
     {
         var logger = new TestLogger();
         var host = new TestSndSceneHost();
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var runtime = TestFactory.CreateRuntime(logger, host, new TypeStringMapping(), new Blackboard.Blackboard(), fs);
         runtime.SndWorld.RegisterStrategy(() => new NoopPushStrategy());
         runtime.SndWorld.RegisterStrategy(() => new ShutdownOnQuitPopStrategy());
@@ -327,7 +327,7 @@ public class SndContextShutdownFailureTests
     [Fact]
     public void Shutdown_FromAfterSpawnHookDuringWorkflow_IsRejectedAndDoesNotTearDownWorkflow()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var ctx = CreateEntryContext(fs);
         ctx.Runtime.SndWorld.RegisterStrategy(() => new ShutdownOnAfterSpawnStrategy());
         ShutdownTestContext.Set(ctx);
@@ -356,7 +356,7 @@ public class SndContextShutdownFailureTests
         // mutations are still accepted. The workflow itself aborted and left
         // no progress run mounted.
         ((ISndContext)ctx).Persistence.Save.SetContinueTarget("retry_slot");
-        Assert.Null(ctx.Blackboard.ProgressBlackboard);
+        Assert.Null(ctx.StateFacet.ProgressBlackboard);
 
         ctx.Shutdown();
         Assert.Throws<InvalidOperationException>(() => ctx.Bootstrap());
@@ -365,7 +365,7 @@ public class SndContextShutdownFailureTests
     [Fact]
     public void Shutdown_FromBeforeSaveHookDuringSaveWorkflow_IsRejectedAndSaveIsNotWritten()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var ctx = CreateEntryContext(fs);
         ctx.Runtime.SndWorld.RegisterStrategy(() => new ShutdownOnBeforeSaveStrategy());
         ShutdownTestContext.Set(ctx);
@@ -390,13 +390,13 @@ public class SndContextShutdownFailureTests
         Assert.NotNull(stillMounted!.FindByName("save_probe"));
 
         ctx.Shutdown();
-        Assert.Null(ctx.Blackboard.ProgressBlackboard);
+        Assert.Null(ctx.StateFacet.ProgressBlackboard);
     }
 
     [Fact]
     public void Shutdown_FromSwitchAfterLoadHook_IsRejectedAndSwitchCompletes()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var ctx = CreateEntryContext(fs);
         ctx.Runtime.SndWorld.RegisterStrategy(() => new TryShutdownOnAfterLoadStrategy());
         ShutdownTestContext.Set(ctx);
@@ -433,17 +433,17 @@ public class SndContextShutdownFailureTests
         Assert.NotNull(foreground);
         Assert.Equal("level_a", foreground!.LevelId);
         Assert.NotNull(foreground.FindByName("SwitchProbe"));
-        Assert.NotNull(ctx.Blackboard.ProgressBlackboard);
+        Assert.NotNull(ctx.StateFacet.ProgressBlackboard);
         ((ISndContext)ctx).Persistence.Save.SetContinueTarget("after_switch");
 
         ctx.Shutdown();
-        Assert.Null(ctx.Blackboard.ProgressBlackboard);
+        Assert.Null(ctx.StateFacet.ProgressBlackboard);
     }
 
     [Fact]
     public void Switch_WhenDeferredActionThrows_ReleasesWorkflowGuardForLaterWorkflows()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var ctx = CreateEntryContext(fs);
         ((ISndContext)ctx).Persistence.Lifecycle.RequestLoadMainMenuEntrySave();
         ctx.FlushFrame();
@@ -478,10 +478,10 @@ public class SndContextShutdownFailureTests
         Assert.Contains("after_failed_switch", ((ISndContext)ctx).Persistence.Save.ListSaves());
 
         ctx.Shutdown();
-        Assert.Null(ctx.Blackboard.ProgressBlackboard);
+        Assert.Null(ctx.StateFacet.ProgressBlackboard);
     }
 
-    private static SndContext CreateEntryContext(TestMemoryFileSystem fs)
+    private static SndContext CreateEntryContext(MemoryFileSystem fs)
     {
         var logger = new TestLogger();
         // Full-memory adapter host so foreground entities are real SndEntity

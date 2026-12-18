@@ -5,12 +5,6 @@
 ## Overview
 Runtime wrapper for the state machine container. `StateMachineContainer` implements `IStateMachineContainer`, managing multiple `StackStateMachine` instances by key.
 
-## Included Files
-
-| File | Responsibility |
-|------|------|
-| `StateMachineContainer.cs` | Container: CreateOrGet / TryGet / Remove / Clear / serialization |
-
 ## Module Details
 
 ### StateMachineContainer : IStateMachineContainer

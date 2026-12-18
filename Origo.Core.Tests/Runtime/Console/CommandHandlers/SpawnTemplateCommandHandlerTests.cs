@@ -60,7 +60,7 @@ public class SpawnTemplateCommandHandlerTests
     [Fact]
     public void SpawnTemplateCommandHandler_UnknownTemplate_ReturnsErrorInsteadOfThrowing()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("maps/templates.map", "hero_template: templates/hero.json");
         fs.SeedFile("templates/hero.json", """{"name":"TemplateHero","node":{"pairs":{"root":"hero"}}}""");
         var runtime = TestFactory.CreateRuntime(
@@ -92,7 +92,7 @@ public class SpawnTemplateCommandHandlerTests
     [Fact]
     public void SpawnTemplateCommandHandler_DuplicateEntityName_ReturnsErrorInsteadOfThrowing()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("maps/templates.map", "hero_template: templates/hero.json");
         fs.SeedFile("templates/hero.json", """{"name":"TemplateHero","node":{"pairs":{"root":"hero"}}}""");
         fs.SeedFile("entry.json", """{ "levels": { "main_menu": { "snd_scene": "res://levels/main_menu.json" } }, "main_menu_level": "main_menu" }""");
@@ -137,7 +137,7 @@ public class SpawnTemplateCommandHandlerTests
     [Fact]
     public void FrameLoop_DuplicateSpawnDoesNotBlockFollowingCommand()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("maps/templates.map", "hero_template: templates/hero.json");
         fs.SeedFile("templates/hero.json", """{"name":"TemplateHero","node":{"pairs":{"root":"hero"}}}""");
         fs.SeedFile("entry.json", """{ "levels": { "main_menu": { "snd_scene": "res://levels/main_menu.json" } }, "main_menu_level": "main_menu" }""");

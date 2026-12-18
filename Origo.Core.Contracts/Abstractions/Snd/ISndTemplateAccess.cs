@@ -6,13 +6,9 @@ using Origo.Core.Snd.Metadata;
 namespace Origo.Core.Abstractions.Snd;
 
 /// <summary>
-///     Template and entity-mapping capability. Templates can be loaded from a
-///     map file, cloned by key (deep copy), and resolved from JSON arrays —
-///     including <c>{ "sndName": "...", "templateKey": "..." }</c> shorthand.
-///     Scene alias maps used by template node metadata can also be loaded at
-///     runtime through this companion.
+///     Read-only template cloning and entity meta-list resolution capability.
 /// </summary>
-public interface ISndTemplateAccess
+public interface ISndTemplateReadAccess
 {
     /// <summary>Checks whether a template with the given key is currently loaded.</summary>
     bool HasTemplate(string templateKey);
@@ -45,7 +41,14 @@ public interface ISndTemplateAccess
     ///     <c>ISessionRun.SpawnMany</c> to spawn the returned entities.
     /// </summary>
     IReadOnlyList<SndMetaData> LoadMetaListFromFile(string filePath);
+}
 
+/// <summary>
+///     Template and entity-mapping capability. Extends <see cref="ISndTemplateReadAccess" />
+///     with host/bootstrap operations that load or reload template and scene-alias maps.
+/// </summary>
+public interface ISndTemplateAccess : ISndTemplateReadAccess
+{
     /// <summary>Loads or reloads the SND template map from the given map file.</summary>
     void LoadTemplates(string mapFilePath);
 

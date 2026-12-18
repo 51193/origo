@@ -114,7 +114,7 @@ public sealed class Match3SessionIntegrationTests
         // Save right in the middle of the clearing animation!
         host.Context.Persistence.Save.RequestSaveGame("mid_clear");
         host.DriveFrame(0.01);
-        Assert.True(host.Context.Runtime.Deferred.IsPersistenceIdle);
+        Assert.True(host.Context.Runtime.IsPersistenceIdle);
 
         // Finish the uninterrupted run to record expected final score.
         DriveUntilReady(host);
@@ -373,7 +373,7 @@ public sealed class Match3SessionIntegrationTests
 
     private static OrigoHost CreateMatch3Host(bool includeBattle = false)
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.WriteAllText("/entry/entry.json",
             """
             {

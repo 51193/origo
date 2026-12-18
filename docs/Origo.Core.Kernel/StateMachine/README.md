@@ -6,13 +6,6 @@
 
 The complete implementation of the `IStateMachine` interface: the string-stack state machine (`StackStateMachine`) and its persistence model. The state machine itself only stores a stack of string identifiers; specific behavior is defined by associated Push/Pop strategies. The strategy base class `StateMachineStrategyBase` and the context struct `StateMachineStrategyContext` live in [Origo.Core.Contracts/StateMachine](../../Origo.Core.Contracts/README.md).
 
-## Included Files
-
-| File | Responsibility |
-|------|------|
-| `StackStateMachine.cs` | String-stack state machine complete implementation, supporting Push/Pop/Peek/persistence |
-| `StateMachinePersistenceModels.cs` | Persistence model: StateMachineContainerPayload |
-
 ## Implementation Details
 
 ### StackStateMachine

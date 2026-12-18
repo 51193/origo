@@ -17,7 +17,7 @@ public class SavePayloadReaderDisposalTests
     [Fact]
     public void ReadFromCurrent_MissingProgressStateMachines_DisposesProgressNode()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("root/current/progress.json", "{}");
         var gateway = new TrackingIoGateway(TestFactory.CreateIoGateway(fs));
         var handle = new SaveFileHandle(
@@ -33,7 +33,7 @@ public class SavePayloadReaderDisposalTests
     [Fact]
     public void ReadFromCurrent_FutureFormatVersion_DisposesProgressTrees()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("root/current/progress.json", "{}");
         fs.SeedFile("root/current/progress_state_machines.json", """{"machines":[]}""");
         fs.SeedFile("root/current/meta.map", "origo.format_version: 99");
@@ -54,7 +54,7 @@ public class SavePayloadReaderDisposalTests
     [Fact]
     public void ReadFromCurrent_CorruptLevelStateMachines_DisposesLevelTrees()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("root/current/progress.json", "{}");
         fs.SeedFile("root/current/progress_state_machines.json", """{"machines":[]}""");
         fs.SeedFile("root/current/level_default/snd_scene.json", "[]");

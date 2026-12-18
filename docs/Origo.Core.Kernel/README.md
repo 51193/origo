@@ -23,7 +23,6 @@ The assembly is embedded in the `Origo.Core` package as a compile asset but expo
 | [StateMachine](StateMachine/README.md) | State-machine implementation | Stack machine and persistence models |
 | [Ports](Ports/README.md) | Kernel-shell ports | Internal host-construction ports exposed to shell assemblies via `InternalsVisibleTo` |
 | [Scheduling](Scheduling/README.md) | Deferred scheduling implementation | `ActionScheduler` + `ConcurrentActionQueue` |
-| [Addons/FastNoiseLite](Addons/FastNoiseLite/README.md) | Vendored third-party libraries | FastNoiseLite noise implementation |
 
 ## Files at This Level
 

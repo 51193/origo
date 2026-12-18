@@ -53,7 +53,7 @@ public class SavePayloadBenchmarkTests(ITestOutputHelper output)
 
         // JIT warmup
         {
-            var wfs = new TestMemoryFileSystem();
+            var wfs = new MemoryFileSystem();
             var wh = new SaveFileHandle(TestFactory.CreateFileMetaAccess(wfs), TestFactory.CreateIoGateway(wfs),
                 TestFactory.CreatePathResolver(wfs), "_warmup");
             var wp = BuildPayload(1, "_w", "_w");
@@ -66,7 +66,7 @@ public class SavePayloadBenchmarkTests(ITestOutputHelper output)
         foreach (var count in entityCounts)
         {
             var payload = BuildPayload(count, "save_1", "level_1");
-            var fs = new TestMemoryFileSystem();
+            var fs = new MemoryFileSystem();
             var io = TestFactory.CreateIoGateway(fs);
             var metaAccess = TestFactory.CreateFileMetaAccess(fs);
             var pathResolver = TestFactory.CreatePathResolver(fs);
@@ -99,7 +99,7 @@ public class SavePayloadBenchmarkTests(ITestOutputHelper output)
 
         // JIT warmup
         {
-            var wfs = new TestMemoryFileSystem();
+            var wfs = new MemoryFileSystem();
             var wh = new SaveFileHandle(TestFactory.CreateFileMetaAccess(wfs), TestFactory.CreateIoGateway(wfs),
                 TestFactory.CreatePathResolver(wfs), "_warmup");
             var wp = BuildPayload(1, "_w", "_w");
@@ -112,7 +112,7 @@ public class SavePayloadBenchmarkTests(ITestOutputHelper output)
         foreach (var count in entityCounts)
         {
             var payload = BuildPayload(count, "save_2", "level_1");
-            var fs = new TestMemoryFileSystem();
+            var fs = new MemoryFileSystem();
             var io = TestFactory.CreateIoGateway(fs);
             var metaAccess = TestFactory.CreateFileMetaAccess(fs);
             var pathResolver = TestFactory.CreatePathResolver(fs);

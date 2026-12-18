@@ -105,7 +105,6 @@ public interface Origo.Core.Abstractions.Entity.ISndDataAccess
 (bool found, T? value) TryGetData<T>(string name)
 bool ContainsData(string name)
 bool RemoveData(string name)
-bool TryGetData<T>(string name, out T? value)
 System.Collections.Generic.IReadOnlyCollection<string> GetDataKeys()
 T GetData<T>(string name) where T : notnull
 void SetData<T>(string name, T value)
@@ -300,33 +299,12 @@ System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEnti
 System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByStrategy(string strategyIndex)
 ```
 
-### `Origo.Core.Abstractions.Snd.ISndArchiveFileAccess`
-
-```csharp
-public interface Origo.Core.Abstractions.Snd.ISndArchiveFileAccess
-bool FileExists(string relativePath)
-Origo.Core.DataSource.DataSourceNode ReadFile(string relativePath)
-T ReadObject<T>(string relativePath)
-void DeleteFile(string relativePath)
-void WriteFile(string relativePath, Origo.Core.DataSource.DataSourceNode node, bool overwrite = true)
-void WriteObject<T>(string relativePath, T value, bool overwrite = true)
-```
-
 ### `Origo.Core.Abstractions.Snd.ISndBlackboardAccess`
 
 ```csharp
 public interface Origo.Core.Abstractions.Snd.ISndBlackboardAccess
 Origo.Core.Abstractions.Blackboard.IBlackboard SystemBlackboard { get; }
 Origo.Core.Abstractions.Blackboard.IBlackboard? ProgressBlackboard { get; }
-```
-
-### `Origo.Core.Abstractions.Snd.ISndConsoleAccess`
-
-```csharp
-public interface Origo.Core.Abstractions.Snd.ISndConsoleAccess
-bool TrySubmitConsoleCommand(string commandLine)
-long SubscribeConsoleOutput(System.Action<string> onLine)
-void UnsubscribeConsoleOutput(long subscriptionId)
 ```
 
 ### `Origo.Core.Abstractions.Snd.ISndDeferredActions`
@@ -341,12 +319,18 @@ void EnqueueBusinessDeferred(System.Action action)
 ### `Origo.Core.Abstractions.Snd.ISndFileAccess`
 
 ```csharp
-public interface Origo.Core.Abstractions.Snd.ISndFileAccess
+public interface Origo.Core.Abstractions.Snd.ISndFileAccess : Origo.Core.Abstractions.Snd.ISndFileReadAccess
+void WriteFile(string path, Origo.Core.DataSource.DataSourceNode node, bool overwrite = true)
+void WriteObject<T>(string path, T value, bool overwrite = true)
+```
+
+### `Origo.Core.Abstractions.Snd.ISndFileReadAccess`
+
+```csharp
+public interface Origo.Core.Abstractions.Snd.ISndFileReadAccess
 bool FileExists(string path)
 Origo.Core.DataSource.DataSourceNode ReadFile(string path)
 T ReadObject<T>(string path)
-void WriteFile(string path, Origo.Core.DataSource.DataSourceNode node, bool overwrite = true)
-void WriteObject<T>(string path, T value, bool overwrite = true)
 ```
 
 ### `Origo.Core.Abstractions.Snd.ISndLifecycleOperations`
@@ -377,25 +361,24 @@ void RequestSwitchForegroundLevel(string newLevelId)
 void SetContinueTarget(string saveId)
 ```
 
-### `Origo.Core.Abstractions.Snd.ISndStateMachineAccess`
-
-```csharp
-public interface Origo.Core.Abstractions.Snd.ISndStateMachineAccess
-Origo.Core.Abstractions.StateMachine.IStateMachineContainer? GetProgressStateMachines()
-```
-
 ### `Origo.Core.Abstractions.Snd.ISndTemplateAccess`
 
 ```csharp
-public interface Origo.Core.Abstractions.Snd.ISndTemplateAccess
+public interface Origo.Core.Abstractions.Snd.ISndTemplateAccess : Origo.Core.Abstractions.Snd.ISndTemplateReadAccess
+void LoadSceneAliases(string mapFilePath)
+void LoadTemplates(string mapFilePath)
+```
+
+### `Origo.Core.Abstractions.Snd.ISndTemplateReadAccess`
+
+```csharp
+public interface Origo.Core.Abstractions.Snd.ISndTemplateReadAccess
 bool HasTemplate(string templateKey)
 bool TryCloneTemplate(string templateKey, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Origo.Core.Snd.Metadata.SndMetaData? metaData)
 bool TryCloneTemplate(string templateKey, string? overrideName, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Origo.Core.Snd.Metadata.SndMetaData? metaData)
 Origo.Core.Snd.Metadata.SndMetaData CloneTemplate(string templateKey, string? overrideName = null)
 System.Collections.Generic.IReadOnlyList<Origo.Core.Snd.Metadata.SndMetaData> LoadMetaListFromFile(string filePath)
 System.Collections.Generic.IReadOnlyList<Origo.Core.Snd.Metadata.SndMetaData> ResolveMetaListFromJsonArray(Origo.Core.DataSource.DataSourceNode root)
-void LoadSceneAliases(string mapFilePath)
-void LoadTemplates(string mapFilePath)
 ```
 
 ### `Origo.Core.Abstractions.StateMachine.IStateMachine`
@@ -718,9 +701,9 @@ string EntryConfigPath { get; }
 
 ```csharp
 public interface Origo.Core.Snd.ISndContextPersistence
-Origo.Core.Abstractions.Snd.ISndArchiveFileAccess ArchiveFileAccess { get; }
 Origo.Core.Abstractions.Snd.ISndLifecycleOperations Lifecycle { get; }
 Origo.Core.Abstractions.Snd.ISndSaveOperations Save { get; }
+Origo.Core.Snd.IStrategyArchiveWriteAccess ArchiveFileAccess { get; }
 string InitialSaveRootPath { get; }
 string SaveRootPath { get; }
 ```
@@ -728,18 +711,18 @@ string SaveRootPath { get; }
 ### `Origo.Core.Snd.ISndContextRuntime`
 
 ```csharp
-public interface Origo.Core.Snd.ISndContextRuntime
+public interface Origo.Core.Snd.ISndContextRuntime : Origo.Core.Abstractions.Snd.ISndDeferredActions
+bool TrySubmitConsoleCommand(string commandLine)
+long SubscribeConsoleOutput(System.Action<string> onLine)
 Origo.Core.Abstractions.Logging.ILogger Logger { get; }
-Origo.Core.Abstractions.Snd.ISndConsoleAccess ConsoleAccess { get; }
-Origo.Core.Abstractions.Snd.ISndDeferredActions Deferred { get; }
+void UnsubscribeConsoleOutput(long subscriptionId)
 ```
 
 ### `Origo.Core.Snd.ISndContextState`
 
 ```csharp
-public interface Origo.Core.Snd.ISndContextState
-Origo.Core.Abstractions.Snd.ISndBlackboardAccess Blackboard { get; }
-Origo.Core.Abstractions.Snd.ISndStateMachineAccess StateMachines { get; }
+public interface Origo.Core.Snd.ISndContextState : Origo.Core.Abstractions.Snd.ISndBlackboardAccess
+Origo.Core.Abstractions.StateMachine.IStateMachineContainer? ProgressStateMachines { get; }
 Origo.Core.Abstractions.StateMachine.IStateMachineContext StateMachineContext { get; }
 ```
 
@@ -764,16 +747,7 @@ void WriteObject<T>(string relativePath, T value, bool overwrite = true)
 ### `Origo.Core.Snd.IStrategyContentReadAccess`
 
 ```csharp
-public interface Origo.Core.Snd.IStrategyContentReadAccess
-bool FileExists(string path)
-bool HasTemplate(string templateKey)
-bool TryCloneTemplate(string templateKey, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Origo.Core.Snd.Metadata.SndMetaData? metaData)
-bool TryCloneTemplate(string templateKey, string? overrideName, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Origo.Core.Snd.Metadata.SndMetaData? metaData)
-Origo.Core.DataSource.DataSourceNode ReadFile(string path)
-Origo.Core.Snd.Metadata.SndMetaData CloneTemplate(string templateKey, string? overrideName = null)
-System.Collections.Generic.IReadOnlyList<Origo.Core.Snd.Metadata.SndMetaData> LoadMetaListFromFile(string filePath)
-System.Collections.Generic.IReadOnlyList<Origo.Core.Snd.Metadata.SndMetaData> ResolveMetaListFromJsonArray(Origo.Core.DataSource.DataSourceNode root)
-T ReadObject<T>(string path)
+public interface Origo.Core.Snd.IStrategyContentReadAccess : Origo.Core.Abstractions.Snd.ISndFileReadAccess, Origo.Core.Abstractions.Snd.ISndTemplateReadAccess
 ```
 
 ### `Origo.Core.Snd.IStrategyContext`

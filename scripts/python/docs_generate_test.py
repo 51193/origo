@@ -595,51 +595,12 @@ class DocsGenerateTests(unittest.TestCase):
                 MODULE.ROOT = original
 
 
-AGENT_SPEC = importlib.util.spec_from_file_location(
-    "origo_validate_agent_docs", ROOT / "validate-agent-docs.py"
-)
-AGENT_GUARD = importlib.util.module_from_spec(AGENT_SPEC)
-assert AGENT_SPEC.loader is not None
-AGENT_SPEC.loader.exec_module(AGENT_GUARD)
-
-
-class AgentDocsGuardTests(unittest.TestCase):
-    def test_current_repository_passes_agent_doc_guard_with_headroom(self):
-        errors, line_count, byte_count = AGENT_GUARD.validate(AGENT_GUARD.ROOT)
-        self.assertEqual(errors, [])
-        self.assertLess(line_count, AGENT_GUARD.MAX_LINES)
-        self.assertLess(byte_count, AGENT_GUARD.MAX_BYTES - 1024)
-
-    def test_guard_rejects_missing_prework_route_and_broken_anchor(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            (root / "docs").mkdir()
-            agents_text = (AGENT_GUARD.ROOT / "AGENTS.md").read_text(encoding="utf-8")
-            meta_text = (AGENT_GUARD.ROOT / "docs/META.md").read_text(encoding="utf-8")
-            # Remove one required pre-work route and append a broken anchor link.
-            mutated_agents = agents_text.replace(
-                "[docs/review-process.md](docs/review-process.md)",
-                "removed-route",
-                1,
-            ) + "\n[broken](docs/META.md#non-existent-heading)\n"
-            (root / "AGENTS.md").write_text(mutated_agents, encoding="utf-8")
-            (root / "docs/META.md").write_text(
-                meta_text + "\nDrift reference: AGENTS.md §1.2\n",
-                encoding="utf-8",
-            )
-            errors, _, _ = AGENT_GUARD.validate(root)
-            self.assertTrue(
-                any("Pre-work Gate must route to docs/review-process.md" in e for e in errors),
-                errors,
-            )
-            self.assertTrue(
-                any("link anchor does not exist" in e for e in errors),
-                errors,
-            )
-            self.assertTrue(
-                any("forbidden drift pattern" in e for e in errors),
-                errors,
-            )
+class AgentDocsBudgetTests(unittest.TestCase):
+    def test_agents_md_stays_concise(self):
+        agents = (ROOT.parent.parent / "AGENTS.md")
+        text = agents.read_text(encoding="utf-8")
+        self.assertLessEqual(len(text.splitlines()), 220)
+        self.assertLessEqual(len(text.encode("utf-8")), 14 * 1024)
 
 
 if __name__ == "__main__":

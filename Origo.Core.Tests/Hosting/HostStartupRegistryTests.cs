@@ -17,14 +17,14 @@ public class HostStartupRegistryTests
     [Fact]
     public void SystemBlackboard_CustomType_RoundTripsAcrossHostRecreation()
     {
-        var fileSystem = new TestMemoryFileSystem();
+        var fileSystem = new MemoryFileSystem();
         var options = CreateOptions(fileSystem);
 
         var first = OrigoHost.Create(options);
-        first.Context.State.Blackboard.SystemBlackboard.SetValue("settings", new StartupSettings { Value = 42 });
+        first.Context.State.SystemBlackboard.SetValue("settings", new StartupSettings { Value = 42 });
 
         var second = OrigoHost.Create(options);
-        var (found, settings) = second.Context.State.Blackboard.SystemBlackboard.TryGet<StartupSettings>("settings");
+        var (found, settings) = second.Context.State.SystemBlackboard.TryGet<StartupSettings>("settings");
 
         Assert.True(found);
         Assert.NotNull(settings);
@@ -34,7 +34,7 @@ public class HostStartupRegistryTests
     [Fact]
     public void SystemBlackboard_UnregisteredCustomType_HostCreationExplainsStartupHook()
     {
-        var fileSystem = new TestMemoryFileSystem();
+        var fileSystem = new MemoryFileSystem();
         var options = new OrigoHostOptions
         {
             Meta = new OrigoMeta("Tests", "1.0.0", "test"),
@@ -45,7 +45,7 @@ public class HostStartupRegistryTests
         first.Runtime.SndWorld.RegisterTypeMappings(
             mapping => mapping.RegisterType<StartupSettings>("startup_settings"));
         first.Runtime.SndWorld.ConverterRegistry.Register(new StartupSettingsConverter());
-        first.Context.State.Blackboard.SystemBlackboard.SetValue("settings", new StartupSettings { Value = 7 });
+        first.Context.State.SystemBlackboard.SetValue("settings", new StartupSettings { Value = 7 });
 
         var ex = Assert.Throws<InvalidOperationException>(() => OrigoHost.Create(options));
 
@@ -53,7 +53,7 @@ public class HostStartupRegistryTests
         Assert.Contains("ConfigureStartupRegistry", ex.Message, StringComparison.Ordinal);
     }
 
-    private static OrigoHostOptions CreateOptions(TestMemoryFileSystem fileSystem) =>
+    private static OrigoHostOptions CreateOptions(MemoryFileSystem fileSystem) =>
         new()
         {
             Meta = new OrigoMeta("Tests", "1.0.0", "test"),

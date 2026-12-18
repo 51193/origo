@@ -164,9 +164,9 @@ public class SaveLegacyLevelMigrationTests
         Assert.False(fs.DirectoryExists("root/save_legacy_slot"));
     }
 
-    private static (TestMemoryFileSystem Fs, SndContext Ctx) CreateContextWithSavedSlot()
+    private static (MemoryFileSystem Fs, SndContext Ctx) CreateContextWithSavedSlot()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var io = TestFactory.CreateIoGateway(fs);
         var metaAccess = TestFactory.CreateFileMetaAccess(fs);
         var pathResolver = TestFactory.CreatePathResolver(fs);
@@ -189,17 +189,17 @@ public class SaveLegacyLevelMigrationTests
         return (fs, ctx);
     }
 
-    private static void MakeLevelLegacy(TestMemoryFileSystem fs, string legacyLevelId)
+    private static void MakeLevelLegacy(MemoryFileSystem fs, string legacyLevelId)
     {
         fs.Rename("root/save_legacy_slot/level_main_menu", $"root/save_legacy_slot/level_{legacyLevelId}");
         RewriteTopology(fs, "root/save_legacy_slot/progress.json", "=main_menu=", $"={legacyLevelId}=");
     }
 
-    private static void MoveSlotToBackup(TestMemoryFileSystem fs, string backupPath) =>
+    private static void MoveSlotToBackup(MemoryFileSystem fs, string backupPath) =>
         fs.Rename("root/save_legacy_slot", backupPath);
 
     private static void RewriteTopology(
-        TestMemoryFileSystem fs,
+        MemoryFileSystem fs,
         string progressPath,
         string oldValue,
         string newValue)
@@ -210,7 +210,7 @@ public class SaveLegacyLevelMigrationTests
         fs.WriteAllText(progressPath, after, overwrite: true);
     }
 
-    private static void AssertLoaded(SndContext ctx, TestMemoryFileSystem fs, string expectedLevelId)
+    private static void AssertLoaded(SndContext ctx, MemoryFileSystem fs, string expectedLevelId)
     {
         var session = Assert.IsType<ISessionRun>(
             ctx.Runtime.SessionManager.ForegroundSession, exactMatch: false);

@@ -20,7 +20,7 @@ public class PersistentBlackboardTests
     [Fact]
     public void PersistentBlackboard_SetAndLoadFromDisk_Works()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, pathResolver, dataSourceIo, registry) = CreateDeps(fs);
         var path = "user://origo/system.json";
         var board = new PersistentBlackboard(metaAccess, pathResolver, path, dataSourceIo, registry, new Blackboard.Blackboard());
@@ -37,7 +37,7 @@ public class PersistentBlackboardTests
     [Fact]
     public void PersistentBlackboard_Clear_PersistsEmptyData()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, pathResolver, dataSourceIo, registry) = CreateDeps(fs);
         var path = "user://origo/system.json";
         var board = new PersistentBlackboard(metaAccess, pathResolver, path, dataSourceIo, registry, new Blackboard.Blackboard());
@@ -52,7 +52,7 @@ public class PersistentBlackboardTests
     [Fact]
     public void PersistentBlackboard_WriteUsesTempAndRename()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, pathResolver, dataSourceIo, registry) = CreateDeps(fs);
         var path = "user://origo/system.json";
         var board = new PersistentBlackboard(metaAccess, pathResolver, path, dataSourceIo, registry, new Blackboard.Blackboard());
@@ -65,7 +65,7 @@ public class PersistentBlackboardTests
     [Fact]
     public void PersistentBlackboard_UpdatedValue_OverwritesViaAtomicRename()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, pathResolver, dataSourceIo, registry) = CreateDeps(fs);
         var path = "user://origo/system.json";
         var board = new PersistentBlackboard(metaAccess, pathResolver, path, dataSourceIo, registry, new Blackboard.Blackboard());
@@ -83,7 +83,7 @@ public class PersistentBlackboardTests
     [Fact]
     public void PersistentBlackboard_StaleTempFile_CleanedUpOnLoad()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, pathResolver, dataSourceIo, registry) = CreateDeps(fs);
         var path = "user://origo/system.json";
         var tmpPath = path + ".tmp.json";
@@ -101,7 +101,7 @@ public class PersistentBlackboardTests
     [Fact]
     public void PersistentBlackboard_SuccessfulWrite_LeavesNoBackupFile()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, pathResolver, dataSourceIo, registry) = CreateDeps(fs);
         var path = "user://origo/system.json";
         var board = new PersistentBlackboard(metaAccess, pathResolver, path, dataSourceIo, registry, new Blackboard.Blackboard());
@@ -118,7 +118,7 @@ public class PersistentBlackboardTests
         // Simulates a crash between "rename primary to backup" and
         // "rename temp to primary": the primary file is missing and the
         // backup still holds the previous version.
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, pathResolver, dataSourceIo, registry) = CreateDeps(fs);
         var path = "user://origo/system.json";
         var board = new PersistentBlackboard(metaAccess, pathResolver, path, dataSourceIo, registry, new Blackboard.Blackboard());
@@ -140,7 +140,7 @@ public class PersistentBlackboardTests
     [Fact]
     public void PersistentBlackboard_TryGet_StoredNullString_ReturnsFoundNull()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, pathResolver, dataSourceIo, registry) = CreateDeps(fs);
         var path = "user://origo/system.json";
         var board = new PersistentBlackboard(metaAccess, pathResolver, path, dataSourceIo, registry, new Blackboard.Blackboard());

@@ -5,13 +5,6 @@
 ## Overview
 Deferred scheduling implementation: an `ActionScheduler` over the thread-safe `ConcurrentActionQueue`. The host environment is responsible for calling `Tick` at the right time to execute queued actions.
 
-## Included Files
-
-| File | Responsibility |
-|------|------|
-| `ActionScheduler.cs` | Internal scheduler wrapping `ConcurrentActionQueue` (Enqueue / Tick / Clear) |
-| `ConcurrentActionQueue.cs` | Thread-safe deferred execution queue with batch drain and reentrancy protection |
-
 ## Implementation Details
 
 ### ActionScheduler

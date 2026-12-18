@@ -1,42 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-    <PropertyGroup>
-        <OutputType>Exe</OutputType>
-        <RollForward>LatestMajor</RollForward>
-        <IsPackable>false</IsPackable>
-        <IsTestProject>true</IsTestProject>
-        <UseAppHost>true</UseAppHost>
-        <NoWarn>$(NoWarn);CA1707</NoWarn>
-    </PropertyGroup>
+    <Import Project="..\Directory.Test.props"/>
 
     <PropertyGroup>
-        <CollectCoverage>true</CollectCoverage>
-        <CoverletOutputFormat>cobertura</CoverletOutputFormat>
         <Include>[Origo.ConsoleBridge]*</Include>
-        <Threshold>90</Threshold>
-        <ThresholdType>line</ThresholdType>
-        <ThresholdStat>minimum</ThresholdStat>
     </PropertyGroup>
-
-    <ItemGroup>
-        <PackageReference Include="coverlet.msbuild">
-            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-            <PrivateAssets>all</PrivateAssets>
-        </PackageReference>
-        <PackageReference Include="Microsoft.NET.Test.Sdk"/>
-        <PackageReference Include="xunit.v3"/>
-        <PackageReference Include="xunit.runner.visualstudio">
-            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-            <PrivateAssets>all</PrivateAssets>
-        </PackageReference>
-    </ItemGroup>
 
     <ItemGroup>
         <ProjectReference Include="..\Origo.ConsoleBridge\Origo.ConsoleBridge.csproj"/>
         <ProjectReference Include="..\Origo.TestSupport\Origo.TestSupport.csproj"/>
-    </ItemGroup>
-
-    <ItemGroup>
         <ProjectReference Include="..\Origo.Core.Kernel\Origo.Core.Kernel.csproj" PrivateAssets="all"/>
     </ItemGroup>
 

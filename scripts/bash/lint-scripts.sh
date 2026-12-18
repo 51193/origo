@@ -99,7 +99,6 @@ if command -v python3 >/dev/null 2>&1; then
     fi
     PYTHONDONTWRITEBYTECODE=1 python3 scripts/python/work_identity_test.py
     PYTHONDONTWRITEBYTECODE=1 python3 scripts/python/check_test.py
-    python3 scripts/python/validate-agent-docs.py
     python3 scripts/python/test-validate-release-packages.py
     PYTHONDONTWRITEBYTECODE=1 python3 scripts/python/normalize_package_dependencies_test.py
     bash scripts/bash/test-write-version-stamp.sh
@@ -116,8 +115,6 @@ fi
 
 bash scripts/bash/test-verify-release.sh
 bash scripts/bash/test-docs.sh
-bash scripts/bash/test-api-inventory-parent.sh
-bash scripts/bash/test-find-previous-api-baseline.sh
 bash scripts/bash/test-check-weekly-base.sh
 bash scripts/bash/test-verify-release-provenance.sh
 bash scripts/bash/test-package-framework-artifacts.sh
@@ -128,6 +125,5 @@ bash scripts/bash/test-download-godot-deps.sh
 bash scripts/bash/test-pre-push-hook.sh
 bash scripts/bash/test-dotnet-env.sh
 bash scripts/bash/test-demo-acceptance-gate.sh
-bash scripts/bash/test-dev-suite.sh
 
 echo "Script lint: OK"

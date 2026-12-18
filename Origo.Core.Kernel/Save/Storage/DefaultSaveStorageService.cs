@@ -8,29 +8,19 @@ using Origo.Core.Save.Meta;
 namespace Origo.Core.Save.Storage;
 
 /// <summary>
-///     Optional storage query used by the shell save operations to detect a
-///     legacy case-variant slot before a lowercase write/delete aliases it on a
-///     case-insensitive file system. Custom storage services may opt in.
-/// </summary>
-internal interface ICaseVariantSaveIdQuery
-{
-    bool HasCaseVariantSlot(string saveId);
-}
-
-/// <summary>
 ///     Default implementation of <see cref="ISaveStorageService" />.
 ///     Holds I/O dependencies through a single <see cref="SaveFileHandle" />
 ///     and delegates to <see cref="SavePayloadWriter" /> /
 ///     <see cref="SavePayloadReader" /> / <see cref="SaveStorageFacade" />,
 ///     freeing callers from repeating I/O parameter passing.
 /// </summary>
-internal sealed class DefaultSaveStorageService : ISaveStorageService, ICaseVariantSaveIdQuery
+internal sealed class DefaultSaveStorageService : ISaveStorageService
 {
     private readonly SaveFileHandle _handle;
 
     internal SaveFileHandle Handle => _handle;
 
-    bool ICaseVariantSaveIdQuery.HasCaseVariantSlot(string saveId) =>
+    internal bool HasCaseVariantSlot(string saveId) =>
         SaveStorageFacade.HasCaseVariantSlot(_handle, saveId);
 
     private void EnsureNoCaseVariantSlot(string saveId)

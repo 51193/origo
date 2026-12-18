@@ -86,7 +86,7 @@ internal static class AdapterHostKernelPort
     ///     Creates the SND context for an adapter runtime and binds it to the scene
     ///     host through the existing kernel context-binding contract.
     /// </summary>
-    internal static ISndContext CreateContext(AdapterRuntimeBundle bundle, AdapterContextOptions options)
+    internal static ISndContext CreateContext(AdapterRuntimeBundle bundle, OrigoHostOptions options)
     {
         ArgumentNullException.ThrowIfNull(bundle);
         ArgumentNullException.ThrowIfNull(options);
@@ -131,16 +131,5 @@ internal sealed record AdapterRuntimeBundle(
     IPathResolver PathResolver,
     IConsoleInputSource ConsoleInput,
     IConsoleOutputChannel ConsoleOutputChannel);
-
-/// <summary>Stable shell inputs needed to create an adapter SND context.</summary>
-internal sealed record AdapterContextOptions(
-    string SaveRootPath,
-    string InitialSaveRootPath,
-    string EntryConfigPath,
-    bool AutoDiscoverStrategies = true,
-    IReadOnlyList<string>? DiscoverySkipPrefixes = null,
-    string? SceneAliasMapPath = null,
-    string? SndTemplateMapPath = null,
-    Action<DataSourceConverterRegistry>? ConfigureConverters = null);
 
 #pragma warning restore IDE0130

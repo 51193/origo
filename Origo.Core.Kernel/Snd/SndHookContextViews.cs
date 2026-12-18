@@ -33,9 +33,9 @@ internal abstract class SndHookContextViewBase
 
     public ILogger Logger => Owner.Runtime.Logger;
 
-    public IBlackboard SystemBlackboard => Owner.Blackboard.SystemBlackboard;
+    public IBlackboard SystemBlackboard => Owner.StateFacet.SystemBlackboard;
 
-    public IBlackboard? ProgressBlackboard => Owner.Blackboard.ProgressBlackboard;
+    public IBlackboard? ProgressBlackboard => Owner.StateFacet.ProgressBlackboard;
 }
 
 /// <summary>
@@ -44,11 +44,11 @@ internal abstract class SndHookContextViewBase
 /// </summary>
 internal abstract class SndDeferredHookContextViewBase(SndContext owner) : SndHookContextViewBase(owner), ISndDeferredActions
 {
-    public void EnqueueBusinessDeferred(Action action) => Owner.Deferred.EnqueueBusinessDeferred(action);
+    public void EnqueueBusinessDeferred(Action action) => Owner.RuntimeFacet.EnqueueBusinessDeferred(action);
 
-    public int GetPendingPersistenceRequestCount() => Owner.Deferred.GetPendingPersistenceRequestCount();
+    public int GetPendingPersistenceRequestCount() => Owner.RuntimeFacet.GetPendingPersistenceRequestCount();
 
-    public bool IsPersistenceIdle => Owner.Deferred.IsPersistenceIdle;
+    public bool IsPersistenceIdle => Owner.RuntimeFacet.IsPersistenceIdle;
 }
 
 /// <summary>
@@ -61,11 +61,11 @@ internal sealed class SndStrategyContext(SndContext owner) : SndDeferredHookCont
     private SndPhaseCheckedStateMachineAccess? _progressStateMachines;
 
     public IStateMachineContainer? ProgressStateMachines =>
-        Owner.StateMachines.GetProgressStateMachines() is null
+        Owner.StateFacet.ProgressStateMachines is null
             ? null
             : _progressStateMachines ??= new SndPhaseCheckedStateMachineAccess(
                 Owner,
-                () => Owner.StateMachines.GetProgressStateMachines(),
+                () => Owner.StateFacet.ProgressStateMachines,
                 "No progress run is active; progress state machines are unavailable.",
                 "Progress");
 
@@ -234,7 +234,7 @@ internal sealed class SndStateMachineAccess(SndContext owner, IStateMachine inne
 }
 
 /// <summary>Read-only projection over the save archive for runtime and teardown hooks.</summary>
-internal sealed class SndArchiveReadAccess(ISndArchiveFileAccess archive) : IStrategyArchiveReadAccess
+internal sealed class SndArchiveReadAccess(IStrategyArchiveReadAccess archive) : IStrategyArchiveReadAccess
 {
     public DataSourceNode ReadFile(string relativePath) => archive.ReadFile(relativePath);
 

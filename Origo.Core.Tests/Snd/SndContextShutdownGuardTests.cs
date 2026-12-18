@@ -85,7 +85,7 @@ public class SndContextShutdownGuardTests
     private static OrigoHost CreateHost<TStrategy>(Func<TStrategy> strategyFactory)
         where TStrategy : LifecycleStrategyBase
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var host = OrigoHost.Create(new OrigoHostOptions
         {
             Meta = new OrigoMeta("ShutdownGuard", "1.0.0", "test"),

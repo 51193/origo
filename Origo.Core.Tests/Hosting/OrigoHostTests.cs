@@ -27,8 +27,7 @@ public class OrigoHostTests
         var portType = typeof(HostKernelPort);
         Assert.False(portType.IsVisible, "Kernel ports must remain internal.");
         Assert.Equal("Origo.Core.Kernel.Ports", portType.Namespace);
-        Assert.False(typeof(IHostKernelPort).IsVisible, "Kernel port contracts must remain internal.");
-        Assert.DoesNotContain(portType.Assembly.GetExportedTypes(), type => type == typeof(IHostKernelPort));
+        Assert.DoesNotContain(portType.Assembly.GetExportedTypes(), type => type == portType);
     }
 
     [Fact]
@@ -353,11 +352,14 @@ public class AdapterHostKernelPortTests
 
         var context = AdapterHostKernelPort.CreateContext(
             bundle,
-            new AdapterContextOptions(
-                "saves",
-                "initial saves",
-                "entry.json",
-                AutoDiscoverStrategies: false));
+            new OrigoHostOptions
+            {
+                Meta = options.Meta,
+                SaveRootPath = "saves",
+                InitialSaveRootPath = "initial saves",
+                EntryConfigPath = "entry.json",
+                AutoDiscoverStrategies = false,
+            });
 
         Assert.Same(context, sceneHost.BoundContext);
         Assert.True(sceneHost.ContextBound, "the port must bind the SND context to the scene host");
@@ -395,7 +397,13 @@ public class AdapterHostKernelPortTests
         var exception = Assert.Throws<InvalidOperationException>(() =>
             AdapterHostKernelPort.CreateContext(
                 bundle,
-                new AdapterContextOptions("saves", "initial saves", "entry.json")));
+                new OrigoHostOptions
+                {
+                    Meta = options.Meta,
+                    SaveRootPath = "saves",
+                    InitialSaveRootPath = "initial saves",
+                    EntryConfigPath = "entry.json",
+                }));
 
         Assert.Contains("ISndContextAttachableSceneHost", exception.Message, StringComparison.Ordinal);
     }

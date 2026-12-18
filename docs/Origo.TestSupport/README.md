@@ -11,7 +11,7 @@ Shared test infrastructure for all Origo test projects. Provides engine-free tes
 | Directory / File | Visibility | Responsibility |
 |------------------|------------|----------------|
 | `Architecture/PrivateFieldNamingConvention.cs` | `public` | Reflectively verifies production private fields follow `_camelCase` naming |
-| `Architecture/ShellApiClassificationInventory.cs` | `public` | Parses [shell-api-classification.md](../architecture/shell-api-classification.md) and verifies every exported assembly type is classified |
+| `Architecture/ShellApiClassificationInventory.cs` | `public` | Parses [shell-api-baseline.md](../architecture/shell-api-baseline.md) and verifies every exported assembly type is classified |
 | `Metadata/TypedDataTestSupport.cs` | `internal` | Clears the process-wide `TypedData` kind registry and layered converter chains via `InternalsVisibleTo`/reflection, then replays Home registration |
 | `Runtime/SndContextTestFrameDriver.cs` | `internal` | Test-side `FlushFrame` extension draining only the runtime deferred queue without processing entities or pumping the console |
 | `FileSystem/MemoryFileSystem.cs` | `public` | Pure in-memory `IFileSystem` reference implementation (`Dictionary<string, string>` files + `HashSet<string>` directories; read/write/enumerate/delete/copy/rename/combine/parent) |

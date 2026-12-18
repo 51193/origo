@@ -6,7 +6,7 @@ namespace Origo.Core.Tests;
 
 public class SaveIdValidationTests
 {
-    private static SndContext CreateContext(TestMemoryFileSystem fs)
+    private static SndContext CreateContext(MemoryFileSystem fs)
     {
         var io = TestFactory.CreateIoGateway(fs);
         var metaAccess = TestFactory.CreateFileMetaAccess(fs);
@@ -40,7 +40,7 @@ public class SaveIdValidationTests
     [InlineData("..")]
     public void RequestSaveGame_InvalidSaveId_Throws(string saveId)
     {
-        var ctx = CreateContext(new TestMemoryFileSystem());
+        var ctx = CreateContext(new MemoryFileSystem());
         Assert.Throws<ArgumentException>(() => ctx.Save.RequestSaveGame(saveId));
     }
 
@@ -50,7 +50,7 @@ public class SaveIdValidationTests
     [InlineData("bad space")]
     public void RequestLoadGame_InvalidSaveId_Throws(string saveId)
     {
-        var ctx = CreateContext(new TestMemoryFileSystem());
+        var ctx = CreateContext(new MemoryFileSystem());
         Assert.Throws<ArgumentException>(() => ctx.Save.RequestLoadGame(saveId));
     }
 
@@ -60,7 +60,7 @@ public class SaveIdValidationTests
     [InlineData("bad space")]
     public void SetContinueTarget_InvalidSaveId_Throws(string saveId)
     {
-        var ctx = CreateContext(new TestMemoryFileSystem());
+        var ctx = CreateContext(new MemoryFileSystem());
         Assert.Throws<ArgumentException>(() => ctx.Save.SetContinueTarget(saveId));
     }
 
@@ -70,7 +70,7 @@ public class SaveIdValidationTests
     [InlineData("save.slot1")]
     public void RequestSaveGame_ValidSaveId_Succeeds(string saveId)
     {
-        var ctx = CreateContext(new TestMemoryFileSystem());
+        var ctx = CreateContext(new MemoryFileSystem());
         ctx.Save.RequestSaveGame(saveId);
         ctx.FlushFrame();
         Assert.Contains(saveId, ctx.Save.ListSaves());

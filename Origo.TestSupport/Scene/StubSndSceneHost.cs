@@ -49,7 +49,7 @@ internal sealed class StubSndSceneHost : ISndSceneHost, IOwningSessionBindable
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(dataKey);
         var comparer = EqualityComparer<T>.Default;
-        return [.. _entities.Where(e => e.TryGetData<T>(dataKey, out var actual) && comparer.Equals(actual!, expectedValue))];
+        return [.. _entities.Where(e => { var (found, actual) = e.TryGetData<T>(dataKey); return found && comparer.Equals(actual!, expectedValue); })];
     }
 
     public IReadOnlyList<ISndEntity> FindByStrategy(string strategyIndex)
@@ -154,19 +154,6 @@ internal sealed class StubSndEntity : ISndEntity, ISndEntityRawSubscription
         if (_data.TryGetValue(name, out var value) && value is T cast)
             return (true, cast);
         return (false, default);
-    }
-
-    /// <inheritdoc/>
-    public bool TryGetData<T>(string name, out T? value)
-    {
-        if (_data.TryGetValue(name, out var stored) && stored is T cast)
-        {
-            value = cast;
-            return true;
-        }
-
-        value = default;
-        return false;
     }
 
     /// <inheritdoc/>

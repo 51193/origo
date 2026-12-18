@@ -25,7 +25,7 @@ internal static class DisposeSemanticsTestInfrastructure
     public const string PopHookThrowsPushIndex = "dispose_sem.pop_hook_push";
     public const string PopHookThrowsPopIndex = "dispose_sem.pop_hook_throwing";
 
-    public static (SndContext ctx, TestMemoryFileSystem fs) CreateForegroundContext(
+    public static (SndContext ctx, MemoryFileSystem fs) CreateForegroundContext(
         Action<SndWorld>? configureWorld = null,
         ISndSceneHost? host = null,
         ISaveStorageService? storageService = null,
@@ -33,7 +33,7 @@ internal static class DisposeSemanticsTestInfrastructure
     {
         var logger = new TestLogger();
         host ??= new TestSndSceneHost();
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("res://entry/entry.json", "{ \"levels\": { \"main_menu\": { \"snd_scene\": \"res://levels/main_menu.json\" } }, \"main_menu_level\": \"main_menu\" }");
         fs.SeedFile("res://levels/main_menu.json", "[]"); ;
         var dataSourceIo = DataSourceFactory.CreateDefaultIoGateway(fs);

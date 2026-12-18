@@ -66,7 +66,6 @@ public class SndDataManagerFailureTests
         var manager = new SndDataManager(new DummyEntity("E"), new TestLogger());
 
         Assert.Throws<ArgumentException>(() => manager.TryGetData<int>(""));
-        Assert.Throws<ArgumentException>(() => manager.TryGetData<int>("", out _));
         Assert.Throws<ArgumentException>(() => manager.GetRequiredData<int>(""));
     }
 
@@ -90,7 +89,6 @@ public class SndDataManagerFailureTests
         public void SetData<T>(string name, T value) => throw new NotSupportedException();
         public T GetData<T>(string name) where T : notnull => throw new NotSupportedException();
         public (bool found, T? value) TryGetData<T>(string name) => throw new NotSupportedException();
-        public bool TryGetData<T>(string name, out T? value) => throw new NotSupportedException();
         public bool RemoveData(string name) => throw new NotSupportedException();
         public bool ContainsData(string name) => throw new NotSupportedException();
         public IReadOnlyCollection<string> GetDataKeys() => [];

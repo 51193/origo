@@ -312,7 +312,7 @@ public class SndEntityFactoryRollbackTests
         runtime.SndWorld.RegisterStrategy(() => new NormalStrategy());
         runtime.SndWorld.RegisterStrategy(() => new NormalTwoStrategy());
 
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var io = TestFactory.CreateIoGateway(fs);
         var metaAccess = TestFactory.CreateFileMetaAccess(fs);
         var pathResolver = TestFactory.CreatePathResolver(fs);
@@ -538,7 +538,6 @@ public class SndEntityFactoryRollbackTests
         public void SetData<T>(string name, T value) => throw new NotSupportedException();
         public T GetData<T>(string name) where T : notnull => throw new NotSupportedException();
         public (bool found, T? value) TryGetData<T>(string name) => throw new NotSupportedException();
-        public bool TryGetData<T>(string name, out T? value) => throw new NotSupportedException();
         public bool RemoveData(string name) => throw new NotSupportedException();
         public bool ContainsData(string name) => throw new NotSupportedException();
         public IReadOnlyCollection<string> GetDataKeys() => [];
@@ -689,7 +688,6 @@ public class SndEntityFactoryRollbackTests
         public void SetData<T>(string name, T value) => throw new NotSupportedException();
         public T GetData<T>(string name) where T : notnull => throw new NotSupportedException();
         public (bool found, T? value) TryGetData<T>(string name) => throw new NotSupportedException();
-        public bool TryGetData<T>(string name, out T? value) => throw new NotSupportedException();
         public bool RemoveData(string name) => throw new NotSupportedException();
         public bool ContainsData(string name) => throw new NotSupportedException();
         public IReadOnlyCollection<string> GetDataKeys() => [];

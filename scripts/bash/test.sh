@@ -44,7 +44,7 @@ fi
 # expected configuration here so drift fails before any test runs.
 # Entry format: <test project path>|<exact Include element>|<exact ExcludeByFile element or empty>
 MEASURED_COVERAGE_PROJECTS=(
-  "Origo.Core.Tests/Origo.Core.Tests.csproj|<Include>[Origo.Core]*,[Origo.Core.Contracts]*,[Origo.Core.Kernel]*</Include>|<ExcludeByFile>**/Runtime/OrigoAutoInitializer.cs,**/Addons/FastNoiseLite/FastNoiseLite.cs,**/*.g.cs</ExcludeByFile>"
+  "Origo.Core.Tests/Origo.Core.Tests.csproj|<Include>[Origo.Core]*,[Origo.Core.Contracts]*,[Origo.Core.Kernel]*</Include>|<ExcludeByFile>**/Runtime/OrigoAutoInitializer.cs,**/*.g.cs</ExcludeByFile>"
   "Origo.GodotAdapter.Tests/Origo.GodotAdapter.Tests.csproj|<Include>[Origo.GodotAdapter]*</Include>|<ExcludeByFile>**/Godot.SourceGenerators/**,**/Snd/GodotSndManager.cs,**/Snd/GodotSndEntity.cs,**/Snd/GodotNodeHandle.cs,**/Snd/GodotPackedSceneNodeFactory.cs,**/FileSystem/GodotFileOperations.cs,**/FileSystem/GodotDirectoryOperations.cs,**/FileSystem/GodotFileSystem.cs,**/Bootstrap/OrigoAutoHost.cs,**/Bootstrap/OrigoDefaultEntry.cs,**/Bootstrap/OrigoDefaultEntry.Bootstrap.cs,**/Console/CameraViewCommandHandler.cs</ExcludeByFile>"
   "Origo.ConsoleBridge.Tests/Origo.ConsoleBridge.Tests.csproj|<Include>[Origo.ConsoleBridge]*</Include>|"
   "Origo.SourceGeneration.Tests/Origo.SourceGeneration.Tests.csproj|<Include>[Origo.SourceGeneration]*</Include>|"
@@ -67,6 +67,25 @@ require_coverage_setting() {
 }
 
 verify_coverage_configuration() {
+  local shared_props="Directory.Test.props"
+  if [[ ! -f "$shared_props" ]]; then
+    coverage_config_fail "shared test props file is missing: $shared_props"
+  else
+    require_coverage_setting "$shared_props" "<CollectCoverage>true</CollectCoverage>"
+    require_coverage_setting "$shared_props" "<CoverletOutputFormat>cobertura</CoverletOutputFormat>"
+    require_coverage_setting "$shared_props" "<ThresholdType>line</ThresholdType>"
+    require_coverage_setting "$shared_props" "<ThresholdStat>minimum</ThresholdStat>"
+    require_coverage_setting "$shared_props" "coverlet.msbuild"
+
+    local shared_threshold
+    shared_threshold="$(sed -n -E 's:.*<Threshold>([0-9]+)</Threshold>.*:\1:p' "$shared_props")"
+    if [[ ! "$shared_threshold" =~ ^[0-9]+$ ]]; then
+      coverage_config_fail "no numeric <Threshold> element is configured in $shared_props"
+    elif [[ "$shared_threshold" -lt 90 ]]; then
+      coverage_config_fail "coverage threshold $shared_threshold in $shared_props is below the documented 90% line gate"
+    fi
+  fi
+
   local entry project include_filter exclude_by_file rest
   for entry in "${MEASURED_COVERAGE_PROJECTS[@]}"; do
     project="${entry%%|*}"
@@ -78,11 +97,7 @@ verify_coverage_configuration() {
       continue
     fi
 
-    require_coverage_setting "$project" "<CollectCoverage>true</CollectCoverage>"
-    require_coverage_setting "$project" "<CoverletOutputFormat>cobertura</CoverletOutputFormat>"
-    require_coverage_setting "$project" "<ThresholdType>line</ThresholdType>"
-    require_coverage_setting "$project" "<ThresholdStat>minimum</ThresholdStat>"
-    require_coverage_setting "$project" "coverlet.msbuild"
+    require_coverage_setting "$project" "Directory.Test.props"
     require_coverage_setting "$project" "$include_filter"
     if [[ -n "$exclude_by_file" ]]; then
       require_coverage_setting "$project" "$exclude_by_file"
@@ -98,9 +113,7 @@ verify_coverage_configuration() {
 
     local threshold
     threshold="$(sed -n -E 's:.*<Threshold>([0-9]+)</Threshold>.*:\1:p' "$project")"
-    if [[ ! "$threshold" =~ ^[0-9]+$ ]]; then
-      coverage_config_fail "no numeric <Threshold> element is configured in $project"
-    elif [[ "$threshold" -lt 90 ]]; then
+    if [[ -n "$threshold" && ( ! "$threshold" =~ ^[0-9]+$ || "$threshold" -lt 90 ) ]]; then
       coverage_config_fail "coverage threshold $threshold in $project is below the documented 90% line gate"
     fi
   done

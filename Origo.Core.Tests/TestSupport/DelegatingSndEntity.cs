@@ -44,8 +44,6 @@ internal sealed class DelegatingSndEntity : ISndEntity, ISndEntityRawSubscriptio
 
     public (bool found, T? value) TryGetData<T>(string name) => _inner.TryGetData<T>(name);
 
-    public bool TryGetData<T>(string name, out T? value) => _inner.TryGetData<T>(name, out value);
-
     public bool RemoveData(string name) => _inner.RemoveData(name);
 
     public bool ContainsData(string name) => _inner.ContainsData(name);

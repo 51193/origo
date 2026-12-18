@@ -26,9 +26,9 @@ public class SndEntityOwningSessionTests
         host.BindWorld(world);
         var runtime = TestFactory.CreateRuntime(logger, new TestSndSceneHost());
         var ctx = new SndContext(new SndContextParameters(runtime,
-            TestFactory.CreateIoGateway(new TestMemoryFileSystem()),
-            TestFactory.CreateFileMetaAccess(new TestMemoryFileSystem()),
-            TestFactory.CreatePathResolver(new TestMemoryFileSystem()),
+            TestFactory.CreateIoGateway(new MemoryFileSystem()),
+            TestFactory.CreateFileMetaAccess(new MemoryFileSystem()),
+            TestFactory.CreatePathResolver(new MemoryFileSystem()),
             "root", "initial", "entry.json"));
         host.BindContext(ctx);
 
@@ -50,9 +50,9 @@ public class SndEntityOwningSessionTests
         host.BindWorld(world);
         var runtime = TestFactory.CreateRuntime(logger, new TestSndSceneHost());
         var ctx = new SndContext(new SndContextParameters(runtime,
-            TestFactory.CreateIoGateway(new TestMemoryFileSystem()),
-            TestFactory.CreateFileMetaAccess(new TestMemoryFileSystem()),
-            TestFactory.CreatePathResolver(new TestMemoryFileSystem()),
+            TestFactory.CreateIoGateway(new MemoryFileSystem()),
+            TestFactory.CreateFileMetaAccess(new MemoryFileSystem()),
+            TestFactory.CreatePathResolver(new MemoryFileSystem()),
             "root", "initial", "entry.json"));
         host.BindContext(ctx);
 
@@ -107,9 +107,9 @@ public class SndEntityOwningSessionTests
         host.BindWorld(world);
         var runtime = TestFactory.CreateRuntime(logger, new TestSndSceneHost());
         var ctx = new SndContext(new SndContextParameters(runtime,
-            TestFactory.CreateIoGateway(new TestMemoryFileSystem()),
-            TestFactory.CreateFileMetaAccess(new TestMemoryFileSystem()),
-            TestFactory.CreatePathResolver(new TestMemoryFileSystem()),
+            TestFactory.CreateIoGateway(new MemoryFileSystem()),
+            TestFactory.CreateFileMetaAccess(new MemoryFileSystem()),
+            TestFactory.CreatePathResolver(new MemoryFileSystem()),
             "root", "initial", "entry.json"));
         host.BindContext(ctx);
         return host;

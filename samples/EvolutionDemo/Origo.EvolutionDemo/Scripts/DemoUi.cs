@@ -635,7 +635,7 @@ public partial class DemoUi : CanvasLayer
         var context = _entry.Context;
         if (context is null
             || !context.Persistence.Lifecycle.IsBootstrapCompleted
-            || !context.Runtime.Deferred.IsPersistenceIdle)
+            || !context.Runtime.IsPersistenceIdle)
             return;
 
         if (FindController() is null)
@@ -838,7 +838,7 @@ public partial class DemoUi : CanvasLayer
         if (!paused && phase == DemoKeys.PhaseRunning)
         {
             _autoSaveTimer += delta;
-            if (_autoSaveTimer >= 60d && _entry.Context.Runtime.Deferred.IsPersistenceIdle)
+            if (_autoSaveTimer >= 60d && _entry.Context.Runtime.IsPersistenceIdle)
             {
                 _autoSaveTimer = 0d;
                 _pendingSaveSlot = DemoEntry.AutoSaveId;
@@ -874,7 +874,7 @@ public partial class DemoUi : CanvasLayer
     private void TickPending()
     {
         var context = _entry.Context;
-        if (!context.Runtime.Deferred.IsPersistenceIdle)
+        if (!context.Runtime.IsPersistenceIdle)
             return;
 
         switch (_pending)
