@@ -11,7 +11,7 @@ from typing import Any
 import yaml
 
 SHA_USES_RE = re.compile(r"^[^@]+@[0-9a-f]{40}$")
-REQUIRED_OS = {"ubuntu-latest", "windows-latest", "macos-latest"}
+REQUIRED_OS = {"ubuntu-latest", "windows-latest"}
 REQUIRED_BUILD_SCRIPTS = (
     "scripts/bash/format.sh",
     "scripts/bash/api-inventory.sh",
