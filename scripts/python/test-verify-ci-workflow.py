@@ -229,7 +229,7 @@ class CiWorkflowGuardTests(unittest.TestCase):
 
     def test_dynamic_action_reference_is_rejected(self) -> None:
         text = self.mutated(
-            "      - uses: actions/checkout@v7\n",
+            "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\n",
             "      - uses: ${{ env.CHECKOUT_ACTION }}\n",
         )
         self.assert_rejected(text, "must not use a dynamic action reference")
@@ -240,7 +240,7 @@ class CiWorkflowGuardTests(unittest.TestCase):
             + "\n\n  bash-lint:\n"
             "    runs-on: ubuntu-latest\n"
             "    steps:\n"
-            "      - uses: actions/checkout@v7\n"
+            "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\n"
         )
         self.assert_rejected(text, "found duplicate key")
 
@@ -250,7 +250,7 @@ class CiWorkflowGuardTests(unittest.TestCase):
             + "\n\n  extra-job:\n"
             "    runs-on: ubuntu-latest\n"
             "    steps:\n"
-            "      - uses: actions/checkout@v7\n"
+            "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\n"
         )
         self.assert_rejected(text, "must not define job 'extra-job'")
 

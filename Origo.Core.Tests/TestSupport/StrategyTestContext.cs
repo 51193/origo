@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Linq;
 using Origo.Core.Abstractions.Blackboard;
@@ -82,18 +83,12 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
     public IStateMachineContext StateMachineContext => this;
     IStateMachineContainer? IStrategyContext.ProgressStateMachines => GetProgressStateMachines();
 
-    IStrategyArchiveReadAccess IStrategyContext.ArchiveFiles =>
+    IStrategyArchiveReadAccess IStrategyReadContext.ArchiveFiles =>
         _readArchiveFileAccess ??= new StrategyArchiveReadAccess(ArchiveFileAccess);
-    IStrategyContentReadAccess IStrategyContext.Content => ContentReadAccess;
+    IStrategyContentReadAccess IStrategyReadContext.Content => ContentReadAccess;
 
     IStrategyArchiveWriteAccess IBeforeSaveContext.ArchiveFiles =>
         _defaultBeforeSaveArchiveAccess ??= new StrategyBeforeSaveArchiveAccess(ArchiveFileAccess, this, windowId: 0);
-
-    IStrategyContentReadAccess IBeforeSaveContext.Content => ContentReadAccess;
-
-    IStrategyArchiveReadAccess IBeforeQuitContext.ArchiveFiles =>
-        _readArchiveFileAccess ??= new StrategyArchiveReadAccess(ArchiveFileAccess);
-    IStrategyContentReadAccess IBeforeQuitContext.Content => ContentReadAccess;
 
     private SndHookContexts? _hookContexts;
 
@@ -149,6 +144,12 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
 
     public bool IsPersistenceIdle => true;
 
+    public bool HasTemplate(string templateKey)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(templateKey);
+        return _templates.ContainsKey(templateKey);
+    }
+
     public SndMetaData CloneTemplate(string templateKey, string? overrideName = null)
     {
         if (!_templates.TryGetValue(templateKey, out var template))
@@ -157,6 +158,25 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
         if (overrideName is not null)
             clone.Name = overrideName;
         return clone;
+    }
+
+    public bool TryCloneTemplate(string templateKey, [NotNullWhen(true)] out SndMetaData? metaData) =>
+        TryCloneTemplate(templateKey, null, out metaData);
+
+    public bool TryCloneTemplate(string templateKey, string? overrideName, [NotNullWhen(true)] out SndMetaData? metaData)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(templateKey);
+        if (!_templates.TryGetValue(templateKey, out var template))
+        {
+            metaData = null;
+            return false;
+        }
+
+        var clone = template.DeepClone();
+        if (!string.IsNullOrWhiteSpace(overrideName))
+            clone.Name = overrideName;
+        metaData = clone;
+        return true;
     }
 
     public IReadOnlyList<SndMetaData> ResolveMetaListFromJsonArray(DataSourceNode root) =>
@@ -344,8 +364,16 @@ internal sealed class StrategyContentReadAccess(StrategyTestContext owner) : ISt
 
     public T ReadObject<T>(string path) => owner.FileAccess.ReadObject<T>(path);
 
+    public bool HasTemplate(string templateKey) => owner.HasTemplate(templateKey);
+
     public SndMetaData CloneTemplate(string templateKey, string? overrideName = null) =>
         owner.CloneTemplate(templateKey, overrideName);
+
+    public bool TryCloneTemplate(string templateKey, [NotNullWhen(true)] out SndMetaData? metaData) =>
+        owner.TryCloneTemplate(templateKey, out metaData);
+
+    public bool TryCloneTemplate(string templateKey, string? overrideName, [NotNullWhen(true)] out SndMetaData? metaData) =>
+        owner.TryCloneTemplate(templateKey, overrideName, out metaData);
 
     public IReadOnlyList<SndMetaData> ResolveMetaListFromJsonArray(DataSourceNode root) =>
         owner.ResolveMetaListFromJsonArray(root);
@@ -508,6 +536,7 @@ internal sealed class TestSessionManager : ISessionManager
 internal sealed class TestSessionRun : ISessionRun, IDisposable
 {
     internal ISessionManager? _sessionManager;
+    private readonly Dictionary<Type, object> _runtimeServices = [];
 
     public IBlackboard SessionBlackboard { get; } = new Blackboard.Blackboard();
 
@@ -522,6 +551,29 @@ internal sealed class TestSessionRun : ISessionRun, IDisposable
 
     public ISndEntity? FindByName(string name) => SceneHost.FindByName(name);
     public IReadOnlyCollection<ISndEntity> GetEntities() => SceneHost.GetEntities();
+    public IReadOnlyList<ISndEntity> FindByData<T>(string dataKey, T expectedValue) => SceneHost.FindByData(dataKey, expectedValue);
+    public IReadOnlyList<ISndEntity> FindByStrategy(string strategyIndex) => SceneHost.FindByStrategy(strategyIndex);
+
+    public void SetRuntimeService<TService>(TService service) where TService : class
+    {
+        ArgumentNullException.ThrowIfNull(service);
+        _runtimeServices[typeof(TService)] = service;
+    }
+
+    public bool TryGetRuntimeService<TService>([NotNullWhen(true)] out TService? service) where TService : class
+    {
+        if (_runtimeServices.TryGetValue(typeof(TService), out var found))
+        {
+            service = (TService)found;
+            return true;
+        }
+
+        service = null;
+        return false;
+    }
+
+    public bool RemoveRuntimeService<TService>() where TService : class =>
+        _runtimeServices.Remove(typeof(TService));
 
     public ISndEntity Spawn(SndMetaData meta) =>
         throw new NotSupportedException("Spawn not supported in strategy unit tests.");
@@ -572,6 +624,19 @@ internal sealed class TestSceneHost : ISndSceneHost, IOwningSessionBindable
 
     public ISndEntity? FindByName(string name) =>
         _entities.FirstOrDefault(e => string.Equals(e.Name, name, StringComparison.Ordinal));
+
+    public IReadOnlyList<ISndEntity> FindByData<T>(string dataKey, T expectedValue)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(dataKey);
+        var comparer = EqualityComparer<T>.Default;
+        return [.. _entities.Where(e => e.TryGetData<T>(dataKey, out var actual) && comparer.Equals(actual!, expectedValue))];
+    }
+
+    public IReadOnlyList<ISndEntity> FindByStrategy(string strategyIndex)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(strategyIndex);
+        return [.. _entities.Where(e => e.HasStrategy(strategyIndex))];
+    }
 
     public void ProcessAll(double delta)
     {

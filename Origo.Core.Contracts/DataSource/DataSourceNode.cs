@@ -421,9 +421,9 @@ public sealed class DataSourceNode : IDisposable
                 $"Cannot add a child to a {_kind} DataSourceNode: children are " +
                 "only representable on Map nodes. Use CreateObject() for object " +
                 "trees or the single-argument Add overload on array nodes.");
-        _objectChildren[key] = child;
-        if (!_orderedKeys.Contains(key))
+        if (!_objectChildren.ContainsKey(key))
             _orderedKeys.Add(key);
+        _objectChildren[key] = child;
         return this;
     }
 

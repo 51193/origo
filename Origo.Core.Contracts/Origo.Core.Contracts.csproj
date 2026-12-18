@@ -9,7 +9,6 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <InternalsVisibleTo Include="Origo.Core"/>
         <InternalsVisibleTo Include="Origo.Core.Kernel"/>
         <InternalsVisibleTo Include="Origo.GodotAdapter"/>
         <InternalsVisibleTo Include="Origo.Core.Tests"/>

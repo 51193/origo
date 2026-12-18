@@ -44,6 +44,7 @@ internal sealed class SessionRun : ISessionRun, IDisposable
     private readonly RunStateScope _sessionScope;
     private readonly ISaveStorageService _storageService;
     private readonly List<SndMetaData> _pendingSpawns = [];
+    private readonly Dictionary<Type, object> _runtimeServices = [];
     private bool _disposing;
     private bool _disposed;
 
@@ -130,6 +131,50 @@ internal sealed class SessionRun : ISessionRun, IDisposable
     }
 
     /// <inheritdoc/>
+    public IReadOnlyList<ISndEntity> FindByData<T>(string dataKey, T expectedValue)
+    {
+        ThrowIfDisposed();
+        return _sceneHost.FindByData(dataKey, expectedValue);
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ISndEntity> FindByStrategy(string strategyIndex)
+    {
+        ThrowIfDisposed();
+        return _sceneHost.FindByStrategy(strategyIndex);
+    }
+
+    /// <inheritdoc/>
+    public void SetRuntimeService<TService>(TService service) where TService : class
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(service);
+        _runtimeServices[typeof(TService)] = service;
+    }
+
+    /// <inheritdoc/>
+    public bool TryGetRuntimeService<TService>([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out TService? service)
+        where TService : class
+    {
+        ThrowIfDisposed();
+        if (_runtimeServices.TryGetValue(typeof(TService), out var found))
+        {
+            service = (TService)found;
+            return true;
+        }
+
+        service = null;
+        return false;
+    }
+
+    /// <inheritdoc/>
+    public bool RemoveRuntimeService<TService>() where TService : class
+    {
+        ThrowIfDisposed();
+        return _runtimeServices.Remove(typeof(TService));
+    }
+
+    /// <inheritdoc/>
     public ISndEntity Spawn(SndMetaData meta)
     {
         ThrowIfDisposed();
@@ -176,7 +221,7 @@ internal sealed class SessionRun : ISessionRun, IDisposable
     {
         ThrowIfDisposed();
         ValidatePendingSpawnMeta(meta, nameof(meta));
-        _pendingSpawns.Add(meta);
+        _pendingSpawns.Add(meta.DeepClone());
     }
 
     /// <inheritdoc/>
@@ -186,7 +231,8 @@ internal sealed class SessionRun : ISessionRun, IDisposable
         ArgumentNullException.ThrowIfNull(metaList);
         foreach (var meta in metaList)
             ValidatePendingSpawnMeta(meta, nameof(metaList));
-        _pendingSpawns.AddRange(metaList);
+        foreach (var meta in metaList)
+            _pendingSpawns.Add(meta.DeepClone());
     }
 
     private static void ValidatePendingSpawnMeta(SndMetaData meta, string paramName)
@@ -270,7 +316,7 @@ internal sealed class SessionRun : ISessionRun, IDisposable
                 // under the BeforeQuit guard so a retained runtime view cannot
                 // mutate progress/session state machines while the framework is
                 // popping the stacks.
-                if (_sndContext is SndContext quitGuard)
+                if (_sndContext is ISndHookPhaseGuard quitGuard)
                     quitGuard.RunBeforeQuitHookPhase(_sessionScope.StateMachines.PopAllOnQuit);
                 else
                     _sessionScope.StateMachines.PopAllOnQuit();
@@ -298,6 +344,7 @@ internal sealed class SessionRun : ISessionRun, IDisposable
                             try
                             {
                                 _pendingSpawns.Clear();
+                                _runtimeServices.Clear();
                                 _sessionScope.Blackboard.Clear();
                             }
                             finally
@@ -534,12 +581,12 @@ internal sealed class SessionRun : ISessionRun, IDisposable
     internal void FireBeforeSaveHooks()
     {
         ThrowIfDisposed();
-        var sndContext = _sndContext as SndContext;
+        var phaseGuard = _sndContext as ISndHookPhaseGuard;
         SndBeforeSaveHookWindow? window = null;
         IBeforeSaveContext hookContext;
-        if (sndContext is not null)
+        if (phaseGuard is not null)
         {
-            window = sndContext.BeginBeforeSaveHookWindow();
+            window = phaseGuard.BeginBeforeSaveHookWindow();
             hookContext = window.Value.Context;
         }
         else
@@ -560,8 +607,8 @@ internal sealed class SessionRun : ISessionRun, IDisposable
         }
         finally
         {
-            if (window is { } activeWindow && sndContext is not null)
-                sndContext.EndBeforeSaveHookWindow(activeWindow.Id);
+            if (window is { } activeWindow && phaseGuard is not null)
+                phaseGuard.EndBeforeSaveHookWindow(activeWindow.Id);
         }
     }
 
@@ -614,6 +661,7 @@ internal sealed class SessionRun : ISessionRun, IDisposable
         TryCleanupStep("entities", () => ReleaseAllEntitiesAndClear(false), failures);
         TryCleanupStep("scene host", () => _sceneHost.RemoveAllEntities(), failures);
         TryCleanupStep("pending spawns", () => _pendingSpawns.Clear(), failures);
+        TryCleanupStep("runtime services", () => _runtimeServices.Clear(), failures);
         TryCleanupStep("blackboard", () => _sessionScope.Blackboard.Clear(), failures);
 
         if (failures.Count > 0)
@@ -680,7 +728,7 @@ internal sealed class SessionRun : ISessionRun, IDisposable
             // retained runtime view either. A load-failure rollback
             // (fireQuitHooks: false) has no quit phase and stays outside this
             // guard by design.
-            var quitGuard = fireQuitHooks ? _sndContext as SndContext : null;
+            var quitGuard = fireQuitHooks ? _sndContext as ISndHookPhaseGuard : null;
             quitGuard?.EnterBeforeQuitHookGuard();
             try
             {

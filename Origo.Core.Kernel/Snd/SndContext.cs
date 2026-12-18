@@ -40,9 +40,10 @@ internal readonly record struct SndBeforeSaveHookWindow(long Id, IBeforeSaveCont
 ///         implementing a dedicated <c>ISnd*</c> interface.
 ///     </para>
 /// </summary>
-internal sealed class SndContext : ISndContext, ISndHookContextSource
+internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookPhaseGuard
 {
     internal readonly SystemRun _systemRun;
+    private readonly SndContextWorkflows _workflows;
     internal readonly List<ISaveMetaContributor> _saveMetaContributors = [];
     private enum SndBootstrapPhase
     {
@@ -125,6 +126,7 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource
         var systemRuntime = new SystemRuntime(Runtime, systemParams);
         _systemRun = new SystemRun(systemRuntime);
         _parameters = parameters;
+        _workflows = new SndContextWorkflows(this);
 
         Runtime.SetSessionManagerProvider(() => _progressRun?.SessionManagerFrameDriver ?? EmptySessionManager.Instance);
 
@@ -662,188 +664,32 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource
         }
     }
 
-    /// <summary>
-    ///     Load a save game from a snapshot or continue an existing save.
-    ///     Reads the session topology to determine the foreground level,
-    ///     restores the payload into the current directory, creates a
-    ///     ProgressRun, and marks the active save slot.
-    /// </summary>
-    /// <returns>The recovered <see cref="ProgressRun" />.</returns>
-    internal ProgressRun LoadOrContinueStrict(string saveId)
+    internal string InitialLevelId => _parameters.InitialLevelId;
+
+    SndBeforeSaveHookWindow ISndHookPhaseGuard.BeginBeforeSaveHookWindow() => BeginBeforeSaveHookWindow();
+    void ISndHookPhaseGuard.EndBeforeSaveHookWindow(long windowId) => EndBeforeSaveHookWindow(windowId);
+    void ISndHookPhaseGuard.RunBeforeQuitHookPhase(Action body) => RunBeforeQuitHookPhase(body);
+    void ISndHookPhaseGuard.EnterBeforeQuitHookGuard() => EnterBeforeQuitHookGuard();
+    void ISndHookPhaseGuard.ExitBeforeQuitHookGuard() => ExitBeforeQuitHookGuard();
+    void ISndHookPhaseGuard.BeginSwitchTeardown() => BeginSwitchTeardown();
+    void ISndHookPhaseGuard.EndSwitchTeardown() => EndSwitchTeardown();
+
+    internal void MarkBootstrapCompletedIfStarted()
     {
-        return RunWorkflow(() =>
-        {
-            using var progressNode = StorageService.ReadProgressNodeFromSnapshot(saveId) ?? throw new InvalidOperationException($"Missing required progress.json in save '{saveId}'.");
-            var progressDict = Runtime.SndWorld.ReadTypedDataMap(progressNode);
-
-            if (!progressDict.TryGetValue(WellKnownKeys.SessionTopology, out var topologyData)
-                || !topologyData.TryGetString(out var rawTopology)
-                || string.IsNullOrWhiteSpace(rawTopology))
-                throw new InvalidOperationException(
-                    $"Cannot determine foreground level from '{WellKnownKeys.SessionTopology}' in progress for save '{saveId}'.");
-
-            var activeLevelId = SessionTopologyCodec.ExtractForegroundLevelId(rawTopology);
-
-            var payload = StorageService.ReadSavePayloadFromSnapshot(saveId, activeLevelId);
-            try
-            {
-                StorageService.DeleteCurrentDirectory();
-                StorageService.WriteSavePayloadToCurrent(payload);
-                StorageService.RestoreExtraFilesFromSnapshot(saveId);
-
-                var progressRun = CreateProgressRun(saveId);
-                SetProgressRun(progressRun);
-                MountNewProgressRun(progressRun, () => progressRun.LoadFromPayload(payload));
-                _systemRun.SetActiveSaveSlot(saveId);
-                return progressRun;
-            }
-            finally
-            {
-                SavePayloadDisposal.Dispose(payload);
-            }
-        });
+        if (_bootstrapPhase != SndBootstrapPhase.Created)
+            _bootstrapPhase = SndBootstrapPhase.Completed;
     }
 
-    /// <summary>
-    ///     Execute the initial-save workflow: load the initial level payload
-    ///     from initial storage, create a ProgressRun, and clear the
-    ///     active save slot.
-    /// </summary>
-    internal void ExecuteLoadInitialSaveNow()
-    {
-        RunWorkflow(() =>
-        {
-            var payload = InitialStorageService.ReadSavePayloadFromSnapshot(
-                SndDefaults.InitialSaveId,
-                _parameters.InitialLevelId);
-            try
-            {
-                payload.SaveId = SndDefaults.InitialSaveId;
+    internal ProgressRun LoadOrContinueStrict(string saveId) =>
+        _workflows.LoadOrContinueStrict(saveId);
 
-                StorageService.DeleteCurrentDirectory();
-                StorageService.WriteSavePayloadToCurrent(payload);
-                StorageService.RestoreExtraFilesFromSnapshot(
-                    InitialStorageService, SndDefaults.InitialSaveId);
+    internal void ExecuteLoadInitialSaveNow() =>
+        _workflows.ExecuteLoadInitialSaveNow();
 
-                var progressRun = CreateProgressRun(SndDefaults.InitialSaveId, isSyntheticSave: true);
-                SetProgressRun(progressRun);
-                MountNewProgressRun(progressRun, () => progressRun.LoadFromPayload(payload));
-                _systemRun.SystemBlackboard.SetValue(WellKnownKeys.ActiveSaveId, string.Empty);
-            }
-            finally
-            {
-                SavePayloadDisposal.Dispose(payload);
-            }
-        });
-    }
+    internal void ExecuteLoadMainMenuEntrySaveNow() =>
+        _workflows.ExecuteLoadMainMenuEntrySaveNow();
 
-    /// <summary>
-    ///     Execute the main-menu entry workflow: load the entry config JSON
-    ///     (levels structure: <c>{ "levels": { "&lt;id&gt;": { "snd_scene":
-    ///     "..." } }, "main_menu_level": "&lt;id&gt;" }</c>), resolve the
-    ///     main-menu level's snd_scene file, and auto-initialize entities
-    ///     from it into a fresh foreground session at the main menu level.
-    /// </summary>
-    internal void ExecuteLoadMainMenuEntrySaveNow()
-    {
-        RunWorkflow(() =>
-        {
-            StorageService.DeleteCurrentDirectory();
-
-            var progressRun = CreateProgressRun(SndDefaults.InitialSaveId, isSyntheticSave: true);
-            SetProgressRun(progressRun);
-            MountNewProgressRun(progressRun, () =>
-            {
-                var sndScenePath = ResolveMainMenuSndScenePath(out var mainMenuLevelId);
-                progressRun.LoadAndMountForeground(mainMenuLevelId);
-                OrigoAutoInitializer.LoadAndSpawnFromFile(
-                    sndScenePath,
-                    Runtime.SndWorld,
-                    progressRun.SessionManager.ForegroundSession!,
-                    DataSourceIo,
-                    Runtime.Logger);
-            });
-
-            if (_bootstrapPhase != SndBootstrapPhase.Created)
-                _bootstrapPhase = SndBootstrapPhase.Completed;
-        });
-    }
-
-    /// <summary>
-    ///     Mounts a freshly created progress run and, on failure, disposes it
-    ///     and clears the context reference so no half-initialized progress
-    ///     state remains reachable: reads of the progress blackboard and state
-    ///     machines fail fast with "no active progress run" instead of exposing
-    ///     partially deserialized data. Cleanup failures are logged and never
-    ///     mask the original load exception.
-    /// </summary>
-    private void MountNewProgressRun(ProgressRun progressRun, Action mount)
-    {
-        ArgumentNullException.ThrowIfNull(progressRun);
-        ArgumentNullException.ThrowIfNull(mount);
-
-        try
-        {
-            mount();
-        }
-        catch
-        {
-            try
-            {
-                progressRun.Dispose();
-            }
-            catch (Exception disposeEx)
-            {
-                Runtime.Logger.Log(LogLevel.Warning, nameof(SndContext),
-                    new LogMessageBuilder()
-                        .AddContext("saveId", progressRun.SaveId)
-                        .Build($"Progress run cleanup after failed mount failed: {disposeEx.Message}"));
-            }
-            finally
-            {
-                SetProgressRun(null);
-            }
-
-            throw;
-        }
-    }
-
-    /// <summary>
-    ///     Resolves the main-menu level's snd_scene file path from the
-    ///     entry config. The config must use the levels structure; a bare
-    ///     entity array is rejected with a clear error.
-    /// </summary>
-    private string ResolveMainMenuSndScenePath(out string mainMenuLevelId)
-    {
-        using var entry = DataSourceIo.ReadTree(EntryConfigPath);
-        if (entry.Kind != DataSourceNodeKind.Map)
-            throw new InvalidOperationException(
-                $"Entry config '{EntryConfigPath}' must be a levels map " +
-                $"({{ \"levels\": {{ \"<id>\": {{ \"snd_scene\": \"...\" }} }}, \"main_menu_level\": \"<id>\" }}), " +
-                $"but found {entry.Kind}.");
-
-        if (!entry.ContainsKey("main_menu_level"))
-            throw new InvalidOperationException(
-                $"Entry config '{EntryConfigPath}' is missing the 'main_menu_level' key.");
-
-        mainMenuLevelId = entry["main_menu_level"].AsString();
-        if (string.IsNullOrWhiteSpace(mainMenuLevelId))
-            throw new InvalidOperationException(
-                $"Entry config '{EntryConfigPath}' has an empty 'main_menu_level'.");
-
-        if (!entry.ContainsKey("levels") || !entry["levels"].ContainsKey(mainMenuLevelId))
-            throw new InvalidOperationException(
-                $"Entry config '{EntryConfigPath}' does not define level '{mainMenuLevelId}' under 'levels'.");
-
-        var sndScenePath = entry["levels"][mainMenuLevelId]["snd_scene"].AsString();
-        if (string.IsNullOrWhiteSpace(sndScenePath))
-            throw new InvalidOperationException(
-                $"Entry config '{EntryConfigPath}' level '{mainMenuLevelId}' has an empty 'snd_scene' path.");
-
-        return sndScenePath;
-    }
-
-    private ProgressRun CreateProgressRun(string saveId, bool isSyntheticSave = false)
+    internal ProgressRun CreateProgressRun(string saveId, bool isSyntheticSave = false)
     {
         return new ProgressRun(
             _systemRun.Runtime,
@@ -853,7 +699,7 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource
             isSyntheticSave);
     }
 
-    private void RunWorkflow(Action body)
+    internal void RunWorkflow(Action body)
     {
         ArgumentNullException.ThrowIfNull(body);
         RunWorkflow(() =>
@@ -863,7 +709,7 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource
         });
     }
 
-    private T RunWorkflow<T>(Func<T> body)
+    internal T RunWorkflow<T>(Func<T> body)
     {
         ThrowIfShutdown();
         if (_shutdownState.IsCleanupPending)

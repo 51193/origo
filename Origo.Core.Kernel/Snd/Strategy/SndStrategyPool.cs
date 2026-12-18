@@ -16,7 +16,7 @@ namespace Origo.Core.Snd.Strategy;
 /// </summary>
 internal sealed class SndStrategyPool
 {
-    private readonly Dictionary<string, Func<BaseStrategy>> _factories = [];
+    private readonly Dictionary<string, (Type StrategyType, Func<BaseStrategy> Factory)> _factories = [];
     private readonly ILogger _logger;
     private readonly Dictionary<string, BaseStrategy> _pool = [];
     private readonly Dictionary<string, LifecycleStrategyOrder.Declaration> _orderingDeclarations = [];
@@ -32,6 +32,10 @@ internal sealed class SndStrategyPool
     public void Register(Type strategyType, Func<BaseStrategy> factory)
     {
         ArgumentNullException.ThrowIfNull(strategyType);
+        if (!typeof(BaseStrategy).IsAssignableFrom(strategyType))
+            throw new ArgumentException(
+                $"Strategy type '{strategyType.FullName}' must derive from {nameof(BaseStrategy)}.",
+                nameof(strategyType));
         if (_lifecycleOrder is not null)
             throw new InvalidOperationException("Strategy registration is closed. Register every strategy during startup.");
         if (strategyType.IsAbstract || !strategyType.IsSealed)
@@ -52,7 +56,7 @@ internal sealed class SndStrategyPool
                 "Each strategy index must map to exactly one strategy type.");
         var declaration = LifecycleStrategyOrder.ReadDeclaration(strategyType, attribute, index);
         _orderingDeclarations.Add(index, declaration);
-        _factories.Add(index, factory);
+        _factories.Add(index, (strategyType, factory));
     }
 
     public void Register<TStrategy>(Func<TStrategy> factory) where TStrategy : BaseStrategy
@@ -76,10 +80,14 @@ internal sealed class SndStrategyPool
             return typed;
         }
 
-        if (_factories.TryGetValue(index, out var factory))
+        if (_factories.TryGetValue(index, out var registration))
         {
-            strategy = factory() ?? throw new InvalidOperationException(
+            strategy = registration.Factory() ?? throw new InvalidOperationException(
                 $"Strategy factory for '{index}' returned null. Strategy factories must return a non-null strategy instance.");
+            if (strategy.GetType() != registration.StrategyType)
+                throw new InvalidOperationException(
+                    $"Strategy factory for '{index}' returned '{strategy.GetType().FullName}', " +
+                    $"expected registered type '{registration.StrategyType.FullName}'.");
             if (strategy is not TBase typed)
                 throw new InvalidOperationException(
                     $"Strategy '{index}' instance type '{strategy.GetType().FullName}' is not assignable to '{typeof(TBase).FullName}'.");
@@ -174,15 +182,23 @@ internal sealed class SndStrategyPool
     {
         ArgumentNullException.ThrowIfNull(strategyType);
         var names = new List<string>();
+        if (typeof(IDisposable).IsAssignableFrom(strategyType)
+            || typeof(IAsyncDisposable).IsAssignableFrom(strategyType))
+            names.Add($"{strategyType.Name} (IDisposable)");
+
         var baseType = typeof(BaseStrategy);
         var current = strategyType;
         while (current is not null && current != baseType && current != typeof(object))
         {
             var fields = current.GetFields(
-                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
-                .Where(f => !f.IsStatic && !f.IsInitOnly)
-                .Select(f => $"{current.Name}.{f.Name}");
-            names.AddRange(fields);
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+            foreach (var field in fields)
+            {
+                if (field.IsStatic)
+                    continue;
+                if (!field.IsInitOnly || !IsDeeplyImmutableType(field.FieldType, []))
+                    names.Add($"{current.Name}.{field.Name}");
+            }
 
             var writableProperties = current.GetProperties(
                     BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
@@ -197,4 +213,83 @@ internal sealed class SndStrategyPool
         return names.Count == 0;
     }
 
+    private static bool IsDeeplyImmutableType(Type type, HashSet<Type> visiting)
+    {
+        if (type.IsPrimitive || type.IsEnum)
+            return true;
+
+        if (type == typeof(string)
+            || type == typeof(decimal)
+            || type == typeof(Guid)
+            || type == typeof(DateTime)
+            || type == typeof(DateTimeOffset)
+            || type == typeof(TimeSpan)
+            || type == typeof(DateOnly)
+            || type == typeof(TimeOnly)
+            || type == typeof(Half)
+            || type == typeof(Int128)
+            || type == typeof(UInt128)
+            || type == typeof(Type)
+            || type == typeof(ILogger))
+            return true;
+
+        var nullableUnderlying = Nullable.GetUnderlyingType(type);
+        if (nullableUnderlying is not null)
+            return IsDeeplyImmutableType(nullableUnderlying, visiting);
+
+        if (type.IsArray)
+            return false;
+
+        if (typeof(IDisposable).IsAssignableFrom(type)
+            || typeof(IAsyncDisposable).IsAssignableFrom(type))
+            return false;
+
+        if (type.IsGenericType && !type.IsNested && IsKnownImmutableCollectionDefinition(type.GetGenericTypeDefinition()))
+        {
+            return type.GetGenericArguments().All(arg => IsDeeplyImmutableType(arg, visiting));
+        }
+
+        if (type.IsInterface || type.IsAbstract || !type.IsSealed)
+            return false;
+
+        if (!visiting.Add(type))
+            return true;
+
+        try
+        {
+            var current = type;
+            while (current is not null && current != typeof(object) && current != typeof(ValueType))
+            {
+                var instanceFields = current.GetFields(
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+                foreach (var field in instanceFields)
+                {
+                    if (!field.IsInitOnly)
+                        return false;
+                    if (!IsDeeplyImmutableType(field.FieldType, visiting))
+                        return false;
+                }
+
+                current = current.BaseType;
+            }
+
+            return true;
+        }
+        finally
+        {
+            visiting.Remove(type);
+        }
+    }
+
+    private static bool IsKnownImmutableCollectionDefinition(Type genericDefinition) =>
+        genericDefinition.Namespace == "System.Collections.Immutable"
+        && genericDefinition.Name is
+            "ImmutableArray`1"
+            or "ImmutableList`1"
+            or "ImmutableHashSet`1"
+            or "ImmutableDictionary`2"
+            or "ImmutableQueue`1"
+            or "ImmutableStack`1"
+            or "ImmutableSortedSet`1"
+            or "ImmutableSortedDictionary`2";
 }

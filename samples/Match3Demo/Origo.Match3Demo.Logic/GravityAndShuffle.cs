@@ -57,11 +57,24 @@ public static class GravityAndShuffle
                 return colors;
         }
 
-        // Deterministic fallback guarantee: force a simple valid swap at (0,0)-(1,0).
+        // Deterministic fallback guarantee: construct a valid swap without creating
+        // an immediate 3-in-a-row, supporting any board >= 3x2.
+        var alt = colorCount > 2 ? 2 : 1;
         colors[0, 0] = 0;
         colors[1, 0] = 1;
-        colors[2, 0] = 0;
-        colors[3 % width, 0] = 0;
+        colors[2, 0] = alt;
+        if (height >= 2)
+        {
+            colors[0, 1] = alt;
+            colors[1, 1] = 0;
+            colors[2, 1] = 0;
+        }
+        else if (width >= 4)
+        {
+            colors[2, 0] = 0;
+            colors[3, 0] = 0;
+        }
+
         return colors;
     }
 

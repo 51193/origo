@@ -13,6 +13,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 ### Added
 
+- **0.2.0 Shell ergonomics (`ISndTemplateAccess`, `IStrategyContentReadAccess`,
+  `IStrategyReadContext`, `ISessionRun`, `ISndSceneReadAccess`)** — added
+  `HasTemplate` / `TryCloneTemplate`, a common read-only strategy hook base
+  `IStrategyReadContext`, session-scoped non-serialized runtime services
+  (`SetRuntimeService` / `TryGetRuntimeService` / `RemoveRuntimeService`), and
+  entity queries (`FindByData<T>` / `FindByStrategy`).
+
 - **3D Match-3 Sample Demo (`samples/Match3Demo/Origo.Match3Demo`)** — added a playable
   3D Match-3 roguelike demo (`Origo.Match3Demo`, `Origo.Match3Demo.Logic`,
   `Origo.Match3Demo.Logic.Tests`) showcasing gothic filigree 3D gemstone
@@ -319,6 +326,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   headless smoke verifies every expected checkpoint.
 
 ### Changed
+
+- **BREAKING:** `IBeforeQuitContext` no longer inherits `ISndDeferredActions`
+  (teardown hooks cannot schedule deferred work that host shutdown will never
+  drain); migrate any shared helper parameter to `IStrategyReadContext`.
 
 - **BREAKING: strategy hooks receive capability-scoped contexts** —
   `LifecycleStrategyBase`, `ObserverStrategyBase`, `ActiveStrategyBase`, and

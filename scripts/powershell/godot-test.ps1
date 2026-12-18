@@ -141,3 +141,39 @@ Write-Host ('All ' + $total + ' integration tests passed.')
 
 Invoke-OrigoDemoAcceptanceSmoke -GodotBinary $godot
 Write-Host 'Evolution Demo acceptance smoke passed.'
+
+$match3Root = Join-Path $root 'samples/Match3Demo/Origo.Match3Demo'
+$match3Project = Join-Path $match3Root 'Origo.Match3Demo.csproj'
+$match3Home = Join-Path ([System.IO.Path]::GetTempPath()) ('origo-match3-smoke-' + [System.Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $match3Home -Force | Out-Null
+$prevMatch3Smoke = $env:ORIGO_MATCH3_SMOKE
+$prevMatch3Home = $env:HOME
+$prevMatch3AppData = $env:APPDATA
+$prevMatch3LocalAppData = $env:LOCALAPPDATA
+try {
+    Write-Host 'Building Match-3 Demo for headless smoke...'
+    Invoke-OrigoDotnet -Arguments @('build', $match3Project, '--configuration', 'Debug', '--nologo', '--verbosity', 'quiet')
+    $env:ORIGO_MATCH3_SMOKE = '1'
+    $env:HOME = $match3Home
+    $env:APPDATA = Join-Path $match3Home 'AppData/Roaming'
+    $env:LOCALAPPDATA = Join-Path $match3Home 'AppData/Local'
+    $match3Result = Invoke-OrigoNative -FilePath $godot -Arguments @('--headless', '--path', $match3Root, '--quit-after', '800') -WorkingDirectory $root -AllowFailure
+    Write-Host $match3Result.Output
+    if ($match3Result.ExitCode -ne 0) {
+        throw ('Match-3 Demo smoke failed with exit code ' + $match3Result.ExitCode + '.')
+    }
+    if ($match3Result.Output -notmatch 'MATCH3_SMOKE_OK') {
+        throw 'Match-3 Demo smoke failed: missing MATCH3_SMOKE_OK marker.'
+    }
+    if ($match3Result.Output -match 'ObjectDB instances were leaked') {
+        throw 'Match-3 Demo smoke failed: Godot reported leaked ObjectDB instances.'
+    }
+}
+finally {
+    if ($null -eq $prevMatch3Smoke) { Remove-Item -LiteralPath 'Env:ORIGO_MATCH3_SMOKE' -ErrorAction SilentlyContinue } else { $env:ORIGO_MATCH3_SMOKE = $prevMatch3Smoke }
+    if ($null -eq $prevMatch3Home) { Remove-Item -LiteralPath 'Env:HOME' -ErrorAction SilentlyContinue } else { $env:HOME = $prevMatch3Home }
+    if ($null -eq $prevMatch3AppData) { Remove-Item -LiteralPath 'Env:APPDATA' -ErrorAction SilentlyContinue } else { $env:APPDATA = $prevMatch3AppData }
+    if ($null -eq $prevMatch3LocalAppData) { Remove-Item -LiteralPath 'Env:LOCALAPPDATA' -ErrorAction SilentlyContinue } else { $env:LOCALAPPDATA = $prevMatch3LocalAppData }
+    Remove-OrigoPath $match3Home
+}
+Write-Host 'Match-3 Demo acceptance smoke passed.'

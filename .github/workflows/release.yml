@@ -30,7 +30,7 @@ jobs:
     timeout-minutes: 60
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # A dispatched run is based on main; the gate must still test the tag.
           ref: ${{ inputs.tag || github.ref }}
@@ -47,18 +47,18 @@ jobs:
           done
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           global-json-file: global.json
 
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.Build.props', 'Directory.Packages.props', 'global.json') }}
           restore-keys: nuget-${{ runner.os }}-
 
       - name: Cache Godot binary
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: .godot_binary
           key: godot-${{ runner.os }}-${{ hashFiles('Origo.GodotAdapter/Origo.GodotAdapter.csproj') }}
@@ -79,7 +79,7 @@ jobs:
       contents: write
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # Explicit ref keeps actions/checkout from rejecting a re-run after
           # this workflow moved the tag: it would otherwise compare the tag's
@@ -99,7 +99,7 @@ jobs:
           done
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           global-json-file: global.json
 
@@ -255,20 +255,20 @@ jobs:
           ORIGO_BRANCH_NAME: refs/tags/${{ steps.resolve-tag.outputs.tag }}
         run: bash scripts/bash/lint-scripts.sh
 
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.Build.props', 'Directory.Packages.props', 'global.json') }}
           restore-keys: nuget-${{ runner.os }}-
 
       - name: Cache Godot binary
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: .godot_binary
           key: godot-${{ runner.os }}-${{ hashFiles('Origo.GodotAdapter/Origo.GodotAdapter.csproj') }}
 
       - name: Cache Godot export templates
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.local/share/godot/export_templates
           key: godot-export-templates-${{ runner.os }}-${{ hashFiles('Origo.GodotAdapter/Origo.GodotAdapter.csproj') }}
@@ -373,6 +373,11 @@ jobs:
           TAG: ${{ steps.resolve-tag.outputs.tag }}
         run: bash samples/EvolutionDemo/Origo.EvolutionDemo/package-release.sh "${TAG#v}" ./artifacts
 
+      - name: Package Match-3 demo artifacts
+        env:
+          TAG: ${{ steps.resolve-tag.outputs.tag }}
+        run: bash samples/Match3Demo/Origo.Match3Demo/package-release.sh "${TAG#v}" ./artifacts
+
       - name: Validate release artifact set
         env:
           TAG: ${{ steps.resolve-tag.outputs.tag }}
@@ -410,7 +415,7 @@ jobs:
           echo "tag ${TAG} now points at release commit ${RELEASE_SHA}; main is unchanged."
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
         with:
           # A workflow_dispatch run has github.ref_name=main, so use the tag
           # resolved for this run instead of the action's default ref name.

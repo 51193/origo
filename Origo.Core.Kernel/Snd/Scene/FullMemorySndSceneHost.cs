@@ -22,6 +22,7 @@ internal sealed class FullMemorySndSceneHost
     : ISndSceneHost, ISndContextAttachableSceneHost, IObserverTopologyHost, IOwningSessionBindable
 {
     private readonly List<MemoryEntityEntry> _entries = [];
+    private readonly Dictionary<string, MemoryEntityEntry> _entriesByName = new(StringComparer.Ordinal);
     private readonly ILogger _logger;
     private readonly NullNodeFactory _nodeFactory = new();
     private int _mutationVersion;
@@ -67,8 +68,36 @@ internal sealed class FullMemorySndSceneHost
     /// <inheritdoc/>
     public ISndEntity? FindByName(string name)
     {
-        return _entries.FirstOrDefault(e =>
-            string.Equals(e.Entity.Name, name, StringComparison.Ordinal))?.Entity;
+        return _entriesByName.TryGetValue(name, out var entry) ? entry.Entity : null;
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ISndEntity> FindByData<T>(string dataKey, T expectedValue)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(dataKey);
+        var result = new List<ISndEntity>();
+        var comparer = EqualityComparer<T>.Default;
+        foreach (var entry in _entries)
+        {
+            if (entry.Entity.TryGetData<T>(dataKey, out var actual) && comparer.Equals(actual!, expectedValue))
+                result.Add(entry.Entity);
+        }
+
+        return result;
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ISndEntity> FindByStrategy(string strategyIndex)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(strategyIndex);
+        var result = new List<ISndEntity>();
+        foreach (var entry in _entries)
+        {
+            if (entry.Entity.HasStrategy(strategyIndex))
+                result.Add(entry.Entity);
+        }
+
+        return result;
     }
 
     public IReadOnlyList<SndMetaData> BuildMetaList()
@@ -97,7 +126,8 @@ internal sealed class FullMemorySndSceneHost
         {
             foreach (var entity in staged)
             {
-                _entries.RemoveAll(e => ReferenceEquals(e.Entity, entity));
+                if (_entriesByName.Remove(entity.Name, out var removedEntry))
+                    _entries.Remove(removedEntry);
                 _mutationVersion++;
                 ((IEntityLifecycle)entity).ReleaseStrategiesOnly();
                 ((IEntityLifecycle)entity).TeardownOnly();
@@ -110,28 +140,24 @@ internal sealed class FullMemorySndSceneHost
     public void RemoveAllEntities()
     {
         _entries.Clear();
+        _entriesByName.Clear();
         _mutationVersion++;
     }
 
     public void RemoveEntity(string name)
     {
-        var index = _entries.FindIndex(e =>
-            string.Equals(e.Entity.Name, name, StringComparison.Ordinal));
-        if (index < 0)
+        if (!_entriesByName.Remove(name, out var entry))
             throw new InvalidOperationException($"No entity with name '{name}'.");
 
-        _entries.RemoveAt(index);
+        _entries.Remove(entry);
         _mutationVersion++;
     }
 
     public void RequestKillEntity(string name)
     {
-        var index = _entries.FindIndex(e =>
-            string.Equals(e.Entity.Name, name, StringComparison.Ordinal));
-        if (index < 0)
+        if (!_entriesByName.TryGetValue(name, out var entry))
             throw new InvalidOperationException($"No entity with name '{name}'.");
 
-        var entry = _entries[index];
         if (entry.Entity.IsPendingKill)
             throw new InvalidOperationException($"Entity '{name}' is already pending kill.");
 
@@ -178,7 +204,9 @@ internal sealed class FullMemorySndSceneHost
     {
         var entity = _world!.CreateEntity(_nodeFactory, _hookContexts!.Value, _logger, _observerTopology!);
         entity.Name = metaData.Name;
-        _entries.Add(new MemoryEntityEntry(entity));
+        var entry = new MemoryEntityEntry(entity);
+        _entries.Add(entry);
+        _entriesByName[entity.Name] = entry;
         _mutationVersion++;
         try
         {
@@ -190,6 +218,7 @@ internal sealed class FullMemorySndSceneHost
             // half-initialized entity behind (FindByName would surface it and
             // its strategy references would leak). Roll back before rethrowing.
             _entries.RemoveAt(_entries.Count - 1);
+            _entriesByName.Remove(entity.Name);
             _mutationVersion++;
             ((IEntityLifecycle)entity).ReleaseStrategiesOnly();
             ((IEntityLifecycle)entity).TeardownOnly();

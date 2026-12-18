@@ -24,7 +24,12 @@ namespace Origo.EvolutionDemo;
 public sealed class WorldSimulationStrategy : LifecycleStrategyBase
 {
     private const double TwoPi = Math.PI * 2d;
-    private static readonly Dictionary<string, (PhenotypeV4 Phenotype, CompiledBrainV4 Brain, bool HasSpikePort)> BrainCache = new(StringComparer.Ordinal);
+
+    private sealed class SessionBrainCache
+    {
+        public Dictionary<string, (PhenotypeV4 Phenotype, CompiledBrainV4 Brain, bool HasSpikePort)> Entries { get; } =
+            new(StringComparer.Ordinal);
+    }
 
     /// <summary>
     ///     Reused per-creature spike-target buffer. The plan consumes it
@@ -536,7 +541,7 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
                 // replaced by a random founder, so invalid saves cannot hide.
                 var decodeStart = profiler.Enabled ? GC.GetAllocatedBytesForCurrentThread() : 0L;
                 var decodeTick = profiler.Enabled ? System.Diagnostics.Stopwatch.GetTimestamp() : 0L;
-                var (phenotype, compiledBrain, phenotypeHasSpikePort) = GetBrainPhenotype(bodyGenome);
+                var (phenotype, compiledBrain, phenotypeHasSpikePort) = GetBrainPhenotype(entity.OwningSession, bodyGenome);
                 if (profiler.Enabled)
                 {
                     markerTicks[0] += System.Diagnostics.Stopwatch.GetElapsedTime(decodeTick).TotalMilliseconds;
@@ -614,7 +619,7 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
             }
             if (brainPhenotype is null)
             {
-                var (cachedPhenotype, _, cachedHasSpikePort) = GetBrainPhenotype(creature.BodyGenome);
+                var (cachedPhenotype, _, cachedHasSpikePort) = GetBrainPhenotype(entity.OwningSession, creature.BodyGenome);
                 brainPhenotype = cachedPhenotype;
                 hasSpikePort = cachedHasSpikePort;
             }
@@ -1195,16 +1200,24 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
     ///     fails fast rather than substituting another creature.
     /// </remarks>
     private static (PhenotypeV4 Phenotype, CompiledBrainV4 Brain, bool HasSpikePort) GetBrainPhenotype(
+        ISessionRun session,
         string bodyGenome)
     {
-        if (BrainCache.TryGetValue(bodyGenome, out var cached))
+        if (!session.TryGetRuntimeService<SessionBrainCache>(out var brainCache))
+        {
+            brainCache = new SessionBrainCache();
+            session.SetRuntimeService(brainCache);
+        }
+
+        var entries = brainCache.Entries;
+        if (entries.TryGetValue(bodyGenome, out var cached))
             return cached;
-        if (BrainCache.Count >= CacheEviction.DefaultLimit)
-            CacheEviction.TrimOldestHalf(BrainCache);
+        if (entries.Count >= CacheEviction.DefaultLimit)
+            CacheEviction.TrimOldestHalf(entries);
         var genome = CreatureGenome.FromSerialized(bodyGenome);
         var phenotype = GenomeV4Compiler.Compile(genome.Genome, ExpressionContextV4.Neutral);
         var entry = (phenotype, GenomeV4Compiler.CompileBrain(phenotype), HasActionPort(phenotype, ActionKindV4.Spike));
-        BrainCache[bodyGenome] = entry;
+        entries[bodyGenome] = entry;
         return entry;
     }
 

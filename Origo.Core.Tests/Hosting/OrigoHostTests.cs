@@ -440,6 +440,8 @@ public class AdapterHostKernelPortTests
         public IReadOnlyCollection<ISndEntity> GetEntities() => [];
 
         public ISndEntity? FindByName(string name) => null;
+        public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByData<T>(string dataKey, T expectedValue) => [];
+        public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByStrategy(string strategyIndex) => [];
 
         public IReadOnlyList<SndMetaData> BuildMetaList() => [];
 
@@ -477,6 +479,8 @@ public class AdapterHostKernelPortTests
         public IReadOnlyCollection<ISndEntity> GetEntities() => [];
 
         public ISndEntity? FindByName(string name) => null;
+        public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByData<T>(string dataKey, T expectedValue) => [];
+        public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByStrategy(string strategyIndex) => [];
 
         public IReadOnlyList<SndMetaData> BuildMetaList() => [];
 
@@ -508,6 +512,8 @@ public class AdapterHostKernelPortTests
         public IReadOnlyCollection<ISndEntity> GetEntities() => [];
 
         public ISndEntity? FindByName(string name) => null;
+        public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByData<T>(string dataKey, T expectedValue) => [];
+        public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByStrategy(string strategyIndex) => [];
 
         public IReadOnlyList<SndMetaData> BuildMetaList() => [];
 

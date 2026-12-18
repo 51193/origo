@@ -17,7 +17,7 @@ capability-scoped strategy hook views.
 
 ## Compact Areas Folded Here
 
-- **Entity (`Entity/`)**: `internal` entity capability contracts shared by public strategy base classes and kernel/adapter implementations via `InternalsVisibleTo` (`ISndEntityRawSubscription`, `ISndEntityStrategyQuery`).
+- **Entity (`Entity/`)**: `internal` entity capability contracts shared by public strategy base classes and kernel/adapter implementations via `InternalsVisibleTo` (`ISndEntityRawSubscription`).
 - **Strategy (`Strategy/`)**: stable strategy base classes and source-generator attributes (`BaseStrategy`, `LifecycleStrategyBase`, `ActiveStrategyBase`, `ActiveStrategyJsonBase`, `ObserverStrategyBase`, `ObserveDataAttribute`, `StrategyIndexAttribute`).
 
 ## Files at This Level

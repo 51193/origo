@@ -58,7 +58,7 @@ internal sealed class SndContextSaveOperations(SndContext owner) : ISndSaveOpera
         SavePathLayout.ValidateSaveId(saveId, nameof(saveId));
         EnsureNoCaseVariantSlot(saveId);
 
-        if (owner.IsWorkflowInProgress || owner._pendingPersistenceRequests != 0)
+        if (owner.IsWorkflowInProgress || Volatile.Read(ref owner._pendingPersistenceRequests) != 0)
             throw new InvalidOperationException(
                 $"Cannot delete save '{saveId}' while a persistence workflow is running or pending.");
 

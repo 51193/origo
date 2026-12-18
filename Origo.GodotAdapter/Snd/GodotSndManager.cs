@@ -117,6 +117,35 @@ internal partial class GodotSndManager
     /// <summary>Gets a view of all currently alive entities in the scene.</summary>
     public IReadOnlyCollection<ISndEntity> GetEntities() => _collection.GetEntities();
 
+    /// <inheritdoc/>
+    public IReadOnlyList<ISndEntity> FindByData<T>(string dataKey, T expectedValue)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(dataKey);
+        var result = new List<ISndEntity>();
+        var comparer = EqualityComparer<T>.Default;
+        foreach (var entity in _collection.GetEntities())
+        {
+            if (entity.TryGetData<T>(dataKey, out var actual) && comparer.Equals(actual!, expectedValue))
+                result.Add(entity);
+        }
+
+        return result;
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ISndEntity> FindByStrategy(string strategyIndex)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(strategyIndex);
+        var result = new List<ISndEntity>();
+        foreach (var entity in _collection.GetEntities())
+        {
+            if (entity.HasStrategy(strategyIndex))
+                result.Add(entity);
+        }
+
+        return result;
+    }
+
     /// <summary>Looks up an entity by its stable name.</summary>
     public ISndEntity? FindByName(string name) => _collection.FindByName(name);
 

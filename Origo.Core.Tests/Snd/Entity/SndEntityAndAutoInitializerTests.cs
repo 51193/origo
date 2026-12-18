@@ -231,6 +231,11 @@ internal sealed class StubSessionRun : ISessionRun, IDisposable
     public ISessionManager SessionManager => throw new NotSupportedException();
     public IStateMachineContainer GetSessionStateMachines() => throw new NotSupportedException();
     public ISndEntity? FindByName(string name) => _host.FindByName(name);
+    public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByData<T>(string dataKey, T expectedValue) => [];
+    public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByStrategy(string strategyIndex) => [];
+    public void SetRuntimeService<TService>(TService service) where TService : class => throw new System.NotSupportedException();
+    public bool TryGetRuntimeService<TService>([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out TService? service) where TService : class { service = null; return false; }
+    public bool RemoveRuntimeService<TService>() where TService : class => false;
     public IReadOnlyCollection<ISndEntity> GetEntities() => _host.GetEntities();
     public ISndEntity Spawn(SndMetaData meta) => SndEntityFactory.Spawn(_host, meta);
     public void SpawnMany(params SndMetaData[] metaList) => SndEntityFactory.SpawnMany(_host, metaList);

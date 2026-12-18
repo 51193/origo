@@ -18,7 +18,7 @@
         <Include>[Origo.SourceGeneration]*</Include>
         <Threshold>90</Threshold>
         <ThresholdType>line</ThresholdType>
-        <ThresholdStat>total</ThresholdStat>
+        <ThresholdStat>minimum</ThresholdStat>
     </PropertyGroup>
 
     <ItemGroup>

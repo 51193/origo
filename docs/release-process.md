@@ -114,9 +114,9 @@ pull-request body.
   snapshot as the repository's Latest release. Only a formal `vx.y.z` tag pushed
   by hand keeps the release state chosen on GitHub.
 - An already-pushed snapshot tag is complete only when its GitHub Release is
-  published (not a draft), marked pre-release, and carries exactly the fourteen
+  published (not a draft), marked pre-release, and carries exactly the seventeen
   expected asset names (four packages, source tar/zip archives, two
-  documentation archives, three playable demo archives, the framework
+  documentation archives, six playable demo archives (Evolution Demo and Match-3 Demo), the framework
   zip/tar.gz bundles, and `nuget.config`); an extra or misnamed asset is
   incomplete. A run scans all nightly tags for the current
   base; every missing/draft/partial release is dispatched, and the current
@@ -206,9 +206,9 @@ first; every step below then applies to that tag:
   `51193-origo-<commit>/`, and it cannot be validated before the tag moves.
 - Run the staged `validate-release-artifacts.sh` (fetched from `main` with the
   other validators) on the packed artifact directory after the source-archive
-  validation to assert the exact fourteen
+  validation to assert the exact seventeen
   attachment names (four packages, the source tar/zip archives, the two
-  documentation archives, three playable demo archives, the framework bundle
+  documentation archives, six playable demo archives (Evolution Demo and Match-3 Demo), the framework bundle
   zip/tar.gz, and `nuget.config`) with no extras; this check runs before the tag
   moves;
 - Build a documentation snapshot archive containing `docs/`, `AGENTS.md`,
@@ -222,8 +222,8 @@ first; every step below then applies to that tag:
   workflow run -- including a GitHub re-run, whose checkout now uses an
   explicit ref -- resolves the tag's current target first, so a tag already
   moved by this pipeline does not produce a duplicate release commit;
-- Attach the fourteen release artifacts (four packages, the source tar/zip
-  archives, the two documentation archives, three playable demo archives, the
+- Attach the seventeen release artifacts (four packages, the source tar/zip
+  archives, the two documentation archives, six playable demo archives (Evolution Demo and Match-3 Demo), the
   framework bundle zip/tar.gz, and `nuget.config`) to
   the GitHub Release; pass `prerelease` when the run was started as a snapshot
   (the `snapshot` input, which the weekly job sets) or when the tag contains `-`.

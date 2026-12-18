@@ -321,7 +321,7 @@ without Godot, and starts `OrigoDefaultEntry` headlessly; the
 four-package set, analyzer asset, and Godot SDK pin of the packed feed are
 asserted by `scripts/bash/validate-release-packages.sh`, which the smoke runs
 against the same feed. It runs in the normal CI Godot job and local `scripts/bash/ci.sh`.
-The release pipeline (#43) is implemented in `.github/workflows/release.yml`: the workflow packs the four shell packages, validates the set with `scripts/bash/validate-release-packages.sh`, builds and validates the source archive with `scripts/bash/validate-release-source.sh`, and attaches the fourteen release artifacts (four packages, the source and documentation `.tar.gz`/`.zip` archive pairs, the three playable-demo archives, the framework bundle `.zip`/`.tar.gz`, and `nuget.config`) to the GitHub Release. The version-stamp commit exists only as the tag target; `main` stays on its development baseline.
+The release pipeline (#43) is implemented in `.github/workflows/release.yml`: the workflow packs the four shell packages, validates the set with `scripts/bash/validate-release-packages.sh`, builds and validates the source archive with `scripts/bash/validate-release-source.sh`, and attaches the seventeen release artifacts (four packages, the source and documentation `.tar.gz`/`.zip` archive pairs, the six playable-demo archives for Evolution Demo and Match-3 Demo, the framework bundle `.zip`/`.tar.gz`, and `nuget.config`) to the GitHub Release. The version-stamp commit exists only as the tag target; `main` stays on its development baseline.
 
 ## Verification and gates
 

@@ -91,24 +91,29 @@ public sealed class SndMetaFluentBuilder
                 "Observer binding requires at least one observer index.",
                 nameof(observerIndices));
 
-        _meta.StrategyMetaData ??= new StrategyMetaData();
-        var binding = _meta.StrategyMetaData.ObserverIndices
+        var existingBinding = _meta.StrategyMetaData?.ObserverIndices
             .FirstOrDefault(b => string.Equals(b.Target, target, StringComparison.Ordinal));
+        var seen = new HashSet<string>(
+            existingBinding?.ObserverIndices ?? Enumerable.Empty<string>(),
+            StringComparer.Ordinal);
+        foreach (var observerIndex in observerIndices)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(observerIndex);
+            if (!seen.Add(observerIndex))
+                throw new ArgumentException(
+                    $"Observer index '{observerIndex}' is already bound to target '{target}'.",
+                    nameof(observerIndices));
+        }
+
+        _meta.StrategyMetaData ??= new StrategyMetaData();
+        var binding = existingBinding;
         if (binding is null)
         {
             binding = new StrategyMetaData.ObserverBinding { Target = target };
             _meta.StrategyMetaData.ObserverIndices.Add(binding);
         }
 
-        foreach (var observerIndex in observerIndices)
-        {
-            ArgumentException.ThrowIfNullOrWhiteSpace(observerIndex);
-            if (binding.ObserverIndices.Contains(observerIndex, StringComparer.Ordinal))
-                throw new ArgumentException(
-                    $"Observer index '{observerIndex}' is already bound to target '{target}'.",
-                    nameof(observerIndices));
-            binding.ObserverIndices.Add(observerIndex);
-        }
+        binding.ObserverIndices.AddRange(observerIndices);
 
         return this;
     }

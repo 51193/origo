@@ -45,6 +45,19 @@ internal sealed class StubSndSceneHost : ISndSceneHost, IOwningSessionBindable
     public ISndEntity? FindByName(string name) =>
         _entities.FirstOrDefault(e => string.Equals(e.Name, name, StringComparison.Ordinal));
 
+    public IReadOnlyList<ISndEntity> FindByData<T>(string dataKey, T expectedValue)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(dataKey);
+        var comparer = EqualityComparer<T>.Default;
+        return [.. _entities.Where(e => e.TryGetData<T>(dataKey, out var actual) && comparer.Equals(actual!, expectedValue))];
+    }
+
+    public IReadOnlyList<ISndEntity> FindByStrategy(string strategyIndex)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(strategyIndex);
+        return [.. _entities.Where(e => e.HasStrategy(strategyIndex))];
+    }
+
     public IReadOnlyList<SndMetaData> BuildMetaList() => [.. _metaList];
 
     public void RecoverFromMetaList(IEnumerable<SndMetaData> metaList)

@@ -96,7 +96,11 @@ internal sealed class SndStrategyManager
         ISndEntity entity,
         TCtx ctx)
     {
-        foreach (var s in _strategies.ToArray()) hook(s.Strategy, entity, ctx);
+        foreach (var s in _strategies.ToArray())
+        {
+            if (s.Removed) continue;
+            hook(s.Strategy, entity, ctx);
+        }
     }
 
     internal IReadOnlyCollection<string> GetStrategyIndices() => [.. _strategies.Select(s => s.Index)];
@@ -150,9 +154,17 @@ internal sealed class SndStrategyManager
                 $"Strategy '{index}' is not mounted on entity '{entity.Name}'.");
 
         var entry = _strategies[i];
-        entry.Strategy.BeforeRemove(entity, ctx);
-        if (_strategies.Remove(entry))
+        entry.Removed = true;
+        _strategies.RemoveAt(i);
+        try
+        {
+            entry.Strategy.BeforeRemove(entity, ctx);
+        }
+        finally
+        {
             _pool.ReleaseStrategy(index);
+        }
+
         _logger.Log(LogLevel.Debug, _logTag, new LogMessageBuilder()
             .AddContext("entityName", entity.Name)
             .AddContext("strategyIndex", index)
@@ -164,7 +176,10 @@ internal sealed class SndStrategyManager
         _processBuffer.Clear();
         _processBuffer.AddRange(_strategies);
         foreach (var entry in _processBuffer)
+        {
+            if (entry.Removed) continue;
             entry.Strategy.Process(entity, delta, ctx);
+        }
     }
 
     private void InsertSorted(StrategyEntry entry, int? resolvedOrder = null)
@@ -185,5 +200,6 @@ internal sealed class SndStrategyManager
     {
         public required string Index { get; init; }
         public required LifecycleStrategyBase Strategy { get; init; }
+        public bool Removed { get; set; }
     }
 }

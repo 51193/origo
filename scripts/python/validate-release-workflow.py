@@ -1606,6 +1606,15 @@ def _weekly_snapshot_errors(workflow: dict) -> list[str]:
             'origo-evolution-demo-${version}-macos-universal.zip': (
                 "the weekly check must expect the macOS playable demo archive"
             ),
+            'origo-match3-demo-${version}-linux-x86_64.tar.gz': (
+                "the weekly check must expect the Linux Match-3 playable demo archive"
+            ),
+            'origo-match3-demo-${version}-windows-x86_64.zip': (
+                "the weekly check must expect the Windows Match-3 playable demo archive"
+            ),
+            'origo-match3-demo-${version}-macos-universal.zip': (
+                "the weekly check must expect the macOS Match-3 playable demo archive"
+            ),
             'origo-framework-${version}.zip': (
                 "the weekly check must expect the framework package bundle zip"
             ),

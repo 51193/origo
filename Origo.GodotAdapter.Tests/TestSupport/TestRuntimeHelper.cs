@@ -25,6 +25,10 @@ internal sealed class TestSndSceneHost : ISndSceneHost
     public ISndEntity? FindByName(string name) =>
         _entities.TryGetValue(name, out var entity) ? entity : null;
 
+    public IReadOnlyList<ISndEntity> FindByData<T>(string dataKey, T expectedValue) => [];
+
+    public IReadOnlyList<ISndEntity> FindByStrategy(string strategyIndex) => [];
+
     public void ProcessAll(double delta)
     {
     }

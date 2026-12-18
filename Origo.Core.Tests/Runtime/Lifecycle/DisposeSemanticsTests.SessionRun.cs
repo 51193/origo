@@ -355,6 +355,8 @@ public class DisposeSemanticsTestsSessionRun
         public IReadOnlyCollection<ISndEntity> GetEntities() => _inner.GetEntities();
 
         public ISndEntity? FindByName(string name) => _inner.FindByName(name);
+        public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByData<T>(string dataKey, T expectedValue) => [];
+        public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByStrategy(string strategyIndex) => [];
 
         public IReadOnlyList<SndMetaData> BuildMetaList() => _inner.BuildMetaList();
 

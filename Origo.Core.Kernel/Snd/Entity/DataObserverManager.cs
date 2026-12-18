@@ -54,7 +54,16 @@ internal sealed class DataObserverManager
     /// </summary>
     public void NotifyObservers(string name, TypedData oldValue, TypedData newValue)
     {
-        if (!_subscriptions.TryGetValue(name, out var list)) return;
+        if (!_subscriptions.TryGetValue(name, out var list) || list.Count == 0) return;
+
+        if (list.Count == 1)
+        {
+            var single = list[0];
+            if (single.Removed) return;
+            if (single.Filter is not null && !single.Filter(oldValue, newValue)) return;
+            single.Callback(oldValue, newValue);
+            return;
+        }
 
         foreach (var subscription in list.ToArray())
         {

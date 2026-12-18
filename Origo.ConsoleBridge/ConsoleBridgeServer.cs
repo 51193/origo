@@ -35,6 +35,8 @@ public sealed class ConsoleBridgeServer : IDisposable
     private readonly CancellationTokenSource _cts = new();
 
     private TcpListener _listener = null!;
+    private int _outputSendTimeoutMs = 500;
+    private int _maxInputLineLength = 65536;
     private long _outputSubId;
     private int _started;
     private int _droppedLineCount;
@@ -175,6 +177,9 @@ public sealed class ConsoleBridgeServer : IDisposable
                 throw new ArgumentOutOfRangeException(nameof(_options), _options.MaxInputLineLength,
                     "MaxInputLineLength must be positive.");
 
+            _outputSendTimeoutMs = _options.OutputSendTimeoutMs;
+            _maxInputLineLength = _options.MaxInputLineLength;
+
             _listener = new TcpListener(IPAddress.Loopback, _options.Port);
             _listener.Server.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
             _listener.Start();
@@ -216,6 +221,7 @@ public sealed class ConsoleBridgeServer : IDisposable
 
     private void OnConsoleOutput(string line)
     {
+        string? detachFailureMessage = null;
         lock (_writerLock)
         {
             if (_writer is not null)
@@ -226,20 +232,11 @@ public sealed class ConsoleBridgeServer : IDisposable
                 }
                 catch (Exception ex) when (ex is IOException or ObjectDisposedException or SocketException)
                 {
-                    // A hard client disconnect (RST) breaks the socket write
-                    // path while the handler thread is still inside its read
-                    // loop. This is a connection-level failure: detach the
-                    // dead writer, close the dead client, and buffer the
-                    // undelivered line so the next connection replays it —
-                    // never let the failure propagate into the game frame
-                    // loop. Closing the client also ends the handler's read
-                    // loop, freeing the single connection slot: a dead
-                    // connection must not occupy it forever (otherwise no
-                    // "next connection" ever arrives and the buffered lines
-                    // are lost).
-                    _logger.Log(LogLevel.Warning, nameof(ConsoleBridgeServer),
-                        new LogMessageBuilder()
-                            .Build($"Output write failed; connection considered dead and detached: {ex.Message}"));
+                    // Clear _writer and close the client BEFORE logging outside
+                    // _writerLock so a logger wired back into the console output
+                    // channel cannot re-enter OnConsoleOutput on the dead writer
+                    // or invert lock ordering.
+                    detachFailureMessage = ex.Message;
                     _writer = null;
                     _detachRequested = true;
                     _client?.Close();
@@ -262,6 +259,11 @@ public sealed class ConsoleBridgeServer : IDisposable
                 _pendingOutput.Enqueue(line);
             }
         }
+
+        if (detachFailureMessage is not null)
+            _logger.Log(LogLevel.Warning, nameof(ConsoleBridgeServer),
+                new LogMessageBuilder()
+                    .Build($"Output write failed; connection considered dead and detached: {detachFailureMessage}"));
     }
 
     private async Task AcceptLoopAsync(CancellationToken ct)
@@ -367,11 +369,11 @@ public sealed class ConsoleBridgeServer : IDisposable
                 // input buffer.
                 return builder.ToString();
 
-            if (builder.Length >= _options.MaxInputLineLength)
+            if (builder.Length >= _maxInputLineLength)
             {
                 _logger.Log(LogLevel.Warning, nameof(ConsoleBridgeServer),
                     new LogMessageBuilder().Build(
-                        $"Console input line exceeded the configured {_options.MaxInputLineLength}-character limit; closing the connection."));
+                        $"Console input line exceeded the configured {_maxInputLineLength}-character limit; closing the connection."));
                 return null;
             }
 
@@ -387,11 +389,13 @@ public sealed class ConsoleBridgeServer : IDisposable
             // game frame thread) from stalling forever on a client that stops
             // reading: once the TCP send buffer stays full past the timeout,
             // the write fails and the connection is detached.
-            client.Client.SendTimeout = _options.OutputSendTimeoutMs;
+            client.Client.SendTimeout = _outputSendTimeoutMs;
             using var stream = client.GetStream();
             using var reader = new StreamReader(stream);
             using var writer = new StreamWriter(stream) { AutoFlush = true };
 
+            string? flushWarningMessage = null;
+            var detachedDuringFlush = false;
             lock (_writerLock)
             {
                 _writer = writer;
@@ -402,27 +406,20 @@ public sealed class ConsoleBridgeServer : IDisposable
                         writer.WriteLine(
                             $"[ConsoleBridge] Warning: {_droppedLineCount} output line(s) were dropped due to buffer overflow.");
 
-                    // The backlog replay runs on a bounded time budget: a
-                    // slow-but-reading client drains each line below the send
-                    // timeout, so an unbounded replay would hold the writer
-                    // lock for the whole backlog and stall the game frame
-                    // thread (the caller of OnConsoleOutput) for seconds.
-                    // Aborting at the budget keeps the remaining lines
-                    // buffered for the next connection. The budget scales
-                    // with the send timeout but is capped so a large timeout
-                    // cannot reintroduce a long frame-thread stall (the
-                    // multiplication is widened to long so an extreme
-                    // configured timeout cannot overflow).
+                    // Exceeding the replay budget detaches the slow client so
+                    // live output cannot overtake undelivered backlog lines.
                     var budget = TimeSpan.FromMilliseconds(
-                        Math.Clamp(_options.OutputSendTimeoutMs * 4L, 200, 1000));
+                        Math.Clamp(_outputSendTimeoutMs * 4L, 200, 1000));
                     var flushTimer = Stopwatch.StartNew();
                     while (_pendingOutput.Count > 0)
                     {
                         if (flushTimer.Elapsed >= budget)
                         {
-                            _logger.Log(LogLevel.Warning, nameof(ConsoleBridgeServer),
-                                new LogMessageBuilder().Build(
-                                    "Backlog replay aborted at its time budget; the remaining lines stay buffered for the next connection."));
+                            flushWarningMessage =
+                                "Backlog replay aborted at its time budget; slow connection detached and remaining lines stay buffered.";
+                            _writer = null;
+                            _detachRequested = true;
+                            detachedDuringFlush = true;
                             break;
                         }
 
@@ -430,26 +427,23 @@ public sealed class ConsoleBridgeServer : IDisposable
                         _pendingOutput.Dequeue();
                     }
 
-                    // Only reset the drop counter after the flush completed;
-                    // on a mid-flush write failure or a budget abort the
-                    // warning and the undelivered lines are retried by the
-                    // next connection.
-                    if (_pendingOutput.Count == 0)
+                    if (!detachedDuringFlush && _pendingOutput.Count == 0)
                         _droppedLineCount = 0;
                 }
                 catch (Exception ex) when (ex is IOException or ObjectDisposedException or SocketException)
                 {
-                    // A slow or dead client filled the send buffer past the
-                    // send timeout: end this connection instead of blocking
-                    // the caller. The backlog is still queued (it is cleared
-                    // only after a successful flush) for the next connection.
-                    _logger.Log(LogLevel.Warning, nameof(ConsoleBridgeServer),
-                        new LogMessageBuilder().Build(
-                            $"Initial output flush failed; connection detached: {ex.Message}"));
+                    flushWarningMessage = $"Initial output flush failed; connection detached: {ex.Message}";
+                    _writer = null;
                     _detachRequested = true;
-                    return;
+                    detachedDuringFlush = true;
                 }
             }
+
+            if (flushWarningMessage is not null)
+                _logger.Log(LogLevel.Warning, nameof(ConsoleBridgeServer),
+                    new LogMessageBuilder().Build(flushWarningMessage));
+            if (detachedDuringFlush)
+                return;
 
             while (!ct.IsCancellationRequested)
             {

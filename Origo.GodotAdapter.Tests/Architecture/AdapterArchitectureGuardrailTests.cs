@@ -136,6 +136,8 @@ public class AdapterArchitectureGuardrailTests
         private readonly List<ISndEntity> _entities = [];
         public IReadOnlyCollection<ISndEntity> GetEntities() => _entities;
         public ISndEntity? FindByName(string name) => null;
+        public IReadOnlyList<ISndEntity> FindByData<T>(string dataKey, T expectedValue) => [];
+        public IReadOnlyList<ISndEntity> FindByStrategy(string strategyIndex) => [];
         public IReadOnlyList<SndMetaData> BuildMetaList() => [];
 
         public void RecoverFromMetaList(IEnumerable<SndMetaData> metaList)

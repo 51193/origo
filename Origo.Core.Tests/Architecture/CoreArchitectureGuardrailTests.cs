@@ -675,28 +675,27 @@ public class SndContractsIdentityTests
         // orchestration (Bootstrap, Shutdown, save/load/switch/delete/continue,
         // console submission, static writes) must never be added without
         // failing this guard.
-        Assert.Equal(
-            ["ArchiveFiles", "Content", "Logger", "ProgressStateMachines"],
-            DeclaredMemberNames(typeof(IStrategyContext)));
-        Assert.Equal(["ArchiveFiles", "Content", "Logger"], DeclaredMemberNames(typeof(IBeforeSaveContext)));
-        Assert.Equal(["ArchiveFiles", "Content", "Logger"], DeclaredMemberNames(typeof(IBeforeQuitContext)));
+        Assert.Equal(["ArchiveFiles", "Content", "Logger"], DeclaredMemberNames(typeof(IStrategyReadContext)));
+        Assert.Equal(["ProgressStateMachines"], DeclaredMemberNames(typeof(IStrategyContext)));
+        Assert.Equal(["ArchiveFiles"], DeclaredMemberNames(typeof(IBeforeSaveContext)));
+        Assert.Empty(DeclaredMemberNames(typeof(IBeforeQuitContext)));
 
         Assert.Equal(
-            [typeof(ISndBlackboardAccess), typeof(ISndDeferredActions)],
+            [typeof(ISndBlackboardAccess)],
+            InheritedInterfaces(typeof(IStrategyReadContext)));
+        Assert.Equal(
+            [typeof(ISndBlackboardAccess), typeof(ISndDeferredActions), typeof(IStrategyReadContext)],
             InheritedInterfaces(typeof(IStrategyContext)));
         Assert.Equal(
-            [typeof(ISndBlackboardAccess), typeof(ISndDeferredActions)],
+            [typeof(ISndBlackboardAccess), typeof(ISndDeferredActions), typeof(IStrategyReadContext)],
             InheritedInterfaces(typeof(IBeforeSaveContext)));
         Assert.Equal(
-            [typeof(ISndBlackboardAccess), typeof(ISndDeferredActions)],
+            [typeof(ISndBlackboardAccess), typeof(IStrategyReadContext)],
             InheritedInterfaces(typeof(IBeforeQuitContext)));
 
         Assert.Equal(
             typeof(IStrategyArchiveReadAccess),
-            typeof(IStrategyContext).GetProperty(nameof(IStrategyContext.ArchiveFiles))!.PropertyType);
-        Assert.Equal(
-            typeof(IStrategyArchiveReadAccess),
-            typeof(IBeforeQuitContext).GetProperty(nameof(IBeforeQuitContext.ArchiveFiles))!.PropertyType);
+            typeof(IStrategyReadContext).GetProperty(nameof(IStrategyReadContext.ArchiveFiles))!.PropertyType);
         Assert.Equal(
             typeof(IStrategyArchiveWriteAccess),
             typeof(IBeforeSaveContext).GetProperty(nameof(IBeforeSaveContext.ArchiveFiles))!.PropertyType);
@@ -707,9 +706,9 @@ public class SndContractsIdentityTests
         // Concrete internal views must implement only their phase interface and
         // the shared role interfaces; a view that implements ISndContext would
         // reopen the host facade through a downcast.
-        AssertViewInterfaces(typeof(SndStrategyContext), typeof(IStrategyContext));
-        AssertViewInterfaces(typeof(SndBeforeSaveContext), typeof(IBeforeSaveContext));
-        AssertViewInterfaces(typeof(SndBeforeQuitContext), typeof(IBeforeQuitContext));
+        AssertViewInterfaces(typeof(SndStrategyContext), typeof(IStrategyContext), hasDeferredActions: true);
+        AssertViewInterfaces(typeof(SndBeforeSaveContext), typeof(IBeforeSaveContext), hasDeferredActions: true);
+        AssertViewInterfaces(typeof(SndBeforeQuitContext), typeof(IBeforeQuitContext), hasDeferredActions: false);
 
         // The nested projections/proxies returned by the view properties are
         // part of the same boundary: each must expose exactly its declared
@@ -728,10 +727,17 @@ public class SndContractsIdentityTests
             InheritedInterfaces(typeof(SndStateMachineAccess)));
     }
 
-    private static void AssertViewInterfaces(Type implementation, Type viewInterface)
+    private static void AssertViewInterfaces(Type implementation, Type viewInterface, bool hasDeferredActions)
     {
-        var expected = new[] { typeof(ISndBlackboardAccess), typeof(ISndDeferredActions), viewInterface }
-            .OrderBy(candidate => candidate.Name, StringComparer.Ordinal);
+        var expectedList = new List<Type>
+        {
+            typeof(ISndBlackboardAccess),
+            typeof(IStrategyReadContext),
+            viewInterface
+        };
+        if (hasDeferredActions)
+            expectedList.Add(typeof(ISndDeferredActions));
+        var expected = expectedList.OrderBy(candidate => candidate.Name, StringComparer.Ordinal);
         Assert.Equal(expected, InheritedInterfaces(implementation));
         Assert.DoesNotContain(typeof(ISndContext), implementation.GetInterfaces());
     }

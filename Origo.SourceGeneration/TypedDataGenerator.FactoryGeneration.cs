@@ -42,6 +42,19 @@ public sealed partial class TypedDataGenerator
         sb.AppendLine("            var result = TypedDataObjectConverter.FromObject(kind, value!);");
         sb.AppendLine("            return new TypedData(kind, result.inlineBits, result.refValue);");
         sb.AppendLine("        }");
+        sb.AppendLine("        if (value is not null)");
+        sb.AppendLine("        {");
+        sb.AppendLine("            var runtimeType = value.GetType();");
+        sb.AppendLine("            if (runtimeType != typeof(T))");
+        sb.AppendLine("            {");
+        sb.AppendLine("                var runtimeKind = TypedDataTypeMap.GetKindForType(runtimeType);");
+        sb.AppendLine("                if (runtimeKind != 0)");
+        sb.AppendLine("                {");
+        sb.AppendLine("                    var runtimeResult = TypedDataObjectConverter.FromObject(runtimeKind, value);");
+        sb.AppendLine("                    return new TypedData(runtimeKind, runtimeResult.inlineBits, runtimeResult.refValue);");
+        sb.AppendLine("                }");
+        sb.AppendLine("            }");
+        sb.AppendLine("        }");
         sb.AppendLine("        return new TypedData(TypedData.UnregisteredKind, 0, value);");
         sb.AppendLine("    }");
         sb.AppendLine();
@@ -54,31 +67,46 @@ public sealed partial class TypedDataGenerator
         {
             var clrName = t.ClrTypeName;
 
-            sb.AppendLine($"        if (typeof(T) == typeof({clrName}) && source._kind == {t.KindValue})");
+            sb.AppendLine($"        if (typeof(T) == typeof({clrName}))");
             sb.AppendLine("        {");
+            sb.AppendLine($"            if (source._kind == {t.KindValue})");
+            sb.AppendLine("            {");
 
             if (t.IsReferenceType)
             {
                 // Reinterpret instead of casting: the kind guard already
                 // guarantees the reference type, and a castclass would block
                 // JIT elimination of the null check (see baseline docs).
-                sb.AppendLine("            object? rawRef = source._ref;");
-                sb.AppendLine("            value = Unsafe.As<object?, T>(ref rawRef)!;");
-                sb.AppendLine("            return true;");
+                sb.AppendLine("                object? rawRef = source._ref;");
+                sb.AppendLine("                value = Unsafe.As<object?, T>(ref rawRef)!;");
+                sb.AppendLine("                return true;");
             }
             else
             {
                 var localType = t.ClrTypeName;
-                sb.AppendLine($"            {localType} local = {InlineTypeExprs.Unpack(t, "source._inlineBits")};");
-                sb.AppendLine($"            value = Unsafe.As<{localType}, T>(ref local);");
-                sb.AppendLine("            return true;");
+                sb.AppendLine($"                {localType} local = {InlineTypeExprs.Unpack(t, "source._inlineBits")};");
+                sb.AppendLine($"                value = Unsafe.As<{localType}, T>(ref local);");
+                sb.AppendLine("                return true;");
             }
 
+            sb.AppendLine("            }");
+            sb.AppendLine("            if (source._kind == TypedData.UnregisteredKind && source._ref is T unregisteredMatch)");
+            sb.AppendLine("            {");
+            sb.AppendLine("                value = unregisteredMatch;");
+            sb.AppendLine("                return true;");
+            sb.AppendLine("            }");
+            sb.AppendLine("            value = default!;");
+            sb.AppendLine("            return false;");
             sb.AppendLine("        }");
         }
 
         sb.AppendLine("        if (source._kind != 0 && source._kind != TypedData.UnregisteredKind)");
         sb.AppendLine("        {");
+        sb.AppendLine("            if (source._ref is null && TypedData.KindTypeMap[source._kind] is { IsValueType: false } refType && typeof(T).IsAssignableFrom(refType))");
+        sb.AppendLine("            {");
+        sb.AppendLine("                value = default!;");
+        sb.AppendLine("                return true;");
+        sb.AppendLine("            }");
         sb.AppendLine("            var obj = TypedDataObjectConverter.ToObject(source);");
         sb.AppendLine("            if (obj is T t1) { value = t1; return true; }");
         sb.AppendLine("        }");

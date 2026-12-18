@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using Origo.Core.Abstractions.Blackboard;
 using Origo.Core.Abstractions.Lifecycle;
 using Origo.Core.Abstractions.Logging;
@@ -64,13 +65,9 @@ public sealed class NullSndContext : ISndContext, ISndContextRuntime, ISndContex
     public IStateMachineContext StateMachineContext => this;
     IStateMachineContainer? IStrategyContext.ProgressStateMachines => GetProgressStateMachines();
 
-    IStrategyArchiveReadAccess IStrategyContext.ArchiveFiles => NullArchiveReadAccess.Instance;
-    IStrategyContentReadAccess IStrategyContext.Content => NullContentReadAccess.Instance;
+    IStrategyArchiveReadAccess IStrategyReadContext.ArchiveFiles => NullArchiveReadAccess.Instance;
+    IStrategyContentReadAccess IStrategyReadContext.Content => NullContentReadAccess.Instance;
     IStrategyArchiveWriteAccess IBeforeSaveContext.ArchiveFiles => NullArchiveFileAccess.Instance;
-    IStrategyContentReadAccess IBeforeSaveContext.Content => NullContentReadAccess.Instance;
-
-    IStrategyArchiveReadAccess IBeforeQuitContext.ArchiveFiles => NullArchiveReadAccess.Instance;
-    IStrategyContentReadAccess IBeforeQuitContext.Content => NullContentReadAccess.Instance;
 
     SndHookContexts ISndHookContextSource.HookContexts => new(this, this, this);
 
@@ -91,8 +88,22 @@ public sealed class NullSndContext : ISndContext, ISndContextRuntime, ISndContex
 
     public bool IsPersistenceIdle => true;
 
+    public bool HasTemplate(string templateKey) => false;
+
     public SndMetaData CloneTemplate(string templateKey, string? overrideName = null) =>
         throw new InvalidOperationException("NullSndContext does not support templates.");
+
+    public bool TryCloneTemplate(string templateKey, [NotNullWhen(true)] out SndMetaData? metaData)
+    {
+        metaData = null;
+        return false;
+    }
+
+    public bool TryCloneTemplate(string templateKey, string? overrideName, [NotNullWhen(true)] out SndMetaData? metaData)
+    {
+        metaData = null;
+        return false;
+    }
 
     public IReadOnlyList<SndMetaData> ResolveMetaListFromJsonArray(DataSourceNode root) =>
         throw new InvalidOperationException("NullSndContext does not support templates.");
@@ -214,8 +225,22 @@ public sealed class NullSndContext : ISndContext, ISndContextRuntime, ISndContex
 
         public T ReadObject<T>(string path) => NullFileAccess.Instance.ReadObject<T>(path);
 
+        public bool HasTemplate(string templateKey) => false;
+
         public SndMetaData CloneTemplate(string templateKey, string? overrideName = null) =>
             throw new InvalidOperationException("NullSndContext does not support templates.");
+
+        public bool TryCloneTemplate(string templateKey, [NotNullWhen(true)] out SndMetaData? metaData)
+        {
+            metaData = null;
+            return false;
+        }
+
+        public bool TryCloneTemplate(string templateKey, string? overrideName, [NotNullWhen(true)] out SndMetaData? metaData)
+        {
+            metaData = null;
+            return false;
+        }
 
         public IReadOnlyList<SndMetaData> ResolveMetaListFromJsonArray(DataSourceNode root) =>
             throw new InvalidOperationException("NullSndContext does not support templates.");

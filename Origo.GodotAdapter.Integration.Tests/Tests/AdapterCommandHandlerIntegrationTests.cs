@@ -431,6 +431,11 @@ public class AdapterCommandHandlerIntegrationTests : IDeferredTestFixture, IDisp
         public IStateMachineContainer GetSessionStateMachines() => null!;
         public ISessionManager SessionManager => new StubSessionManager(entity);
         public ISndEntity? FindByName(string name) => entity;
+        public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByData<T>(string dataKey, T expectedValue) => [];
+        public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByStrategy(string strategyIndex) => [];
+        public void SetRuntimeService<TService>(TService service) where TService : class => throw new System.NotSupportedException();
+        public bool TryGetRuntimeService<TService>([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out TService? service) where TService : class { service = null; return false; }
+        public bool RemoveRuntimeService<TService>() where TService : class => false;
         public IReadOnlyCollection<ISndEntity> GetEntities() => [entity];
         public ISndEntity Spawn(SndMetaData meta) => entity;
         public void SpawnMany(params SndMetaData[] metaList) { }

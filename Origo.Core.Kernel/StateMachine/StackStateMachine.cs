@@ -17,7 +17,7 @@ internal sealed class StackStateMachine : IStateMachine, IDisposable
     private readonly SndStrategyPool _pool;
     private readonly StateMachineStrategyBase _popStrategy;
     private readonly StateMachineStrategyBase _pushStrategy;
-    private readonly List<string> _stack = [];
+    private readonly List<StackEntry> _stack = [];
     private bool _disposed;
 
     internal StackStateMachine(
@@ -91,7 +91,8 @@ internal sealed class StackStateMachine : IStateMachine, IDisposable
             throw new ArgumentException("State machine stack value cannot be null/empty.", nameof(value));
 
         var beforeTop = PeekTopOrNull();
-        _stack.Add(value);
+        var entry = new StackEntry(value);
+        _stack.Add(entry);
         var afterTop = PeekTopOrNull();
 
         var context = new StateMachineStrategyContext(MachineKey, beforeTop, afterTop);
@@ -101,7 +102,7 @@ internal sealed class StackStateMachine : IStateMachine, IDisposable
         }
         catch
         {
-            _stack.RemoveAt(_stack.Count - 1);
+            _stack.Remove(entry);
             throw;
         }
     }
@@ -128,13 +129,14 @@ internal sealed class StackStateMachine : IStateMachine, IDisposable
         if (_stack.Count == 0) return false;
 
         var beforeTop = PeekTopOrNull();
-        var willPop = _stack[^1];
-        var afterTop = _stack.Count > 1 ? _stack[^2] : null;
+        var willPopEntry = _stack[^1];
+        var willPop = willPopEntry.Value;
+        var afterTop = _stack.Count > 1 ? _stack[^2].Value : null;
 
         var context = new StateMachineStrategyContext(MachineKey, beforeTop, afterTop);
         popAction(context);
 
-        _stack.RemoveAt(_stack.Count - 1);
+        _stack.Remove(willPopEntry);
         popped = willPop;
         return true;
     }
@@ -145,14 +147,17 @@ internal sealed class StackStateMachine : IStateMachine, IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         if (_stack.Count == 0) return (false, null);
-        return (true, _stack[^1]);
+        return (true, _stack[^1].Value);
     }
 
     /// <summary>Returns a read-only snapshot of the stack (from bottom to top).</summary>
     public IReadOnlyList<string> Snapshot()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        return [.. _stack];
+        var result = new string[_stack.Count];
+        for (var i = 0; i < _stack.Count; i++)
+            result[i] = _stack[i].Value;
+        return result;
     }
 
     /// <summary>Restores stack contents from a snapshot without triggering any strategy hooks. Use together with <see cref="FlushAfterLoad" />.</summary>
@@ -166,7 +171,7 @@ internal sealed class StackStateMachine : IStateMachine, IDisposable
         {
             if (string.IsNullOrWhiteSpace(v))
                 throw new InvalidOperationException("State machine snapshot contains null/empty value.");
-            _stack.Add(v);
+            _stack.Add(new StackEntry(v));
         }
     }
 
@@ -175,14 +180,20 @@ internal sealed class StackStateMachine : IStateMachine, IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        for (var i = 0; i < _stack.Count; i++)
+        var snapshot = Snapshot();
+        for (var i = 0; i < snapshot.Count; i++)
         {
-            var beforeTop = i == 0 ? null : _stack[i - 1];
-            var afterTop = _stack[i];
+            var beforeTop = i == 0 ? null : snapshot[i - 1];
+            var afterTop = snapshot[i];
             var context = new StateMachineStrategyContext(MachineKey, beforeTop, afterTop);
             _pushStrategy.OnPushAfterLoad(context, _ctx);
         }
     }
 
-    private string? PeekTopOrNull() => _stack.Count == 0 ? null : _stack[^1];
+    private string? PeekTopOrNull() => _stack.Count == 0 ? null : _stack[^1].Value;
+
+    private sealed class StackEntry(string value)
+    {
+        public string Value { get; } = value;
+    }
 }

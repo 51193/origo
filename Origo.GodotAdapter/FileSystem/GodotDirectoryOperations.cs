@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Enumeration;
 using System.Linq;
 using Godot;
 using Origo.Core.Utility;
@@ -29,9 +30,9 @@ internal static class GodotDirectoryOperations
         var normalizedDir = PathUtility.NormalizeDirectoryPath(directoryPath);
         IEnumerable<string> fileNames = dir.GetFiles();
 
-        var suffix = PathUtility.ExtractGlobSuffix(searchPattern);
-        if (suffix is not null)
-            fileNames = fileNames.Where(f => f.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
+        if (!string.IsNullOrEmpty(searchPattern) && searchPattern != "*")
+            fileNames = fileNames.Where(f =>
+                FileSystemName.MatchesSimpleExpression(searchPattern, f, ignoreCase: true));
 
         var result = fileNames.Select(f => PathUtility.Combine(normalizedDir, f)).ToList();
 
@@ -97,11 +98,14 @@ internal static class GodotDirectoryOperations
         // is unreliable for user:// paths). The engine can hold an open handle
         // on the directory, so the OS may reject removal even when the
         // container is empty — in that case the empty container is left behind.
-        var slash = normalizedDir.LastIndexOf('/');
+        var slashPath = normalizedDir.Replace('\\', '/');
+        var slash = slashPath.LastIndexOf('/');
         if (slash < 0)
             return;
-        var leaf = normalizedDir[(slash + 1)..];
-        using var parentDir = DirAccess.Open(normalizedDir[..^leaf.Length]);
+        var leaf = slashPath[(slash + 1)..];
+        if (string.IsNullOrEmpty(leaf))
+            return;
+        using var parentDir = DirAccess.Open(slashPath[..^leaf.Length]);
         if (parentDir is not null)
             _ = parentDir.Remove(leaf);
     }

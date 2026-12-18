@@ -150,7 +150,7 @@ internal sealed partial class ProgressRun
             PersistForegroundLevelState();
             PersistAndDestroyBackgroundIfExists(newLevelId);
 
-            var context = _owner._progressRuntime.SndContext as SndContext;
+            var context = _owner._progressRuntime.SndContext as ISndHookPhaseGuard;
             context?.BeginSwitchTeardown();
             try
             {
@@ -217,7 +217,7 @@ internal sealed partial class ProgressRun
             PersistForegroundLevelState();
             PersistAndDestroyBackgroundIfExists(newLevelId);
 
-            var context = _owner._progressRuntime.SndContext as SndContext;
+            var context = _owner._progressRuntime.SndContext as ISndHookPhaseGuard;
             context?.BeginSwitchTeardown();
             try
             {
@@ -255,9 +255,29 @@ internal sealed partial class ProgressRun
             {
                 var backgroundKey = NextBackgroundKey(oldLevelId);
                 _owner._sessionManager.CreateBackgroundSession(backgroundKey, oldLevelId, syncProcess: true);
-                if (oldPayload is not null)
-                    _owner._sessionManager.LoadSessionFromPayload(backgroundKey, oldPayload);
-                WriteForegroundTopology(newLevelId);
+                try
+                {
+                    if (oldPayload is not null)
+                        _owner._sessionManager.LoadSessionFromPayload(backgroundKey, oldPayload);
+                    WriteForegroundTopology(newLevelId);
+                }
+                catch
+                {
+                    try
+                    {
+                        _owner._sessionManager.DestroySession(backgroundKey);
+                    }
+                    catch (Exception cleanupEx)
+                    {
+                        _owner._progressRuntime.Logger.Log(LogLevel.Warning, nameof(ProgressRun),
+                            new LogMessageBuilder()
+                                .AddContext("saveId", _owner.SaveId)
+                                .AddContext("sessionKey", backgroundKey)
+                                .Build($"Background cleanup after failed swap failed: {cleanupEx.Message}"));
+                    }
+
+                    throw;
+                }
             }
             finally
             {

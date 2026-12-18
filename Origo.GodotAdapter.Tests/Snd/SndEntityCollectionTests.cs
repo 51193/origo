@@ -481,6 +481,11 @@ internal sealed class FakeSession : ISessionRun
     public ISessionManager SessionManager => throw new NotSupportedException();
     public IStateMachineContainer GetSessionStateMachines() => throw new NotSupportedException();
     public ISndEntity? FindByName(string name) => null;
+    public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByData<T>(string dataKey, T expectedValue) => [];
+    public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByStrategy(string strategyIndex) => [];
+    public void SetRuntimeService<TService>(TService service) where TService : class => throw new System.NotSupportedException();
+    public bool TryGetRuntimeService<TService>([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out TService? service) where TService : class { service = null; return false; }
+    public bool RemoveRuntimeService<TService>() where TService : class => false;
     public IReadOnlyCollection<ISndEntity> GetEntities() => [];
     public void RequestSpawn(SndMetaData meta) => throw new NotSupportedException();
     public void RequestSpawnMany(params SndMetaData[] metaList) => throw new NotSupportedException();

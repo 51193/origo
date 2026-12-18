@@ -139,15 +139,16 @@ internal sealed class ObserverTopology
                     .AddContext("observerIndex", observerIndex)
                     .Build($"Observer mount failed, rolling back: {ex.Message}"));
 
+            var removedFromTopology = !added;
             if (entry is not null)
             {
                 foreach (var (key, wrapper) in entry.DataWrappers)
                     ((ISndEntityRawSubscription)target).UnsubscribeDataRaw(key, wrapper);
                 if (added)
-                    RemoveBinding(entry);
+                    removedFromTopology = RemoveBinding(entry);
             }
 
-            if (acquired)
+            if (acquired && removedFromTopology)
                 _pool.ReleaseStrategy(observerIndex);
             throw;
         }
@@ -157,6 +158,7 @@ internal sealed class ObserverTopology
     {
         ArgumentNullException.ThrowIfNull(observer);
         ArgumentNullException.ThrowIfNull(target);
+        ArgumentException.ThrowIfNullOrWhiteSpace(observerIndex);
         var ctx = RequireContext();
 
         var binding = FindBinding(observer.Name, target.Name, observerIndex)
@@ -270,6 +272,9 @@ internal sealed class ObserverTopology
         var failures = new List<Exception>();
         foreach (var binding in list.ToArray())
         {
+            if (!IsBindingMounted(binding))
+                continue;
+
             try
             {
                 var target = resolveTarget(binding.TargetName);
@@ -280,6 +285,9 @@ internal sealed class ObserverTopology
                     // deserialized). The binding cannot be unmounted normally;
                     // release the pool reference and drop the record. Logged so
                     // the silent drop stays observable.
+                    if (!RemoveBinding(binding))
+                        continue;
+
                     _logger.Log(LogLevel.Debug, nameof(ObserverTopology),
                         new LogMessageBuilder()
                             .AddContext("observerName", observer.Name)
@@ -287,7 +295,6 @@ internal sealed class ObserverTopology
                             .AddContext("observerIndex", binding.ObserverIndex)
                             .Build("Observer binding removed because its target is no longer resolvable."));
                     _pool.ReleaseStrategy(binding.ObserverIndex);
-                    RemoveBinding(binding);
                     continue;
                 }
 
@@ -312,10 +319,11 @@ internal sealed class ObserverTopology
         var failures = new List<Exception>();
         foreach (var binding in list.ToArray())
         {
+            if (!RemoveBinding(binding))
+                continue;
+
             try
             {
-                RemoveBinding(binding);
-
                 if (binding.TargetEntity is not null)
                     binding.FullCleanup(observer, ctx, _pool);
                 else
@@ -358,11 +366,11 @@ internal sealed class ObserverTopology
         {
             if (!string.Equals(binding.TargetName, targetName, StringComparison.Ordinal))
                 continue;
+            if (!RemoveBinding(binding))
+                continue;
 
             try
             {
-                RemoveBinding(binding);
-
                 if (binding.TargetEntity is not null)
                     binding.FullCleanup(observer, ctx, _pool);
                 else
@@ -450,12 +458,16 @@ internal sealed class ObserverTopology
         observers.Add(entry.ObserverName);
     }
 
-    private void RemoveBinding(ObserverBindingEntry entry)
+    private bool IsBindingMounted(ObserverBindingEntry entry) =>
+        _outgoing.TryGetValue(entry.ObserverName, out var list) && list.Contains(entry);
+
+    private bool RemoveBinding(ObserverBindingEntry entry)
     {
         if (!_outgoing.TryGetValue(entry.ObserverName, out var list))
-            return;
+            return false;
 
-        list.Remove(entry);
+        if (!list.Remove(entry))
+            return false;
         if (list.Count == 0)
             _outgoing.Remove(entry.ObserverName);
 
@@ -466,6 +478,8 @@ internal sealed class ObserverTopology
             if (observers.Count == 0)
                 _incoming.Remove(entry.TargetName);
         }
+
+        return true;
     }
 
     private void RemoveAllOutgoing(string observerName)

@@ -490,6 +490,8 @@ public class SndEntityFactoryRollbackTests
 
         public ISndEntity? FindByName(string name) =>
             _entities.FirstOrDefault(e => e.Name == name);
+        public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByData<T>(string dataKey, T expectedValue) => [];
+        public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByStrategy(string strategyIndex) => [];
 
         public IReadOnlyList<SndMetaData> BuildMetaList() =>
             [.. _entities.Select(e => e.BuildMetaData())];
@@ -590,6 +592,8 @@ public class SndEntityFactoryRollbackTests
 
         public ISndEntity? FindByName(string name) =>
             _entities.FirstOrDefault(e => e.Name == name);
+        public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByData<T>(string dataKey, T expectedValue) => [];
+        public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByStrategy(string strategyIndex) => [];
 
         public IReadOnlyList<SndMetaData> BuildMetaList() => [];
 
@@ -644,6 +648,8 @@ public class SndEntityFactoryRollbackTests
 
         public ISndEntity? FindByName(string name) =>
             _entities.FirstOrDefault(e => e.Name == name);
+        public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByData<T>(string dataKey, T expectedValue) => [];
+        public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByStrategy(string strategyIndex) => [];
 
         public IReadOnlyList<SndMetaData> BuildMetaList() => [];
 

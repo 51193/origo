@@ -81,10 +81,9 @@ internal static class SaveAtomicWriter
         handle.MetaAccess.CreateDirectory(currentAbs);
         handle.IoGateway.WriteTree(markerAbs, DataSourceNode.CreateString(""));
 
-        SavePayloadWriter.WriteToCurrent(handle, payload);
+        SavePayloadWriter.WriteToCurrent(handle, payload, keepTransactionMarker: true);
         WritePayloadSha(handle, currentRel, combinedHash);
 
-        handle.IoGateway.WriteTree(markerAbs, DataSourceNode.CreateString(""));
         return markerAbs;
     }
 

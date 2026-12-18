@@ -228,7 +228,7 @@ class ReleaseWorkflowGuardTests(unittest.TestCase):
 
     def test_dynamic_uses_reference_is_rejected(self):
         text = self.mutated(
-            "      - uses: actions/checkout@v7",
+            "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7",
             "      - uses: ${{ env.CHECKOUT_ACTION }}",
         )
         code, _, stderr = self.run_guard(text)
@@ -237,7 +237,7 @@ class ReleaseWorkflowGuardTests(unittest.TestCase):
 
     def test_unapproved_action_in_release_job_is_rejected(self):
         text = self.mutated(
-            "        uses: softprops/action-gh-release@v3",
+            "        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3",
             "        uses: some/third-party-release-action@v1",
         )
         code, _, stderr = self.run_guard(text)
@@ -2228,7 +2228,7 @@ class ReleaseWorkflowGuardTests(unittest.TestCase):
 
     def test_godot_unapproved_action_is_rejected(self) -> None:
         text = self.mutated(
-            "        uses: actions/setup-dotnet@v6",
+            "        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6",
             "        uses: actions/setup-dotnet-legacy@v6",
         )
         code, _, stderr = self.run_guard(text)
