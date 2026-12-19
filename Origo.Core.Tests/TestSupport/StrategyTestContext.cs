@@ -75,15 +75,15 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
     public ISndSaveOperations Save => this;
     public ISndLifecycleOperations Lifecycle => this;
     public ISndFileAccess FileAccess { get; }
-    public IStrategyArchiveWriteAccess ArchiveFileAccess { get; }
+    public ISndArchiveFileAccess ArchiveFileAccess { get; }
     public IStateMachineContext StateMachineContext => this;
     public IStateMachineContainer? ProgressStateMachines => null;
 
-    IStrategyArchiveReadAccess IStrategyReadContext.ArchiveFiles =>
+    ISndArchiveReadAccess IStrategyHookContext.ArchiveFiles =>
         _readArchiveFileAccess ??= new StrategyArchiveReadAccess(ArchiveFileAccess);
-    IStrategyContentReadAccess IStrategyReadContext.Content => ContentReadAccess;
+    IStrategyContentReadAccess IStrategyHookContext.Content => ContentReadAccess;
 
-    IStrategyArchiveWriteAccess IBeforeSaveContext.ArchiveFiles =>
+    ISndArchiveFileAccess IBeforeSaveContext.ArchiveFiles =>
         _defaultBeforeSaveArchiveAccess ??= new StrategyBeforeSaveArchiveAccess(ArchiveFileAccess, this, windowId: 0);
 
     private SndHookContexts? _hookContexts;
@@ -199,6 +199,9 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
         throw new NotSupportedException(
             "StrategyTestContext does not expose console output; it is host-only.");
 
+    public event Action<string>? SaveCompleted { add { } remove { } }
+    public event Action<string>? LoadCompleted { add { } remove { } }
+
     public IReadOnlyList<string> ListSaves() => [];
 
     public IReadOnlyList<SaveMetaDataEntry> ListSavesWithMetaData() => [];
@@ -292,7 +295,7 @@ internal sealed class StrategyFileAccess(
 internal sealed class StrategyArchiveFileAccess(
     IDataSourceIoGateway dataSourceIo,
     IFileMetaAccess metaAccess,
-    DataSourceConverterRegistry converterRegistry) : IStrategyArchiveWriteAccess
+    DataSourceConverterRegistry converterRegistry) : ISndArchiveFileAccess
 {
     private readonly IDataSourceIoGateway _dataSourceIo = dataSourceIo;
     private readonly IFileMetaAccess _metaAccess = metaAccess;
@@ -335,7 +338,7 @@ internal sealed class StrategyArchiveFileAccess(
     }
 }
 
-internal sealed class StrategyArchiveReadAccess(IStrategyArchiveWriteAccess inner) : IStrategyArchiveReadAccess
+internal sealed class StrategyArchiveReadAccess(ISndArchiveFileAccess inner) : ISndArchiveReadAccess
 {
     public DataSourceNode ReadFile(string relativePath) => inner.ReadFile(relativePath);
 
@@ -377,9 +380,9 @@ internal sealed class StrategyContentReadAccess(StrategyTestContext owner) : ISt
 }
 
 internal sealed class StrategyBeforeSaveArchiveAccess(
-    IStrategyArchiveWriteAccess inner,
+    ISndArchiveFileAccess inner,
     StrategyTestContext owner,
-    long windowId) : IStrategyArchiveWriteAccess
+    long windowId) : ISndArchiveFileAccess
 {
     public DataSourceNode ReadFile(string relativePath) => inner.ReadFile(relativePath);
 
@@ -420,6 +423,7 @@ internal sealed class MinimalTestEntity : ISndEntity
 {
     public ISessionRun OwningSession { get; set; } = null!;
     private readonly Dictionary<string, object?> _data = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, object> _transients = new(StringComparer.Ordinal);
 
     internal Func<string, object?, object?>? InvokeStrategyHandler { get; set; }
 
@@ -449,11 +453,9 @@ internal sealed class MinimalTestEntity : ISndEntity
 
     public bool IsPendingKill { get; set; }
 
-    public void MountObserverStrategy(string targetName, string observerIndex) { }
-
-    public void UnmountObserverStrategy(string targetName, string observerIndex) { }
     public void MountObserverStrategy(Origo.Core.Abstractions.Entity.ISndEntity target, string observerIndex) { }
     public void UnmountObserverStrategy(Origo.Core.Abstractions.Entity.ISndEntity target, string observerIndex) { }
+    public bool HasObserverStrategy(Origo.Core.Abstractions.Entity.ISndEntity target, string observerIndex) => false;
 
     public INodeHandle GetNode(string name) =>
         throw new NotSupportedException("GetNode is not supported in strategy unit tests.");
@@ -487,10 +489,27 @@ internal sealed class MinimalTestEntity : ISndEntity
         throw new InvalidOperationException(
             "InvokeStrategy is not configured. Use StrategyTestScenario.ForActive<T>(...) to test ActiveStrategy subclasses.");
     }
+
+    public void SetTransient<T>(string key, T value) where T : notnull => _transients[key] = value;
+
+    public bool TryGetTransient<T>(string key, [NotNullWhen(true)] out T? value)
+    {
+        if (_transients.TryGetValue(key, out var stored) && stored is T typed)
+        {
+            value = typed;
+            return true;
+        }
+
+        value = default;
+        return false;
+    }
+
+    public bool RemoveTransient(string key) => _transients.Remove(key);
 }
 
 internal sealed class TestSessionManager : ISessionManager
 {
+    public event Action<ISessionRun?>? ForegroundSessionChanged { add { } remove { } }
     private readonly Dictionary<string, ISessionRun> _sessions = new(StringComparer.Ordinal);
 
     public TestSessionManager(ISessionRun foregroundSession)
@@ -582,7 +601,7 @@ internal sealed class TestSessionRun : ISessionRun, IDisposable
             "GetSessionStateMachines is not supported in strategy unit tests. " +
             "Use StateMachineStrategyTestScenario for state machine strategy testing.");
 
-    IStateMachineContainer ISessionRun.GetSessionStateMachines() => GetSessionStateMachines();
+    IStateMachineContainer ISessionRun.SessionStateMachines => GetSessionStateMachines();
 
     public void Dispose()
     {

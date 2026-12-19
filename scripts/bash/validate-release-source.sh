@@ -6,6 +6,12 @@
 # formal release, that the extracted tree passes the same metadata verifier as
 # the working checkout.
 set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+if [[ -f "$SCRIPT_DIR/python-env.sh" ]]; then
+    source "$SCRIPT_DIR/python-env.sh"
+else
+    origo_python() { python3 "$@"; }
+fi
 ARCHIVE="${1:-}"
 VERSION="${2:-}"
 
@@ -50,7 +56,7 @@ if [[ ! -d "$EXPECTED_ROOT" || "$PROPS" != "$EXPECTED_ROOT/Directory.Build.props
 fi
 SOURCE_ROOT="$EXPECTED_ROOT"
 
-python3 - "$PROPS" "$VERSION" <<'PY'
+origo_python - "$PROPS" "$VERSION" <<'PY'
 import re
 import sys
 

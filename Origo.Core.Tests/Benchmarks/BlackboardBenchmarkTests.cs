@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
+using System.Runtime.CompilerServices;
 using Origo.Core.Blackboard;
 using Xunit;
 
@@ -20,15 +22,42 @@ public class BlackboardBenchmarkTests(ITestOutputHelper output)
 
         var rows = new List<(string, int, TimeSpan, long)>
         {
-            RunSetValue("Int32", iterations, (bb, i) => bb.SetValue($"k_{i}", i)),
-            RunSetValue("Single", iterations, (bb, i) => bb.SetValue($"k_{i}", i * 1.5f)),
-            RunSetValue("String", iterations, (bb, i) => bb.SetValue($"k_{i}", $"value_{i}")),
-            RunSetValue("Boolean", iterations, (bb, i) => bb.SetValue($"k_{i}", i % 2 == 0)),
+            RunSetValue("Int32", iterations, SetInt32),
+            RunSetValue("Single", iterations, SetSingle),
+            RunSetValue("String", iterations, SetString),
+            RunSetValue("Boolean", iterations, SetBoolean),
         };
 
         _perf.ReportTable($"Blackboard SetValue bulk write ({iterations:N0} iters)", rows);
     }
 
+    // Format keys via stackalloc + Int32.TryFormat rather than interpolated
+    // strings so DefaultInterpolatedStringHandler.AppendFormatted<int> cannot
+    // box the loop index (24 B/iter) when Tier-0 PGO profiling runs ahead of
+    // Tier-1 promotion.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static string FormatPrefixed(ReadOnlySpan<char> prefix, int index)
+    {
+        Span<char> buffer = stackalloc char[24];
+        prefix.CopyTo(buffer);
+        index.TryFormat(buffer[prefix.Length..], out var written, provider: CultureInfo.InvariantCulture);
+        return new string(buffer[..(prefix.Length + written)]);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static void SetInt32(BlackboardClass bb, int i) => bb.SetValue(FormatPrefixed("k_", i), i);
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static void SetSingle(BlackboardClass bb, int i) => bb.SetValue(FormatPrefixed("k_", i), i * 1.5f);
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static void SetString(BlackboardClass bb, int i) =>
+        bb.SetValue(FormatPrefixed("k_", i), FormatPrefixed("value_", i));
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static void SetBoolean(BlackboardClass bb, int i) => bb.SetValue(FormatPrefixed("k_", i), i % 2 == 0);
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static (string, int, TimeSpan, long) RunSetValue(
         string type, int iterations, Action<BlackboardClass, int> set)
     {
@@ -77,6 +106,7 @@ public class BlackboardBenchmarkTests(ITestOutputHelper output)
         _perf.ReportTable($"Blackboard TryGet bulk read ({iterations:N0} iters)", rows);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static (string, int, TimeSpan, long) RunTryGet<T>(
         string type, BlackboardClass bb, int iterations) where T : notnull
     {
@@ -89,7 +119,7 @@ public class BlackboardBenchmarkTests(ITestOutputHelper output)
         var sw = Stopwatch.StartNew();
         for (var i = 0; i < iterations; i++)
         {
-            var (found, _) = bb.TryGet<T>($"k_{i}");
+            var (found, _) = bb.TryGet<T>(FormatPrefixed("k_", i));
             if (found) hits++;
         }
         sw.Stop();

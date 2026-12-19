@@ -86,6 +86,53 @@ internal static class SaveStorageFacade
             RecoverInterruptedSnapshot(handle, saveId, backupRel);
     }
 
+    private static bool MatchesSaveRemnantSuffix(string leaf, string saveRel, string suffix) =>
+        leaf.Length == saveRel.Length + suffix.Length
+        && leaf.StartsWith(saveRel, StringComparison.Ordinal)
+        && leaf.EndsWith(suffix, StringComparison.OrdinalIgnoreCase);
+
+    private static List<string> FindMatchingBackupCandidates(
+        SaveFileHandle handle,
+        string saveId,
+        string? policyDiscoveredRel)
+    {
+        var saveRel = handle.PathPolicy.GetSaveDirectory(saveId);
+        var standardBackupRel = saveRel + SaveBackupDirectorySuffix;
+        var candidates = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+
+        void AddIfNew(string rel)
+        {
+            if (seen.Add(rel))
+                candidates.Add(rel);
+        }
+
+        // Prefer the canonical lowercase backup suffix first, then the policy-
+        // discovered path, then any remaining case-variant '.bak' siblings
+        // matching the exact slot directory name (never matching a differently
+        // cased legacy save id) so an incomplete '.BAK' cannot shadow a complete
+        // '.bak' on case-sensitive file systems.
+        if (handle.MetaAccess.DirectoryExists(handle.GetAbsolutePath(standardBackupRel)))
+            AddIfNew(standardBackupRel);
+
+        if (!string.IsNullOrEmpty(policyDiscoveredRel))
+            AddIfNew(policyDiscoveredRel);
+
+        if (handle.MetaAccess.DirectoryExists(handle.SaveRootPath))
+        {
+            var dirs = new List<string>(handle.MetaAccess.EnumerateDirectories(handle.SaveRootPath));
+            dirs.Sort(StringComparer.Ordinal);
+            foreach (var dir in dirs)
+            {
+                var leaf = SaveFileHandle.GetLeafDirectoryName(dir);
+                if (MatchesSaveRemnantSuffix(leaf, saveRel, SaveBackupDirectorySuffix))
+                    AddIfNew(leaf);
+            }
+        }
+
+        return candidates;
+    }
+
     /// <summary>
     ///     Read-entry recovery: promote a complete backup; report the legacy
     ///     level-directory migration failure when that naming is the only
@@ -106,22 +153,33 @@ internal static class SaveStorageFacade
         if (handle.MetaAccess.DirectoryExists(realAbs))
             return;
 
-        if (!handle.PathPolicy.EnumerateInterruptedSnapshots(
-                handle.MetaAccess, handle.SaveRootPath).TryGetValue(saveId, out var backupRel))
-            return;
+        handle.PathPolicy.EnumerateInterruptedSnapshots(
+            handle.MetaAccess, handle.SaveRootPath).TryGetValue(saveId, out var policyBackupRel);
 
-        var backupAbs = handle.GetAbsolutePath(backupRel);
-        if (!handle.MetaAccess.DirectoryExists(backupAbs))
-            return;
+        var candidates = FindMatchingBackupCandidates(handle, saveId, policyBackupRel);
+        (string BackupRel, SnapshotInspection Inspection)? legacyCandidate = null;
 
-        var inspection = InspectSnapshot(handle, backupRel);
-        if (inspection.Completeness == SnapshotCompleteness.InvalidLevelDirectories)
+        foreach (var backupRel in candidates)
+        {
+            var backupAbs = handle.GetAbsolutePath(backupRel);
+            if (!handle.MetaAccess.DirectoryExists(backupAbs))
+                continue;
+
+            var inspection = InspectSnapshot(handle, backupRel);
+            if (inspection.Completeness == SnapshotCompleteness.Complete)
+            {
+                handle.MetaAccess.Rename(backupAbs, realAbs);
+                return;
+            }
+
+            if (inspection.Completeness == SnapshotCompleteness.InvalidLevelDirectories && legacyCandidate is null)
+                legacyCandidate = (backupRel, inspection);
+        }
+
+        if (legacyCandidate is { } legacy)
             throw SavePayloadReader.CreateLegacyLevelDirectoryException(
-                $"the interrupted backup '{backupRel}' of save '{saveId}'",
-                inspection.InvalidLevelDirectories);
-
-        if (inspection.Completeness == SnapshotCompleteness.Complete)
-            handle.MetaAccess.Rename(backupAbs, realAbs);
+                $"the interrupted backup '{legacy.BackupRel}' of save '{saveId}'",
+                legacy.Inspection.InvalidLevelDirectories);
     }
 
     /// <summary>
@@ -139,12 +197,18 @@ internal static class SaveStorageFacade
         if (handle.MetaAccess.DirectoryExists(realAbs))
             return;
 
-        var backupAbs = handle.GetAbsolutePath(backupRel);
-        if (!handle.MetaAccess.DirectoryExists(backupAbs))
-            return;
+        foreach (var candidateRel in FindMatchingBackupCandidates(handle, saveId, backupRel))
+        {
+            var backupAbs = handle.GetAbsolutePath(candidateRel);
+            if (!handle.MetaAccess.DirectoryExists(backupAbs))
+                continue;
 
-        if (InspectSnapshot(handle, backupRel).Completeness == SnapshotCompleteness.Complete)
-            handle.MetaAccess.Rename(backupAbs, realAbs);
+            if (InspectSnapshot(handle, candidateRel).Completeness == SnapshotCompleteness.Complete)
+            {
+                handle.MetaAccess.Rename(backupAbs, realAbs);
+                return;
+            }
+        }
     }
 
     private static bool HasSnapshotRootFiles(SaveFileHandle handle, string snapshotRel)
@@ -300,27 +364,44 @@ internal static class SaveStorageFacade
 
         var saveRel = handle.PathPolicy.GetSaveDirectory(saveId);
         var realAbs = handle.GetAbsolutePath(saveRel);
-        var tempAbs = handle.GetAbsolutePath(saveRel + SaveTempDirectorySuffix);
+        var standardTempRel = saveRel + SaveTempDirectorySuffix;
 
-        // Clean the backup path that recovery would actually find, including
-        // a case-variant or policy-provided name; also remove the standard
-        // suffix when it differs, so two case variants cannot leave one behind
+        // Clean every backup and temp remnant for this slot — including all
+        // case-variant suffixes on POSIX — so no orphaned backup can survive
         // and resurrect the deleted slot on the next enumeration.
-        var standardBackupRel = saveRel + SaveBackupDirectorySuffix;
-        var backupRel = standardBackupRel;
-        if (handle.MetaAccess.DirectoryExists(handle.SaveRootPath)
-            && handle.PathPolicy.EnumerateInterruptedSnapshots(
-                handle.MetaAccess, handle.SaveRootPath).TryGetValue(saveId, out var discoveredBackupRel))
-            backupRel = discoveredBackupRel;
+        string? discoveredBackupRel = null;
+        if (handle.MetaAccess.DirectoryExists(handle.SaveRootPath))
+            handle.PathPolicy.EnumerateInterruptedSnapshots(
+                handle.MetaAccess, handle.SaveRootPath).TryGetValue(saveId, out discoveredBackupRel);
 
-        var standardBackupAbs = handle.GetAbsolutePath(standardBackupRel);
-        var backupAbs = handle.GetAbsolutePath(backupRel);
+        var backupAbsList = new List<string>();
+        foreach (var candidateRel in FindMatchingBackupCandidates(handle, saveId, discoveredBackupRel))
+        {
+            var candidateAbs = handle.GetAbsolutePath(candidateRel);
+            if (handle.MetaAccess.DirectoryExists(candidateAbs))
+                backupAbsList.Add(candidateAbs);
+        }
+
+        var tempAbsList = new List<string>();
+        var seenTemp = new HashSet<string>(StringComparer.Ordinal);
+        var standardTempAbs = handle.GetAbsolutePath(standardTempRel);
+        if (handle.MetaAccess.DirectoryExists(standardTempAbs) && seenTemp.Add(standardTempAbs))
+            tempAbsList.Add(standardTempAbs);
+        if (handle.MetaAccess.DirectoryExists(handle.SaveRootPath))
+        {
+            foreach (var dir in handle.MetaAccess.EnumerateDirectories(handle.SaveRootPath))
+            {
+                var leaf = SaveFileHandle.GetLeafDirectoryName(dir);
+                if (!MatchesSaveRemnantSuffix(leaf, saveRel, SaveTempDirectorySuffix))
+                    continue;
+                var candidateAbs = handle.GetAbsolutePath(leaf);
+                if (handle.MetaAccess.DirectoryExists(candidateAbs) && seenTemp.Add(candidateAbs))
+                    tempAbsList.Add(candidateAbs);
+            }
+        }
 
         var hasReal = handle.MetaAccess.DirectoryExists(realAbs);
-        var hasTemp = handle.MetaAccess.DirectoryExists(tempAbs);
-        var hasStandardBackup = handle.MetaAccess.DirectoryExists(standardBackupAbs);
-        var hasBackup = handle.MetaAccess.DirectoryExists(backupAbs);
-        if (!hasReal && !hasTemp && !hasStandardBackup && !hasBackup)
+        if (!hasReal && tempAbsList.Count == 0 && backupAbsList.Count == 0)
             throw new InvalidOperationException($"Save slot '{saveId}' does not exist.");
 
         // Remove remnants before the visible slot. Recovery promotes a
@@ -329,11 +410,9 @@ internal static class SaveStorageFacade
         // the next enumeration. With this order, a failed remnant cleanup
         // leaves the real slot intact (the delete fails visibly) and there is
         // no orphaned backup to recover.
-        if (hasBackup)
+        foreach (var backupAbs in backupAbsList)
             handle.MetaAccess.DeleteDirectory(backupAbs);
-        if (!string.Equals(backupAbs, standardBackupAbs, StringComparison.Ordinal) && hasStandardBackup)
-            handle.MetaAccess.DeleteDirectory(standardBackupAbs);
-        if (hasTemp)
+        foreach (var tempAbs in tempAbsList)
             handle.MetaAccess.DeleteDirectory(tempAbs);
         if (hasReal)
             handle.MetaAccess.DeleteDirectory(realAbs);
@@ -343,8 +422,17 @@ internal static class SaveStorageFacade
         SaveFileHandle handle,
         SaveGamePayload payload,
         string newSaveId,
-        ILogger logger)
+        ILogger logger) =>
+        WriteSavePayloadToCurrentThenSnapshot(handle, payload, newSaveId, logger, out _);
+
+    internal static void WriteSavePayloadToCurrentThenSnapshot(
+        SaveFileHandle handle,
+        SaveGamePayload payload,
+        string newSaveId,
+        ILogger logger,
+        out bool wroteToCurrent)
     {
+        wroteToCurrent = false;
         ArgumentNullException.ThrowIfNull(logger);
         // The payload carries the slot it was built for and the method takes
         // the slot to write; the target id must name a slot. A non-empty
@@ -362,6 +450,12 @@ internal static class SaveStorageFacade
                 nameof(payload));
         }
 
+        // Validate payload integrity before computing hashes or checking
+        // idempotent skip, so a malformed payload (e.g. missing ActiveLevelId
+        // or mismatched level key) always fails fast even if a matching hash
+        // happened to exist on disk.
+        SavePayloadWriter.ValidatePayload(payload);
+
         var watch = Stopwatch.StartNew();
 
         var combinedHash = SaveAtomicWriter.ComputeCombinedHash(handle, payload);
@@ -370,11 +464,12 @@ internal static class SaveStorageFacade
             return;
 
         var currentRel = handle.PathPolicy.GetCurrentDirectory();
+        wroteToCurrent = true;
         var markerAbs = SaveAtomicWriter.WriteCurrentWithMarker(handle, payload, currentRel, combinedHash);
 
         try
         {
-            SnapshotCurrentToSave(handle, newSaveId, logger);
+            SnapshotCurrentToSaveInternal(handle, newSaveId, allowWriteInProgressMarker: true, logger);
         }
         catch (Exception ex)
         {
@@ -416,6 +511,15 @@ internal static class SaveStorageFacade
         return SavePayloadReader.ReadFromSnapshot(handle, saveId, activeLevelId);
     }
 
+    public static SaveGamePayload ReadSavePayloadFromSnapshot(
+        SaveFileHandle handle,
+        string saveId,
+        Func<DataSourceNode, string> resolveActiveLevelId)
+    {
+        RecoverInterruptedSnapshot(handle, saveId);
+        return SavePayloadReader.ReadFromSnapshot(handle, saveId, resolveActiveLevelId);
+    }
+
     public static DataSourceNode? ReadProgressNodeFromSnapshot(
         SaveFileHandle handle,
         string saveId)
@@ -436,7 +540,14 @@ internal static class SaveStorageFacade
     public static void SnapshotCurrentToSave(
         SaveFileHandle handle,
         string newSaveId,
-        ILogger? logger = null)
+        ILogger? logger = null) =>
+        SnapshotCurrentToSaveInternal(handle, newSaveId, allowWriteInProgressMarker: false, logger);
+
+    private static void SnapshotCurrentToSaveInternal(
+        SaveFileHandle handle,
+        string newSaveId,
+        bool allowWriteInProgressMarker,
+        ILogger? logger)
     {
         ArgumentNullException.ThrowIfNull(handle);
         if (string.IsNullOrWhiteSpace(newSaveId))
@@ -447,6 +558,15 @@ internal static class SaveStorageFacade
         var currentAbs = handle.GetAbsolutePath(currentRel);
         if (!handle.MetaAccess.DirectoryExists(currentAbs))
             throw new InvalidOperationException("Missing required current/ directory.");
+
+        if (!allowWriteInProgressMarker)
+        {
+            var markerRel = handle.PathPolicy.GetWriteInProgressMarker(currentRel);
+            if (handle.MetaAccess.FileExists(handle.GetAbsolutePath(markerRel)))
+                throw new InvalidOperationException(
+                    $"Cannot snapshot current/ to save '{newSaveId}': detected write-in-progress marker at '{markerRel}'. " +
+                    "The previous write was interrupted and current/ may be incomplete.");
+        }
 
         var saveRel = handle.PathPolicy.GetSaveDirectory(newSaveId);
         var saveAbs = handle.GetAbsolutePath(saveRel);
@@ -545,17 +665,25 @@ internal static class SaveStorageFacade
         var srcRel = SavePathLayout.Combine(saveRel, sourceRelativeDirName);
         var srcAbs = sourceHandle.GetAbsolutePath(srcRel);
 
-        if (!sourceHandle.MetaAccess.DirectoryExists(srcAbs))
-            return;
-
         var currentRel = destinationHandle.PathPolicy.GetCurrentDirectory();
         var destRel = SavePathLayout.Combine(currentRel, destinationRelativeDirName);
         var destAbs = destinationHandle.GetAbsolutePath(destRel);
+
+        // Clear stale destination archive files before restoring so files from
+        // a prior save cannot leak into the restored state (including when the
+        // target snapshot has no extra/ directory).
+        if (destinationHandle.MetaAccess.DirectoryExists(destAbs))
+            destinationHandle.MetaAccess.DeleteDirectory(destAbs);
+
+        if (!sourceHandle.MetaAccess.DirectoryExists(srcAbs))
+            return;
 
         destinationHandle.MetaAccess.CreateDirectory(destAbs);
 
         foreach (var srcFileAbs in sourceHandle.MetaAccess.EnumerateFiles(srcAbs, "*", true))
         {
+            if (SaveAtomicWriter.IsOsMetadataFile(srcFileAbs))
+                continue;
             var relFromRoot = sourceHandle.GetRelativePath(srcFileAbs);
             var relFromSrc = SavePathLayout.StripPathPrefix(relFromRoot, srcRel);
             var destFileRel = SavePathLayout.Combine(destRel, relFromSrc);

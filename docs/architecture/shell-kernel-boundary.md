@@ -93,15 +93,15 @@ capability groups:
   `ISndSceneReadAccess`;
 - SND entities and strategies: `ISndEntity` and narrow interfaces, lifecycle,
   active, observer, and state-machine strategy base classes,
-  `StrategyIndexAttribute`, `ObserveDataAttribute`, `IStrategyContext`,
-  `IBeforeSaveContext`, `IBeforeQuitContext`,
-  `IStrategyContentReadAccess`, `IStrategyArchiveReadAccess`,
-  `IStrategyArchiveWriteAccess`, and strategy extensions;
+  `StrategyIndexAttribute`, `ObserveDataAttribute`, `IStrategyHookContext`,
+  `IStrategyContext`, `IBeforeSaveContext`, `IBeforeQuitContext`,
+  `IStrategyContentReadAccess`, `ISndArchiveReadAccess`,
+  `ISndArchiveFileAccess`, `ActiveStrategyResult`, `ActiveStrategyResults`, and strategy extensions;
 - data and metadata: `TypedData`, `SndMetaData`, node/strategy/data metadata,
   `SndMetaFluentBuilder`, `DataSourceNode`, and data-source contracts;
 - persistence and files: `ISndSaveOperations`, `ISndLifecycleOperations`,
-  `ISaveMetaContributor`, `ISndFileAccess`, `ISndArchiveFileAccess`,
-  `ISndTemplateAccess`;
+  `ISaveMetaContributor`, `ISndFileAccess`, `ISndArchiveReadAccess`,
+  `ISndArchiveFileAccess`, `ISndTemplateAccess`;
 - blackboard, state machine, console, and logging abstractions;
 - Godot entries: `OrigoAutoHost`, `OrigoDefaultEntry`, `SndEntityNodeExtensions`,
   `CommandHandlerBase`, `GodotFileSystem`, `GodotLogger`,
@@ -146,8 +146,8 @@ Custom storage and path policies are designed separately in a later version.
   key, and corrupted-data failure semantics are explicitly tested.
 - **Generated-code compatibility**: `TryGetXxx`, nullable annotations, Kind
   allocation, and ORIGOSG diagnostics are recorded by the baseline gate; a
-  reviewed annotation correction is handled through the approved-break process
-  below instead of drifting silently.
+  reviewed annotation correction is updated in the committed baseline and
+  documented in the same change instead of drifting silently.
 - **SDK pairing**: 0.1.x supports .NET 10 and Godot.NET.Sdk 4.7.2; a wider range
   is opened after later verification.
 
@@ -156,22 +156,13 @@ shell packages. Backward-compatible additions to the consumer API are allowed
 within 0.1.x, but must pass API baseline review and preserve source/behavior
 compatibility.
 
-Before 1.0 no external consumer base is promised, so the maintainer may approve a
-breaking shell change when it materially improves the contract. An approved
-break is handled end to end in one reviewed change: regenerate the shell API
-baseline, list the removed/changed previous line with a reason and a `migration`
-object in `tools/ApiInventoryTool/shell-api-approved-breaks.json` (a `replacement`
-or a `none` family waiver id, plus the release that carries the break); a `none`
-record must link to a family waiver in `tools/ApiInventoryTool/shell-api-waivers.json`
-with the owner, approver, date, merge tip, release, no-consumer evidence, exact
-lines, and revisit point; and record the change in the Changelog as `BREAKING:`
-with a migration note. The approved-break file
-is a review record, not a blanket compatibility waiver: an undeclared, malformed,
-duplicate, dormant, or wrong-assembly entry fails the gate; an obsolete entry
-whose line a newer release has already absorbed is reported for cleanup instead
-of failing so the first post-release push stays green; missing-assembly failures
-can never be approved. Once a consumer base is promised (1.0+), breaking changes follow
-the normal major/minor policy instead.
+Before 1.0 no external consumer base is promised, so breaking shell changes are
+made cleanly without compatibility shims: update code and tests, regenerate the
+shell API baseline (`bash scripts/bash/api-inventory.sh generate`) and
+`docs/generated/contract-api.md` (`bash scripts/bash/docs.sh generate`), and
+record the change under `CHANGELOG.md` `[Unreleased]` prefixed with `BREAKING:`
+plus the migration path. Once a consumer base is promised (1.0+), breaking
+changes follow the normal major/minor SemVer policy.
 
 The kernel implementation assembly makes no consumer compatibility promise, but kernel-shell port
 contracts are governed by this document. Shell and kernel use exact version

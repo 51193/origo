@@ -341,11 +341,15 @@ public class ObserverTopologyIntegrationTests
         var observer = harness.SpawnEntity("observer", []);
 
         harness.RequestKillEntity("observer");
+        var pendingEx = Assert.Throws<InvalidOperationException>(
+            () => observer.MountObserverStrategy(target, "test.int.obs.topology"));
+        Assert.Contains("pending kill", pendingEx.Message, StringComparison.Ordinal);
+
         harness.DriveFrame();
 
-        var ex = Assert.Throws<InvalidOperationException>(
+        var tornDownEx = Assert.Throws<InvalidOperationException>(
             () => observer.MountObserverStrategy(target, "test.int.obs.topology"));
-        Assert.Contains("pending kill", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("torn down", tornDownEx.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -530,7 +534,8 @@ public class ObserverTopologyIntegrationTests
             harness.Context.Runtime.SessionManager.DestroySession("game");
 
             events.Clear();
-            target.SetData("hp", 60);
+            var ex = Assert.Throws<InvalidOperationException>(() => target.SetData("hp", 60));
+            Assert.Contains("torn down", ex.Message, StringComparison.Ordinal);
             Assert.DoesNotContain(events, e => e.EventType == "on_data_changed");
         }
         finally

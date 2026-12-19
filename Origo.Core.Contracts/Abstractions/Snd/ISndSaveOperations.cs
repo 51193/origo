@@ -9,6 +9,24 @@ namespace Origo.Core.Abstractions.Snd;
 /// </summary>
 public interface ISndSaveOperations
 {
+    /// <summary>
+    ///     Raised on the frame thread after a save operation finishes writing
+    ///     its snapshot, updating the active save slot, and releasing its
+    ///     pending persistence request count (so <see cref="ISndDeferredActions.IsPersistenceIdle" />
+    ///     and <see cref="DeleteSave" /> observe the completed state when no
+    ///     other request is queued). Parameter is the committed save ID.
+    /// </summary>
+    event Action<string>? SaveCompleted;
+
+    /// <summary>
+    ///     Raised on the frame thread after a load workflow (load, continue,
+    ///     initial save, or main-menu entry) mounts the new progress run and
+    ///     releases its pending persistence request count. Parameter is the
+    ///     loaded save ID, or <see cref="string.Empty" /> for a synthetic
+    ///     main-menu entry load that is not backed by a save slot.
+    /// </summary>
+    event Action<string>? LoadCompleted;
+
     /// <summary>List available save slots.</summary>
     IReadOnlyList<string> ListSaves();
 

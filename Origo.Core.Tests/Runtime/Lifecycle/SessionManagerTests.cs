@@ -523,7 +523,7 @@ public class SessionManagerTests
         ctx.Runtime.SndWorld.RegisterStrategy(() => new ThrowingBeforeQuitStrategy());
         SetupForegroundSession(ctx);
 
-        var manager = ctx.Runtime.SessionManager;
+        var manager = (SessionManager)ctx.EnsureProgressRun().SessionManager;
         var logger = (TestLogger)ctx.Runtime.Logger;
 
         // Both background sessions use FullMemorySndSceneHost, whose entities
@@ -536,7 +536,7 @@ public class SessionManagerTests
         // Both session disposals fail; Clear must still remove every session,
         // rethrow the first failure, and log the later failure.
         var ex = Assert.Throws<InvalidOperationException>(() =>
-            ((SessionManager)manager).Clear());
+            manager.Clear());
         Assert.Contains("bg1_probe boom", ex.Message, StringComparison.Ordinal);
 
         Assert.Empty(manager.Keys);

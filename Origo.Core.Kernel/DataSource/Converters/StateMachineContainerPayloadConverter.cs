@@ -24,6 +24,10 @@ internal sealed class StateMachineContainerPayloadConverter
         var payload = new StateMachineContainerPayload();
         foreach (var element in machinesNode.Elements)
         {
+            if (element.Kind != DataSourceNodeKind.Map)
+                throw new InvalidOperationException(
+                    $"State machine payload entry must be a JSON object, but found {element.Kind}.");
+
             var entry = new StateMachineEntryPayload();
 
             // The identity fields are always written by the framework; a
@@ -44,11 +48,10 @@ internal sealed class StateMachineContainerPayloadConverter
                     "State machine payload entry is missing the required 'popIndex' string.");
             entry.PopIndex = popNode.AsString();
 
-            if (element.TryGetValue("stack", out var stackNode) && stackNode is not null && !stackNode.IsNull)
+            if (element.TryGetValue("stack", out var stackNode))
             {
-                // A non-array stack node is corrupt data: iterating a wrong
-                // shape would silently produce an empty stack and lose the
-                // machine state.
+                // An explicit null or non-array stack node is corrupt data:
+                // silently treating it as empty would hide lost machine state.
                 if (stackNode.Kind != DataSourceNodeKind.Array)
                     throw new InvalidOperationException(
                         $"State machine payload entry '{entry.Key}' has a stack field that is {stackNode.Kind}, not a JSON array. " +

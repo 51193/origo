@@ -2,9 +2,9 @@
 <configuration>
   <packageSources>
     <!--
-      Download the .nupkg files from the latest GitHub Release:
+      Download and extract origo-framework-<version>.zip (or .tar.gz) from:
       https://github.com/51193/origo/releases/latest
-      Place them in the directory below (or change the path).
+      Place the extracted .nupkg files in the directory below (or update the path).
     -->
     <add key="origo-local" value="./packages/origo/" />
   </packageSources>

@@ -410,6 +410,7 @@ public class AdapterCommandHandlerIntegrationTests : IDeferredTestFixture, IDisp
 
     private sealed class StubSessionManager(ISndEntity? entity) : ISessionManagerFrameDriver
     {
+        public event System.Action<ISessionRun?>? ForegroundSessionChanged { add { } remove { } }
         public ISessionRun? ForegroundSession => entity != null ? new StubForegroundSession(entity) : null;
         public ISessionRun? TryGet(string key) => null;
         public bool Contains(string key) => false;
@@ -428,7 +429,7 @@ public class AdapterCommandHandlerIntegrationTests : IDeferredTestFixture, IDisp
         public IBlackboard SessionBlackboard => new Blackboard();
         public string LevelId => "test_level";
         public bool IsFrontSession => true;
-        public IStateMachineContainer GetSessionStateMachines() => null!;
+        public IStateMachineContainer SessionStateMachines => null!;
         public ISessionManager SessionManager => new StubSessionManager(entity);
         public ISndEntity? FindByName(string name) => entity;
         public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByData<T>(string dataKey, T expectedValue) => [];

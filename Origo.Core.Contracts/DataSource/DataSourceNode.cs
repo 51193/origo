@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Linq;
 using System.Security.Cryptography;
@@ -79,6 +80,8 @@ public sealed class DataSourceNode : IDisposable
         get
         {
             EnsureExpanded();
+            ArgumentNullException.ThrowIfNull(key);
+            ThrowIfNotKind(DataSourceNodeKind.Map, "index by key on");
             if (_objectChildren.TryGetValue(key, out var child))
                 return child;
             throw new KeyNotFoundException($"Key '{key}' not found in DataSourceNode.");
@@ -110,6 +113,7 @@ public sealed class DataSourceNode : IDisposable
         get
         {
             EnsureExpanded();
+            ThrowIfNotKind(DataSourceNodeKind.Array, "index by integer on");
             return _arrayChildren[index];
         }
     }
@@ -173,16 +177,22 @@ public sealed class DataSourceNode : IDisposable
     }
 
     /// <summary>Attempts to get a child node by key; returns false when the key is absent.</summary>
-    public bool TryGetValue(string key, out DataSourceNode? node)
+    /// <exception cref="InvalidOperationException">Thrown when this node is not a map.</exception>
+    public bool TryGetValue(string key, [NotNullWhen(true)] out DataSourceNode? node)
     {
         EnsureExpanded();
+        ArgumentNullException.ThrowIfNull(key);
+        ThrowIfNotKind(DataSourceNodeKind.Map, "look up keys on");
         return _objectChildren.TryGetValue(key, out node);
     }
 
     /// <summary>Checks whether a map node contains the given key.</summary>
+    /// <exception cref="InvalidOperationException">Thrown when this node is not a map.</exception>
     public bool ContainsKey(string key)
     {
         EnsureExpanded();
+        ArgumentNullException.ThrowIfNull(key);
+        ThrowIfNotKind(DataSourceNodeKind.Map, "check keys on");
         return _objectChildren.ContainsKey(key);
     }
 
@@ -199,22 +209,21 @@ public sealed class DataSourceNode : IDisposable
         return _value ?? string.Empty;
     }
 
-    /// <summary>Gets the first character of the node's raw string value.</summary>
-    /// <exception cref="InvalidOperationException">Thrown when the node is a map/array, or its value is empty.</exception>
+    /// <summary>Gets the single character stored in a text node.</summary>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown when the node is not a text node, or when its value is not a single character.
+    /// </exception>
     public char AsChar()
     {
         EnsureExpanded();
-        if (_kind is not DataSourceNodeKind.Text
-            and not DataSourceNodeKind.Number
-            and not DataSourceNodeKind.Bool
-            and not DataSourceNodeKind.Null)
+        if (_kind != DataSourceNodeKind.Text)
         {
             throw new InvalidOperationException(
-                $"Cannot get char value from a {_kind} DataSourceNode.");
+                $"Cannot get char value from a {_kind} DataSourceNode; expected a single-character Text node.");
         }
-        if (_value is null || _value.Length == 0)
+        if (_value is null || _value.Length != 1)
             throw new InvalidOperationException(
-                "Cannot get char value from an empty DataSourceNode.");
+                $"Cannot get char value from a Text DataSourceNode of length {_value?.Length ?? 0}; expected length 1.");
         return _value[0];
     }
 
@@ -274,7 +283,7 @@ public sealed class DataSourceNode : IDisposable
         if (typeof(T) == typeof(ulong)) return (T)(object)ulong.Parse(_value!, CultureInfo.InvariantCulture);
         if (typeof(T) == typeof(float)) return (T)(object)ParseFiniteSingle(_value!);
         if (typeof(T) == typeof(double)) return (T)(object)ParseFiniteDouble(_value!);
-        if (typeof(T) == typeof(decimal)) return (T)(object)decimal.Parse(_value!, CultureInfo.InvariantCulture);
+        if (typeof(T) == typeof(decimal)) return (T)(object)decimal.Parse(_value!, _strictFloatNumberStyles, CultureInfo.InvariantCulture);
         if (typeof(T) == typeof(bool)) return (T)(object)bool.Parse(_value!);
 
         throw new NotSupportedException(
@@ -282,6 +291,9 @@ public sealed class DataSourceNode : IDisposable
             "Only primitive types are supported. " +
             "For complex types, use DataSourceConverterRegistry.Read<T>.");
     }
+
+    private const NumberStyles _strictFloatNumberStyles =
+        NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent;
 
     /// <summary>
     ///     Parses a stored floating-point literal and rejects non-finite
@@ -292,7 +304,7 @@ public sealed class DataSourceNode : IDisposable
     /// </summary>
     private static float ParseFiniteSingle(string value)
     {
-        var parsed = float.Parse(value, CultureInfo.InvariantCulture);
+        var parsed = float.Parse(value, _strictFloatNumberStyles, CultureInfo.InvariantCulture);
         return float.IsFinite(parsed)
             ? parsed
             : throw new InvalidOperationException(
@@ -303,7 +315,7 @@ public sealed class DataSourceNode : IDisposable
     /// <summary>Double counterpart of <see cref="ParseFiniteSingle" />.</summary>
     private static double ParseFiniteDouble(string value)
     {
-        var parsed = double.Parse(value, CultureInfo.InvariantCulture);
+        var parsed = double.Parse(value, _strictFloatNumberStyles, CultureInfo.InvariantCulture);
         return double.IsFinite(parsed)
             ? parsed
             : throw new InvalidOperationException(
@@ -415,7 +427,9 @@ public sealed class DataSourceNode : IDisposable
     public DataSourceNode Add(string key, DataSourceNode child)
     {
         EnsureExpanded();
+        ArgumentNullException.ThrowIfNull(key);
         ArgumentNullException.ThrowIfNull(child);
+        child.EnsureNotDisposed();
         if (_kind != DataSourceNodeKind.Map)
             throw new InvalidOperationException(
                 $"Cannot add a child to a {_kind} DataSourceNode: children are " +
@@ -437,6 +451,7 @@ public sealed class DataSourceNode : IDisposable
     {
         EnsureExpanded();
         ArgumentNullException.ThrowIfNull(child);
+        child.EnsureNotDisposed();
         if (_kind != DataSourceNodeKind.Array)
             throw new InvalidOperationException(
                 $"Cannot append a child to a {_kind} DataSourceNode: children are " +
@@ -676,7 +691,11 @@ public sealed class DataSourceNode : IDisposable
                 "DataSourceNode cannot be expanded: this node was not created as a lazy node (CreateLazy).");
         // Expand first, then mark as expanded. If the expander throws,
         // the node stays in the lazy state and can be retried or disposed safely.
-        var expanded = _expander(_rawText);
+        var expanded = _expander(_rawText)
+            ?? throw new InvalidOperationException("Lazy DataSourceNode expander returned null.");
+        if (ReferenceEquals(expanded, this))
+            throw new InvalidOperationException("Lazy DataSourceNode expander cannot return the same node instance.");
+        expanded.EnsureExpanded();
         var nextOrderedKeys = new List<string>(expanded._orderedKeys.Count);
         var nextObjectChildren =
             new Dictionary<string, DataSourceNode>(expanded._orderedKeys.Count, StringComparer.Ordinal);

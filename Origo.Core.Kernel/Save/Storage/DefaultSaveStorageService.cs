@@ -74,11 +74,19 @@ internal sealed class DefaultSaveStorageService : ISaveStorageService
     public void WriteSavePayloadToCurrentThenSnapshot(
         SaveGamePayload payload,
         string newSaveId,
-        ILogger logger)
+        ILogger logger) =>
+        WriteSavePayloadToCurrentThenSnapshot(payload, newSaveId, logger, out _);
+
+    internal void WriteSavePayloadToCurrentThenSnapshot(
+        SaveGamePayload payload,
+        string newSaveId,
+        ILogger logger,
+        out bool wroteToCurrent)
     {
+        wroteToCurrent = false;
         EnsureNoCaseVariantSlot(newSaveId);
         SaveStorageFacade.WriteSavePayloadToCurrentThenSnapshot(
-            _handle, payload, newSaveId, logger);
+            _handle, payload, newSaveId, logger, out wroteToCurrent);
     }
 
     /// <inheritdoc/>
@@ -91,6 +99,7 @@ internal sealed class DefaultSaveStorageService : ISaveStorageService
 
         // If the write throws, the marker is intentionally left on disk so
         // that readers reject the partially written level checkpoint.
+        SavePayloadWriter.InvalidateCurrentPayloadSha(_handle, currentRel);
         SavePayloadWriter.WriteLevelPayloadOnly(_handle, currentRel, levelPayload, overwrite: true);
 
         _handle.MetaAccess.Delete(markerAbs);
@@ -108,6 +117,38 @@ internal sealed class DefaultSaveStorageService : ISaveStorageService
     {
         EnsureNoCaseVariantSlot(saveId);
         return SaveStorageFacade.ReadSavePayloadFromSnapshot(_handle, saveId, activeLevelId);
+    }
+
+    internal SaveGamePayload ReadSavePayloadFromSnapshot(
+        string saveId,
+        Func<DataSourceNode, string> resolveActiveLevelId)
+    {
+        EnsureNoCaseVariantSlot(saveId);
+        return SaveStorageFacade.ReadSavePayloadFromSnapshot(_handle, saveId, resolveActiveLevelId);
+    }
+
+    /// <summary>
+    ///     Writes the payload to <c>current/</c> and restores <c>extra/</c>
+    ///     under a single continuous <c>.write_in_progress</c> marker so an
+    ///     interrupted extra-file copy leaves <c>current/</c> visibly marked
+    ///     as incomplete.
+    /// </summary>
+    internal void WriteSavePayloadAndRestoreExtraToCurrent(
+        SaveGamePayload payload,
+        ISaveStorageService sourceStorage,
+        string sourceSaveId)
+    {
+        var currentRel = _handle.PathPolicy.GetCurrentDirectory();
+        var markerAbs = _handle.GetAbsolutePath(_handle.PathPolicy.GetWriteInProgressMarker(currentRel));
+
+        SavePayloadWriter.WriteToCurrent(_handle, payload, keepTransactionMarker: true);
+        if (ReferenceEquals(sourceStorage, this))
+            RestoreExtraFilesFromSnapshot(sourceSaveId);
+        else
+            RestoreExtraFilesFromSnapshot(sourceStorage, sourceSaveId);
+
+        if (_handle.MetaAccess.FileExists(markerAbs))
+            _handle.MetaAccess.Delete(markerAbs);
     }
 
     /// <inheritdoc/>

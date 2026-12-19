@@ -20,11 +20,11 @@ public sealed class ShellApi020ContractTests
     }
 
     [Fact]
-    public void HookContexts_ShareIStrategyReadContext_AndBeforeQuitDoesNotExposeDeferredActions()
+    public void HookContexts_ShareIStrategyHookContext_AndBeforeQuitDoesNotExposeDeferredActions()
     {
-        Assert.True(typeof(IStrategyReadContext).IsAssignableFrom(typeof(IStrategyContext)));
-        Assert.True(typeof(IStrategyReadContext).IsAssignableFrom(typeof(IBeforeSaveContext)));
-        Assert.True(typeof(IStrategyReadContext).IsAssignableFrom(typeof(IBeforeQuitContext)));
+        Assert.True(typeof(IStrategyHookContext).IsAssignableFrom(typeof(IStrategyContext)));
+        Assert.True(typeof(IStrategyHookContext).IsAssignableFrom(typeof(IBeforeSaveContext)));
+        Assert.True(typeof(IStrategyHookContext).IsAssignableFrom(typeof(IBeforeQuitContext)));
 
         Assert.True(typeof(ISndDeferredActions).IsAssignableFrom(typeof(IStrategyContext)));
         Assert.True(typeof(ISndDeferredActions).IsAssignableFrom(typeof(IBeforeSaveContext)));

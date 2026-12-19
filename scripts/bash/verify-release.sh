@@ -7,13 +7,18 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
+if [[ -f "$ROOT/scripts/bash/python-env.sh" ]]; then
+    source "$ROOT/scripts/bash/python-env.sh"
+else
+    origo_python() { python3 "$@"; }
+fi
 
 if [[ -z "${TAG_VERSION:-}" ]]; then
     echo "ERROR: TAG_VERSION is not set." >&2
     exit 2
 fi
 
-python3 - "$TAG_VERSION" <<'PY'
+origo_python - "$TAG_VERSION" <<'PY'
 import datetime
 import re
 import sys

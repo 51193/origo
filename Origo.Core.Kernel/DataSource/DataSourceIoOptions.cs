@@ -15,6 +15,11 @@ internal sealed class DataSourceIoOptions
 
     public DataSourceIoOptions RegisterSuffix(string suffix, DataSourceCodecKind codecKind)
     {
+        ArgumentNullException.ThrowIfNull(suffix);
+        if (suffix.Length > 0 && suffix.Length != suffix.Trim().Length)
+            throw new ArgumentException(
+                $"Codec suffix '{suffix}' cannot have leading or trailing whitespace.", nameof(suffix));
+
         var normalized = NormalizeSuffix(suffix);
         _suffixToCodec[normalized] = codecKind;
         return this;
@@ -33,16 +38,17 @@ internal sealed class DataSourceIoOptions
     {
         // A missing suffix (no extension) is a valid lookup key, not an
         // invalid argument; only an explicitly blank value is rejected.
+        // Leading/trailing whitespace is preserved rather than trimmed so a
+        // filename like "data.json " does not silently match ".json".
         ArgumentNullException.ThrowIfNull(suffix);
         if (suffix.Length == 0)
             return string.Empty;
 
-        var trimmed = suffix.Trim();
-        if (trimmed.Length == 0)
+        if (string.IsNullOrWhiteSpace(suffix))
             throw new ArgumentException("Codec suffix cannot be whitespace.", nameof(suffix));
 
-        return trimmed[0] == '.'
-            ? trimmed.ToLowerInvariant()
-            : $".{trimmed.ToLowerInvariant()}";
+        return suffix[0] == '.'
+            ? suffix.ToLowerInvariant()
+            : $".{suffix.ToLowerInvariant()}";
     }
 }

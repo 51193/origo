@@ -10,13 +10,13 @@ namespace Origo.Core.Snd;
 ///     window that created this view, so a view retained from an earlier save
 ///     cannot mutate the live <c>current/</c> directory.
 /// </summary>
-internal sealed class SndBeforeSaveArchiveAccess : IStrategyArchiveWriteAccess
+internal sealed class SndBeforeSaveArchiveAccess : ISndArchiveFileAccess
 {
-    private readonly IStrategyArchiveWriteAccess _inner;
+    private readonly ISndArchiveFileAccess _inner;
     private readonly SndContext _owner;
     private readonly long _windowId;
 
-    internal SndBeforeSaveArchiveAccess(IStrategyArchiveWriteAccess inner, SndContext owner, long windowId)
+    internal SndBeforeSaveArchiveAccess(ISndArchiveFileAccess inner, SndContext owner, long windowId)
     {
         ArgumentNullException.ThrowIfNull(inner);
         ArgumentNullException.ThrowIfNull(owner);

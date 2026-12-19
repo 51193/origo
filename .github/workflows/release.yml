@@ -25,7 +25,60 @@ permissions:
   contents: read
 
 jobs:
+  verify-tag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Verify tag format, script layout, and main provenance
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+          REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            if [[ "$REF" != "refs/heads/main" ]]; then
+              echo "ERROR: dispatch release.yml from refs/heads/main (got '${REF}')." >&2
+              exit 1
+            fi
+            TAG="$INPUT_TAG"
+          else
+            TAG="$REF_NAME"
+          fi
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "ERROR: release tag '${TAG}' must be v<major>.<minor>.<patch> or v<major>.<minor>.<patch>-<suffix>." >&2
+            exit 1
+          fi
+          if ! git ls-remote --exit-code --refs origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+            echo "ERROR: tag '${TAG}' does not exist on origin." >&2
+            exit 1
+          fi
+          git fetch --force origin "refs/tags/${TAG}:refs/tags/${TAG}"
+          TAG_COMMIT_SHA="$(git rev-parse "refs/tags/${TAG}^{commit}")"
+          if [[ "$TAG_COMMIT_SHA" != "$(git rev-parse HEAD)" ]]; then
+            git checkout --force "$TAG_COMMIT_SHA"
+          fi
+          for path in scripts/bash/godot-test.sh scripts/python/write-version-stamp.py; do
+            if [[ ! -e "$path" ]]; then
+              echo "ERROR: tag predates the current script layout (missing $path)." >&2
+              echo "Release tags must use the scripts/bash and scripts/python layout." >&2
+              exit 1
+            fi
+          done
+          git fetch --force origin "refs/heads/main:refs/remotes/origin/main"
+          mkdir -p .release-validators
+          git show refs/remotes/origin/main:scripts/bash/verify-release-provenance.sh > .release-validators/verify-release-provenance.sh
+          bash .release-validators/verify-release-provenance.sh "$TAG" "$TAG_COMMIT_SHA"
+
   godot-integration-tests:
+    needs: verify-tag
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
@@ -41,7 +94,7 @@ jobs:
           for path in scripts/bash/godot-test.sh scripts/python/write-version-stamp.py; do
             if [[ ! -e "$path" ]]; then
               echo "ERROR: tag predates the current script layout (missing $path)." >&2
-              echo "Release tags must use the scripts/bash, scripts/powershell, scripts/python layout." >&2
+              echo "Release tags must use the scripts/bash and scripts/python layout." >&2
               exit 1
             fi
           done
@@ -54,14 +107,14 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.Build.props', 'Directory.Packages.props', 'global.json') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.Build.props', 'Directory.Test.props', 'Directory.Packages.props', 'global.json') }}
           restore-keys: nuget-${{ runner.os }}-
 
       - name: Cache Godot binary
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: .godot_binary
-          key: godot-${{ runner.os }}-${{ hashFiles('Origo.GodotAdapter/Origo.GodotAdapter.csproj') }}
+          key: godot-${{ runner.os }}-${{ hashFiles('Origo.GodotAdapter/Origo.GodotAdapter.csproj', 'scripts/bash/godot-binaries.sha512') }}
 
       - name: Install Godot headless dependencies
         run: |
@@ -93,7 +146,7 @@ jobs:
           for path in scripts/bash/godot-test.sh scripts/python/write-version-stamp.py; do
             if [[ ! -e "$path" ]]; then
               echo "ERROR: tag predates the current script layout (missing $path)." >&2
-              echo "Release tags must use the scripts/bash, scripts/powershell, scripts/python layout." >&2
+              echo "Release tags must use the scripts/bash and scripts/python layout." >&2
               exit 1
             fi
           done
@@ -245,10 +298,10 @@ jobs:
           export TAG_VERSION="${TAG#v}"
           bash .release-validators/scripts/verify-release.sh
 
-      - name: Install script lint dependencies
+      - name: Install script lint and Godot headless dependencies
         run: |
           timeout 300 sudo apt-get -o Acquire::Retries=3 update -qq
-          timeout 300 sudo apt-get -o Acquire::Retries=3 install -y -qq shellcheck python3-yaml
+          timeout 300 sudo apt-get -o Acquire::Retries=3 install -y -qq shellcheck python3-yaml libxcursor1 libxinerama1 libxrandr2 libasound2t64 libpulse0 libgl1 libfontconfig1
 
       - name: Lint scripts and workflows
         env:
@@ -258,14 +311,14 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.Build.props', 'Directory.Packages.props', 'global.json') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.Build.props', 'Directory.Test.props', 'Directory.Packages.props', 'global.json') }}
           restore-keys: nuget-${{ runner.os }}-
 
       - name: Cache Godot binary
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: .godot_binary
-          key: godot-${{ runner.os }}-${{ hashFiles('Origo.GodotAdapter/Origo.GodotAdapter.csproj') }}
+          key: godot-${{ runner.os }}-${{ hashFiles('Origo.GodotAdapter/Origo.GodotAdapter.csproj', 'scripts/bash/godot-binaries.sha512') }}
 
       - name: Cache Godot export templates
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
@@ -281,8 +334,6 @@ jobs:
         run: bash scripts/bash/format.sh
 
       - name: Shell API baseline gate
-        env:
-          ORIGO_CURRENT_RELEASE_TAG: ${{ steps.resolve-tag.outputs.tag }}
         run: bash scripts/bash/api-inventory.sh
 
       - name: CI — build, tests, line coverage gates (>= 90%)

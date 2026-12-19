@@ -4,6 +4,7 @@
         <Description>Origo Core — a lightweight, platform-agnostic C# game framework using the SND (Strategy-Node-Data) model.</Description>
         <PackageTags>game;framework;csharp;snd;entity;strategy;dotnet;origo</PackageTags>
         <PackageReadmeFile>README.md</PackageReadmeFile>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
         <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);IncludeKernelAssembly</TargetsForTfmSpecificBuildOutput>
     </PropertyGroup>
 
@@ -12,7 +13,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\Origo.Core.Contracts\Origo.Core.Contracts.csproj"/>
+        <ProjectReference Include="..\Origo.Core.Contracts\Origo.Core.Contracts.csproj" PrivateAssets="none"/>
         <ProjectReference Include="..\Origo.Core.Kernel\Origo.Core.Kernel.csproj" PrivateAssets="all"/>
     </ItemGroup>
 

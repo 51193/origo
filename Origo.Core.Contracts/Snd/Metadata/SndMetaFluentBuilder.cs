@@ -24,7 +24,7 @@ public sealed class SndMetaFluentBuilder
     }
 
     /// <summary>
-    ///     Create a builder wrapping an existing <see cref="SndMetaData" /> (for
+    ///     Create a builder mutating an existing <see cref="SndMetaData" /> in place (for
     ///     example from <c>ctx.Content.CloneTemplate</c> in a strategy hook, or
     ///     <c>ISndContext.Content.Template.CloneTemplate</c> in host code),
     ///     allowing additional data to be set fluently.
@@ -50,21 +50,25 @@ public sealed class SndMetaFluentBuilder
     }
 
     /// <summary>Adds a passive lifecycle strategy index to the metadata.</summary>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="index" /> is null or whitespace.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="index" /> is blank or already present.</exception>
     public SndMetaFluentBuilder AddLifecycleStrategy(string index)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(index);
         _meta.StrategyMetaData ??= new StrategyMetaData();
+        if (_meta.StrategyMetaData.LifecycleIndices.Contains(index, StringComparer.Ordinal))
+            throw new ArgumentException($"Lifecycle strategy '{index}' is already added.", nameof(index));
         _meta.StrategyMetaData.LifecycleIndices.Add(index);
         return this;
     }
 
     /// <summary>Adds an active strategy index to the metadata.</summary>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="index" /> is null or whitespace.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="index" /> is blank or already present.</exception>
     public SndMetaFluentBuilder AddActiveStrategy(string index)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(index);
         _meta.StrategyMetaData ??= new StrategyMetaData();
+        if (_meta.StrategyMetaData.ActiveIndices.Contains(index, StringComparer.Ordinal))
+            throw new ArgumentException($"Active strategy '{index}' is already added.", nameof(index));
         _meta.StrategyMetaData.ActiveIndices.Add(index);
         return this;
     }
@@ -181,7 +185,7 @@ public sealed class SndMetaFluentBuilder
         ArgumentNullException.ThrowIfNull(value);
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         EnsureDataMetaData();
-        _meta.DataMetaData!.Pairs[key] = new TypedData(TypedData.UnregisteredKind, 0, value);
+        _meta.DataMetaData!.Pairs[key] = TypedData.From(value);
         return this;
     }
 

@@ -53,7 +53,7 @@ public sealed class OvergrowthStrategy : LifecycleStrategyBase
     private static void ProcessWithSettings(ISndEntity entity, IStrategyContext ctx)
     {
         if (entity.TryGetData<string>(DemoKeys.ConfigJson) is { found: true, value: { Length: > 0 } config })
-            DemoSettings.Current = DemoSettings.FromJson(config);
+            DemoSettings.Current = WorldSimulationStrategy.ResolveCachedSettings(entity, config);
         if (!Tuning.OvergrowthEnabled
             || !string.Equals(ReadString(entity, DemoKeys.Phase, string.Empty), DemoKeys.PhaseRunning, StringComparison.Ordinal)
             || ReadBool(entity, DemoKeys.Paused, false))

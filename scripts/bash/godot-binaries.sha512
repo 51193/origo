@@ -1,0 +1,8 @@
+# SHA-512 checksums for the Godot mono archives pinned by Godot.NET.Sdk
+# (from https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/SHA512-SUMS.txt).
+# Update these entries when the Godot version advances; download-godot.sh
+# refuses any archive that is not listed here or fails verification.
+4b8b700ea21bea16b1a2ed8bc3a266431604f0d6452c819e022bfadea33eb431269bd680b11cd9dab93fc1f487ae4a60d15ee511e5691a82c22a2753b428d263  Godot_v4.7.2-stable_mono_linux_arm64.zip
+1855960b27ee3ef5e66e5e228cced69d55637b24334a7411162687dcd077d8f9f645348cdb8eae984bec8135d49ed855a1e3a16476786b8bce60774fd8402d13  Godot_v4.7.2-stable_mono_linux_x86_64.zip
+0862c53d7158c7a67f745e2e46f90b68cf5343cbe8b95d6d4333c469e42ca104af9c121d1746a50e5d221a99d09d82ef7016495f8e0d09255842884ed0502795  Godot_v4.7.2-stable_mono_macos.universal.zip
+79229fd112b0c9cbeab82363a4ef7be18ea70f1caf86bf912789335b136fbe7e01db0053a33461438c5da1c680c17bbb10040bd09bedc51221cd4423d0367757  Godot_v4.7.2-stable_mono_win64.zip

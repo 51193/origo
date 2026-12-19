@@ -204,7 +204,7 @@ public class ObserverTopologyBenchmarkTests(ITestOutputHelper output)
         public void RequestSpawnMany(params Origo.Core.Snd.Metadata.SndMetaData[] metaList) =>
             throw new NotSupportedException();
         public void RequestKillEntity(string entityName) => throw new NotSupportedException();
-        public Origo.Core.Abstractions.StateMachine.IStateMachineContainer GetSessionStateMachines() =>
+        public Origo.Core.Abstractions.StateMachine.IStateMachineContainer SessionStateMachines =>
             throw new NotSupportedException();
         public void Dispose() { }
     }

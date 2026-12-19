@@ -817,4 +817,216 @@ public class InventoryBuilderTests
                 "M:A.Producer.bool TryRead([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? value)"));
     }
 
+    [Fact]
+    public void Build_RecordsReturnTupleAttributes_ProtectedNestedTypes_ScopedAndEnumUnderlyingType()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"origo-api-test-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var source = """
+                #nullable enable
+                using System;
+                using System.Diagnostics.CodeAnalysis;
+
+                namespace Sample.Rich
+                {
+                    public enum SmallEnum : byte { A = 1 }
+
+                    public class OpenHost
+                    {
+                        protected sealed class ProtectedNested { public int X => 1; }
+
+                        public (int a, int b) TupleReturn([NotNullWhen(true)] out string? s)
+                        {
+                            s = "ok";
+                            return (1, 2);
+                        }
+
+                        public void ScopedParams(scoped ref int r, scoped Span<int> span, out int o)
+                        {
+                            o = r + span.Length;
+                        }
+
+                        [DoesNotReturn]
+                        public void Fail() => throw new InvalidOperationException();
+                    }
+
+                    public sealed class SealedHost
+                    {
+                        private sealed class HiddenNested { }
+                    }
+                }
+                """;
+            var dll = TestAssemblyEmitter.Emit(dir, "Sample.Rich", source);
+            var result = InventoryBuilder.Build([new AssemblyInput("Sample.Rich", dll)], [dir], []);
+            Assert.True(result.Succeeded, string.Join("; ", result.Errors));
+            var api = Assert.Single(result.Document!.Assemblies).Api;
+
+            Assert.Contains(api, l => l.Contains("SmallEnum : byte", StringComparison.Ordinal));
+            Assert.Contains(api, l => l.Contains("ProtectedNested", StringComparison.Ordinal));
+            Assert.Contains(api, l => l.Contains("TupleReturn([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? s)", StringComparison.Ordinal));
+            Assert.Contains(api, l => l.Contains("scoped ref int r", StringComparison.Ordinal)
+                && l.Contains("scoped System.Span<int> span", StringComparison.Ordinal)
+                && !l.Contains("scoped out int o", StringComparison.Ordinal));
+            Assert.Contains(api, l => l.Contains("[System.Diagnostics.CodeAnalysis.DoesNotReturn]", StringComparison.Ordinal));
+        }
+        finally
+        {
+            TestAssemblyEmitter.TryDelete(dir);
+        }
+    }
+
+    [Fact]
+    public void Verify_DetectsSchemaVersionMismatch()
+    {
+        var baseline = new InventoryDocument { SchemaVersion = 1, Assemblies = [] };
+        var current = new InventoryDocument { SchemaVersion = 3, Assemblies = [] };
+        var diffs = InventoryComparer.Verify(baseline, current);
+        Assert.Contains(diffs, d => d.Contains("schemaVersion mismatch", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ComparePrevious_ProjectsSchemaOneAndTwoBaseLessTypeHeadersAndSchemaThreeModifiers()
+    {
+        // Schema 1 (v0.1.0 style) & Schema 2 emitted trailing " : " on base-less types.
+        var schemaOnePrevious = new InventoryDocument
+        {
+            SchemaVersion = 1,
+            Assemblies =
+            [
+                new AssemblyInventory
+                {
+                    Name = "Sample.Core",
+                    Api =
+                    [
+                        "T:public sealed Class Sample.Options : ",
+                        "T:public Enum Sample.SmallEnum : ",
+                        "M:Sample.Host.void Accept(ref int x)",
+                        "M:Sample.Host.void Fail()",
+                    ],
+                },
+            ],
+        };
+        var schemaTwoPrevious = new InventoryDocument
+        {
+            SchemaVersion = 2,
+            Assemblies =
+            [
+                new AssemblyInventory
+                {
+                    Name = "Sample.Core",
+                    Api =
+                    [
+                        "T:public sealed Class Sample.Options : ",
+                        "T:public Enum Sample.SmallEnum : ",
+                        "T:public Interface Sample.IProducer<out T> : ; where T : class",
+                        "M:Sample.Host.void Accept(ref int x)",
+                        "M:Sample.Host.void Fail()",
+                    ],
+                },
+            ],
+        };
+        var schemaThreeCurrent = new InventoryDocument
+        {
+            SchemaVersion = InventoryDocument.CurrentSchemaVersion,
+            Assemblies =
+            [
+                new AssemblyInventory
+                {
+                    Name = "Sample.Core",
+                    Api =
+                    [
+                        "T:public sealed Class Sample.Options",
+                        "T:public Enum Sample.SmallEnum : byte",
+                        "T:public Interface Sample.IProducer<out T>; where T : class?, allows ref struct",
+                        "M:Sample.Host.void Accept(scoped ref int x)",
+                        "M:Sample.Host.[System.Diagnostics.CodeAnalysis.DoesNotReturn] void Fail()",
+                    ],
+                },
+            ],
+        };
+
+        Assert.Empty(InventoryComparer.ComparePrevious(schemaOnePrevious, schemaThreeCurrent));
+        Assert.Empty(InventoryComparer.ComparePrevious(schemaTwoPrevious, schemaThreeCurrent));
+
+        Assert.Equal(
+            "T:public sealed Class Sample.Generic<T>",
+            InventoryComparer.ProjectLineToSchemaTwo(
+                "T:public sealed Class Sample.Generic<T>; where T : allows ref struct"));
+
+        // Scoped modifiers preceded by schema-2 flow attributes or indexer brackets
+        // must strip cleanly across both schema-2 and schema-1 projections, while
+        // preserving a parameter named `scoped` (e.g. `int[] scoped`).
+        Assert.Equal(
+            "M:Sample.Host.public void Foo([System.Diagnostics.CodeAnalysis.DisallowNull] ref string? x)",
+            InventoryComparer.ProjectLineToSchemaTwo(
+                "M:Sample.Host.public void Foo([System.Diagnostics.CodeAnalysis.DisallowNull] scoped ref string? x)"));
+        Assert.Equal(
+            "M:Sample.Host.public void Foo(ref string? x)",
+            InventoryComparer.ProjectLineToSchemaOne(
+                "M:Sample.Host.public void Foo([System.Diagnostics.CodeAnalysis.DisallowNull] scoped ref string? x)"));
+        Assert.Equal(
+            "P:Sample.Host.public int this[System.ReadOnlySpan<char> key] get:public",
+            InventoryComparer.ProjectLineToSchemaTwo(
+                "P:Sample.Host.public int this[scoped System.ReadOnlySpan<char> key] get:public"));
+        Assert.Equal(
+            "M:Sample.Host.public void Bar(int[] scoped = null)",
+            InventoryComparer.ProjectLineToSchemaTwo(
+                "M:Sample.Host.public void Bar(int[] scoped = null)"));
+        Assert.Equal(
+            "M:Sample.Host.public void Baz<T>(string note = \" : allows ref struct\")",
+            InventoryComparer.ProjectLineToSchemaTwo(
+                "M:Sample.Host.public void Baz<T>(string note = \" : allows ref struct\"); where T : allows ref struct"));
+
+        // Unsupported schemaVersion fails fast.
+        var badSchema = new InventoryDocument { SchemaVersion = 99, Assemblies = [] };
+        Assert.Throws<InvalidOperationException>(() =>
+            InventoryComparer.ComparePrevious(badSchema, schemaThreeCurrent));
+        Assert.Throws<InvalidOperationException>(() =>
+            InventoryComparer.ComparePrevious(schemaThreeCurrent, new InventoryDocument { SchemaVersion = 0, Assemblies = [] }));
+    }
+
+    [Fact]
+    public void Build_AnnotatesParameterFlowAttributesWhenDefaultLiteralsContainSemicolonsOrParens()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"origo-api-literal-test-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var source = """
+                #nullable enable
+                using System.Diagnostics.CodeAnalysis;
+
+                namespace Sample.Literals
+                {
+                    public sealed class Parser
+                    {
+                        public (int a, int b) TrySplit(
+                            [NotNullWhen(true)] out string? part,
+                            string sep = "\";)]",
+                            char ch = '\'',
+                            [AllowNull] string tail = null)
+                        {
+                            part = sep + ch + tail;
+                            return (1, 2);
+                        }
+                    }
+                }
+                """;
+            var dll = TestAssemblyEmitter.Emit(dir, "Sample.Literals", source);
+            var result = InventoryBuilder.Build([new AssemblyInput("Sample.Literals", dll)], [dir], []);
+            Assert.True(result.Succeeded, string.Join("; ", result.Errors));
+            var api = Assert.Single(result.Document!.Assemblies).Api;
+
+            Assert.Contains(api, l =>
+                l.Contains("TrySplit(", StringComparison.Ordinal)
+                && l.Contains("[System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? part", StringComparison.Ordinal)
+                && l.Contains("[System.Diagnostics.CodeAnalysis.AllowNull] string tail", StringComparison.Ordinal));
+        }
+        finally
+        {
+            TestAssemblyEmitter.TryDelete(dir);
+        }
+    }
 }

@@ -9,7 +9,7 @@ Save consumer-contract layer defining display-metadata contracts for `meta.map` 
 ## Metadata Contribution Contract
 
 1. Register contributors via `ISndSaveOperations.RegisterSaveMetaContributor()`.
-2. At save time the framework builds `SaveMetaBuildContext` (`in` parameter to avoid copying) with `Progress` and `Session` blackboards wrapped in `ReadOnlyBlackboard`.
+2. At save time the framework builds `SaveMetaBuildContext` (`in` parameter to avoid copying) with `Progress` and `Session` blackboards exposed as `IReadOnlyBlackboard` (backed by `ReadOnlyBlackboard`, which implements only `IReadOnlyBlackboard` so downcasting to `IBlackboard` to mutate state is impossible).
 3. Contributors return independent `IReadOnlyDictionary<string, string>` instances and must not mutate save state. Returning a null dictionary, blank key, or null value throws `InvalidOperationException` naming the contributor before any save file is written.
 4. Keys and values must round-trip through line-based `meta.map`: keys must be non-empty, must not start with `#`, must not contain `:` or line breaks, must have no leading/trailing whitespace, and must be well-formed UTF-16; values must contain no line breaks, no leading/trailing whitespace, and must be well-formed UTF-16.
 5. `SaveMetaMerger` merges contributor dictionaries in registration order (later keys override earlier ones) and writes `meta.map`.

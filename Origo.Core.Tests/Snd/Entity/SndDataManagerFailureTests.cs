@@ -92,10 +92,9 @@ public class SndDataManagerFailureTests
         public bool RemoveData(string name) => throw new NotSupportedException();
         public bool ContainsData(string name) => throw new NotSupportedException();
         public IReadOnlyCollection<string> GetDataKeys() => [];
-        public void MountObserverStrategy(string targetName, string observerIndex) => throw new NotSupportedException();
-        public void UnmountObserverStrategy(string targetName, string observerIndex) => throw new NotSupportedException();
         public void MountObserverStrategy(ISndEntity target, string observerIndex) => throw new NotSupportedException();
         public void UnmountObserverStrategy(ISndEntity target, string observerIndex) => throw new NotSupportedException();
+        public bool HasObserverStrategy(ISndEntity target, string observerIndex) => false;
         public INodeHandle GetNode(string name) => throw new NotSupportedException();
         public IReadOnlyCollection<string> GetNodeNames() => [];
         public void AddStrategy(string index) => throw new NotSupportedException();
@@ -105,5 +104,8 @@ public class SndDataManagerFailureTests
         public void RemoveActiveStrategy(string index) => throw new NotSupportedException();
         public bool HasActiveStrategy(string index) => false;
         public object? InvokeStrategy(string strategyIndex, object? input = null) => throw new NotSupportedException();
+        public void SetTransient<T>(string key, T value) where T : notnull => throw new NotSupportedException();
+        public bool TryGetTransient<T>(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out T? value) { value = default; return false; }
+        public bool RemoveTransient(string key) => false;
     }
 }

@@ -2,6 +2,7 @@
 # Regression tests for scripts/bash/validate-release-source.sh.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+source "$ROOT/scripts/bash/python-env.sh"
 FIXTURE="$(mktemp -d "${TMPDIR:-/tmp}/origo-release-source.XXXXXX")"
 cleanup() {
     rm -rf "$FIXTURE"
@@ -23,6 +24,7 @@ write_tree() {
     rm -rf "$tree"
     mkdir -p "$root/scripts/bash" "$root/Origo.SourceGeneration"
     cp "$ROOT/scripts/bash/verify-release.sh" "$root/scripts/bash/verify-release.sh"
+    cp "$ROOT/scripts/bash/python-env.sh" "$root/scripts/bash/python-env.sh"
     cat > "$root/Directory.Build.props" <<PROPS_EOF
 <Project>
     <PropertyGroup>
@@ -114,7 +116,7 @@ write_tree "0.1.1" "9.9.9.0" "true"
 expect_failure "stale AssemblyVersion" "0.1.1" "source archive <AssemblyVersion> is '9.9.9.0', expected '0.1.1.0'"
 
 write_tree "0.1.1" "0.1.1.0" "true"
-python3 - "$FIXTURE/tree/origo-0.1.1/Directory.Build.props" <<'PY'
+origo_python - "$FIXTURE/tree/origo-0.1.1/Directory.Build.props" <<'PY'
 import sys
 from pathlib import Path
 path = Path(sys.argv[1])

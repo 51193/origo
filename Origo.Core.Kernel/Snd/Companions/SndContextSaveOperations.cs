@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.ExceptionServices;
 using System.Threading;
+using Origo.Core.Abstractions.Logging;
 using Origo.Core.Abstractions.Snd;
+using Origo.Core.Logging;
 using Origo.Core.Save;
 using Origo.Core.Save.Meta;
 using Origo.Core.Save.Storage;
@@ -17,6 +20,58 @@ namespace Origo.Core.Snd.Companions;
 internal sealed class SndContextSaveOperations(SndContext owner) : ISndSaveOperations
 {
     private long _lastAutoSaveId;
+
+    /// <inheritdoc/>
+    public event Action<string>? SaveCompleted;
+
+    /// <inheritdoc/>
+    public event Action<string>? LoadCompleted;
+
+    internal void NotifySaveCompleted(string saveId)
+    {
+        List<Exception>? failures = null;
+        CollectCompletionHandlers(SaveCompleted, nameof(SaveCompleted), saveId, ref failures);
+        ThrowCollectedFailures(nameof(SaveCompleted), failures);
+    }
+
+    internal void CollectLoadCompleted(string saveId, ref List<Exception>? failures) =>
+        CollectCompletionHandlers(LoadCompleted, nameof(LoadCompleted), saveId, ref failures);
+
+    private void CollectCompletionHandlers(
+        Action<string>? handlers, string eventName, string saveId, ref List<Exception>? failures)
+    {
+        if (handlers is null)
+            return;
+
+        foreach (var entry in handlers.GetInvocationList())
+        {
+            try
+            {
+                ((Action<string>)entry)(saveId);
+            }
+            catch (Exception ex)
+            {
+                failures ??= [];
+                failures.Add(ex);
+                owner.Runtime.Logger.Log(LogLevel.Warning, nameof(SndContextSaveOperations),
+                    new LogMessageBuilder()
+                        .AddContext("event", eventName)
+                        .AddContext("saveId", saveId)
+                        .Build($"{eventName} subscriber failed: {ex.Message}"));
+            }
+        }
+    }
+
+    private static void ThrowCollectedFailures(string eventName, List<Exception>? failures)
+    {
+        if (failures is null || failures.Count == 0)
+            return;
+        if (failures.Count == 1)
+            ExceptionDispatchInfo.Capture(failures[0]).Throw();
+        throw new AggregateException(
+            $"Multiple subscribers ({failures.Count}) threw exceptions during {eventName}.",
+            failures);
+    }
 
     private void EnsureNoCaseVariantSlot(string saveId)
     {
@@ -82,8 +137,9 @@ internal sealed class SndContextSaveOperations(SndContext owner) : ISndSaveOpera
         SavePathLayout.ValidateSaveId(saveId, nameof(saveId));
         EnsureNoCaseVariantSlot(saveId);
 
-        owner.EnqueueTrackedSystemDeferred(() =>
-            owner.SetProgressRun(owner.LoadOrContinueStrict(saveId)));
+        owner.EnqueueTrackedSystemDeferred(
+            () => owner.LoadOrContinueStrict(saveId),
+            () => owner.NotifyLoadSucceeded(saveId));
     }
 
     /// <inheritdoc/>
@@ -97,25 +153,43 @@ internal sealed class SndContextSaveOperations(SndContext owner) : ISndSaveOpera
         {
             owner.BeginWorkflow();
             SaveGamePayload? payload = null;
+            ExtraDirectoryTransaction extraTx = default;
+            var wroteToCurrent = false;
+            var committed = false;
             try
             {
                 var progressRun = owner.EnsureProgressRun();
-                var metaContext = progressRun.BuildSaveMetaContext(newSaveId);
-                var mergedMeta = SaveMetaMerger.Merge(
-                    owner._saveMetaContributors, in metaContext);
-                payload = progressRun.BuildSavePayload(newSaveId, mergedMeta);
-                owner.StorageService.WriteSavePayloadToCurrentThenSnapshot(
-                    payload, newSaveId, owner.Runtime.Logger);
+                extraTx = ExtraDirectoryTransaction.Begin(owner.StorageService, owner.Runtime.Logger);
+                payload = progressRun.BuildSavePayload(newSaveId, owner._saveMetaContributors);
+                if (owner.StorageService is DefaultSaveStorageService defaultStorage)
+                {
+                    defaultStorage.WriteSavePayloadToCurrentThenSnapshot(
+                        payload, newSaveId, owner.Runtime.Logger, out wroteToCurrent);
+                }
+                else
+                {
+                    owner.StorageService.WriteSavePayloadToCurrentThenSnapshot(
+                        payload, newSaveId, owner.Runtime.Logger);
+                }
+
+                // Mark committed immediately once the snapshot and current/
+                // write succeeded: any later failure in backup cleanup or
+                // SetActiveSaveSlot must never roll back committed current/extra/.
+                committed = true;
+                extraTx.Commit(owner.Runtime.Logger);
+
                 progressRun.SetSaveId(newSaveId);
                 owner._systemRun.SetActiveSaveSlot(newSaveId);
             }
             finally
             {
+                if (!committed)
+                    extraTx.Rollback(wroteToCurrent, owner.Runtime.Logger);
                 if (payload is not null)
                     SavePayloadDisposal.Dispose(payload);
                 owner.EndWorkflow();
             }
-        });
+        }, () => NotifySaveCompleted(newSaveId));
     }
 
     /// <inheritdoc/>
@@ -191,6 +265,162 @@ internal sealed class SndContextSaveOperations(SndContext owner) : ISndSaveOpera
             {
                 owner.EndWorkflow();
             }
-        });
+        }, owner.NotifyForegroundTransitionCompleted);
+    }
+
+    /// <summary>
+    ///     Snapshots <c>current/extra/</c> before <c>BeforeSave</c> hooks execute
+    ///     so a throwing hook, invalid display-metadata contributor, or pre-write
+    ///     validation error cannot leave partially mutated archive files behind.
+    /// </summary>
+    private readonly struct ExtraDirectoryTransaction
+    {
+        private const string _backupDirName = ".extra_save_tx_bak";
+        private readonly SaveFileHandle? _handle;
+        private readonly string? _extraAbs;
+        private readonly string? _backupAbs;
+        private readonly bool _hadExtraDirectory;
+
+        private ExtraDirectoryTransaction(
+            SaveFileHandle handle,
+            string extraAbs,
+            string backupAbs,
+            bool hadExtraDirectory)
+        {
+            _handle = handle;
+            _extraAbs = extraAbs;
+            _backupAbs = backupAbs;
+            _hadExtraDirectory = hadExtraDirectory;
+        }
+
+        public static ExtraDirectoryTransaction Begin(ISaveStorageService storageService, ILogger logger)
+        {
+            if (storageService is not DefaultSaveStorageService defaultStorage)
+                return default;
+
+            var handle = defaultStorage.Handle;
+            var currentRel = handle.PathPolicy.GetCurrentDirectory();
+            var extraRel = handle.PathPolicy.GetExtraDirectory(currentRel);
+            var extraAbs = handle.GetAbsolutePath(extraRel);
+            var backupAbs = handle.GetAbsolutePath(_backupDirName);
+
+            var hadExtra = handle.MetaAccess.DirectoryExists(extraAbs);
+            if (handle.MetaAccess.DirectoryExists(backupAbs))
+            {
+                if (!hadExtra)
+                {
+                    // A prior failed rollback preserved backupAbs as the sole
+                    // intact pre-save copy of current/extra/; restore it before
+                    // starting a fresh save transaction instead of wiping it.
+                    handle.EnsureParentDirectory(extraRel);
+                    handle.MetaAccess.Rename(backupAbs, extraAbs);
+                    hadExtra = true;
+                }
+                else
+                {
+                    handle.MetaAccess.DeleteDirectory(backupAbs);
+                }
+            }
+
+            if (hadExtra)
+            {
+                try
+                {
+                    handle.MetaAccess.CreateDirectory(backupAbs);
+                    foreach (var srcFileAbs in handle.MetaAccess.EnumerateFiles(extraAbs, "*", true))
+                    {
+                        var relFromRoot = handle.GetRelativePath(srcFileAbs);
+                        var relFromExtra = SavePathLayout.StripPathPrefix(relFromRoot, extraRel);
+                        var dstRel = SavePathLayout.Combine(_backupDirName, relFromExtra);
+                        var dstAbs = handle.GetAbsolutePath(dstRel);
+                        handle.EnsureParentDirectory(dstRel);
+                        handle.MetaAccess.Copy(srcFileAbs, dstAbs, true);
+                    }
+                }
+                catch
+                {
+                    try
+                    {
+                        if (handle.MetaAccess.DirectoryExists(backupAbs))
+                            handle.MetaAccess.DeleteDirectory(backupAbs);
+                    }
+                    catch (Exception cleanupEx)
+                    {
+                        logger.Log(LogLevel.Warning, nameof(SndContextSaveOperations),
+                            new LogMessageBuilder()
+                                .AddContext("backupPath", backupAbs)
+                                .Build($"Failed to clean up partial extra-directory backup: {cleanupEx.Message}"));
+                    }
+
+                    throw;
+                }
+            }
+
+            return new ExtraDirectoryTransaction(handle, extraAbs, backupAbs, hadExtra);
+        }
+
+        public void Commit(ILogger logger)
+        {
+            if (_handle is null || _backupAbs is null)
+                return;
+            TryDeleteBackup(logger);
+        }
+
+        public void Rollback(bool wroteToCurrent, ILogger logger)
+        {
+            if (_handle is null || _extraAbs is null || _backupAbs is null)
+                return;
+
+            // Only skip rollback when THIS save actually wrote into current/
+            // and left an active write-in-progress marker there; a stale marker
+            // from an earlier interrupted save must never block rolling back
+            // BeforeSave archive mutations when pre-write validation or hashing failed.
+            if (wroteToCurrent)
+            {
+                var currentRel = _handle.PathPolicy.GetCurrentDirectory();
+                var markerAbs = _handle.GetAbsolutePath(_handle.PathPolicy.GetWriteInProgressMarker(currentRel));
+                if (_handle.MetaAccess.FileExists(markerAbs))
+                {
+                    TryDeleteBackup(logger);
+                    return;
+                }
+            }
+
+            try
+            {
+                if (_handle.MetaAccess.DirectoryExists(_extraAbs))
+                    _handle.MetaAccess.DeleteDirectory(_extraAbs);
+
+                if (_hadExtraDirectory && _handle.MetaAccess.DirectoryExists(_backupAbs))
+                    _handle.MetaAccess.Rename(_backupAbs, _extraAbs);
+            }
+            catch (Exception ex)
+            {
+                // Preserve _backupAbs when rollback fails: it is the only
+                // intact pre-save copy of current/extra/ (matching
+                // SaveAtomicWriter.SwapSnapshotDirectory).
+                logger.Log(LogLevel.Warning, nameof(SndContextSaveOperations),
+                    new LogMessageBuilder()
+                        .AddContext("extraPath", _extraAbs)
+                        .AddContext("backupPath", _backupAbs)
+                        .Build($"Failed to roll back current/extra/ after failed save; backup preserved: {ex.Message}"));
+            }
+        }
+
+        private void TryDeleteBackup(ILogger logger)
+        {
+            try
+            {
+                if (_handle!.MetaAccess.DirectoryExists(_backupAbs!))
+                    _handle.MetaAccess.DeleteDirectory(_backupAbs!);
+            }
+            catch (Exception ex)
+            {
+                logger.Log(LogLevel.Warning, nameof(SndContextSaveOperations),
+                    new LogMessageBuilder()
+                        .AddContext("backupPath", _backupAbs)
+                        .Build($"Failed to clean up extra-directory backup: {ex.Message}"));
+            }
+        }
     }
 }

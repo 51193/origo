@@ -14,6 +14,10 @@ internal static class ProjectionHelper
         Vector3 worldPos,
         Vector2 viewportSize)
     {
+        if (!float.IsFinite(viewportSize.X) || !float.IsFinite(viewportSize.Y)
+            || viewportSize.X <= 0f || viewportSize.Y <= 0f)
+            return null;
+
         Vector3 localPos = cameraGlobal.AffineInverse() * worldPos;
 
         if (!float.IsFinite(localPos.X) || !float.IsFinite(localPos.Y) || !float.IsFinite(localPos.Z)

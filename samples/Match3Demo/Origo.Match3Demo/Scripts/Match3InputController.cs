@@ -206,7 +206,7 @@ public partial class Match3InputController : Node
                 {
                     ClearSelection(session);
                     _dragTriggered = true;
-                    TileVisualSyncStrategy.ClearActiveDrag();
+                    TileVisualSyncStrategy.ClearActiveDrag(session);
                     TrySwap(board, posA, posB);
                     return;
                 }
@@ -228,13 +228,13 @@ public partial class Match3InputController : Node
         var dragEntity = _dragTileName is not null ? session?.FindByName(_dragTileName) : null;
         if (session is null || board is null || dragEntity is null || dragEntity.IsPendingKill)
         {
-            TileVisualSyncStrategy.ClearActiveDrag();
+            TileVisualSyncStrategy.ClearActiveDrag(session);
             return;
         }
 
         if (!string.Equals(board.GetData<string>(Match3Keys.BoardPhase), Match3Keys.PhaseReady, StringComparison.Ordinal))
         {
-            TileVisualSyncStrategy.ClearActiveDrag();
+            TileVisualSyncStrategy.ClearActiveDrag(session);
             return;
         }
 
@@ -304,7 +304,7 @@ public partial class Match3InputController : Node
             neighborOffset = horizontal ? new Vector2(yieldDist, 0f) : new Vector2(0f, yieldDist);
         }
 
-        TileVisualSyncStrategy.SetActiveDrag(dragEntity.Name, clampedOffset, neighborName, neighborOffset);
+        TileVisualSyncStrategy.SetActiveDrag(session, dragEntity.Name, clampedOffset, neighborName, neighborOffset);
     }
 
     private void HandleLeftRelease()
@@ -319,12 +319,12 @@ public partial class Match3InputController : Node
         _dragTriggered = false;
         _dragCurrentOffset = Vector2.Zero;
         _clankedNeighborName = null;
-        TileVisualSyncStrategy.ClearActiveDrag();
+        var session = _entry.Runtime.SessionManager.ForegroundSession;
+        TileVisualSyncStrategy.ClearActiveDrag(session);
 
         if (!moved || triggered || draggedName is null)
             return;
 
-        var session = _entry.Runtime.SessionManager.ForegroundSession;
         var board = session?.FindByName(Match3Keys.BoardEntityName);
         var dragEntity = session?.FindByName(draggedName);
         if (session is null || board is null || dragEntity is null || dragEntity.IsPendingKill)

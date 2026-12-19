@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using Origo.Core.Abstractions.Logging;
 using Origo.Core.Logging;
 
@@ -20,7 +21,7 @@ internal sealed class SndStrategyPool
     private readonly ILogger _logger;
     private readonly Dictionary<string, BaseStrategy> _pool = [];
     private readonly Dictionary<string, LifecycleStrategyOrder.Declaration> _orderingDeclarations = [];
-    private Dictionary<string, int>? _lifecycleOrder;
+    private LifecycleStrategyOrder.CompiledOrder? _compiledOrder;
     private readonly Dictionary<string, int> _refCounts = [];
 
     public SndStrategyPool(ILogger logger)
@@ -36,12 +37,16 @@ internal sealed class SndStrategyPool
             throw new ArgumentException(
                 $"Strategy type '{strategyType.FullName}' must derive from {nameof(BaseStrategy)}.",
                 nameof(strategyType));
-        if (_lifecycleOrder is not null)
+        if (_compiledOrder is not null)
             throw new InvalidOperationException("Strategy registration is closed. Register every strategy during startup.");
         if (strategyType.IsAbstract || !strategyType.IsSealed)
             throw new InvalidOperationException(
                 $"Strategy type '{strategyType.FullName}' must be sealed. " +
                 "Shared pooled strategies are singletons and must not be inheritable.");
+        if (strategyType.ContainsGenericParameters)
+            throw new InvalidOperationException(
+                $"Strategy type '{strategyType.FullName}' is an open generic type and cannot be registered. " +
+                "Register a closed concrete strategy type instead.");
         ValidateStrategyType(strategyType, out var invalidMembers);
         if (invalidMembers.Length > 0)
             throw new InvalidOperationException(
@@ -123,15 +128,29 @@ internal sealed class SndStrategyPool
 
     internal void SealRegistration()
     {
-        _lifecycleOrder ??= LifecycleStrategyOrder.Build(_orderingDeclarations);
+        _compiledOrder ??= LifecycleStrategyOrder.Build(_orderingDeclarations);
     }
 
     internal int GetLifecycleOrder(string index)
     {
         SealRegistration();
-        return _lifecycleOrder!.TryGetValue(index, out var order)
+        return _compiledOrder!.Value.Order.TryGetValue(index, out var order)
             ? order
             : throw new InvalidOperationException($"Strategy '{index}' is not a registered lifecycle strategy.");
+    }
+
+    internal int GetLifecyclePhase(string index)
+    {
+        SealRegistration();
+        return _compiledOrder!.Value.Phases.TryGetValue(index, out var phase)
+            ? phase
+            : throw new InvalidOperationException($"Strategy '{index}' is not a registered lifecycle strategy.");
+    }
+
+    internal IReadOnlyList<int> GetLifecyclePhases()
+    {
+        SealRegistration();
+        return _compiledOrder!.Value.DistinctPhases;
     }
 
     /// <summary>
@@ -202,7 +221,7 @@ internal sealed class SndStrategyPool
 
             var writableProperties = current.GetProperties(
                     BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
-                .Where(p => p.SetMethod is { IsStatic: false })
+                .Where(p => p.SetMethod is { IsStatic: false } setter && !IsInitOnlySetter(setter))
                 .Select(p => $"{current.Name}.{p.Name}");
             names.AddRange(writableProperties);
 
@@ -264,7 +283,10 @@ internal sealed class SndStrategyPool
                     BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
                 foreach (var field in instanceFields)
                 {
-                    if (!field.IsInitOnly)
+                    // Structs stored in a readonly strategy field cannot be mutated in place
+                    // (C# emits defensive copies on non-readonly struct calls), as long as all
+                    // of their own fields are deeply immutable.
+                    if (!type.IsValueType && !field.IsInitOnly)
                         return false;
                     if (!IsDeeplyImmutableType(field.FieldType, visiting))
                         return false;
@@ -280,6 +302,9 @@ internal sealed class SndStrategyPool
             visiting.Remove(type);
         }
     }
+
+    private static bool IsInitOnlySetter(MethodInfo setter) =>
+        Array.IndexOf(setter.ReturnParameter.GetRequiredCustomModifiers(), typeof(IsExternalInit)) >= 0;
 
     private static bool IsKnownImmutableCollectionDefinition(Type genericDefinition) =>
         genericDefinition.Namespace == "System.Collections.Immutable"

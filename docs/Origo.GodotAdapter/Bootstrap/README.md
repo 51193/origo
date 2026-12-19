@@ -48,7 +48,7 @@ Lifecycle strategy `Before` / `After` constraints are validated over the complet
 inside `CreateRuntime` before `PersistentBlackboard.LoadFromDisk()`. A custom
 type stored in `system.json` must be registered here (mapping plus converter);
 `RegisterCustomConverters` runs during `Bootstrap`, after that initial read.
-Godot calls the child `GodotSndManager._ExitTree` before the entry's: the manager calls `Context.Shutdown()` while the entity collection is still populated, so normal scene teardown runs the same quit hooks/current-directory cleanup as `OrigoHost.Dispose`. `OrigoDefaultEntry._ExitTree` calls `Shutdown()` again as an idempotent backstop.
+On window-close requests (`NotificationWMCloseRequest`), `OrigoDefaultEntry._Notification` calls `Context?.Shutdown()` while child nodes are still live in-tree when `IsInsideTree() && GetTree().AutoAcceptQuit` (skipping shutdown when `AutoAcceptQuit` is `false` so cancelable confirmation dialogs keep control). During scene exit, Godot calls the child `GodotSndManager._ExitTree` before the entry's: the manager calls `Context.Shutdown()` while the entity collection is still populated, so normal scene teardown runs the same quit hooks/current-directory cleanup as `OrigoHost.Dispose`. `OrigoDefaultEntry._ExitTree` calls `Shutdown()` again as an idempotent backstop.
 
 ### Why Context Is Public
 
@@ -56,7 +56,7 @@ Godot calls the child `GodotSndManager._ExitTree` before the entry's: the manage
 
 ### Why startup orchestration is centralized in SndContext.Bootstrap()
 
-The adapter layer should not directly call `OrigoAutoInitializer.DiscoverAndRegisterStrategies()`, `LoadSceneAliases()`, `LoadTemplates()`, or `RequestLoadMainMenuEntrySave()`; strategy discovery and JSON entity-list spawning are compiler-level `internal` and reachable only by `SndContext.Bootstrap`. Runtime template/alias map reloads should use the public companion: `ctx.Content.Template.LoadTemplates(...)` / `ctx.Content.Template.LoadSceneAliases(...)`. These are Core-internal orchestration operations — strategy discovery and ordering validation must execute in the Core layer, alias/template loading is Core configuration parsing, and entry save loading is the Core lifecycle entry point. The adapter layer only passes configuration through `AdapterContextOptions`; the port constructs and binds the context, and `Bootstrap()` ensures these operations complete in the correct layer with the correct dependency order.
+The adapter layer should not directly call `OrigoAutoInitializer.DiscoverAndRegisterStrategies()`, `LoadSceneAliases()`, `LoadTemplates()`, or `RequestLoadMainMenuEntrySave()`; strategy discovery and JSON entity-list spawning are compiler-level `internal` and reachable only by `SndContext.Bootstrap`. Runtime template/alias map reloads should use the public companion: `ctx.Content.Template.LoadTemplates(...)` / `ctx.Content.Template.LoadSceneAliases(...)`. These are Core-internal orchestration operations — strategy discovery and ordering validation must execute in the Core layer, alias/template loading is Core configuration parsing, and entry save loading is the Core lifecycle entry point. The adapter layer only passes configuration through `HostContextParameters`; the port constructs and binds the context, and `Bootstrap()` ensures these operations complete in the correct layer with the correct dependency order.
 
 ---
 [↑ Back to Origo.GodotAdapter](../README.md)

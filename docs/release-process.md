@@ -44,11 +44,13 @@ individually:
 Before tagging `vx.y.z` from `main`:
 
 1. Ensure `CHANGELOG.md` has a clean, reviewed `## [x.y.z] - YYYY-MM-DD`
-   section moved from `[Unreleased]`, with comparison links updated.
+   section moved from `[Unreleased]` (and `[Unreleased]` is empty).
 2. Verify `AnalyzerReleases.Shipped.md` / `AnalyzerReleases.Unshipped.md` in
    `Origo.SourceGeneration` are aligned for the release.
-3. Bump `Directory.Build.props` to the next `-dev` baseline if preparing the
-   next cycle, or confirm the release target matches `x.y.z`.
+3. Ensure `Directory.Build.props` on `main` carries the next `-dev` baseline
+   strictly newer than `x.y.z` (e.g., `0.2.1-dev` when cutting `0.2.0`), with
+   matching `<AssemblyVersion>` and `<FileVersion>` (`scripts/bash/release-check.sh`
+   enforces this so `main` stays ahead of the formal tag).
 4. Run `bash scripts/bash/release-check.sh x.y.z` to validate metadata and
    release readiness.
 5. Run full `bash scripts/bash/ci.sh` and `bash scripts/bash/lint-commits.sh`.

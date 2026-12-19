@@ -20,6 +20,7 @@ FAIL() {
 
 mkdir -p "$FIXTURE/scripts/bash" "$FIXTURE/Origo.SourceGeneration"
 cp "$ROOT/scripts/bash/verify-release.sh" "$FIXTURE/scripts/bash/verify-release.sh"
+cp "$ROOT/scripts/bash/python-env.sh" "$FIXTURE/scripts/bash/python-env.sh"
 
 write_props() {
     local version="$1"

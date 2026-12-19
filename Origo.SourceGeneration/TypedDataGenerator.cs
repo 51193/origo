@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Text;
 
 namespace Origo.SourceGeneration;
 
@@ -23,51 +25,50 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
         "Origo.Core.Snd.Metadata.TypedDataLayeredRegistry";
 
     /// <summary>
-    ///     Registers the incremental pipeline: the generation input is derived
-    ///     from the compilation's assembly attributes and compared by value,
-    ///     so identical declaration sets over new compilations skip
-    ///     regeneration entirely.
+    ///     Registers the incremental pipeline: the generation input is extracted
+    ///     once per compilation into a value-equatable model holding only
+    ///     primitive metadata and lightweight <see cref="LocationInfo" /> spans
+    ///     (never <see cref="Compilation" /> or <see cref="SyntaxTree" />
+    ///     references). Source emission compares semantic fields only, while
+    ///     diagnostics compare semantic fields plus <see cref="LocationInfo" />
+    ///     and reconstruct locations via <see cref="Location.Create(string, TextSpan, LinePositionSpan)" />
+    ///     so unrelated edits cache both steps and moved diagnostics never hit CS8785.
     /// </summary>
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        var inputProvider = context.CompilationProvider
-            .Select((compilation, ct) => ExtractGenerationInput(compilation, includeLocations: false))
-            .WithComparer(GenerationInputEqualityComparer.Instance);
+        var extractedProvider = context.CompilationProvider
+            .Select((compilation, ct) => ExtractGenerationInput(compilation, ct));
 
-        // Diagnostics are reported through a separate output that includes
-        // the current Compilation. Caching a SourceOutput that contains
-        // Diagnostic objects is unsafe: a later compilation with equal
-        // declaration data replays locations from the previous SyntaxTree and
-        // Roslyn drops them with CS8785. Source generation remains cached; the
-        // diagnostic output always runs against the current compilation.
-        var diagnosticProvider = context.CompilationProvider.Select(
-            (compilation, ct) => (Compilation: compilation,
-                Input: ExtractGenerationInput(compilation, includeLocations: true)));
+        var sourceInputProvider = extractedProvider
+            .WithComparer(GenerationInputEqualityComparer.SemanticOnly);
 
-        context.RegisterSourceOutput(inputProvider, GenerateTypedDataExtensions);
-        context.RegisterSourceOutput(diagnosticProvider,
-            (spc, pair) => ReportDiagnostics(spc, pair.Input));
+        var diagnosticInputProvider = extractedProvider
+            .WithComparer(GenerationInputEqualityComparer.WithLocations);
+
+        context.RegisterSourceOutput(sourceInputProvider, GenerateTypedDataExtensions);
+        context.RegisterSourceOutput(diagnosticInputProvider, ReportDiagnostics);
     }
 
-    private static GenerationInput ExtractGenerationInput(Compilation compilation, bool includeLocations)
+    private static GenerationInput ExtractGenerationInput(Compilation compilation, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         var isHome = IsHomeAssembly(compilation);
         var typeGroups = new List<TypeGroup>();
         var hasNullInlineType = false;
-        Location? nullInlineTypeLocation = null;
-        Location? attributeLocation = null;
+        LocationInfo? nullInlineTypeLocation = null;
+        LocationInfo? attributeLocation = null;
 
         foreach (var attributeData in compilation.Assembly.GetAttributes())
         {
+            ct.ThrowIfCancellationRequested();
             if (attributeData.AttributeClass?.ToDisplayString() != _attributeFullName)
                 continue;
 
-            if (includeLocations)
-                attributeLocation ??= attributeData.ApplicationSyntaxReference?
-                    .GetSyntax().GetLocation();
+            attributeLocation ??= LocationInfo.CreateFrom(
+                attributeData.ApplicationSyntaxReference?.GetSyntax(ct).GetLocation());
             var startKind = ExtractStartKind(attributeData);
             var types = ExtractTypes(
-                attributeData, startKind, includeLocations, out var hasNullElement, out var nullElementLocation);
+                attributeData, startKind, ct, out var hasNullElement, out var nullElementLocation);
             if (hasNullElement)
             {
                 hasNullInlineType = true;
@@ -80,17 +81,16 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
 
         var hasTypedDataFriendAccess = isHome || HasTypedDataFriendAccess(compilation);
         var assemblyLocation = attributeLocation
-            ?? compilation.Assembly.Locations.FirstOrDefault()
-            ?? Location.None;
+            ?? LocationInfo.CreateFrom(compilation.Assembly.Locations.FirstOrDefault());
 
         return new GenerationInput
         {
             IsHome = isHome,
             HasTypedDataFriendAccess = hasTypedDataFriendAccess,
             AssemblyName = compilation.AssemblyName ?? "<unknown>",
-            AdapterDiagnosticLocation = includeLocations ? assemblyLocation : null,
+            AdapterDiagnosticLocation = assemblyLocation,
             HasNullInlineType = hasNullInlineType,
-            NullInlineTypeLocation = includeLocations ? nullInlineTypeLocation : null,
+            NullInlineTypeLocation = nullInlineTypeLocation,
             TypeGroups = typeGroups
         };
     }
@@ -141,20 +141,20 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
     private static List<InlineTypeInfo> ExtractTypes(
         AttributeData attr,
         int startKind,
-        bool includeLocations,
+        CancellationToken ct,
         out bool hasNullElement,
-        out Location? firstNullElementLocation)
+        out LocationInfo? firstNullElementLocation)
     {
         var result = new List<InlineTypeInfo>();
         var kindOffset = 0;
         hasNullElement = false;
         firstNullElementLocation = null;
-        var attrLocation = includeLocations
-            ? (attr.ApplicationSyntaxReference?.GetSyntax().GetLocation() ?? Location.None)
-            : null;
+        var attrLocation = LocationInfo.CreateFrom(
+            attr.ApplicationSyntaxReference?.GetSyntax(ct).GetLocation());
 
         foreach (var ctorArg in attr.ConstructorArguments)
         {
+            ct.ThrowIfCancellationRequested();
             if (ctorArg.IsNull)
             {
                 if (!hasNullElement)
@@ -179,9 +179,16 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
 
                 foreach (var element in ctorArg.Values)
                 {
+                    ct.ThrowIfCancellationRequested();
                     if (element.Value is ITypeSymbol typeSymbol)
                     {
-                        result.Add(CreateTypeInfo(typeSymbol, startKind + kindOffset++, attrLocation));
+                        var assignedKind = startKind + kindOffset++;
+                        // Unresolved types (IErrorTypeSymbol) already produce
+                        // compiler CS0246 errors; skip emitting broken generated
+                        // code or misleading generator diagnostics for them.
+                        if (ContainsErrorType(typeSymbol))
+                            continue;
+                        result.Add(CreateTypeInfo(typeSymbol, assignedKind, attrLocation));
                     }
                     else if (!hasNullElement)
                     {
@@ -195,10 +202,43 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
         return result;
     }
 
-    private static InlineTypeInfo CreateTypeInfo(ITypeSymbol typeSymbol, int rawKind, Location? location)
+    private static bool ContainsErrorType(ITypeSymbol symbol)
+    {
+        if (symbol.TypeKind == TypeKind.Error || symbol is IErrorTypeSymbol)
+            return true;
+
+        if (symbol is IArrayTypeSymbol arrayType)
+            return ContainsErrorType(arrayType.ElementType);
+
+        if (symbol is IPointerTypeSymbol pointerType)
+            return ContainsErrorType(pointerType.PointedAtType);
+
+        if (symbol is INamedTypeSymbol namedType)
+        {
+            // Unbound generic definitions such as typeof(List<>) are valid C#
+            // syntax whose omitted type arguments Roslyn represents as error
+            // placeholders; let ValidateAndFilter report ORIGOSG009 for them.
+            if (namedType.IsUnboundGenericType)
+                return false;
+
+            foreach (var arg in namedType.TypeArguments)
+                if (ContainsErrorType(arg))
+                    return true;
+        }
+
+        return false;
+    }
+
+    private static readonly SymbolDisplayFormat _emittedTypeFormat =
+        SymbolDisplayFormat.FullyQualifiedFormat.WithMiscellaneousOptions(
+            SymbolDisplayMiscellaneousOptions.EscapeKeywordIdentifiers
+            | SymbolDisplayMiscellaneousOptions.UseSpecialTypes);
+
+    private static InlineTypeInfo CreateTypeInfo(ITypeSymbol typeSymbol, int rawKind, LocationInfo? location)
     {
         var kindName = GenerateKindName(typeSymbol);
-        var clrName = typeSymbol.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
+        var clrName = typeSymbol.ToDisplayString(_emittedTypeFormat);
+        var displayName = typeSymbol.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
 
         return new InlineTypeInfo
         {
@@ -206,6 +246,7 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
             RawKind = rawKind,
             KindValue = rawKind is > 0 and <= 254 ? (byte)rawKind : (byte)0,
             ClrTypeName = clrName,
+            DisplayName = displayName,
             IsReferenceType = typeSymbol.IsReferenceType,
             IsRefLikeType = typeSymbol.IsRefLikeType,
             IsStatic = typeSymbol is INamedTypeSymbol { IsStatic: true },
@@ -213,7 +254,6 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
             IsNullableValueType = typeSymbol is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T },
             IsVoid = typeSymbol.SpecialType == SpecialType.System_Void,
             IsTypedReference = typeSymbol.SpecialType == SpecialType.System_TypedReference,
-            TypeKind = typeSymbol.TypeKind,
             SpecialType = typeSymbol.SpecialType,
             FitsInline = IsInlineCandidate(typeSymbol),
             Location = location
@@ -296,7 +336,7 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
         if (input.HasNullInlineType)
         {
             diagnostics.Add(Diagnostic.Create(
-                _nullInlineType, input.NullInlineTypeLocation ?? Location.None));
+                _nullInlineType, input.NullInlineTypeLocation?.ToLocation() ?? Location.None));
             return new GenerationPlan([], diagnostics);
         }
 
@@ -308,7 +348,7 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
         {
             diagnostics.Add(Diagnostic.Create(
                 _adapterFriendAccessRequired,
-                input.AdapterDiagnosticLocation ?? Location.None,
+                input.AdapterDiagnosticLocation?.ToLocation() ?? Location.None,
                 input.AssemblyName));
             return new GenerationPlan([], diagnostics);
         }
@@ -334,14 +374,14 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
             if (IsUnsupportedGeneratedType(t))
             {
                 diagnostics.Add(Diagnostic.Create(
-                    _unsupportedAdapterType, t.Location ?? Location.None, t.ClrTypeName));
+                    _unsupportedAdapterType, t.Location?.ToLocation() ?? Location.None, t.DisplayName));
                 continue;
             }
 
             if (t.RawKind is <= 0 or > 254)
             {
                 diagnostics.Add(
-                    Diagnostic.Create(_kindOverflow, t.Location ?? Location.None, t.ClrTypeName, t.RawKind));
+                    Diagnostic.Create(_kindOverflow, t.Location?.ToLocation() ?? Location.None, t.DisplayName, t.RawKind));
                 continue;
             }
 
@@ -357,13 +397,13 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
                     valid.Add(t);
                 else
                     diagnostics.Add(
-                        Diagnostic.Create(_systemPrimitiveInAdapter, t.Location ?? Location.None, t.ClrTypeName));
+                        Diagnostic.Create(_systemPrimitiveInAdapter, t.Location?.ToLocation() ?? Location.None, t.DisplayName));
             }
             else
             {
                 if (isHome)
                     diagnostics.Add(
-                        Diagnostic.Create(_unsupportedHomeValueType, t.Location ?? Location.None, t.ClrTypeName));
+                        Diagnostic.Create(_unsupportedHomeValueType, t.Location?.ToLocation() ?? Location.None, t.DisplayName));
                 else
                     valid.Add(t);
             }
@@ -405,10 +445,10 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
                 .Where(t => t.KindValue == kind)
                 .ToArray();
             var names = colliding
-                .Select(t => t.ClrTypeName)
+                .Select(t => t.DisplayName)
                 .Distinct();
             diagnostics.Add(Diagnostic.Create(
-                _kindCollision, colliding[0].Location ?? Location.None, kind, string.Join(", ", names)));
+                _kindCollision, colliding[0].Location?.ToLocation() ?? Location.None, kind, string.Join(", ", names)));
         }
 
         var result = new List<InlineTypeInfo>();
@@ -469,23 +509,23 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
             {
                 foreach (var t in colliding)
                     diagnostics.Add(Diagnostic.Create(
-                        _kindNameCollision, t.Location ?? Location.None,
-                        t.ClrTypeName, "the reserved KindMap sentinel", kindName));
+                        _kindNameCollision, t.Location?.ToLocation() ?? Location.None,
+                        t.DisplayName, "the reserved KindMap sentinel", kindName));
             }
             else if (string.Equals(kindName, reservedKindMapClassName, StringComparison.Ordinal))
             {
                 foreach (var t in colliding)
                     diagnostics.Add(Diagnostic.Create(
-                        _kindNameCollision, t.Location ?? Location.None,
-                        t.ClrTypeName, "the generated KindMap container", kindName));
+                        _kindNameCollision, t.Location?.ToLocation() ?? Location.None,
+                        t.DisplayName, "the generated KindMap container", kindName));
             }
             else
             {
                 diagnostics.Add(Diagnostic.Create(
                     _kindNameCollision,
-                    colliding[0].Location ?? Location.None,
-                    colliding[0].ClrTypeName,
-                    colliding[1].ClrTypeName,
+                    colliding[0].Location?.ToLocation() ?? Location.None,
+                    colliding[0].DisplayName,
+                    colliding[1].DisplayName,
                     kindName));
             }
         }
@@ -501,46 +541,38 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
     }
 
     /// <summary>
-    ///     Home inline kind names whose generated accessor identifiers are
-    ///     reserved, mapped to the BCL type each name belongs to. In adapter
-    ///     mode a type that sanitizes to one of these names would generate a
-    ///     public extension method that shadows the Home accessor semantics
-    ///     for consumers (extension methods are only considered when no
-    ///     applicable instance member exists, so a public <c>AsInt32</c>
-    ///     extension would silently win for consumer code while the home assembly's
-    ///     internal calls still bind to the instance member): such
-    ///     registrations are rejected — unless the registered type *is* the
-    ///     BCL type the name belongs to (e.g. registering <c>string</c> under
-    ///     a custom kind), whose accessor semantics are identical to the Home
-    ///     member. In Home mode the BCL kinds are registered by the Home
-    ///     attribute itself and same-assembly duplicates are already caught by
-    ///     <see cref="RejectKindNameCollisions" />, so no extra gate applies.
+    ///     Home inline kind names whose generated accessor identifiers and
+    ///     runtime kinds are owned by the Home assembly (<c>Origo.Core.Contracts</c>).
+    ///     In adapter mode any registration matching one of these names —
+    ///     including re-registering <c>string</c> under an adapter kind, which
+    ///     would split <c>string</c> across two runtime kinds and break
+    ///     <c>TryGetString</c> — is rejected with <c>ORIGOSG005</c>.
     /// </summary>
-    private static readonly Dictionary<string, SpecialType> _homeReservedKindNames = new()
+    private static readonly HashSet<string> _homeReservedKindNames = new(StringComparer.Ordinal)
     {
-        ["Byte"] = SpecialType.System_Byte,
-        ["SByte"] = SpecialType.System_SByte,
-        ["Int16"] = SpecialType.System_Int16,
-        ["UInt16"] = SpecialType.System_UInt16,
-        ["Int32"] = SpecialType.System_Int32,
-        ["UInt32"] = SpecialType.System_UInt32,
-        ["Int64"] = SpecialType.System_Int64,
-        ["UInt64"] = SpecialType.System_UInt64,
-        ["Single"] = SpecialType.System_Single,
-        ["Double"] = SpecialType.System_Double,
-        ["Boolean"] = SpecialType.System_Boolean,
-        ["Char"] = SpecialType.System_Char,
-        ["String"] = SpecialType.System_String
+        "Byte",
+        "SByte",
+        "Int16",
+        "UInt16",
+        "Int32",
+        "UInt32",
+        "Int64",
+        "UInt64",
+        "Single",
+        "Double",
+        "Boolean",
+        "Char",
+        "String"
     };
 
     /// <summary>
     ///     Rejects types whose sanitized kind names are not valid C#
     ///     identifiers (pointer and array types are unnamed, so they sanitize
     ///     to the empty string, which cannot become a generated accessor
-    ///     identifier), and — in adapter mode — types whose kind names collide
-    ///     with the Home assembly's reserved kind names (a *custom* type named
-    ///     like a Home inline kind, e.g. the user's own <c>Int32</c>, diverges
-    ///     from the Home accessor semantics; the BCL type itself does not).
+    ///     identifier, and C# keywords cannot become KindMap constants), and —
+    ///     in adapter mode — types whose kind names collide with the Home
+    ///     assembly's reserved kind names (including re-registering Home-owned
+    ///     BCL types such as <c>string</c>).
     ///     This gate runs before the kind-name-collision gate so every type
     ///     whose identifier cannot be emitted reports ORIGOSG006, even when two
     ///     such types would otherwise look like one empty-name kind collision.
@@ -558,20 +590,19 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
                 continue;
             }
 
-            if (!SyntaxFacts.IsValidIdentifier(t.KindIndex))
+            if (!SyntaxFacts.IsValidIdentifier(t.KindIndex)
+                || SyntaxFacts.GetKeywordKind(t.KindIndex) != SyntaxKind.None)
             {
                 diagnostics.Add(Diagnostic.Create(
-                    _invalidKindName, t.Location ?? Location.None, t.ClrTypeName, t.KindIndex));
+                    _invalidKindName, t.Location?.ToLocation() ?? Location.None, t.DisplayName, t.KindIndex));
                 continue;
             }
 
-            if (!isHome
-                && _homeReservedKindNames.TryGetValue(t.KindIndex, out var bclSpecialType)
-                && t.SpecialType != bclSpecialType)
+            if (!isHome && _homeReservedKindNames.Contains(t.KindIndex))
             {
                 diagnostics.Add(Diagnostic.Create(
-                    _kindNameCollision, t.Location ?? Location.None,
-                    t.ClrTypeName, "the Home assembly's reserved kind name", t.KindIndex));
+                    _kindNameCollision, t.Location?.ToLocation() ?? Location.None,
+                    t.DisplayName, "the Home assembly's reserved kind name", t.KindIndex));
                 continue;
             }
 
@@ -612,26 +643,60 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
         public List<Diagnostic> Diagnostics { get; } = diagnostics;
     }
 
+    private sealed class LocationInfo(string filePath, TextSpan textSpan, LinePositionSpan lineSpan)
+        : IEquatable<LocationInfo>
+    {
+        public string FilePath { get; } = filePath;
+        public TextSpan TextSpan { get; } = textSpan;
+        public LinePositionSpan LineSpan { get; } = lineSpan;
+
+        public static LocationInfo? CreateFrom(Location? location)
+        {
+            if (location is null || location == Location.None || location.SourceTree is null)
+                return null;
+            return new LocationInfo(
+                location.SourceTree.FilePath,
+                location.SourceSpan,
+                location.GetLineSpan().Span);
+        }
+
+        public Location ToLocation() => Location.Create(FilePath, TextSpan, LineSpan);
+
+        public bool Equals(LocationInfo? other) =>
+            other is not null
+            && string.Equals(FilePath, other.FilePath, StringComparison.Ordinal)
+            && TextSpan.Equals(other.TextSpan)
+            && LineSpan.Equals(other.LineSpan);
+
+        public override bool Equals(object? obj) => obj is LocationInfo other && Equals(other);
+
+        public override int GetHashCode() => HashCode.Combine(FilePath, TextSpan, LineSpan);
+    }
+
     private sealed record GenerationInput
     {
         public bool IsHome { get; set; }
         public bool HasTypedDataFriendAccess { get; set; }
         public string AssemblyName { get; set; } = string.Empty;
-        public Location? AdapterDiagnosticLocation { get; set; }
+        public LocationInfo? AdapterDiagnosticLocation { get; set; }
         public bool HasNullInlineType { get; set; }
-        public Location? NullInlineTypeLocation { get; set; }
+        public LocationInfo? NullInlineTypeLocation { get; set; }
         public List<TypeGroup> TypeGroups { get; set; } = [];
     }
 
     /// <summary>
-    ///     Value-based equality for <see cref="GenerationInput" />, so the
-    ///     incremental pipeline can recognize an unchanged declaration set
-    ///     (e.g. a new <see cref="Compilation" /> instance over identical
-    ///     sources) and skip regeneration entirely.
+    ///     Value-based equality for <see cref="GenerationInput" />.
+    ///     <see cref="SemanticOnly" /> ignores source locations so source
+    ///     generation stays cached across line shifts; <see cref="WithLocations" />
+    ///     includes lightweight <see cref="LocationInfo" /> spans so diagnostic
+    ///     reporting stays cached across unrelated edits yet refreshes locations
+    ///     whenever an offending attribute moves.
     /// </summary>
-    private sealed class GenerationInputEqualityComparer : IEqualityComparer<GenerationInput>
+    private sealed class GenerationInputEqualityComparer(bool compareLocations)
+        : IEqualityComparer<GenerationInput>
     {
-        public static readonly GenerationInputEqualityComparer Instance = new();
+        public static readonly GenerationInputEqualityComparer SemanticOnly = new(compareLocations: false);
+        public static readonly GenerationInputEqualityComparer WithLocations = new(compareLocations: true);
 
         public bool Equals(GenerationInput? x, GenerationInput? y)
         {
@@ -641,6 +706,10 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
             if (x.HasTypedDataFriendAccess != y.HasTypedDataFriendAccess) return false;
             if (x.HasNullInlineType != y.HasNullInlineType) return false;
             if (!string.Equals(x.AssemblyName, y.AssemblyName, StringComparison.Ordinal)) return false;
+            if (compareLocations
+                && (!Equals(x.AdapterDiagnosticLocation, y.AdapterDiagnosticLocation)
+                    || !Equals(x.NullInlineTypeLocation, y.NullInlineTypeLocation)))
+                return false;
             if (x.TypeGroups.Count != y.TypeGroups.Count) return false;
 
             for (var i = 0; i < x.TypeGroups.Count; i++)
@@ -656,7 +725,9 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
                     var ty = gy.Types[j];
                     if (tx.RawKind != ty.RawKind
                         || tx.KindValue != ty.KindValue
+                        || !string.Equals(tx.KindIndex, ty.KindIndex, StringComparison.Ordinal)
                         || !string.Equals(tx.ClrTypeName, ty.ClrTypeName, StringComparison.Ordinal)
+                        || !string.Equals(tx.DisplayName, ty.DisplayName, StringComparison.Ordinal)
                         || tx.IsReferenceType != ty.IsReferenceType
                         || tx.IsRefLikeType != ty.IsRefLikeType
                         || tx.IsStatic != ty.IsStatic
@@ -664,9 +735,9 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
                         || tx.IsNullableValueType != ty.IsNullableValueType
                         || tx.IsVoid != ty.IsVoid
                         || tx.IsTypedReference != ty.IsTypedReference
-                        || tx.TypeKind != ty.TypeKind
                         || tx.SpecialType != ty.SpecialType
-                        || tx.FitsInline != ty.FitsInline)
+                        || tx.FitsInline != ty.FitsInline
+                        || (compareLocations && !Equals(tx.Location, ty.Location)))
                         return false;
                 }
             }
@@ -681,6 +752,11 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
             hash.Add(obj.HasTypedDataFriendAccess);
             hash.Add(obj.HasNullInlineType);
             hash.Add(obj.AssemblyName);
+            if (compareLocations)
+            {
+                hash.Add(obj.AdapterDiagnosticLocation);
+                hash.Add(obj.NullInlineTypeLocation);
+            }
             hash.Add(obj.TypeGroups.Count);
             foreach (var g in obj.TypeGroups)
             {
@@ -690,7 +766,9 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
                 {
                     hash.Add(t.RawKind);
                     hash.Add(t.KindValue);
+                    hash.Add(t.KindIndex);
                     hash.Add(t.ClrTypeName);
+                    hash.Add(t.DisplayName);
                     hash.Add(t.IsReferenceType);
                     hash.Add(t.IsRefLikeType);
                     hash.Add(t.IsStatic);
@@ -698,9 +776,10 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
                     hash.Add(t.IsNullableValueType);
                     hash.Add(t.IsVoid);
                     hash.Add(t.IsTypedReference);
-                    hash.Add(t.TypeKind);
                     hash.Add(t.SpecialType);
                     hash.Add(t.FitsInline);
+                    if (compareLocations)
+                        hash.Add(t.Location);
                 }
             }
 
@@ -720,6 +799,7 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
         public int RawKind { get; set; }
         public byte KindValue { get; set; }
         public string ClrTypeName { get; set; } = string.Empty;
+        public string DisplayName { get; set; } = string.Empty;
         public bool IsReferenceType { get; set; }
         public bool IsRefLikeType { get; set; }
         public bool IsStatic { get; set; }
@@ -727,10 +807,9 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
         public bool IsNullableValueType { get; set; }
         public bool IsVoid { get; set; }
         public bool IsTypedReference { get; set; }
-        public TypeKind TypeKind { get; set; }
         public SpecialType SpecialType { get; set; }
         public bool FitsInline { get; set; }
-        public Location? Location { get; set; }
+        public LocationInfo? Location { get; set; }
     }
 
     /// <summary>

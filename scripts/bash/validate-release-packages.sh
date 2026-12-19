@@ -4,6 +4,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
+source "$ROOT/scripts/bash/python-env.sh"
 
 ARTIFACTS_DIR="${1:-./artifacts}"
 VERSION="${2:-}"
@@ -15,7 +16,7 @@ VERSION="${2:-}"
 # download-godot.sh, so a Godot SDK bump cannot leave this expectation behind.
 GODOT_SDK_VERSION=$(bash "$ROOT/scripts/bash/download-godot.sh" --print-version)
 
-python3 - "$ARTIFACTS_DIR" "$VERSION" "$GODOT_SDK_VERSION" <<'PY'
+origo_python - "$ARTIFACTS_DIR" "$VERSION" "$GODOT_SDK_VERSION" <<'PY'
 import os
 import re
 import sys

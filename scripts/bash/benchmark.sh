@@ -32,6 +32,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 source "$ROOT/scripts/bash/dotnet-env.sh"
+source "$ROOT/scripts/bash/python-env.sh"
 
 BASELINE="docs/benchmarks/baseline.json"
 OPS_THRESHOLD=0.50
@@ -56,6 +57,8 @@ MACHINE_ID="$(cat /etc/machine-id 2>/dev/null || hostname || echo unknown)"
 RUN_EXIT_CODE=0
 COMPARE_EXIT_CODE=0
 RUN_LOG="$(mktemp)"
+CURRENT_JSON="$(mktemp)"
+trap 'rm -f "$RUN_LOG" "$CURRENT_JSON"' EXIT
 
 run_benchmark() {
   local label="$1"
@@ -63,22 +66,27 @@ run_benchmark() {
   echo ""
   echo ">>> $label"
   echo ""
+  # Run benchmark collections sequentially so sibling benchmark classes do not
+  # contend on CPU cores, GC cycles, or background Tier-1 JIT/PGO compilation.
   dotnet test "$project" \
     --configuration Release \
     --filter "Category=Benchmark" \
     --logger "console;verbosity=detailed" \
-    -p:CollectCoverage=false 2>&1 | tee -a "$RUN_LOG" || RUN_EXIT_CODE=$?
+    -p:CollectCoverage=false \
+    -- xUnit.ParallelizeTestCollections=false 2>&1 | tee -a "$RUN_LOG" || RUN_EXIT_CODE=$?
 }
 
 # Write the collected metrics as the baseline document. The first capture and
 # --update-baseline share this writer so the baseline schema (schema version,
 # machine id, sorted keys) cannot drift between the two paths.
 write_baseline() {
-  python3 - "$CURRENT_JSON" "$BASELINE" "$MACHINE_ID" <<'EOF'
+  origo_python - "$CURRENT_JSON" "$BASELINE" "$MACHINE_ID" <<'EOF'
 import json, sys
-metrics = json.load(open(sys.argv[1]))
+with open(sys.argv[1], encoding='utf-8') as f:
+    metrics = json.load(f)
 doc = {"schema_version": 1, "machine_id": sys.argv[3], "metrics": metrics}
-json.dump(doc, open(sys.argv[2], 'w'), indent=2, sort_keys=True)
+with open(sys.argv[2], 'w', encoding='utf-8') as f:
+    json.dump(doc, f, indent=2, sort_keys=True)
 EOF
 }
 
@@ -97,8 +105,7 @@ run_benchmark \
 echo ""
 echo ">>> Comparing against baseline: $BASELINE"
 
-CURRENT_JSON="$(mktemp)"
-python3 - "$RUN_LOG" "$CURRENT_JSON" <<'EOF'
+origo_python - "$RUN_LOG" "$CURRENT_JSON" <<'EOF'
 import json, re, sys
 log, out = sys.argv[1], sys.argv[2]
 metrics = {}
@@ -128,10 +135,10 @@ if [[ ! -f "$BASELINE" ]]; then
   echo ""
   echo "No baseline found ($BASELINE). Capturing current run as the baseline."
   write_baseline
-  echo "Baseline written with $(python3 -c "import json,sys; print(len(json.load(open('$CURRENT_JSON'))))") metric(s) on machine '$MACHINE_ID'."
+  METRIC_COUNT="$(origo_python -c 'import json, sys; print(len(json.load(open(sys.argv[1], encoding="utf-8"))))' "$CURRENT_JSON")"
+  echo "Baseline written with ${METRIC_COUNT} metric(s) on machine '$MACHINE_ID'."
   echo "NOTE: verify docs/benchmarks/baseline.json reflects a representative machine,"
   echo "      and commit it together with benchmark-related changes."
-  rm -f "$RUN_LOG" "$CURRENT_JSON"
   exit $RUN_EXIT_CODE
 fi
 
@@ -139,17 +146,16 @@ if [[ "$UPDATE_BASELINE" == "1" ]]; then
   if [[ $RUN_EXIT_CODE -ne 0 ]]; then
     echo ""
     echo "Benchmark run failed; baseline not updated." >&2
-    rm -f "$RUN_LOG" "$CURRENT_JSON"
     exit $RUN_EXIT_CODE
   fi
   write_baseline
-  echo "Baseline updated with $(python3 -c "import json,sys; print(len(json.load(open('$CURRENT_JSON'))))") metric(s) on machine '$MACHINE_ID'."
-  rm -f "$RUN_LOG" "$CURRENT_JSON"
+  METRIC_COUNT="$(origo_python -c 'import json, sys; print(len(json.load(open(sys.argv[1], encoding="utf-8"))))' "$CURRENT_JSON")"
+  echo "Baseline updated with ${METRIC_COUNT} metric(s) on machine '$MACHINE_ID'."
   exit $RUN_EXIT_CODE
 fi
 
 set +e
-python3 - "$CURRENT_JSON" "$BASELINE" "$OPS_THRESHOLD" "$ALLOC_THRESHOLD" "$MACHINE_ID" <<'EOF'
+origo_python - "$CURRENT_JSON" "$BASELINE" "$OPS_THRESHOLD" "$ALLOC_THRESHOLD" "$MACHINE_ID" <<'EOF'
 import json, sys
 current_path, baseline_path = sys.argv[1], sys.argv[2]
 ops_th, alloc_th = float(sys.argv[3]), float(sys.argv[4])
@@ -244,8 +250,6 @@ print("All expected benchmark metrics are present and within thresholds.")
 EOF
 COMPARE_EXIT_CODE=$?
 set -e
-
-rm -f "$RUN_LOG" "$CURRENT_JSON"
 
 if [[ $RUN_EXIT_CODE -ne 0 ]]; then
   exit 1

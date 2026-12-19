@@ -30,12 +30,12 @@ per-box profiles, the continue lifecycle, and the save metadata.
 | SND model | Strategy (behavior), Node (presentation), and Data (state) are separate concerns | [SND Entity Model](snd-entity-model.md) |
 | Strategy hooks | `AfterSpawn`, `AfterLoad`, `AfterAdd`, `Process`, `BeforeRemove`, `BeforeSave`, `BeforeQuit`, `BeforeDead` | [Strategy Lifecycle](strategy-lifecycle.md) |
 | Strategy pool | Stateless shared strategies, validated at registration and released by reference counting | [Kernel/Snd/Strategy](../Origo.Core.Kernel/Snd/Strategy/README.md) |
-| Strategy ordering | Relative `Before`/`After` ordering projected over the complete registry | [Architecture](../architecture/overview.md) |
+| Strategy ordering | Scene-level cross-entity `Phase` (`[StrategyIndex(..., Phase = N)]`) plus intra-phase relative `Before`/`After` ordering projected over the complete registry | [Architecture](../architecture/overview.md) |
 | Strategy hook contexts | `IStrategyContext` (runtime: game state, deferred work, progress state machines, read-only archive/content and template/entity-list resolution), `IBeforeSaveContext` (save write window), and `IBeforeQuitContext` (teardown); persistence/lifecycle orchestration stays on the host/UI `ISndContext` | [Strategy Lifecycle](strategy-lifecycle.md) |
-| TypedData | Generated typed accessors and layered registrations; deserialization preserves the registered type | [SND Entity Model](snd-entity-model.md) |
+| TypedData & transient state | Generated typed accessors and layered registrations for persisted data (`SetData`/`TryGetData`), plus in-memory non-serialized entity scratchpad (`SetTransient`/`TryGetTransient`/`RemoveTransient`, cleared on teardown) | [SND Entity Model](snd-entity-model.md) |
 | Data observation | Observer strategies react to entity data changes; bindings persist across saves and are restored on load | [SND Entity Model](snd-entity-model.md) |
 | Cross-entity observation | Mount an observer against a target entity with lifecycle-aware mount/unmount | [SND Entity Model](snd-entity-model.md) |
-| Active strategies | Indexed, externally invoked services through `ISndActiveStrategyAccess` | [Strategy Testing](strategy-testing.md) |
+| Active strategies | Indexed, externally invoked services through `ISndActiveStrategyAccess`, with typed `ActiveStrategyJsonBase<TInput>` and structured `ActiveStrategyResult` (`Ok`/`Fail`) | [Strategy Testing](strategy-testing.md) |
 | Runtime strategy changes | Add/remove passive, active, and observer strategies with orchestrated lifecycle side effects | [Strategy Lifecycle](strategy-lifecycle.md) |
 | Metadata builder | `SndMetaFluentBuilder` for entity metadata, lifecycle/active indices, and observer bindings | [Metadata](../Origo.Core.Contracts/Snd/Metadata/README.md) |
 | Templates | Clone scene templates through the data-source boundary | [Core Contracts](../Origo.Core.Contracts/Snd/README.md) |
@@ -60,7 +60,7 @@ per-box profiles, the continue lifecycle, and the save metadata.
 | Idempotent writes | Payload hashing avoids rewriting an unchanged snapshot | [Storage](../Origo.Core.Kernel/Save/Storage/README.md) |
 | Display metadata | `ISaveMetaContributor` adds display-only metadata without mixing it into gameplay state | [Persistence Flow](persistence-flow.md) |
 | Lifecycle entry points | `ISndContext.Persistence.Lifecycle` (`ISndLifecycleOperations`) exposes `IsBootstrapCompleted`, `HasContinueData`, `RequestContinueGame`, `RequestLoadInitialSave`, and `RequestLoadMainMenuEntrySave` | [Persistence Flow](persistence-flow.md) |
-| Completion observation | `IsPersistenceIdle` exposes frame-driven persistence completion; `IsBootstrapCompleted` is part of the lifecycle entry points | [Persistence Flow](persistence-flow.md) |
+| Completion & transition events | `IsPersistenceIdle`, `IsBootstrapCompleted`, `ISndSaveOperations.SaveCompleted`/`LoadCompleted`, and `ISessionManager.ForegroundSessionChanged` notify UI/hosts without polling | [Persistence Flow](persistence-flow.md) |
 
 ## State machines
 
@@ -86,7 +86,7 @@ per-box profiles, the continue lifecycle, and the save metadata.
 | Codecs | JSON and `.map` codecs behind the gateway; no direct file-content bypass | [Codec](../Origo.Core.Kernel/DataSource/Codec/README.md) |
 | Type-string mapping | Stable CLR type names for persistence and adapter registration | [Serialization](../Origo.Core.Contracts/Serialization/README.md) |
 | Godot types | Godot engine values round-trip through registered converters and TypedData layers | [GodotAdapter/Serialization](../Origo.GodotAdapter/Serialization/README.md) |
-| File access | Host code uses `ISndFileAccess` for resources and `ISndArchiveFileAccess` for save-scoped files; strategy hooks use read-only `IStrategyContentReadAccess` and `IStrategyArchiveReadAccess`, plus `IStrategyArchiveWriteAccess` during `BeforeSave` | [Generated API](../generated/contract-api.md) |
+| File access | Host code uses `ISndFileAccess` for resources and `ISndArchiveFileAccess` for save-scoped files; strategy hooks use read-only `IStrategyContentReadAccess` and `ISndArchiveReadAccess`, plus `ISndArchiveFileAccess` during `BeforeSave` | [Generated API](../generated/contract-api.md) |
 
 ## Godot adapter
 

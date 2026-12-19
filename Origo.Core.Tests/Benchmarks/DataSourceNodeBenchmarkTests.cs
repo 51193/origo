@@ -16,6 +16,9 @@ public class DataSourceNodeBenchmarkTests(ITestOutputHelper output)
     {
         var configs = new[] { (depth: 2, width: 5), (depth: 3, width: 8), (depth: 4, width: 8) };
 
+        // JIT and static-initializer warmup so the smallest config does not absorb one-time startup allocations.
+        BuildTree(1, 2).Dispose();
+
         var rows = new List<(string, int, TimeSpan, long)>();
 
         foreach (var (depth, width) in configs)
@@ -42,6 +45,9 @@ public class DataSourceNodeBenchmarkTests(ITestOutputHelper output)
     public void TreeTraversalAndHashCompute()
     {
         var configs = new[] { (depth: 3, width: 8), (depth: 4, width: 8) };
+
+        // JIT and static-initializer warmup so the smallest config does not absorb one-time startup allocations.
+        BuildTree(1, 2).Dispose();
 
         var rows = new List<(string, int, TimeSpan, long)>();
 

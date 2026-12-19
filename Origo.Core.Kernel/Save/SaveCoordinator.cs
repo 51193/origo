@@ -57,7 +57,21 @@ internal sealed class SaveCoordinator
 
     internal SaveGamePayload BuildSavePayload(
         string newSaveId,
-        IReadOnlyDictionary<string, string>? mergedMeta)
+        IReadOnlyDictionary<string, string>? mergedMeta) =>
+        BuildSavePayloadCore(newSaveId, mergedMeta, contributors: null);
+
+    internal SaveGamePayload BuildSavePayload(
+        string newSaveId,
+        IReadOnlyList<ISaveMetaContributor> contributors)
+    {
+        ArgumentNullException.ThrowIfNull(contributors);
+        return BuildSavePayloadCore(newSaveId, preMergedMeta: null, contributors);
+    }
+
+    private SaveGamePayload BuildSavePayloadCore(
+        string newSaveId,
+        IReadOnlyDictionary<string, string>? preMergedMeta,
+        IReadOnlyList<ISaveMetaContributor>? contributors)
     {
         var fgSession = RequireForegroundSession();
         EnsureActiveLevelInvariant(fgSession, newSaveId);
@@ -117,6 +131,15 @@ internal sealed class SaveCoordinator
             // this key; its write must never reach the serialized progress
             // blackboard or override the complete session set.
             _progressBlackboard.SetValue(WellKnownKeys.SessionTopology, topologyValue);
+
+            // Run display-metadata contributors AFTER all BeforeSave hooks so
+            // meta.map reflects the flushed progress, session, and scene state.
+            var mergedMeta = preMergedMeta;
+            if (contributors is not null)
+            {
+                var metaContext = BuildSaveMetaContext(newSaveId);
+                mergedMeta = SaveMetaMerger.Merge(contributors, in metaContext);
+            }
 
             var saveContext = new SaveContext(
                 _progressBlackboard, fgSession.SessionBlackboard, _progressRuntime.SndWorld);

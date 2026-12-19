@@ -56,6 +56,15 @@ public class SndStrategyPerformanceTests(ITestOutputHelper output)
         var strategyCounts = new[] { 1, 5, 10, 20 };
         var rows = new List<(string, int, TimeSpan, long)>();
 
+        // JIT and static-initializer warmup so the first strategy count does not
+        // absorb one-time ProcessAll startup allocations when running first.
+        {
+            var warmupHost = CreateBoundHost(w => w.RegisterStrategy(() => new PerfProcess1Strategy()));
+            var warmupEntity = warmupHost.CreateEntity(CreateMeta("Warmup", BuildIndices(1)));
+            ((IEntityLifecycle)warmupEntity).FireAfterSpawnHooks();
+            warmupHost.ProcessAll(0.016);
+        }
+
         foreach (var sc in strategyCounts)
         {
             var host = CreateBoundHost(w =>

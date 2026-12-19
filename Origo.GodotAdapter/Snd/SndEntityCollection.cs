@@ -10,7 +10,7 @@ namespace Origo.GodotAdapter.Snd;
 /// <summary>
 ///     Contract for the entity operations the Godot scene host drives,
 ///     implemented by <see cref="GodotSndEntity" />. Kept as an interface so
-///     <see cref="SndEntityCollection" /> (pure C#, no engine dependency) can
+///     <see cref="SndEntityCollection{T}" /> (pure C#, no engine dependency) can
 ///     be unit-tested without instantiating Godot nodes.
 /// </summary>
 internal interface ISndEntityFacade : ISndEntity
@@ -24,6 +24,8 @@ internal interface ISndEntityFacade : ISndEntity
     void BindSession(ISessionRun session);
 
     void ProcessSnd(double delta);
+
+    void ProcessSndPhase(double delta, int phase);
 
     void DetachFromManager();
 
@@ -43,6 +45,7 @@ internal sealed class SndEntityCollection<T>
     where T : class, ISndEntity, ISndEntityFacade
 {
     private readonly List<T> _entities = [];
+    private readonly Dictionary<string, T> _entitiesByName = new(StringComparer.Ordinal);
     private readonly Func<T> _entityFactory;
     private readonly Action<T>? _detachCallback;
     private int _mutationVersion;
@@ -59,6 +62,8 @@ internal sealed class SndEntityCollection<T>
     ///     hosting scene manager when a session binds itself.
     /// </summary>
     public ISessionRun? OwningSession { get; set; }
+
+    public int Count => _entities.Count;
 
     public IReadOnlyList<SndMetaData> BuildMetaList()
     {
@@ -97,6 +102,7 @@ internal sealed class SndEntityCollection<T>
     {
         var snapshot = _entities.ToArray();
         _entities.Clear();
+        _entitiesByName.Clear();
         _mutationVersion++;
         for (var i = snapshot.Length - 1; i >= 0; i--)
         {
@@ -132,27 +138,71 @@ internal sealed class SndEntityCollection<T>
 
     public ISndEntity? FindByName(string name)
     {
+        if (string.IsNullOrEmpty(name))
+            return null;
+        return _entitiesByName.TryGetValue(name, out var entity) ? entity : null;
+    }
+
+    public IReadOnlyList<ISndEntity> FindByData<TValue>(string dataKey, TValue expectedValue)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(dataKey);
+        var result = new List<ISndEntity>();
+        var comparer = EqualityComparer<TValue>.Default;
         for (var i = 0; i < _entities.Count; i++)
         {
             var entity = _entities[i];
-            if (entity.StableName == name)
-                return entity;
+            var (found, actual) = entity.TryGetData<TValue>(dataKey);
+            if (found && comparer.Equals(actual!, expectedValue))
+                result.Add(entity);
         }
-        return null;
+
+        return result;
     }
 
-    public void ProcessAll(double delta)
+    public IReadOnlyList<ISndEntity> FindByStrategy(string strategyIndex)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(strategyIndex);
+        var result = new List<ISndEntity>();
+        for (var i = 0; i < _entities.Count; i++)
+        {
+            var entity = _entities[i];
+            if (entity.HasStrategy(strategyIndex))
+                result.Add(entity);
+        }
+
+        return result;
+    }
+
+    public void ProcessAll(double delta, IReadOnlyList<int>? phases = null)
     {
         // Matches FullMemorySndSceneHost: the host container must not be
         // mutated while entities process. A strategy that spawns/removes
         // entities mid-frame would otherwise make the index loop skip or
         // double-process entities silently.
         var initialCount = _entities.Count;
+        if (initialCount == 0)
+            return;
+
         var mutationVersion = _mutationVersion;
-        for (var i = 0; i < initialCount; i++)
+        if (phases is null || phases.Count <= 1)
         {
-            ThrowIfMutatedDuringProcess(mutationVersion);
-            _entities[i].ProcessSnd(delta);
+            for (var i = 0; i < initialCount; i++)
+            {
+                ThrowIfMutatedDuringProcess(mutationVersion);
+                _entities[i].ProcessSnd(delta);
+            }
+        }
+        else
+        {
+            for (var p = 0; p < phases.Count; p++)
+            {
+                var phase = phases[p];
+                for (var i = 0; i < initialCount; i++)
+                {
+                    ThrowIfMutatedDuringProcess(mutationVersion);
+                    _entities[i].ProcessSndPhase(delta, phase);
+                }
+            }
         }
 
         ThrowIfMutatedDuringProcess(mutationVersion);
@@ -160,20 +210,13 @@ internal sealed class SndEntityCollection<T>
 
     public void RemoveEntity(string name)
     {
-        for (var i = 0; i < _entities.Count; i++)
-        {
-            var entity = _entities[i];
-            if (entity.StableName != name)
-                continue;
+        if (string.IsNullOrEmpty(name) || !_entitiesByName.Remove(name, out var entity))
+            throw new InvalidOperationException($"No entity with StableName '{name}'.");
 
-            _entities.RemoveAt(i);
-            _mutationVersion++;
-            entity.DetachFromManager();
-            _detachCallback?.Invoke(entity);
-            return;
-        }
-
-        throw new InvalidOperationException($"No entity with StableName '{name}'.");
+        _entities.Remove(entity);
+        _mutationVersion++;
+        entity.DetachFromManager();
+        _detachCallback?.Invoke(entity);
     }
 
     public void RequestKillEntity(string name)
@@ -186,11 +229,24 @@ internal sealed class SndEntityCollection<T>
 
     private T CreateAndStage(SndMetaData meta, List<T> staged)
     {
+        ArgumentNullException.ThrowIfNull(meta);
+        if (string.IsNullOrWhiteSpace(meta.Name))
+            throw new ArgumentException("SndMetaData 'name' cannot be empty.", nameof(meta));
+        if (_entitiesByName.ContainsKey(meta.Name))
+            throw new InvalidOperationException(
+                $"An entity named '{meta.Name}' already exists in this scene host.");
+
         var entity = _entityFactory();
         _entities.Add(entity);
         _mutationVersion++;
         staged.Add(entity);
         entity.RecoverForLifecycle(meta);
+        if (string.IsNullOrWhiteSpace(entity.StableName))
+            throw new InvalidOperationException("Recovered entity has a blank StableName.");
+        if (_entitiesByName.ContainsKey(entity.StableName))
+            throw new InvalidOperationException(
+                $"An entity with StableName '{entity.StableName}' already exists in the scene.");
+        _entitiesByName[entity.StableName] = entity;
         if (OwningSession is not null)
             entity.BindSession(OwningSession);
         return entity;
@@ -208,12 +264,8 @@ internal sealed class SndEntityCollection<T>
 
     private T FindAsT(string name)
     {
-        for (var i = 0; i < _entities.Count; i++)
-        {
-            var entity = _entities[i];
-            if (entity.StableName == name)
-                return entity;
-        }
+        if (!string.IsNullOrEmpty(name) && _entitiesByName.TryGetValue(name, out var entity))
+            return entity;
 
         throw new InvalidOperationException($"No entity with StableName '{name}'.");
     }
@@ -233,6 +285,10 @@ internal sealed class SndEntityCollection<T>
                 () =>
                 {
                     _entities.Remove(entity);
+                    if (!string.IsNullOrEmpty(entity.StableName)
+                        && _entitiesByName.TryGetValue(entity.StableName, out var indexed)
+                        && ReferenceEquals(indexed, entity))
+                        _entitiesByName.Remove(entity.StableName);
                     _mutationVersion++;
                 },
                 cleanupFailures);

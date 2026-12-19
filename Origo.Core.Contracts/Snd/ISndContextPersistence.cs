@@ -16,7 +16,7 @@ public interface ISndContextPersistence
     ISndLifecycleOperations Lifecycle { get; }
 
     /// <summary>Save-internal file access (paths relative to the save's extra/ subdirectory).</summary>
-    IStrategyArchiveWriteAccess ArchiveFileAccess { get; }
+    ISndArchiveFileAccess ArchiveFileAccess { get; }
 
     /// <summary>Current save root path.</summary>
     string SaveRootPath { get; }

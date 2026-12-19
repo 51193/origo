@@ -60,7 +60,17 @@ public class ProgressRunLoadRollbackMaskingTests
                 ["bg"] = new()
                 {
                     LevelId = "bg",
-                    SndSceneNode = TestFactory.NodeFromJson("{}"),
+                    SndSceneNode = TestFactory.NodeFromJson(
+                        """
+                        [
+                          {
+                            "name": "BG_FAIL",
+                            "node": { "pairs": {} },
+                            "strategy": { "lifecycle_indices": ["rollback.missing_strategy"], "active_indices": [] },
+                            "data": { "pairs": {} }
+                          }
+                        ]
+                        """),
                     SessionNode = TestFactory.NodeFromJson("{}"),
                     SessionStateMachinesNode = TestFactory.NodeFromJson("{\"machines\":[]}")
                 }
@@ -70,10 +80,10 @@ public class ProgressRunLoadRollbackMaskingTests
         ctx.StorageService.WriteSavePayloadToCurrentThenSnapshot(payload, "003", ctx.Runtime.Logger);
         ctx.Save.RequestLoadGame("003");
 
-        // The background mount fails (its snd_scene payload is not a scene
-        // array). The rollback then destroys the already-mounted foreground
-        // session, whose BeforeQuit hook throws. The cleanup failure must not
-        // mask the original load failure.
+        // The background mount fails at runtime (unregistered strategy after
+        // foreground already mounted). The rollback then destroys the already-
+        // mounted foreground session, whose BeforeQuit hook throws. The cleanup
+        // failure must not mask the original load failure.
         var ex = Assert.ThrowsAny<Exception>(() => ctx.FlushFrame());
         Assert.DoesNotContain("QUIT_BOOM", ex.Message, StringComparison.Ordinal);
 

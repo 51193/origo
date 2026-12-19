@@ -69,6 +69,10 @@ cp "${WORK}/README.txt" "${WORK}/linux/README.txt"
 cp "${WORK}/README.txt" "${WORK}/windows/README.txt"
 cp "${WORK}/README.txt" "${WORK}/macos/README.txt"
 
+rm -f \
+    "${ARTIFACTS}/origo-evolution-demo-${VERSION}-linux-x86_64.tar.gz" \
+    "${ARTIFACTS}/origo-evolution-demo-${VERSION}-windows-x86_64.zip" \
+    "${ARTIFACTS}/origo-evolution-demo-${VERSION}-macos-universal.zip"
 tar -C "${WORK}/linux" -czf \
     "${ARTIFACTS}/origo-evolution-demo-${VERSION}-linux-x86_64.tar.gz" .
 ( cd "${WORK}/windows" && zip -rq "${ARTIFACTS}/origo-evolution-demo-${VERSION}-windows-x86_64.zip" . )

@@ -6,43 +6,18 @@ using Origo.Core.Snd.Metadata;
 namespace Origo.Core.Save.Meta;
 
 /// <summary>
-///     Read-only <see cref="IBlackboard" /> adapter used by
-///     <see cref="SaveMetaBuildContext" />. Read operations delegate to the
-///     wrapped blackboard; every mutation operation throws
-///     <see cref="InvalidOperationException" /> so save-meta contributors
-///     cannot change progress/session state through their read-only context.
+///     Read-only <see cref="IReadOnlyBlackboard" /> projection used by
+///     <see cref="SaveMetaBuildContext" />. Delegates read operations to the
+///     wrapped blackboard without implementing <see cref="IBlackboard" />,
+///     preventing contributors from mutating progress or session state even
+///     via a runtime downcast.
 /// </summary>
-internal sealed class ReadOnlyBlackboard(IBlackboard inner) : IBlackboard
+internal sealed class ReadOnlyBlackboard(IReadOnlyBlackboard inner) : IReadOnlyBlackboard
 {
-    private readonly IBlackboard _inner = inner ?? throw new ArgumentNullException(nameof(inner));
-
-    /// <summary>Always throws: save-meta contexts are read-only.</summary>
-    /// <exception cref="InvalidOperationException">
-    ///     Always thrown; contributors must not mutate progress/session state
-    ///     through the save-meta context.
-    /// </exception>
-    public void SetValue<T>(string key, T value) => ThrowReadOnly();
+    private readonly IReadOnlyBlackboard _inner = inner ?? throw new ArgumentNullException(nameof(inner));
 
     /// <inheritdoc/>
     public (bool found, T? value) TryGet<T>(string key) => _inner.TryGet<T>(key);
-
-    /// <summary>Always throws: save-meta contexts are read-only.</summary>
-    /// <exception cref="InvalidOperationException">
-    ///     Always thrown; contributors must not mutate progress/session state
-    ///     through the save-meta context.
-    /// </exception>
-    public void Clear() => ThrowReadOnly();
-
-    /// <summary>Always throws: save-meta contexts are read-only.</summary>
-    /// <exception cref="InvalidOperationException">
-    ///     Always thrown; contributors must not mutate progress/session state
-    ///     through the save-meta context.
-    /// </exception>
-    public bool Remove(string key)
-    {
-        ThrowReadOnly();
-        return false;
-    }
 
     /// <inheritdoc/>
     public bool ContainsKey(string key) => _inner.ContainsKey(key);
@@ -52,16 +27,4 @@ internal sealed class ReadOnlyBlackboard(IBlackboard inner) : IBlackboard
 
     /// <inheritdoc/>
     public IReadOnlyDictionary<string, TypedData> SerializeAll() => _inner.SerializeAll();
-
-    /// <summary>Always throws: save-meta contexts are read-only.</summary>
-    /// <exception cref="InvalidOperationException">
-    ///     Always thrown; contributors must not mutate progress/session state
-    ///     through the save-meta context.
-    /// </exception>
-    public void DeserializeAll(IReadOnlyDictionary<string, TypedData> data) => ThrowReadOnly();
-
-    private static void ThrowReadOnly() =>
-        throw new InvalidOperationException(
-            "SaveMetaBuildContext blackboards are read-only. " +
-            "Contributors must return their metadata dictionary instead of mutating progress/session state.");
 }

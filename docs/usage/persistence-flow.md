@@ -35,10 +35,12 @@ Save IDs use lowercase ASCII letters, digits, `.`, `_`, and `-`; they must not e
 
 ## Two-Phase Write
 
-The write starts with an idempotent-skip check: when `current/` has no
-`.write_in_progress` marker, the target snapshot's `.payload.sha` exists, and it
-matches the current payload plus the policy's extra/ side hash, no file is
-written.
+The write starts with an idempotent-skip check after validating the payload:
+when `current/` has no `.write_in_progress` marker, both `current/.payload.sha`
+and the target snapshot's `.payload.sha` exist, and both match the current
+payload plus the policy's `extra/` side hash, no file is written. Partial
+checkpoints delete `current/.payload.sha` so a subsequent full save always
+writes the updated state.
 
 The combined hash is computed before any file is written, so payload text that
 cannot round-trip fails there with no disk side effects: canonical node hashing
@@ -220,14 +222,24 @@ ctx.Persistence.Save.RequestSaveGame("my_save_id");
 ctx.Persistence.Save.RequestSaveGameAuto();
 
 // ProgressRun handles these requests:
-// - Collect Progress blackboard
-// - Collect Session blackboards (trigger strategies' final modifications via BeforeSave hooks)
-// - Collect SND scene (via BuildMetaList)
-// - Build SaveGamePayload
-// - Two-phase write
+// - Snapshot current/extra/ so any BeforeSave archive mutations roll back if
+//   a later hook or payload/snapshot write fails before commit
+// - Run BeforeSave hooks on foreground and background sessions (flushing data
+//   and writing save-scoped extra/ files)
+// - Invoke registered ISaveMetaContributor instances after BeforeSave hooks so
+//   display metadata observes flushed state
+// - Collect Progress/Session blackboards, state machines, and SND scenes
+// - Two-phase write to current/ then atomic snapshot to save_{id}/, committing
+//   the extra/ transaction once the snapshot succeeds
 ```
 
 ### Requesting a Load
+
+Load requests pre-validate the target snapshot (format version, payload
+readability, and level/topology integrity) or entry configuration before
+tearing down the active progress run or modifying `current/`. An invalid,
+corrupt, or future-version save fails fast while leaving the running session
+intact.
 
 ```csharp
 // Host/UI code holding the full ISndContext:
@@ -265,15 +277,17 @@ Deletion rejects the save currently backing the current progress run, the contin
 ```csharp
 // Host/UI code holding the full ISndContext:
 // Whether a save/load/continue/switch/bootstrap-entry request is executing or pending
-bool persistenceIdle = ctx.Runtime.Deferred.IsPersistenceIdle;
+bool persistenceIdle = ctx.Runtime.IsPersistenceIdle;
 
 // Whether the main-menu entry enqueued by Bootstrap() mounted successfully
 bool bootstrapped = ctx.Persistence.Lifecycle.IsBootstrapCompleted;
 ```
 
-Strategy hooks can observe the same state without orchestrating it:
-`ctx.IsPersistenceIdle` and `ctx.GetPendingPersistenceRequestCount()` are on
-`ISndDeferredActions` and remain available on all three hook views.
+Runtime/save strategy hooks (`IStrategyContext`, `IBeforeSaveContext`) can observe the same state via `ctx.IsPersistenceIdle` and `ctx.GetPendingPersistenceRequestCount()` on `ISndDeferredActions` without orchestrating it. Host/UI code can also subscribe to `ISndSaveOperations.SaveCompleted` / `LoadCompleted` and `ISessionManager.ForegroundSessionChanged` instead of polling:
+
+- `SaveCompleted` and `LoadCompleted` fire only after the workflow succeeds and the pending persistence request count decrements, so `IsPersistenceIdle` is already `true` (when no other requests are queued) and follow-up calls such as `DeleteSave` are permitted directly inside handlers.
+- `LoadCompleted` receives the loaded slot ID (`"000"` for the initial save, or `""` for a synthetic main-menu entry load).
+- `ForegroundSessionChanged` fires through the unified runtime-lifetime `ISessionManager` facade (`runtime.SessionManager` and `session.SessionManager`) after foreground mount, entity spawn, and topology sync complete (or `null` when the foreground session tears down).
 
 These properties are observation-only; they provide no wait, flush, or execution entry point. Callers still advance the frame thread through `IOrigoFrameDriver.DriveFrame`. When an entry load fails, `DriveFrame` propagates the exception under fail-fast; `IsBootstrapCompleted` stays false while the request count still returns to zero on the exception path.
 

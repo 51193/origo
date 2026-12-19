@@ -155,8 +155,11 @@ public sealed class FoodSourceStrategy : LifecycleStrategyBase
                 point = new System.Numerics.Vector2(point.X * scale, point.Y * scale);
             }
 
+            var boxSettings = controller.TryGetData<string>(DemoKeys.ConfigJson) is { found: true, value: { Length: > 0 } cfg }
+                ? WorldSimulationStrategy.ResolveCachedSettings(controller, cfg)
+                : DemoSettings.Current;
             var (toughShare, toxicShare) = CampaignProgressionRules.FoodShares(
-                runtime.Progression, DemoSettings.Current);
+                runtime.Progression, boxSettings);
             var typeRoll = rng.NextDouble();
             var foodType = typeRoll < toughShare
                 ? FoodType.Tough

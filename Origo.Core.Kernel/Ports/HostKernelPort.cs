@@ -49,7 +49,6 @@ internal static class HostKernelPort
         sceneHost.BindWorld(runtime.SndWorld);
 
         var context = HostConstruction.CreateContext(
-            runtime,
             HostContextParameters.Create(
                 runtime,
                 services.DataSourceIo,

@@ -12,7 +12,7 @@ namespace Origo.Core.Snd;
 ///     invoked from this save phase (for example a spawned entity's
 ///     <c>AfterSpawn</c>) are also rejected.
 /// </summary>
-public interface IBeforeSaveContext : IStrategyReadContext, ISndDeferredActions
+public interface IBeforeSaveContext : IStrategyHookContext, ISndDeferredActions
 {
     /// <summary>
     ///     Save-scoped extra/ file access. Reads stay available; writes are
@@ -21,5 +21,5 @@ public interface IBeforeSaveContext : IStrategyReadContext, ISndDeferredActions
     ///     mutate <c>current/</c> after its snapshot is installed or during a
     ///     later save.
     /// </summary>
-    new IStrategyArchiveWriteAccess ArchiveFiles { get; }
+    new ISndArchiveFileAccess ArchiveFiles { get; }
 }

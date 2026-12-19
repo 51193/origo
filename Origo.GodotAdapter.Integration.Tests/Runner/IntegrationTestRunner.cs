@@ -12,12 +12,12 @@ namespace Origo.GodotAdapter.Integration.Tests.Runner;
 [GlobalClass]
 public partial class IntegrationTestRunner : Node
 {
-    // The full suite currently contains 109 tests. A silent discovery loss
+    // The full suite currently contains 114 tests. A silent discovery loss
     // (for example a class made non-public or an attribute dropped) would
     // otherwise reduce the total while still exiting 0. Update this floor and
     // docs/Origo.GodotAdapter.Integration.Tests/README.md when tests are
     // intentionally added or removed.
-    private const int _minimumTestCount = 109;
+    private const int _minimumTestCount = 114;
 
     private List<TestResult> _results = [];
     private readonly Queue<DeferredTestEntry> _deferredQueue = new();
@@ -35,23 +35,6 @@ public partial class IntegrationTestRunner : Node
 
         foreach (var type in types)
         {
-            object? instance;
-            try
-            {
-                instance = Activator.CreateInstance(type);
-            }
-            catch (Exception ex)
-            {
-                _results.Add(new TestResult
-                {
-                    Name = $"{type.Name}.ctor",
-                    Passed = false,
-                    Error = $"Failed to instantiate deferred fixture: {ex}",
-                    DurationMs = 0
-                });
-                continue;
-            }
-
             var methods = type.GetMethods(BindingFlags.Public | BindingFlags.Instance)
                 .Where(m => m.GetCustomAttribute<DeferredTestAttribute>() != null)
                 .ToList();
@@ -62,7 +45,7 @@ public partial class IntegrationTestRunner : Node
                 {
                     TypeName = type.Name,
                     MethodName = method.Name,
-                    Instance = instance!,
+                    FixtureType = type,
                     Method = method
                 });
             }
@@ -89,6 +72,25 @@ public partial class IntegrationTestRunner : Node
             }
             _currentDeferred = _deferredQueue.Dequeue();
 
+            try
+            {
+                _currentDeferred.Instance = Activator.CreateInstance(_currentDeferred.FixtureType)
+                    ?? throw new InvalidOperationException(
+                        $"Activator.CreateInstance returned null for {_currentDeferred.TypeName}.");
+            }
+            catch (Exception ex)
+            {
+                _results.Add(new TestResult
+                {
+                    Name = $"{_currentDeferred.TypeName}.{_currentDeferred.MethodName}.ctor",
+                    Passed = false,
+                    Error = $"Failed to instantiate deferred fixture: {ex}",
+                    DurationMs = 0
+                });
+                _currentDeferred = null;
+                return;
+            }
+
             if (_currentDeferred.Instance is IDeferredTestFixture fixture)
             {
                 try
@@ -104,6 +106,7 @@ public partial class IntegrationTestRunner : Node
                         Error = ex is TargetInvocationException tie ? (tie.InnerException?.ToString() ?? ex.ToString()) : ex.ToString(),
                         DurationMs = 0
                     });
+                    DisposeFixture(_currentDeferred.Instance, "deferred test");
                     _currentDeferred = null;
                     return;
                 }
@@ -127,6 +130,7 @@ public partial class IntegrationTestRunner : Node
                     Error = ex is TargetInvocationException tie ? (tie.InnerException?.ToString() ?? ex.ToString()) : ex.ToString(),
                     DurationMs = 0
                 });
+                DisposeFixture(_currentDeferred.Instance, "deferred test");
                 _currentDeferred = null;
                 return;
             }
@@ -169,14 +173,11 @@ public partial class IntegrationTestRunner : Node
                 DurationMs = sw.Elapsed.TotalMilliseconds
             });
         }
-
-        if (_currentDeferred.Instance is IDisposable disposable)
+        finally
         {
-            try { disposable.Dispose(); }
-            catch (Exception ex) { GD.PrintErr($"IntegrationTestRunner: Dispose failed for deferred test: {ex.Message}"); }
+            DisposeFixture(_currentDeferred.Instance, "deferred test");
+            _currentDeferred = null;
         }
-
-        _currentDeferred = null;
     }
 
     private static List<TestResult> RunInstantTests()
@@ -189,23 +190,6 @@ public partial class IntegrationTestRunner : Node
 
         foreach (var type in types)
         {
-            object? instance = null;
-            try
-            {
-                instance = Activator.CreateInstance(type);
-            }
-            catch (Exception ex)
-            {
-                results.Add(new TestResult
-                {
-                    Name = $"{type.Name}.ctor",
-                    Passed = false,
-                    Error = $"Failed to instantiate test fixture: {ex}",
-                    DurationMs = 0
-                });
-                continue;
-            }
-
             var methods = type.GetMethods(BindingFlags.Public | BindingFlags.Instance)
                 .Where(m => m.GetCustomAttribute<IntegrationTestAttribute>() != null)
                 .ToList();
@@ -219,6 +203,23 @@ public partial class IntegrationTestRunner : Node
                         Name = $"{type.Name}.{method.Name}",
                         Passed = false,
                         Error = "Integration test methods must not have parameters.",
+                        DurationMs = 0
+                    });
+                    continue;
+                }
+
+                object? instance;
+                try
+                {
+                    instance = Activator.CreateInstance(type);
+                }
+                catch (Exception ex)
+                {
+                    results.Add(new TestResult
+                    {
+                        Name = $"{type.Name}.{method.Name}.ctor",
+                        Passed = false,
+                        Error = $"Failed to instantiate test fixture: {ex}",
                         DurationMs = 0
                     });
                     continue;
@@ -258,16 +259,29 @@ public partial class IntegrationTestRunner : Node
                         DurationMs = sw.Elapsed.TotalMilliseconds
                     });
                 }
-            }
-
-            if (instance is IDisposable disposable)
-            {
-                try { disposable.Dispose(); }
-                catch (Exception ex) { GD.PrintErr($"IntegrationTestRunner: Dispose failed for instant test: {ex.Message}"); }
+                finally
+                {
+                    DisposeFixture(instance, "instant test");
+                }
             }
         }
 
         return results;
+    }
+
+    private static void DisposeFixture(object? instance, string kind)
+    {
+        if (instance is IDisposable disposable)
+        {
+            try
+            {
+                disposable.Dispose();
+            }
+            catch (Exception ex)
+            {
+                GD.PrintErr($"IntegrationTestRunner: Dispose failed for {kind}: {ex.Message}");
+            }
+        }
     }
 
     private void FlushResults()
@@ -501,7 +515,8 @@ public partial class IntegrationTestRunner : Node
     {
         public string TypeName { get; init; } = string.Empty;
         public string MethodName { get; init; } = string.Empty;
-        public object Instance { get; init; } = null!;
+        public Type FixtureType { get; init; } = null!;
+        public object? Instance { get; set; }
         public MethodInfo Method { get; init; } = null!;
     }
 }

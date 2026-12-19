@@ -25,7 +25,7 @@ internal class ConcurrentActionQueue
     /// </summary>
     private const int _maxReentrantDrainDepth = 100;
 
-    private readonly List<QueuedAction> _actionQueue = [];
+    private List<QueuedAction> _actionQueue = [];
     private readonly Lock _lock = new();
     private readonly ILogger _logger;
 
@@ -90,8 +90,8 @@ internal class ConcurrentActionQueue
                 if (executeBatchCount >= _maxReentrantDrainDepth)
                     throw new InvalidOperationException(
                         $"ConcurrentActionQueue exceeded max re-entrant drain depth ({_maxReentrantDrainDepth}).");
-                currentBatch = [.. _actionQueue];
-                _actionQueue.Clear();
+                currentBatch = _actionQueue;
+                _actionQueue = [];
             }
 
             for (var i = 0; i < currentBatch.Count; i++)
@@ -129,8 +129,8 @@ internal class ConcurrentActionQueue
         List<QueuedAction> discarded;
         lock (_lock)
         {
-            discarded = [.. _actionQueue];
-            _actionQueue.Clear();
+            discarded = _actionQueue;
+            _actionQueue = [];
         }
 
         var failures = InvokeDiscard(discarded);
@@ -181,5 +181,5 @@ internal class ConcurrentActionQueue
 
     private static void InvokeDiscard(QueuedAction item) => item.OnDiscard?.Invoke();
 
-    private sealed record QueuedAction(Action Action, Action? OnDiscard);
+    private readonly record struct QueuedAction(Action Action, Action? OnDiscard);
 }

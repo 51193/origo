@@ -57,14 +57,14 @@ public sealed class NullSndContext : ISndContext, ISndContextRuntime, ISndContex
     public ISndSaveOperations Save => this;
     public ISndLifecycleOperations Lifecycle => this;
     public ISndFileAccess FileAccess => NullFileAccess.Instance;
-    public IStrategyArchiveWriteAccess ArchiveFileAccess => NullArchiveFileAccess.Instance;
+    public ISndArchiveFileAccess ArchiveFileAccess => NullArchiveFileAccess.Instance;
     public IStateMachineContext StateMachineContext => this;
     public IStateMachineContainer? ProgressStateMachines => null;
     IStateMachineContainer? IStrategyContext.ProgressStateMachines => GetProgressStateMachines();
 
-    IStrategyArchiveReadAccess IStrategyReadContext.ArchiveFiles => NullArchiveReadAccess.Instance;
-    IStrategyContentReadAccess IStrategyReadContext.Content => NullContentReadAccess.Instance;
-    IStrategyArchiveWriteAccess IBeforeSaveContext.ArchiveFiles => NullArchiveFileAccess.Instance;
+    ISndArchiveReadAccess IStrategyHookContext.ArchiveFiles => NullArchiveReadAccess.Instance;
+    IStrategyContentReadAccess IStrategyHookContext.Content => NullContentReadAccess.Instance;
+    ISndArchiveFileAccess IBeforeSaveContext.ArchiveFiles => NullArchiveFileAccess.Instance;
 
     SndHookContexts ISndHookContextSource.HookContexts => new(this, this, this);
 
@@ -123,6 +123,9 @@ public sealed class NullSndContext : ISndContext, ISndContextRuntime, ISndContex
     }
 
     public IStateMachineContainer? GetProgressStateMachines() => null;
+
+    public event Action<string>? SaveCompleted { add { } remove { } }
+    public event Action<string>? LoadCompleted { add { } remove { } }
 
     public IReadOnlyList<string> ListSaves() => [];
 
@@ -190,7 +193,7 @@ public sealed class NullSndContext : ISndContext, ISndContextRuntime, ISndContex
             throw new InvalidOperationException("NullSndContext does not support file access.");
     }
 
-    private sealed class NullArchiveFileAccess : IStrategyArchiveWriteAccess
+    private sealed class NullArchiveFileAccess : ISndArchiveFileAccess
     {
         public static readonly NullArchiveFileAccess Instance = new();
 
@@ -246,7 +249,7 @@ public sealed class NullSndContext : ISndContext, ISndContextRuntime, ISndContex
             throw new InvalidOperationException("NullSndContext does not support templates.");
     }
 
-    private sealed class NullArchiveReadAccess : IStrategyArchiveReadAccess
+    private sealed class NullArchiveReadAccess : ISndArchiveReadAccess
     {
         public static readonly NullArchiveReadAccess Instance = new();
 

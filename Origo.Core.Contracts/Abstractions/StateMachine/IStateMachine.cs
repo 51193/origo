@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Origo.Core.Abstractions.StateMachine;
 
@@ -24,13 +25,7 @@ public interface IStateMachine
     ///     Runtime pop: triggers the pop strategy's <c>OnPopRuntime</c> hook
     ///     first, then pops the top element.
     /// </summary>
-    bool TryPopRuntime(out string? popped);
-
-    /// <summary>
-    ///     Quit-time pop: triggers the pop strategy's <c>OnPopBeforeQuit</c>
-    ///     hook first, then pops the top element.
-    /// </summary>
-    bool TryPopOnQuit(out string? popped);
+    bool TryPopRuntime([NotNullWhen(true)] out string? popped);
 
     /// <summary>Peeks at the top element without popping; <c>found</c> is <c>false</c> when the stack is empty.</summary>
     (bool found, string? top) Peek();
@@ -41,10 +36,18 @@ public interface IStateMachine
     IReadOnlyList<string> Snapshot();
 
     /// <summary>
-    ///     After loading from a save, invokes Push strategy <c>AfterLoad</c>
-    ///     in stack-push order once scene construction is complete.
+    ///     Quit-time pop: triggers the pop strategy's <c>OnPopBeforeQuit</c>
+    ///     hook first, then pops the top element. Internal: owned by
+    ///     <c>StateMachineContainer</c> teardown orchestration.
     /// </summary>
-    void FlushAfterLoad();
+    internal bool TryPopOnQuit([NotNullWhen(true)] out string? popped);
+
+    /// <summary>
+    ///     After loading from a save, invokes Push strategy <c>AfterLoad</c>
+    ///     in stack-push order once scene construction is complete. Internal:
+    ///     owned by <c>StateMachineContainer</c> load orchestration.
+    /// </summary>
+    internal void FlushAfterLoad();
 
     /// <summary>
     ///     Restore stack contents from a save without triggering any strategy hooks.

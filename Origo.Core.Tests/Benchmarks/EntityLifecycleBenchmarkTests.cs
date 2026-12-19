@@ -19,16 +19,16 @@ public class EntityLifecycleBenchmarkTests(ITestOutputHelper output)
     [Fact]
     public void EntityCreation_ScalingByEntityCount()
     {
-        var host = CreateBoundHost(w => w.RegisterStrategy(() => new NoopStrategy()));
         var entityCounts = new[] { 100, 500, 2000 };
 
         // JIT warmup — compile all code paths before timed measurements
-        WarmupEntityCreation(host);
+        WarmupEntityCreation(CreateBoundHost(w => w.RegisterStrategy(() => new NoopStrategy())));
 
         var rows = new List<(string, int, TimeSpan, long)>();
 
         foreach (var count in entityCounts)
         {
+            var host = CreateBoundHost(w => w.RegisterStrategy(() => new NoopStrategy()));
             var metas = new SndMetaData[count];
             for (var i = 0; i < count; i++)
                 metas[i] = CreateMeta($"E_{i}", ["perf.lifecycle"]);

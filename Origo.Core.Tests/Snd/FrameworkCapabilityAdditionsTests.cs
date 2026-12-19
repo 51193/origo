@@ -127,15 +127,15 @@ public sealed class FrameworkCapabilityAdditionsTests
     }
 
     [Fact]
-    public void ReadOnlyBlackboard_ContainsKeyReadsAndRemoveThrows()
+    public void ReadOnlyBlackboard_ContainsKeyReadsAndIsNotMutable()
     {
         var inner = new Blackboard.Blackboard();
         inner.SetValue("x", 10);
-        var ro = new ReadOnlyBlackboard(inner);
+        IReadOnlyBlackboard ro = new ReadOnlyBlackboard(inner);
 
         Assert.True(ro.ContainsKey("x"));
         Assert.False(ro.ContainsKey("y"));
-        Assert.Throws<InvalidOperationException>(() => ro.Remove("x"));
+        Assert.False(ro is IBlackboard);
     }
 
     // ── 3. ISndStrategyAccess.HasStrategy & ISndActiveStrategyAccess.HasActiveStrategy ──
@@ -196,7 +196,7 @@ public sealed class FrameworkCapabilityAdditionsTests
 
         entity.InvokeStrategy("test.cap.log_active", "ping");
 
-        var sm = session.GetSessionStateMachines().CreateOrGet(
+        var sm = session.SessionStateMachines.CreateOrGet(
             "flow", "test.cap.sm_push", "test.cap.sm_pop");
         sm.Push("active");
         sm.TryPopRuntime(out _);

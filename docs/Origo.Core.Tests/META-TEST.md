@@ -20,13 +20,24 @@ convenience. Test assemblies access internal types only through the explicit
 - `Origo.Core.Kernel` → `Origo.Core`, `Origo.GodotAdapter`, `Origo.Core.Tests`,
   `Origo.GodotAdapter.Tests`, `Origo.GodotAdapter.Integration.Tests`,
   `Origo.TestSupport`, `Origo.ConsoleBridge.Tests`
-- `Origo.Core.Contracts` → `Origo.Core.Kernel`, `Origo.Core.Tests`, `Origo.TestSupport`
+- `Origo.Core.Contracts` → `Origo.Core.Kernel`, `Origo.GodotAdapter`,
+  `Origo.Core.Tests`, `Origo.GodotAdapter.Tests`,
+  `Origo.GodotAdapter.Integration.Tests`, `Origo.SourceGeneration.Tests`,
+  `Origo.TestSupport`
+- `Origo.Core` → *(none)*
 - `Origo.GodotAdapter` → `Origo.GodotAdapter.Tests`, `Origo.GodotAdapter.Integration.Tests`
-- `Origo.ConsoleBridge` → `Origo.ConsoleBridge.Tests`
+- `Origo.ConsoleBridge` → *(none)*
+- `Origo.SourceGeneration` → *(none)*
+- `Origo.TestSupport` → `Origo.Core.Tests`, `Origo.GodotAdapter.Tests`
+- `ApiInventoryTool` → `ApiInventoryTool.Tests`
+- `Origo.EvolutionDemo.Analysis` → `Origo.EvolutionDemo.Analysis.Tests`
 
+Production allowlists are enforced mechanically by
+`ApiDocumentationGuardrailTests.ProductionProjects_InternalsVisibleTo_MatchDocumentedAllowlist`.
 Any new `InternalsVisibleTo` grant requires an explicit justification in the
-owning `.csproj` and a review check confirming it does not leak kernel types
-into consumer-facing assemblies.
+owning `.csproj`, an update to both this list and the guardrail test, and a
+review check confirming it does not leak kernel types into consumer-facing
+assemblies.
 
 ## 3. Namespace Convention
 

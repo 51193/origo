@@ -45,7 +45,7 @@ internal static class MetaDataPairsCodec
         Dictionary<string, TValue> pairs,
         Func<DataSourceNode, TValue> readValue)
     {
-        if (!node.TryGetValue(_pairsKey, out var pairsNode) || pairsNode is null || pairsNode.IsNull)
+        if (!node.TryGetValue(_pairsKey, out var pairsNode))
             return;
 
         if (pairsNode.Kind != DataSourceNodeKind.Map)

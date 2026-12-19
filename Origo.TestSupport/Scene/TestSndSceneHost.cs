@@ -123,6 +123,7 @@ public sealed class DummySndEntity : ISndEntity
     public ISessionRun OwningSession { get; set; } = null!;
 
     private readonly Dictionary<string, object?> _data = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, object> _transients = new(StringComparer.Ordinal);
 
     /// <summary>Stable entity name used by the host and by name-based lookups.</summary>
     public readonly string EntityName;
@@ -172,14 +173,30 @@ public sealed class DummySndEntity : ISndEntity
     public IReadOnlyCollection<string> GetDataKeys() => [.. _data.Keys];
 
     /// <inheritdoc/>
-    public void MountObserverStrategy(string targetName, string observerIndex) { }
+    public void SetTransient<T>(string key, T value) where T : notnull => _transients[key] = value;
 
     /// <inheritdoc/>
-    public void UnmountObserverStrategy(string targetName, string observerIndex) { }
+    public bool TryGetTransient<T>(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out T? value)
+    {
+        if (_transients.TryGetValue(key, out var stored) && stored is T typed)
+        {
+            value = typed;
+            return true;
+        }
+
+        value = default;
+        return false;
+    }
+
+    /// <inheritdoc/>
+    public bool RemoveTransient(string key) => _transients.Remove(key);
+
     /// <inheritdoc/>
     public void MountObserverStrategy(ISndEntity target, string observerIndex) { }
     /// <inheritdoc/>
     public void UnmountObserverStrategy(ISndEntity target, string observerIndex) { }
+    /// <inheritdoc/>
+    public bool HasObserverStrategy(ISndEntity target, string observerIndex) => false;
 
     /// <inheritdoc/>
     public INodeHandle GetNode(string name) => throw new InvalidOperationException($"Node '{name}' not found.");

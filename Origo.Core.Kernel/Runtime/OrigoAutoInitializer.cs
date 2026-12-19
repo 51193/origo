@@ -10,6 +10,7 @@ using Origo.Core.Abstractions.Logging;
 using Origo.Core.DataSource;
 using Origo.Core.Logging;
 using Origo.Core.Snd;
+using Origo.Core.Snd.Metadata;
 using Origo.Core.Snd.Scene;
 using Origo.Core.Snd.Strategy;
 
@@ -70,6 +71,44 @@ internal static class OrigoAutoInitializer
     }
 
     /// <summary>
+    ///     Reads and resolves an array of <see cref="SndMetaData" /> from a JSON
+    ///     configuration file without mutating any live session. Used both by
+    ///     <see cref="LoadAndSpawnFromFile" /> and by workflows that pre-validate
+    ///     the target scene before tearing down the current run.
+    /// </summary>
+    public static IReadOnlyList<SndMetaData> LoadMetaListFromConfigFile(
+        string filePath,
+        SndWorld sndWorld,
+        IDataSourceIoGateway dataSourceIo,
+        ILogger logger)
+    {
+        ArgumentNullException.ThrowIfNull(sndWorld);
+        ArgumentNullException.ThrowIfNull(dataSourceIo);
+        ArgumentNullException.ThrowIfNull(logger);
+
+        if (string.IsNullOrWhiteSpace(filePath))
+        {
+            var ex = new ArgumentException("Config file path cannot be null or whitespace.", nameof(filePath));
+            logger.Log(LogLevel.Error, _logTag, new LogMessageBuilder()
+                .AddContext("filePath", filePath)
+                .Build($"Invalid config path: {ex.Message}"));
+            throw ex;
+        }
+
+        using var root = ReadConfigFile(filePath, dataSourceIo, logger);
+        if (root.Kind != DataSourceNodeKind.Array)
+        {
+            var ex = new InvalidOperationException($"Config file '{filePath}' must be a JSON array.");
+            logger.Log(LogLevel.Error, _logTag, new LogMessageBuilder()
+                .AddContext("filePath", filePath)
+                .Build($"Config json root is not array: {ex.Message}"));
+            throw ex;
+        }
+
+        return sndWorld.ResolveMetaListFromJsonArray(root);
+    }
+
+    /// <summary>
     ///     Reads an array of SndMetaData from a single JSON file and bulk-spawns them into the current session
     ///     via <see cref="ISessionRun" />. Supports both complete SndMetaData objects and template reference shorthands.
     /// </summary>
@@ -86,30 +125,25 @@ internal static class OrigoAutoInitializer
         ArgumentNullException.ThrowIfNull(dataSourceIo);
         var watch = Stopwatch.StartNew();
 
-        if (string.IsNullOrWhiteSpace(filePath))
-        {
-            var ex = new ArgumentException("Config file path cannot be null or whitespace.", nameof(filePath));
-            logger.Log(LogLevel.Error, _logTag, new LogMessageBuilder()
-                .AddContext("filePath", filePath)
-                .Build($"Invalid config path: {ex.Message}"));
-            throw ex;
-        }
+        var metaList = LoadMetaListFromConfigFile(filePath, sndWorld, dataSourceIo, logger);
+        return SpawnResolvedMetaList(metaList, session, filePath, logger, watch);
+    }
 
-        var root = ReadConfigFile(filePath, dataSourceIo, logger);
+    internal static int SpawnResolvedMetaList(
+        IReadOnlyList<SndMetaData> metaList,
+        ISessionRun session,
+        string filePath,
+        ILogger logger,
+        Stopwatch watch)
+    {
+        session.SpawnMany([.. metaList]);
 
-        using (root)
-        {
-            if (root.Kind != DataSourceNodeKind.Array)
-            {
-                var ex = new InvalidOperationException($"Config file '{filePath}' must be a JSON array.");
-                logger.Log(LogLevel.Error, _logTag, new LogMessageBuilder()
-                    .AddContext("filePath", filePath)
-                    .Build($"Config json root is not array: {ex.Message}"));
-                throw ex;
-            }
-
-            return SpawnFromJsonArray(root, sndWorld, session, filePath, logger, watch);
-        }
+        watch.Stop();
+        logger.Log(LogLevel.Info, _logTag, new LogMessageBuilder()
+            .SetElapsedMs(watch.Elapsed.TotalMilliseconds)
+            .AddContext("filePath", filePath)
+            .Build($"Spawned entities from config: {metaList.Count}."));
+        return metaList.Count;
     }
 
     private static Type[] GetAssemblyTypes(Assembly assembly, ILogger logger)
@@ -139,7 +173,7 @@ internal static class OrigoAutoInitializer
         var registered = 0;
         foreach (var type in types)
         {
-            if (type.IsAbstract || !baseType.IsAssignableFrom(type))
+            if (type.IsAbstract || type.ContainsGenericParameters || !baseType.IsAssignableFrom(type))
                 continue;
             if (type.GetConstructor(Type.EmptyTypes) is null)
             {
@@ -191,25 +225,6 @@ internal static class OrigoAutoInitializer
                 .Build($"Config file not found: {notFound.Message}"));
             throw notFound;
         }
-    }
-
-    private static int SpawnFromJsonArray(
-        DataSourceNode root,
-        SndWorld sndWorld,
-        ISessionRun session,
-        string filePath,
-        ILogger logger,
-        Stopwatch watch)
-    {
-        var metaList = sndWorld.ResolveMetaListFromJsonArray(root);
-        session.SpawnMany([.. metaList]);
-
-        watch.Stop();
-        logger.Log(LogLevel.Info, _logTag, new LogMessageBuilder()
-            .SetElapsedMs(watch.Elapsed.TotalMilliseconds)
-            .AddContext("filePath", filePath)
-            .Build($"Spawned entities from config: {metaList.Count}."));
-        return metaList.Count;
     }
 
     private static bool ShouldSkipAssembly(Assembly assembly, string[] skipPrefixes)

@@ -13,10 +13,10 @@ Defines the string-stack state machine system. The state machine only stores str
 | `PushStrategyIndex` / `PopStrategyIndex` | Associated strategy indices |
 | `Push(value)` | Push onto stack |
 | `TryPopRuntime(out popped)` | Runtime pop: first triggers the pop strategy's `OnPopRuntime` hook, then pops |
-| `TryPopOnQuit(out popped)` | Exit pop: first triggers the pop strategy's `OnPopBeforeQuit` hook, then pops |
+| `TryPopOnQuit(out popped)` | Exit pop: first triggers the pop strategy's `OnPopBeforeQuit` hook, then pops (`internal` — framework teardown only) |
 | `Peek()` | View stack top |
 | `Snapshot()` | Bottom-to-top snapshot |
-| `FlushAfterLoad()` | Replay Push AfterLoad hooks in insertion order |
+| `FlushAfterLoad()` | Replay Push AfterLoad hooks in insertion order (`internal` — framework load pipeline only) |
 | `RestoreStackWithoutHooks(list)` | Restore from save, no hooks triggered (`internal` — reserved for the framework's deserialization path; business code must use `Push`) |
 
 ## IStateMachineContext Members
@@ -45,7 +45,7 @@ The two pop paths trigger different strategy hook semantics. Runtime pop trigger
 `SessionStateMachineContext` is a concrete implementation class defined in the `Origo.Core.Runtime.Lifecycle` namespace, not part of the Abstractions-layer interface contract. External code only needs to depend on the `IStateMachineContext` interface. Session-level context binding is performed internally by `SessionManager` when constructing `SessionRun`.
 
 ### Why IStateMachineContainer is needed
-`StateMachineContainer` is a concrete type (in `Runtime.StateMachine`); if `ISessionRun.GetSessionStateMachines()` returned it directly, `ISessionRun` (Abstractions layer) would depend on a Runtime-layer concrete type — violating the dependency direction. Introducing the `IStateMachineContainer` interface:
+`StateMachineContainer` is a concrete type (in `Runtime.StateMachine`); if `ISessionRun.SessionStateMachines` returned it directly, `ISessionRun` (Abstractions layer) would depend on a Runtime-layer concrete type — violating the dependency direction. Introducing the `IStateMachineContainer` interface:
 
 - Strategy code obtaining the container via `ISessionRun` depends only on the Abstractions layer
 - The concrete implementation `StateMachineContainer` keeps its internal methods (`FlushAllAfterLoad`, `SerializeToNode`) for Runtime-layer internal code

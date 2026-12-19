@@ -17,6 +17,7 @@ Defines abstract interfaces for session management. `ISessionManager` and `ISess
 | `Contains(key)` | Check if session exists |
 | `CreateBackgroundSession(key, levelId, syncProcess)` | Create background level session |
 | `DestroySession(key)` | Dispose and remove session |
+| `ForegroundSessionChanged` | Event raised when the foreground session is torn down or a new foreground finishes loading |
 
 Frame processing and the end-of-frame kill sweep are kernel-internal (`ISessionManagerFrameDriver`) and are driven by `IOrigoFrameDriver.DriveFrame`; they are not part of the public session contract.
 
@@ -27,7 +28,7 @@ Frame processing and the end-of-frame kill sweep are kernel-internal (`ISessionM
 | `SessionBlackboard` | Session-level blackboard |
 | `LevelId` | Level unique identifier |
 | `IsFrontSession` | Whether this is the foreground session |
-| `GetSessionStateMachines()` | Session-level state machine container; mutations are phase-checked while a `BeforeSave`/`BeforeQuit` phase is active |
+| `SessionStateMachines` | Session-level state machine container; mutations are phase-checked while a `BeforeSave`/`BeforeQuit` phase is active |
 | `SessionManager` | Owning ISessionManager for cross-session access |
 | `FindByName(name)` | Find entity by name in current session |
 | `GetEntities()` | All alive entities in current session |
@@ -42,8 +43,8 @@ Frame processing and the end-of-frame kill sweep are kernel-internal (`ISessionM
 ### Why ISessionRun/ISessionManager in Abstractions layer
 Defined here so `ISndEntity.OwningSession` can reference `ISessionRun` without depending on Runtime layer. Concrete implementations remain in Runtime.
 
-### Why GetSessionStateMachines() returns IStateMachineContainer
-Returns the Abstractions-layer interface, not concrete `StateMachineContainer`, maintaining abstraction consistency. The interface implementation returns a phase-checked proxy: while a `BeforeSave`/`BeforeQuit` phase is active, including runtime hooks invoked from that phase, reads stay available while container and machine mutations throw. State-machine quit hooks (`OnPopBeforeQuit`) run under the same guard. `SaveCoordinator` uses the internal concrete accessor to serialize the session container after the hooks.
+### Why SessionStateMachines returns IStateMachineContainer
+Returns the Abstractions-layer interface, not concrete `StateMachineContainer`, maintaining abstraction consistency (`ISessionRun` also extends `ISndSceneReadAccess` so read-only scene queries share one contract). The interface implementation returns a phase-checked proxy: while a `BeforeSave`/`BeforeQuit` phase is active, including runtime hooks invoked from that phase, reads stay available while container and machine mutations throw. State-machine quit hooks (`OnPopBeforeQuit`) run under the same guard. `SaveCoordinator` uses the internal concrete accessor to serialize the session container after the hooks.
 
 ### Why CanCreateSessions property
 `EmptySessionManager` (Null Object) violates LSP when its `CreateBackgroundSession` throws. `CanCreateSessions` lets consumers check capability first.

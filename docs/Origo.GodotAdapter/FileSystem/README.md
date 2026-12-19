@@ -24,14 +24,14 @@ A thin facade that delegates all `IFileSystem` methods to the appropriate static
 
 - **ReadAllText**: `FileAccess.Open(path, Read)` → `GetAsText()`
 - **WriteAllText**: ensures the parent directory exists (`DirAccess.MakeDirRecursiveAbsolute`) before `FileAccess.Open(path, Write)` → `StoreString(content)`; nested-path writes match the in-memory file-system double
-- **Copy**: ReadAllText + WriteAllText (simple copy, suitable for small files; large file copies can be optimized at a higher level)
+- **Copy**: streaming 64 KB byte copies (`GetBuffer` / `StoreBuffer`) with explicit EOF, error, and `Flush()` checks
 - **Delete**: `DirAccess.RemoveAbsolute(path)`
 
 ### GodotDirectoryOperations
 
 - **Create**: `DirAccess.MakeDirRecursiveAbsolute`
 - **EnumerateFiles**: Supports `*pattern` suffix filtering and recursive mode, including hidden (dot-prefixed) files such as the `.write_in_progress` marker
-- **DeleteRecursive**: Clears directory contents (recursively deletes files and subdirectories, including hidden files), then best-effort removes the directory container itself through its parent handle (falls back to leaving the empty container when the engine holds an fd)
+- **DeleteRecursive**: Unlinks symlink directories without recursing into symlink targets, recursively clears regular directory contents (including hidden files), then removes the empty container via parent handle → `DirAccess.RemoveAbsolute` → `Directory.Delete(osPath, recursive: false)`, throwing `IOException` fail-fast if the container still exists
 - **Rename**: Opens the parent directory then calls `DirAccess.Rename`
 
 ## Design Decisions
@@ -44,15 +44,13 @@ A single `GodotFileSystem` class containing all implementation details would be 
 
 Godot directory rename/move operations require opening the target's parent directory, then executing `DirAccess.Rename` on the full path. File-level rename also requires directory operations under the hood, hence it resides in `GodotDirectoryOperations`.
 
-### Why Copy uses read-then-write instead of streaming
+### Why Copy uses streaming byte chunks
 
-Current save files (JSON, map) are small (KB-level), and read-then-write is simple and reliable. If large resource file copying is needed in the future, streaming can be introduced at a higher level (e.g., `SaveStorageFacade`) without modifying the low-level interface.
+`GodotFileOperations.Copy` streams 64 KB chunks via `GetBuffer` / `StoreBuffer` rather than loading entire files as UTF-8 text. That preserves arbitrary binary payloads (including non-UTF-8 files in `extra/`), keeps peak memory bounded, and checks both `GetError()` and `Flush()` fail-fast.
 
-### Why DeleteRecursive Best-Effort Removes the Directory Container
+### Why DeleteRecursive Fails Fast on Container Removal
 
-Godot's `DirAccess.Remove`/`RemoveAbsolute` is unreliable for `user://` paths within the editor process: the engine holds file descriptors to directories created at runtime, so container removal can return `Error.Failed` even after all contents have been cleared. Container removal is therefore best-effort: it first removes the container through the parent handle, and on failure falls back to leaving the empty container — an empty container is harmless and is naturally overwritten by subsequent save operations.
-
-In headless and exported-game processes (which hold no fd) the removal succeeds, keeping the adapter consistent with the `IFileSystem.DeleteDirectory` contract and preventing `SaveAtomicWriter.SwapSnapshotDirectory` from failing its rename when a stale empty `.bak` container already exists at the destination. The implementation reuses the parent-handle + relative-name mechanism already proven by the integration-test runner, using only `System.IO` exception types (`IOException` / `DirectoryNotFoundException`) without introducing file-system API dependencies.
+A leftover empty container (such as a stale `.bak` slot on Windows or a failed `current/` cleanup) breaks subsequent atomic snapshot renames in `SaveAtomicWriter`. `DeleteRecursive` therefore removes the container through the parent `DirAccess` handle first, falls back to `DirAccess.RemoveAbsolute` and `System.IO.Directory.Delete(osPath, recursive: false)` (never recursing across symlinks), and throws `IOException` if the directory still exists instead of silently leaving stale state behind.
 
 ---
 [↑ Back to Origo.GodotAdapter](../README.md)

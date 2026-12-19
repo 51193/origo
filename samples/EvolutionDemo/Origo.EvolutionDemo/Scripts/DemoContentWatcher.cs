@@ -46,28 +46,23 @@ public partial class DemoContentWatcher : Node
 
     private void ReloadIfChanged()
     {
-        if (!Directory.Exists(_directory))
+        if (!TryReadContentFiles(_directory, out var files, out var texts))
             return;
-        var files = Directory.GetFiles(_directory, "*.json")
-            .OrderBy(static file => file, StringComparer.Ordinal)
-            .ToArray();
-        var texts = new List<string>(files.Length);
+
         var hashBuilder = new StringBuilder();
-        foreach (var file in files)
-        {
-            var text = File.ReadAllText(file);
-            texts.Add(text);
-            hashBuilder.Append(file).Append('|').Append(text).Append('\n');
-        }
+        for (var i = 0; i < files.Length; i++)
+            hashBuilder.Append(files[i]).Append('|').Append(texts[i]).Append('\n');
 
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(hashBuilder.ToString())));
         if ((_loaded && string.Equals(hash, _lastHash, StringComparison.Ordinal))
             || string.Equals(hash, _failedHash, StringComparison.Ordinal))
             return;
+        if (_session.Boxes.Count == 0)
+            return;
+
         try
         {
-            var runtime = _session.Runtime;
-            runtime.ApplyExternalPacks(texts, DemoMechanicHandlers.Validate);
+            _session.SetExternalPacks(texts);
         }
         catch
         {
@@ -81,11 +76,57 @@ public partial class DemoContentWatcher : Node
         GD.Print($"CONTENT_RELOAD_OK files={files.Length} hash={hash[..12]}");
     }
 
+    private static bool TryReadContentFiles(string directory, out string[] files, out List<string> texts)
+    {
+        if (directory.StartsWith("res://", StringComparison.Ordinal)
+            || directory.StartsWith("user://", StringComparison.Ordinal))
+        {
+            using var dir = DirAccess.Open(directory);
+            if (dir is null)
+            {
+                files = [];
+                texts = [];
+                return false;
+            }
+
+            var prefix = directory.EndsWith('/') ? directory : directory + "/";
+            files = dir.GetFiles()
+                .Where(static name => name.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+                .Select(name => prefix + name)
+                .OrderBy(static file => file, StringComparer.Ordinal)
+                .ToArray();
+            texts = new List<string>(files.Length);
+            foreach (var file in files)
+            {
+                using var handle = Godot.FileAccess.Open(file, Godot.FileAccess.ModeFlags.Read)
+                    ?? throw new IOException($"Cannot read content pack '{file}': {Godot.FileAccess.GetOpenError()}");
+                texts.Add(handle.GetAsText());
+            }
+
+            return true;
+        }
+
+        if (!Directory.Exists(directory))
+        {
+            files = [];
+            texts = [];
+            return false;
+        }
+
+        files = Directory.GetFiles(directory, "*.json")
+            .OrderBy(static file => file, StringComparer.Ordinal)
+            .ToArray();
+        texts = new List<string>(files.Length);
+        foreach (var file in files)
+            texts.Add(File.ReadAllText(file));
+        return true;
+    }
+
     private static string ResolveDirectory()
     {
         var overrideDir = OS.GetEnvironment("ORIGO_DEMO_CONTENT_DIR");
         if (!string.IsNullOrWhiteSpace(overrideDir))
             return overrideDir;
-        return ProjectSettings.GlobalizePath("res://Content");
+        return "res://Content";
     }
 }

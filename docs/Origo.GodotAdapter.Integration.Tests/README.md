@@ -54,8 +54,8 @@ Integration tests use a custom lightweight runner rather than xUnit:
 | GodotDirectoryOperationsIntegrationTests | `Tests/GodotDirectoryOperationsIntegrationTests.cs` | 10 | `GodotDirectoryOperations` (Create/Exists/EnumerateFiles/Recursive/EnumerateDirectories/DeleteRecursive, hidden-file enumeration/deletion) |
 | GodotNodeHandleIntegrationTests | `Tests/GodotNodeHandleIntegrationTests.cs` | 8 | `GodotNodeHandle` (Name cache, Free, SetVisible for CanvasItem/Node3D, UnsafeGetNode) |
 | GodotSndManagerInitializationTests | `Tests/GodotSndManagerInitializationTests.cs` | 6 | `GodotSndManager.BindRuntimeDependencies` / `BindContext` (null guards, chained bind flow); unbound entity operations throw the NotReady contract error instead of NRE |
-| GodotSndEntityIntegrationTests | `Tests/GodotSndEntityIntegrationTests.cs` | 11 | `GodotSndEntity` (construction null guards, SetData/GetData/TryGetData, type safety, fail-fast after release) |
-| GodotSndManagerIntegrationTests | `Tests/GodotSndManagerIntegrationTests.cs` | 9 | `GodotSndManager` (BindRuntimeDeps double bind guard, BindContext order guard, null context/view guards, ProcessAll empty list) |
+| GodotSndEntityIntegrationTests | `Tests/GodotSndEntityIntegrationTests.cs` | 12 | `GodotSndEntity` (construction null guards, SetData/GetData/TryGetData, type safety, fail-fast after release, outer facade identity in strategy hooks) |
+| GodotSndManagerIntegrationTests | `Tests/GodotSndManagerIntegrationTests.cs` | 11 | `GodotSndManager` (BindRuntimeDeps double bind guard, BindContext order guard, null context/view guards, ProcessAll empty list without sealing registration, RemoveAllEntities packed-scene cache cleanup) |
 | GodotSndManagerCreationIntegrationTests | `Tests/GodotSndManagerCreationIntegrationTests.cs` | 5 | `GodotSndManager` (CreateEntity/RemoveEntity/BuildMetaList/RequestKillEntity/GetEntities) |
 | GodotPackedSceneNodeFactoryIntegrationTests | `Tests/GodotPackedSceneNodeFactoryIntegrationTests.cs` | 6 | `GodotPackedSceneNodeFactory` (valid/invalid scene loading, child node adding, cache reuse, up-front rejection of blank and Godot-invalid node names) |
 | OrigoAutoHostBootstrapIntegrationTests | `Tests/OrigoAutoHostBootstrapIntegrationTests.cs` | 3 | `OrigoAutoHost` full `_Ready()` startup (Runtime/SndManager/ConsoleChannels, Runtime.Meta.Version aligned with the assembly informational version) |
@@ -67,7 +67,7 @@ Integration tests use a custom lightweight runner rather than xUnit:
 | ObserverSaveReloadIntegrationTests | `Tests/ObserverSaveReloadIntegrationTests.cs` | 3 | Observer bindings restored across save/load; session destroy fires OnUnmounted |
 | UserDataCleanupIntegrationTests | `Tests/UserDataCleanupIntegrationTests.cs` | 5 | Pre-test user:// cleanup: leftover write markers / prefixed artifacts removed, non-test and Godot system content preserved, idempotent |
 | GodotSndManagerExitTreeIntegrationTests | `Tests/GodotSndManagerExitTreeIntegrationTests.cs` | 2 | `GodotSndManager._ExitTree` out-of-contract cleanup: removing the manager node directly leaves no strategy-pool reference leaks on the Core side, and strategy release still runs when `OnUnmounted` throws |
-| OrigoDefaultEntryExitTreeIntegrationTests | `Tests/OrigoDefaultEntryExitTreeIntegrationTests.cs` | 1 | Normal `OrigoDefaultEntry` exit must run the foreground entity `BeforeQuit` hook exactly once |
+| OrigoDefaultEntryExitTreeIntegrationTests | `Tests/OrigoDefaultEntryExitTreeIntegrationTests.cs` | 3 | Normal `OrigoDefaultEntry` exit runs foreground `BeforeQuit` once; `NotificationWMCloseRequest` skips shutdown when `AutoAcceptQuit` is `false` and shuts down idempotently once when `true` |
 | OrigoDefaultEntryBootstrapFailureTests | `Tests/OrigoDefaultEntryBootstrapFailureTests.cs` | 1 | `OrigoDefaultEntry` derived entry failure after base._Ready(): the next frame must fail fast instead of driving a half-initialized runtime |
 | OrigoDefaultEntryContextIntegrationTests | `Tests/OrigoDefaultEntryContextIntegrationTests.cs` | 1 | `OrigoDefaultEntry.Context` exposes the SndContext after successful startup and shares the same instance with `ConfigureSaveMetadataContributors` |
 | OrigoDefaultEntryStrategyRegistrationIntegrationTests | `Tests/OrigoDefaultEntryStrategyRegistrationIntegrationTests.cs` | 1 | A derived entry overrides `ConfigureStrategies` to register a strategy manually before `Bootstrap` seals the registry |
@@ -157,8 +157,7 @@ Origo.GodotAdapter.Integration.Tests/
   (a `<Project Sdk="...">` reference is not a `PackageReference`); bump it together with the
   adapter and consumer pins. `scripts/bash/godot-test.sh`, `scripts/bash/package-consumer-smoke.sh`, and
   `scripts/bash/validate-release-packages.sh` fail when the pins drift
-- **Godot engine binary**: CI script auto-downloads matching binary after parsing SDK version from `.csproj`,
-  no separate version tracking file needed
+- **Godot engine binary**: `scripts/bash/download-godot.sh` parses the SDK version from `Origo.GodotAdapter/Origo.GodotAdapter.csproj`, verifies the downloaded archive against the pinned SHA-512 digest in `scripts/bash/godot-binaries.sha512`, and caches it under `.godot_binary/`. Bump `godot-binaries.sha512` whenever the `Godot.NET.Sdk` pin advances
 
 ## Complementarity with Unit Tests
 

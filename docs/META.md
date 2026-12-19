@@ -14,9 +14,9 @@
 
 Do not duplicate full public signature tables or per-`[Fact]` test method tables into hand-written Markdown where they can silently drift.
 
-## Bounded Shell Compatibility Exception
+## Shell Boundary Note
 
-`Origo.Core`, `Origo.Core.Contracts`, `Origo.GodotAdapter`, and `Origo.ConsoleBridge` are 0.1.x shell packages that promise source/behavior compatibility, except for maintainer-approved pre-1.0 breaking changes recorded in `tools/ApiInventoryTool/shell-api-approved-breaks.json`; the kernel implementation assembly shipped inside `Origo.Core` and nightly builds make no consumer compatibility promise. The exception covers only shell contracts, kernel-shell ports, and compatibility tests; it never relaxes fail-fast, single-access-path, or architectural isolation rules. See [shell-kernel-boundary](architecture/shell-kernel-boundary.md), [shell-api-baseline](architecture/shell-api-baseline.md), and [release-process](release-process.md).
+`Origo.Core`, `Origo.Core.Contracts`, `Origo.GodotAdapter`, and `Origo.ConsoleBridge` form the public shell surface tracked in `tools/ApiInventoryTool/shell-api-baseline.json`; `Origo.Core.Kernel` is the internal implementation assembly embedded inside `Origo.Core` and exports no public types. While Origo is pre-1.0, breaking shell changes are made cleanly without compatibility shims and recorded in `CHANGELOG.md` prefixed with `BREAKING:`. See [shell-kernel-boundary](architecture/shell-kernel-boundary.md), [shell-api-baseline](architecture/shell-api-baseline.md), and [release-process](release-process.md).
 
 ## Framework vs Sample Demo Documentation
 
@@ -114,11 +114,11 @@ Pull-request scope, blind audit, remediation, evidence, and merge rules are owne
 
 ## Layered Test Checks
 
-Use `bash scripts/bash/check.sh` (or `scripts/powershell/check.ps1`) in `plan`, `quick`, `affected`, or `full` mode:
+Use `bash scripts/bash/check.sh` in `plan`, `quick`, `affected`, or `full` mode:
 
 - **`quick`**: requires explicit `--project` and `--filter` (excluding `Benchmark`), disables Coverlet (`-p:CollectCoverage=false`), reports `coverage: not-measured`, and fails explicitly if `0` tests execute.
-- **`affected`**: computes reverse dependency closure over the MSBuild-evaluated project graph (including analyzer/source-generator edges) plus shared impact contracts (`Directory.Build.props`, `global.json`, `Origo.sln`, `.editorconfig`, `AGENTS.md`, `scripts/`, `.github/`, and Godot assets), running full non-Benchmark suites with their ≥ 90% Coverlet gates.
-- **`full`**: runs `ci.sh` / `ci.ps1` followed by commit lint. Unknown paths, empty selections, stale plan fingerprints, and `docs/` changes stop and require `full`.
+- **`affected`**: computes reverse dependency closure over the MSBuild-evaluated project graph (including analyzer/source-generator edges) plus shared impact contracts (`Directory.Build.props`, `Directory.Packages.props`, `Directory.Test.props`, `global.json`, `Origo.sln`, `.editorconfig`, `AGENTS.md`, `scripts/`, `.github/`, and Godot assets), running full non-Benchmark suites with their ≥ 90% minimum Coverlet gates.
+- **`full`**: runs `ci.sh` followed by commit lint. Unknown paths, empty selections, stale plan fingerprints, and `docs/` changes stop and require `full`.
 
 ## Directory Structure Conventions
 
@@ -152,11 +152,11 @@ Playable consumer demos and their local analysis/logic suites live under `sample
 Configure the machine to match the repository — never downgrade or edit `global.json`:
 
 1. `global.json` is the single authority for the required .NET SDK feature band.
-2. Run `bash scripts/bash/install-dotnet.sh` (or `scripts/powershell/install-dotnet.ps1` on Windows). It installs and validates the pinned SDK (`DOTNET_INSTALL_DIR` wins, an existing repo-local `.dotnet/` is refreshed, otherwise `$HOME/.dotnet` is used, falling back to `.dotnet/` with the tracked `./dotnet` wrapper when `$HOME/.dotnet` is read-only).
-3. Repository scripts source `scripts/bash/dotnet-env.sh` to select and validate that SDK against `global.json` before running commands. Do not substitute ad-hoc `PATH` / `DOTNET_ROOT` / `NUGET_PACKAGES` shell exports.
-4. `scripts/bash/download-godot.sh` (and `download-godot.ps1`) parses `Godot.NET.Sdk` from `Origo.GodotAdapter/Origo.GodotAdapter.csproj` and caches the matching engine binary under `.godot_binary/`.
+2. Run `bash scripts/bash/install-dotnet.sh` (on Windows, run from Git Bash; it automatically invokes Microsoft's `dotnet-install.ps1`). It installs and validates the pinned SDK (`DOTNET_INSTALL_DIR` wins, an existing repo-local `.dotnet/` is refreshed, otherwise `$HOME/.dotnet` is used, falling back to `.dotnet/` with the tracked `./dotnet` wrapper when `$HOME/.dotnet` is read-only).
+3. Repository scripts source `scripts/bash/dotnet-env.sh` to select and validate that SDK against `global.json` before running commands, and `scripts/bash/python-env.sh` to resolve Python 3.10+. Do not substitute ad-hoc `PATH` / `DOTNET_ROOT` / `NUGET_PACKAGES` shell exports.
+4. `scripts/bash/download-godot.sh` parses `Godot.NET.Sdk` from `Origo.GodotAdapter/Origo.GodotAdapter.csproj`, verifies the downloaded archive against `scripts/bash/godot-binaries.sha512`, and caches the matching engine binary under `.godot_binary/`. Update `scripts/bash/godot-binaries.sha512` alongside the SDK pin on Godot upgrades.
 
-Scripts are grouped by language under `scripts/bash/`, `scripts/powershell/`, and `scripts/python/`; the Bash and PowerShell suites implement the same development gate sequence without invoking each other (verified by `scripts/bash/test-dev-suite.sh`). See [scripts/README.md](../scripts/README.md) and [Windows Development](usage/windows-development.md).
+Scripts are grouped by language under `scripts/bash/` and `scripts/python/`. See [scripts/README.md](../scripts/README.md) and [Windows Development](usage/windows-development.md).
 
 ## Local Agent Work Buffer
 
@@ -179,7 +179,7 @@ bash scripts/bash/docs.sh generate
 bash scripts/bash/docs.sh check
 ```
 
-`docs.sh check` (and `scripts/powershell/docs.ps1 check`) validates generated freshness, Markdown link targets and local heading anchors across root Markdown files, `docs/`, `scripts/README.md`, and `.github/`, orphan-document reachability from `docs/README.md`, contractual counts (`validate_counts()`), and summary-doc anti-brittle patterns (`SUMMARY_DOCS`). `.githooks/pre-commit` checks both staged generated artifacts and the worktree; `scripts/bash/test-docs.sh` runs `docs_generate_test.py` plus `docs.sh check` in the normal lint gate.
+`docs.sh check` validates generated freshness, Markdown link targets and local heading anchors across root Markdown files, `docs/`, `scripts/README.md`, and `.github/`, orphan-document reachability from `docs/README.md`, contractual counts (`validate_counts()`), and summary-doc anti-brittle patterns (`SUMMARY_DOCS`). `.githooks/pre-commit` checks both staged generated artifacts and the worktree; `scripts/bash/test-docs.sh` runs `docs_generate_test.py` plus `docs.sh check` in the normal lint gate.
 
 When extending generated or checked documentation in `scripts/python/docs_generate.py`:
 - Register new generated pages in `GENERATED_ARTIFACTS` and document them in `docs/generated/README.md`.

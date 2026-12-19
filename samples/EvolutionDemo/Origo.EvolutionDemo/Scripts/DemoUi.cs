@@ -578,19 +578,26 @@ public partial class DemoUi : CanvasLayer
         SwitchToBox(next);
     }
 
+    private int _nextBoxSequence = 1;
+
     private void CreateBox(bool restricted, bool manual = false)
     {
-        var count = _entry.Session.Boxes.Count;
         var profile = _entry.Session.DefaultProfile;
-        var id = "box_" + (count + 1);
+        var prefix = restricted ? "forage_" : "box_";
         if (restricted)
         {
-            id = "forage_" + (count + 1);
             profile = BoxUnlockProfile.Create(
                 "forage",
                 profile.UnlockIds.Where(static unlock =>
                     !unlock.Contains("predation", StringComparison.Ordinal)));
         }
+
+        string id;
+        do
+        {
+            id = prefix + _nextBoxSequence++.ToString(CultureInfo.InvariantCulture);
+        }
+        while (_entry.Session.TryGetBox(id) is not null);
 
         _entry.Session.CreateBackgroundBox(id, profile, Random.Shared.Next(1, int.MaxValue),
             manualInitialPopulation: manual);
@@ -925,8 +932,15 @@ public partial class DemoUi : CanvasLayer
             _sandboxSettingsBaseline = _settingsDraft.Clone();
         if (_pendingMode == GameplayMode.Sandbox && previousMode == GameplayMode.Campaign)
             _settingsDraft = _sandboxSettingsBaseline.Clone();
-        runtime.SetMode(_pendingMode);
-        runtime.Progression.Mode = _pendingMode;
+        if (_pendingMode == GameplayMode.Campaign)
+        {
+            runtime.ResetCampaignProgression();
+        }
+        else
+        {
+            runtime.SetMode(_pendingMode);
+            runtime.Progression.Mode = _pendingMode;
+        }
         _settingsDraft.DefaultMutationRate = _pendingMutation;
         _settingsDraft.BodyMutationRate = _pendingMutation;
         _settingsDraft.CollisionEnabled = _pendingCollision;
@@ -939,7 +953,7 @@ public partial class DemoUi : CanvasLayer
         controller.SetData(DemoKeys.Seed, _pendingSeed);
         controller.SetData(DemoKeys.MutationRate, (float)_pendingMutation);
         controller.SetData(DemoKeys.FoodPreset, _pendingFoodPreset);
-        controller.SetData(DemoKeys.GameplayMode, (int)_pendingMode);
+        GameplayStateSync.Save(controller, runtime);
         controller.SetData(DemoKeys.CollisionEnabled, _pendingCollision);
         controller.SetData(DemoKeys.BloomEnabled, _pendingBloom);
         controller.SetData(DemoKeys.Speed, 1);
@@ -1027,6 +1041,7 @@ public partial class DemoUi : CanvasLayer
         var phase = ReadString(controller, DemoKeys.Phase, DemoKeys.PhaseMenu);
         if (phase == DemoKeys.PhaseStarting)
             controller.SetData(DemoKeys.Phase, DemoKeys.PhaseRunning);
+        _entry.Session.EnsureTopology(createDefaultBackground: true);
         var loadedController = FindController();
         if (loadedController is not null)
         {
@@ -1035,8 +1050,6 @@ public partial class DemoUi : CanvasLayer
             _realTimeWriteTimer = 0d;
             loadedController.SetData(DemoKeys.FastForwardActive, false);
             loadedController.SetData(DemoKeys.FastForwardProgress, 0f);
-            var loadedMode = ReadInt(loadedController, DemoKeys.GameplayMode, (int)GameplayMode.Sandbox);
-            _entry.Session.Runtime.SetMode((GameplayMode)Math.Clamp(loadedMode, 0, 1));
             _pendingMode = _entry.Session.Runtime.Progression.Mode;
             var configJson = ReadString(loadedController, DemoKeys.ConfigJson, string.Empty);
             if (configJson.Length > 0)
@@ -1044,7 +1057,6 @@ public partial class DemoUi : CanvasLayer
             _settingsDraft = DemoSettings.Current.Clone();
         }
 
-        _entry.Session.EnsureTopology(createDefaultBackground: true);
         ShowGame();
         _diversityChart.Clear();
         ShowToast("Pond loaded.");

@@ -21,12 +21,7 @@ packaging/consumer-adoption failure, while a failure there is a behavior
 failure. Keep the two boundaries separate; do not grow this smoke into a
 behavior suite and do not use the integration suite to validate packaging.
 
-`scripts/bash/package-consumer-smoke.sh` is the Linux/CI implementation.
-`scripts/powershell/package-consumer-smoke.ps1` mirrors the same three
-consumers (Core-only, Core+Adapter/Godot, ConsoleBridge) for Windows. Both
-paths run `scripts/python/normalize_package_dependencies.py` after packing and
-before validation/restore, so the Windows gate also exercises exact Origo
-dependency ranges.
+`scripts/bash/package-consumer-smoke.sh` runs across Linux and Windows (via Git Bash) and calls `scripts/python/normalize_package_dependencies.py` after packing and before validation/restore, exercising exact Origo dependency ranges on every supported host.
 
 ## Version Pins
 
@@ -76,10 +71,10 @@ The consumer fixtures are not part of `Origo.sln` and contain no `ProjectReferen
 
 ## CI and Failure Semantics
 
-- The normal CI `godot-integration-tests` job runs this script after the Godot integration tests; local `scripts/bash/ci.sh` runs it last as well. The Windows PowerShell mirror is `scripts/powershell/package-consumer-smoke.ps1`.
+- The normal CI `godot-integration-tests` job runs this script after the Godot integration tests; local `scripts/bash/ci.sh` runs it last as well.
 - Consumer restore/build uses a run-owned temporary NuGet package cache, and the script asserts that `project.assets.json` points at it; an ambient global package with the same Origo id/version cannot bypass the local feed and make the smoke validate stale artifacts.
 - A missing package, a release package validator failure, a missing analyzer asset, a `ProjectReference` in any consumer, unexpected adapter, ConsoleBridge, or GodotSharp resolution in the Core-only consumer, NuGet or compiler warnings, compilable kernel types, a missing Core-consumer kernel runtime assembly, a failed Core-only host startup, deferred frame flush, or missing `CORE_CONSUMER_STARTUP_OK`, unexpected Core/Kernel resolution or assemblies in the ConsoleBridge consumer, a failed ConsoleBridge round-trip or missing `CONSOLE_BRIDGE_PACKAGE_CONSUMER_OK`, a missing `unzip` while the engine cache is cold, or a failed Godot startup, missing `DEMO_CONSUMER_OK` (authored level/strategy/node/save/load scenario), or missing `SHELL_CONSUMER_STARTUP_OK` all fail the job.
-- The Godot SDK pin is parsed by `scripts/bash/download-godot.sh` alone, with the adapter csproj as the authority; the smoke and the integration tests compare their pins against it, so a Godot SDK upgrade must update the adapter and the consumer fixtures in the same change.
+- The Godot SDK pin is parsed by `scripts/bash/download-godot.sh` alone, with the adapter csproj as the authority and `scripts/bash/godot-binaries.sha512` pinning the archive digests; the smoke and the integration tests compare their pins against it, so a Godot SDK upgrade must update the adapter, `scripts/bash/godot-binaries.sha512`, and the consumer fixtures in the same change.
 
 ## Minimal Demo Capability Path
 
@@ -100,13 +95,13 @@ The Core/Adapter fixture is the reference for a package-only demo:
    `entity.GetNodeFromSnd<Node2D>("main")` (namespace `Origo.GodotAdapter`);
    null-check because background sessions have no Godot handle.
 5. **Save/load** — `Context.Persistence.Save.RequestSaveGame(id)`, pump frames until
-   `Context.Runtime.Deferred.IsPersistenceIdle`, `Context.Persistence.Save.ListSaves()`, mutate
+   `Context.Runtime.IsPersistenceIdle`, `Context.Persistence.Save.ListSaves()`, mutate
    data, then `Context.Persistence.Save.RequestLoadGame(id)` and pump again. Restored
    entities re-run `AfterLoad`; the foreground session may be replaced.
 
 The fixture keeps these checks minimal: it verifies adoption and the public
 surface, while full behavior coverage stays in the integration and unit suites.
-A complete runnable game demo is still tracked separately (#33).
+Complete runnable consumer demos live under `samples/` (`EvolutionDemo` and `Match3Demo`).
 
 ### Secondary Levels and New Games
 
@@ -123,13 +118,15 @@ remains a tracked capability (#44/#33).
 
 ## Consuming a release from a consumer project
 
-A formal release attaches the four shell packages plus `nuget.config`
-(see [release pipeline artifacts](../release-process.md#3-release-artifacts-12-archives)).
-Download the `.nupkg` files for the release tag you use into a local folder,
-then make that folder the package source for your project:
+A formal release attaches the framework package bundle archive
+(`origo-framework-<ver>.zip` and `origo-framework-<ver>.tar.gz`, containing all
+four shell `.nupkg` files, `nuget.config`, `README.txt`, and `SHA256SUMS`; see
+[release pipeline artifacts](../release-process.md#3-release-artifacts-12-archives)).
+Download and extract one framework archive into a local folder (verify
+`SHA256SUMS`), then make that folder the package source for your project:
 
-- copy the attached `nuget.config` next to your project and point its
-  `origo-local` source at the folder (the tracked
+- copy the bundled `nuget.config` next to your project and point its
+  `origo-local` source at the extracted folder (the tracked
   [`nuget.config.example`](../../nuget.config.example) is the template), or
 - add the feed to an existing `packageSources` entry, for example
   `<add key="origo-local" value="./packages/origo/" />`.

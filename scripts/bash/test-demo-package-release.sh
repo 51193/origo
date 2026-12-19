@@ -268,4 +268,151 @@ grep -qF "artifacts directory required" <<<"$output" \
     || FAIL "missing artifacts directory: missing diagnostic:
 $output"
 
-echo "Demo release packager: OK"
+echo "EvolutionDemo release packager: OK"
+
+# ── Match3Demo packager checks ────────────────────────────────────────────
+MATCH3_PROJECT="$ROOT/samples/Match3Demo/Origo.Match3Demo"
+[[ -f "$MATCH3_PROJECT/Origo.Match3Demo.sln" ]] \
+    || FAIL "Match3Demo project is missing the solution file Godot exports from"
+grep -qF '"Origo.Match3Demo.csproj"' "$MATCH3_PROJECT/Origo.Match3Demo.sln" \
+    || FAIL "Match3Demo solution does not reference the demo project"
+grep -qxF 'textures/vram_compression/import_etc2_astc=true' \
+    "$MATCH3_PROJECT/project.godot" \
+    || FAIL "Match3Demo project does not enable the ETC2/ASTC import flag required by the macOS universal export"
+
+if grep -nE '\|[[:space:]]*grep[[:space:]]+-q' \
+    "$MATCH3_PROJECT/package-release.sh" >/dev/null; then
+    FAIL "Match3Demo package-release.sh pipes an archive listing into grep -q"
+fi
+
+write_fake_match3_root() {
+    local fake_root="$1"
+    local omit_payload_platform="$2"
+    local omit_macos_executable="$3"
+    mkdir -p "$fake_root/samples/Match3Demo/Origo.Match3Demo" "$fake_root/scripts/bash"
+    cp "$MATCH3_PROJECT/$PACKAGER_NAME" \
+        "$fake_root/samples/Match3Demo/Origo.Match3Demo/$PACKAGER_NAME"
+    printf '#!/usr/bin/env bash\n' > "$fake_root/scripts/bash/dotnet-env.sh"
+    cat > "$fake_root/scripts/bash/download-godot.sh" <<EOF
+#!/usr/bin/env bash
+printf '%s\\n' "$fake_root/godot"
+EOF
+    chmod +x "$fake_root/scripts/bash/download-godot.sh"
+    cat > "$fake_root/godot" <<EOF
+#!/usr/bin/env bash
+set -euo pipefail
+omit_payload_platform='$omit_payload_platform'
+omit_macos_executable=$omit_macos_executable
+preset=""
+output=""
+while ((\$# > 0)); do
+    case "\$1" in
+        --export-release)
+            preset="\$2"
+            output="\$3"
+            shift 3
+            ;;
+        *)
+            shift
+            ;;
+    esac
+done
+[[ -n "\$output" ]] || exit 0
+add_payload() {
+    local directory="\$1"
+    mkdir -p "\$directory"
+    printf 'fixture assembly %s\n' "\$preset" > "\$directory/Origo.Match3Demo.dll"
+    printf 'fixture logic assembly\n' > "\$directory/Origo.Match3Demo.Logic.dll"
+}
+if [[ "\$preset" == "macOS" ]]; then
+    mkdir -p "\$output/Contents/MacOS"
+    if [[ "\$omit_macos_executable" != true ]]; then
+        printf 'fixture macOS\n' > "\$output/Contents/MacOS/OrigoMatch3Demo"
+        chmod +x "\$output/Contents/MacOS/OrigoMatch3Demo"
+    fi
+    if [[ "\$omit_payload_platform" != macOS ]]; then
+        add_payload "\$output/Contents/Resources/data_Origo.Match3Demo_macos_arm64"
+        add_payload "\$output/Contents/Resources/data_Origo.Match3Demo_macos_x86_64"
+    fi
+else
+    mkdir -p "\$(dirname "\$output")"
+    printf 'fixture %s\n' "\$preset" > "\$output"
+    chmod +x "\$output"
+    case "\$preset" in
+        Linux) data_dir="\$(dirname "\$output")/data_Origo.Match3Demo_linuxbsd_x86_64" ;;
+        Windows) data_dir="\$(dirname "\$output")/data_Origo.Match3Demo_windows_x86_64" ;;
+        *) echo "unexpected preset: \$preset" >&2; exit 1 ;;
+    esac
+    if [[ "\$omit_payload_platform" != "\$preset" ]]; then
+        add_payload "\$data_dir"
+    fi
+fi
+EOF
+    chmod +x "$fake_root/godot"
+}
+
+assert_match3_archives() {
+    local label="$1"
+    local artifacts="$2"
+    local linux_archive="$artifacts/origo-match3-demo-${VERSION}-linux-x86_64.tar.gz"
+    local windows_archive="$artifacts/origo-match3-demo-${VERSION}-windows-x86_64.zip"
+    local macos_archive="$artifacts/origo-match3-demo-${VERSION}-macos-universal.zip"
+    local archive
+
+    for archive in "$linux_archive" "$windows_archive" "$macos_archive"; do
+        [[ -s "$archive" ]] || FAIL "$label: missing or empty ${archive}"
+    done
+    [[ "$(find "$artifacts" -mindepth 1 -maxdepth 1 -type f | wc -l)" -eq 3 ]] \
+        || FAIL "$label: expected exactly three Match3 demo archives in ${artifacts}"
+    tar -tzf "$linux_archive" | grep -E '(^|/)OrigoMatch3Demo\.x86_64$' >/dev/null \
+        || FAIL "$label: Linux archive does not carry OrigoMatch3Demo.x86_64"
+    unzip -Z1 "$windows_archive" | grep -E '(^|/)OrigoMatch3Demo\.exe$' >/dev/null \
+        || FAIL "$label: Windows archive does not carry OrigoMatch3Demo.exe"
+    unzip -Z1 "$macos_archive" | grep -E 'OrigoMatch3Demo\.app/Contents/MacOS/[^/]+$' >/dev/null \
+        || FAIL "$label: macOS archive does not carry the app executable"
+    tar -tzf "$linux_archive" | grep -E '(^|/)data_Origo\.Match3Demo_.*/Origo\.Match3Demo\.dll$' >/dev/null \
+        || FAIL "$label: Linux archive is missing the .NET publish payload"
+    unzip -Z1 "$windows_archive" | grep -E '(^|/)data_Origo\.Match3Demo_.*/Origo\.Match3Demo\.dll$' >/dev/null \
+        || FAIL "$label: Windows archive is missing the .NET publish payload"
+    unzip -Z1 "$macos_archive" | grep -E 'data_Origo\.Match3Demo_.*/Origo\.Match3Demo\.dll$' >/dev/null \
+        || FAIL "$label: macOS archive is missing the .NET publish payload"
+}
+
+MATCH3_FAKE_ROOT="$FIXTURE/match3-repo"
+write_fake_match3_root "$MATCH3_FAKE_ROOT" "" false
+if ! output="$( cd "$MATCH3_FAKE_ROOT" && PATH="$BIN" bash "$MATCH3_FAKE_ROOT/samples/Match3Demo/Origo.Match3Demo/$PACKAGER_NAME" "$VERSION" ./artifacts 2>&1 )"; then
+    FAIL "Match3 relative artifacts path failed:
+$output"
+fi
+assert_match3_archives "Match3 relative artifacts path" "$MATCH3_FAKE_ROOT/artifacts"
+
+while read -r platform preset; do
+    broken_root="$FIXTURE/match3-broken-${platform}"
+    write_fake_match3_root "$broken_root" "$preset" false
+    set +e
+    output="$( cd "$broken_root" && PATH="$BIN" bash "$broken_root/samples/Match3Demo/Origo.Match3Demo/$PACKAGER_NAME" "$VERSION" ./artifacts 2>&1 )"
+    code=$?
+    set -e
+    [[ $code -ne 0 ]] || FAIL "Match3 missing ${platform} .NET payload should fail"
+    grep -qF "ERROR: ${platform} Match-3 demo package is missing Origo.Match3Demo.dll." <<<"$output" \
+        || FAIL "Match3 missing ${platform} payload diagnostic mismatch:
+$output"
+    assert_no_archives "Match3 missing ${platform} payload" "$broken_root/artifacts"
+done <<'PLATFORMS'
+linux Linux
+windows Windows
+macos macOS
+PLATFORMS
+
+MATCH3_NO_EXEC="$FIXTURE/match3-broken-macos-exec"
+write_fake_match3_root "$MATCH3_NO_EXEC" "" true
+set +e
+output="$( cd "$MATCH3_NO_EXEC" && PATH="$BIN" bash "$MATCH3_NO_EXEC/samples/Match3Demo/Origo.Match3Demo/$PACKAGER_NAME" "$VERSION" ./artifacts 2>&1 )"
+code=$?
+set -e
+[[ $code -ne 0 ]] || FAIL "Match3 missing macOS app executable should fail"
+grep -qF "ERROR: macOS Match-3 demo export does not contain the app executable." <<<"$output" \
+    || FAIL "Match3 missing macOS executable diagnostic mismatch:
+$output"
+
+echo "Demo release packagers (EvolutionDemo + Match3Demo): OK"

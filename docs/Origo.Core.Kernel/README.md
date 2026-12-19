@@ -7,8 +7,8 @@
 **Origo.Core.Kernel** is Origo's kernel implementation assembly, packaged inside
 `Origo.Core`. It references
 only `Origo.Core.Contracts` and carries runtime construction, SND internals,
-persistence/storage, data-source codecs and factory, console routing, vendored
-noise, deferred scheduling, and the internal `Origo.Core.Kernel.Ports`.
+persistence/storage, data-source codecs and factory, console routing, deferred
+scheduling, and the internal `Origo.Core.Kernel.Ports`.
 The assembly is embedded in the `Origo.Core` package as a compile asset but exports no types, so its implementation stays off the consumer API.
 
 ## Subsystems
@@ -22,7 +22,7 @@ The assembly is embedded in the `Origo.Core` package as a compile asset but expo
 | [Snd](Snd/README.md) | SND implementation | Context/world, entity aggregate, scene host, strategy pool/managers, and observer topology |
 | [StateMachine](StateMachine/README.md) | State-machine implementation | Stack machine and persistence models |
 | [Ports](Ports/README.md) | Kernel-shell ports | Internal host-construction ports exposed to shell assemblies via `InternalsVisibleTo` |
-| [Scheduling](Scheduling/README.md) | Deferred scheduling implementation | `ActionScheduler` + `ConcurrentActionQueue` |
+| [Scheduling](Scheduling/README.md) | Deferred scheduling implementation | `ConcurrentActionQueue` |
 
 ## Files at This Level
 

@@ -69,6 +69,7 @@ Use nuget.config when restoring packages from a local or private feed.
 SHA256SUMS lists the archive contents.
 README
 ( cd "$WORK" && "${SHA256[@]}" "${packages[@]}" nuget.config > SHA256SUMS )
+rm -f "${OUTPUT_DIR}/origo-framework-${VERSION}.zip" "${OUTPUT_DIR}/origo-framework-${VERSION}.tar.gz"
 ( cd "$WORK" && zip -q -r "${OUTPUT_DIR}/origo-framework-${VERSION}.zip" README.txt SHA256SUMS "${packages[@]}" nuget.config )
 tar -C "$WORK" -czf "${OUTPUT_DIR}/origo-framework-${VERSION}.tar.gz" \
     README.txt SHA256SUMS "${packages[@]}" nuget.config

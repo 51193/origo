@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using Origo.Core.Abstractions.Blackboard;
 using Origo.Core.Abstractions.Entity;
+using Origo.Core.Abstractions.Scene;
 using Origo.Core.Abstractions.StateMachine;
 using Origo.Core.Snd.Metadata;
 
@@ -10,16 +11,12 @@ namespace Origo.Core.Abstractions.Lifecycle;
 
 /// <summary>
 ///     Session-level runtime facade for a single level.
-///     Strategies use this to access session capabilities: entity operations
-///     (find / spawn / kill), the session blackboard, state machines, and the
-///     owning <see cref="ISessionManager" /> (for cross-session access).
-///     Lifecycle (create / destroy) and serialization are managed by
-///     <see cref="ISessionManager" /> — sessions are destroyed through
-///     <see cref="ISessionManager.DestroySession" />, never by disposing the
-///     facade directly. Foreground and background sessions expose the same
-///     interface; they differ only by the <see cref="IsFrontSession" /> flag.
+///     Inherits <see cref="ISndSceneReadAccess" /> for entity queries and adds
+///     spawn/kill orchestration, the session blackboard, state machines,
+///     non-serialized runtime services, and cross-session access through
+///     <see cref="SessionManager" />.
 /// </summary>
-public interface ISessionRun
+public interface ISessionRun : ISndSceneReadAccess
 {
     /// <summary>Session-scoped blackboard, isolated from other sessions.</summary>
     IBlackboard SessionBlackboard { get; }
@@ -36,33 +33,13 @@ public interface ISessionRun
     ///     runtime hooks invoked from that phase, the container and its machines
     ///     are read-only.
     /// </summary>
-    IStateMachineContainer GetSessionStateMachines();
+    IStateMachineContainer SessionStateMachines { get; }
 
     /// <summary>
     ///     The <see cref="ISessionManager" /> that owns this session.
     ///     Strategies use this for cross-session access to other sessions.
     /// </summary>
     ISessionManager SessionManager { get; }
-
-    // ── Entity operations (session scope) ──
-
-    /// <summary>Find an entity by name within this session. Returns null if not found.</summary>
-    ISndEntity? FindByName(string name);
-
-    /// <summary>Get all entities currently in this session.</summary>
-    IReadOnlyCollection<ISndEntity> GetEntities();
-
-    /// <summary>
-    ///     Finds all entities in this session whose typed data entry for
-    ///     <paramref name="dataKey" /> equals <paramref name="expectedValue" />.
-    /// </summary>
-    IReadOnlyList<ISndEntity> FindByData<T>(string dataKey, T expectedValue);
-
-    /// <summary>
-    ///     Finds all entities in this session that currently have the lifecycle
-    ///     strategy <paramref name="strategyIndex" /> mounted.
-    /// </summary>
-    IReadOnlyList<ISndEntity> FindByStrategy(string strategyIndex);
 
     // ── Non-serialized session runtime services ──
 
@@ -82,6 +59,8 @@ public interface ISessionRun
     ///     Removes a session-scoped runtime service if present.
     /// </summary>
     bool RemoveRuntimeService<TService>() where TService : class;
+
+    // ── Entity spawn / kill orchestration ──
 
     /// <summary>Spawn a new entity from metadata into this session.</summary>
     ISndEntity Spawn(SndMetaData meta);

@@ -65,7 +65,7 @@ public class AdapterArchitectureGuardrailTests
         ISndFileAccess fileAccess = ((ISndContext)ctx).Content.FileAccess;
         Assert.False(fileAccess.FileExists("nonexistent.json"));
 
-        IStrategyArchiveWriteAccess archiveFileAccess = ((ISndContext)ctx).Persistence.ArchiveFileAccess;
+        ISndArchiveFileAccess archiveFileAccess = ((ISndContext)ctx).Persistence.ArchiveFileAccess;
         Assert.False(archiveFileAccess.FileExists("nonexistent.json"));
 
         var template = ((ISndContext)ctx).Content.Template;

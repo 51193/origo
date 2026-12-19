@@ -104,6 +104,5 @@ bash scripts/bash/docs.sh generate
 bash scripts/bash/docs.sh check
 ```
 
-Windows uses `scripts/powershell/docs.ps1` with the same modes. Both local lint
-gates run the check automatically.
+`scripts/bash/lint-scripts.sh` runs the documentation check automatically.
 - [Pre-0.1.0 Changelog Archive](archive/CHANGELOG-0.0.x.md)

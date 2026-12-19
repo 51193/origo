@@ -22,7 +22,7 @@ public class StateMachineIntegrationTests
             .WithStrategy(() => new PushTrackingStateMachineStrategy())
             .Build();
 
-        var sm = harness.GameSession.GetSessionStateMachines()
+        var sm = harness.GameSession.SessionStateMachines
             .CreateOrGet("test_sm", "test.int.sm.push_tracker", "test.int.sm.push_tracker");
 
         sm.Push("idle");
@@ -55,7 +55,7 @@ public class StateMachineIntegrationTests
         HookRecordingStateMachineStrategy.Events = events;
         try
         {
-            var sm = harness.GameSession.GetSessionStateMachines()
+            var sm = harness.GameSession.SessionStateMachines
                 .CreateOrGet("test_sm", "test.int.sm.hook_recorder", "test.int.sm.hook_recorder");
 
             sm.Push("menu");
@@ -83,7 +83,7 @@ public class StateMachineIntegrationTests
         HookRecordingStateMachineStrategy.Events = events;
         try
         {
-            var sm = harness.GameSession.GetSessionStateMachines()
+            var sm = harness.GameSession.SessionStateMachines
                 .CreateOrGet("test_sm", "test.int.sm.hook_recorder", "test.int.sm.hook_recorder");
 
             sm.Push("menu");
@@ -139,7 +139,7 @@ public class StateMachineIntegrationTests
         HookRecordingStateMachineStrategy.Events = events;
         try
         {
-            var sm = harness.GameSession.GetSessionStateMachines()
+            var sm = harness.GameSession.SessionStateMachines
                 .CreateOrGet("test_sm", "test.int.sm.hook_recorder", "test.int.sm.hook_recorder");
             sm.Push("active");
             harness.DriveFrame();
@@ -167,7 +167,7 @@ public class StateMachineIntegrationTests
         HookRecordingStateMachineStrategy.Events = events;
         try
         {
-            var sm = harness.GameSession.GetSessionStateMachines()
+            var sm = harness.GameSession.SessionStateMachines
                 .CreateOrGet("test_sm", "test.int.sm.hook_recorder", "test.int.sm.hook_recorder");
 
             sm.Push("menu");
@@ -186,7 +186,7 @@ public class StateMachineIntegrationTests
             var restoredSession = harness.Context.Runtime.SessionManager.TryGet("game");
             Assert.NotNull(restoredSession);
 
-            var restoredSm = restoredSession.GetSessionStateMachines()
+            var restoredSm = restoredSession.SessionStateMachines
                 .CreateOrGet("test_sm", "test.int.sm.hook_recorder", "test.int.sm.hook_recorder");
             var (found, top) = restoredSm.Peek();
             Assert.True(found);
@@ -215,7 +215,7 @@ public class StateMachineIntegrationTests
         HookRecordingStateMachineStrategy.Events = events;
         try
         {
-            var sm = harness.GameSession.GetSessionStateMachines()
+            var sm = harness.GameSession.SessionStateMachines
                 .CreateOrGet("test_sm", "test.int.sm.hook_recorder", "test.int.sm.hook_recorder");
             sm.Push("menu");
             sm.Push("gameplay");
@@ -300,9 +300,9 @@ public class StateMachineIntegrationTests
         HookRecordingStateMachineStrategy.Events = events;
         try
         {
-            var smA = harness.GameSession.GetSessionStateMachines()
+            var smA = harness.GameSession.SessionStateMachines
                 .CreateOrGet("sm_a", "test.int.sm.hook_recorder", "test.int.sm.hook_recorder");
-            var smB = harness.GameSession.GetSessionStateMachines()
+            var smB = harness.GameSession.SessionStateMachines
                 .CreateOrGet("sm_b", "test.int.sm.hook_recorder", "test.int.sm.hook_recorder");
 
             smA.Push("idle_a");
@@ -375,7 +375,7 @@ public class StateMachineIntegrationTests
             .WithStrategy(() => new HookRecordingStateMachineStrategy())
             .Build();
 
-        var container = harness.GameSession.GetSessionStateMachines();
+        var container = harness.GameSession.SessionStateMachines;
         var sm = container.CreateOrGet("test_sm", "test.int.sm.hook_recorder", "test.int.sm.hook_recorder");
         sm.Push("active");
         harness.DriveFrame();
@@ -452,7 +452,7 @@ public class StateMachineIntegrationTests
     {
         public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx)
         {
-            var sm = entity.OwningSession.GetSessionStateMachines()
+            var sm = entity.OwningSession.SessionStateMachines
                 .CreateOrGet("entity_sm", "test.int.sm.hook_recorder", "test.int.sm.hook_recorder");
             sm.Push("active");
             entity.SetData("sm_frame", 0);
@@ -464,7 +464,7 @@ public class StateMachineIntegrationTests
             frame++;
             entity.SetData("sm_frame", frame);
 
-            var sm = entity.OwningSession.GetSessionStateMachines()
+            var sm = entity.OwningSession.SessionStateMachines
                 .CreateOrGet("entity_sm", "test.int.sm.hook_recorder", "test.int.sm.hook_recorder");
 
             var (found, top) = sm.Peek();

@@ -67,6 +67,9 @@ internal static class TypedDataLayeredRegistry
         }
     }
 
+    internal static Func<Type, byte>[]? KindResolverHandlers =>
+        Volatile.Read(ref _kindResolverHandlers);
+
     internal static byte ResolveKind(Type type)
     {
         var handlers = Volatile.Read(ref _kindResolverHandlers);

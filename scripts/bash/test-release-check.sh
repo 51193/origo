@@ -2,6 +2,7 @@
 # Regression tests for scripts/bash/release-check.sh.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+source "$ROOT/scripts/bash/python-env.sh"
 FIXTURE="$(mktemp -d "${TMPDIR:-/tmp}/origo-release-check.XXXXXX")"
 cleanup() {
     rm -rf "$FIXTURE"
@@ -20,6 +21,7 @@ git -C "$REPO" config user.name "Origo Test"
 git -C "$REPO" config user.email "origo-test@example.invalid"
 cp "$ROOT/scripts/bash/release-check.sh" "$REPO/scripts/bash/release-check.sh"
 cp "$ROOT/scripts/bash/verify-release.sh" "$REPO/scripts/bash/verify-release.sh"
+cp "$ROOT/scripts/bash/python-env.sh" "$REPO/scripts/bash/python-env.sh"
 cp "$ROOT/scripts/python/write-version-stamp.py" "$REPO/scripts/python/write-version-stamp.py"
 
 cat > "$REPO/Directory.Build.props" <<'PROPS_EOF'
@@ -59,7 +61,7 @@ grep -q "<Version>0.1.2-dev</Version>" "$REPO/Directory.Build.props" \
 
 
 # The preflight reads the committed HEAD baseline, not a dirty worktree.
-python3 - "$REPO/Directory.Build.props" <<'PYEOF'
+origo_python - "$REPO/Directory.Build.props" <<'PYEOF'
 import sys
 from pathlib import Path
 path = Path(sys.argv[1])
@@ -86,7 +88,7 @@ grep -q "<Version>0.1.2-dev</Version>" "$REPO/Directory.Build.props" \
     || FAIL "failed release preflight left a worktree behind."
 
 # A main baseline that is not newer than the target must fail before stamping.
-python3 - "$REPO/Directory.Build.props" <<'PYEOF'
+origo_python - "$REPO/Directory.Build.props" <<'PYEOF'
 import sys
 from pathlib import Path
 path = Path(sys.argv[1])
@@ -110,7 +112,7 @@ grep -q "<Version>0.1.1-dev</Version>" "$REPO/Directory.Build.props" \
 
 # A target at or below an existing formal release tag is rejected before
 # stamping, so a local preflight cannot bless a duplicate re-release.
-python3 - "$REPO/Directory.Build.props" <<'PYEOF'
+origo_python - "$REPO/Directory.Build.props" <<'PYEOF'
 import sys
 from pathlib import Path
 path = Path(sys.argv[1])
@@ -137,7 +139,7 @@ echo "Release preflight helper: OK"
 
 # The HEAD baseline check also validates the numeric assembly stamps; a
 # Version-only check would let a broken development baseline reach a release.
-python3 - "$REPO/Directory.Build.props" <<'PYEOF'
+origo_python - "$REPO/Directory.Build.props" <<'PYEOF'
 import sys
 from pathlib import Path
 path = Path(sys.argv[1])

@@ -1,6 +1,7 @@
 using System;
 using Godot;
 using Origo.Core.Abstractions.Entity;
+using Origo.Core.Abstractions.Lifecycle;
 using Origo.Core.Snd;
 using Origo.Core.Snd.Strategy;
 using Origo.GodotAdapter;
@@ -14,7 +15,7 @@ namespace Origo.Match3Demo;
 ///     the same frame so transforms, layered special frames, and cursed chain overlays
 ///     always reflect the latest logical phase and timer.
 /// </summary>
-[StrategyIndex(Match3Keys.TileVisualSyncStrategy, After = [Match3Keys.BoardControllerStrategy])]
+[StrategyIndex(Match3Keys.TileVisualSyncStrategy, Phase = 100)]
 public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
 {
     private const string _visualPosKey = "tile.visual_pos";
@@ -35,32 +36,50 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
     private const string _lastFallFromYMeta = "origo_last_fall_from_y";
     private const string _microParticlesNodeName = "MicroParticles";
 
-    // Ephemeral visual-only mouse drag preview state (never persisted to Origo save data).
-    private static string? _activeDragTileName;
-    private static Vector2 _activeDragOffset;
-    private static string? _activeDragNeighborName;
-    private static Vector2 _activeDragNeighborOffset;
+    /// <summary>Session-scoped ephemeral drag preview state (never persisted to save data).</summary>
+    private sealed class TileDragPreviewState
+    {
+        public string? ActiveDragTileName { get; set; }
+        public Vector2 ActiveDragOffset { get; set; }
+        public string? ActiveDragNeighborName { get; set; }
+        public Vector2 ActiveDragNeighborOffset { get; set; }
+    }
+
+    private static TileDragPreviewState GetOrCreateDragState(ISessionRun session)
+    {
+        if (session.TryGetRuntimeService<TileDragPreviewState>(out var state))
+            return state;
+        state = new TileDragPreviewState();
+        session.SetRuntimeService(state);
+        return state;
+    }
 
     /// <summary>Updates the live visual drag preview offset for the dragged tile and its yielded neighbor.</summary>
     public static void SetActiveDrag(
+        ISessionRun? session,
         string? draggedTileName,
         Vector2 draggedWorldOffset,
         string? neighborTileName = null,
         Vector2 neighborWorldOffset = default)
     {
-        _activeDragTileName = draggedTileName;
-        _activeDragOffset = draggedWorldOffset;
-        _activeDragNeighborName = neighborTileName;
-        _activeDragNeighborOffset = neighborWorldOffset;
+        if (session is null)
+            return;
+        var state = GetOrCreateDragState(session);
+        state.ActiveDragTileName = draggedTileName;
+        state.ActiveDragOffset = draggedWorldOffset;
+        state.ActiveDragNeighborName = neighborTileName;
+        state.ActiveDragNeighborOffset = neighborWorldOffset;
     }
 
     /// <summary>Clears any active visual drag preview so tiles smoothly spring to their target cells.</summary>
-    public static void ClearActiveDrag()
+    public static void ClearActiveDrag(ISessionRun? session)
     {
-        _activeDragTileName = null;
-        _activeDragOffset = Vector2.Zero;
-        _activeDragNeighborName = null;
-        _activeDragNeighborOffset = Vector2.Zero;
+        if (session is null || !session.TryGetRuntimeService<TileDragPreviewState>(out var state))
+            return;
+        state.ActiveDragTileName = null;
+        state.ActiveDragOffset = Vector2.Zero;
+        state.ActiveDragNeighborName = null;
+        state.ActiveDragNeighborOffset = Vector2.Zero;
     }
 
     /// <summary>Returns true when <paramref name="entity" /> has physically settled at its grid slot.</summary>
@@ -207,16 +226,19 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
         var (toWx, toWy) = Match3Keys.GridToWorldXY(gx, gy, width, height, cellSize);
 
         var dt = Mathf.Clamp((float)delta, 0f, 0.05f);
-        var isDragged = string.Equals(_activeDragTileName, entity.Name, StringComparison.Ordinal) &&
+        entity.OwningSession.TryGetRuntimeService<TileDragPreviewState>(out var dragState);
+        var isDragged = dragState is not null &&
+                        string.Equals(dragState.ActiveDragTileName, entity.Name, StringComparison.Ordinal) &&
                         string.Equals(phase, Match3Keys.PhaseReady, StringComparison.Ordinal) &&
                         !clearing && !locked;
-        var isDragNeighbor = string.Equals(_activeDragNeighborName, entity.Name, StringComparison.Ordinal) &&
+        var isDragNeighbor = dragState is not null &&
+                             string.Equals(dragState.ActiveDragNeighborName, entity.Name, StringComparison.Ordinal) &&
                              string.Equals(phase, Match3Keys.PhaseReady, StringComparison.Ordinal) &&
                              !clearing && !locked;
 
         var selectEased = selectProgress > 0.001f ? EaseOutBack(selectProgress, 1.15f) : 0f;
-        var targetX = toWx + (isDragged ? _activeDragOffset.X : isDragNeighbor ? _activeDragNeighborOffset.X : 0f);
-        var targetY = toWy + (isDragged ? _activeDragOffset.Y : isDragNeighbor ? _activeDragNeighborOffset.Y : 0f);
+        var targetX = toWx + (isDragged ? dragState!.ActiveDragOffset.X : isDragNeighbor ? dragState!.ActiveDragNeighborOffset.X : 0f);
+        var targetY = toWy + (isDragged ? dragState!.ActiveDragOffset.Y : isDragNeighbor ? dragState!.ActiveDragNeighborOffset.Y : 0f);
         var baseZ = isDragged
             ? 0.34f
             : 0.04f + 0.22f * Mathf.Clamp(selectEased, 0f, 1.15f);

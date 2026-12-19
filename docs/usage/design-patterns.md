@@ -181,8 +181,7 @@ Applicable scenarios:
 
 ```csharp
 var target = entity.OwningSession.FindByName("TraversabilityManager");
-// `Cell` is a consumer-defined path cell; Origo no longer owns grid types.
-// The generic helpers were removed in 0.2.0; serialize/deserialize at the call site.
+// `Cell` is a consumer-defined path cell; serialize/deserialize at the call site.
 var input = JsonSerializer.Serialize(new { start, end });
 var result = target.InvokeStrategy("traversability.find_path", input);
 var path = result is string json ? JsonSerializer.Deserialize<Cell[]>(json) : null;
@@ -209,7 +208,7 @@ public sealed class IntentWatcher : ObserverStrategyBase
 }
 
 // Mount (self-observation or cross-entity target resolved via FindByName)
-entity.MountObserverStrategy(entity.Name, "schedule.intent_watcher");
+entity.MountObserverStrategy(entity, "schedule.intent_watcher");
 ```
 
 ### Rules

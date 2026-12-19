@@ -157,7 +157,7 @@ public class SndEntityOwningSessionTests
         public string LevelId => "test";
         public bool IsFrontSession => true;
         public ISessionManager SessionManager => throw new NotSupportedException();
-        public IStateMachineContainer GetSessionStateMachines() => throw new NotSupportedException();
+        public IStateMachineContainer SessionStateMachines => throw new NotSupportedException();
         public ISndEntity? FindByName(string name) => null;
         public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByData<T>(string dataKey, T expectedValue) => [];
         public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByStrategy(string strategyIndex) => [];

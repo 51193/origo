@@ -99,10 +99,22 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
         }
     }
 
+    private sealed record CachedSettings(string Json, DemoSettings Settings);
+
+    internal static DemoSettings ResolveCachedSettings(ISndEntity controller, string configJson)
+    {
+        if (controller.TryGetTransient<CachedSettings>("evolution.cached_settings", out var cached)
+            && string.Equals(cached.Json, configJson, StringComparison.Ordinal))
+            return cached.Settings;
+        var parsed = DemoSettings.FromJson(configJson);
+        controller.SetTransient("evolution.cached_settings", new CachedSettings(configJson, parsed));
+        return parsed;
+    }
+
     private static void ProcessWithSettings(ISndEntity entity, double delta, IStrategyContext ctx)
     {
         if (entity.TryGetData<string>(DemoKeys.ConfigJson) is { found: true, value: { Length: > 0 } config })
-            DemoSettings.Current = DemoSettings.FromJson(config);
+            DemoSettings.Current = ResolveCachedSettings(entity, config);
         var phase = ReadString(entity, DemoKeys.Phase, DemoKeys.PhaseMenu);
         if (string.Equals(phase, DemoKeys.PhaseStarting, StringComparison.Ordinal))
         {
@@ -252,7 +264,7 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
             entity.SetData(DemoKeys.BloomEnabled, Tuning.EarlyFoodBloomEnabled);
         var configResult = entity.TryGetData<string>(DemoKeys.ConfigJson);
         if (configResult.found && configResult.value is not null)
-            DemoSettings.Current = DemoSettings.FromJson(configResult.value);
+            DemoSettings.Current = ResolveCachedSettings(entity, configResult.value);
         else
             entity.SetData(DemoKeys.ConfigJson, DemoSettings.Current.ToJson());
     }
@@ -361,8 +373,7 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
         controller.SetData(DemoKeys.FoodToxicMeals, 0);
         controller.SetData(DemoKeys.Phase, DemoKeys.PhaseStarting);
         controller.SetData(DemoKeys.GenomeVersion, DemoEntry.GenomeVersion);
-        var gameplaySession = EvolutionGameSession.ForSession(controller.OwningSession);
-        GameplayStateSync.Save(controller, gameplaySession.Runtime);
+        GameplayStateSync.Save(controller, box.Runtime);
 
         var session = controller.OwningSession;
         ctx.EnqueueBusinessDeferred(() =>

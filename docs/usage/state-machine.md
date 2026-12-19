@@ -15,13 +15,11 @@ public interface IStateMachine
     string PushStrategyIndex { get; }    // Index of the Push strategy
     string PopStrategyIndex { get; }     // Index of the Pop strategy
 
-    void Push(string value);             // Push at runtime
-    bool TryPopRuntime(out string? popped);  // Pop at runtime
-    bool TryPopOnQuit(out string? popped);   // Pop on exit
-    (bool found, string? top) Peek();    // Peek at stack top
-    IReadOnlyList<string> Snapshot();    // Stack snapshot
-    void FlushAfterLoad();               // Replay after loading
-    // internal: RestoreStackWithoutHooks (used only by the framework's deserialization path; business code modifies the stack via Push/TryPop*)
+    void Push(string value);                                   // Push at runtime
+    bool TryPopRuntime([NotNullWhen(true)] out string? popped); // Pop at runtime
+    (bool found, string? top) Peek();                          // Peek at stack top
+    IReadOnlyList<string> Snapshot();                          // Stack snapshot
+    // internal: TryPopOnQuit, FlushAfterLoad, RestoreStackWithoutHooks (framework-managed lifecycle/deserialization paths)
 }
 ```
 
@@ -91,7 +89,7 @@ public sealed class MenuPopStrategy : StateMachineStrategyBase
 
 ```csharp
 // Get the state machine container in ProgressRun or SessionRun
-var container = sessionRun.GetSessionStateMachines();
+var container = sessionRun.SessionStateMachines;
 
 // Create a state machine (returns existing instance if already present)
 var sm = container.CreateOrGet(

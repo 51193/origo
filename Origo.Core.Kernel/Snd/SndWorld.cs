@@ -128,8 +128,6 @@ internal sealed class SndWorld : ISndWorldAccess
     /// </summary>
     public SndMetaData ResolveTemplate(string templateAlias) => CloneMetaData(Mappings.ResolveTemplate(templateAlias));
 
-    SndMetaData ISndWorldAccess.CloneMetaData(SndMetaData meta) => CloneMetaData(meta);
-
     /// <summary>
     ///     Creates a deep copy of SND metadata. Used by template resolution
     ///     so callers can mutate the returned metadata freely.
@@ -175,10 +173,11 @@ internal sealed class SndWorld : ISndWorldAccess
         INodeFactory nodeFactory,
         SndHookContexts contexts,
         ILogger logger,
-        ObserverTopology observerTopology)
+        ObserverTopology observerTopology,
+        Origo.Core.Abstractions.Entity.ISndEntity? selfFacade = null)
     {
         ArgumentNullException.ThrowIfNull(logger);
-        return new SndEntity(nodeFactory, StrategyPool, Mappings.ResolveSceneAlias, contexts, logger, observerTopology);
+        return new SndEntity(nodeFactory, StrategyPool, Mappings.ResolveSceneAlias, contexts, logger, observerTopology, selfFacade);
     }
 
     /// <summary>Serializes a single entity metadata into a data source node.</summary>

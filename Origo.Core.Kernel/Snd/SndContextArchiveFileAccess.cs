@@ -18,7 +18,7 @@ internal sealed class SndContextArchiveFileAccess(
     DataSourceConverterRegistry converterRegistry,
     IPathResolver pathResolver,
     string saveRootPath,
-    ISavePathPolicy savePathPolicy) : IStrategyArchiveWriteAccess
+    ISavePathPolicy savePathPolicy) : ISndArchiveFileAccess
 {
     /// <inheritdoc/>
     public DataSourceNode ReadFile(string relativePath)
@@ -31,7 +31,9 @@ internal sealed class SndContextArchiveFileAccess(
     public void WriteFile(string relativePath, DataSourceNode node, bool overwrite)
     {
         RejectPathTraversal(relativePath);
-        dataSourceIo.WriteTree(ResolveExtraPath(relativePath), node, overwrite);
+        var absPath = ResolveExtraPath(relativePath);
+        EnsureParentDirectory(absPath);
+        dataSourceIo.WriteTree(absPath, node, overwrite);
     }
 
     /// <inheritdoc/>
@@ -54,7 +56,9 @@ internal sealed class SndContextArchiveFileAccess(
     {
         RejectPathTraversal(relativePath);
         using var node = converterRegistry.Write(value);
-        dataSourceIo.WriteTree(ResolveExtraPath(relativePath), node, overwrite);
+        var absPath = ResolveExtraPath(relativePath);
+        EnsureParentDirectory(absPath);
+        dataSourceIo.WriteTree(absPath, node, overwrite);
     }
 
     /// <inheritdoc/>
@@ -67,16 +71,38 @@ internal sealed class SndContextArchiveFileAccess(
         metaAccess.Delete(absPath);
     }
 
+    private void EnsureParentDirectory(string absPath)
+    {
+        var parentDir = pathResolver.GetParentDirectory(absPath);
+        if (!string.IsNullOrEmpty(parentDir) && !metaAccess.DirectoryExists(parentDir))
+            metaAccess.CreateDirectory(parentDir);
+    }
+
     private static void RejectPathTraversal(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if (path.Contains('\0', StringComparison.Ordinal))
+            throw new ArgumentException("Archive path must not contain null characters.", nameof(path));
+
         // Segment-level check (consistent with PathUtility.Combine): only a
-        // ".." segment (in either separator style) escapes the archive — a
-        // plain substring like "my..file" is a legal file name.
+        // "." or ".." segment escapes or aliases the archive — a literal
+        // substring like "v1..2.map" is allowed. Also reject rooted paths,
+        // URI schemes, Windows drive prefixes, and empty path segments.
         var normalized = path.Replace('\\', '/');
+        if (normalized.StartsWith('/')
+            || normalized.Contains("://", StringComparison.Ordinal)
+            || (normalized.Length >= 2 && char.IsAsciiLetter(normalized[0]) && normalized[1] == ':'))
+            throw new ArgumentException(
+                $"Archive path must be relative to the save extra/ directory: '{path}'.", nameof(path));
+
         foreach (var segment in normalized.Split('/'))
-            if (segment == "..")
-                throw new ArgumentException("Path traversal '..' is not allowed.", nameof(path));
+        {
+            if (segment.Length == 0)
+                throw new ArgumentException(
+                    $"Archive path must not contain empty segments or trailing separators: '{path}'.", nameof(path));
+            if (segment is "." or "..")
+                throw new ArgumentException("Path traversal '.' or '..' is not allowed.", nameof(path));
+        }
     }
 
     private string ResolveExtraPath(string relativePath)

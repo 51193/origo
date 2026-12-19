@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Xml.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -98,8 +99,60 @@ public class ApiDocumentationGuardrailTests
         }
 
         Assert.True(violations.Count == 0,
-            $"Public/protected API declarations without summary or <inheritdoc />:\n" +
+            $"Public/protected API declarations without non-empty summary or <inheritdoc />:\n" +
             string.Join('\n', violations.OrderBy(v => v, StringComparer.Ordinal)));
+    }
+
+    [Fact]
+    public void ProductionProjects_InternalsVisibleTo_MatchDocumentedAllowlist()
+    {
+        var repoRoot = FindRepoRoot();
+        var expectedByProject = new Dictionary<string, string[]>(StringComparer.Ordinal)
+        {
+            ["Origo.Core.Contracts"] =
+            [
+                "Origo.Core.Kernel",
+                "Origo.Core.Tests",
+                "Origo.GodotAdapter",
+                "Origo.GodotAdapter.Integration.Tests",
+                "Origo.GodotAdapter.Tests",
+                "Origo.SourceGeneration.Tests",
+                "Origo.TestSupport"
+            ],
+            ["Origo.Core.Kernel"] =
+            [
+                "Origo.ConsoleBridge.Tests",
+                "Origo.Core",
+                "Origo.Core.Tests",
+                "Origo.GodotAdapter",
+                "Origo.GodotAdapter.Integration.Tests",
+                "Origo.GodotAdapter.Tests",
+                "Origo.TestSupport"
+            ],
+            ["Origo.Core"] = [],
+            ["Origo.GodotAdapter"] =
+            [
+                "Origo.GodotAdapter.Integration.Tests",
+                "Origo.GodotAdapter.Tests"
+            ],
+            ["Origo.ConsoleBridge"] = [],
+            ["Origo.SourceGeneration"] = []
+        };
+
+        foreach (var (project, expected) in expectedByProject)
+        {
+            var csprojPath = Path.Combine(repoRoot, project, $"{project}.csproj");
+            Assert.True(File.Exists(csprojPath), $"Expected production project file: {csprojPath}");
+
+            var doc = XDocument.Load(csprojPath);
+            var actual = doc.Descendants()
+                .Where(e => e.Name.LocalName == "InternalsVisibleTo")
+                .Select(e => e.Attribute("Include")?.Value ?? string.Empty)
+                .OrderBy(v => v, StringComparer.Ordinal)
+                .ToArray();
+
+            Assert.Equal(expected, actual);
+        }
     }
 
     private static bool IsDocumentedApiNode(SyntaxNode node)
@@ -175,12 +228,49 @@ public class ApiDocumentationGuardrailTests
             }
         }
 
-        return docComments.Any(d =>
+        return docComments.Any(HasValidSummaryOrInheritDoc);
+    }
+
+    private static bool HasValidSummaryOrInheritDoc(DocumentationCommentTriviaSyntax doc)
+    {
+        foreach (var node in doc.Content)
         {
-            var xml = d.ToString();
-            return xml.Contains("<summary", StringComparison.Ordinal)
-                || xml.Contains("<inheritdoc", StringComparison.Ordinal);
-        });
+            if (node is XmlEmptyElementSyntax empty
+                && string.Equals(empty.Name.ToString(), "inheritdoc", StringComparison.Ordinal))
+                return true;
+
+            if (node is XmlElementSyntax element)
+            {
+                var name = element.StartTag.Name.ToString();
+                if (string.Equals(name, "inheritdoc", StringComparison.Ordinal))
+                    return true;
+                if (string.Equals(name, "summary", StringComparison.Ordinal) && HasNonEmptySummary(element))
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool HasNonEmptySummary(XmlElementSyntax summary)
+    {
+        foreach (var node in summary.DescendantNodes())
+        {
+            if (node is XmlEmptyElementSyntax)
+                return true;
+
+            if (node is XmlTextSyntax text)
+            {
+                foreach (var token in text.TextTokens)
+                {
+                    if (token.IsKind(SyntaxKind.XmlTextLiteralToken)
+                        && !string.IsNullOrWhiteSpace(token.ValueText))
+                        return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private static void CollectDocComments(

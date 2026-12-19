@@ -59,15 +59,21 @@ public void DriveFrame(double delta)
 ### `Origo.Core.Abstractions.Blackboard.IBlackboard`
 
 ```csharp
-public interface Origo.Core.Abstractions.Blackboard.IBlackboard
-(bool found, T? value) TryGet<T>(string key)
-bool ContainsKey(string key)
+public interface Origo.Core.Abstractions.Blackboard.IBlackboard : Origo.Core.Abstractions.Blackboard.IReadOnlyBlackboard
 bool Remove(string key)
-System.Collections.Generic.IReadOnlyCollection<string> GetKeys()
-System.Collections.Generic.IReadOnlyDictionary<string, Origo.Core.Snd.Metadata.TypedData> SerializeAll()
 void Clear()
 void DeserializeAll(System.Collections.Generic.IReadOnlyDictionary<string, Origo.Core.Snd.Metadata.TypedData> data)
 void SetValue<T>(string key, T value)
+```
+
+### `Origo.Core.Abstractions.Blackboard.IReadOnlyBlackboard`
+
+```csharp
+public interface Origo.Core.Abstractions.Blackboard.IReadOnlyBlackboard
+(bool found, T? value) TryGet<T>(string key)
+bool ContainsKey(string key)
+System.Collections.Generic.IReadOnlyCollection<string> GetKeys()
+System.Collections.Generic.IReadOnlyDictionary<string, Origo.Core.Snd.Metadata.TypedData> SerializeAll()
 ```
 
 ### `Origo.Core.Abstractions.Console.IConsoleInputSource`
@@ -115,8 +121,11 @@ void SetData<T>(string name, T value)
 ```csharp
 public interface Origo.Core.Abstractions.Entity.ISndEntity : Origo.Core.Abstractions.Entity.ISndActiveStrategyAccess, Origo.Core.Abstractions.Entity.ISndDataAccess, Origo.Core.Abstractions.Entity.ISndNodeAccess, Origo.Core.Abstractions.Entity.ISndObserverStrategyAccess, Origo.Core.Abstractions.Entity.ISndStrategyAccess
 bool IsPendingKill { get; }
+bool RemoveTransient(string key)
+bool TryGetTransient<T>(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out T? value)
 Origo.Core.Abstractions.Lifecycle.ISessionRun OwningSession { get; }
 string Name { get; }
+void SetTransient<T>(string key, T value) where T : notnull
 ```
 
 ### `Origo.Core.Abstractions.Entity.ISndNodeAccess`
@@ -131,10 +140,9 @@ System.Collections.Generic.IReadOnlyCollection<string> GetNodeNames()
 
 ```csharp
 public interface Origo.Core.Abstractions.Entity.ISndObserverStrategyAccess
+bool HasObserverStrategy(Origo.Core.Abstractions.Entity.ISndEntity target, string observerIndex)
 void MountObserverStrategy(Origo.Core.Abstractions.Entity.ISndEntity target, string observerIndex)
-void MountObserverStrategy(string targetName, string observerIndex)
 void UnmountObserverStrategy(Origo.Core.Abstractions.Entity.ISndEntity target, string observerIndex)
-void UnmountObserverStrategy(string targetName, string observerIndex)
 ```
 
 ### `Origo.Core.Abstractions.Entity.ISndStrategyAccess`
@@ -183,6 +191,7 @@ const string ForegroundKey = "__foreground__"
 Origo.Core.Abstractions.Lifecycle.ISessionRun CreateBackgroundSession(string key, string levelId, bool syncProcess = false)
 Origo.Core.Abstractions.Lifecycle.ISessionRun? ForegroundSession { get; }
 Origo.Core.Abstractions.Lifecycle.ISessionRun? TryGet(string key)
+System.Action<Origo.Core.Abstractions.Lifecycle.ISessionRun?>? ForegroundSessionChanged
 System.Collections.Generic.IReadOnlyCollection<string> Keys { get; }
 void DestroySession(string key)
 ```
@@ -190,19 +199,15 @@ void DestroySession(string key)
 ### `Origo.Core.Abstractions.Lifecycle.ISessionRun`
 
 ```csharp
-public interface Origo.Core.Abstractions.Lifecycle.ISessionRun
+public interface Origo.Core.Abstractions.Lifecycle.ISessionRun : Origo.Core.Abstractions.Scene.ISndSceneReadAccess
 bool IsFrontSession { get; }
 bool RemoveRuntimeService<TService>() where TService : class
 bool TryGetRuntimeService<TService>([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out TService? service) where TService : class
 Origo.Core.Abstractions.Blackboard.IBlackboard SessionBlackboard { get; }
 Origo.Core.Abstractions.Entity.ISndEntity Spawn(Origo.Core.Snd.Metadata.SndMetaData meta)
-Origo.Core.Abstractions.Entity.ISndEntity? FindByName(string name)
 Origo.Core.Abstractions.Lifecycle.ISessionManager SessionManager { get; }
-Origo.Core.Abstractions.StateMachine.IStateMachineContainer GetSessionStateMachines()
+Origo.Core.Abstractions.StateMachine.IStateMachineContainer SessionStateMachines { get; }
 string LevelId { get; }
-System.Collections.Generic.IReadOnlyCollection<Origo.Core.Abstractions.Entity.ISndEntity> GetEntities()
-System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByData<T>(string dataKey, T expectedValue)
-System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByStrategy(string strategyIndex)
 void RequestKillEntity(string entityName)
 void RequestSpawn(Origo.Core.Snd.Metadata.SndMetaData meta)
 void RequestSpawnMany(params Origo.Core.Snd.Metadata.SndMetaData[] metaList)
@@ -279,9 +284,7 @@ Origo.Core.DataSource.DataSourceConverterRegistry ConverterRegistry { get; }
 Origo.Core.DataSource.DataSourceNode WriteMetaListNode(System.Collections.Generic.IEnumerable<Origo.Core.Snd.Metadata.SndMetaData> metaDataList)
 Origo.Core.DataSource.DataSourceNode WriteMetaNode(Origo.Core.Snd.Metadata.SndMetaData meta)
 Origo.Core.DataSource.IDataSourceIoGateway DataSourceIo { get; }
-Origo.Core.Snd.Metadata.SndMetaData CloneMetaData(Origo.Core.Snd.Metadata.SndMetaData meta)
 Origo.Core.Snd.Metadata.SndMetaData ReadMetaNode(Origo.Core.DataSource.DataSourceNode node)
-Origo.Core.Snd.Metadata.SndMetaData ResolveTemplate(string templateAlias)
 System.Collections.Generic.IReadOnlyCollection<string> GetRegisteredStrategyIndices()
 System.Collections.Generic.IReadOnlyDictionary<string, Origo.Core.Snd.Metadata.TypedData> ReadTypedDataMap(Origo.Core.DataSource.DataSourceNode node)
 System.Collections.Generic.IReadOnlyList<Origo.Core.Snd.Metadata.SndMetaData> ReadMetaListNode(Origo.Core.DataSource.DataSourceNode node)
@@ -297,6 +300,24 @@ Origo.Core.Abstractions.Entity.ISndEntity? FindByName(string name)
 System.Collections.Generic.IReadOnlyCollection<Origo.Core.Abstractions.Entity.ISndEntity> GetEntities()
 System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByData<T>(string dataKey, T expectedValue)
 System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByStrategy(string strategyIndex)
+```
+
+### `Origo.Core.Abstractions.Snd.ISndArchiveFileAccess`
+
+```csharp
+public interface Origo.Core.Abstractions.Snd.ISndArchiveFileAccess : Origo.Core.Abstractions.Snd.ISndArchiveReadAccess
+void DeleteFile(string relativePath)
+void WriteFile(string relativePath, Origo.Core.DataSource.DataSourceNode node, bool overwrite = true)
+void WriteObject<T>(string relativePath, T value, bool overwrite = true)
+```
+
+### `Origo.Core.Abstractions.Snd.ISndArchiveReadAccess`
+
+```csharp
+public interface Origo.Core.Abstractions.Snd.ISndArchiveReadAccess
+bool FileExists(string relativePath)
+Origo.Core.DataSource.DataSourceNode ReadFile(string relativePath)
+T ReadObject<T>(string relativePath)
 ```
 
 ### `Origo.Core.Abstractions.Snd.ISndBlackboardAccess`
@@ -349,6 +370,8 @@ void RequestLoadMainMenuEntrySave()
 ```csharp
 public interface Origo.Core.Abstractions.Snd.ISndSaveOperations
 string RequestSaveGameAuto(string? newSaveId = null)
+System.Action<string>? LoadCompleted
+System.Action<string>? SaveCompleted
 System.Collections.Generic.IReadOnlyList<Origo.Core.Save.Meta.SaveMetaDataEntry> ListSavesWithMetaData()
 System.Collections.Generic.IReadOnlyList<string> ListSaves()
 void DeleteSave(string saveId)
@@ -386,13 +409,11 @@ System.Collections.Generic.IReadOnlyList<Origo.Core.Snd.Metadata.SndMetaData> Re
 ```csharp
 public interface Origo.Core.Abstractions.StateMachine.IStateMachine
 (bool found, string? top) Peek()
-bool TryPopOnQuit(out string? popped)
-bool TryPopRuntime(out string? popped)
+bool TryPopRuntime([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? popped)
 string MachineKey { get; }
 string PopStrategyIndex { get; }
 string PushStrategyIndex { get; }
 System.Collections.Generic.IReadOnlyList<string> Snapshot()
-void FlushAfterLoad()
 void Push(string value)
 ```
 
@@ -400,7 +421,7 @@ void Push(string value)
 
 ```csharp
 public interface Origo.Core.Abstractions.StateMachine.IStateMachineContainer
-bool TryGet(string machineKey, out Origo.Core.Abstractions.StateMachine.IStateMachine? machine)
+bool TryGet(string machineKey, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Origo.Core.Abstractions.StateMachine.IStateMachine? machine)
 Origo.Core.Abstractions.StateMachine.IStateMachine CreateOrGet(string machineKey, string pushStrategyIndex, string popStrategyIndex)
 void Clear()
 void Remove(string machineKey)
@@ -418,7 +439,7 @@ Origo.Core.Abstractions.Scene.ISndSceneReadAccess SceneAccess { get; }
 ### `Origo.Core.Blackboard.Blackboard`
 
 ```csharp
-public sealed class Origo.Core.Blackboard.Blackboard : Origo.Core.Abstractions.Blackboard.IBlackboard
+public sealed class Origo.Core.Blackboard.Blackboard : Origo.Core.Abstractions.Blackboard.IBlackboard, Origo.Core.Abstractions.Blackboard.IReadOnlyBlackboard
 public (bool found, T? value) TryGet<T>(string key)
 public Blackboard()
 public bool ContainsKey(string key)
@@ -465,7 +486,7 @@ public void Register<T>(Origo.Core.DataSource.DataSourceConverter<T> converter)
 public sealed class Origo.Core.DataSource.DataSourceNode : System.IDisposable
 public bool ContainsKey(string key)
 public bool IsNull { get; }
-public bool TryGetValue(string key, out Origo.Core.DataSource.DataSourceNode? node)
+public bool TryGetValue(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Origo.Core.DataSource.DataSourceNode? node)
 public char AsChar()
 public int Count { get; }
 public Origo.Core.DataSource.DataSourceNode Add(Origo.Core.DataSource.DataSourceNode child)
@@ -607,6 +628,7 @@ public required System.Collections.Generic.IReadOnlyList<string> PositionalArgs 
 public abstract class Origo.Core.Runtime.Console.ConsoleCommandHandlerBase : Origo.Core.Runtime.Console.IConsoleCommandHandler
 protected abstract bool ExecuteCore(Origo.Core.Runtime.Console.CommandInvocation invocation, Origo.Core.Abstractions.Console.IConsoleOutputChannel outputChannel, out string? errorMessage)
 protected ConsoleCommandHandlerBase()
+protected virtual bool AllowNamedArgs { get; }
 public abstract int MaxPositionalArgs { get; }
 public abstract int MinPositionalArgs { get; }
 public abstract string HelpText { get; }
@@ -636,10 +658,10 @@ System.Collections.Generic.IReadOnlyDictionary<string, string> Contribute(in Ori
 
 ```csharp
 public readonly struct Origo.Core.Save.Meta.SaveMetaBuildContext
-public Origo.Core.Abstractions.Blackboard.IBlackboard Progress { get; }
-public Origo.Core.Abstractions.Blackboard.IBlackboard Session { get; }
+public Origo.Core.Abstractions.Blackboard.IReadOnlyBlackboard Progress { get; }
+public Origo.Core.Abstractions.Blackboard.IReadOnlyBlackboard Session { get; }
 public Origo.Core.Abstractions.Scene.ISndSceneReadAccess SceneAccess { get; }
-public SaveMetaBuildContext(string saveId, string currentLevelId, Origo.Core.Abstractions.Blackboard.IBlackboard progress, Origo.Core.Abstractions.Blackboard.IBlackboard session, Origo.Core.Abstractions.Scene.ISndSceneReadAccess sceneAccess)
+public SaveMetaBuildContext(string saveId, string currentLevelId, Origo.Core.Abstractions.Blackboard.IReadOnlyBlackboard progress, Origo.Core.Abstractions.Blackboard.IReadOnlyBlackboard session, Origo.Core.Abstractions.Scene.ISndSceneReadAccess sceneAccess)
 public string CurrentLevelId { get; }
 public string SaveId { get; }
 ```
@@ -666,14 +688,14 @@ public void RegisterType<T>(string typeName)
 ### `Origo.Core.Snd.IBeforeQuitContext`
 
 ```csharp
-public interface Origo.Core.Snd.IBeforeQuitContext : Origo.Core.Abstractions.Snd.ISndBlackboardAccess, Origo.Core.Snd.IStrategyReadContext
+public interface Origo.Core.Snd.IBeforeQuitContext : Origo.Core.Abstractions.Snd.ISndBlackboardAccess, Origo.Core.Snd.IStrategyHookContext
 ```
 
 ### `Origo.Core.Snd.IBeforeSaveContext`
 
 ```csharp
-public interface Origo.Core.Snd.IBeforeSaveContext : Origo.Core.Abstractions.Snd.ISndBlackboardAccess, Origo.Core.Abstractions.Snd.ISndDeferredActions, Origo.Core.Snd.IStrategyReadContext
-Origo.Core.Snd.IStrategyArchiveWriteAccess ArchiveFiles { get; }
+public interface Origo.Core.Snd.IBeforeSaveContext : Origo.Core.Abstractions.Snd.ISndBlackboardAccess, Origo.Core.Abstractions.Snd.ISndDeferredActions, Origo.Core.Snd.IStrategyHookContext
+Origo.Core.Abstractions.Snd.ISndArchiveFileAccess ArchiveFiles { get; }
 ```
 
 ### `Origo.Core.Snd.ISndContext`
@@ -701,9 +723,9 @@ string EntryConfigPath { get; }
 
 ```csharp
 public interface Origo.Core.Snd.ISndContextPersistence
+Origo.Core.Abstractions.Snd.ISndArchiveFileAccess ArchiveFileAccess { get; }
 Origo.Core.Abstractions.Snd.ISndLifecycleOperations Lifecycle { get; }
 Origo.Core.Abstractions.Snd.ISndSaveOperations Save { get; }
-Origo.Core.Snd.IStrategyArchiveWriteAccess ArchiveFileAccess { get; }
 string InitialSaveRootPath { get; }
 string SaveRootPath { get; }
 ```
@@ -726,24 +748,6 @@ Origo.Core.Abstractions.StateMachine.IStateMachineContainer? ProgressStateMachin
 Origo.Core.Abstractions.StateMachine.IStateMachineContext StateMachineContext { get; }
 ```
 
-### `Origo.Core.Snd.IStrategyArchiveReadAccess`
-
-```csharp
-public interface Origo.Core.Snd.IStrategyArchiveReadAccess
-bool FileExists(string relativePath)
-Origo.Core.DataSource.DataSourceNode ReadFile(string relativePath)
-T ReadObject<T>(string relativePath)
-```
-
-### `Origo.Core.Snd.IStrategyArchiveWriteAccess`
-
-```csharp
-public interface Origo.Core.Snd.IStrategyArchiveWriteAccess : Origo.Core.Snd.IStrategyArchiveReadAccess
-void DeleteFile(string relativePath)
-void WriteFile(string relativePath, Origo.Core.DataSource.DataSourceNode node, bool overwrite = true)
-void WriteObject<T>(string relativePath, T value, bool overwrite = true)
-```
-
 ### `Origo.Core.Snd.IStrategyContentReadAccess`
 
 ```csharp
@@ -753,16 +757,16 @@ public interface Origo.Core.Snd.IStrategyContentReadAccess : Origo.Core.Abstract
 ### `Origo.Core.Snd.IStrategyContext`
 
 ```csharp
-public interface Origo.Core.Snd.IStrategyContext : Origo.Core.Abstractions.Snd.ISndBlackboardAccess, Origo.Core.Abstractions.Snd.ISndDeferredActions, Origo.Core.Snd.IStrategyReadContext
+public interface Origo.Core.Snd.IStrategyContext : Origo.Core.Abstractions.Snd.ISndBlackboardAccess, Origo.Core.Abstractions.Snd.ISndDeferredActions, Origo.Core.Snd.IStrategyHookContext
 Origo.Core.Abstractions.StateMachine.IStateMachineContainer? ProgressStateMachines { get; }
 ```
 
-### `Origo.Core.Snd.IStrategyReadContext`
+### `Origo.Core.Snd.IStrategyHookContext`
 
 ```csharp
-public interface Origo.Core.Snd.IStrategyReadContext : Origo.Core.Abstractions.Snd.ISndBlackboardAccess
+public interface Origo.Core.Snd.IStrategyHookContext : Origo.Core.Abstractions.Snd.ISndBlackboardAccess
 Origo.Core.Abstractions.Logging.ILogger Logger { get; }
-Origo.Core.Snd.IStrategyArchiveReadAccess ArchiveFiles { get; }
+Origo.Core.Abstractions.Snd.ISndArchiveReadAccess ArchiveFiles { get; }
 Origo.Core.Snd.IStrategyContentReadAccess Content { get; }
 ```
 
@@ -903,10 +907,38 @@ protected ActiveStrategyJsonBase()
 public override sealed object? Invoke(Origo.Core.Abstractions.Entity.ISndEntity entity, Origo.Core.Snd.IStrategyContext ctx, object? input)
 ```
 
+### `Origo.Core.Snd.Strategy.ActiveStrategyResult`
+
+```csharp
+public readonly struct Origo.Core.Snd.Strategy.ActiveStrategyResult : System.IEquatable<Origo.Core.Snd.Strategy.ActiveStrategyResult>
+public ActiveStrategyResult(bool isOk, string? error = null)
+public bool Equals(Origo.Core.Snd.Strategy.ActiveStrategyResult other)
+public bool IsOk { get; }
+public override bool Equals(object obj)
+public override int GetHashCode()
+public override string ToString()
+public static bool operator !=(Origo.Core.Snd.Strategy.ActiveStrategyResult left, Origo.Core.Snd.Strategy.ActiveStrategyResult right)
+public static bool operator ==(Origo.Core.Snd.Strategy.ActiveStrategyResult left, Origo.Core.Snd.Strategy.ActiveStrategyResult right)
+public static Origo.Core.Snd.Strategy.ActiveStrategyResult Fail(string error)
+public static Origo.Core.Snd.Strategy.ActiveStrategyResult Ok()
+public string? Error { get; }
+```
+
+### `Origo.Core.Snd.Strategy.ActiveStrategyResultJsonConverter`
+
+```csharp
+public sealed class Origo.Core.Snd.Strategy.ActiveStrategyResultJsonConverter : System.Text.Json.Serialization.JsonConverter<Origo.Core.Snd.Strategy.ActiveStrategyResult>
+public ActiveStrategyResultJsonConverter()
+public override Origo.Core.Snd.Strategy.ActiveStrategyResult Read(ref System.Text.Json.Utf8JsonReader reader, System.Type typeToConvert, System.Text.Json.JsonSerializerOptions options)
+public override void Write(System.Text.Json.Utf8JsonWriter writer, Origo.Core.Snd.Strategy.ActiveStrategyResult value, System.Text.Json.JsonSerializerOptions options)
+```
+
 ### `Origo.Core.Snd.Strategy.ActiveStrategyResults`
 
 ```csharp
 public static class Origo.Core.Snd.Strategy.ActiveStrategyResults
+public static bool IsOk(object? rawResult)
+public static bool TryGetError(object? rawResult, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? error)
 public static string Err(string message)
 public static string Ok()
 ```
@@ -955,6 +987,7 @@ public virtual void OnUnmounted(Origo.Core.Abstractions.Entity.ISndEntity entity
 
 ```csharp
 public sealed class Origo.Core.Snd.Strategy.StrategyIndexAttribute : System.Attribute
+public int Phase { get; set; }
 public StrategyIndexAttribute(string index)
 public string Index { get; }
 public string[] After { get; set; }
@@ -1033,6 +1066,7 @@ public static readonly Godot.StringName MarkBootstrapFailed
 ```csharp
 public class Origo.GodotAdapter.Bootstrap.OrigoAutoHost.PropertyName : Godot.Node.PropertyName
 public PropertyName()
+public static readonly Godot.StringName _readyEntered
 public static readonly Godot.StringName _readyFailed
 public static readonly Godot.StringName SndManager
 public static readonly Godot.StringName SystemBlackboardSaveRoot
@@ -1062,6 +1096,7 @@ public bool AutoDiscoverStrategies { get; set; }
 public Origo.Core.Snd.ISndContext Context { get; }
 public OrigoDefaultEntry()
 public override void _ExitTree()
+public override void _Notification(int what)
 public override void _Ready()
 public string ConfigPath { get; set; }
 public string InitialSaveRootPath { get; set; }
@@ -1076,6 +1111,7 @@ public string SndTemplateMapPath { get; set; }
 public class Origo.GodotAdapter.Bootstrap.OrigoDefaultEntry.MethodName : Origo.GodotAdapter.Bootstrap.OrigoAutoHost.MethodName
 public MethodName()
 public static readonly Godot.StringName _ExitTree
+public static readonly Godot.StringName _Notification
 public static readonly Godot.StringName _Ready
 public static readonly Godot.StringName RegisterConsoleCommandHandlers
 ```

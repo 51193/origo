@@ -109,7 +109,7 @@ public static class BoardStateHelper
     public static void TransitionFlow(ISndEntity board, string targetState)
     {
         ArgumentNullException.ThrowIfNull(board);
-        var container = board.OwningSession.GetSessionStateMachines();
+        var container = board.OwningSession.SessionStateMachines;
         var sm = container.CreateOrGet(
             Match3Keys.FlowMachineKey,
             Match3Keys.FlowPushStrategy,

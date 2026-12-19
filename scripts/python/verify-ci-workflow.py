@@ -11,7 +11,11 @@ from typing import Any
 import yaml
 
 SHA_USES_RE = re.compile(r"^[^@]+@[0-9a-f]{40}$")
+UNSAFE_RUN_EXPR_RE = re.compile(
+    r"\$\{\{[^}]*\b(github\.event\.|github\.head_ref\b|inputs\.|steps\.)"
+)
 REQUIRED_OS = {"ubuntu-latest", "windows-latest"}
+REQUIRED_JOBS = ("bash-lint", "bash-build-and-test", "godot-integration-tests")
 REQUIRED_BUILD_SCRIPTS = (
     "scripts/bash/format.sh",
     "scripts/bash/api-inventory.sh",
@@ -36,6 +40,58 @@ def _check_pinned_actions(doc: dict[str, Any], label: str, errors: list[str]) ->
                 errors.append(f"{label} job '{job_name}': action '{uses}' must be pinned to a 40-hex commit SHA.")
 
 
+def _check_run_expressions(doc: dict[str, Any], label: str, errors: list[str]) -> None:
+    for job_name, job in (doc.get("jobs") or {}).items():
+        if not isinstance(job, dict):
+            continue
+        for idx, step in enumerate(job.get("steps") or []):
+            if not isinstance(step, dict):
+                continue
+            run_text = step.get("run")
+            if isinstance(run_text, str) and UNSAFE_RUN_EXPR_RE.search(run_text):
+                step_label = step.get("name") or f"step #{idx + 1}"
+                errors.append(
+                    f"{label} job '{job_name}' ({step_label}): pass dynamic ${{ ... }} values via env: instead of interpolating directly in run:."
+                )
+
+
+def _check_triggers_and_permissions(doc: dict[str, Any], label: str, errors: list[str]) -> None:
+    triggers = doc.get("on")
+    if triggers is None:
+        # PyYAML (YAML 1.1) parses bare `on:` as boolean True.
+        triggers = doc.get(True)
+    if isinstance(triggers, dict) and "pull_request_target" in triggers:
+        errors.append(f"{label}: pull_request_target is forbidden.")
+    elif isinstance(triggers, list) and "pull_request_target" in triggers:
+        errors.append(f"{label}: pull_request_target is forbidden.")
+    elif triggers == "pull_request_target":
+        errors.append(f"{label}: pull_request_target is forbidden.")
+
+    for job_name, job in (doc.get("jobs") or {}).items():
+        if not isinstance(job, dict):
+            continue
+        job_perms = job.get("permissions")
+        if job_perms is not None and job_perms not in ({}, {"contents": "read"}):
+            errors.append(
+                f"{label} job '{job_name}': job-level permissions escalation '{job_perms}' is forbidden."
+            )
+
+
+def _check_no_continue_on_error(jobs: dict[str, Any], label: str, errors: list[str]) -> None:
+    for required in REQUIRED_JOBS:
+        job = jobs.get(required)
+        if not isinstance(job, dict):
+            continue
+        if job.get("continue-on-error") is True:
+            errors.append(f"{label}: required job '{required}' must not set continue-on-error: true.")
+        for idx, step in enumerate(job.get("steps") or []):
+            if isinstance(step, dict) and step.get("continue-on-error") is True:
+                step_label = step.get("name") or f"step #{idx + 1}"
+                errors.append(
+                    f"{label}: required job '{required}' ({step_label}) must not set continue-on-error: true."
+                )
+
+
 def _combined_runs(job: dict[str, Any]) -> str:
     return "\n".join(str(s.get("run", "")) for s in (job.get("steps") or []) if isinstance(s, dict))
 
@@ -56,11 +112,14 @@ def verify_ci_workflow(path: pathlib.Path) -> list[str]:
         errors.append("ci.yml: concurrency.cancel-in-progress must be true.")
 
     _check_pinned_actions(doc, "ci.yml", errors)
+    _check_triggers_and_permissions(doc, "ci.yml", errors)
+    _check_run_expressions(doc, "ci.yml", errors)
 
     jobs = doc.get("jobs") or {}
-    for required in ("bash-lint", "bash-build-and-test", "godot-integration-tests"):
+    for required in REQUIRED_JOBS:
         if required not in jobs:
             errors.append(f"ci.yml: missing required job '{required}'.")
+    _check_no_continue_on_error(jobs, "ci.yml", errors)
 
     if "bash-lint" in jobs and "scripts/bash/lint-scripts.sh" not in _combined_runs(jobs["bash-lint"]):
         errors.append("ci.yml: bash-lint must run scripts/bash/lint-scripts.sh.")

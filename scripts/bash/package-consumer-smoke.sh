@@ -26,6 +26,7 @@ GODOT_CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}"
 # root, then $HOME/.dotnet, then PATH. Redirecting HOME first would hide a
 # default $HOME/.dotnet install that needs no PATH export.
 source "$ROOT/scripts/bash/dotnet-env.sh"
+source "$ROOT/scripts/bash/python-env.sh"
 
 if [[ ! -w "$GODOT_DATA_DIR" || ! -w "$GODOT_CONFIG_DIR" || ! -w "$GODOT_CACHE_DIR" ]]; then
     mkdir -p "$ROOT/.godot-home/.local/share" "$ROOT/.godot-home/.config" "$ROOT/.godot-home/.cache"
@@ -80,10 +81,49 @@ dotnet pack Origo.Core/Origo.Core.csproj --configuration Release --output "$FEED
 dotnet pack Origo.GodotAdapter/Origo.GodotAdapter.csproj --configuration Release --output "$FEED" >/dev/null
 dotnet pack Origo.ConsoleBridge/Origo.ConsoleBridge.csproj --configuration Release --output "$FEED" >/dev/null
 
+# Normalize paths for Windows .NET tools when running under Git Bash/MSYS.
+to_native_path() {
+    local p="$1"
+    case "$(uname -s)" in
+        MINGW*|MSYS*|CYGWIN*)
+            if command -v cygpath >/dev/null 2>&1; then
+                cygpath -w "$p"
+                return
+            fi
+            ;;
+    esac
+    printf '%s\n' "$p"
+}
+
+assert_assets_use_isolated_cache() {
+    local assets_file="$1"
+    local expected_cache="$2"
+    local label="$3"
+    if ! origo_python - "$assets_file" "$expected_cache" <<'PY'
+import json
+import os
+import sys
+
+assets_path, expected = sys.argv[1], sys.argv[2]
+with open(assets_path, encoding="utf-8") as handle:
+    doc = json.load(handle)
+
+expected_norm = os.path.normcase(os.path.realpath(expected))
+folders = doc.get("packageFolders") or {}
+for folder in folders:
+    if os.path.normcase(os.path.realpath(folder)) == expected_norm:
+        sys.exit(0)
+sys.exit(1)
+PY
+    then
+        FAIL "$label did not use the isolated NuGet package cache."
+    fi
+}
+
 # NuGet's project-to-project packing emits minimum versions. Rewrite the Origo
 # dependencies to exact ranges before validating and restoring, matching the
 # release pipeline's exact shell/kernel pairing contract.
-python3 scripts/python/normalize_package_dependencies.py "$FEED" "$VERSION"
+origo_python scripts/python/normalize_package_dependencies.py "$FEED" "$VERSION"
 
 # Exercise the release artifact validator against the same freshly packed
 # feed, so normal CI and local runs cover exact identities, shell/kernel
@@ -98,12 +138,13 @@ cp -R tools/ShellPackageConsumer/. "$PROBE_DIR/"
 cp -R tools/CorePackageConsumer/. "$CORE_CONSUMER_DIR/"
 cp -R tools/ConsoleBridgePackageConsumer/. "$CONSOLE_CONSUMER_DIR/"
 
+NATIVE_FEED="$(to_native_path "$FEED")"
 cat > "$CONSUMER_DIR/nuget.config" <<NUGET_CONFIG
 <?xml version="1.0" encoding="utf-8"?>
 <configuration>
   <packageSources>
     <clear />
-    <add key="local-feed" value="$FEED" />
+    <add key="local-feed" value="$NATIVE_FEED" />
     <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
   </packageSources>
 </configuration>
@@ -128,15 +169,15 @@ grep -q "<ProjectReference" "$CONSOLE_CONSUMER_DIR/OrigoConsoleBridgePackageCons
 # reached through the /var symlink, so resolve the cache path before exporting.
 ISOLATED_PACKAGES=$(canonicalize_directory "$ISOLATED_PACKAGES") \
     || FAIL "could not resolve the isolated NuGet package cache path."
-export NUGET_PACKAGES="$ISOLATED_PACKAGES"
+NUGET_PACKAGES="$(to_native_path "$ISOLATED_PACKAGES")"
+export NUGET_PACKAGES
 
 (cd "$CONSUMER_DIR" && dotnet restore OrigoShellPackageConsumer.csproj \
     -p:OrigoShellPackageVersion="$VERSION" >/dev/null)
 
 ASSETS=$(find_first_file "$CONSUMER_DIR" -path "*/obj/project.assets.json")
 [[ -n "$ASSETS" ]] || FAIL "package restore did not produce project.assets.json."
-grep -Fq "$NUGET_PACKAGES" "$ASSETS" \
-    || FAIL "package restore did not use the isolated NuGet package cache."
+assert_assets_use_isolated_cache "$ASSETS" "$ISOLATED_PACKAGES" "package restore"
 for package in Origo.Core Origo.GodotAdapter Origo.Core.Contracts; do
     grep -q "\"$package/" "$ASSETS" || FAIL "package restore did not resolve $package."
 done
@@ -153,8 +194,7 @@ done
 
 CONSOLE_ASSETS=$(find_first_file "$CONSOLE_CONSUMER_DIR" -path "*/obj/project.assets.json")
 [[ -n "$CONSOLE_ASSETS" ]] || FAIL "ConsoleBridge consumer restore did not produce project.assets.json."
-grep -Fq "$NUGET_PACKAGES" "$CONSOLE_ASSETS" \
-    || FAIL "ConsoleBridge consumer restore did not use the isolated NuGet package cache."
+assert_assets_use_isolated_cache "$CONSOLE_ASSETS" "$ISOLATED_PACKAGES" "ConsoleBridge consumer restore"
 for package in Origo.ConsoleBridge Origo.Core.Contracts; do
     grep -Fq "\"$package/" "$CONSOLE_ASSETS" \
         || FAIL "ConsoleBridge consumer restore did not resolve $package."
@@ -228,8 +268,7 @@ fi
 
 CORE_ASSETS=$(find_first_file "$CORE_CONSUMER_DIR" -path "*/obj/project.assets.json")
 [[ -n "$CORE_ASSETS" ]] || FAIL "Core-only consumer restore did not produce project.assets.json."
-grep -Fq "$NUGET_PACKAGES" "$CORE_ASSETS" \
-    || FAIL "Core-only consumer restore did not use the isolated NuGet package cache."
+assert_assets_use_isolated_cache "$CORE_ASSETS" "$ISOLATED_PACKAGES" "Core-only consumer restore"
 for package in Origo.Core Origo.Core.Contracts; do
     grep -Fq "\"$package/" "$CORE_ASSETS" \
         || FAIL "Core-only consumer restore did not resolve $package."

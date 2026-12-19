@@ -48,6 +48,7 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
     private enum SndBootstrapPhase
     {
         Created,
+        Bootstrapping,
         Bootstrapped,
         Completed,
     }
@@ -81,6 +82,7 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
     private readonly SndShutdownState _shutdownState = new();
     private readonly Lock _persistenceGate = new();
     internal int _pendingPersistenceRequests;
+    private int _workflowDepth;
     internal ProgressRun? _progressRun;
     private readonly List<SndBlockingPhase> _blockingPhases = [];
     private readonly List<long> _beforeSaveWindowIds = [];
@@ -174,7 +176,7 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
             throw new InvalidOperationException(
                 "SndContext.Bootstrap has already been executed. Bootstrap must be called exactly once.");
 
-        _bootstrapPhase = SndBootstrapPhase.Bootstrapped;
+        _bootstrapPhase = SndBootstrapPhase.Bootstrapping;
         EnsureSceneHostReady();
 
         _parameters.ConfigureConverters?.Invoke(Runtime.SndWorld.ConverterRegistry);
@@ -192,6 +194,7 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
             Runtime.SndWorld.LoadTemplates(_parameters.SndTemplateMapPath, Runtime.Logger);
 
         Lifecycle.RequestLoadMainMenuEntrySave();
+        _bootstrapPhase = SndBootstrapPhase.Bootstrapped;
     }
 
     /// <inheritdoc />
@@ -222,7 +225,7 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
         if (_progressRun is { IsSessionOperationInProgress: true })
             throw new InvalidOperationException(
                 "SndContext.Shutdown cannot run while session entities are being " +
-                "processed, spawned, killed, or torn down.");
+                "processed, spawned, killed, torn down, or announcing foreground changes.");
 
         _shutdownState.BeginAttempt();
         try
@@ -419,7 +422,7 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
     /// <summary>File access for reading/writing DataSourceNode trees and typed objects.</summary>
     internal ISndFileAccess FileAccess { get; }
     /// <summary>Save-archive-scoped file access with path traversal protection.</summary>
-    internal IStrategyArchiveWriteAccess ArchiveFileAccess { get; }
+    internal ISndArchiveFileAccess ArchiveFileAccess { get; }
     /// <summary>State machine context that composes system, progress, and session blackboards.</summary>
     internal IStateMachineContext StateMachineContext { get; }
 
@@ -441,12 +444,16 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
     internal void SetProgressRun(ProgressRun? progressRun)
     {
         if (progressRun is not null)
+        {
             ThrowIfShutdown();
+            progressRun.BindRuntimeSessionManagerFacade();
+        }
+
         _progressRun = progressRun;
     }
 
     /// <summary>True while a lifecycle workflow (load/save/change-level) is executing.</summary>
-    internal bool IsWorkflowInProgress => HasBlockingPhase(SndBlockingPhase.Workflow);
+    internal bool IsWorkflowInProgress => Volatile.Read(ref _workflowDepth) > 0;
 
     /// <summary>True after the bootstrap entry-load workflow has mounted successfully.</summary>
     internal bool IsBootstrapCompleted => _bootstrapPhase == SndBootstrapPhase.Completed;
@@ -465,10 +472,15 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
                 "A lifecycle workflow (load/save/change-level) is already in progress. " +
                 "Concurrent workflow operations are not supported.");
         PushBlockingPhase(SndBlockingPhase.Workflow);
+        Interlocked.Increment(ref _workflowDepth);
     }
 
     /// <summary>Exit the lifecycle workflow guard.</summary>
-    internal void EndWorkflow() => PopBlockingPhase(SndBlockingPhase.Workflow);
+    internal void EndWorkflow()
+    {
+        PopBlockingPhase(SndBlockingPhase.Workflow);
+        Interlocked.Decrement(ref _workflowDepth);
+    }
 
     /// <summary>
     ///     True while any session's BeforeSave hooks are executing. Session-set
@@ -628,9 +640,12 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
     /// <summary>
     ///     Enqueue a system deferred action with a tracked persistence request
     ///     counter. The counter is incremented before execution and decremented
-    ///     after (on both success and failure paths).
+    ///     after (on both success and failure paths). An optional
+    ///     <paramref name="onCompleted" /> callback runs on the frame thread
+    ///     only when <paramref name="action" /> succeeds and after the pending
+    ///     counter has been decremented.
     /// </summary>
-    internal void EnqueueTrackedSystemDeferred(Action action)
+    internal void EnqueueTrackedSystemDeferred(Action action, Action? onCompleted = null)
     {
         ArgumentNullException.ThrowIfNull(action);
 
@@ -645,20 +660,26 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
             Interlocked.Increment(ref _pendingPersistenceRequests);
             Runtime.EnqueueSystemDeferred(() =>
             {
+                var succeeded = false;
                 try
                 {
                     action();
+                    succeeded = true;
                 }
                 finally
                 {
                     Interlocked.Decrement(ref _pendingPersistenceRequests);
                 }
+
+                if (succeeded && onCompleted is not null)
+                    onCompleted();
             }, onDiscard: () => Interlocked.Decrement(ref _pendingPersistenceRequests));
         }
     }
 
     internal string InitialLevelId => _parameters.InitialLevelId;
 
+    bool ISndHookPhaseGuard.IsSessionSetMutationForbidden => IsSessionSetMutationForbidden;
     SndBeforeSaveHookWindow ISndHookPhaseGuard.BeginBeforeSaveHookWindow() => BeginBeforeSaveHookWindow();
     void ISndHookPhaseGuard.EndBeforeSaveHookWindow(long windowId) => EndBeforeSaveHookWindow(windowId);
     void ISndHookPhaseGuard.RunBeforeQuitHookPhase(Action body) => RunBeforeQuitHookPhase(body);
@@ -666,14 +687,16 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
     void ISndHookPhaseGuard.ExitBeforeQuitHookGuard() => ExitBeforeQuitHookGuard();
     void ISndHookPhaseGuard.BeginSwitchTeardown() => BeginSwitchTeardown();
     void ISndHookPhaseGuard.EndSwitchTeardown() => EndSwitchTeardown();
+    void ISndHookPhaseGuard.ThrowIfShutdown() => ThrowIfShutdown();
+    void ISndHookPhaseGuard.ThrowIfStateMachineMutationForbidden(string scope) => ThrowIfStateMachineMutationForbidden(scope);
 
     internal void MarkBootstrapCompletedIfStarted()
     {
-        if (_bootstrapPhase != SndBootstrapPhase.Created)
+        if (_bootstrapPhase == SndBootstrapPhase.Bootstrapped)
             _bootstrapPhase = SndBootstrapPhase.Completed;
     }
 
-    internal ProgressRun LoadOrContinueStrict(string saveId) =>
+    internal void LoadOrContinueStrict(string saveId) =>
         _workflows.LoadOrContinueStrict(saveId);
 
     internal void ExecuteLoadInitialSaveNow() =>
@@ -692,27 +715,64 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
             isSyntheticSave);
     }
 
-    internal void RunWorkflow(Action body)
+    internal void RunWorkflow<TPrepared>(
+        Func<TPrepared> prepare,
+        Action<TPrepared> mount,
+        Action<TPrepared>? cleanupPrepared = null)
     {
-        ArgumentNullException.ThrowIfNull(body);
-        RunWorkflow(() =>
-        {
-            body();
-            return 0;
-        });
+        ArgumentNullException.ThrowIfNull(mount);
+        RunWorkflow(
+            prepare,
+            prepared =>
+            {
+                mount(prepared);
+                return 0;
+            },
+            cleanupPrepared);
     }
 
-    internal T RunWorkflow<T>(Func<T> body)
+    internal void NotifyLoadSucceeded(string saveId)
     {
+        List<Exception>? failures = null;
+        _progressRun?.CollectForegroundReady(ref failures);
+
+        if (Save is SndContextSaveOperations saveOps)
+            saveOps.CollectLoadCompleted(saveId, ref failures);
+
+        if (failures is null || failures.Count == 0)
+            return;
+        if (failures.Count == 1)
+            ExceptionDispatchInfo.Capture(failures[0]).Throw();
+        throw new AggregateException(
+            $"Multiple subscribers ({failures.Count}) threw exceptions during load completion notifications.",
+            failures);
+    }
+
+    internal void NotifyForegroundTransitionCompleted() =>
+        _progressRun?.NotifyForegroundReady();
+
+    internal TResult RunWorkflow<TPrepared, TResult>(
+        Func<TPrepared> prepare,
+        Func<TPrepared, TResult> mount,
+        Action<TPrepared>? cleanupPrepared = null)
+    {
+        ArgumentNullException.ThrowIfNull(prepare);
+        ArgumentNullException.ThrowIfNull(mount);
+
         ThrowIfShutdown();
-        if (_shutdownState.IsCleanupPending)
-            throw new InvalidOperationException(
-                "SndContext cannot start a lifecycle workflow while a previous " +
-                "shutdown cleanup is pending. Retry Shutdown to finish it.");
         Runtime.SndWorld.StrategyPool.SealRegistration();
         BeginWorkflow();
+        var hasPrepared = false;
+        TPrepared prepared = default!;
         try
         {
+            // Validate and load the target payload/config BEFORE tearing down
+            // the live ProgressRun and deleting current/. A missing, corrupt,
+            // or version-incompatible target therefore leaves the active game
+            // completely untouched.
+            prepared = prepare();
+            hasPrepared = true;
+
             Runtime.ResetConsoleState();
 
             Exception? progressTeardownFailure = null;
@@ -755,12 +815,14 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
 
             ThrowIfShutdown();
 
-            var result = body();
+            var result = mount(prepared);
             ThrowIfShutdown();
             return result;
         }
         finally
         {
+            if (hasPrepared && cleanupPrepared is not null)
+                cleanupPrepared(prepared);
             EndWorkflow();
         }
     }
@@ -774,6 +836,10 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
         if (_shutdownState.IsTerminal)
             throw new InvalidOperationException(
                 "SndContext has been shut down; bootstrap and persistence mutations (save, load, delete, continue, level-switch) are no longer accepted.");
+        if (_shutdownState.IsCleanupPending)
+            throw new InvalidOperationException(
+                "SndContext cannot accept bootstrap, deferred, or persistence operations while a previous " +
+                "shutdown cleanup is pending. Retry Shutdown to finish it.");
     }
 
     /// <summary>
@@ -784,7 +850,11 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
     {
         public ILogger Logger => owner.Runtime.Logger;
 
-        public void EnqueueBusinessDeferred(Action action) => owner.Runtime.EnqueueBusinessDeferred(action);
+        public void EnqueueBusinessDeferred(Action action)
+        {
+            owner.ThrowIfShutdown();
+            owner.Runtime.EnqueueBusinessDeferred(action);
+        }
 
         public int GetPendingPersistenceRequestCount() =>
             Volatile.Read(ref owner._pendingPersistenceRequests);
@@ -794,7 +864,9 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
 
         public bool TrySubmitConsoleCommand(string commandLine)
         {
-            if (string.IsNullOrWhiteSpace(commandLine))
+            if (string.IsNullOrWhiteSpace(commandLine)
+                || owner._shutdownState.IsTerminal
+                || owner._shutdownState.IsCleanupPending)
                 return false;
 
             owner.Runtime.ConsoleInput?.Enqueue(commandLine.Trim());
@@ -824,6 +896,8 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
     /// </summary>
     private sealed class SndContextState(SndContext owner) : ISndContextState
     {
+        private SndPhaseCheckedStateMachineAccess? _progressStateMachines;
+
         public Origo.Core.Abstractions.Blackboard.IBlackboard SystemBlackboard =>
             owner._systemRun.SystemBlackboard;
 
@@ -831,7 +905,13 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
             owner._progressRun?.ProgressBlackboard;
 
         public IStateMachineContainer? ProgressStateMachines =>
-            owner._progressRun?.GetProgressStateMachines();
+            owner._progressRun is null
+                ? null
+                : _progressStateMachines ??= new SndPhaseCheckedStateMachineAccess(
+                    owner,
+                    () => owner._progressRun?.GetProgressStateMachines(),
+                    "No progress run is active; progress state machines are unavailable.",
+                    "Progress");
 
         public IStateMachineContext StateMachineContext => owner.StateMachineContext;
     }
@@ -847,7 +927,7 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
 
         public ISndLifecycleOperations Lifecycle => owner.Lifecycle;
 
-        public IStrategyArchiveWriteAccess ArchiveFileAccess => owner.ArchiveFileAccess;
+        public ISndArchiveFileAccess ArchiveFileAccess => owner.ArchiveFileAccess;
 
         public string SaveRootPath => owner.SaveRootPath;
 

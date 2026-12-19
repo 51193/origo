@@ -5,6 +5,7 @@ using System.Text.Json;
 using Origo.Core;
 using Origo.Core.Abstractions.Entity;
 using Origo.Core.Logging;
+using Origo.Core.Snd.Strategy;
 using Origo.Match3Demo.Logic;
 using Origo.Match3Demo.Logic.Strategies;
 using Origo.TestSupport;
@@ -130,7 +131,7 @@ public sealed class Match3SessionIntegrationTests
         var loadedHud = loadedSession.FindByName(Match3Keys.HudEntityName)!;
 
         Assert.Equal(Match3Keys.PhaseClearing, loadedBoard.GetData<string>(Match3Keys.BoardPhase));
-        Assert.True(loadedSession.GetSessionStateMachines().TryGet(Match3Keys.FlowMachineKey, out var sm));
+        Assert.True(loadedSession.SessionStateMachines.TryGet(Match3Keys.FlowMachineKey, out var sm));
         Assert.Equal((true, Match3Keys.PhaseClearing), sm!.Peek());
 
         DriveUntilReady(host);
@@ -371,9 +372,46 @@ public sealed class Match3SessionIntegrationTests
         Assert.Equal(6, battle.GetData<int>(Match3Keys.BattleSanctumMaxHp));
     }
 
-    private static OrigoHost CreateMatch3Host(bool includeBattle = false)
+    [Fact]
+    public void AugmentCastSkill_WhenBoardRejectsOutOfBoundsTarget_DoesNotConsumeCooldown_AndVisualBarrierNotSerialized()
     {
         var fs = new MemoryFileSystem();
+        using var host = CreateMatch3Host(includeBattle: true, fs: fs);
+        var session = host.Runtime.SessionManager.ForegroundSession!;
+        var battle = session.FindByName(Match3Keys.BattleEntityName)!;
+        var board = session.FindByName(Match3Keys.BoardEntityName)!;
+
+        // Start battle, equip pinpoint bomb with 0 cooldown, and target an out-of-bounds cell.
+        battle.InvokeStrategy(Match3Keys.BattleStartActive, "{}");
+        var skills = new List<ActiveSkillSlotState>
+        {
+            new() { SkillId = "active_pinpoint_bomb", CooldownRemaining = 0f, MaxCooldown = 12f }
+        };
+        battle.SetData(Match3Keys.AugmentsActiveSkillsJson, AugmentCatalog.SerializeActiveSkills(skills));
+
+        var castResult = battle.InvokeStrategy(
+            Match3Keys.AugmentCastSkillActive,
+            new CastSkillRequest("active_pinpoint_bomb", -1, -1));
+        Assert.True(ActiveStrategyResults.TryGetError(castResult, out _));
+
+        var afterSkills = AugmentCatalog.DeserializeActiveSkills(
+            battle.GetData<string>(Match3Keys.AugmentsActiveSkillsJson));
+        Assert.Equal(0f, afterSkills[0].CooldownRemaining);
+
+        // Transient visual barrier must stay in memory and never leak into persisted snd_scene.json.
+        board.SetTransient(Match3Keys.BoardVisualBarrierEnabled, true);
+        board.SetTransient(Match3Keys.BoardVisualBusy, true);
+        host.Context.Persistence.Save.RequestSaveGame("transient_check");
+        host.DriveFrame(0.016);
+
+        var sceneJson = fs.ReadAllText("/saves/save_transient_check/level_board/snd_scene.json");
+        Assert.DoesNotContain(Match3Keys.BoardVisualBarrierEnabled, sceneJson, StringComparison.Ordinal);
+        Assert.DoesNotContain(Match3Keys.BoardVisualBusy, sceneJson, StringComparison.Ordinal);
+    }
+
+    private static OrigoHost CreateMatch3Host(bool includeBattle = false, MemoryFileSystem? fs = null)
+    {
+        fs ??= new MemoryFileSystem();
         fs.WriteAllText("/entry/entry.json",
             """
             {

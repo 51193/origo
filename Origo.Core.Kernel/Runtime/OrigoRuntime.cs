@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.ExceptionServices;
 using Origo.Core.Abstractions.Blackboard;
 using Origo.Core.Abstractions.Console;
@@ -33,7 +34,9 @@ internal sealed class OrigoRuntime : IOrigoRuntime
     private readonly ConcurrentActionQueue _businessDeferredQueue;
     private readonly ConcurrentActionQueue _systemDeferredQueue;
     private readonly ISndSceneHost _adapterSceneHost;
+    private readonly RuntimeSessionManagerProxy _sessionManagerProxy;
     private Func<ISessionManagerFrameDriver> _sessionManagerProvider = static () => EmptySessionManager.Instance;
+    private bool _isDrivingFrame;
 
     /// <summary>
     ///     Creates the runtime and wires the SND world over the given scene host
@@ -65,6 +68,7 @@ internal sealed class OrigoRuntime : IOrigoRuntime
         ArgumentNullException.ThrowIfNull(dataSourceIo);
         SndWorld = new SndWorld(typeStringMapping, Logger, converterRegistry, dataSourceIo);
         _adapterSceneHost = sndSceneHost;
+        _sessionManagerProxy = new RuntimeSessionManagerProxy(this);
         _businessDeferredQueue = new ConcurrentActionQueue(Logger);
         _systemDeferredQueue = new ConcurrentActionQueue(Logger);
 
@@ -176,11 +180,14 @@ internal sealed class OrigoRuntime : IOrigoRuntime
     }
 
     /// <summary>
-    ///     The current session manager. Non-entity code (such as console command handlers)
-    ///     accesses <see cref="ISessionManager" /> through this property; strategy code should use
-    ///     <see cref="Origo.Core.Abstractions.Entity.ISndEntity.OwningSession" />. SessionManager itself is returned as public.
+    ///     Stable runtime-lifetime facade over the current progress run's session manager.
+    ///     Subscriptions to <see cref="ISessionManager.ForegroundSessionChanged" /> on this
+    ///     instance remain active across progress-run replacements (bootstrap, load, shutdown).
     /// </summary>
-    public ISessionManager SessionManager => _sessionManagerProvider();
+    public ISessionManager SessionManager => _sessionManagerProxy;
+
+    internal void NotifyForegroundSessionChanged(ISessionRun? foreground, ref List<Exception>? failures) =>
+        _sessionManagerProxy.RaiseForegroundSessionChanged(foreground, ref failures);
 
     /// <summary>
     ///     Executes all pending actions in the business deferred queue and system deferred queue
@@ -238,15 +245,27 @@ internal sealed class OrigoRuntime : IOrigoRuntime
     /// <summary>
     ///     Triggered by the host environment's frame boundary. Core internally drives in a fixed order:
     ///     entity frame processing → business deferred queue → cleanup of pending-kill entities →
-    ///     system deferred queue → console pump.
+    ///     deferred spawns → system deferred queue → console pump.
     ///     Adapters should not directly call FlushEndOfFrameDeferred, ProcessAll, or ProcessPending;
     ///     they should only call this method to hand frame control to Core.
     /// </summary>
     void IOrigoFrameDriver.DriveFrame(double delta)
     {
-        _sessionManagerProvider().ProcessAllSessions(delta, includeForeground: true);
-        FlushEndOfFrameDeferred();
-        Console?.ProcessPending();
+        if (_isDrivingFrame)
+            throw new InvalidOperationException(
+                "IOrigoFrameDriver.DriveFrame cannot be re-entered while a frame is already executing.");
+
+        _isDrivingFrame = true;
+        try
+        {
+            _sessionManagerProvider().ProcessAllSessions(delta, includeForeground: true);
+            FlushEndOfFrameDeferred();
+            Console?.ProcessPending();
+        }
+        finally
+        {
+            _isDrivingFrame = false;
+        }
     }
 
     /// <summary>
@@ -254,4 +273,61 @@ internal sealed class OrigoRuntime : IOrigoRuntime
     ///     Console output is publish-subscribe; Core retains no output history.
     /// </summary>
     internal void ResetConsoleState() => ConsoleInput?.Clear();
+
+    private sealed class RuntimeSessionManagerProxy(OrigoRuntime runtime) : ISessionManagerFrameDriver
+    {
+        public event Action<ISessionRun?>? ForegroundSessionChanged;
+
+        public bool CanCreateSessions => runtime._sessionManagerProvider().CanCreateSessions;
+        public ISessionRun? ForegroundSession => runtime._sessionManagerProvider().ForegroundSession;
+        public IReadOnlyCollection<string> Keys => runtime._sessionManagerProvider().Keys;
+        public ISessionRun? TryGet(string key) => runtime._sessionManagerProvider().TryGet(key);
+        public bool Contains(string key) => runtime._sessionManagerProvider().Contains(key);
+
+        public ISessionRun CreateBackgroundSession(string key, string levelId, bool syncProcess = false) =>
+            runtime._sessionManagerProvider().CreateBackgroundSession(key, levelId, syncProcess);
+
+        public void DestroySession(string key) => runtime._sessionManagerProvider().DestroySession(key);
+
+        public void ProcessAllSessions(double delta, bool includeForeground = true) =>
+            runtime._sessionManagerProvider().ProcessAllSessions(delta, includeForeground);
+
+        public void KillPendingAllSessions() => runtime._sessionManagerProvider().KillPendingAllSessions();
+
+        public void SpawnPendingAllSessions() => runtime._sessionManagerProvider().SpawnPendingAllSessions();
+
+        internal void RaiseForegroundSessionChanged(ISessionRun? foreground, ref List<Exception>? failures)
+        {
+            var handlers = ForegroundSessionChanged;
+            if (handlers is null)
+                return;
+
+            foreach (var entry in handlers.GetInvocationList())
+            {
+                if (!ReferenceEquals(ForegroundSession, foreground))
+                    break;
+
+                try
+                {
+                    ((Action<ISessionRun?>)entry)(foreground);
+                }
+                catch (Exception ex)
+                {
+                    failures ??= [];
+                    failures.Add(ex);
+                    runtime.Logger.Log(LogLevel.Warning, nameof(OrigoRuntime),
+                        new LogMessageBuilder()
+                            .AddContext("levelId", foreground?.LevelId ?? "none")
+                            .Build($"ForegroundSessionChanged subscriber failed: {ex.Message}"));
+                }
+            }
+        }
+    }
 }
+
+/// <summary>
+///     Internal delegate forwarding <see cref="ISessionManager.ForegroundSessionChanged" />
+///     notifications to the runtime facade while collecting subscriber exceptions
+///     without unwrapping any <see cref="AggregateException" /> thrown by a single subscriber.
+/// </summary>
+internal delegate void ForegroundChangedNotifier(ISessionRun? foreground, ref List<Exception>? failures);

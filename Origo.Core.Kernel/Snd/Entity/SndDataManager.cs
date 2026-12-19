@@ -147,7 +147,20 @@ internal sealed class SndDataManager
 
     public void Recover(DataMetaData meta)
     {
-        _data = new Dictionary<string, TypedData>(meta.Pairs);
+        ArgumentNullException.ThrowIfNull(meta);
+        var recovered = new Dictionary<string, TypedData>(meta.Pairs.Count, StringComparer.Ordinal);
+        foreach (var (key, value) in meta.Pairs)
+        {
+            if (string.IsNullOrWhiteSpace(key))
+                throw new InvalidOperationException(
+                    "Entity data metadata contains a null or whitespace key.");
+            if (value.IsNull || (value._ref is null && !value.DataType.IsValueType))
+                throw new InvalidOperationException(
+                    $"Entity data entry '{key}' contains a null value; entity data values must be non-null.");
+            recovered[key] = value;
+        }
+
+        _data = recovered;
 
         // Recovery runs once per spawned entity, so its summary stays at Debug:
         // at Info a large pond wrote tens of thousands of lines per minute.

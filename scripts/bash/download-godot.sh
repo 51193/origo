@@ -77,8 +77,24 @@ ARCHIVE="Godot_v${VERSION}-stable_mono_${PLATFORM}.zip"
 DOWNLOAD_URL="https://github.com/godotengine/godot-builds/releases/download/${VERSION}-stable/${ARCHIVE}"
 EXTRACT_DIR="${GODOT_CACHE_DIR}/${VERSION}"
 
+find_godot_binary() {
+    local search_dir="$1"
+    local candidate=""
+    if [[ "$PLATFORM" == "win64" ]]; then
+        # Prefer the console wrapper on Windows so headless stdout/stderr are
+        # attached to the calling shell instead of silently dropped.
+        candidate=$(find "$search_dir" -maxdepth 5 -type f -name "Godot*console*.exe" | head -1)
+        if [[ -z "$candidate" ]]; then
+            candidate=$(find "$search_dir" -maxdepth 5 -type f -name "Godot*.exe" | head -1)
+        fi
+    else
+        candidate=$(find "$search_dir" -maxdepth 5 -type f -perm -111 -name "Godot*" ! -name "*.pdb" ! -name "*.xml" ! -name "*.dll" ! -name "*.zip" | head -1)
+    fi
+    printf '%s\n' "$candidate"
+}
+
 if [[ -d "$EXTRACT_DIR" ]]; then
-    GODOT_BIN=$(find "$EXTRACT_DIR" -maxdepth 5 -type f -perm -111 -name "Godot*" ! -name "*.pdb" ! -name "*.xml" ! -name "*.dll" ! -name "*.zip" | head -1)
+    GODOT_BIN=$(find_godot_binary "$EXTRACT_DIR")
     if [[ -n "$GODOT_BIN" ]] && [[ -x "$GODOT_BIN" ]]; then
         echo "Godot binary cached: $GODOT_BIN" >&2
         echo "$GODOT_BIN"
@@ -86,10 +102,27 @@ if [[ -d "$EXTRACT_DIR" ]]; then
     fi
 fi
 
-# The cache is cold, so the archive has to be unpacked below: report a missing
-# unzip before the download instead of failing mid-extraction.
+# The cache is cold, so the archive has to be verified and unpacked below:
+# check pinned checksums and required tools before downloading.
 if ! command -v unzip &> /dev/null; then
     echo "ERROR: unzip is required to extract $ARCHIVE; install unzip or warm the cache at $EXTRACT_DIR." >&2
+    exit 1
+fi
+
+CHECKSUMS="$ROOT/scripts/bash/godot-binaries.sha512"
+if [[ ! -f "$CHECKSUMS" ]]; then
+    echo "ERROR: Missing pinned Godot binary checksums: $CHECKSUMS" >&2
+    exit 1
+fi
+EXPECTED_SHA512="$(awk -v archive="$ARCHIVE" '{ sub(/\r$/, "") } !/^[[:space:]]*#/ && NF == 2 && length($1) == 128 && $1 ~ /^[0-9a-fA-F]+$/ && $2 == archive { print tolower($1); exit }' "$CHECKSUMS")"
+if [[ -z "$EXPECTED_SHA512" ]]; then
+    echo "ERROR: No pinned SHA-512 checksum for $ARCHIVE in $CHECKSUMS" >&2
+    echo "Update scripts/bash/godot-binaries.sha512 with the Godot.NET.Sdk pin." >&2
+    exit 1
+fi
+
+if ! command -v sha512sum &> /dev/null && ! command -v shasum &> /dev/null; then
+    echo "ERROR: sha512sum or shasum is required to verify $ARCHIVE." >&2
     exit 1
 fi
 
@@ -107,10 +140,28 @@ else
     exit 1
 fi
 
+verify_sha512() {
+    local expected="$1"
+    local file="$2"
+    local actual=""
+    if command -v sha512sum &> /dev/null; then
+        actual="$(sha512sum -b "$file" | awk '{ gsub(/^\\/, "", $1); print tolower($1); exit }')"
+    else
+        actual="$(shasum -b -a 512 "$file" | awk '{ gsub(/^\\/, "", $1); print tolower($1); exit }')"
+    fi
+    [[ -n "$actual" && "$actual" == "$expected" ]]
+}
+
+if ! verify_sha512 "$EXPECTED_SHA512" "$EXTRACT_DIR/$ARCHIVE"; then
+    rm -f "$EXTRACT_DIR/$ARCHIVE"
+    echo "ERROR: SHA-512 checksum mismatch for $ARCHIVE; removed downloaded archive." >&2
+    exit 1
+fi
+
 echo "Extracting..." >&2
 unzip -qo "$EXTRACT_DIR/$ARCHIVE" -d "$EXTRACT_DIR"
 
-GODOT_BIN=$(find "$EXTRACT_DIR" -maxdepth 5 -type f -perm -111 -name "Godot*" ! -name "*.pdb" ! -name "*.xml" ! -name "*.dll" ! -name "*.zip" | head -1)
+GODOT_BIN=$(find_godot_binary "$EXTRACT_DIR")
 if [[ -z "$GODOT_BIN" ]]; then
     echo "ERROR: Could not find Godot binary in extracted files." >&2
     ls -la "$EXTRACT_DIR" >&2

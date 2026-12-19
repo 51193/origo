@@ -4,7 +4,7 @@
 
 ## Overview
 
-Defines the generic key-value blackboard interface `IBlackboard`, providing global/progress/session-level shared state for the Core layer. All blackboard operations maintain type safety through generic methods, internally using `TypedData` to preserve type information and ensure types are not lost after serialization/deserialization.
+Defines the read-only `IReadOnlyBlackboard` and mutable `IBlackboard` (extending `IReadOnlyBlackboard`) key-value blackboard interfaces, providing global/progress/session-level shared state for the Core layer. All blackboard operations maintain type safety through generic methods, internally using `TypedData` to preserve type information and ensure types are not lost after serialization/deserialization.
 
 ## Design Decisions
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using Origo.Core.Abstractions.StateMachine;
 using Origo.Core.Snd.Strategy;
 
@@ -18,6 +19,7 @@ internal sealed class StackStateMachine : IStateMachine, IDisposable
     private readonly StateMachineStrategyBase _popStrategy;
     private readonly StateMachineStrategyBase _pushStrategy;
     private readonly List<StackEntry> _stack = [];
+    private readonly HashSet<StackEntry> _poppingEntries = new(ReferenceEqualityComparer.Instance);
     private bool _disposed;
 
     internal StackStateMachine(
@@ -54,19 +56,35 @@ internal sealed class StackStateMachine : IStateMachine, IDisposable
     public void Dispose()
     {
         if (_disposed) return;
+        _disposed = true;
 
         // Release both references even if the first release throws
-        // (reference-count mismatch), mirroring the constructor's partial
-        // failure rollback.
+        // (reference-count mismatch), preserving both exceptions if both fail.
+        Exception? pushEx = null;
         try
         {
             _pool.ReleaseStrategy(PushStrategyIndex);
         }
-        finally
+        catch (Exception ex)
+        {
+            pushEx = ex;
+        }
+
+        try
         {
             _pool.ReleaseStrategy(PopStrategyIndex);
-            _disposed = true;
         }
+        catch (Exception popEx)
+        {
+            if (pushEx is not null)
+                throw new AggregateException(
+                    "Failed to release both Push and Pop state machine strategies.",
+                    [pushEx, popEx]);
+            throw;
+        }
+
+        if (pushEx is not null)
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(pushEx).Throw();
     }
 
     /// <summary>The logical key of this state machine in the container.</summary>
@@ -108,36 +126,52 @@ internal sealed class StackStateMachine : IStateMachine, IDisposable
     }
 
     /// <summary>Runtime pop: invokes the Pop strategy's <see cref="StateMachineStrategyBase.OnPopRuntime" />, then removes the top of the stack.</summary>
-    public bool TryPopRuntime(out string? popped)
+    public bool TryPopRuntime([NotNullWhen(true)] out string? popped)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         return TryPopCore(out popped, (c) => _popStrategy.OnPopRuntime(c, _ctx));
     }
 
     /// <summary>Quit-time pop: invokes the Pop strategy's <see cref="StateMachineStrategyBase.OnPopBeforeQuit" />, then removes the top of the stack.</summary>
-    public bool TryPopOnQuit(out string? popped)
+    internal bool TryPopOnQuit([NotNullWhen(true)] out string? popped)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         return TryPopCore(out popped, (c) => _popStrategy.OnPopBeforeQuit(c, _ctx));
     }
 
+    bool IStateMachine.TryPopOnQuit([NotNullWhen(true)] out string? popped) => TryPopOnQuit(out popped);
+
     private bool TryPopCore(
-        out string? popped,
+        [NotNullWhen(true)] out string? popped,
         Action<StateMachineStrategyContext> popAction)
     {
         popped = null;
-        if (_stack.Count == 0) return false;
+        var targetIndex = _stack.Count - 1;
+        while (targetIndex >= 0 && _poppingEntries.Contains(_stack[targetIndex]))
+            targetIndex--;
+        if (targetIndex < 0)
+            return false;
 
-        var beforeTop = PeekTopOrNull();
-        var willPopEntry = _stack[^1];
-        var willPop = willPopEntry.Value;
-        var afterTop = _stack.Count > 1 ? _stack[^2].Value : null;
+        var willPopEntry = _stack[targetIndex];
+        var beforeTop = willPopEntry.Value;
+        var afterTopIndex = targetIndex - 1;
+        while (afterTopIndex >= 0 && _poppingEntries.Contains(_stack[afterTopIndex]))
+            afterTopIndex--;
+        var afterTop = afterTopIndex >= 0 ? _stack[afterTopIndex].Value : null;
 
         var context = new StateMachineStrategyContext(MachineKey, beforeTop, afterTop);
-        popAction(context);
+        _poppingEntries.Add(willPopEntry);
+        try
+        {
+            popAction(context);
+        }
+        finally
+        {
+            _poppingEntries.Remove(willPopEntry);
+        }
 
         _stack.Remove(willPopEntry);
-        popped = willPop;
+        popped = beforeTop;
         return true;
     }
 
@@ -166,29 +200,37 @@ internal sealed class StackStateMachine : IStateMachine, IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(stackBottomToTop);
 
-        _stack.Clear();
+        // Validate every entry before mutating _stack so malformed snapshots
+        // leave the existing stack untouched.
+        var restored = new List<StackEntry>(stackBottomToTop.Count);
         foreach (var v in stackBottomToTop)
         {
             if (string.IsNullOrWhiteSpace(v))
                 throw new InvalidOperationException("State machine snapshot contains null/empty value.");
-            _stack.Add(new StackEntry(v));
+            restored.Add(new StackEntry(v));
         }
+
+        _stack.Clear();
+        _stack.AddRange(restored);
     }
 
     /// <summary>After loading, invokes the push strategy's <see cref="StateMachineStrategyBase.OnPushAfterLoad" /> for each layer in bottom-to-top order.</summary>
-    public void FlushAfterLoad()
+    internal void FlushAfterLoad()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         var snapshot = Snapshot();
         for (var i = 0; i < snapshot.Count; i++)
         {
+            ObjectDisposedException.ThrowIf(_disposed, this);
             var beforeTop = i == 0 ? null : snapshot[i - 1];
             var afterTop = snapshot[i];
             var context = new StateMachineStrategyContext(MachineKey, beforeTop, afterTop);
             _pushStrategy.OnPushAfterLoad(context, _ctx);
         }
     }
+
+    void IStateMachine.FlushAfterLoad() => FlushAfterLoad();
 
     private string? PeekTopOrNull() => _stack.Count == 0 ? null : _stack[^1].Value;
 

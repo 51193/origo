@@ -122,9 +122,8 @@ public class GodotDirectoryOperationsIntegrationTests
 
         GodotDirectoryOperations.DeleteRecursive(dir);
 
-        // The container itself is removed whenever the engine does not hold an
-        // open handle (headless / exported game); only an fd-holding process
-        // (e.g. the editor) leaves an empty container behind.
+        // DeleteRecursive removes both directory contents and the container itself
+        // (throwing IOException fail-fast if the container cannot be removed).
         IntegrationTestRunner.Assert(
             !GodotDirectoryOperations.Exists(dir),
             "Directory container should be removed after DeleteRecursive.");

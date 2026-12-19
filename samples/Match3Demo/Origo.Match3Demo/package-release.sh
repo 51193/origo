@@ -62,6 +62,10 @@ cp "${WORK}/README.txt" "${WORK}/linux/README.txt"
 cp "${WORK}/README.txt" "${WORK}/windows/README.txt"
 cp "${WORK}/README.txt" "${WORK}/macos/README.txt"
 
+rm -f \
+    "${ARTIFACTS}/origo-match3-demo-${VERSION}-linux-x86_64.tar.gz" \
+    "${ARTIFACTS}/origo-match3-demo-${VERSION}-windows-x86_64.zip" \
+    "${ARTIFACTS}/origo-match3-demo-${VERSION}-macos-universal.zip"
 tar -C "${WORK}/linux" -czf \
     "${ARTIFACTS}/origo-match3-demo-${VERSION}-linux-x86_64.tar.gz" .
 ( cd "${WORK}/windows" && zip -rq "${ARTIFACTS}/origo-match3-demo-${VERSION}-windows-x86_64.zip" . )

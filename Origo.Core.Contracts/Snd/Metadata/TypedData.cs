@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.CompilerServices;
+using System.Threading;
 
 namespace Origo.Core.Snd.Metadata;
 
@@ -40,7 +41,7 @@ public readonly partial struct TypedData : IEquatable<TypedData>
         get
         {
             if (_kind == UnregisteredKind) return _ref?.GetType() ?? typeof(object);
-            return KindTypeMap[_kind] ?? typeof(object);
+            return Volatile.Read(ref KindTypeMap[_kind]) ?? typeof(object);
         }
     }
 
@@ -95,13 +96,12 @@ public readonly partial struct TypedData : IEquatable<TypedData>
             throw new ArgumentOutOfRangeException(nameof(kind), kind,
                 $"Kind {UnregisteredKind} is the reserved UnregisteredKind sentinel and cannot be registered.");
         ArgumentNullException.ThrowIfNull(type);
-        var existing = KindTypeMap[kind];
+        var existing = Interlocked.CompareExchange(ref KindTypeMap[kind], type, null);
         if (existing is not null && existing != type)
             throw new InvalidOperationException(
                 $"TypedData kind {kind} is already registered to '{existing.FullName}'; " +
                 $"cannot register '{type.FullName}' to the same kind. " +
                 "Adapter layers must use non-overlapping kind ranges (see SndInlineTypesAttribute StartKind).");
-        KindTypeMap[kind] = type;
     }
 
     /// <summary>
@@ -129,10 +129,25 @@ public readonly partial struct TypedData : IEquatable<TypedData>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static long CanonicalizeInlineBits(byte kind, long bits)
     {
-        if (kind == KindMap.Single && bits == unchecked((long)int.MinValue))
-            return 0;
-        if (kind == KindMap.Double && bits == long.MinValue)
-            return 0;
+        if (kind == KindMap.Single)
+        {
+            var raw = unchecked((int)bits);
+            if (raw == int.MinValue)
+                return 0;
+            if (float.IsNaN(BitConverter.Int32BitsToSingle(raw)))
+                return BitConverter.SingleToInt32Bits(float.NaN);
+            return bits;
+        }
+
+        if (kind == KindMap.Double)
+        {
+            if (bits == long.MinValue)
+                return 0;
+            if (double.IsNaN(BitConverter.Int64BitsToDouble(bits)))
+                return BitConverter.DoubleToInt64Bits(double.NaN);
+            return bits;
+        }
+
         return bits;
     }
 

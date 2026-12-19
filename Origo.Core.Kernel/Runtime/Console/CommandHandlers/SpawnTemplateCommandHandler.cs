@@ -22,6 +22,7 @@ internal sealed class SpawnTemplateCommandHandler : ConsoleCommandHandlerBase
     public override string HelpText => "spawn <name> <template> — spawn an SND entity from a template. Accepts positional or named arguments name=... template=...";
     public override int MinPositionalArgs => 0;
     public override int MaxPositionalArgs => 2;
+    protected override bool AllowNamedArgs => true;
 
     protected override bool ExecuteCore(
         CommandInvocation invocation,
@@ -112,6 +113,18 @@ internal sealed class SpawnTemplateCommandHandler : ConsoleCommandHandlerBase
             templateKey = string.Empty;
             error = "Cannot mix named and positional arguments for 'spawn'.";
             return false;
+        }
+
+        foreach (var key in invocation.NamedArgs.Keys)
+        {
+            if (!string.Equals(key, "name", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(key, "template", StringComparison.OrdinalIgnoreCase))
+            {
+                entityName = string.Empty;
+                templateKey = string.Empty;
+                error = $"Unknown named argument '{key}' for 'spawn'. Expected 'name' and 'template'.";
+                return false;
+            }
         }
 
         if (!invocation.NamedArgs.TryGetValue("name", out var n) ||

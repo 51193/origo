@@ -32,6 +32,7 @@ namespace Origo.GodotAdapter.Bootstrap;
 public partial class OrigoAutoHost : Node
 {
     private const string _logTag = nameof(OrigoAutoHost);
+    private bool _readyEntered;
     private bool _readyFailed;
     private AdapterRuntimeBundle? _runtimeBundle;
 
@@ -85,6 +86,11 @@ public partial class OrigoAutoHost : Node
     /// <summary>Godot lifecycle entry: builds the runtime and SndManager, or records and rethrows the failure.</summary>
     public override void _Ready()
     {
+        if (_readyEntered)
+            throw new InvalidOperationException(
+                "OrigoAutoHost._Ready() has already been executed and cannot be re-entered.");
+        _readyEntered = true;
+
         var readyWatch = Stopwatch.StartNew();
         var bootstrapLogger = CreateBootstrapLogger();
         bootstrapLogger.Log(LogLevel.Info, _logTag, new LogMessageBuilder().Build("_Ready begin."));
@@ -136,42 +142,62 @@ public partial class OrigoAutoHost : Node
         var fileSystem = new GodotFileSystem();
         var systemBlackboardPath = fileSystem.CombinePath(SystemBlackboardSaveRoot, "system.json");
 
+        if (!GodotObject.IsInstanceValid(this))
+            throw new ObjectDisposedException(nameof(OrigoAutoHost),
+                "Cannot create runtime because OrigoAutoHost has been freed.");
+
         var sndManager = new GodotSndManager();
-        AddChild(sndManager);
-        SndManager = sndManager;
-
-        var options = new OrigoHostOptions
+        try
         {
-            Meta = ResolveOrigoMeta(),
-            Logger = logger,
-            FileSystem = fileSystem,
-        };
+            AddChild(sndManager);
 
-        var bundle = AdapterHostKernelPort.CreateRuntime(
-            options,
-            sndManager,
-            systemBlackboardPath,
-            (typeMapping, converterRegistry) =>
+            var options = new OrigoHostOptions
             {
-                GodotJsonConverterRegistry.RegisterTypeMappings(typeMapping);
-                GodotJsonConverterRegistry.RegisterDataSourceConverters(converterRegistry);
-                ConfigureStartupRegistry(typeMapping, converterRegistry);
-            });
+                Meta = ResolveOrigoMeta(),
+                Logger = logger,
+                FileSystem = fileSystem,
+            };
 
-        _runtimeBundle = bundle;
-        SharedDataSourceIo = bundle.DataSourceIo;
-        SharedMetaAccess = bundle.MetaAccess;
-        SharedPathResolver = bundle.PathResolver;
-        ConsoleInput = bundle.ConsoleInput;
-        ConsoleOutputChannel = bundle.ConsoleOutputChannel;
+            var bundle = AdapterHostKernelPort.CreateRuntime(
+                options,
+                sndManager,
+                systemBlackboardPath,
+                (typeMapping, converterRegistry) =>
+                {
+                    GodotJsonConverterRegistry.RegisterTypeMappings(typeMapping);
+                    GodotJsonConverterRegistry.RegisterDataSourceConverters(converterRegistry);
+                    ConfigureStartupRegistry(typeMapping, converterRegistry);
+                });
 
-        createWatch.Stop();
-        logger.Log(LogLevel.Info, _logTag,
-            new LogMessageBuilder()
-                .SetElapsedMs(createWatch.Elapsed.TotalMilliseconds)
-                .AddContext("filePath", systemBlackboardPath)
-                .Build("CreateRuntime completed."));
-        return bundle.Runtime;
+            SndManager = sndManager;
+            _runtimeBundle = bundle;
+            SharedDataSourceIo = bundle.DataSourceIo;
+            SharedMetaAccess = bundle.MetaAccess;
+            SharedPathResolver = bundle.PathResolver;
+            ConsoleInput = bundle.ConsoleInput;
+            ConsoleOutputChannel = bundle.ConsoleOutputChannel;
+
+            createWatch.Stop();
+            logger.Log(LogLevel.Info, _logTag,
+                new LogMessageBuilder()
+                    .SetElapsedMs(createWatch.Elapsed.TotalMilliseconds)
+                    .AddContext("filePath", systemBlackboardPath)
+                    .Build("CreateRuntime completed."));
+            return bundle.Runtime;
+        }
+        catch
+        {
+            if (GodotObject.IsInstanceValid(sndManager))
+            {
+                if (sndManager.GetParent() == this)
+                    RemoveChild(sndManager);
+                sndManager.Free();
+            }
+
+            if (ReferenceEquals(SndManager, sndManager))
+                SndManager = null!;
+            throw;
+        }
     }
 
     /// <summary>

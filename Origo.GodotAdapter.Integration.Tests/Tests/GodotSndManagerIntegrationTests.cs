@@ -6,10 +6,11 @@ using Origo.Core.Abstractions.Entity;
 using Origo.Core.Abstractions.Scene;
 using Origo.Core.Snd;
 using Origo.Core.Snd.Metadata;
+using Origo.Core.Snd.Scene;
 using Origo.Core.Snd.Strategy;
 using Origo.GodotAdapter.Integration.Tests.Runner;
 using Origo.GodotAdapter.Integration.Tests.TestSupport;
-using Origo.Core.Snd.Scene;
+using Origo.GodotAdapter.Snd;
 
 namespace Origo.GodotAdapter.Integration.Tests;
 
@@ -124,6 +125,46 @@ public class GodotSndManagerIntegrationTests
         IntegrationTestRunner.Assert(
             ProcessRecordingStrategy.ProcessCalls == 1,
             "ProcessAll should drive the entity's Process strategy once.");
+    }
+
+    [IntegrationTest(Description = "ProcessAll on an empty GodotSndManager does not seal StrategyPool registration")]
+    public void ProcessAll_EmptyScene_DoesNotSealStrategyRegistration()
+    {
+        using var harness = new IntegrationTestHarness();
+        harness.BindRuntimeDependencies();
+        harness.BindContext();
+
+        ((ISndSceneHost)harness.SndManager).ProcessAll(0.016);
+
+        // Must still allow strategy registration after driving an empty scene.
+        harness.SndWorld.RegisterStrategy(() => new ProcessRecordingStrategy());
+        IntegrationTestRunner.Assert(
+            harness.SndWorld.IsStrategyRegistered(ProcessRecordingStrategy.Index),
+            "Strategy registration should remain open after ProcessAll on an empty scene.");
+    }
+
+    [IntegrationTest(Description = "RemoveAllEntities clears GodotSndManager packed scene cache")]
+    public void RemoveAllEntities_ClearsPackedSceneCache()
+    {
+        using var harness = new IntegrationTestHarness();
+        harness.BindRuntimeDependencies();
+        harness.BindContext();
+
+        var meta = new SndMetaData
+        {
+            Name = "cached_scene_entity",
+            NodeMetaData = new NodeMetaData { Pairs = { ["main"] = "res://TestScenes/test_empty_node.tscn" } },
+            StrategyMetaData = new StrategyMetaData()
+        };
+        ((ISndSceneHost)harness.SndManager).CreateEntity(meta);
+
+        var cacheField = typeof(GodotSndManager).GetField(
+            "_packedSceneCache", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var cache = (System.Collections.IDictionary)cacheField.GetValue(harness.SndManager)!;
+        IntegrationTestRunner.Assert(cache.Count == 1, $"Expected 1 cached PackedScene before clear, got {cache.Count}.");
+
+        ((ISndSceneHost)harness.SndManager).RemoveAllEntities();
+        IntegrationTestRunner.Assert(cache.Count == 0, $"Expected 0 cached PackedScene after RemoveAllEntities, got {cache.Count}.");
     }
 
     private const string _processRecordingIndex = "test.process_recording";

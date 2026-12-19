@@ -41,13 +41,20 @@ jobs:
 """,
                 encoding="utf-8",
             )
-            (wf / "weekly-build.yml").write_text("name: Weekly\non: workflow_dispatch\njobs:\n  w:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi\n", encoding="utf-8")
+            (wf / "weekly-build.yml").write_text(
+                "name: Weekly\non: workflow_dispatch\njobs:\n  w:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo ${{ steps.check.outputs.tag }}\n",
+                encoding="utf-8",
+            )
             errors = MOD.validate_workflows(root)
             self.assertTrue(any("40-hex commit SHA" in e for e in errors))
             self.assertTrue(any("fetch-depth: 0" in e for e in errors))
             self.assertTrue(any("never push commits to main" in e for e in errors))
             self.assertTrue(any("string-compare boolean" in e for e in errors))
             self.assertTrue(any("snapshot=true" in e for e in errors))
+            self.assertTrue(any("verify-tag" in e for e in errors))
+            self.assertTrue(any("godot-integration-tests" in e for e in errors))
+            self.assertTrue(any(".release-validators/" in e for e in errors))
+            self.assertTrue(any("env:" in e for e in errors))
 
 
 if __name__ == "__main__":

@@ -56,6 +56,10 @@ internal sealed class ObserverTopology
     {
         ArgumentNullException.ThrowIfNull(observer);
         ArgumentNullException.ThrowIfNull(target);
+        if (string.IsNullOrWhiteSpace(observer.Name))
+            throw new ArgumentException("Observer entity name cannot be null or whitespace.", nameof(observer));
+        if (string.IsNullOrWhiteSpace(target.Name))
+            throw new ArgumentException("Target entity name cannot be null or whitespace.", nameof(target));
         if (string.IsNullOrWhiteSpace(observerIndex))
             throw new ArgumentException("Observer strategy index cannot be null or whitespace.", nameof(observerIndex));
         var ctx = RequireContext();
@@ -143,7 +147,23 @@ internal sealed class ObserverTopology
             if (entry is not null)
             {
                 foreach (var (key, wrapper) in entry.DataWrappers)
-                    ((ISndEntityRawSubscription)target).UnsubscribeDataRaw(key, wrapper);
+                {
+                    try
+                    {
+                        ((ISndEntityRawSubscription)target).UnsubscribeDataRaw(key, wrapper);
+                    }
+                    catch (Exception unsubEx)
+                    {
+                        _logger.Log(LogLevel.Warning, nameof(ObserverTopology),
+                            new LogMessageBuilder()
+                                .AddContext("observerName", observer.Name)
+                                .AddContext("targetName", target.Name)
+                                .AddContext("observerIndex", observerIndex)
+                                .AddContext("dataKey", key)
+                                .Build($"Rollback unsubscribe failed after mount failure: {unsubEx.Message}"));
+                    }
+                }
+
                 if (added)
                     removedFromTopology = RemoveBinding(entry);
             }
@@ -167,46 +187,11 @@ internal sealed class ObserverTopology
 
         RemoveBinding(binding);
 
-        Exception? firstFailure = null;
-        foreach (var (key, wrapper) in binding.DataWrappers)
-        {
-            try
-            {
-                ((ISndEntityRawSubscription)target).UnsubscribeDataRaw(key, wrapper);
-            }
-            catch (Exception ex)
-            {
-                firstFailure ??= ex;
-            }
-        }
-
-        try
-        {
-            binding.Strategy.OnUnmounted(observer, ctx, target);
-        }
-        catch (Exception ex)
-        {
-            firstFailure ??= ex;
-        }
-
-        try
-        {
-            // The pool reference must be released even when unsubscription or
-            // OnUnmounted throws; the binding is already removed from the
-            // topology, so nothing else would release it.
-            _pool.ReleaseStrategy(observerIndex);
-        }
-        catch (Exception releaseEx)
-        {
-            if (firstFailure is null)
-                throw;
-            throw new AggregateException(
-                "Observer unmount failed and the pool reference could not be released; see inner exceptions.",
-                [firstFailure, releaseEx]);
-        }
-
-        if (firstFailure is not null)
-            ExceptionDispatchInfo.Capture(firstFailure).Throw();
+        // Always unsubscribe and notify using the stored binding.TargetEntity
+        // (the exact entity instance subscribed during Mount) rather than the
+        // caller-supplied target parameter, which could be a stale or replaced
+        // instance sharing the same name.
+        binding.FullCleanup(observer, ctx, _pool);
 
         _logger.Log(LogLevel.Debug, nameof(ObserverTopology),
             new LogMessageBuilder()
@@ -217,9 +202,11 @@ internal sealed class ObserverTopology
     }
 
     /// <summary>
-    ///     Releases all observer strategy references held by a given observer and clears its
-    ///     outgoing edges (without triggering OnUnmounted, without unsubscribing). Corresponds to
-    ///     the <c>ReleaseStrategiesOnly</c> phase in the entity's overall destruction flow.
+    ///     Releases all observer strategy references held by a given observer,
+    ///     best-effort unsubscribes any remaining data wrappers from their
+    ///     stored target entities (without invoking OnUnmounted), and clears
+    ///     its outgoing edges. Corresponds to the <c>ReleaseStrategiesOnly</c>
+    ///     phase in the entity's overall destruction flow.
     /// </summary>
     internal void ReleaseStrategiesFor(ISndEntity observer)
     {
@@ -227,10 +214,28 @@ internal sealed class ObserverTopology
         if (!_outgoing.TryGetValue(observer.Name, out var list))
             return;
 
-        foreach (var binding in list)
-            _pool.ReleaseStrategy(binding.ObserverIndex);
-
+        var snapshot = list.ToArray();
         RemoveAllOutgoing(observer.Name);
+
+        foreach (var binding in snapshot)
+        {
+            if (binding.TargetEntity is ISndEntityRawSubscription rawSub)
+            {
+                foreach (var (key, wrapper) in binding.DataWrappers)
+                {
+                    try
+                    {
+                        rawSub.UnsubscribeDataRaw(key, wrapper);
+                    }
+                    catch
+                    {
+                        // Best-effort unsubscribe during final release phase.
+                    }
+                }
+            }
+
+            _pool.ReleaseStrategy(binding.ObserverIndex);
+        }
     }
 
     internal void RecoverBindingsFor(ISndEntity observer,
@@ -242,71 +247,27 @@ internal sealed class ObserverTopology
 
         foreach (var b in bindings)
         {
-            if (string.IsNullOrWhiteSpace(b.Target))
+            if (b is null || string.IsNullOrWhiteSpace(b.Target))
                 throw new InvalidOperationException(
                     $"Observer binding for '{observer.Name}' has an empty target. " +
                     "The save topology is inconsistent and cannot be recovered.");
+            if (b.ObserverIndices is null || b.ObserverIndices.Count == 0)
+                throw new InvalidOperationException(
+                    $"Observer binding for '{observer.Name}' -> '{b.Target}' has no observer indices. " +
+                    "The save topology is inconsistent and cannot be recovered.");
 
-            // A binding whose target cannot be resolved means the saved
-            // topology references an entity that does not exist in the
-            // recovered scene — inconsistent save data. Fail fast instead
-            // of silently dropping the binding.
+            // A binding whose target cannot be resolved means the declared
+            // topology references an entity that does not exist in the scene.
+            // Fail fast instead of silently dropping the binding.
             var target = resolveTarget(b.Target)
                 ?? throw new InvalidOperationException(
                     $"Observer binding for '{observer.Name}' targets '{b.Target}', " +
-                    "but no entity with that name exists in the recovered scene. " +
-                    "The save topology is inconsistent and cannot be recovered.");
+                    "but no entity with that name exists in the scene. " +
+                    "The topology is inconsistent and cannot be mounted.");
 
             foreach (var index in b.ObserverIndices)
                 Mount(observer, target, index);
         }
-    }
-
-    internal void TeardownOutgoingFor(ISndEntity observer,
-        Func<string, ISndEntity?> resolveTarget)
-    {
-        ArgumentNullException.ThrowIfNull(observer);
-        if (!_outgoing.TryGetValue(observer.Name, out var list))
-            return;
-
-        var failures = new List<Exception>();
-        foreach (var binding in list.ToArray())
-        {
-            if (!IsBindingMounted(binding))
-                continue;
-
-            try
-            {
-                var target = resolveTarget(binding.TargetName);
-                if (target is null)
-                {
-                    // The target no longer exists in the scene (it was removed
-                    // without going through teardown, or the scene is partially
-                    // deserialized). The binding cannot be unmounted normally;
-                    // release the pool reference and drop the record. Logged so
-                    // the silent drop stays observable.
-                    if (!RemoveBinding(binding))
-                        continue;
-
-                    _logger.Log(LogLevel.Debug, nameof(ObserverTopology),
-                        new LogMessageBuilder()
-                            .AddContext("observerName", observer.Name)
-                            .AddContext("targetName", binding.TargetName)
-                            .AddContext("observerIndex", binding.ObserverIndex)
-                            .Build("Observer binding removed because its target is no longer resolvable."));
-                    _pool.ReleaseStrategy(binding.ObserverIndex);
-                    continue;
-                }
-
-                Unmount(observer, target, binding.ObserverIndex);
-            }
-            catch (Exception ex)
-            {
-                failures.Add(ex);
-            }
-        }
-
-        ThrowCollectedFailures(failures);
     }
 
     internal void TeardownAllBindingsFor(ISndEntity observer)
@@ -434,6 +395,14 @@ internal sealed class ObserverTopology
         }
     }
 
+    internal bool HasBinding(ISndEntity observer, ISndEntity target, string observerIndex)
+    {
+        ArgumentNullException.ThrowIfNull(observer);
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentException.ThrowIfNullOrWhiteSpace(observerIndex);
+        return FindBinding(observer.Name, target.Name, observerIndex) is not null;
+    }
+
     private ObserverBindingEntry? FindBinding(string observerName, string targetName, string observerIndex)
     {
         if (!_outgoing.TryGetValue(observerName, out var list))
@@ -457,9 +426,6 @@ internal sealed class ObserverTopology
             _incoming[entry.TargetName] = observers = new HashSet<string>(StringComparer.Ordinal);
         observers.Add(entry.ObserverName);
     }
-
-    private bool IsBindingMounted(ObserverBindingEntry entry) =>
-        _outgoing.TryGetValue(entry.ObserverName, out var list) && list.Contains(entry);
 
     private bool RemoveBinding(ObserverBindingEntry entry)
     {

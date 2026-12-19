@@ -11,6 +11,8 @@ namespace Origo.Core.Snd;
 /// </summary>
 internal interface ISndHookPhaseGuard
 {
+    bool IsSessionSetMutationForbidden { get; }
+
     SndBeforeSaveHookWindow BeginBeforeSaveHookWindow();
 
     void EndBeforeSaveHookWindow(long windowId);
@@ -24,4 +26,8 @@ internal interface ISndHookPhaseGuard
     void BeginSwitchTeardown();
 
     void EndSwitchTeardown();
+
+    void ThrowIfShutdown();
+
+    void ThrowIfStateMachineMutationForbidden(string scope);
 }

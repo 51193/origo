@@ -47,6 +47,8 @@ internal sealed class FakeSndEntity : ISndEntityFacade
         OnProcess?.Invoke();
     }
 
+    public void ProcessSndPhase(double delta, int phase) => ProcessSnd(delta);
+
     public void DetachFromManager() => DetachCount++;
 
     public void RollbackAcquiredResources()
@@ -66,10 +68,9 @@ internal sealed class FakeSndEntity : ISndEntityFacade
     public bool RemoveData(string name) => throw new NotSupportedException();
     public bool ContainsData(string name) => throw new NotSupportedException();
     public IReadOnlyCollection<string> GetDataKeys() => [];
-    public void MountObserverStrategy(string targetName, string observerIndex) => throw new NotSupportedException();
-    public void UnmountObserverStrategy(string targetName, string observerIndex) => throw new NotSupportedException();
     public void MountObserverStrategy(ISndEntity target, string observerIndex) => throw new NotSupportedException();
     public void UnmountObserverStrategy(ISndEntity target, string observerIndex) => throw new NotSupportedException();
+    public bool HasObserverStrategy(ISndEntity target, string observerIndex) => false;
     public INodeHandle GetNode(string name) => throw new NotSupportedException();
     public IReadOnlyCollection<string> GetNodeNames() => [];
     public void AddStrategy(string index) => throw new NotSupportedException();
@@ -79,6 +80,9 @@ internal sealed class FakeSndEntity : ISndEntityFacade
     public void RemoveActiveStrategy(string index) => throw new NotSupportedException();
     public bool HasActiveStrategy(string index) => false;
     public object? InvokeStrategy(string strategyIndex, object? input = null) => throw new NotSupportedException();
+    public void SetTransient<T>(string key, T value) where T : notnull => throw new NotSupportedException();
+    public bool TryGetTransient<T>(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out T? value) { value = default; return false; }
+    public bool RemoveTransient(string key) => false;
 }
 
 public class SndEntityCollectionTests
@@ -478,7 +482,7 @@ internal sealed class FakeSession : ISessionRun
     public string LevelId => "fake_level";
     public bool IsFrontSession => true;
     public ISessionManager SessionManager => throw new NotSupportedException();
-    public IStateMachineContainer GetSessionStateMachines() => throw new NotSupportedException();
+    public IStateMachineContainer SessionStateMachines => throw new NotSupportedException();
     public ISndEntity? FindByName(string name) => null;
     public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByData<T>(string dataKey, T expectedValue) => [];
     public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByStrategy(string strategyIndex) => [];

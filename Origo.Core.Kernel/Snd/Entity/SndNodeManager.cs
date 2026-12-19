@@ -52,9 +52,12 @@ internal sealed class SndNodeManager : INodeHost
 
         foreach (var pair in _resources)
         {
-            var resourceId = _resolveSceneAlias(pair.Value);
+            var resourceId = pair.Value;
+            var aliasResolved = false;
             try
             {
+                resourceId = _resolveSceneAlias(pair.Value);
+                aliasResolved = true;
                 _nodes[pair.Key] = _factory.Create(pair.Key, resourceId);
             }
             catch (Exception ex)
@@ -64,7 +67,21 @@ internal sealed class SndNodeManager : INodeHost
                         .AddContext("logicalName", pair.Key)
                         .AddContext("resourceId", resourceId)
                         .Build($"Node creation failed: {ex.Message}"));
-                Release();
+                try
+                {
+                    Release();
+                }
+                catch (Exception releaseEx)
+                {
+                    _logger.Log(LogLevel.Warning, nameof(SndNodeManager),
+                        new LogMessageBuilder()
+                            .AddContext("logicalName", pair.Key)
+                            .Build($"Rollback node release failed after creation failure: {releaseEx.Message}"));
+                }
+
+                if (!aliasResolved)
+                    throw;
+
                 throw new InvalidOperationException(
                     $"Failed to create node logicalName='{pair.Key}', resourceId='{resourceId}'.", ex);
             }

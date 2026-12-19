@@ -157,7 +157,7 @@ public class CoreArchitectureGuardrailTests
         Assert.DoesNotContain(typeof(ISndSaveOperations), interfaces);
         Assert.DoesNotContain(typeof(ISndLifecycleOperations), interfaces);
         Assert.DoesNotContain(typeof(ISndFileAccess), interfaces);
-        Assert.DoesNotContain(typeof(IStrategyArchiveWriteAccess), interfaces);
+        Assert.DoesNotContain(typeof(ISndArchiveFileAccess), interfaces);
         Assert.DoesNotContain(typeof(IStateMachineContext), interfaces);
     }
 
@@ -301,7 +301,7 @@ public class CoreArchitectureGuardrailTests
         var readNode = fileAccess.ReadFile("test.json");
         Assert.Equal("hello", readNode["test_key"].AsString());
 
-        IStrategyArchiveWriteAccess archiveFileAccess = ((ISndContext)ctx).Persistence.ArchiveFileAccess;
+        ISndArchiveFileAccess archiveFileAccess = ((ISndContext)ctx).Persistence.ArchiveFileAccess;
         Assert.False(archiveFileAccess.FileExists("nonexistent.json"));
         var archiveNode = DataSourceNode.CreateObject();
         archiveNode.Add("archive_key", DataSourceNode.CreateString("world"));
@@ -657,32 +657,32 @@ public class SndContractsIdentityTests
         // orchestration (Bootstrap, Shutdown, save/load/switch/delete/continue,
         // console submission, static writes) must never be added without
         // failing this guard.
-        Assert.Equal(["ArchiveFiles", "Content", "Logger"], DeclaredMemberNames(typeof(IStrategyReadContext)));
+        Assert.Equal(["ArchiveFiles", "Content", "Logger"], DeclaredMemberNames(typeof(IStrategyHookContext)));
         Assert.Equal(["ProgressStateMachines"], DeclaredMemberNames(typeof(IStrategyContext)));
         Assert.Equal(["ArchiveFiles"], DeclaredMemberNames(typeof(IBeforeSaveContext)));
         Assert.Empty(DeclaredMemberNames(typeof(IBeforeQuitContext)));
 
         Assert.Equal(
             [typeof(ISndBlackboardAccess)],
-            InheritedInterfaces(typeof(IStrategyReadContext)));
+            InheritedInterfaces(typeof(IStrategyHookContext)));
         Assert.Equal(
-            [typeof(ISndBlackboardAccess), typeof(ISndDeferredActions), typeof(IStrategyReadContext)],
+            [typeof(ISndBlackboardAccess), typeof(ISndDeferredActions), typeof(IStrategyHookContext)],
             InheritedInterfaces(typeof(IStrategyContext)));
         Assert.Equal(
-            [typeof(ISndBlackboardAccess), typeof(ISndDeferredActions), typeof(IStrategyReadContext)],
+            [typeof(ISndBlackboardAccess), typeof(ISndDeferredActions), typeof(IStrategyHookContext)],
             InheritedInterfaces(typeof(IBeforeSaveContext)));
         Assert.Equal(
-            [typeof(ISndBlackboardAccess), typeof(IStrategyReadContext)],
+            [typeof(ISndBlackboardAccess), typeof(IStrategyHookContext)],
             InheritedInterfaces(typeof(IBeforeQuitContext)));
 
         Assert.Equal(
-            typeof(IStrategyArchiveReadAccess),
-            typeof(IStrategyReadContext).GetProperty(nameof(IStrategyReadContext.ArchiveFiles))!.PropertyType);
+            typeof(ISndArchiveReadAccess),
+            typeof(IStrategyHookContext).GetProperty(nameof(IStrategyHookContext.ArchiveFiles))!.PropertyType);
         Assert.Equal(
-            typeof(IStrategyArchiveWriteAccess),
+            typeof(ISndArchiveFileAccess),
             typeof(IBeforeSaveContext).GetProperty(nameof(IBeforeSaveContext.ArchiveFiles))!.PropertyType);
         Assert.True(
-            typeof(IStrategyArchiveReadAccess).IsAssignableFrom(typeof(IStrategyArchiveWriteAccess)),
+            typeof(ISndArchiveReadAccess).IsAssignableFrom(typeof(ISndArchiveFileAccess)),
             "The BeforeSave archive view must remain a read-only archive view.");
 
         // Concrete internal views must implement only their phase interface and
@@ -696,13 +696,13 @@ public class SndContractsIdentityTests
         // part of the same boundary: each must expose exactly its declared
         // capability interface, so a host accessor cannot be added without
         // failing this guard.
-        Assert.Equal([typeof(IStrategyArchiveReadAccess)],
+        Assert.Equal([typeof(ISndArchiveReadAccess)],
             InheritedInterfaces(typeof(SndArchiveReadAccess)));
         Assert.Equal(
             [typeof(ISndFileReadAccess), typeof(ISndTemplateReadAccess), typeof(IStrategyContentReadAccess)],
             InheritedInterfaces(typeof(SndContentReadAccess)));
         Assert.Equal(
-            [typeof(IStrategyArchiveReadAccess), typeof(IStrategyArchiveWriteAccess)],
+            [typeof(ISndArchiveFileAccess), typeof(ISndArchiveReadAccess)],
             InheritedInterfaces(typeof(SndBeforeSaveArchiveAccess)));
         Assert.Equal([typeof(IStateMachineContainer)],
             InheritedInterfaces(typeof(SndPhaseCheckedStateMachineAccess)));
@@ -715,7 +715,7 @@ public class SndContractsIdentityTests
         var expectedList = new List<Type>
         {
             typeof(ISndBlackboardAccess),
-            typeof(IStrategyReadContext),
+            typeof(IStrategyHookContext),
             viewInterface
         };
         if (hasDeferredActions)
