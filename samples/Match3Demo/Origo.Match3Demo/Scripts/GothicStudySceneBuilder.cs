@@ -21,18 +21,16 @@ public static class GothicStudySceneBuilder
         StandardMaterial3D WindowHaloMaterial,
         List<StandardMaterial3D> VolumetricBeamMaterials,
         List<MeshInstance3D> WindowCurtains,
+        List<MeshInstance3D> WindowShadowCasters,
         ShaderMaterial CurtainShader,
         List<OmniLight3D> SconceLights,
         List<Node3D> SconceFlames,
         StandardMaterial3D SconceFlameCoreMaterial,
         StandardMaterial3D SconceFlameHaloMaterial,
         StandardMaterial3D SconceWaxMaterial,
-        OmniLight3D SeatedFillLight,
-        OmniLight3D ChamberBounceLight,
-        OmniLight3D LeftWallWarmFill,
-        List<OmniLight3D> BookshelfLights,
-        OmniLight3D BoxFrontShowcaseLight,
-        OmniLight3D WindowEclipseRimLight,
+        OmniLight3D SeatedHearthLight,
+        SpotLight3D WindowMoonSpotLight,
+        ReflectionProbe IndoorReflectionProbe,
         List<StudyDustMote> DustMotes,
         StandardMaterial3D DustMoteMaterial);
 
@@ -94,7 +92,11 @@ public static class GothicStudySceneBuilder
         MeshInstance3D OrreryEclipseCore,
         StandardMaterial3D OrreryCoronaRingMat,
         Node3D OrreryPointerNeedle,
-        ShaderMaterial OrreryMoonShader);
+        ShaderMaterial OrreryMoonShader,
+        OmniLight3D RightVigilLight,
+        Node3D RightVigilFlame,
+        StandardMaterial3D RightVigilFlameCoreMat,
+        StandardMaterial3D RightVigilFlameHaloMat);
 
     /// <summary>
     ///     Builds the Gothic cathedral study chamber rising along +Z behind the far edge of the
@@ -129,31 +131,28 @@ public static class GothicStudySceneBuilder
             specular: 0.16f);
         var oakPanelMat = GothicCharacterFactory.CreatePbrMaterial(
             "pbr_walnut",
-            new Color(1.0f, 0.88f, 0.76f),
+            new Color(0.86f, 0.72f, 0.60f),
             metallic: 0.0f,
-            roughness: 0.78f,
-            normalScale: 0.76f,
+            roughness: 0.72f,
+            normalScale: 0.85f,
             uvScale: 0.26f,
-            specular: 0.18f);
-        oakPanelMat.EmissionEnabled = true;
-        oakPanelMat.Emission = new Color(0.14f, 0.09f, 0.06f);
-        oakPanelMat.EmissionEnergyMultiplier = 0.26f;
+            specular: 0.26f);
         var sideWallMat = GothicCharacterFactory.CreatePbrMaterial(
             "pbr_study_wall",
-            new Color(0.14f, 0.13f, 0.17f),
+            new Color(0.20f, 0.18f, 0.24f),
             metallic: 0.0f,
-            roughness: 0.98f,
-            normalScale: 0.70f,
+            roughness: 0.94f,
+            normalScale: 0.80f,
             uvScale: 0.14f,
-            specular: 0.0f);
+            specular: 0.08f);
         var bronzeMat = GothicCharacterFactory.CreatePbrMaterial(
             "pbr_bronze",
-            new Color(0.98f, 0.84f, 0.54f),
-            metallic: 0.68f,
-            roughness: 0.38f,
+            new Color(0.96f, 0.82f, 0.50f),
+            metallic: 0.78f,
+            roughness: 0.34f,
             normalScale: 0.45f,
             uvScale: 0.42f,
-            specular: 0.50f);
+            specular: 0.55f);
         // Custom Gothic damask midnight-indigo curtain shader with vertical flute shading, cool moonlight / crimson
         // Blood-Moon window-edge Fresnel rim backlight, and antique-gold woven hem trim (ZERO #000000 black crush!).
         var curtainShader = CreateGothicCurtainMaterial();
@@ -180,9 +179,9 @@ public static class GothicStudySceneBuilder
         // Left & right full-height stone walls flanking the Gothic window (reaching cleanly past the widened side walls!)
         AddWallBlock("StudyWallLeft", new Vector3(26.0f, 1.4f, 34.0f), new Vector3(-16.4f, wallY, 9.5f), wallMat);
         AddWallBlock("StudyWallRight", new Vector3(26.0f, 1.4f, 34.0f), new Vector3(27.5f, wallY, 9.5f), wallMat);
-        // Lower wall under windowsill + upper wall above window arch
+        // Lower wall under windowsill + upper wall above window arch (seals top window lintel cleanly during 04 cloth-peel upward pitch!)
         AddWallBlock("StudyWallLower", new Vector3(18.6f, 1.4f, 7.6f), new Vector3(centerX, wallY, floorZ + 3.6f), wallMat);
-        AddWallBlock("StudyWallUpper", new Vector3(22.0f, 1.4f, 14.0f), new Vector3(centerX, wallY, 18.8f), wallMat);
+        AddWallBlock("StudyWallUpper", new Vector3(22.0f, 1.4f, 14.0f), new Vector3(centerX, wallY, 18.2f), wallMat);
         // Sculpted stone upper cornice beam along the back wall (remains behind the overhead camera!)
         AddWallBlock("StudyCorniceBeam", new Vector3(66.0f, 1.6f, 0.72f), new Vector3(centerX, wallY - 0.55f, 12.6f), stoneTrimMat);
         // Symmetrical dark-stone side walls set generously outside the carved oak desk edge (eliminates wall-to-wall floor-vs-desk scale paradox in 01-04!)
@@ -217,20 +216,21 @@ public static class GothicStudySceneBuilder
         AddWallBlock("WindowLintel", new Vector3(19.8f, 2.1f, 1.05f), new Vector3(centerX, wallY - 0.10f, 11.95f), stoneTrimMat);
 
         // 2. Evolving Gothic Cathedral Window Exterior View (env_moon_window.png + progressive A0..A15 eclipse vista shader!)
+        //    Widened & shifted behind the stone jambs so the painted Silver Moon (u=0.340) aligns DEAD-CENTER in the middle window pane!
         var moonTex = LoadSpriteTexture("env_moon_window.png");
         var windowVistaShader = CreateGothicWindowVistaMaterial(moonTex);
         var windowBackdrop = new MeshInstance3D
         {
             Name = "MoonlitWindowBackdrop",
-            Mesh = new QuadMesh { Size = new Vector2(18.2f, 12.6f) },
+            Mesh = new QuadMesh { Size = new Vector2(25.6f, 15.8f) },
             MaterialOverride = windowVistaShader,
-            Position = new Vector3(centerX, wallY + 0.95f, 4.15f),
+            Position = new Vector3(centerX + 4.096f, wallY + 0.95f, 3.80f),
             RotationDegrees = new Vector3(90f, 0f, 0f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         };
         root.AddChild(windowBackdrop);
 
-        // Soft moon-halo glow quad centered over the full moon (lowered cleanly below the sleek Gothic title crest!)
+        // Soft moon-halo glow quad centered dead-center over the unified full moon / eclipse below the Gothic title crest!
         var haloMat = new StandardMaterial3D
         {
             AlbedoTexture = CreateRadialSoftTexture(),
@@ -243,19 +243,35 @@ public static class GothicStudySceneBuilder
         root.AddChild(new MeshInstance3D
         {
             Name = "WindowMoonHalo",
-            Mesh = new QuadMesh { Size = new Vector2(8.8f, 8.8f) },
+            Mesh = new QuadMesh { Size = new Vector2(8.0f, 8.0f) },
             MaterialOverride = haloMat,
-            Position = new Vector3(centerX - 0.8f, wallY + 0.55f, 5.55f),
+            Position = new Vector3(centerX, wallY + 0.55f, 5.52f),
             RotationDegrees = new Vector3(90f, 0f, 0f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
 
-        // 3. Sculpted 3D Gothic Stone Window Mullions, Transoms, Carved Boss Rosettes & Pointed-Arch Tracery
+        // Track back-wall stone window mullions/transoms so they cast real shadows in Menu/Transitions (01-05)
+        // without projecting a dark top-wall shadow strip across Row 1-2 Match-3 gems in pure overhead gameplay (06)!
+        var windowShadowCasters = new List<MeshInstance3D>(4);
+        void AddWindowShadowBlock(string name, Vector3 size, Vector3 pos, Material mat)
+        {
+            var meshNode = new MeshInstance3D
+            {
+                Name = name,
+                Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(size, 0.06f),
+                MaterialOverride = mat,
+                Position = pos,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.On
+            };
+            root.AddChild(meshNode);
+            windowShadowCasters.Add(meshNode);
+        }
+
         float[] mullionXs = [centerX - 3.6f, centerX + 3.6f];
         foreach (var mx in mullionXs)
-            AddWallBlock($"WinStoneMullion_{mx:F1}", new Vector3(0.42f, 0.55f, 12.2f), new Vector3(mx, wallY + 0.45f, 5.95f), stoneTrimMat);
-        AddWallBlock("WinStoneTransomMid", new Vector3(18.0f, 0.48f, 0.42f), new Vector3(centerX, wallY + 0.45f, 4.1f), stoneTrimMat);
-        AddWallBlock("WinStoneTransomTop", new Vector3(18.0f, 0.48f, 0.42f), new Vector3(centerX, wallY + 0.45f, 8.4f), stoneTrimMat);
+            AddWindowShadowBlock($"WinStoneMullion_{mx:F1}", new Vector3(0.42f, 0.55f, 12.2f), new Vector3(mx, wallY + 0.45f, 5.95f), stoneTrimMat);
+        AddWindowShadowBlock("WinStoneTransomMid", new Vector3(18.0f, 0.48f, 0.42f), new Vector3(centerX, wallY + 0.45f, 4.1f), stoneTrimMat);
+        AddWindowShadowBlock("WinStoneTransomTop", new Vector3(18.0f, 0.48f, 0.42f), new Vector3(centerX, wallY + 0.45f, 8.4f), stoneTrimMat);
 
         // Carved Gothic stone-and-bronze boss rosettes at mullion/transom intersections + lancet arch shoulder brackets
         float[] transomZs = [4.1f, 8.4f];
@@ -343,7 +359,7 @@ public static class GothicStudySceneBuilder
                     MaterialOverride = curtainShader,
                     Position = new Vector3(cx, wallY - 1.12f + (fold % 2) * 0.28f, 4.00f),
                     RotationDegrees = new Vector3(90f, 0f, 0f),
-                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.On
                 };
                 drape.SetInstanceShaderParameter("curtain_side", (float)side);
                 drape.SetInstanceShaderParameter("fold_index", (float)fold);
@@ -380,52 +396,23 @@ public static class GothicStudySceneBuilder
             });
         }
 
-        // 5. Built-in Dark-Oak Gothic Bookshelves flanking the window (Left & Right alcoves) + warm alcove bounce fills
+        // 5. Built-in Dark-Oak Gothic Bookshelves flanking the window (lit organically by the twin shadowed wall sconces — ZERO fake alcove floodlights!)
         BuildBookshelfAlcove(root, new Vector3(-11.2f, wallY - 0.95f, -0.2f), oakPanelMat, bronzeMat, seed: 301);
         BuildBookshelfAlcove(root, new Vector3(22.3f, wallY - 0.95f, -0.2f), oakPanelMat, bronzeMat, seed: 509);
-        var shelfLightL = new OmniLight3D
+
+        // 5b. True Indoor Box-Projected ReflectionProbe capturing real Gothic chamber masonry, velvet, bookshelves & candle warmth on all brass/silver/glass!
+        var indoorProbe = new ReflectionProbe
         {
-            Name = "BookshelfWarmFillL",
-            Position = new Vector3(-10.4f, wallY - 3.1f, 5.8f),
-            LightColor = new Color(1.0f, 0.76f, 0.48f),
-            LightEnergy = 3.85f,
-            OmniRange = 24.0f,
-            OmniAttenuation = 0.88f
+            Name = "StudyIndoorReflectionProbe",
+            Position = new Vector3(centerX, 1.5f, 1.8f),
+            Size = new Vector3(54.0f, 34.0f, 26.0f),
+            Interior = true,
+            BoxProjection = true,
+            Intensity = 0.85f,
+            UpdateMode = ReflectionProbe.UpdateModeEnum.Once,
+            AmbientMode = ReflectionProbe.AmbientModeEnum.Disabled
         };
-        root.AddChild(shelfLightL);
-        var shelfLightR = new OmniLight3D
-        {
-            Name = "BookshelfWarmFillR",
-            Position = new Vector3(21.5f, wallY - 3.1f, 5.8f),
-            LightColor = new Color(1.0f, 0.76f, 0.48f),
-            LightEnergy = 3.75f,
-            OmniRange = 24.0f,
-            OmniAttenuation = 0.88f
-        };
-        root.AddChild(shelfLightR);
-        var bookshelfLights = new List<OmniLight3D> { shelfLightL, shelfLightR };
-        // Soft architectural ceiling bounce lifting far stone walls, side alcoves & wainscoting cleanly out of black crush!
-        var chamberBounceLight = new OmniLight3D
-        {
-            Name = "StudyChamberAmbientBounce",
-            Position = new Vector3(centerX, 2.2f, 10.8f),
-            LightColor = new Color(0.76f, 0.80f, 0.92f),
-            LightEnergy = 2.85f,
-            OmniRange = 54.0f,
-            OmniAttenuation = 0.72f
-        };
-        root.AddChild(chamberBounceLight);
-        // Dedicated far-left architectural stone fill matching the moonlit right stone wall (eliminates far-left #000000 void!)
-        var leftWallWarmFill = new OmniLight3D
-        {
-            Name = "LeftWallArchitecturalFill",
-            Position = new Vector3(-15.8f, 3.2f, 5.4f),
-            LightColor = new Color(0.78f, 0.82f, 0.96f),
-            LightEnergy = 3.15f,
-            OmniRange = 28.0f,
-            OmniAttenuation = 0.78f
-        };
-        root.AddChild(leftWallWarmFill);
+        root.AddChild(indoorProbe);
 
         // 6. Twin Forged-Bronze Gothic Wall Sconces with Warm Flickering Candles (Rembrandt warm-vs-cool contrast!)
         var sconceLights = new List<OmniLight3D>(2);
@@ -541,11 +528,18 @@ public static class GothicStudySceneBuilder
             var sLight = new OmniLight3D
             {
                 Name = $"SconceLight_{i}",
-                Position = new Vector3(0f, -1.85f, 1.85f),
-                LightColor = new Color(1.0f, 0.68f, 0.34f),
-                LightEnergy = 3.85f,
-                OmniRange = 28.0f,
-                OmniAttenuation = 0.95f
+                Position = new Vector3(0f, -2.50f, 1.65f),
+                LightColor = new Color(1.0f, 0.64f, 0.28f),
+                LightEnergy = 7.8f,
+                LightIndirectEnergy = 1.75f,
+                LightVolumetricFogEnergy = 0.50f,
+                LightSize = 0.24f,
+                OmniRange = 22.0f,
+                OmniAttenuation = 1.32f,
+                ShadowEnabled = true,
+                ShadowBias = 0.04f,
+                ShadowNormalBias = 1.1f,
+                ShadowBlur = 1.8f
             };
             sRoot.AddChild(sLight);
             sconceLights.Add(sLight);
@@ -601,10 +595,12 @@ public static class GothicStudySceneBuilder
         {
             Name = "WindowSillCandleLight",
             Position = new Vector3(0f, -0.55f, 1.55f),
-            LightColor = new Color(1.0f, 0.68f, 0.34f),
-            LightEnergy = 1.65f,
-            OmniRange = 10.5f,
-            OmniAttenuation = 1.15f
+            LightColor = new Color(1.0f, 0.64f, 0.28f),
+            LightEnergy = 1.85f,
+            LightIndirectEnergy = 1.15f,
+            LightVolumetricFogEnergy = 0.85f,
+            OmniRange = 7.8f,
+            OmniAttenuation = 1.95f
         };
         sillCandleRoot.AddChild(sillLight);
         sconceLights.Add(sillLight);
@@ -670,40 +666,50 @@ public static class GothicStudySceneBuilder
             RotationDegrees = new Vector3(90f, 0f, 0f)
         });
 
-        // Warm Rembrandt front-fill hearth & cabinet showcase light positioned low-front so the draped velvet folds,
-        // carved walnut drawer moldings, brass lock escutcheon, and foreground desk heirlooms all read richly!
-        var seatedFillLight = new OmniLight3D
+        // Motivated warm unseen hearth light behind the seated player (balances the left candelabra!):
+        // Positioned at chest-front elevation (Z = -1.95, below the box top) so it models the vertical crimson velvet
+        // pleats, carved walnut drawers (04/05), and foreground desk heirlooms cleanly without touching the moonlit top!
+        var seatedHearthLight = new OmniLight3D
         {
-            Name = "SeatedStudyWarmFillLight",
-            Position = new Vector3(centerX, -11.4f, 0.6f),
-            LightColor = new Color(1.0f, 0.80f, 0.56f),
-            LightEnergy = 3.05f,
-            OmniRange = 36.0f,
-            OmniAttenuation = 0.95f
+            Name = "SeatedHearthBounceLight",
+            Position = new Vector3(centerX + 0.6f, -11.8f, -1.95f),
+            LightColor = new Color(1.0f, 0.72f, 0.44f),
+            LightEnergy = 7.8f,
+            LightIndirectEnergy = 1.45f,
+            LightVolumetricFogEnergy = 0.04f,
+            LightSize = 1.65f,
+            OmniRange = 32.0f,
+            OmniAttenuation = 1.05f,
+            ShadowEnabled = true,
+            ShadowBias = 0.05f,
+            ShadowNormalBias = 1.2f,
+            ShadowBlur = 2.8f
         };
-        root.AddChild(seatedFillLight);
-        // Dedicated low-angle showcase fill illuminating carved walnut front drawers & antique-brass keyhole warmly in 02/04/05 (ZERO crushed black front!)
-        var boxFrontShowcaseLight = new OmniLight3D
+        root.AddChild(seatedHearthLight);
+
+        // True shadowed cathedral window moonlight / Blood-Eclipse SpotLight3D shining directly THROUGH the sculpted
+        // stone mullions & curtains to cast authentic architectural window shadows and subtle volumetric shafts!
+        var winSpotOrigin = new Vector3(centerX - 0.6f, wallY + 3.6f, 6.6f);
+        var winSpotTarget = new Vector3(centerX, -2.2f, -3.4f);
+        var windowMoonSpotLight = new SpotLight3D
         {
-            Name = "BoxFrontShowcaseLight",
-            Position = new Vector3(centerX, -10.8f, -2.0f),
-            LightColor = new Color(1.0f, 0.80f, 0.52f),
-            LightEnergy = 4.35f,
-            OmniRange = 30.0f,
-            OmniAttenuation = 0.85f
-        };
-        root.AddChild(boxFrontShowcaseLight);
-        // Dedicated window-originating moonlight / blood-eclipse backlight grazing the velvet shroud top, embroidery & desk relics!
-        var windowEclipseRimLight = new OmniLight3D
-        {
-            Name = "WindowEclipseRimLight",
-            Position = new Vector3(centerX, wallY - 3.0f, 5.8f),
+            Name = "WindowMoonSpotLight",
+            Transform = new Transform3D(Basis.LookingAt((winSpotTarget - winSpotOrigin).Normalized(), new Vector3(0f, 0f, 1f)), winSpotOrigin),
             LightColor = new Color(0.76f, 0.88f, 1.0f),
-            LightEnergy = 2.15f,
-            OmniRange = 42.0f,
-            OmniAttenuation = 0.78f
+            LightEnergy = 6.4f,
+            LightIndirectEnergy = 1.65f,
+            LightVolumetricFogEnergy = 2.1f,
+            LightSize = 0.48f,
+            SpotRange = 36.0f,
+            SpotAttenuation = 1.15f,
+            SpotAngle = 48.0f,
+            SpotAngleAttenuation = 1.35f,
+            ShadowEnabled = true,
+            ShadowBias = 0.04f,
+            ShadowNormalBias = 1.2f,
+            ShadowBlur = 1.7f
         };
-        root.AddChild(windowEclipseRimLight);
+        root.AddChild(windowMoonSpotLight);
 
         // 7. Four Sculpted Volumetric Moonlight God-Rays streaming diagonally from the cathedral panes onto the shrouded desk!
         var beamTex = CreateSoftBeamTexture();
@@ -740,26 +746,26 @@ public static class GothicStudySceneBuilder
             });
         }
 
-        // 8. 36 Soft-Bokeh Volumetric Cathedral Dust / Scarlet Ember Motes suspended softly inside the window moonbeams!
+        // 8. 28 Delicate Cathedral Dust / Scarlet Ember Motes strictly inside the elevated window light zone (ZERO bright specks over the dark front velvet!)
         var dustMat = new StandardMaterial3D
         {
             AlbedoTexture = CreateRadialSoftTexture(),
-            AlbedoColor = new Color(0.84f, 0.92f, 1.0f, 0.28f),
+            AlbedoColor = new Color(0.84f, 0.92f, 1.0f, 0.18f),
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             BlendMode = BaseMaterial3D.BlendModeEnum.Add,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
             DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
         };
-        var dustMesh = new QuadMesh { Size = new Vector2(0.42f, 0.42f) };
-        var dustMotes = new List<StudyDustMote>(36);
+        var dustMesh = new QuadMesh { Size = new Vector2(0.24f, 0.24f) };
+        var dustMotes = new List<StudyDustMote>(28);
         var dustRng = new Random(20261219);
-        for (var m = 0; m < 36; m++)
+        for (var m = 0; m < 28; m++)
         {
-            var mx = centerX + ((float)dustRng.NextDouble() * 2f - 1f) * 8.6f;
-            var my = -2.0f + (float)dustRng.NextDouble() * 14.5f;
-            var mz = 0.4f + (float)dustRng.NextDouble() * 8.8f;
-            var baseScale = 0.65f + (float)dustRng.NextDouble() * 1.10f;
+            var mx = centerX + ((float)dustRng.NextDouble() * 2f - 1f) * 7.8f;
+            var my = 3.2f + (float)dustRng.NextDouble() * 10.0f;
+            var mz = 2.6f + (float)dustRng.NextDouble() * 6.8f;
+            var baseScale = 0.55f + (float)dustRng.NextDouble() * 0.90f;
             var mNode = new MeshInstance3D
             {
                 Name = $"StudyDustMote_{m}",
@@ -779,9 +785,8 @@ public static class GothicStudySceneBuilder
         }
 
         return new StudyChamberRig(
-            root, windowVistaShader, haloMat, beamMats, windowCurtains, curtainShader, sconceLights, sconceFlames,
-            flameCoreMat, flameHaloMat, waxMat, seatedFillLight, chamberBounceLight, leftWallWarmFill, bookshelfLights,
-            boxFrontShowcaseLight, windowEclipseRimLight, dustMotes, dustMat);
+            root, windowVistaShader, haloMat, beamMats, windowCurtains, windowShadowCasters, curtainShader, sconceLights, sconceFlames,
+            flameCoreMat, flameHaloMat, waxMat, seatedHearthLight, windowMoonSpotLight, indoorProbe, dustMotes, dustMat);
     }
 
     private static ShaderMaterial CreateGothicWindowVistaMaterial(Texture2D? moonTex)
@@ -819,7 +824,10 @@ public static class GothicStudySceneBuilder
             }
 
             void fragment() {
-                vec3 tex = texture(u_window_tex, UV).rgb;
+                // Shift texture sampling downward (-0.088) so BOTH the painted Silver Moon (0.340, 0.305)
+                // and the procedural Blood Eclipse sit dead-center vertically between ORIGO 3D and the mid transom!
+                vec2 tex_uv = vec2(UV.x, clamp(UV.y - 0.088, 0.005, 0.995));
+                vec3 tex = texture(u_window_tex, tex_uv).rgb;
                 float luma = dot(tex, vec3(0.299, 0.587, 0.114));
 
                 // Stage 1: Progressive sky palette shift (A0 cool silver-indigo -> A7 ember-crimson -> A15 apocalyptic blood sky)
@@ -837,23 +845,24 @@ public static class GothicStudySceneBuilder
                 vec3 col = mix(silver_grade, copper_grade, smoothstep(0.0, 0.52, u_eclipse));
                 col = mix(col, crimson_grade, smoothstep(0.45, 1.0, u_eclipse));
 
-                // Moon coordinates aligned precisely to env_moon_window.png's glowing lunar disc
-                vec2 moon_uv = vec2(0.456, 0.338);
+                // Unified lunar coordinates locked 1:1 to env_moon_window.png's painted lunar disc (ZERO horizontal jump from A0->A6->A15!)
+                vec2 moon_uv = vec2(0.340, 0.393);
                 vec2 rel = UV - moon_uv;
-                rel.x *= 1.444;
+                rel.x *= 1.620;
                 float dist = length(rel);
-                float moon_rad = 0.118;
+                float moon_rad = 0.100;
 
-                // Stage 2 (A4..A11): Encroaching lunar umbra shadow gliding across the moon face + copper crescent rim
-                float eclipse_t = smoothstep(0.20, 0.86, u_eclipse);
-                vec2 shadow_off = vec2(mix(0.28, 0.008, eclipse_t), mix(-0.06, 0.0, eclipse_t));
+                // Stage 2 (A3..A11): Crisp encroaching lunar umbra bite gliding across the moon face (~40% eclipsed by A6!) -> Razor-sharp Obsidian Total Eclipse at A12..A15
+                float eclipse_t = smoothstep(0.08, 0.88, u_eclipse);
+                vec2 shadow_off = vec2(mix(0.205, 0.0, eclipse_t), mix(-0.045, 0.0, eclipse_t));
                 float s_dist = length(rel - shadow_off);
-                float umbra_mask = 1.0 - smoothstep(moon_rad * 0.82, moon_rad * 1.04, s_dist);
-                float moon_disc = 1.0 - smoothstep(moon_rad * 0.90, moon_rad * 1.15, dist);
+                float umbra_edge = mix(0.86, 0.93, smoothstep(0.55, 1.0, u_eclipse));
+                float umbra_mask = 1.0 - smoothstep(moon_rad * umbra_edge, moon_rad * 1.01, s_dist);
+                float moon_disc = 1.0 - smoothstep(moon_rad * 0.90, moon_rad * 1.10, dist);
 
-                // Darken the eclipsed lunar interior progressively into a pitch-black core by A12..A15
-                float core_dark = umbra_mask * moon_disc * smoothstep(0.22, 0.88, u_eclipse);
-                col = mix(col, vec3(0.025, 0.004, 0.009), core_dark * mix(0.68, 0.97, smoothstep(0.65, 1.0, u_eclipse)));
+                // Darken the eclipsed lunar interior crisply: deep charcoal-crimson umbral bite at A6 -> pitch-black obsidian void at A12..A15!
+                float core_dark = umbra_mask * moon_disc * smoothstep(0.12, 0.36, u_eclipse);
+                col = mix(col, vec3(0.008, 0.001, 0.003), core_dark * mix(0.86, 0.995, smoothstep(0.55, 1.0, u_eclipse)));
 
                 // Fiery blood-eclipse corona & rotating wisps surging brightly at A12..A15!
                 float corona_phase = smoothstep(0.60, 1.0, u_eclipse);
@@ -885,15 +894,15 @@ public static class GothicStudySceneBuilder
                 // Stage 3+ (A8..A15): Flickering distant crimson cathedral spire watchfire beacons along lower horizon
                 float spire_vis = smoothstep(0.48, 0.68, u_eclipse);
                 if (spire_vis > 0.01) {
-                    vec2 b1 = vec2(0.305, 0.725);
-                    vec2 b2 = vec2(0.615, 0.675);
-                    vec2 b3 = vec2(0.735, 0.735);
+                    vec2 b1 = vec2(0.215, 0.765);
+                    vec2 b2 = vec2(0.460, 0.745);
+                    vec2 b3 = vec2(0.618, 0.735);
                     float f1 = 0.78 + 0.22 * sin(u_time * 6.4 + 0.5);
                     float f2 = 0.78 + 0.22 * sin(u_time * 7.8 + 2.1);
                     float f3 = 0.78 + 0.22 * sin(u_time * 5.6 + 4.0);
-                    float beacons = exp(-length((UV - b1) * vec2(1.44, 1.0)) * 52.0) * f1
-                                  + exp(-length((UV - b2) * vec2(1.44, 1.0)) * 46.0) * f2
-                                  + exp(-length((UV - b3) * vec2(1.44, 1.0)) * 56.0) * f3;
+                    float beacons = exp(-length((UV - b1) * vec2(1.62, 1.0)) * 52.0) * f1
+                                  + exp(-length((UV - b2) * vec2(1.62, 1.0)) * 46.0) * f2
+                                  + exp(-length((UV - b3) * vec2(1.62, 1.0)) * 56.0) * f3;
                     col += vec3(1.0, 0.20, 0.14) * beacons * spire_vis * 1.35;
 
                     // Diagonal drifting scarlet ash & blood-rain streaks across the cold night glass
@@ -907,22 +916,14 @@ public static class GothicStudySceneBuilder
                     col += vec3(1.0, 0.24, 0.18) * streak * spire_vis * 0.42;
                 }
 
-                // Stage 4 (A12..A15): Periodic forked crimson cloud lightning & faint arcane border seal runes
+                // Stage 4 (A12..A15): Atmospheric crimson storm-cloud sheet lightning pulse behind the cathedral skyline
                 float storm_vis = smoothstep(0.74, 0.96, u_eclipse);
                 if (storm_vis > 0.01) {
                     float cycle = fract(u_time * 0.23);
-                    float bolt_flash = (smoothstep(0.0, 0.015, cycle) * (1.0 - smoothstep(0.015, 0.09, cycle)))
-                                     + 0.65 * (smoothstep(0.11, 0.125, cycle) * (1.0 - smoothstep(0.125, 0.19, cycle)));
-                    float bolt_x = 0.68 + 0.028 * sin(UV.y * 28.0 + floor(u_time * 0.23) * 7.0) + 0.014 * cos(UV.y * 62.0);
-                    float bolt = exp(-abs(UV.x - bolt_x) * 165.0) * smoothstep(0.56, 0.14, UV.y);
-                    float cloud_glow = exp(-length((UV - vec2(0.68, 0.26)) * vec2(1.44, 1.0)) * 4.2);
-                    col += vec3(1.0, 0.42, 0.46) * (bolt * 2.1 + cloud_glow * 0.45) * (0.28 + 0.95 * bolt_flash) * storm_vis;
-
-                    // Subtle glowing arcane seal rune filigree hugging the left/right stone jamb borders
-                    float edge_band = smoothstep(0.12, 0.02, min(UV.x, 1.0 - UV.x)) * smoothstep(0.15, 0.35, UV.y) * smoothstep(0.88, 0.72, UV.y);
-                    float rune_pat = smoothstep(0.76, 0.95, abs(sin(UV.y * 44.0) * cos(UV.x * 90.0)));
-                    float rune_pulse = 0.65 + 0.35 * sin(u_time * 2.4 + UV.y * 8.0);
-                    col += vec3(1.0, 0.16, 0.20) * edge_band * rune_pat * rune_pulse * storm_vis * 0.55;
+                    float bolt_flash = (smoothstep(0.0, 0.018, cycle) * (1.0 - smoothstep(0.018, 0.11, cycle)))
+                                     + 0.55 * (smoothstep(0.13, 0.15, cycle) * (1.0 - smoothstep(0.15, 0.22, cycle)));
+                    float cloud_glow = exp(-length((UV - vec2(0.56, 0.32)) * vec2(1.62, 1.0)) * 3.8);
+                    col += vec3(1.0, 0.26, 0.28) * (cloud_glow * 0.45) * (0.20 + 0.80 * bolt_flash) * storm_vis;
                 }
 
                 ALBEDO = col;
@@ -988,23 +989,19 @@ public static class GothicStudySceneBuilder
                 float hem_accent = smoothstep(0.865, 0.88, UV.y) * (1.0 - smoothstep(0.885, 0.90, UV.y));
                 float gold_trim = clamp(hem_band + hem_accent * 0.65, 0.0, 1.0);
 
-                vec3 fabric = mix(base_indigo, fold_hi, front_face * 0.75) * weave;
-                vec3 gold_col = vec3(0.66, 0.50, 0.22) * (0.72 + 0.48 * front_face);
+                // Physical velvet grazing sheen (Charlie/microfiber rim) — real WindowMoonSpotLight & shadowed Sconces drive lighting & shadows!
+                vec3 fabric = mix(base_indigo, fold_hi, front_face * 0.65) * weave;
+                vec3 gold_col = vec3(0.76, 0.60, 0.28);
                 vec3 col = mix(fabric, gold_col, gold_trim);
 
-                // Warm sconce catchlight on outer folds (shifts to crimson ritual candlelight in Blood Moon!) + cool/crimson moonlight backlight!
-                vec3 sconce_col = mix(vec3(0.92, 0.58, 0.26), vec3(1.0, 0.12, 0.16), u_blood_moon);
-                vec3 sconce_catch = sconce_col * clamp(curtain_side * wn.x, 0.0, 1.0) * (0.16 + 0.14 * (fold_index / 3.0));
-                vec3 emit = fabric * (0.18 + 0.16 * front_face)
-                          + moon_rim_col * (rim_strength * 0.44)
-                          + sconce_catch * 0.42
-                          + gold_col * (gold_trim * 0.32);
+                // Subtle translucent moonlight/blood-eclipse transmission ONLY right along the thin inner window edge
+                vec3 rim_transmit = moon_rim_col * (rim_strength * 0.16) * (1.0 - gold_trim);
 
                 ALBEDO = col;
-                METALLIC = mix(0.0, 0.52, gold_trim);
-                ROUGHNESS = mix(0.95, 0.44, gold_trim);
-                SPECULAR = mix(0.04, 0.34, gold_trim);
-                EMISSION = emit * 0.86;
+                METALLIC = mix(0.0, 0.76, gold_trim);
+                ROUGHNESS = mix(0.92, 0.34, gold_trim);
+                SPECULAR = mix(0.14, 0.48, gold_trim);
+                EMISSION = rim_transmit;
             }
             """
         };
@@ -1161,103 +1158,62 @@ public static class GothicStudySceneBuilder
                 float gold_mask = smoothstep(0.28, 0.46, lum);
 
                 if (!FRONT_FACING) {
-                    // TRUE DOUBLE-SIDED MATTE DARK BURGUNDY WOVEN SILK LINING (ZERO coral plastic, ZERO mirrored crest, ZERO pitch-black void!)
+                    // TRUE DOUBLE-SIDED MATTE DARK BURGUNDY WOVEN SILK LINING (physical PBR — lit organically by SSIL & real tabletop lights!)
                     float twill = 0.86 + 0.14 * sin((UV.x * 260.0 + UV.y * 190.0)) * cos((UV.x * 110.0 - UV.y * 160.0));
                     float soft_damask = 0.86 + 0.22 * sin(UV.x * 36.0) * cos(UV.y * 26.0);
-                    vec3 lining_base = mix(vec3(0.30, 0.056, 0.082), vec3(0.34, 0.058, 0.078), u_blood_moon * 0.35) * twill * soft_damask;
+                    vec3 lining_base = mix(vec3(0.32, 0.055, 0.078), vec3(0.36, 0.055, 0.074), u_blood_moon * 0.35) * twill * soft_damask;
 
                     float edge_d = min(min(UV.x, 1.0 - UV.x), min(UV.y, 1.0 - UV.y));
                     float selvedge = smoothstep(0.015, 0.008, edge_d);
                     float inner_stitch = smoothstep(0.025, 0.021, edge_d) * smoothstep(0.017, 0.020, edge_d) * 0.62;
                     float back_gold = clamp(selvedge + inner_stitch, 0.0, 1.0);
-                    vec3 back_gold_col = vec3(0.86, 0.68, 0.32) * (0.78 + 0.30 * ndotv);
+                    vec3 back_gold_col = vec3(0.88, 0.70, 0.34);
 
                     float wave_chiaro = sin((UV.x * 0.68 + UV.y * 0.74) * 13.0 - u_lift * 7.5) * 0.55
                                       + cos((UV.x * 0.45 - UV.y * 0.85) * 9.5 + u_lift * 5.0) * 0.45;
-                    float fold_s = clamp(0.74 + v_lift_fold * 0.44 + wave_chiaro * 0.28, 0.34, 1.34);
-                    float velvet_rim = pow(1.0 - ndotv, 2.2) * 0.46;
-                    vec3 warm_bounce = vec3(0.46, 0.16, 0.12) * (0.42 + 0.42 * fold_s) * clamp(u_lift * 2.5, 0.30, 1.0);
-                    vec3 col_back = mix(lining_base * fold_s, back_gold_col, back_gold) + vec3(0.38, 0.09, 0.11) * velvet_rim;
+                    float fold_s = clamp(0.76 + v_lift_fold * 0.38 + wave_chiaro * 0.22, 0.42, 1.24);
+                    float velvet_rim = pow(1.0 - ndotv, 2.6) * 0.28;
+                    vec3 col_back = mix(lining_base * fold_s, back_gold_col, back_gold) + vec3(0.28, 0.055, 0.072) * velvet_rim;
 
                     ALBEDO = col_back;
                     NORMAL_MAP = nrm;
-                    NORMAL_MAP_DEPTH = 0.75;
-                    METALLIC = mix(0.0, 0.46, back_gold);
-                    ROUGHNESS = mix(0.86, 0.40, back_gold);
-                    SPECULAR = mix(0.08, 0.34, back_gold);
-                    // Warm upward bounce light from illuminated gem board & lit braziers below keeps soaring silk folds lushly visible!
-                    EMISSION = lining_base * (0.64 * fold_s) + warm_bounce * (0.36 * (1.0 - back_gold))
-                             + vec3(0.36, 0.085, 0.105) * (velvet_rim * 0.48)
-                             + back_gold_col * (back_gold * 0.36);
+                    NORMAL_MAP_DEPTH = 0.85;
+                    METALLIC = mix(0.0, 0.76, back_gold);
+                    ROUGHNESS = mix(0.84, 0.34, back_gold);
+                    SPECULAR = mix(0.12, 0.44, back_gold);
+                    EMISSION = vec3(0.0);
                 } else {
-                    vec3 velvet_tint = mix(vec3(0.98, 0.92, 0.94), vec3(1.06, 0.84, 0.84), u_blood_moon * 0.45);
-                    vec3 tint_final = mix(velvet_tint, vec3(1.04, 0.98, 0.88), gold_mask);
+                    // PHYSICALLY-BASED CHARLIE/SHEEN CRUSHED CRIMSON DAMASK VELVET (ZERO lightbox EMISSION!)
+                    // Deep core absorption at head-on view angles + subtle grazing microfiber sheen + true metallic gold thread!
+                    vec3 velvet_tint = mix(vec3(0.92, 0.86, 0.88), vec3(1.00, 0.80, 0.80), u_blood_moon * 0.35);
+                    vec3 tint_final = mix(velvet_tint, vec3(1.06, 0.96, 0.82), gold_mask);
 
-                    // Sculpted gravity-pleat chiaroscuro + tactile hover tension creases + billowing lift folds (EXACT exposure parity across 01-04!)
-                    float fold_ao = mix(0.54, 1.36, v_pleat_shade);
-                    float hover_crease_shade = clamp(1.0 + v_hover_crease * 0.24, 0.68, 1.04);
-                    float lift_fold_shade = clamp(1.0 + v_lift_fold * 0.52, 0.50, 1.22);
-                    vec3 col = tex.rgb * tint_final * fold_ao * clamp(hover_crease_shade * lift_fold_shade, 0.52, 1.24);
+                    // Pure physical self-occlusion inside hanging gravity pleats & cloth peel creases (real shadows come from KeyLight, WindowMoonSpotLight, DeskCandle & Hearth!)
+                    float fold_ao = mix(0.58, 1.18, v_pleat_shade);
+                    float hover_crease_shade = clamp(1.0 + v_hover_crease * 0.22, 0.72, 1.04);
+                    float lift_fold_shade = clamp(1.0 + v_lift_fold * 0.42, 0.58, 1.18);
+                    vec3 base_albedo = tex.rgb * tint_final * fold_ao * clamp(hover_crease_shade * lift_fold_shade, 0.56, 1.20);
 
-                    // Lush sculpted velvet drapery sheen across FULL front vertical face from upper lip down to hem (eliminates upper-third dark crush in 01-03!)
-                    float pleat_ridge = pow(clamp(v_pleat_shade, 0.0, 1.0), 1.25);
-                    float arch_damp = 1.0 - v_arch_mask * u_hover * 0.72;
-                    float skirt_fill_curve = pow(max(0.0, v_skirt_depth), 0.58);
-                    float front_skirt_fill = skirt_fill_curve * (1.0 - UV.y) * (0.34 + 0.50 * pleat_ridge) * (1.0 - u_lift * 0.35) * arch_damp;
-                    float right_moon_drape = skirt_fill_curve * (1.0 - UV.y) * smoothstep(0.36, 0.96, UV.x) * (0.50 + 0.52 * pleat_ridge) * arch_damp;
-                    col += vec3(0.40, 0.068, 0.094) * front_skirt_fill;
-                    col += (tex.rgb * vec3(0.76, 0.24, 0.30) + mix(vec3(0.28, 0.11, 0.16), vec3(0.34, 0.078, 0.105), u_blood_moon)) * right_moon_drape;
-
-                    // Soft rolled velvet cuff shadow strictly ABOVE the braided gold hem (preserves gleaming gold trim across 02 arch apex!)
+                    // Soft rolled velvet cuff self-occlusion right above the braided gold hem during hover peek
                     float rolled_hem_shadow = smoothstep(0.065, 0.022, UV.y) * smoothstep(0.015, 0.032, UV.y) * v_arch_mask * u_hover * (1.0 - gold_mask);
-                    col *= (1.0 - rolled_hem_shadow * 0.52);
+                    base_albedo *= (1.0 - rolled_hem_shadow * 0.46);
 
-                    // Restrained plush crushed-velvet grazing rim sheen (damped on hover arch crest to keep deep burgundy velvet!)
-                    float velvet_sheen = min(0.16, pow(1.0 - ndotv, 2.8) * (1.0 - gold_mask) * 0.22) * arch_damp;
-                    col += vec3(0.32, 0.058, 0.082) * velvet_sheen;
+                    // Authentic crushed-velvet grazing microfiber sheen (subtle bright crimson velvet halo along curved crests!)
+                    float grazing = pow(1.0 - ndotv, 2.75);
+                    vec3 sheen_tint = mix(vec3(0.56, 0.14, 0.18), vec3(0.64, 0.12, 0.14), u_blood_moon);
+                    vec3 col = base_albedo + sheen_tint * grazing * 0.36 * (1.0 - gold_mask);
 
-                    // Deep burgundy-charcoal grazing velvet sheen (eliminates chalky magenta-pink Fresnel crest blowout during 04 sweep!)
-                    float back_edge = smoothstep(0.54, 0.82, UV.y) * (1.0 - v_skirt_depth * 0.55);
-                    float moon_rim = pow(1.0 - ndotv, 2.5) * back_edge * (1.0 - smoothstep(0.02, 0.14, u_lift));
-                    vec3 moon_sheen = mix(vec3(0.22, 0.18, 0.26), vec3(0.42, 0.10, 0.13), u_blood_moon);
-                    col = mix(col, moon_sheen, clamp(moon_rim * 0.42 * (1.0 - gold_mask), 0.0, 0.44));
-
-                    // Warm golden-amber candelabra bounce illumination (turns blood-crimson under Blood Moon!) spilling onto the left velvet flank!
-                    float candle_dist = length(vec2((UV.x - 0.06) * 2.3, (UV.y - 0.10) * 2.0));
-                    float candle_bounce = exp(-candle_dist * candle_dist * 3.2) * (1.0 - smoothstep(0.10, 0.55, u_lift));
-                    vec3 candle_col = mix(vec3(1.0, 0.56, 0.18), vec3(1.0, 0.10, 0.15), u_blood_moon);
-                    vec3 candle_warm = candle_col * (candle_bounce * mix(0.34, 0.46, u_blood_moon));
-                    col += candle_warm * 0.72;
-
-                    // Restrained deep-burgundy silhouette rim strictly clear of the bottom gold hem (ZERO magenta rim line along lifted right hem in 04!)
-                    float lifted_wing_rim = smoothstep(0.04, 0.16, u_lift) * smoothstep(0.68, 0.96, UV.x) * smoothstep(0.06, 0.20, UV.y) * pow(1.0 - ndotv, 4.4);
-                    vec3 wing_rim_col = mix(vec3(0.24, 0.16, 0.22), vec3(0.44, 0.12, 0.15), u_blood_moon);
-                    col += wing_rim_col * lifted_wing_rim * 0.18;
-
-                    // Plush matte crimson-damask depth across lifted folds in 04 (ZERO wet-plastic red specular glare!)
-                    float lift_bounce_env = smoothstep(0.04, 0.22, u_lift);
-                    float lift_chiaro = clamp(0.68 + v_lift_fold * 0.46, 0.42, 1.16);
-                    float trailing_flap_fill = smoothstep(0.56, 0.96, UV.x) * (1.0 - smoothstep(0.0, 0.62, UV.y)) * lift_bounce_env;
-                    float right_velvet_sheen = smoothstep(0.64, 0.96, UV.x) * smoothstep(0.05, 0.18, UV.y) * pow(1.0 - ndotv, 2.6) * lift_bounce_env * (1.0 - gold_mask);
-                    vec3 airborne_velvet_bounce = (tex.rgb * tint_final * 0.22 + vec3(0.08, 0.014, 0.020) * (1.0 - gold_mask)) * lift_chiaro * lift_bounce_env;
-                    col += airborne_velvet_bounce * 0.36 + (tex.rgb * vec3(0.42, 0.12, 0.14) + vec3(0.16, 0.032, 0.042)) * trailing_flap_fill * (0.45 + 0.35 * lift_chiaro);
-                    col += vec3(0.18, 0.036, 0.048) * right_velvet_sheen * 0.22;
-
-                    // Crisp animated golden shimmer across Hunter Guild Medallion + restrained moody burgundy emission floor
+                    // Subtle golden embroidery glimmer ONLY when hovered (zero constant flat emission!)
                     float sweep = exp(-pow((UV.x * 1.4 + UV.y * 0.6 - fract(u_time * 0.45) * 2.6 + 0.3) * 4.5, 2.0));
-                    vec3 emit = vec3(0.94, 0.76, 0.36) * gold_mask * (0.12 + u_hover * (0.30 * v_crest_mask + 0.26 * sweep * v_crest_mask + 0.10) + lift_bounce_env * 0.14);
-                    emit += vec3(0.20, 0.034, 0.050) * (1.0 - gold_mask) * (0.14 + front_skirt_fill * 0.60 + right_moon_drape * 0.95);
-                    emit += airborne_velvet_bounce * 0.22 + wing_rim_col * lifted_wing_rim * 0.08 + vec3(0.18, 0.036, 0.044) * trailing_flap_fill * 0.36 + vec3(0.16, 0.032, 0.044) * right_velvet_sheen * 0.14;
-                    emit += vec3(0.46, 0.32, 0.12) * v_arch_mask * u_hover * 0.06;
-                    emit += moon_sheen * (moon_rim * 0.24) + candle_warm * 0.38;
+                    vec3 hover_gold_glint = vec3(0.96, 0.78, 0.36) * gold_mask * u_hover * (0.22 * v_crest_mask + 0.28 * sweep * v_crest_mask + 0.06);
 
                     ALBEDO = col;
                     NORMAL_MAP = nrm;
-                    NORMAL_MAP_DEPTH = mix(0.86, 1.15, gold_mask);
-                    METALLIC = mix(0.0, 0.64, gold_mask);
-                    ROUGHNESS = mix(0.96, 0.36, gold_mask);
-                    SPECULAR = mix(0.010, 0.42, gold_mask);
-                    EMISSION = emit;
+                    NORMAL_MAP_DEPTH = mix(0.76, 0.96, gold_mask);
+                    METALLIC = mix(0.0, 0.76, gold_mask);
+                    ROUGHNESS = mix(0.94, 0.42, gold_mask);
+                    SPECULAR = mix(0.12, 0.44, gold_mask);
+                    EMISSION = hover_gold_glint;
                 }
             }
             """
@@ -1447,33 +1403,26 @@ public static class GothicStudySceneBuilder
         var paperMat = new StandardMaterial3D { AlbedoColor = new Color(0.84f, 0.77f, 0.64f), Roughness = 0.90f };
         var waxRedMat = new StandardMaterial3D
         {
-            AlbedoColor = new Color(0.66f, 0.08f, 0.12f),
-            Roughness = 0.34f,
+            AlbedoColor = new Color(0.58f, 0.07f, 0.10f),
+            Roughness = 0.28f,
             ClearcoatEnabled = true,
-            Clearcoat = 0.65f,
-            EmissionEnabled = true,
-            Emission = new Color(0.68f, 0.08f, 0.12f),
-            EmissionEnergyMultiplier = 0.22f
+            Clearcoat = 0.72f
         };
 
         var parchmentTex = LoadSpriteTexture("prop_parchment_manuscript.png");
         var scrollParchmentMat = new StandardMaterial3D
         {
             AlbedoTexture = parchmentTex,
-            AlbedoColor = new Color(0.92f, 0.85f, 0.70f),
-            Roughness = 0.90f,
+            AlbedoColor = new Color(0.90f, 0.83f, 0.68f),
+            Roughness = 0.88f,
             Metallic = 0.0f,
-            EmissionEnabled = true,
-            EmissionTexture = parchmentTex,
-            Emission = new Color(0.54f, 0.48f, 0.36f),
-            EmissionEnergyMultiplier = 0.16f,
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic
         };
 
         var propShadowMat = new StandardMaterial3D
         {
             AlbedoTexture = CreateRadialSoftTexture(),
-            AlbedoColor = new Color(0.006f, 0.004f, 0.010f, 0.90f),
+            AlbedoColor = new Color(0.006f, 0.004f, 0.010f, 0.28f),
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
@@ -1602,7 +1551,7 @@ public static class GothicStudySceneBuilder
         AddContactShadow(resumeNode, 4.3f, 2.8f, -0.145f);
         var resumeAccent = CreateAccentMat(new Color(0.95f, 0.80f, 0.44f), 0.18f);
         var darkWalnutMat = GothicCharacterFactory.CreatePbrMaterial("pbr_walnut", new Color(0.76f, 0.58f, 0.44f), 0.0f, 0.76f, 0.72f, 0.45f, 0.20f);
-        var caseVelvetBedMat = GothicCharacterFactory.CreatePbrMaterial("pbr_velvet", new Color(0.46f, 0.09f, 0.14f), 0.0f, 0.94f, 0.42f, 0.45f, 0.06f);
+        var caseVelvetBedMat = GothicCharacterFactory.CreatePbrMaterial("pbr_velvet", new Color(0.56f, 0.12f, 0.16f), 0.0f, 0.92f, 0.42f, 0.45f, 0.08f);
         var stockWoodMat = GothicCharacterFactory.CreatePbrMaterial("pbr_walnut", new Color(0.84f, 0.56f, 0.36f), 0.0f, 0.58f, 0.65f, 0.60f, 0.26f);
         var caseTilt = new Node3D { RotationDegrees = new Vector3(13f, 0f, 0f), Position = new Vector3(0f, 0f, 0.16f) };
         resumeNode.AddChild(caseTilt);
@@ -1846,9 +1795,10 @@ public static class GothicStudySceneBuilder
         var grimoireMat = new StandardMaterial3D
         {
             AlbedoTexture = grimoireTex,
-            AlbedoColor = new Color(1.0f, 0.94f, 0.86f),
-            Roughness = 0.66f,
-            Metallic = 0.14f,
+            AlbedoColor = new Color(1.12f, 1.04f, 0.92f),
+            Roughness = 0.44f,
+            Metallic = 0.28f,
+            MetallicSpecular = 0.56f,
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic
         };
         contNode.AddChild(new MeshInstance3D
@@ -2544,18 +2494,14 @@ public static class GothicStudySceneBuilder
         var scrollTitleFont = Match3Loc.GetDisplaySerifFont();
         var scrollSubFont = Match3Loc.CreateLocalizedTheme().DefaultFont;
         string[] slots = ["slot_1", "slot_2", "slot_3"];
-        // True PBR weathered parchment reacting organically to the Blood Moon + 3 warm lectern candlelights (ZERO flat unlit beige emission!)
+        // True PBR weathered parchment reacting organically to real tabletop candlelight & moonlight (ZERO flat self-lit glow!)
         var scrollFaceMat = new StandardMaterial3D
         {
             AlbedoTexture = parchmentTex,
-            AlbedoColor = new Color(0.95f, 0.86f, 0.71f),
-            Roughness = 0.92f,
+            AlbedoColor = new Color(0.95f, 0.87f, 0.72f),
+            Roughness = 0.88f,
             Metallic = 0.0f,
-            MetallicSpecular = 0.06f,
-            EmissionEnabled = true,
-            EmissionTexture = parchmentTex,
-            Emission = new Color(0.84f, 0.70f, 0.50f),
-            EmissionEnergyMultiplier = 0.28f,
+            MetallicSpecular = 0.10f,
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic
         };
         var scrollCleanCenterMat = new StandardMaterial3D
@@ -2936,6 +2882,98 @@ public static class GothicStudySceneBuilder
             RotationDegrees = new Vector3(90f, 0f, 0f)
         });
 
+        // 10. Low antique-brass right-desk vigil taper candle stub asymmetrically balancing the left candelabra:
+        //     Physically motivates warm flickering candlelight across Desk Relic #5 (Chronicle Grimoire) & brass compass!
+        var vigilRoot = new Node3D
+        {
+            Name = "MenuRightVigilCandle",
+            Position = new Vector3(17.35f, -8.15f, deskTopZ)
+        };
+        root.AddChild(vigilRoot);
+        AddContactShadow(vigilRoot, 1.85f, 1.85f, 0.012f);
+        var vigilWaxMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.92f, 0.84f, 0.68f),
+            Roughness = 0.72f,
+            EmissionEnabled = true,
+            Emission = new Color(0.42f, 0.22f, 0.08f),
+            EmissionEnergyMultiplier = 0.22f
+        };
+        var vigilFlameCoreMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(1.0f, 0.90f, 0.54f),
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            EmissionEnabled = true,
+            Emission = new Color(1.0f, 0.72f, 0.24f),
+            EmissionEnergyMultiplier = 2.15f
+        };
+        var vigilFlameHaloMat = new StandardMaterial3D
+        {
+            AlbedoTexture = CreateRadialSoftTexture(),
+            AlbedoColor = new Color(1.0f, 0.54f, 0.16f, 0.36f),
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
+            DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
+        };
+        vigilRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 0.54f, BottomRadius = 0.46f, Height = 0.09f, RadialSegments = 20 },
+            MaterialOverride = bronzeMat,
+            Position = new Vector3(0f, 0f, 0.045f),
+            RotationDegrees = new Vector3(90f, 0f, 0f)
+        });
+        vigilRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = new TorusMesh { InnerRadius = 0.46f, OuterRadius = 0.56f, Rings = 20, RingSegments = 8 },
+            MaterialOverride = bronzeMat,
+            Position = new Vector3(0f, 0f, 0.095f),
+            RotationDegrees = new Vector3(90f, 0f, 0f)
+        });
+        vigilRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 0.17f, BottomRadius = 0.20f, Height = 0.54f, RadialSegments = 14 },
+            MaterialOverride = vigilWaxMat,
+            Position = new Vector3(0f, 0f, 0.35f),
+            RotationDegrees = new Vector3(90f, 0f, 0f)
+        });
+        var vigilFlame = new Node3D
+        {
+            Name = "RightVigilFlame",
+            Position = new Vector3(0f, 0f, 0.74f)
+        };
+        vigilRoot.AddChild(vigilFlame);
+        vigilFlame.AddChild(new MeshInstance3D
+        {
+            Mesh = new SphereMesh { Radius = 0.052f, Height = 0.18f, RadialSegments = 10, Rings = 6 },
+            MaterialOverride = vigilFlameCoreMat,
+            RotationDegrees = new Vector3(90f, 0f, 0f)
+        });
+        vigilFlame.AddChild(new MeshInstance3D
+        {
+            Mesh = new QuadMesh { Size = new Vector2(0.72f, 0.72f) },
+            MaterialOverride = vigilFlameHaloMat,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
+        var rightVigilLight = new OmniLight3D
+        {
+            Name = "RightVigilCandleLight",
+            Position = new Vector3(-0.38f, -0.15f, 1.38f),
+            LightColor = new Color(1.0f, 0.64f, 0.28f),
+            LightEnergy = 5.6f,
+            LightIndirectEnergy = 1.65f,
+            LightVolumetricFogEnergy = 0.48f,
+            LightSize = 0.24f,
+            OmniRange = 15.5f,
+            OmniAttenuation = 1.26f,
+            ShadowEnabled = true,
+            ShadowBias = 0.03f,
+            ShadowNormalBias = 0.95f,
+            ShadowBlur = 1.65f
+        };
+        vigilRoot.AddChild(rightVigilLight);
+
         // Dramatic crimson Blood-Moon eclipse rim light casting subtle crimson moonlight bounce across the foreground desk & props in 03!
         var bloodMoonLight = new OmniLight3D
         {
@@ -2950,7 +2988,8 @@ public static class GothicStudySceneBuilder
 
         return new DiegeticDeskMenuRig(
             root, artifacts, saveScrolls, scrollRail, centerSignet, bloodMoonLight,
-            orreryPipMaterials, orreryEclipseCore, orreryCoronaRingMat, orreryPointerNeedle, orreryMoonShader);
+            orreryPipMaterials, orreryEclipseCore, orreryCoronaRingMat, orreryPointerNeedle, orreryMoonShader,
+            rightVigilLight, vigilFlame, vigilFlameCoreMat, vigilFlameHaloMat);
     }
 
     private static ShaderMaterial CreateOrreryMoonShaderMaterial()
@@ -3060,10 +3099,7 @@ public static class GothicStudySceneBuilder
         var bookMats = new StandardMaterial3D[bookColors.Length];
         for (var i = 0; i < bookColors.Length; i++)
         {
-            var m = GothicCharacterFactory.CreatePbrMaterial("pbr_walnut", bookColors[i], metallic: 0.0f, roughness: 0.84f, normalScale: 0.62f, uvScale: 0.55f, specular: 0.14f);
-            m.EmissionEnabled = true;
-            m.Emission = bookColors[i] * 0.16f;
-            m.EmissionEnergyMultiplier = 0.28f;
+            var m = GothicCharacterFactory.CreatePbrMaterial("pbr_walnut", bookColors[i], metallic: 0.0f, roughness: 0.80f, normalScale: 0.65f, uvScale: 0.55f, specular: 0.22f);
             bookMats[i] = m;
         }
 

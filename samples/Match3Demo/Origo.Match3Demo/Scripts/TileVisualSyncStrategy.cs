@@ -654,18 +654,18 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
         {
             mat = new StandardMaterial3D
             {
-                AlbedoColor = new Color(0.86f, 0.78f, 0.96f),
-                Metallic = 0.62f,
-                Roughness = 0.16f,
+                AlbedoColor = new Color(0.52f, 0.40f, 0.20f),
+                Metallic = 0.80f,
+                Roughness = 0.28f,
                 ClearcoatEnabled = true,
-                Clearcoat = 0.90f,
-                ClearcoatRoughness = 0.10f,
+                Clearcoat = 0.65f,
+                ClearcoatRoughness = 0.16f,
                 RimEnabled = true,
-                Rim = 0.52f,
-                RimTint = 0.65f,
+                Rim = 0.28f,
+                RimTint = 0.45f,
                 EmissionEnabled = true,
-                Emission = new Color(0.68f, 0.44f, 0.88f),
-                EmissionEnergyMultiplier = 0.42f
+                Emission = new Color(0.30f, 0.20f, 0.08f),
+                EmissionEnergyMultiplier = 0.14f
             };
         }
         else

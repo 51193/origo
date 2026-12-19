@@ -149,18 +149,18 @@ public static class GemMeshLibrary
         {
             return new StandardMaterial3D
             {
-                AlbedoColor = new Color(0.92f, 0.92f, 0.96f),
-                Metallic = 0.76f,
-                Roughness = 0.14f,
+                AlbedoColor = new Color(0.58f, 0.46f, 0.24f),
+                Metallic = 0.80f,
+                Roughness = 0.26f,
                 ClearcoatEnabled = true,
-                Clearcoat = 0.85f,
-                ClearcoatRoughness = 0.08f,
+                Clearcoat = 0.65f,
+                ClearcoatRoughness = 0.14f,
                 RimEnabled = true,
-                Rim = 0.55f,
-                RimTint = 0.75f,
+                Rim = 0.30f,
+                RimTint = 0.45f,
                 EmissionEnabled = true,
-                Emission = new Color(0.88f, 0.52f, 0.95f),
-                EmissionEnergyMultiplier = 0.92f
+                Emission = new Color(0.32f, 0.22f, 0.10f),
+                EmissionEnergyMultiplier = 0.16f
             };
         }
 
@@ -242,15 +242,12 @@ public static class GemMeshLibrary
         var spanY = height * cellSize + 0.44f;
         var trimMat = GothicCharacterFactory.CreatePbrMaterial(
             "pbr_bronze",
-            new Color(0.84f, 0.70f, 0.42f),
-            metallic: 0.62f,
-            roughness: 0.46f,
+            new Color(0.88f, 0.74f, 0.44f),
+            metallic: 0.76f,
+            roughness: 0.38f,
             normalScale: 0.58f,
             uvScale: 0.62f,
-            specular: 0.28f);
-        trimMat.EmissionEnabled = true;
-        trimMat.Emission = new Color(0.20f, 0.14f, 0.06f);
-        trimMat.EmissionEnergyMultiplier = 0.12f;
+            specular: 0.42f);
 
         var hBarMesh = new BoxMesh { Size = new Vector3(spanX + 0.16f, 0.15f, 0.34f) };
         var vBarMesh = new BoxMesh { Size = new Vector3(0.15f, spanY + 0.16f, 0.34f) };
@@ -328,17 +325,14 @@ public static class GemMeshLibrary
         };
         var chuteHoodWoodMat = GothicCharacterFactory.CreatePbrMaterial(
             "pbr_walnut",
-            new Color(0.74f, 0.60f, 0.50f),
+            new Color(0.76f, 0.60f, 0.48f),
             metallic: 0.0f,
-            roughness: 0.82f,
-            normalScale: 0.80f,
+            roughness: 0.72f,
+            normalScale: 0.82f,
             uvScale: 0.36f,
-            specular: 0.14f);
+            specular: 0.26f);
         chuteHoodWoodMat.Uv1WorldTriplanar = false;
         chuteHoodWoodMat.Uv1Scale = new Vector3(0.45f, 0.20f, 0.30f);
-        chuteHoodWoodMat.EmissionEnabled = true;
-        chuteHoodWoodMat.Emission = new Color(0.08f, 0.048f, 0.032f);
-        chuteHoodWoodMat.EmissionEnergyMultiplier = 0.16f;
 
         var darkBronzeMat = GothicCharacterFactory.CreatePbrMaterial(
             "pbr_bronze",
@@ -394,13 +388,15 @@ public static class GemMeshLibrary
         }
 
         // 2. Sculpted beveled walnut dispenser hood seated flush over the top box rail (Z <= +0.16f, well below velvet shroud!)
+        //    CastShadow = Off keeps Row 1 Match-3 gems 100% uniformly lit under KeyLight while SSAO preserves rich physical depth!
         chuteRoot.AddChild(new MeshInstance3D
         {
             Name = "DispenserWalnutHood",
             Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(spanX + 0.14f, 0.52f, 0.32f), 0.055f),
             MaterialOverride = chuteHoodWoodMat,
             Position = new Vector3(0f, topY + 0.28f, -0.07f),
-            RotationDegrees = new Vector3(-9f, 0f, 0f)
+            RotationDegrees = new Vector3(-9f, 0f, 0f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
 
         // 3. Overhanging burnished-bronze feeder visor lip framing the open mouth cleanly in BOTH angled 05 & overhead 06
@@ -409,7 +405,8 @@ public static class GemMeshLibrary
             Name = "DispenserBronzeVisorLip",
             Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(spanX + 0.22f, 0.14f, 0.12f), 0.028f),
             MaterialOverride = trimMat,
-            Position = new Vector3(0f, topY + 0.04f, 0.06f)
+            Position = new Vector3(0f, topY + 0.04f, 0.06f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
 
         // Upper antique-bronze crest rail & back molding anchoring the feeder onto the cabinet lid
@@ -418,7 +415,8 @@ public static class GemMeshLibrary
             Name = "DispenserCrestRail",
             Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(spanX + 0.18f, 0.11f, 0.10f), 0.022f),
             MaterialOverride = darkBronzeMat,
-            Position = new Vector3(0f, topY + 0.49f, 0.07f)
+            Position = new Vector3(0f, topY + 0.49f, 0.07f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
 
         // 4. Twin cast-bronze side endcaps anchoring the chute seamlessly into TrimLeft & TrimRight
@@ -430,7 +428,8 @@ public static class GemMeshLibrary
                 Name = sign < 0 ? "DispenserEndcapL" : "DispenserEndcapR",
                 Mesh = endCapMesh,
                 MaterialOverride = darkBronzeMat,
-                Position = new Vector3(sign * (spanX * 0.5f + 0.02f), topY + 0.24f, -0.07f)
+                Position = new Vector3(sign * (spanX * 0.5f + 0.02f), topY + 0.24f, -0.07f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             });
         }
 
@@ -444,7 +443,8 @@ public static class GemMeshLibrary
                 Name = $"DispenserLaneDivider_{c}",
                 Mesh = finMesh,
                 MaterialOverride = trimMat,
-                Position = new Vector3(fx, topY - 0.03f, -0.06f)
+                Position = new Vector3(fx, topY - 0.03f, -0.06f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             });
         }
 
@@ -454,7 +454,8 @@ public static class GemMeshLibrary
             Name = "DispenserCenterKeystone",
             Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(0.96f, 0.28f, 0.10f), 0.03f),
             MaterialOverride = trimMat,
-            Position = new Vector3(0f, topY + 0.28f, 0.09f)
+            Position = new Vector3(0f, topY + 0.28f, 0.09f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
         chuteRoot.AddChild(new MeshInstance3D
         {
@@ -462,7 +463,8 @@ public static class GemMeshLibrary
             Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(0.17f, 0.17f, 0.08f), 0.02f),
             MaterialOverride = darkBronzeMat,
             Position = new Vector3(0f, topY + 0.28f, 0.12f),
-            RotationDegrees = new Vector3(0f, 0f, 45f)
+            RotationDegrees = new Vector3(0f, 0f, 45f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
 
         // Twin faceted eclipse-synced pilot cabochon jewels flanking the central keystone (Z <= +0.145f, clear of shroud!)

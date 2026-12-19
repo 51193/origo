@@ -410,12 +410,12 @@ void fragment() {
         discard;
     }
 
-    // Eye-comfortable refined jewel base tone + subtle directional 3D table-cut facet shading (eliminates flat identical stamp look!)
+    // Directional 3D table-cut facet shading aligned with the rear-left cathedral window KeyLight + micro-socket bezel AO!
     float ang = tile_seed * 6.28318;
-    vec2 light_dir = normalize(vec2(-0.55 + 0.16 * cos(ang), -0.65 + 0.14 * sin(ang)));
+    vec2 light_dir = normalize(vec2(-0.34 + 0.10 * cos(ang), -0.82 + 0.10 * sin(ang)));
     float facet_grad = dot(UV - vec2(0.5), light_dir);
-    float bevel_rim = smoothstep(0.32, 0.49, length(UV - vec2(0.5)));
-    vec3 col = tex.rgb * gem_tint * (0.86 + facet_grad * 0.18) * (1.0 - bevel_rim * 0.12);
+    float bevel_rim = smoothstep(0.34, 0.50, length(UV - vec2(0.5)));
+    vec3 col = tex.rgb * gem_tint * (0.88 + facet_grad * 0.22) * (1.0 - bevel_rim * 0.18);
 
     // Occasional restrained diagonal candlelight glint sweeping across gem facets.
     float cycle = fract(TIME * 0.16 + tile_seed * 0.37);
@@ -426,12 +426,12 @@ void fragment() {
     float facet_mask = smoothstep(0.18, 0.54, luma);
     float glint = band * facet_mask * (1.0 - lock_darken * 0.7) * 0.22;
 
-    // Subtle wandering moonlight reflection rolling across individual crystal facets & antique-gold bezel ridges!
+    // Subtle wandering moonlight reflection glittering strictly along carved crystal facet edges & antique-gold bezels (ZERO flat-center milky bleaching!)
     vec3 wander_emit = vec3(0.0);
     if (u_wander_strength > 0.005) {
         vec3 to_light = u_wander_pos - v_world_pos;
         float dist2 = dot(to_light.xy, to_light.xy);
-        float wander_pool = exp(-dist2 * 0.22);
+        float wander_pool = exp(-dist2 * 0.26);
         if (wander_pool > 0.01) {
             vec3 l_dir = normalize(to_light);
             vec3 half_v = normalize(l_dir + vec3(0.0, 0.0, 1.0));
@@ -440,26 +440,19 @@ void fragment() {
             float lum_l = dot(texture(albedo_tex, clamp(UV - vec2(eps, 0.0), vec2(0.002), vec2(0.998))).rgb, vec3(0.299, 0.587, 0.114));
             float lum_d = dot(texture(albedo_tex, clamp(UV + vec2(0.0, eps), vec2(0.002), vec2(0.998))).rgb, vec3(0.299, 0.587, 0.114));
             float lum_u = dot(texture(albedo_tex, clamp(UV - vec2(0.0, eps), vec2(0.002), vec2(0.998))).rgb, vec3(0.299, 0.587, 0.114));
+            vec2 grad = vec2(lum_l - lum_r, lum_d - lum_u);
+            float edge_slope = clamp(length(grad) * 6.2, 0.0, 1.0);
             vec3 facet_n = normalize(vec3(
-                (lum_l - lum_r) * 3.1 + (UV.x - 0.5) * 0.90,
-                (lum_d - lum_u) * 3.1 - (UV.y - 0.5) * 0.90,
-                0.80));
+                grad.x * 3.6 + (UV.x - 0.5) * 0.65,
+                grad.y * 3.6 - (UV.y - 0.5) * 0.65,
+                0.85));
             float ndh = max(dot(facet_n, half_v), 0.0);
-            float spec_core = pow(ndh, 22.0);
-            float spec_broad = pow(ndh, 5.5);
-            // Subtle diamond spectral fire along pinpoint facet catches (pure optical dispersion, zero haze!)
-            vec3 half_r = normalize(half_v + vec3(0.06, -0.04, 0.0));
-            vec3 half_b = normalize(half_v + vec3(-0.06, 0.04, 0.0));
-            vec3 prism_fire = vec3(
-                pow(max(dot(facet_n, half_r), 0.0), 28.0),
-                spec_core,
-                pow(max(dot(facet_n, half_b), 0.0), 28.0));
+            float spec_pinpoint = pow(ndh, 38.0);
             float wander_w = wander_pool * u_wander_strength * (1.0 - lock_darken * 0.72);
-            float ridge_mask = smoothstep(0.14, 0.50, luma);
-            col *= 1.0 + wander_w * (0.16 + spec_broad * 0.18);
-            vec3 spec_mix = mix(u_wander_spec_color * spec_core, prism_fire * u_wander_spec_color * 1.15, 0.42);
-            wander_emit = spec_mix * (wander_w * 0.88 * (0.45 + 0.55 * ridge_mask))
-                        + u_wander_color * (wander_w * spec_broad * 0.22 * (0.35 + 0.65 * ridge_mask));
+            // Keep body gem hue saturated: multiply slightly on bevels, add crisp hue-tinted facet sparkle ONLY on carved ridges!
+            vec3 jewel_tint = mix(clamp(col / max(luma, 0.22), vec3(0.25), vec3(1.35)), u_wander_spec_color, 0.42);
+            col *= 1.0 + wander_w * (0.06 + edge_slope * 0.10);
+            wander_emit = jewel_tint * (spec_pinpoint * wander_w * (0.14 + 0.44 * edge_slope));
         }
     }
 
@@ -467,14 +460,14 @@ void fragment() {
     vec3 locked_col = mix(col, vec3(luma * 0.78) * vec3(0.86, 0.78, 1.05), lock_darken * 0.58);
     col = locked_col;
 
-    // Crisp selection highlight (no rubber scaling needed).
+    // Crisp selection highlight + subtle crystalline internal radiance so all 64 gems stay vivid & readable across deep chiaroscuro shadows!
     col *= 1.0 + select_boost * 0.20;
-    vec3 emit = vec3(0.95, 0.88, 0.76) * glint + wander_emit + col * (0.04 + select_boost * 0.18);
+    vec3 emit = vec3(0.95, 0.88, 0.76) * glint + wander_emit + col * (0.14 + select_boost * 0.18);
 
-    // Clear pop flash + subtle contact-shadow darkening as gems slide out beneath the top dispenser hood.
-    float chute_ao = smoothstep(u_board_clip_top, u_board_clip_top - 0.34, v_world_pos.y);
-    col *= mix(0.32, 1.0, chute_ao);
-    emit *= mix(0.28, 1.0, chute_ao);
+    // Clear pop flash + tight chute-mouth emergence shadow (strictly above settled Row 1 top edge so Row 1 stays 100% uniformly bright!).
+    float chute_ao = smoothstep(u_board_clip_top, u_board_clip_top - 0.16, v_world_pos.y);
+    col *= mix(0.45, 1.0, chute_ao);
+    emit *= mix(0.42, 1.0, chute_ao);
     col = mix(col, vec3(1.0, 0.96, 0.88), clear_flash * 0.55);
     emit += vec3(1.0, 0.92, 0.76) * (clear_flash * 0.85);
 
@@ -803,11 +796,15 @@ void fragment() {
     float iron_luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
     float chain_spec = smoothstep(0.14, 0.46, iron_luma);
 
-    vec3 iron_col = tex.rgb * 1.24 + vec3(0.22, 0.22, 0.28) * chain_spec;
-    vec3 rune_col = tex.rgb * (flicker * 1.25 + clank_glow * 0.55)
-                  + vec3(0.76, 0.32, 1.0) * (0.24 + mist * 0.32 * lock_region + clank_glow * 0.35);
+    vec3 iron_col = tex.rgb * 1.48 + vec3(0.44, 0.44, 0.52) * chain_spec;
+    vec3 rune_col = tex.rgb * (flicker * 1.32 + clank_glow * 0.55)
+                  + vec3(0.86, 0.38, 1.0) * (0.34 + mist * 0.34 * lock_region + clank_glow * 0.35);
 
     vec3 final_col = mix(iron_col, rune_col, clamp(is_rune + lock_region * mist * 0.18, 0.0, 1.0));
+
+    // Keep the underlying jewel crystal color vividly readable through single-layer chains without weakening the iron silhouette!
+    float gem_window = (1.0 - smoothstep(0.14, 0.34, length(UV - vec2(0.5)))) * (1.0 - is_rune) * (1.0 - chain_spec * 0.65);
+    float out_alpha = tex.a * (1.0 - gem_window * 0.42);
 
     // A8 Double-Sealed Curse reinforcement: blazing blood-crimson twin border frame & fierce scarlet-violet core!
     if (seal_layers > 1.5) {
@@ -816,10 +813,11 @@ void fragment() {
         float double_rim = smoothstep(0.35, 0.43, box_d) * (1.0 - smoothstep(0.45, 0.495, box_d));
         float pulse = 0.82 + 0.20 * sin(TIME * 4.5 + tile_seed * 6.0);
         final_col = mix(final_col, vec3(1.0, 0.20, 0.32) * (1.28 * pulse), clamp(double_rim * 0.90 + is_rune * 0.50, 0.0, 1.0));
+        out_alpha = max(out_alpha, double_rim * 0.92);
     }
 
     ALBEDO = final_col;
-    ALPHA = tex.a;
+    ALPHA = clamp(out_alpha, 0.0, 1.0);
 }
 """
     };
@@ -868,32 +866,33 @@ void fragment() {
         discard;
     }
 
-    // Faceted volcanic basalt / dark obsidian stone shading
-    float rim = smoothstep(0.32, 0.45, oct_d);
-    float bevel_light = dot(normalize(p + vec2(0.0001)), normalize(vec2(-0.6, -0.7))) * 0.5 + 0.5;
-    float grain = hash21(floor(UV * 36.0)) * 0.08;
-    vec3 stone = mix(vec3(0.08, 0.06, 0.09), vec3(0.22, 0.16, 0.20), bevel_light * (1.0 - rim * 0.65)) + grain;
+    // Deep jagged volcanic basalt / dark obsidian stone PBR (ZERO chalky pale-pink wash!)
+    float rim = smoothstep(0.30, 0.45, oct_d);
+    float bevel_light = dot(normalize(p + vec2(0.0001)), normalize(vec2(-0.55, -0.75))) * 0.5 + 0.5;
+    float grain = hash21(floor(UV * 38.0)) * 0.045;
+    vec3 stone = mix(vec3(0.032, 0.024, 0.038), vec3(0.115, 0.088, 0.110), bevel_light * (1.0 - rim * 0.72)) + grain;
 
-    // Glowing arterial-crimson magma fissure veins crisscrossing the obsidian rock + cracked heart core!
-    float crack1 = exp(-abs(p.x * 1.4 + p.y * 0.9 + 0.08 * sin(p.y * 18.0 + tile_seed * 8.0)) * 34.0);
-    float crack2 = exp(-abs(p.x * 0.7 - p.y * 1.5 + 0.07 * cos(p.x * 16.0 - tile_seed * 5.0)) * 32.0);
-    float core = exp(-length(p) * 9.5);
-    float veins = clamp(max(crack1, crack2) + core * 0.85, 0.0, 1.0) * (1.0 - smoothstep(0.37, 0.45, oct_d));
-    float pulse = 0.78 + 0.22 * sin(TIME * 3.8 + tile_seed * 9.0);
+    // Razor-sharp glowing arterial-crimson magma fracture veins splitting the dark volcanic basalt!
+    float crack1 = exp(-abs(p.x * 1.4 + p.y * 0.9 + 0.08 * sin(p.y * 18.0 + tile_seed * 8.0)) * 54.0);
+    float crack2 = exp(-abs(p.x * 0.7 - p.y * 1.5 + 0.07 * cos(p.x * 16.0 - tile_seed * 5.0)) * 50.0);
+    float crack3 = exp(-abs(p.x * 0.4 + p.y * 1.6 - 0.11 + 0.06 * sin(p.x * 22.0 + tile_seed * 4.0)) * 58.0) * step(-0.05, p.x);
+    float core = exp(-length(p) * 18.5);
+    float veins = clamp(max(max(crack1, crack2), crack3 * 0.85) + core * 0.65, 0.0, 1.0) * (1.0 - smoothstep(0.36, 0.44, oct_d));
+    float pulse = 0.82 + 0.18 * sin(TIME * 3.8 + tile_seed * 9.0);
 
-    // Antique cracked iron rim clamp + vivid glowing volcanic fissures so Bloodstone obstacles pop instantaneously!
+    // Dark hammered iron bezel edge + deep volcanic crimson magma fissures so Bloodstones lock seamlessly into Gothic PBR!
     float clamp_rim = smoothstep(0.37, 0.43, oct_d) * (1.0 - smoothstep(0.445, 0.465, oct_d));
-    vec3 col = mix(stone * 1.18, vec3(0.46, 0.34, 0.28), clamp_rim * 0.92);
-    vec3 vein_col = mix(vec3(0.96, 0.10, 0.12), vec3(1.0, 0.62, 0.24), core * 0.78) * pulse;
-    col = mix(col, vein_col, clamp(veins * 0.96, 0.0, 1.0));
+    vec3 col = mix(stone, vec3(0.22, 0.16, 0.18), clamp_rim * 0.88);
+    vec3 vein_col = mix(vec3(0.95, 0.06, 0.09), vec3(1.0, 0.36, 0.12), core * 0.62) * pulse;
+    col = mix(col, vein_col, clamp(veins * 0.94, 0.0, 1.0));
 
-    float chute_ao = smoothstep(u_board_clip_top, u_board_clip_top - 0.34, v_world_pos.y);
-    vec3 emit = vein_col * (veins * 1.48) + vec3(0.38, 0.08, 0.08) * clamp_rim * 0.35 + vec3(1.0, 0.84, 0.42) * (clear_flash * 1.2);
-    ALBEDO = col * mix(0.32, 1.0, chute_ao);
-    EMISSION = emit * mix(0.28, 1.0, chute_ao);
-    ROUGHNESS = 0.68;
-    METALLIC = 0.22;
-    SPECULAR = 0.28;
+    float chute_ao = smoothstep(u_board_clip_top, u_board_clip_top - 0.16, v_world_pos.y);
+    vec3 emit = vein_col * (veins * 1.25) + vec3(0.24, 0.04, 0.05) * clamp_rim * 0.25 + vec3(1.0, 0.84, 0.42) * (clear_flash * 1.2);
+    ALBEDO = col * mix(0.45, 1.0, chute_ao);
+    EMISSION = emit * mix(0.42, 1.0, chute_ao);
+    ROUGHNESS = 0.84;
+    METALLIC = 0.14;
+    SPECULAR = 0.18;
 }
 """
     };

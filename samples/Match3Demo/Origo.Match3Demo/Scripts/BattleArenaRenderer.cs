@@ -708,10 +708,10 @@ public partial class BattleArenaRenderer : Node
                 {
                     var wardCol = state.WardColor switch
                     {
-                        0 => new Color(1.00f, 0.24f, 0.28f), // Ruby Ward
-                        1 => new Color(0.40f, 0.34f, 1.00f), // Glacial Indigo-Sapphire Ward (distinct from Crossbowman blue!)
-                        2 => new Color(0.18f, 0.90f, 0.48f), // Emerald Ward
-                        _ => new Color(1.00f, 0.78f, 0.16f)  // Topaz Ward
+                        0 => new Color(1.00f, 0.12f, 0.18f), // Vivid Ruby Ward
+                        1 => new Color(0.36f, 0.32f, 1.00f), // Glacial Indigo-Sapphire Ward (distinct from Crossbowman blue!)
+                        2 => new Color(0.14f, 0.92f, 0.44f), // Vivid Emerald Ward
+                        _ => new Color(1.00f, 0.72f, 0.04f)  // Vivid Topaz Amber Ward
                     };
                     var wardShader = GothicCharacterFactory.CreateChromaticWardShaderMaterial(wardCol);
                     var hexBarrier = new MeshInstance3D
@@ -894,16 +894,16 @@ public partial class BattleArenaRenderer : Node
             return;
 
         var eclipse = Match3EffectsController.EclipseIntensity;
-        var torchColor = new Color(1.0f, 0.58f, 0.20f).Lerp(new Color(1.0f, 0.24f, 0.16f), eclipse * 0.65f);
+        var torchColor = new Color(1.0f, 0.54f, 0.16f).Lerp(new Color(1.0f, 0.20f, 0.14f), eclipse * 0.65f);
         for (var i = 0; i < _stageHandles.TorchLights.Count; i++)
         {
             var light = _stageHandles.TorchLights[i];
             if (GodotObject.IsInstanceValid(light))
             {
-                var flicker = 0.46f + 0.10f * MathF.Sin(_elapsed * 10.5f + i * 2.1f)
-                            + 0.05f * MathF.Sin(_elapsed * 23.0f + i * 4.7f);
+                var flicker = 2.35f + 0.38f * MathF.Sin(_elapsed * 10.5f + i * 2.1f)
+                            + 0.18f * MathF.Sin(_elapsed * 23.0f + i * 4.7f);
                 light.LightColor = torchColor;
-                light.LightEnergy = flicker;
+                light.LightEnergy = flicker * (1f - Match3EffectsController.GameBoxOpenAmount);
             }
         }
 

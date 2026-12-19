@@ -17,18 +17,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   3D Match-3 roguelike demo (`Origo.Match3Demo`, `Origo.Match3Demo.Logic`,
   `Origo.Match3Demo.Logic.Tests`) showcasing faceted 3D crystal gemstone
   entities with filigree bezels, custom prismatic dispersion shaders, and
-  mouse-follow drag physics, score/combo-scaled camera shake and burst VFX, ACES
-  Filmic HDR glow with Ascension-synced distant atmospheric depth fog, a
-  narrative first-person 3D diegetic Gothic study Main Menu (moonlit cathedral
+  mouse-follow drag physics, score/combo-scaled camera shake and burst VFX,
+  a Godot 4.7 Forward+ Vulkan physically-based Rembrandt chiaroscuro lighting
+  pipeline (4K PCSS soft shadows, SSAO, real-time SSIL indirect bounce,
+  4x MSAA, ACES Filmic HDR glow, eclipse-synced sky/box-projected indoor
+  `ReflectionProbe`, restrained volumetric fog, and subtle menu-only macro DoF),
+  a narrative first-person 3D diegetic Gothic study Main Menu (moonlit cathedral
   arched window with carved stone-and-bronze boss rosettes, lancet ribs, sill
-  taper candles, brass lunar spyglass and decanter, diagonal volumetric moon
-  shafts with bokeh dust motes, dedicated crimson eclipse rim light, and a
-  progressive A0–A15 Blood-Eclipse exterior vista shader transitioning from
-  silver moonlight through encroaching lunar eclipse & flapping bats, spire
-  watchfires & scarlet ash rain, to a black-core blood eclipse corona with
-  crimson cloud lightning and arcane border runes, bookshelves, warm flickering
-  wall sconces shifting continuously along with the desk chamberstick to
-  crimson ritual flames as Ascension climbs, matte fold-proof double-sided
+  taper candles, brass lunar spyglass and decanter, shadowed cathedral window
+  `SpotLight3D` carving architectural light shafts with subtle elevated dust
+  motes, and a centered, phase-locked A0–A15 Blood-Eclipse exterior vista shader
+  transitioning from silver moonlight through a crisp partial lunar umbra &
+  flapping bats, spire watchfires & scarlet ash rain, to a pitch-black obsidian
+  total blood eclipse corona with crimson storm sheet-lightning, bookshelves,
+  warm flickering shadowed wall sconces, desk chamberstick, and asymmetric
+  right-desk brass vigil stub candle shifting continuously to incandescent
+  blood-ember flames as Ascension climbs, seated hearth bounce sculpting the
+  vertical front drapes and drawers, physically-based Charlie/Sheen double-sided
   gold-embroidered crimson damask velvet table shroud casting real lift shadows
   with hover-arch keyhole reveal, and interactive desk heirlooms for New Run,
   Resume sculpted mahogany silver crossbow case, Continue Chronicle Grimoire
@@ -55,7 +60,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Prismatic god-weapons, 6 relic accessories, 4 Gothic mercenaries with
   heraldic miniature pigments, double-ring sacred enamel pedestals, and
   gem-color Match-3 synergy (plus Amethyst full-squad bursts), sculpted 4-prong
-  wrought-iron corner braziers with procedural turbulent GLSL fire shaders,
+  wrought-iron corner braziers with procedural turbulent GLSL fire shaders
+  physically illuminating a Sobel normal-mapped PBR cobblestone plaza and
+  eclipse-synced character catchlights,
   coplanar bronze-framed enemy HP bars, sub-stepped
   damped recoil springs, silhouette rim outlines, off-edge enemy walk-in,
   impact-latched combat sync, anti-jitter firing-stance animations and bespoke
@@ -87,14 +94,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   3D blood-wax sealed shop bay with high-contrast museum surcharge badge, A13
   translucent hexagonal Chromatic Ward Elites, A14 Boss Phase-2 abilities, and
   A15 Stage 9 Double-Lord Encore),
-  and an organic wandering moonlight board glint light with
-  real-time faceted gem reflections (color-contrast calibrated to cold lunar
-  silver-cyan in Blood Moon), a diegetic 4x3 (12-bay) fixed-slot 3D
-  Black Market Shop with
-  mounted antique-brass museum gallery picture lamps, drifting golden cabinet
-  dust motes, carved rosewood shelf plaques, engraved brass category headers,
-  recessed collector alcoves, bespoke painterly circular relic/mercenary
-  medallions,
+  and an edge-weighted wandering champagne-gold faceted gem glint preserving
+  uniform jewel saturation across all 64 tiles, a diegetic 4x3 (12-bay)
+  fixed-slot 3D Black Market Shop illuminated by 3 shadow-casting museum
+  gallery `SpotLight3D` fixtures mounted on antique-brass picture lamps with
+  soft lower-shelf bounce, drifting golden cabinet dust motes, carved rosewood
+  shelf plaques, engraved brass category headers, recessed collector alcoves,
+  bespoke painterly circular relic/mercenary medallions,
   randomized row stock, lock persistence, Sanctum Elixir Max-HP reinforcement,
   explicit free Blood-Moon Forge evolution CTA, color-coded mercenary formation
   toggles, and explicit purchase-state reasons inside the opened box, a

@@ -237,12 +237,9 @@ public partial class ShopBox3DRenderer : Node
         ];
 
         var brassMat = GothicCharacterFactory.CreatePbrMaterial("pbr_bronze", new Color(0.88f, 0.74f, 0.42f), 0.56f, 0.44f, 0.42f, 0.45f, 0.28f);
-        // Slim brushed antique-brass engraved cabinet shelf plates (distinct metallic hierarchy vs. purchasable item plaques!)
-        var categoryRimMat = GothicCharacterFactory.CreatePbrMaterial("pbr_bronze", new Color(0.86f, 0.72f, 0.40f), 0.62f, 0.40f, 0.36f, 0.50f, 0.34f);
-        var categoryPlaqueMat = GothicCharacterFactory.CreatePbrMaterial("pbr_bronze", new Color(0.46f, 0.34f, 0.18f), 0.54f, 0.48f, 0.32f, 0.48f, 0.24f);
-        categoryPlaqueMat.EmissionEnabled = true;
-        categoryPlaqueMat.Emission = new Color(0.14f, 0.095f, 0.042f);
-        categoryPlaqueMat.EmissionEnergyMultiplier = 0.24f;
+        // Slim brushed antique-brass engraved cabinet shelf plates (pure metallic PBR catching real gallery spotlights!)
+        var categoryRimMat = GothicCharacterFactory.CreatePbrMaterial("pbr_bronze", new Color(0.90f, 0.76f, 0.44f), 0.78f, 0.36f, 0.36f, 0.50f, 0.46f);
+        var categoryPlaqueMat = GothicCharacterFactory.CreatePbrMaterial("pbr_bronze", new Color(0.50f, 0.36f, 0.20f), 0.68f, 0.44f, 0.34f, 0.48f, 0.36f);
         // Soft recessed crimson-obsidian niche tint letting the damask velvet wallpaper breathe organically inside empty display bays!
         var emptyCushionMat = new StandardMaterial3D
         {
@@ -252,41 +249,15 @@ public partial class ShopBox3DRenderer : Node
             Metallic = 0.0f,
             DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
         };
-        var pinMat = GothicCharacterFactory.CreatePbrMaterial("pbr_bronze", new Color(0.84f, 0.70f, 0.38f), 0.50f, 0.48f, 0.38f, 0.50f, 0.22f);
-        // Quiet matte tarnished-antique-bronze filigree for empty alcove crests (ZERO specular white diamond glare!)
+        var pinMat = GothicCharacterFactory.CreatePbrMaterial("pbr_bronze", new Color(0.86f, 0.72f, 0.40f), 0.76f, 0.38f, 0.38f, 0.50f, 0.42f);
+        // Quiet matte tarnished-antique-bronze filigree for empty alcove crests (pure PBR — zero constant emission!)
         var filigreeMat = new StandardMaterial3D
         {
-            AlbedoColor = new Color(0.52f, 0.40f, 0.22f),
-            Metallic = 0.18f,
-            Roughness = 0.84f,
-            MetallicSpecular = 0.08f,
-            EmissionEnabled = true,
-            Emission = new Color(0.24f, 0.17f, 0.08f),
-            EmissionEnergyMultiplier = 0.08f
+            AlbedoColor = new Color(0.64f, 0.50f, 0.26f),
+            Metallic = 0.72f,
+            Roughness = 0.46f,
+            MetallicSpecular = 0.36f
         };
-        // Warm overhead curiosity-cabinet brass showcase lights centered cleanly above the mathematically centered 3 item columns!
-        float[] showcaseXs = [1.69f, 7.59f, 13.49f];
-        foreach (var scx in showcaseXs)
-        {
-            _plaquesRoot.AddChild(new OmniLight3D
-            {
-                Name = $"ShopCabinetShowcaseLight_{scx:F0}",
-                Position = new Vector3(scx, 2.55f, plaqueZ + 2.35f),
-                LightColor = new Color(1.0f, 0.82f, 0.50f),
-                LightEnergy = 1.65f,
-                OmniRange = 9.8f,
-                OmniAttenuation = 1.25f
-            });
-            _plaquesRoot.AddChild(new OmniLight3D
-            {
-                Name = $"ShopCabinetShowcaseLowerLight_{scx:F0}",
-                Position = new Vector3(scx, -2.55f, plaqueZ + 2.35f),
-                LightColor = new Color(1.0f, 0.80f, 0.48f),
-                LightEnergy = 1.55f,
-                OmniRange = 9.8f,
-                OmniAttenuation = 1.25f
-            });
-        }
         // Glare-proof UNSHADED deep matte obsidian-velvet price plate (100% immune to directional specular blowout across middle shelves!)
         var priceTagMat = new StandardMaterial3D
         {
@@ -298,10 +269,10 @@ public partial class ShopBox3DRenderer : Node
             AlbedoColor = new Color(0.76f, 0.60f, 0.28f),
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
         };
-        var walnutDividerMat = GothicCharacterFactory.CreatePbrMaterial("pbr_walnut", new Color(0.74f, 0.58f, 0.46f), 0.0f, 0.86f, 0.75f, 0.34f, 0.14f);
+        var walnutDividerMat = GothicCharacterFactory.CreatePbrMaterial("pbr_walnut", new Color(0.74f, 0.56f, 0.42f), 0.0f, 0.74f, 0.78f, 0.34f, 0.24f);
         var plaqueShadowMat = new StandardMaterial3D
         {
-            AlbedoColor = new Color(0.005f, 0.002f, 0.007f, 0.86f),
+            AlbedoColor = new Color(0.005f, 0.002f, 0.007f, 0.34f),
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
@@ -309,7 +280,7 @@ public partial class ShopBox3DRenderer : Node
         var overhangGradImg = Image.CreateEmpty(4, 32, false, Image.Format.Rgba8);
         for (var gy = 0; gy < 32; gy++)
         {
-            var ga = MathF.Pow(1f - gy / 31f, 1.85f) * 0.74f;
+            var ga = MathF.Pow(1f - gy / 31f, 1.85f) * 0.24f;
             var gc = new Color(0.008f, 0.004f, 0.008f, ga);
             for (var gx = 0; gx < 4; gx++)
                 overhangGradImg.SetPixel(gx, gy, gc);
@@ -569,27 +540,24 @@ public partial class ShopBox3DRenderer : Node
                 Position = new Vector3(0.08f, -0.08f, -0.18f),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             });
-            // Rich carved hand-rubbed rosewood-mahogany 3D cabinet plaque (tactile wood grain & warm depth, >11:1 ivory readability!)
+            // Rich carved hand-rubbed rosewood-mahogany 3D cabinet plaque (pure PBR — real overhead gallery spotlights & SSIL provide warm chiaroscuro!)
             var bodyMat = GothicCharacterFactory.CreatePbrMaterial(
                 "pbr_walnut",
-                new Color(0.62f, 0.34f, 0.23f),
+                new Color(0.68f, 0.36f, 0.24f),
                 metallic: 0.04f,
-                roughness: 0.76f,
-                normalScale: 0.65f,
+                roughness: 0.58f,
+                normalScale: 0.72f,
                 uvScale: 0.44f,
-                specular: 0.22f);
-            bodyMat.EmissionEnabled = true;
-            bodyMat.Emission = new Color(0.18f, 0.088f, 0.052f);
-            bodyMat.EmissionEnergyMultiplier = 0.52f;
+                specular: 0.34f);
             var rimMat = new StandardMaterial3D
             {
-                AlbedoColor = new Color(0.84f, 0.69f, 0.38f),
-                Metallic = 0.60f,
-                Roughness = 0.40f,
-                MetallicSpecular = 0.28f,
+                AlbedoColor = new Color(0.88f, 0.72f, 0.40f),
+                Metallic = 0.76f,
+                Roughness = 0.34f,
+                MetallicSpecular = 0.42f,
                 EmissionEnabled = true,
                 Emission = new Color(0.68f, 0.52f, 0.24f),
-                EmissionEnergyMultiplier = 0.18f
+                EmissionEnergyMultiplier = 0.0f
             };
 
             root.AddChild(new MeshInstance3D

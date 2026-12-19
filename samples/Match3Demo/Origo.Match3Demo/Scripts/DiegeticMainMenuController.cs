@@ -1188,7 +1188,34 @@ public partial class DiegeticMainMenuController : Node
 
         var bloodBlend = Match3EffectsController.EclipseIntensity;
         if (GodotObject.IsInstanceValid(_rig.BloodMoonRimLight))
-            _rig.BloodMoonRimLight.LightEnergy = bloodBlend * 3.55f * menuPose;
+            _rig.BloodMoonRimLight.LightEnergy = 0f;
+
+        // Flickering right-desk brass vigil stub candle (physically lights Chronicle Grimoire & right desk props with fiery amber/blood-ember glow!)
+        var vigilFade = Mathf.Clamp((menuPose - 0.35f) / 0.65f, 0f, 1f);
+        var vigilFlicker = 0.90f + 0.10f * MathF.Sin(_elapsed * 9.4f + 1.9f) * MathF.Cos(_elapsed * 5.7f);
+        if (GodotObject.IsInstanceValid(_rig.RightVigilLight))
+        {
+            _rig.RightVigilLight.LightColor = new Color(1.0f, 0.66f, 0.30f).Lerp(new Color(1.0f, 0.42f, 0.22f), bloodBlend);
+            _rig.RightVigilLight.LightEnergy = Mathf.Lerp(5.6f, 6.8f, bloodBlend) * vigilFlicker * vigilFade;
+        }
+
+        if (GodotObject.IsInstanceValid(_rig.RightVigilFlame))
+        {
+            var fs = 0.92f + 0.10f * MathF.Sin(_elapsed * 11.2f + 0.6f);
+            _rig.RightVigilFlame.Scale = new Vector3(fs, fs, 0.92f + 0.14f * MathF.Cos(_elapsed * 8.6f));
+        }
+
+        if (GodotObject.IsInstanceValid(_rig.RightVigilFlameCoreMat))
+        {
+            _rig.RightVigilFlameCoreMat.AlbedoColor = new Color(1.0f, 0.90f, 0.54f).Lerp(new Color(1.0f, 0.72f, 0.32f), bloodBlend);
+            _rig.RightVigilFlameCoreMat.Emission = new Color(1.0f, 0.72f, 0.24f).Lerp(new Color(1.0f, 0.42f, 0.14f), bloodBlend);
+        }
+
+        if (GodotObject.IsInstanceValid(_rig.RightVigilFlameHaloMat))
+        {
+            _rig.RightVigilFlameHaloMat.AlbedoColor = new Color(1.0f, 0.56f, 0.18f, 0.36f)
+                .Lerp(new Color(0.98f, 0.24f, 0.12f, 0.44f), bloodBlend);
+        }
 
         // Drive all 15 perimeter jewel notch pips + central Black-Core Eclipse Orb on the 3D Orrery Dial!
         for (var p = 0; p < _rig.OrreryPipMaterials.Count; p++)
@@ -1343,7 +1370,7 @@ public partial class DiegeticMainMenuController : Node
 
             art.AccentMaterial.EmissionEnergyMultiplier = art.BaseEmission + h * 0.95f;
             if (art.LocalLight is not null && GodotObject.IsInstanceValid(art.LocalLight))
-                art.LocalLight.LightEnergy = (0.36f + h * 0.85f) * appearEase;
+                art.LocalLight.LightEnergy = h * 0.85f * appearEase;
 
             // Artifact-specific physical animation
             switch (art.ActionId)

@@ -21,6 +21,7 @@ public static class BattleVfxLibrary
     private static Shader? _shockRingShader;
 
     private static readonly Dictionary<string, ShaderMaterial> _materialCache = new(StringComparer.Ordinal);
+    private static float _eclipseIntensity;
     private static QuadMesh? _sparkQuad;
     private static QuadMesh? _emberQuad;
     private static QuadMesh? _mistQuad;
@@ -40,9 +41,24 @@ public static class BattleVfxLibrary
         var mat = new ShaderMaterial { Shader = GetCharacterShader() };
         if (tex is not null)
             mat.SetShaderParameter("albedo_tex", tex);
+        mat.SetShaderParameter("u_eclipse", _eclipseIntensity);
 
         _materialCache[key] = mat;
         return mat;
+    }
+
+    /// <summary>Syncs arena character &amp; stone backdrop shader catchlights cleanly with live A0..A15 Blood-Moon intensity.</summary>
+    public static void UpdateEclipseIntensity(float eclipse)
+    {
+        if (MathF.Abs(_eclipseIntensity - eclipse) < 0.002f)
+            return;
+
+        _eclipseIntensity = eclipse;
+        foreach (var (key, mat) in _materialCache)
+        {
+            if (key.StartsWith("char_", StringComparison.Ordinal) && GodotObject.IsInstanceValid(mat))
+                mat.SetShaderParameter("u_eclipse", eclipse);
+        }
     }
 
     /// <summary>Returns the atmospheric Gothic cathedral backdrop shader material.</summary>
@@ -295,6 +311,7 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_disabled;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
+uniform float u_eclipse : hint_range(0.0, 1.0) = 0.0;
 
 instance uniform float char_seed = 0.0;
 instance uniform float hit_flash = 0.0;
@@ -341,17 +358,20 @@ void fragment() {
     vec3 lifted = tinted * (0.94 + dark_lift * 0.26 + ally_boost * (0.06 + 0.08 * upper_shoulders));
     // Soft highlight knee compression keeps bright armor plates sculpted and painterly (ZERO flat #FFFFFF blowout!)
     vec3 col = lifted / (vec3(1.0) + max(vec3(0.0), lifted - vec3(0.66)) * 1.18);
-    vec3 emit = col * (0.08 + dark_lift * 0.11 + ally_boost * 0.04) + vec3(0.07, 0.038, 0.016) * (0.40 + 0.35 * rim);
+    // Restrained readability floor so dark-armored defenders & undead stay crisp in Forward+ chiaroscuro shadows while taking real firelight & moonlight!
+    vec3 emit = col * (0.06 + dark_lift * 0.08 + ally_boost * 0.05);
 
     // Sculpted heraldic tabletop figurine bevel rim (distinguishes allied classes cleanly from straight overhead!)
     if (outline_strength > 0.01) {
         col = mix(col, outline_color, rim * min(0.38, outline_strength * 0.52));
-        emit += outline_color * rim * outline_strength * 0.34;
+        emit += outline_color * rim * outline_strength * 0.30;
     }
 
-    // Restrained dual-temperature arena lighting bevel: subtle cool moonlight on upper shoulders + gentle warm amber bounce!
-    emit += vec3(0.38, 0.52, 0.76) * rim * upper_shoulders * (0.16 + dark_lift * 0.18);
-    emit += vec3(0.36, 0.20, 0.08) * rim * (0.12 + dark_lift * 0.12);
+    // Scene-synced directional shoulder rim: cool moonlight at A0 -> deep crimson blood-eclipse at A15 (NEVER stuck blue in Blood Moon!)
+    vec3 moon_rim_tint = mix(vec3(0.38, 0.52, 0.76), vec3(0.76, 0.18, 0.22), u_eclipse);
+    vec3 fire_rim_tint = mix(vec3(0.36, 0.20, 0.08), vec3(0.56, 0.14, 0.08), u_eclipse);
+    emit += moon_rim_tint * rim * upper_shoulders * (0.14 + dark_lift * 0.14);
+    emit += fire_rim_tint * rim * (0.10 + dark_lift * 0.08);
 
     // Restrained edge-only attack rim reflection (NEVER washes out bright white/silver mercenary interiors!)
     emit += vec3(0.36, 0.58, 0.80) * (rim * 0.20) * attack_glow;
@@ -383,41 +403,38 @@ void fragment() {
     {
         Code = """
 shader_type spatial;
-render_mode blend_mix, depth_draw_opaque, cull_disabled, unshaded;
+render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx;
 
-uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 
-float hash21(vec2 p) {
-    p = fract(p * vec2(127.1, 311.7));
-    p += dot(p, p + 34.23);
-    return fract(p.x * p.y);
-}
-
-float vnoise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(
-        mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
-        mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x),
-        f.y);
+float sample_luma(vec2 uv) {
+    vec3 c = texture(albedo_tex, clamp(uv, vec2(0.002), vec2(0.998))).rgb;
+    return dot(c, vec3(0.299, 0.587, 0.114));
 }
 
 void fragment() {
     vec4 tex = texture(albedo_tex, UV);
-    vec3 col = tex.rgb * 0.86;
+    // Physically lit cathedral cobblestone plaza: derive real stone-flag & mortar-seam tangent-space normal + roughness
+    // directly from albedo gradients so corner braziers, Hero muzzle flashes, moonlight & shadows sculpt every stone!
+    float eps = 0.0022;
+    float hL = sample_luma(UV - vec2(eps, 0.0));
+    float hR = sample_luma(UV + vec2(eps, 0.0));
+    float hD = sample_luma(UV - vec2(0.0, eps));
+    float hU = sample_luma(UV + vec2(0.0, eps));
+    float hC = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
 
-    // Subtle slow crimson moonlight breath around the rose window + drifting mist near floor.
-    float moon_dist = length((UV - vec2(0.5, 0.34)) * vec2(1.5, 1.0));
-    float moon_halo = exp(-moon_dist * moon_dist * 5.5) * (0.06 + 0.04 * sin(TIME * 1.1));
-    col += vec3(0.75, 0.14, 0.18) * moon_halo;
+    vec3 nrm = normalize(vec3((hL - hR) * 4.5, (hD - hU) * 4.5, 1.0));
+    float mortar_groove = 1.0 - smoothstep(0.06, 0.24, hC);
 
-    // Gentle drifting night mist along the lower cathedral arches.
-    float mist_n = vnoise(vec2(UV.x * 4.5 + TIME * 0.08, UV.y * 3.0));
-    float lower_band = smoothstep(0.55, 0.98, UV.y);
-    col += vec3(0.16, 0.12, 0.22) * mist_n * lower_band * 0.28;
-
-    ALBEDO = col;
+    // Subtle dark-cathedral base clarity floor (keeps stone geometry legible in deep chiaroscuro while letting real lights own the brightness!)
+    vec3 base_col = tex.rgb * 0.92;
+    ALBEDO = base_col;
+    NORMAL_MAP = nrm * 0.5 + vec3(0.5);
+    NORMAL_MAP_DEPTH = 1.15;
+    METALLIC = 0.04;
+    ROUGHNESS = mix(0.62, 0.94, mortar_groove);
+    SPECULAR = mix(0.32, 0.06, mortar_groove);
+    EMISSION = base_col * 0.14;
 }
 """
     };

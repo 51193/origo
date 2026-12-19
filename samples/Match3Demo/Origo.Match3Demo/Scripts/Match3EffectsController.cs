@@ -92,12 +92,13 @@ public partial class Match3EffectsController : Node
 
     // Camera shake, Seated-to-Overhead Transition & 3D Game-Box state
     private Camera3D? _trackedCamera;
+    private CameraAttributesPractical? _cameraAttributes;
     private Transform3D _baseCameraTransform;
     private float _baseCameraFov = 42.5f;
     private float _shakeTrauma;
     private OmniLight3D? _boxInteriorLight;
-    private OmniLight3D? _boxLeftWingLight;
-    private OmniLight3D? _boxRightWingLight;
+    private readonly List<SpotLight3D> _shopGallerySpots = [];
+    private readonly List<OmniLight3D> _shopLowerBounces = [];
     private OmniLight3D? _deskCandleLight;
     private Node3D? _deskFlameNode0;
     private Node3D? _deskFlameNode1;
@@ -130,6 +131,7 @@ public partial class Match3EffectsController : Node
     private bool _playedClothLiftSfx;
     private float _shroudHoverSmooth;
     private float _eclipseBlend;
+    private float _lastProbeEclipse = -1f;
     private bool _isHeadlessSmoke;
 
     // Proximity Heavy-Eyelids Danger Cue & High-Visibility Sanctum Hit Flash overlay
@@ -349,10 +351,25 @@ public partial class Match3EffectsController : Node
             _boxInteriorLight = existingBox.GetNodeOrNull<OmniLight3D>("BoxInteriorLight");
         }
 
-        if (_boxLeftWingLight is null || !GodotObject.IsInstanceValid(_boxLeftWingLight))
-            _boxLeftWingLight = stage.GetNodeOrNull<OmniLight3D>("GameBoxInterior/BoxLeftWingLight");
-        if (_boxRightWingLight is null || !GodotObject.IsInstanceValid(_boxRightWingLight))
-            _boxRightWingLight = stage.GetNodeOrNull<OmniLight3D>("GameBoxInterior/BoxRightWingLight");
+        if (_shopGallerySpots.Count == 0)
+        {
+            for (var li = 0; li < 3; li++)
+            {
+                var spot = stage.GetNodeOrNull<SpotLight3D>($"GameBoxInterior/ShopGalleryLamp_{li}/ShopGallerySpot_{li}");
+                if (spot is not null && GodotObject.IsInstanceValid(spot))
+                    _shopGallerySpots.Add(spot);
+            }
+        }
+
+        if (_shopLowerBounces.Count == 0)
+        {
+            for (var bi = 0; bi < 2; bi++)
+            {
+                var bounce = stage.GetNodeOrNull<OmniLight3D>($"GameBoxInterior/ShopLowerBounce_{bi}");
+                if (bounce is not null && GodotObject.IsInstanceValid(bounce))
+                    _shopLowerBounces.Add(bounce);
+            }
+        }
 
         if (_deskCandleLight is null || !GodotObject.IsInstanceValid(_deskCandleLight))
         {
@@ -540,7 +557,7 @@ public partial class Match3EffectsController : Node
                 if (GodotObject.IsInstanceValid(_shroudRig.LiftCastShadow))
                 {
                     var peelEnv = Mathf.Clamp(ClothLiftAmount / 0.11f, 0f, 1f) * (1f - Mathf.Clamp((ClothLiftAmount - 0.24f) / 0.28f, 0f, 1f));
-                    var liftShadowAlpha = peelEnv * 0.98f;
+                    var liftShadowAlpha = peelEnv * 0.68f;
                     _shroudRig.LiftCastShadow.Visible = liftShadowAlpha > 0.02f;
                     _shroudRig.LiftCastShadow.Position = new Vector3(
                         11.6f - (ClothLiftAmount - 0.11f) * 14.0f,
@@ -565,10 +582,11 @@ public partial class Match3EffectsController : Node
             }
         }
 
-        // Keep the right lid (BattleArenaRoot) continuously visible now that the velvet shroud is hardware Z-buffered opaque!
+        // Keep BattleArenaRoot hidden ONLY while sealed flat under the resting velvet shroud (ClothLiftAmount <= 0.02)
+        // so rising brazier fire embers & unshadowed brazier lights never poke upward through solid velvet in 01-03!
         var arena = stage.GetNodeOrNull<Node3D>("BattleArenaRoot");
         if (arena is not null && GodotObject.IsInstanceValid(arena))
-            arena.Visible = true;
+            arena.Visible = ClothLiftAmount > 0.02f;
 
         // Unified physical study tabletop: ALL flanking props (Candle+Bolts, Bestiary Chart+Silver Dagger, Midnight-Navy Field Ledger,
         // Smoked-Garnet Phial, Brass Compass) stay 100% permanently seated at their real world coordinates across 01->06
@@ -609,47 +627,95 @@ public partial class Match3EffectsController : Node
 
         if (_keyLight is not null && GodotObject.IsInstanceValid(_keyLight))
         {
-            // Clean neutral-silver moonlight at A0 -> progressive rose-crimson eclipse rim tint up to A15 (NO muddy red wash!)
-            var menuCrimson = new Color(0.96f, 0.62f, 0.66f);
-            var gameCrimson = new Color(0.86f, 0.74f, 0.80f);
-            var silverMoon = new Color(0.84f, 0.89f, 0.98f);
+            // Motivated moonlight / Blood-Eclipse primary key from the cathedral window:
+            // Cool crisp silver moonlight at A0 -> deep arterial crimson in Menu / readable ruby-silver in overhead gameplay!
+            var menuCrimson = new Color(0.98f, 0.34f, 0.36f);
+            var gameCrimson = new Color(0.92f, 0.68f, 0.72f);
+            var silverMoon = new Color(0.76f, 0.86f, 1.0f);
             var bloodTarget = gameCrimson.Lerp(menuCrimson, MenuPoseAmount);
             _keyLight.LightColor = silverMoon.Lerp(bloodTarget, _eclipseBlend);
             var midArcGlareDip = 4f * MenuPoseAmount * (1f - MenuPoseAmount);
-            _keyLight.LightEnergy = Mathf.Lerp(1.24f, 1.32f, MenuPoseAmount) - 0.18f * midArcGlareDip;
+            _keyLight.LightEnergy = Mathf.Lerp(1.88f, 2.05f, MenuPoseAmount) - 0.14f * midArcGlareDip;
+            _keyLight.LightVolumetricFogEnergy = Mathf.Lerp(0.18f, 0.55f, MenuPoseAmount) * (1f - GameBoxOpenAmount * 0.90f);
         }
 
+        // Sync arena character & cobblestone catchlights continuously with A0..A15 eclipse state
+        BattleVfxLibrary.UpdateEclipseIntensity(_eclipseBlend);
+
+        // Drive restrained Forward+ Volumetric Fog, eclipse-synced Sky IBL reflection (eliminates cool blue desk clash at A15!) & subtle Macro Far DoF!
         if (_worldEnvironment is not null && GodotObject.IsInstanceValid(_worldEnvironment) && _worldEnvironment.Environment is not null)
         {
-            var coolFog = new Color(0.055f, 0.068f, 0.128f);
-            var bloodFog = new Color(0.140f, 0.024f, 0.038f);
-            _worldEnvironment.Environment.FogLightColor = coolFog.Lerp(bloodFog, _eclipseBlend);
-            _worldEnvironment.Environment.FogDensity = Mathf.Lerp(0.14f, 0.28f, MenuPoseAmount);
+            var env = _worldEnvironment.Environment;
+            var coolFog = new Color(0.64f, 0.76f, 0.98f);
+            var bloodFog = new Color(0.92f, 0.18f, 0.22f);
+            env.VolumetricFogAlbedo = coolFog.Lerp(bloodFog, _eclipseBlend);
+            env.VolumetricFogDensity = Mathf.Lerp(0.0008f, 0.0028f, MenuPoseAmount) * (1f - GameBoxOpenAmount * 0.92f);
+            env.AmbientLightColor = new Color(0.20f, 0.23f, 0.32f).Lerp(new Color(0.32f, 0.10f, 0.12f), _eclipseBlend);
+            env.AmbientLightEnergy = Mathf.Lerp(0.34f, 0.28f, MenuPoseAmount);
+            if (env.Sky?.SkyMaterial is ProceduralSkyMaterial skyMat)
+            {
+                skyMat.SkyTopColor = new Color(0.07f, 0.09f, 0.16f).Lerp(new Color(0.14f, 0.025f, 0.035f), _eclipseBlend);
+                skyMat.SkyHorizonColor = new Color(0.14f, 0.16f, 0.24f).Lerp(new Color(0.24f, 0.055f, 0.065f), _eclipseBlend);
+                skyMat.GroundHorizonColor = new Color(0.11f, 0.08f, 0.08f).Lerp(new Color(0.16f, 0.040f, 0.045f), _eclipseBlend);
+            }
+        }
+
+        if (_trackedCamera is not null && GodotObject.IsInstanceValid(_trackedCamera))
+        {
+            if (_cameraAttributes is null || !GodotObject.IsInstanceValid(_cameraAttributes))
+            {
+                _cameraAttributes = new CameraAttributesPractical
+                {
+                    DofBlurFarDistance = 36.0f,
+                    DofBlurFarTransition = 22.0f,
+                    DofBlurNearEnabled = false
+                };
+                _trackedCamera.Attributes = _cameraAttributes;
+            }
+
+            var dofWeight = Mathf.Clamp((MenuPoseAmount - 0.22f) / 0.78f, 0f, 1f) * (1f - GameBoxOpenAmount);
+            _cameraAttributes.DofBlurFarEnabled = dofWeight > 0.02f;
+            _cameraAttributes.DofBlurAmount = 0.018f * dofWeight;
         }
 
         if (_studyRig is not null && GodotObject.IsInstanceValid(_studyRig.Root))
         {
+            if (GodotObject.IsInstanceValid(_studyRig.IndoorReflectionProbe))
+            {
+                _studyRig.IndoorReflectionProbe.AmbientColor = new Color(0.12f, 0.14f, 0.20f).Lerp(new Color(0.22f, 0.045f, 0.055f), _eclipseBlend);
+                // Re-bake the indoor ReflectionProbe cleanly whenever eclipse shifts across A0->A6->A15 so desk brass/slate NEVER retains stale A0 blue reflections!
+                if (_lastProbeEclipse < 0f || MathF.Abs(_eclipseBlend - _lastProbeEclipse) > 0.14f)
+                {
+                    _lastProbeEclipse = _eclipseBlend;
+                    _studyRig.IndoorReflectionProbe.UpdateMode = ReflectionProbe.UpdateModeEnum.Always;
+                }
+                else if (_studyRig.IndoorReflectionProbe.UpdateMode == ReflectionProbe.UpdateModeEnum.Always)
+                {
+                    _studyRig.IndoorReflectionProbe.UpdateMode = ReflectionProbe.UpdateModeEnum.Once;
+                }
+            }
             _studyRig.WindowVistaShader.SetShaderParameter("u_eclipse", _eclipseBlend);
             _studyRig.WindowVistaShader.SetShaderParameter("u_time", _elapsed);
 
             // Fade out the additive red moon halo once the A12..A15 Black-Core Total Eclipse forms so the dark obsidian core pops!
             var haloFade = 1.0f - Mathf.Clamp((_eclipseBlend - 0.62f) / 0.36f, 0f, 0.88f);
-            var haloCol = new Color(0.72f, 0.86f, 1.0f, 0.42f * haloFade).Lerp(new Color(1.0f, 0.16f, 0.22f, 0.56f * haloFade), _eclipseBlend);
+            var haloCol = new Color(0.72f, 0.86f, 1.0f, 0.36f * haloFade).Lerp(new Color(1.0f, 0.16f, 0.22f, 0.50f * haloFade), _eclipseBlend);
             _studyRig.WindowHaloMaterial.AlbedoColor = haloCol;
 
-            var shaftBaseCol = new Color(0.72f, 0.88f, 1.0f).Lerp(new Color(1.0f, 0.22f, 0.28f), _eclipseBlend);
+            // Keep legacy flat quad beams silent in Forward+ (true VolumetricFog + shadowed WindowMoonSpotLight now carve real 3D god-rays!)
             for (var i = 0; i < _studyRig.VolumetricBeamMaterials.Count; i++)
             {
                 var mat = _studyRig.VolumetricBeamMaterials[i];
-                var a = (0.125f + 0.030f * MathF.Sin(_elapsed * 0.55f + i * 1.3f) + 0.032f * gust) * MenuPoseAmount;
-                mat.AlbedoColor = new Color(shaftBaseCol.R, shaftBaseCol.G, shaftBaseCol.B, a);
+                var col = mat.AlbedoColor;
+                col.A = 0f;
+                mat.AlbedoColor = col;
             }
 
-            // Animate 36 soft-bokeh cathedral dust motes (silver-pearl at A0 -> glowing crimson cinders at A15!)
+            // Animate 28 delicate window-shaft cathedral dust motes (silver-pearl at A0 -> glowing crimson cinders at A15!)
             if (GodotObject.IsInstanceValid(_studyRig.DustMoteMaterial))
             {
                 var moteCol = new Color(0.84f, 0.92f, 1.0f).Lerp(new Color(1.0f, 0.36f, 0.22f), _eclipseBlend);
-                var moteAlpha = Mathf.Lerp(0.14f, 0.28f, MenuPoseAmount) * (1f - GameBoxOpenAmount * 0.65f);
+                var moteAlpha = Mathf.Lerp(0.06f, 0.14f, MenuPoseAmount) * (1f - GameBoxOpenAmount * 0.75f);
                 _studyRig.DustMoteMaterial.AlbedoColor = new Color(moteCol.R, moteCol.G, moteCol.B, moteAlpha);
             }
 
@@ -671,19 +737,31 @@ public partial class Match3EffectsController : Node
             // Drive dynamic moonlight / Blood-Moon Fresnel rim lighting on the midnight-indigo study curtains!
             _studyRig.CurtainShader.SetShaderParameter("u_blood_moon", _eclipseBlend);
 
-            // Gentle breeze sway on the fluted interior study curtains
+            // Gentle breeze sway on the fluted interior study curtains + cast architectural shadows in Menu/Transitions (01-05)
+            // while clearing KeyLight's path in pure overhead gameplay (06/06b/06c) so Row 1-8 gems stay 100% uniformly lit!
+            var studyCastMode = MenuPoseAmount > 0.15f
+                ? GeometryInstance3D.ShadowCastingSetting.On
+                : GeometryInstance3D.ShadowCastingSetting.Off;
             for (var i = 0; i < _studyRig.WindowCurtains.Count; i++)
             {
                 var c = _studyRig.WindowCurtains[i];
                 if (!GodotObject.IsInstanceValid(c))
                     continue;
+                c.CastShadow = studyCastMode;
                 var sway = MathF.Sin(_elapsed * 1.25f + i * 0.85f) * 1.4f + gust * 3.8f;
                 c.RotationDegrees = new Vector3(90f, sway * (i < 4 ? 1f : -1f), 0f);
             }
 
-            // Flickering cathedral wall sconces: warm golden fire at A0 -> deep incandescent blood-amber/ruby ritual fire at A15 (ZERO neon-magenta LED blowout!)
-            var sconceLightCol = new Color(1.0f, 0.68f, 0.34f).Lerp(new Color(1.0f, 0.18f, 0.12f), _eclipseBlend);
-            var sconceBaseEnergy = Mathf.Lerp(3.75f, 4.35f, _eclipseBlend);
+            for (var i = 0; i < _studyRig.WindowShadowCasters.Count; i++)
+            {
+                var ws = _studyRig.WindowShadowCasters[i];
+                if (GodotObject.IsInstanceValid(ws))
+                    ws.CastShadow = studyCastMode;
+            }
+
+            // Flickering shadowed cathedral wall sconces & window-sill candles:
+            // Shift smoothly from warm honey-amber (A0) to fiery incandescent blood-ember firelight (A15) — real flame warmth, never flat LED red!
+            var sconceLightCol = new Color(1.0f, 0.64f, 0.28f).Lerp(new Color(1.0f, 0.30f, 0.14f), _eclipseBlend);
             for (var i = 0; i < _studyRig.SconceLights.Count; i++)
             {
                 var l = _studyRig.SconceLights[i];
@@ -691,20 +769,22 @@ public partial class Match3EffectsController : Node
                     continue;
                 var f = 0.88f + 0.12f * MathF.Sin(_elapsed * 8.1f + i * 2.1f) * MathF.Cos(_elapsed * 4.7f + i);
                 l.LightColor = sconceLightCol;
-                l.LightEnergy = (sconceBaseEnergy * f) * (0.28f + 0.72f * MenuPoseAmount);
+                var isSill = i >= 2;
+                var baseE = isSill ? Mathf.Lerp(2.15f, 2.55f, _eclipseBlend) : Mathf.Lerp(7.8f, 9.6f, _eclipseBlend);
+                l.LightEnergy = (baseE * f) * (0.12f + 0.88f * MenuPoseAmount);
             }
 
             if (GodotObject.IsInstanceValid(_studyRig.SconceFlameCoreMaterial))
             {
-                _studyRig.SconceFlameCoreMaterial.AlbedoColor = new Color(1.0f, 0.88f, 0.52f).Lerp(new Color(1.0f, 0.44f, 0.18f), _eclipseBlend);
-                _studyRig.SconceFlameCoreMaterial.Emission = new Color(1.0f, 0.68f, 0.22f).Lerp(new Color(0.98f, 0.14f, 0.08f), _eclipseBlend);
-                _studyRig.SconceFlameCoreMaterial.EmissionEnergyMultiplier = Mathf.Lerp(2.35f, 2.75f, _eclipseBlend);
+                _studyRig.SconceFlameCoreMaterial.AlbedoColor = new Color(1.0f, 0.90f, 0.56f).Lerp(new Color(1.0f, 0.72f, 0.30f), _eclipseBlend);
+                _studyRig.SconceFlameCoreMaterial.Emission = new Color(1.0f, 0.70f, 0.24f).Lerp(new Color(1.0f, 0.42f, 0.14f), _eclipseBlend);
+                _studyRig.SconceFlameCoreMaterial.EmissionEnergyMultiplier = Mathf.Lerp(2.35f, 2.65f, _eclipseBlend);
             }
 
             if (GodotObject.IsInstanceValid(_studyRig.SconceFlameHaloMaterial))
             {
-                _studyRig.SconceFlameHaloMaterial.AlbedoColor = new Color(1.0f, 0.54f, 0.14f, 0.42f)
-                    .Lerp(new Color(0.96f, 0.10f, 0.08f, 0.56f), _eclipseBlend);
+                _studyRig.SconceFlameHaloMaterial.AlbedoColor = new Color(1.0f, 0.54f, 0.14f, 0.40f)
+                    .Lerp(new Color(0.98f, 0.24f, 0.10f, 0.44f), _eclipseBlend);
             }
 
             if (GodotObject.IsInstanceValid(_studyRig.SconceWaxMaterial))
@@ -713,58 +793,26 @@ public partial class Match3EffectsController : Node
                 _studyRig.SconceWaxMaterial.EmissionEnergyMultiplier = Mathf.Lerp(0.10f, 0.34f, _eclipseBlend);
             }
 
-            if (GodotObject.IsInstanceValid(_studyRig.WindowEclipseRimLight))
+            // Shadowed Cathedral Window SpotLight3D: carves genuine 3D volumetric moonbeams / blood-eclipse shafts through stone mullions & curtains!
+            if (GodotObject.IsInstanceValid(_studyRig.WindowMoonSpotLight))
             {
-                // Real directional window backlight grazing the velvet shroud, embroidery & desk relics in A6/A15 crimson eclipse!
                 var winCool = new Color(0.76f, 0.88f, 1.0f);
                 var winBlood = new Color(1.0f, 0.16f, 0.20f);
-                _studyRig.WindowEclipseRimLight.LightColor = winCool.Lerp(winBlood, _eclipseBlend);
-                _studyRig.WindowEclipseRimLight.LightEnergy = Mathf.Lerp(2.10f, 5.40f, _eclipseBlend) * (0.20f + 0.80f * MenuPoseAmount);
+                _studyRig.WindowMoonSpotLight.LightColor = winCool.Lerp(winBlood, _eclipseBlend);
+                var spotMenu = Mathf.Lerp(9.5f, 13.5f, _eclipseBlend);
+                _studyRig.WindowMoonSpotLight.LightEnergy = (spotMenu * MenuPoseAmount) * (1f - GameBoxOpenAmount * 0.85f);
+                _studyRig.WindowMoonSpotLight.LightVolumetricFogEnergy = Mathf.Lerp(0.35f, 2.2f, MenuPoseAmount) * (1f - GameBoxOpenAmount * 0.85f);
             }
 
-            if (GodotObject.IsInstanceValid(_studyRig.SeatedFillLight))
+            // Soft shadowed unseen hearth behind seated player (balances left candelabra & sculpts vertical velvet pleats, carved drawers in 04/05 & center signet!)
+            if (GodotObject.IsInstanceValid(_studyRig.SeatedHearthLight))
             {
-                // Preserve rich warm-gold candlelight pools in Blood Moon while catching subtle crimson window bounce!
-                var fillWarm = new Color(1.0f, 0.82f, 0.56f).Lerp(new Color(1.0f, 0.52f, 0.38f), _eclipseBlend * 0.58f);
-                _studyRig.SeatedFillLight.LightColor = fillWarm;
-                var fillFactor = Mathf.Clamp(MenuPoseAmount * 1.05f + (1f - MenuPoseAmount) * 0.35f, 0f, 1.12f);
-                _studyRig.SeatedFillLight.LightEnergy = 3.10f * fillFactor;
-            }
-
-            if (GodotObject.IsInstanceValid(_studyRig.ChamberBounceLight))
-            {
-                // Preserve crisp sculpted gothic walls & bookshelves even during A15 Blood Moon (prevents dark-maroon shadow crush!)
-                var coolBounce = new Color(0.76f, 0.80f, 0.92f);
-                var bloodBounce = new Color(0.56f, 0.44f, 0.72f);
-                _studyRig.ChamberBounceLight.LightColor = coolBounce.Lerp(bloodBounce, _eclipseBlend * 0.85f);
-                _studyRig.ChamberBounceLight.LightEnergy = Mathf.Lerp(2.95f, 3.85f, _eclipseBlend) * (0.35f + 0.65f * MenuPoseAmount);
-            }
-
-            if (GodotObject.IsInstanceValid(_studyRig.LeftWallWarmFill))
-            {
-                var coolWall = new Color(0.76f, 0.82f, 0.96f);
-                var bloodWall = new Color(0.66f, 0.46f, 0.72f);
-                _studyRig.LeftWallWarmFill.LightColor = coolWall.Lerp(bloodWall, _eclipseBlend * 0.80f);
-                _studyRig.LeftWallWarmFill.LightEnergy = Mathf.Lerp(3.25f, 4.35f, _eclipseBlend) * (0.35f + 0.65f * MenuPoseAmount);
-            }
-
-            foreach (var bLight in _studyRig.BookshelfLights)
-            {
-                if (!GodotObject.IsInstanceValid(bLight))
-                    continue;
-                var warmBook = new Color(1.0f, 0.78f, 0.48f);
-                var crimsonBook = new Color(1.0f, 0.28f, 0.26f);
-                bLight.LightColor = warmBook.Lerp(crimsonBook, _eclipseBlend * 0.80f);
-                bLight.LightEnergy = Mathf.Lerp(4.05f, 4.85f, _eclipseBlend) * (0.30f + 0.70f * MenuPoseAmount);
-            }
-
-            if (GodotObject.IsInstanceValid(_studyRig.BoxFrontShowcaseLight))
-            {
-                var frontCol = new Color(1.0f, 0.80f, 0.52f).Lerp(new Color(1.0f, 0.64f, 0.44f), _eclipseBlend * 0.42f);
-                _studyRig.BoxFrontShowcaseLight.LightColor = frontCol;
-                var peelLift = MathF.Sin(Mathf.Clamp(ClothLiftAmount * 2.2f, 0f, 1f) * MathF.PI) * 1.15f;
-                var showFactor = Mathf.Clamp(MenuPoseAmount * 1.15f + (1f - MenuPoseAmount) * 0.25f, 0f, 1.25f);
-                _studyRig.BoxFrontShowcaseLight.LightEnergy = (3.25f + peelLift) * showFactor;
+                var hearthCol = new Color(1.0f, 0.74f, 0.46f).Lerp(new Color(0.98f, 0.48f, 0.30f), _eclipseBlend * 0.52f);
+                _studyRig.SeatedHearthLight.LightColor = hearthCol;
+                var peelBoost = MathF.Sin(Mathf.Clamp(ClothLiftAmount * 1.15f, 0f, 1f) * MathF.PI) * 3.8f;
+                var hearthFlicker = 0.95f + 0.05f * MathF.Sin(_elapsed * 5.2f + 1.1f);
+                var menuWeight = Mathf.Clamp(MenuPoseAmount * 1.20f, 0f, 1f);
+                _studyRig.SeatedHearthLight.LightEnergy = (7.8f + peelBoost) * hearthFlicker * menuWeight;
             }
 
             for (var i = 0; i < _studyRig.SconceFlames.Count; i++)
@@ -816,8 +864,8 @@ public partial class Match3EffectsController : Node
         if (_deskCandleLight is not null && GodotObject.IsInstanceValid(_deskCandleLight))
         {
             var candleFlicker = 0.90f + 0.10f * MathF.Sin(_elapsed * 8.9f + 0.7f) * MathF.Cos(_elapsed * 5.3f);
-            _deskCandleLight.LightColor = new Color(1.0f, 0.58f, 0.20f).Lerp(new Color(1.0f, 0.18f, 0.12f), _eclipseBlend);
-            _deskCandleLight.LightEnergy = Mathf.Lerp(4.25f, 4.95f, _eclipseBlend) * candleFlicker;
+            _deskCandleLight.LightColor = new Color(1.0f, 0.56f, 0.18f).Lerp(new Color(1.0f, 0.28f, 0.14f), _eclipseBlend);
+            _deskCandleLight.LightEnergy = Mathf.Lerp(5.2f, 5.8f, _eclipseBlend) * candleFlicker * (1f - GameBoxOpenAmount * 0.75f);
         }
 
         // Compact candle flame cones gently when viewed directly overhead (06/06b) so they read as warm circular candle flames, never sideways white sticks!
@@ -830,27 +878,27 @@ public partial class Match3EffectsController : Node
 
         if (_deskFlameCoreMat is not null && GodotObject.IsInstanceValid(_deskFlameCoreMat))
         {
-            _deskFlameCoreMat.AlbedoColor = new Color(1.0f, 0.88f, 0.50f).Lerp(new Color(1.0f, 0.44f, 0.18f), _eclipseBlend);
-            _deskFlameCoreMat.Emission = new Color(1.0f, 0.68f, 0.22f).Lerp(new Color(0.98f, 0.14f, 0.08f), _eclipseBlend);
-            _deskFlameCoreMat.EmissionEnergyMultiplier = Mathf.Lerp(2.05f, 2.55f, _eclipseBlend);
+            _deskFlameCoreMat.AlbedoColor = new Color(1.0f, 0.90f, 0.54f).Lerp(new Color(1.0f, 0.72f, 0.30f), _eclipseBlend);
+            _deskFlameCoreMat.Emission = new Color(1.0f, 0.70f, 0.24f).Lerp(new Color(1.0f, 0.42f, 0.14f), _eclipseBlend);
+            _deskFlameCoreMat.EmissionEnergyMultiplier = Mathf.Lerp(2.05f, 2.45f, _eclipseBlend);
         }
 
         if (_deskFlameOuterMat is not null && GodotObject.IsInstanceValid(_deskFlameOuterMat))
         {
             _deskFlameOuterMat.AlbedoColor = new Color(1.0f, 0.48f, 0.10f, 0.56f)
-                .Lerp(new Color(0.96f, 0.12f, 0.08f, 0.66f), _eclipseBlend);
+                .Lerp(new Color(0.96f, 0.20f, 0.10f, 0.62f), _eclipseBlend);
         }
 
         if (_deskFlameHaloMat is not null && GodotObject.IsInstanceValid(_deskFlameHaloMat))
         {
             _deskFlameHaloMat.AlbedoColor = new Color(1.0f, 0.52f, 0.12f, 0.34f)
-                .Lerp(new Color(0.96f, 0.12f, 0.08f, 0.48f), _eclipseBlend);
+                .Lerp(new Color(0.96f, 0.22f, 0.10f, 0.42f), _eclipseBlend);
         }
 
         if (_deskCandlePoolMat is not null && GodotObject.IsInstanceValid(_deskCandlePoolMat))
         {
-            _deskCandlePoolMat.AlbedoColor = new Color(1.0f, 0.46f, 0.12f, 0.18f)
-                .Lerp(new Color(0.94f, 0.12f, 0.08f, 0.28f), _eclipseBlend);
+            _deskCandlePoolMat.AlbedoColor = new Color(1.0f, 0.46f, 0.12f, 0.045f)
+                .Lerp(new Color(0.94f, 0.12f, 0.08f, 0.065f), _eclipseBlend);
         }
 
         if (_deskWaxMat is not null && GodotObject.IsInstanceValid(_deskWaxMat))
@@ -859,21 +907,19 @@ public partial class Match3EffectsController : Node
             _deskWaxMat.EmissionEnergyMultiplier = Mathf.Lerp(0.18f, 0.30f, _eclipseBlend);
         }
 
-        // Organic wandering moonlight glint drifting across the Match-3 gem board.
-        // Color-contrast calibrated via side-by-side Blood Moon visual study:
-        // - A0 Silver Moon: warm-pearl silver contrast keeps gems jewel-bright without glare.
-        // - High Ascension Blood Moon: cold lunar silver-cyan contrast cuts cleanly through the red mood (~2.3x photopic luminance vs monochrome red).
+        // Delicate wandering jewelry facet glint drifting organically across the Match-3 gem board
+        // (warm champagne-gold / pale silver-gold pinpoint bevel catches — NEVER bleaches Ruby/Sapphire gem bodies!).
         var boardVisibleFactor = Mathf.Clamp((1f - MenuPoseAmount * 1.25f) * (1f - GameBoxOpenAmount * 1.25f), 0f, 1f);
         var wanderX = MathF.Sin(_elapsed * 0.62f) * 2.75f + MathF.Sin(_elapsed * 0.27f + 1.35f) * 1.15f;
         var wanderY = MathF.Cos(_elapsed * 0.47f + 0.40f) * 2.50f + MathF.Cos(_elapsed * 0.21f + 2.25f) * 1.05f;
         var wanderZ = 2.45f + 0.35f * MathF.Sin(_elapsed * 0.71f);
         var wanderPos = new Vector3(wanderX, wanderY, wanderZ);
         var wanderPulse = 0.88f + 0.12f * MathF.Sin(_elapsed * 1.35f);
-        var omniCol = new Color(0.92f, 0.95f, 1.0f).Lerp(new Color(0.70f, 0.93f, 1.0f), _eclipseBlend);
-        var diffuseCol = new Color(0.92f, 0.95f, 1.0f).Lerp(new Color(0.74f, 0.95f, 1.0f), _eclipseBlend);
-        var specCol = new Color(1.0f, 0.97f, 0.90f).Lerp(new Color(0.90f, 0.98f, 1.0f), _eclipseBlend);
-        var omniEnergy = Mathf.Lerp(0.96f, 1.38f, _eclipseBlend);
-        var shaderBoost = Mathf.Lerp(1.05f, 1.34f, _eclipseBlend);
+        var omniCol = new Color(0.94f, 0.95f, 1.0f).Lerp(new Color(1.0f, 0.90f, 0.76f), _eclipseBlend);
+        var diffuseCol = new Color(0.96f, 0.96f, 1.0f).Lerp(new Color(1.0f, 0.92f, 0.80f), _eclipseBlend);
+        var specCol = new Color(1.0f, 0.97f, 0.90f).Lerp(new Color(1.0f, 0.93f, 0.76f), _eclipseBlend);
+        var omniEnergy = Mathf.Lerp(0.28f, 0.36f, _eclipseBlend);
+        var shaderBoost = Mathf.Lerp(0.72f, 0.84f, _eclipseBlend);
         if (_boardSparkleLight is not null && GodotObject.IsInstanceValid(_boardSparkleLight))
         {
             _boardSparkleLight.Position = wanderPos;
@@ -883,12 +929,15 @@ public partial class Match3EffectsController : Node
 
         TileVfxLibrary.UpdateBoardWanderLight(wanderPos, boardVisibleFactor * wanderPulse * shaderBoost, diffuseCol, specCol);
 
+        // Sync outer desk moonlight feather beams with A0..A15 eclipse color AND silence in Menu (where real Forward+ VolumetricFog runs — eliminates blue desk leak!)
+        var deskBeamCol = new Color(0.64f, 0.80f, 1.0f).Lerp(new Color(0.88f, 0.16f, 0.18f), _eclipseBlend);
         for (var i = 0; i < _moonRig.BeamMaterials.Count; i++)
         {
             var mat = _moonRig.BeamMaterials[i];
-            var col = mat.AlbedoColor;
-            col.A = (0.055f + 0.022f * MathF.Sin(_elapsed * 0.52f + i * 1.4f) + 0.024f * gust) * (1f - GameBoxOpenAmount * 0.65f);
-            mat.AlbedoColor = col;
+            var alpha = (0.042f + 0.016f * MathF.Sin(_elapsed * 0.52f + i * 1.4f) + 0.018f * gust)
+                * (1f - MenuPoseAmount)
+                * (1f - GameBoxOpenAmount * 0.75f);
+            mat.AlbedoColor = new Color(deskBeamCol.R, deskBeamCol.G, deskBeamCol.B, alpha);
         }
 
         foreach (var mote in _moonRig.Motes)
@@ -965,11 +1014,18 @@ public partial class Match3EffectsController : Node
         }
 
         if (_boxInteriorLight is not null && GodotObject.IsInstanceValid(_boxInteriorLight))
-            _boxInteriorLight.LightEnergy = eased * 1.95f;
-        if (_boxLeftWingLight is not null && GodotObject.IsInstanceValid(_boxLeftWingLight))
-            _boxLeftWingLight.LightEnergy = eased * 4.95f;
-        if (_boxRightWingLight is not null && GodotObject.IsInstanceValid(_boxRightWingLight))
-            _boxRightWingLight.LightEnergy = eased * 2.55f;
+            _boxInteriorLight.LightEnergy = eased * 4.4f;
+        foreach (var spot in _shopGallerySpots)
+        {
+            if (GodotObject.IsInstanceValid(spot))
+                spot.LightEnergy = eased * 15.2f;
+        }
+
+        foreach (var bounce in _shopLowerBounces)
+        {
+            if (GodotObject.IsInstanceValid(bounce))
+                bounce.LightEnergy = eased * 2.15f;
+        }
 
         if (eased <= 0.0005f)
         {
@@ -1939,6 +1995,8 @@ public partial class Match3EffectsController : Node
             _shroudRig = null;
             _keyLight = null;
             _boxInteriorLight = null;
+            _shopGallerySpots.Clear();
+            _cameraAttributes = null;
             _deskCandleLight = null;
             _deskFlameNode0 = null;
             _deskFlameNode1 = null;
@@ -2112,21 +2170,21 @@ public partial class Match3EffectsController : Node
                     float arch = clamp(dx_eye * dx_eye, 0.0, 1.0);
                     float board_protect = smoothstep(0.08, 0.16, uv.x) * (1.0 - smoothstep(0.46, 0.56, uv.x));
 
-                    // Upper eyelid is anatomically heavier & droops gently into outer desk margins while keeping the 8x8 board 100% razor clear!
-                    float droop_push = u_droop * eff_danger * mix(0.044, 0.022, board_protect);
-                    float upper_base = mix(0.006, mix(0.092, 0.056, board_protect), pow(eff_danger, 0.90)) + droop_push;
-                    float lower_base = mix(0.005, mix(0.076, 0.046, board_protect), pow(eff_danger, 0.94)) + droop_push * 0.55;
+                    // Upper eyelid frames the wooden box rim & outer desk margins cleanly while keeping Row 1..Row 8 gems 100% unobstructed!
+                    float droop_push = u_droop * eff_danger * mix(0.042, 0.012, board_protect);
+                    float upper_base = mix(0.005, mix(0.088, 0.032, board_protect), pow(eff_danger, 0.90)) + droop_push;
+                    float lower_base = mix(0.005, mix(0.076, 0.044, board_protect), pow(eff_danger, 0.94)) + droop_push * 0.55;
 
-                    // Almond corner curvature closes deeply on outer desk flanks & battle periphery while staying open over the gems
-                    float upper_edge = upper_base + arch * mix(0.020, 0.165, eff_danger);
+                    // Almond corner curvature closes deeply on outer desk flanks & battle periphery while staying wide open above Row 1 gems
+                    float upper_edge = upper_base + arch * mix(0.018, mix(0.155, 0.055, board_protect), eff_danger);
                     float lower_edge = lower_base + arch * mix(0.016, 0.135, eff_danger);
 
                     // Subtle organic soft eyelash micro-modulation along the defocused lid edge
                     float lash = (noise1(uv.x * 46.0 + u_time * 0.25) - 0.5) * 0.006 * smoothstep(0.25, 0.95, eff_danger);
 
-                    // Optical defocus feathering tightened cleanly over the Match-3 columns so ZERO fog touches Row 1 or Row 8!
-                    float feather_u = mix(0.048, mix(0.110, 0.052, board_protect), eff_danger);
-                    float feather_l = mix(0.044, mix(0.098, 0.048, board_protect), eff_danger);
+                    // Optical defocus feathering tightened cleanly above Row 1 so ZERO fog touches Row 1 or Row 8 gems!
+                    float feather_u = mix(0.042, mix(0.105, 0.036, board_protect), eff_danger);
+                    float feather_l = mix(0.042, mix(0.098, 0.046, board_protect), eff_danger);
 
                     float d_top = uv.y - (upper_edge + lash);
                     float d_bot = (1.0 - uv.y) - (lower_edge - lash * 0.8);

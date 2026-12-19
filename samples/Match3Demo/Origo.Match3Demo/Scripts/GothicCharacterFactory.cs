@@ -116,10 +116,7 @@ public static class GothicCharacterFactory
         // Solid beveled dark-walnut Right Lid Deck Panel + warmly lit crimson damask interior door lining!
         var seamBronzeMat = CreatePbrMaterial("pbr_bronze", new Color(0.96f, 0.84f, 0.54f), metallic: 0.62f, roughness: 0.42f, normalScale: 0.48f, uvScale: 0.45f, specular: 0.32f);
         var seamWalnutMat = CreatePbrMaterial("pbr_walnut", new Color(0.90f, 0.76f, 0.66f), metallic: 0.0f, roughness: 0.80f, normalScale: 0.82f, uvScale: 0.34f, specular: 0.20f);
-        var doorVelvetMat = CreatePbrMaterial("pbr_velvet", new Color(0.96f, 0.44f, 0.52f), metallic: 0.0f, roughness: 0.94f, normalScale: 0.36f, uvScale: 0.34f, specular: 0.04f);
-        doorVelvetMat.EmissionEnabled = true;
-        doorVelvetMat.Emission = new Color(0.20f, 0.038f, 0.056f);
-        doorVelvetMat.EmissionEnergyMultiplier = 0.30f;
+        var doorVelvetMat = CreatePbrMaterial("pbr_velvet", new Color(0.76f, 0.24f, 0.30f), metallic: 0.0f, roughness: 0.90f, normalScale: 0.42f, uvScale: 0.34f, specular: 0.14f);
         root.AddChild(new MeshInstance3D
         {
             Name = "RightLidWalnutDeck",
@@ -210,15 +207,12 @@ public static class GothicCharacterFactory
         // Symmetrical engraved antique-bronze PBR perimeter trim bars matching the left Match-3 board bezel!
         var plazaBronzeMat = CreatePbrMaterial(
             "pbr_bronze",
-            new Color(0.84f, 0.70f, 0.42f),
-            metallic: 0.62f,
-            roughness: 0.46f,
+            new Color(0.86f, 0.72f, 0.44f),
+            metallic: 0.76f,
+            roughness: 0.38f,
             normalScale: 0.58f,
             uvScale: 0.62f,
-            specular: 0.28f);
-        plazaBronzeMat.EmissionEnabled = true;
-        plazaBronzeMat.Emission = new Color(0.20f, 0.14f, 0.06f);
-        plazaBronzeMat.EmissionEnergyMultiplier = 0.12f;
+            specular: 0.42f);
         var halfFrame = (plazaSize + 0.32f) * 0.5f;
         var trimLen = plazaSize + 0.48f;
         root.AddChild(new MeshInstance3D
@@ -769,11 +763,12 @@ public static class GothicCharacterFactory
 
         var light = new OmniLight3D
         {
-            Position = new Vector3(0f, 0f, 0.85f),
-            LightColor = new Color(1f, 0.58f, 0.20f),
-            LightEnergy = 1.25f,
-            OmniRange = 5.8f,
-            OmniAttenuation = 1.35f
+            Position = new Vector3(0f, 0f, 0.92f),
+            LightColor = new Color(1f, 0.54f, 0.16f),
+            LightEnergy = 2.45f,
+            LightIndirectEnergy = 1.25f,
+            OmniRange = 6.2f,
+            OmniAttenuation = 1.85f
         };
         bRoot.AddChild(light);
         handles.TorchLights.Add(light);
@@ -933,9 +928,9 @@ public static class GothicCharacterFactory
                 float vertex_gems = smoothstep(0.78, 0.98, cos(ang * 6.0)) * smoothstep(0.12, 0.02, abs(hex_r - 0.80));
 
                 float pulse = 0.88 + 0.12 * sin(u_time * 4.2);
-                vec3 bright_edge = mix(u_color, vec3(1.0, 0.98, 0.95), 0.38);
-                vec3 col = mix(u_color, bright_edge, clamp(rim_band * 0.65 + vertex_gems * 0.95, 0.0, 1.0)) * pulse;
-                float alpha = clamp((rim_band * 0.54 + inner_veil + vertex_gems * 0.62) * u_strength, 0.0, 0.78)
+                vec3 bright_edge = u_color * 1.48 + vec3(0.06);
+                vec3 col = mix(u_color * 1.08, bright_edge, clamp(rim_band * 0.72 + vertex_gems * 0.95, 0.0, 1.0)) * pulse;
+                float alpha = clamp((rim_band * 0.62 + inner_veil + vertex_gems * 0.68) * u_strength, 0.0, 0.84)
                             * smoothstep(0.96, 0.82, hex_r);
                 ALBEDO = col;
                 ALPHA = alpha;
@@ -1126,19 +1121,13 @@ public static class GothicCharacterFactory
         const float floorZ = topZ - depth;
         const float wallThick = 0.48f;
 
-        // Weathered warm-charcoal Gothic honed slate/oak study table (ZERO oversaturated neon royal-blue wash!)
-        var deskSlateMat = CreatePbrMaterial("pbr_slate", new Color(0.56f, 0.50f, 0.46f), metallic: 0.0f, roughness: 0.94f, normalScale: 0.95f, uvScale: 0.14f, specular: 0.06f);
-        // Deep-shadowed ebony oak study floorboards beneath the table (specular 0.01 prevents grazing-angle grey sky Fresnel!)
-        var darkFloorMat = CreatePbrMaterial("pbr_walnut", new Color(0.11f, 0.088f, 0.082f), metallic: 0.0f, roughness: 0.96f, normalScale: 0.65f, uvScale: 0.11f, specular: 0.01f);
-        var walnutMat = CreatePbrMaterial("pbr_walnut", new Color(1.0f, 0.88f, 0.78f), metallic: 0.0f, roughness: 0.76f, normalScale: 0.85f, uvScale: 0.34f, specular: 0.18f);
-        walnutMat.EmissionEnabled = true;
-        walnutMat.Emission = new Color(0.12f, 0.075f, 0.050f);
-        walnutMat.EmissionEnergyMultiplier = 0.28f;
-        var plinthMat = CreatePbrMaterial("pbr_walnut", new Color(0.96f, 0.82f, 0.70f), metallic: 0.0f, roughness: 0.76f, normalScale: 0.80f, uvScale: 0.30f, specular: 0.20f);
-        plinthMat.EmissionEnabled = true;
-        plinthMat.Emission = new Color(0.14f, 0.09f, 0.06f);
-        plinthMat.EmissionEnergyMultiplier = 0.32f;
-        var bronzeMat = CreatePbrMaterial("pbr_bronze", new Color(0.90f, 0.77f, 0.50f), metallic: 0.52f, roughness: 0.56f, normalScale: 0.50f, uvScale: 0.40f, specular: 0.20f);
+        // Weathered honed charcoal-slate study table catching grazing moonlight & warm desk candlelight naturally!
+        var deskSlateMat = CreatePbrMaterial("pbr_slate", new Color(0.46f, 0.43f, 0.44f), metallic: 0.0f, roughness: 0.72f, normalScale: 1.15f, uvScale: 0.14f, specular: 0.28f);
+        // Deep-shadowed ebony oak study floorboards beneath the table
+        var darkFloorMat = CreatePbrMaterial("pbr_walnut", new Color(0.08f, 0.065f, 0.062f), metallic: 0.0f, roughness: 0.92f, normalScale: 0.65f, uvScale: 0.11f, specular: 0.06f);
+        var walnutMat = CreatePbrMaterial("pbr_walnut", new Color(0.88f, 0.72f, 0.58f), metallic: 0.0f, roughness: 0.66f, normalScale: 0.88f, uvScale: 0.34f, specular: 0.30f);
+        var plinthMat = CreatePbrMaterial("pbr_walnut", new Color(0.84f, 0.66f, 0.52f), metallic: 0.0f, roughness: 0.68f, normalScale: 0.85f, uvScale: 0.30f, specular: 0.30f);
+        var bronzeMat = CreatePbrMaterial("pbr_bronze", new Color(0.92f, 0.78f, 0.48f), metallic: 0.78f, roughness: 0.36f, normalScale: 0.50f, uvScale: 0.40f, specular: 0.46f);
 
         // 1. Wide Gothic honed slate-stone study table framed cleanly inside the wider study chamber walls (clear desk silhouette in 01-04, full-bleed in 06!)
         var deskTopZ = floorZ - 0.18f;
@@ -1224,11 +1213,11 @@ public static class GothicCharacterFactory
         // 1b. Sculpted AAA Gothic study props resting directly on the slate table outside the wooden box
         BuildStudyTableProps(boxRoot, deskTopZ, bronzeMat);
 
-        // 1b. Rich wide penumbra Contact Ambient Occlusion (AO) grounding the collector's box solidly onto the desk in 05 & 06!
+        // 1b. Subtle penumbra supplement beneath the collector's box (real KeyLight + DeskCandle shadows & Forward+ SSAO now carry primary grounding!)
         var aoMat = new StandardMaterial3D
         {
             AlbedoTexture = CreateSoftBoxAoTexture(),
-            AlbedoColor = new Color(0.01f, 0.008f, 0.016f, 0.96f),
+            AlbedoColor = new Color(0.01f, 0.008f, 0.016f, 0.38f),
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
@@ -1273,12 +1262,9 @@ public static class GothicCharacterFactory
             MaterialOverride = baseLinerMat,
             Position = new Vector3(centerX, centerY, floorZ + 0.14f)
         });
-        // Carved cabinet cornice & baseboard molding material with elongated horizontal wood grain (breaks vertical plinth striping in 08!)
-        var cabinetTrimWoodMat = CreatePbrMaterial("pbr_walnut", new Color(0.68f, 0.50f, 0.38f), metallic: 0.0f, roughness: 0.84f, normalScale: 0.65f, uvScale: 0.18f, specular: 0.12f);
+        // Carved cabinet cornice & baseboard molding material with elongated horizontal wood grain (pure PBR — zero lightbox emission!)
+        var cabinetTrimWoodMat = CreatePbrMaterial("pbr_walnut", new Color(0.74f, 0.54f, 0.40f), metallic: 0.0f, roughness: 0.72f, normalScale: 0.72f, uvScale: 0.18f, specular: 0.26f);
         cabinetTrimWoodMat.Uv1Scale = new Vector3(0.14f, 0.56f, 0.42f);
-        cabinetTrimWoodMat.EmissionEnabled = true;
-        cabinetTrimWoodMat.Emission = new Color(0.09f, 0.055f, 0.035f);
-        cabinetTrimWoodMat.EmissionEnergyMultiplier = 0.24f;
 
         // Solid sculpted lower cabinet plinth molding + recessed paneled inlays + antique-bronze bead trim (ZERO flat striped wood block!)
         boxRoot.AddChild(new MeshInstance3D
@@ -1314,14 +1300,14 @@ public static class GothicCharacterFactory
         var lampConeMat = new StandardMaterial3D
         {
             AlbedoTexture = CreateFeatheredBeamTexture(),
-            AlbedoColor = new Color(1.0f, 0.76f, 0.36f, 0.15f),
+            AlbedoColor = new Color(1.0f, 0.76f, 0.36f, 0.045f),
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             BlendMode = BaseMaterial3D.BlendModeEnum.Add,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled,
             CullMode = BaseMaterial3D.CullModeEnum.Disabled
         };
-        var lampBrassMat = CreatePbrMaterial("pbr_bronze", new Color(0.90f, 0.74f, 0.40f), metallic: 0.66f, roughness: 0.40f, normalScale: 0.35f, uvScale: 0.55f, specular: 0.32f);
+        var lampBrassMat = CreatePbrMaterial("pbr_bronze", new Color(0.92f, 0.76f, 0.42f), metallic: 0.78f, roughness: 0.34f, normalScale: 0.35f, uvScale: 0.55f, specular: 0.46f);
         float[] galleryLampXs = [1.69f, 7.59f, 13.49f];
         for (var li = 0; li < galleryLampXs.Length; li++)
         {
@@ -1337,7 +1323,8 @@ public static class GothicCharacterFactory
             {
                 Mesh = new CylinderMesh { TopRadius = 0.16f, BottomRadius = 0.16f, Height = 2.45f, RadialSegments = 16 },
                 MaterialOverride = lampBrassMat,
-                RotationDegrees = new Vector3(0f, 0f, 90f)
+                RotationDegrees = new Vector3(0f, 0f, 90f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             });
             foreach (var capSign in new[] { -1f, 1f })
             {
@@ -1345,7 +1332,8 @@ public static class GothicCharacterFactory
                 {
                     Mesh = new SphereMesh { Radius = 0.15f, Height = 0.30f, RadialSegments = 10, Rings = 6 },
                     MaterialOverride = lampBrassMat,
-                    Position = new Vector3(capSign * 1.25f, 0f, 0f)
+                    Position = new Vector3(capSign * 1.25f, 0f, 0f),
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
                 });
                 // Twin curved mounting stems anchoring the hood cleanly into the top mahogany cornice wall
                 lampRoot.AddChild(new MeshInstance3D
@@ -1353,7 +1341,8 @@ public static class GothicCharacterFactory
                     Mesh = new CylinderMesh { TopRadius = 0.045f, BottomRadius = 0.055f, Height = 0.44f, RadialSegments = 8 },
                     MaterialOverride = lampBrassMat,
                     Position = new Vector3(capSign * 0.72f, 0.22f, 0.14f),
-                    RotationDegrees = new Vector3(32f, 0f, 0f)
+                    RotationDegrees = new Vector3(32f, 0f, 0f),
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
                 });
             }
             // Warm glowing antique-amber diffuser bar nestled beneath the brass hood
@@ -1364,24 +1353,40 @@ public static class GothicCharacterFactory
                 Position = new Vector3(0f, -0.11f, -0.05f),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             });
-            // Subtle feathered warm golden spotlight cone descending gently onto the velvet shelves below!
+            // Subtle feathered dust haze right under the brass lamp hood
             lampRoot.AddChild(new MeshInstance3D
             {
-                Mesh = new QuadMesh { Size = new Vector2(4.4f, 3.6f) },
+                Mesh = new QuadMesh { Size = new Vector2(4.0f, 3.0f) },
                 MaterialOverride = lampConeMat,
-                Position = new Vector3(0f, -1.75f, -0.85f),
+                Position = new Vector3(0f, -1.55f, -0.80f),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             });
+            // REAL shadow-casting museum gallery SpotLight3D mounted right at the front lip of the brass picture lamp hood,
+            // raking warmly down across ALL 4 rosewood shelves & casting genuine physical shelf-overhang shadows!
+            var spotOrigin = new Vector3(0f, -0.35f, 1.85f);
+            var spotAim = new Vector3(0f, -5.2f, -3.4f);
+            lampRoot.AddChild(new SpotLight3D
+            {
+                Name = $"ShopGallerySpot_{li}",
+                Transform = new Transform3D(Basis.LookingAt((spotAim - spotOrigin).Normalized(), new Vector3(0f, 0f, 1f)), spotOrigin),
+                LightColor = new Color(1.0f, 0.80f, 0.46f),
+                LightEnergy = 0f,
+                LightIndirectEnergy = 1.75f,
+                LightVolumetricFogEnergy = 0.42f,
+                LightSize = 0.34f,
+                SpotRange = 20.5f,
+                SpotAttenuation = 1.10f,
+                SpotAngle = 72.0f,
+                SpotAngleAttenuation = 1.02f,
+                ShadowEnabled = true,
+                ShadowBias = 0.03f,
+                ShadowNormalBias = 1.0f,
+                ShadowBlur = 1.8f
+            });
         }
-        // Three sculpted lower apothecary drawers with warm burnished-brass top bevel rails & gleaming pull knobs (crisp craftsmanship in 08!)
-        var drawerWoodMat = CreatePbrMaterial("pbr_walnut", new Color(0.76f, 0.58f, 0.44f), metallic: 0.0f, roughness: 0.78f, normalScale: 0.68f, uvScale: 0.45f, specular: 0.22f);
-        drawerWoodMat.EmissionEnabled = true;
-        drawerWoodMat.Emission = new Color(0.11f, 0.068f, 0.042f);
-        drawerWoodMat.EmissionEnergyMultiplier = 0.26f;
-        var drawerBrassMat = CreatePbrMaterial("pbr_bronze", new Color(0.98f, 0.84f, 0.50f), metallic: 0.68f, roughness: 0.34f, normalScale: 0.35f, uvScale: 0.55f, specular: 0.42f);
-        drawerBrassMat.EmissionEnabled = true;
-        drawerBrassMat.Emission = new Color(0.45f, 0.32f, 0.12f);
-        drawerBrassMat.EmissionEnergyMultiplier = 0.18f;
+        // Three sculpted lower apothecary drawers with warm burnished-brass top bevel rails & gleaming pull knobs (pure PBR!)
+        var drawerWoodMat = CreatePbrMaterial("pbr_walnut", new Color(0.76f, 0.56f, 0.42f), metallic: 0.0f, roughness: 0.72f, normalScale: 0.70f, uvScale: 0.45f, specular: 0.26f);
+        var drawerBrassMat = CreatePbrMaterial("pbr_bronze", new Color(0.96f, 0.82f, 0.46f), metallic: 0.78f, roughness: 0.34f, normalScale: 0.35f, uvScale: 0.55f, specular: 0.48f);
         float[] plinthPanels = [-1.45f, 5.55f, 12.55f];
         foreach (var ppx in plinthPanels)
         {
@@ -1453,13 +1458,10 @@ public static class GothicCharacterFactory
             });
         }
 
-        // 4. 4 watertight chamfered dark-walnut 3D interior walls with object-local horizontal plank grain running along the beam length (ZERO cross-grain vertical stripes in 05/06/08!)
-        var walnutHorizMat = CreatePbrMaterial("pbr_walnut", new Color(0.80f, 0.68f, 0.58f), metallic: 0.0f, roughness: 0.89f, normalScale: 0.86f, uvScale: 0.32f, specular: 0.08f);
+        // 4. 4 watertight chamfered dark-walnut 3D interior walls with object-local horizontal plank grain (pure PBR — zero constant emission!)
+        var walnutHorizMat = CreatePbrMaterial("pbr_walnut", new Color(0.80f, 0.66f, 0.54f), metallic: 0.0f, roughness: 0.74f, normalScale: 0.88f, uvScale: 0.32f, specular: 0.24f);
         walnutHorizMat.Uv1WorldTriplanar = false;
         walnutHorizMat.Uv1Scale = new Vector3(0.46f, 0.18f, 0.32f);
-        walnutHorizMat.EmissionEnabled = true;
-        walnutHorizMat.Emission = new Color(0.08f, 0.048f, 0.032f);
-        walnutHorizMat.EmissionEnergyMultiplier = 0.16f;
         var wallMidZ = topZ - depth * 0.5f;
         boxRoot.AddChild(new MeshInstance3D
         {
@@ -1815,35 +1817,32 @@ public static class GothicCharacterFactory
             }
         }
 
-        // 6. Warm golden interior lanterns (BoxLeftWingLight placed INSIDE shining LEFT directly onto the open Left Door — 1:1 door symmetry!)
+        // 6. Soft recessed interior cabinet bounce light + warm lower-shelf brass lip bounce (harmonizes Rows 3-4 velvet alcoves with stocked cards!)
         var interiorLight = new OmniLight3D
         {
             Name = "BoxInteriorLight",
-            Position = new Vector3(centerX + 0.6f, centerY, 0.25f),
-            LightColor = new Color(1.0f, 0.86f, 0.60f),
+            Position = new Vector3(centerX, centerY + 0.4f, 4.1f),
+            LightColor = new Color(1.0f, 0.82f, 0.54f),
             LightEnergy = 0f,
-            OmniRange = 28.0f,
-            OmniAttenuation = 0.95f
+            LightIndirectEnergy = 1.45f,
+            OmniRange = 26.0f,
+            OmniAttenuation = 1.25f
         };
         boxRoot.AddChild(interiorLight);
-        boxRoot.AddChild(new OmniLight3D
+        float[] lowerBounceXs = [1.8f, 10.6f];
+        for (var bi = 0; bi < lowerBounceXs.Length; bi++)
         {
-            Name = "BoxLeftWingLight",
-            Position = new Vector3(1.2f, centerY, 5.4f),
-            LightColor = new Color(1.0f, 0.80f, 0.50f),
-            LightEnergy = 0f,
-            OmniRange = 28.0f,
-            OmniAttenuation = 0.72f
-        });
-        boxRoot.AddChild(new OmniLight3D
-        {
-            Name = "BoxRightWingLight",
-            Position = new Vector3(11.4f, centerY, 4.8f),
-            LightColor = new Color(1.0f, 0.80f, 0.50f),
-            LightEnergy = 0f,
-            OmniRange = 24.0f,
-            OmniAttenuation = 0.88f
-        });
+            boxRoot.AddChild(new OmniLight3D
+            {
+                Name = $"ShopLowerBounce_{bi}",
+                Position = new Vector3(lowerBounceXs[bi], centerY - 2.35f, floorZ + 2.25f),
+                LightColor = new Color(1.0f, 0.78f, 0.44f),
+                LightEnergy = 0f,
+                LightIndirectEnergy = 1.25f,
+                OmniRange = 14.5f,
+                OmniAttenuation = 1.35f
+            });
+        }
         return interiorLight;
     }
 
@@ -1894,13 +1893,14 @@ public static class GothicCharacterFactory
         AddShadowBar("WinWallTop", new Vector3(64f, 11f, 0.35f), new Vector3(0f, 18.5f, 0f), Vector3.Zero);
         AddShadowBar("WinWallBottom", new Vector3(64f, 11f, 0.35f), new Vector3(0f, -18.5f, 0f), Vector3.Zero);
 
-        // Slender Gothic cathedral mullions + pointed-arch corner tracery framing the desk & box edges
-        AddShadowBar("WinMullionLeft", new Vector3(0.28f, 22f, 0.22f), new Vector3(-10.2f, 0f, 0f), Vector3.Zero);
-        AddShadowBar("WinMullionRight", new Vector3(0.28f, 22f, 0.22f), new Vector3(10.2f, 0f, 0f), Vector3.Zero);
-        AddShadowBar("WinTransomTop", new Vector3(32f, 0.26f, 0.22f), new Vector3(0f, 6.8f, 0f), Vector3.Zero);
-        AddShadowBar("WinTransomBottom", new Vector3(32f, 0.24f, 0.22f), new Vector3(0f, -7.2f, 0f), Vector3.Zero);
-        AddShadowBar("WinArchL", new Vector3(0.42f, 10.5f, 0.22f), new Vector3(-13.4f, 8.8f, 0f), new Vector3(0f, 0f, -34f));
-        AddShadowBar("WinArchR", new Vector3(0.42f, 10.5f, 0.22f), new Vector3(13.4f, 8.8f, 0f), new Vector3(0f, 0f, 34f));
+        // Slender Gothic cathedral mullions + pointed-arch corner tracery framing the outer slate desk margins
+        // (keeps the velvet tabletop in 01-03 AND all 64 Match-3 gems in 06 100% free of diagonal shadow seams!)
+        AddShadowBar("WinMullionLeft", new Vector3(0.28f, 24f, 0.22f), new Vector3(-15.4f, 0f, 0f), Vector3.Zero);
+        AddShadowBar("WinMullionRight", new Vector3(0.28f, 24f, 0.22f), new Vector3(14.8f, 0f, 0f), Vector3.Zero);
+        AddShadowBar("WinTransomTop", new Vector3(36f, 0.26f, 0.22f), new Vector3(0f, 11.4f, 0f), Vector3.Zero);
+        AddShadowBar("WinTransomBottom", new Vector3(36f, 0.24f, 0.22f), new Vector3(0f, -11.4f, 0f), Vector3.Zero);
+        AddShadowBar("WinArchL", new Vector3(0.42f, 11.5f, 0.22f), new Vector3(-16.8f, 10.6f, 0f), new Vector3(0f, 0f, -34f));
+        AddShadowBar("WinArchR", new Vector3(0.42f, 11.5f, 0.22f), new Vector3(16.8f, 10.6f, 0f), new Vector3(0f, 0f, 34f));
 
         // Twin billowing curtain strips (left & right window edges) animated by occasional night gusts
         var leftCurtains = new List<MeshInstance3D>(4);
@@ -2026,7 +2026,7 @@ public static class GothicCharacterFactory
         var deskPropShadowMat = new StandardMaterial3D
         {
             AlbedoTexture = CreateRadialGlowTexture(),
-            AlbedoColor = new Color(0.006f, 0.004f, 0.010f, 0.90f),
+            AlbedoColor = new Color(0.006f, 0.004f, 0.010f, 0.26f),
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
@@ -2282,11 +2282,18 @@ public static class GothicCharacterFactory
         candleRoot.AddChild(new OmniLight3D
         {
             Name = "DeskCandleLight",
-            Position = new Vector3(1.35f, 0.35f, 2.85f),
-            LightColor = new Color(1.0f, 0.58f, 0.20f),
-            LightEnergy = 3.75f,
-            OmniRange = 22.0f,
-            OmniAttenuation = 0.82f
+            Position = new Vector3(0.18f, 0.04f, 1.62f),
+            LightColor = new Color(1.0f, 0.54f, 0.16f),
+            LightEnergy = 5.2f,
+            LightIndirectEnergy = 1.45f,
+            LightVolumetricFogEnergy = 1.25f,
+            LightSize = 0.18f,
+            OmniRange = 16.5f,
+            OmniAttenuation = 1.85f,
+            ShadowEnabled = true,
+            ShadowBias = 0.03f,
+            ShadowNormalBias = 0.95f,
+            ShadowBlur = 1.55f
         });
 
         // Two hand-carved walnut & forged-steel Vampire-Hunter crossbow bolts tucked cleanly OUTSIDE the box corner footprint (ZERO clipping in 06!)
@@ -2533,7 +2540,7 @@ public static class GothicCharacterFactory
             MaterialOverride = agedPaperMat,
             Position = new Vector3(0.09f, 0f, 0f)
         });
-        // 5 raised silver spine ribs + twin silver clasps
+        // 5 raised silver spine ribs + twin silver clasps (lit naturally by KeyLight, WindowMoonSpotLight & Indoor ReflectionProbe!)
         for (var r = -2; r <= 2; r++)
         {
             bookRoot.AddChild(new MeshInstance3D
@@ -2543,16 +2550,6 @@ public static class GothicCharacterFactory
                 Position = new Vector3(-1.46f, r * 0.74f, 0.01f)
             });
         }
-        // Crisp moonlit rim catchlight lifting the right velvet flank & silver-bound indigo ledger cleanly out of shadow crush across 01-06!
-        propsRoot.AddChild(new OmniLight3D
-        {
-            Name = "RightDeskAccentLight",
-            Position = new Vector3(19.2f, -3.2f, deskTopZ + 4.8f),
-            LightColor = new Color(0.86f, 0.91f, 1.0f),
-            LightEnergy = 2.45f,
-            OmniRange = 15.5f,
-            OmniAttenuation = 1.05f
-        });
         bookRoot.AddChild(new MeshInstance3D
         {
             Mesh = CreateBeveledBoxMesh(new Vector3(0.48f, 0.30f, 0.54f), 0.035f),

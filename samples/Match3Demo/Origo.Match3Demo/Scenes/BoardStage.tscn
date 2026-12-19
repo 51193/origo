@@ -10,44 +10,57 @@ roughness = 0.88
 clearcoat_enabled = false
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat_stage"]
-sky_top_color = Color(0.18, 0.21, 0.30, 1)
-sky_horizon_color = Color(0.32, 0.32, 0.40, 1)
-sky_curve = 0.28
-ground_bottom_color = Color(0.12, 0.09, 0.09, 1)
-ground_horizon_color = Color(0.24, 0.19, 0.18, 1)
-ground_curve = 0.18
+sky_top_color = Color(0.07, 0.09, 0.16, 1)
+sky_horizon_color = Color(0.14, 0.16, 0.24, 1)
+sky_curve = 0.25
+ground_bottom_color = Color(0.05, 0.035, 0.04, 1)
+ground_horizon_color = Color(0.11, 0.08, 0.08, 1)
+ground_curve = 0.2
 
 [sub_resource type="Sky" id="Sky_stage"]
 sky_material = SubResource("SkyMat_stage")
 
 [sub_resource type="Environment" id="Env_stage"]
 background_mode = 1
-background_color = Color(0.042, 0.038, 0.052, 1)
+background_color = Color(0.018, 0.015, 0.024, 1)
 sky = SubResource("Sky_stage")
 ambient_light_source = 3
-ambient_light_color = Color(0.46, 0.43, 0.47, 1)
-ambient_light_energy = 0.82
+ambient_light_color = Color(0.20, 0.22, 0.30, 1)
+ambient_light_sky_contribution = 0.65
+ambient_light_energy = 0.24
 reflected_light_source = 2
 tonemap_mode = 3
-tonemap_exposure = 1.06
+tonemap_exposure = 1.04
+tonemap_white = 6.0
 ssao_enabled = true
-ssao_radius = 1.35
-ssao_intensity = 1.45
-ssao_power = 1.4
+ssao_radius = 0.72
+ssao_intensity = 2.4
+ssao_power = 1.65
+ssao_detail = 0.65
+ssao_horizon = 0.08
+ssao_light_affect = 0.32
+ssil_enabled = true
+ssil_radius = 3.2
+ssil_intensity = 1.2
+ssil_sharpness = 0.78
+ssil_normal_rejection = 1.0
 glow_enabled = true
-glow_intensity = 0.34
-glow_strength = 0.56
-glow_bloom = 0.08
-glow_blend_mode = 0
-glow_hdr_threshold = 1.06
-glow_hdr_scale = 1.18
-fog_enabled = true
-fog_mode = 1
-fog_light_color = Color(0.06, 0.07, 0.13, 1)
-fog_light_energy = 0.72
-fog_density = 0.28
-fog_depth_begin = 29.0
-fog_depth_end = 56.0
+glow_normalized = true
+glow_intensity = 0.42
+glow_strength = 0.72
+glow_bloom = 0.06
+glow_blend_mode = 1
+glow_hdr_threshold = 1.15
+glow_hdr_scale = 1.4
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.0028
+volumetric_fog_albedo = Color(0.68, 0.78, 0.96, 1)
+volumetric_fog_emission = Color(0.0, 0.0, 0.0, 1)
+volumetric_fog_emission_energy = 0.0
+volumetric_fog_anisotropy = 0.46
+volumetric_fog_length = 44.0
+volumetric_fog_detail_spread = 1.65
+volumetric_fog_sky_affect = 0.0
 
 [node name="BoardStage" type="Node3D"]
 
@@ -60,23 +73,19 @@ current = true
 fov = 41.5
 
 [node name="KeyLight" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.774, 0.3296, -0.5406, 0, 0.8538, 0.5206, 0.6332, -0.4029, 0.6608, -6, 7, 10)
-light_color = Color(0.84, 0.89, 0.98, 1)
-light_energy = 1.24
+transform = Transform3D(0.9221, -0.2863, -0.26, 0.3869, 0.6825, 0.6201, 0, -0.6724, 0.7401, 2.5, 13.5, 15)
+light_color = Color(0.76, 0.86, 1, 1)
+light_energy = 1.85
+light_indirect_energy = 1.15
+light_volumetric_fog_energy = 1.85
+light_angular_distance = 3.4
 shadow_enabled = true
-shadow_opacity = 0.36
-shadow_bias = 0.04
-shadow_blur = 3.8
-
-[node name="FillLight" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.866025, 0.25, -0.433013, 0, 0.866025, 0.5, 0.5, -0.433013, 0.75, -5, -3, 6)
-light_color = Color(0.76, 0.68, 0.60, 1)
-light_energy = 0.52
-
-[node name="RimLight" type="DirectionalLight3D" parent="."]
-transform = Transform3D(-0.866025, 0.25, -0.433013, 0, 0.866025, 0.5, 0.5, 0.433013, -0.75, -4, 5, -6)
-light_color = Color(0.72, 0.76, 0.88, 1)
-light_energy = 0.46
+shadow_bias = 0.03
+shadow_normal_bias = 1.2
+shadow_opacity = 0.88
+shadow_blur = 1.4
+directional_shadow_mode = 2
+directional_shadow_max_distance = 52.0
 
 [node name="BoardFrame" type="MeshInstance3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.52)
