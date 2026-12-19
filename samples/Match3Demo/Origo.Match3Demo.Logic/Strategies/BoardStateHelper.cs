@@ -72,7 +72,10 @@ public static class BoardStateHelper
             .SetInt(Match3Keys.TileSpecial, (int)special)
             .SetBool(Match3Keys.TileSelected, false)
             .SetBool(Match3Keys.TileClearing, false)
-            .SetBool(Match3Keys.TileCleared, false);
+            .SetBool(Match3Keys.TileCleared, false)
+            .SetBool(Match3Keys.TileLocked, false)
+            .SetInt(Match3Keys.TileLockLayers, 0)
+            .SetBool(Match3Keys.TileBloodstone, false);
 
         var specialStrategy = Match3Keys.SpecialStrategyFor(special);
         if (specialStrategy is not null)
@@ -275,11 +278,29 @@ public static class BoardStateHelper
         return pending.Count > 0;
     }
 
-    /// <summary>Returns true when the post-stage Black Market Shop overlay is currently open.</summary>
-    public static bool IsShopOpen(ISndEntity anyEntity)
+    /// <summary>Returns true when the player has explicitly paused the active battle.</summary>
+    public static bool IsBattlePaused(ISndEntity anyEntity)
     {
         ArgumentNullException.ThrowIfNull(anyEntity);
         var battle = anyEntity.OwningSession.FindByName(Match3Keys.BattleEntityName);
-        return battle is not null && battle.TryGetData<bool>(Match3Keys.BattleShopOpen).value;
+        return battle is not null && battle.TryGetData<bool>(Match3Keys.BattlePaused).value;
+    }
+
+    /// <summary>
+    ///     Returns true when the Match-3 board is actively playable (not in Main Menu,
+    ///     Shop, Augment Draft, Pause, Game Over, or Victory).
+    /// </summary>
+    public static bool IsActiveCombatPlayable(ISndEntity anyEntity)
+    {
+        ArgumentNullException.ThrowIfNull(anyEntity);
+        var battle = anyEntity.OwningSession.FindByName(Match3Keys.BattleEntityName);
+        if (battle is null)
+            return true;
+
+        return battle.TryGetData<bool>(Match3Keys.BattleStarted).value
+            && !battle.TryGetData<bool>(Match3Keys.BattlePaused).value
+            && !battle.TryGetData<bool>(Match3Keys.BattleGameOver).value
+            && !battle.TryGetData<bool>(Match3Keys.BattleVictory).value
+            && !IsDraftPending(battle);
     }
 }

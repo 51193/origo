@@ -148,4 +148,77 @@ public sealed class BattleLogicTests
         Assert.Equal(2, ArsenalCatalog.StarForCopies(2));
         Assert.Equal(3, ArsenalCatalog.StarForCopies(4));
     }
+
+    [Fact]
+    public void Knockback_EnforcesBossEliteResistance_MobAdaptation_AndInArenaClamp()
+    {
+        // 1. Bosses have heavy knockback resistance, per-hit cap, poise immunity under spam, and NEVER leave visible arena bounds.
+        var boss = BattleRules.CreateBoss(id: 50, stage: 6);
+        boss.PosX = 4.9f;
+        boss.PosY = 0f;
+        boss.SyncDistance();
+        var bossList = new List<BattleEnemyState> { boss };
+
+        var distBefore = boss.Distance;
+        BattleRules.KnockbackAll(bossList, amount: 3.5f);
+        var firstBossPush = boss.Distance - distBefore;
+        Assert.InRange(firstBossPush, 0.05f, Match3Balance.BossMaxKnockbackPerHit + 0.001f);
+        Assert.True(boss.Distance <= BattleRules.BossMaxKnockbackRadius + 0.001f);
+
+        // Repeated heavy blasts must rapidly diminish and NEVER push the Boss past BossMaxKnockbackRadius (off-map).
+        for (var i = 0; i < 8; i++)
+            BattleRules.KnockbackAll(bossList, amount: 3.5f);
+        Assert.True(boss.Distance <= BattleRules.BossMaxKnockbackRadius + 0.001f);
+        Assert.True(System.MathF.Abs(boss.PosX) <= BattleRules.BossMaxKnockbackRadius + 0.001f);
+
+        // Once fatigue crosses Boss poise threshold, subsequent combat knockbacks push 0 until fatigue decays.
+        boss.PosX = 3.0f;
+        boss.PosY = 0f;
+        boss.SyncDistance();
+        BattleRules.KnockbackClosest(bossList, amount: 2.0f);
+        Assert.Equal(3.0f, boss.Distance, precision: 3);
+
+        // 2. Elites take significantly reduced knockback compared to fresh normal mobs.
+        var elite = new BattleEnemyState { Id = 60, Kind = BattleEnemyKind.Golem, Hp = 500, MaxHp = 500, PosX = 2.0f, PosY = 0f, IsElite = true };
+        var mob = new BattleEnemyState { Id = 61, Kind = BattleEnemyKind.Goblin, Hp = 500, MaxHp = 500, PosX = 2.0f, PosY = 0f };
+        elite.SyncDistance();
+        mob.SyncDistance();
+
+        BattleRules.KnockbackAll([elite, mob], amount: 1.0f);
+        var elitePush = elite.Distance - 2.0f;
+        var mobPush1 = mob.Distance - 2.0f;
+        Assert.True(elitePush < mobPush1 * 0.5f, $"Expected Elite push ({elitePush:F3}) < 50% of normal mob push ({mobPush1:F3}).");
+
+        // 3. Normal mobs exhibit progressive knockback adaptation (diminishing returns) under repeated knockback hits.
+        mob.PosX = 2.0f;
+        mob.PosY = 0f;
+        mob.SyncDistance();
+        BattleRules.KnockbackClosest([mob], amount: 1.0f);
+        var mobPush2 = mob.Distance - 2.0f;
+        mob.PosX = 2.0f;
+        mob.PosY = 0f;
+        mob.SyncDistance();
+        BattleRules.KnockbackClosest([mob], amount: 1.0f);
+        var mobPush3 = mob.Distance - 2.0f;
+        Assert.True(mobPush2 < mobPush1 && mobPush3 < mobPush2,
+            $"Expected diminishing knockback pushes: {mobPush1:F3} > {mobPush2:F3} > {mobPush3:F3}.");
+
+        // 4. KnockbackFatigue persists cleanly across Save/Load serialization and slowly decays during AdvanceEnemies.
+        var roundTrip = BattleRules.DeserializeEnemies(BattleRules.SerializeEnemies([mob]));
+        Assert.Equal(mob.KnockbackFatigue, roundTrip[0].KnockbackFatigue, precision: 4);
+        var fatigueBefore = roundTrip[0].KnockbackFatigue;
+        BattleRules.AdvanceEnemies(roundTrip, deltaSeconds: 2.0f, speedMultiplier: 0f);
+        Assert.True(roundTrip[0].KnockbackFatigue < fatigueBefore);
+    }
+
+    [Fact]
+    public void LateGameHordeScaling_SupportsVampireSurvivorsSwarmDensity()
+    {
+        Assert.True(Match3Keys.BattleMaxConcurrentEnemies >= 60);
+        Assert.True(BattleRules.EnemyQuotaForStage(7) >= 100);
+        Assert.True(BattleRules.EnemyQuotaForStage(8) >= 120);
+        Assert.True(BattleRules.PackSizeForStage(8, ascension: 0) >= 10);
+        Assert.True(BattleRules.PackSizeForStage(8, ascension: 10) > BattleRules.PackSizeForStage(8, ascension: 0));
+        Assert.True(BattleRules.SpawnIntervalForWave(8, ascension: 0) < BattleRules.SpawnIntervalForWave(1, ascension: 0));
+    }
 }

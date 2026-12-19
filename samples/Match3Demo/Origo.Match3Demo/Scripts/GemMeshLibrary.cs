@@ -33,7 +33,6 @@ public static class GemMeshLibrary
     private static Mesh? _colorRingPrimaryMesh;
     private static Mesh? _colorRingSecondaryMesh;
     private static Mesh? _selectionRingMesh;
-    private static Mesh? _curseCageMesh;
     private static Mesh? _shardMesh;
     private static readonly System.Collections.Generic.Dictionary<string, Texture2D?> _gemTextureCache = new(StringComparer.Ordinal);
 
@@ -52,7 +51,6 @@ public static class GemMeshLibrary
         Release(ref _colorRingPrimaryMesh);
         Release(ref _colorRingSecondaryMesh);
         Release(ref _selectionRingMesh);
-        Release(ref _curseCageMesh);
         Release(ref _shardMesh);
 
         ClearDictionary(_gemTextureCache);
@@ -146,9 +144,6 @@ public static class GemMeshLibrary
         RingSegments = 12
     });
 
-    /// <summary>Returns the crossed dark-violet cursed iron cage mesh for locked gems.</summary>
-    public static Mesh GetCurseCageMesh() => GetOrCreate(ref _curseCageMesh, BuildCurseCageMesh);
-
     /// <summary>Returns primary and secondary ornament meshes for a special tile.</summary>
     public static (Mesh? Primary, Mesh? Secondary) GetSpecialOrnamentMeshes(SpecialKind special) => special switch
     {
@@ -166,47 +161,6 @@ public static class GemMeshLibrary
             GetOrCreate(ref _colorRingSecondaryMesh, static () => new TorusMesh { InnerRadius = 0.48f, OuterRadius = 0.53f, Rings = 28, RingSegments = 10 })),
         _ => (null, null)
     };
-
-    /// <summary>Creates a polished PBR gemstone material with clearcoat and rim highlights.</summary>
-    public static StandardMaterial3D CreateGemMaterial(int colorIndex, SpecialKind special)
-    {
-        if (special == SpecialKind.ColorBomb)
-        {
-            return new StandardMaterial3D
-            {
-                AlbedoColor = new Color(0.92f, 0.92f, 0.96f),
-                Metallic = 0.76f,
-                Roughness = 0.14f,
-                ClearcoatEnabled = true,
-                Clearcoat = 0.85f,
-                ClearcoatRoughness = 0.08f,
-                RimEnabled = true,
-                Rim = 0.55f,
-                RimTint = 0.75f,
-                EmissionEnabled = true,
-                Emission = new Color(0.88f, 0.52f, 0.95f),
-                EmissionEnergyMultiplier = 0.92f
-            };
-        }
-
-        var baseColor = GetGemColor(colorIndex);
-        var isSpecial = special != SpecialKind.None;
-        return new StandardMaterial3D
-        {
-            AlbedoColor = baseColor,
-            Metallic = isSpecial ? 0.30f : 0.20f,
-            Roughness = isSpecial ? 0.15f : 0.18f,
-            ClearcoatEnabled = true,
-            Clearcoat = 0.72f,
-            ClearcoatRoughness = 0.12f,
-            RimEnabled = true,
-            Rim = 0.38f,
-            RimTint = 0.40f,
-            EmissionEnabled = true,
-            Emission = baseColor,
-            EmissionEnergyMultiplier = isSpecial ? 0.34f : 0.06f
-        };
-    }
 
     /// <summary>Creates an emissive metallic material for special tile ornaments.</summary>
     public static StandardMaterial3D CreateOrnamentMaterial(Color color, float emissionEnergy = 0.85f) => new()
@@ -230,23 +184,21 @@ public static class GemMeshLibrary
 
         var cellLightMat = new StandardMaterial3D
         {
-            AlbedoColor = new Color(0.11f, 0.14f, 0.23f),
-            Metallic = 0.38f,
-            Roughness = 0.36f,
-            ClearcoatEnabled = true,
-            Clearcoat = 0.35f
+            AlbedoColor = new Color(0.062f, 0.056f, 0.074f),
+            Metallic = 0.14f,
+            Roughness = 0.76f,
+            ClearcoatEnabled = false
         };
 
         var cellDarkMat = new StandardMaterial3D
         {
-            AlbedoColor = new Color(0.075f, 0.095f, 0.165f),
-            Metallic = 0.42f,
-            Roughness = 0.32f,
-            ClearcoatEnabled = true,
-            Clearcoat = 0.45f
+            AlbedoColor = new Color(0.040f, 0.036f, 0.048f),
+            Metallic = 0.16f,
+            Roughness = 0.80f,
+            ClearcoatEnabled = false
         };
 
-        var cellMesh = new BoxMesh { Size = new Vector3(cellSize * 0.91f, cellSize * 0.91f, 0.14f) };
+        var cellMesh = new BoxMesh { Size = new Vector3(cellSize * 0.92f, cellSize * 0.92f, 0.08f) };
 
         for (var y = 0; y < height; y++)
         {
@@ -258,58 +210,343 @@ public static class GemMeshLibrary
                     Name = $"Cell_{x}_{y}",
                     Mesh = cellMesh,
                     MaterialOverride = ((x + y) & 1) == 0 ? cellLightMat : cellDarkMat,
-                    Position = new Vector3(wx, wy, -0.36f)
+                    Position = new Vector3(wx, wy, -0.39f)
                 };
                 decorRoot.AddChild(tileSlot);
             }
         }
 
-        // Metallic trim bars framing the board perimeter.
-        var spanX = width * cellSize + 0.46f;
-        var spanY = height * cellSize + 0.46f;
-        var trimMat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.55f, 0.48f, 0.34f),
-            Metallic = 0.82f,
-            Roughness = 0.24f,
-            ClearcoatEnabled = true,
-            Clearcoat = 0.6f,
-            EmissionEnabled = true,
-            Emission = new Color(0.32f, 0.26f, 0.16f),
-            EmissionEnergyMultiplier = 0.22f
-        };
+        // Engraved antique-bronze PBR perimeter trim with real metallic grain & patina (eliminates flat matte-yellow bars!)
+        var spanX = width * cellSize + 0.44f;
+        var spanY = height * cellSize + 0.44f;
+        var trimMat = GothicCharacterFactory.CreatePbrMaterial(
+            "pbr_bronze",
+            new Color(0.88f, 0.74f, 0.44f),
+            metallic: 0.76f,
+            roughness: 0.38f,
+            normalScale: 0.58f,
+            uvScale: 0.62f,
+            specular: 0.42f);
 
-        var hBarMesh = new BoxMesh { Size = new Vector3(spanX + 0.18f, 0.14f, 0.32f) };
-        var vBarMesh = new BoxMesh { Size = new Vector3(0.14f, spanY + 0.18f, 0.32f) };
+        var hBarMesh = new BoxMesh { Size = new Vector3(spanX + 0.16f, 0.15f, 0.34f) };
+        var vBarMesh = new BoxMesh { Size = new Vector3(0.15f, spanY + 0.16f, 0.34f) };
 
-        decorRoot.AddChild(new MeshInstance3D
-        {
-            Name = "TrimTop",
-            Mesh = hBarMesh,
-            MaterialOverride = trimMat,
-            Position = new Vector3(0f, spanY * 0.5f, -0.34f)
-        });
         decorRoot.AddChild(new MeshInstance3D
         {
             Name = "TrimBottom",
             Mesh = hBarMesh,
             MaterialOverride = trimMat,
-            Position = new Vector3(0f, -spanY * 0.5f, -0.34f)
+            Position = new Vector3(0f, -spanY * 0.5f, -0.20f)
         });
         decorRoot.AddChild(new MeshInstance3D
         {
             Name = "TrimLeft",
             Mesh = vBarMesh,
             MaterialOverride = trimMat,
-            Position = new Vector3(-spanX * 0.5f, 0f, -0.34f)
+            Position = new Vector3(-spanX * 0.5f, 0f, -0.20f)
         });
         decorRoot.AddChild(new MeshInstance3D
         {
             Name = "TrimRight",
             Mesh = vBarMesh,
             MaterialOverride = trimMat,
-            Position = new Vector3(spanX * 0.5f, 0f, -0.34f)
+            Position = new Vector3(spanX * 0.5f, 0f, -0.20f)
         });
+
+        // Sculpted jeweler's tray bottom corner brass clasps & domed pins framing the 8x8 gemstone well
+        var trayClaspMesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(0.46f, 0.46f, 0.38f), 0.04f);
+        var trayPinMesh = new SphereMesh { Radius = 0.052f, Height = 0.104f, RadialSegments = 8, Rings = 5 };
+        foreach (var signX in new[] { -1f, 1f })
+        {
+            decorRoot.AddChild(new MeshInstance3D
+            {
+                Name = signX < 0f ? "TrayCornerClaspBL" : "TrayCornerClaspBR",
+                Mesh = trayClaspMesh,
+                MaterialOverride = trimMat,
+                Position = new Vector3(signX * (spanX * 0.5f - 0.02f), -spanY * 0.5f + 0.02f, -0.19f)
+            });
+            decorRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = trayPinMesh,
+                MaterialOverride = trimMat,
+                Position = new Vector3(signX * (spanX * 0.5f - 0.02f), -spanY * 0.5f + 0.02f, 0.02f)
+            });
+        }
+
+        BuildGemDispenserChute(decorRoot, width, cellSize, spanX, spanY, trimMat);
+    }
+
+    /// <summary>
+    ///     Builds a sculpted 3D Gothic mechanical gem dispenser chute along the top edge of the
+    ///     Match-3 tray (recessed dark aperture, angled dark-walnut feeder hood, overhanging
+    ///     burnished-bronze visor lip, per-column guide fins, and subtle interior slit glow) so
+    ///     newly refilled gemstones physically emerge from inside the wooden collector's box.
+    /// </summary>
+    private static void BuildGemDispenserChute(
+        Node3D decorRoot,
+        int width,
+        float cellSize,
+        float spanX,
+        float spanY,
+        StandardMaterial3D trimMat)
+    {
+        var chuteRoot = new Node3D { Name = "GemDispenserChute" };
+        decorRoot.AddChild(chuteRoot);
+
+        var topY = spanY * 0.5f;
+        var slotSpanW = width * cellSize + 0.12f;
+
+        var chuteVoidMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.010f, 0.008f, 0.014f),
+            Metallic = 0.05f,
+            Roughness = 0.96f
+        };
+        var chuteHoodWoodMat = GothicCharacterFactory.CreatePbrMaterial(
+            "pbr_walnut",
+            new Color(0.76f, 0.60f, 0.48f),
+            metallic: 0.0f,
+            roughness: 0.72f,
+            normalScale: 0.82f,
+            uvScale: 0.36f,
+            specular: 0.26f);
+        chuteHoodWoodMat.Uv1WorldTriplanar = false;
+        chuteHoodWoodMat.Uv1Scale = new Vector3(0.45f, 0.20f, 0.30f);
+
+        var darkBronzeMat = GothicCharacterFactory.CreatePbrMaterial(
+            "pbr_bronze",
+            new Color(0.56f, 0.44f, 0.24f),
+            metallic: 0.64f,
+            roughness: 0.44f,
+            normalScale: 0.48f,
+            uvScale: 0.55f,
+            specular: 0.28f);
+
+        // 1. Deep recessed obsidian feeder mouth spanning the full top row of columns
+        chuteRoot.AddChild(new MeshInstance3D
+        {
+            Name = "DispenserSlotVoid",
+            Mesh = new BoxMesh { Size = new Vector3(slotSpanW, 0.36f, 0.24f) },
+            MaterialOverride = chuteVoidMat,
+            Position = new Vector3(0f, topY - 0.02f, -0.35f)
+        });
+
+        // Per-column recessed slit glow & visor bevel indicator (each column owns its own material so ONLY actively
+        // emerging columns illuminate during the brief chute-mouth emergence window, synchronized with eclipse red!)
+        var colSlotMesh = new QuadMesh { Size = new Vector2(cellSize * 0.84f, 0.16f) };
+        var colBeaconMesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(cellSize * 0.56f, 0.048f, 0.040f), 0.010f);
+        for (var c = 0; c < width; c++)
+        {
+            var cx = (c - (width - 1) * 0.5f) * cellSize;
+            var colGlowMat = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(0.92f, 0.74f, 0.36f, 0.04f),
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                EmissionEnabled = true,
+                Emission = new Color(0.92f, 0.74f, 0.36f),
+                EmissionEnergyMultiplier = 0.06f,
+                DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
+            };
+            chuteRoot.AddChild(new MeshInstance3D
+            {
+                Name = $"DispenserColGlow_{c}",
+                Mesh = colSlotMesh,
+                MaterialOverride = colGlowMat,
+                Position = new Vector3(cx, topY - 0.01f, -0.20f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            });
+            chuteRoot.AddChild(new MeshInstance3D
+            {
+                Name = $"DispenserColBeacon_{c}",
+                Mesh = colBeaconMesh,
+                MaterialOverride = colGlowMat,
+                Position = new Vector3(cx, topY + 0.08f, 0.115f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            });
+        }
+
+        // 2. Sculpted beveled walnut dispenser hood seated flush over the top box rail (Z <= +0.16f, well below velvet shroud!)
+        //    CastShadow = Off keeps Row 1 Match-3 gems 100% uniformly lit under KeyLight while SSAO preserves rich physical depth!
+        chuteRoot.AddChild(new MeshInstance3D
+        {
+            Name = "DispenserWalnutHood",
+            Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(spanX + 0.14f, 0.52f, 0.32f), 0.055f),
+            MaterialOverride = chuteHoodWoodMat,
+            Position = new Vector3(0f, topY + 0.28f, -0.07f),
+            RotationDegrees = new Vector3(-9f, 0f, 0f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
+
+        // 3. Overhanging burnished-bronze feeder visor lip framing the open mouth cleanly in BOTH angled 05 & overhead 06
+        chuteRoot.AddChild(new MeshInstance3D
+        {
+            Name = "DispenserBronzeVisorLip",
+            Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(spanX + 0.22f, 0.14f, 0.12f), 0.028f),
+            MaterialOverride = trimMat,
+            Position = new Vector3(0f, topY + 0.04f, 0.06f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
+
+        // Upper antique-bronze crest rail & back molding anchoring the feeder onto the cabinet lid
+        chuteRoot.AddChild(new MeshInstance3D
+        {
+            Name = "DispenserCrestRail",
+            Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(spanX + 0.18f, 0.11f, 0.10f), 0.022f),
+            MaterialOverride = darkBronzeMat,
+            Position = new Vector3(0f, topY + 0.49f, 0.07f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
+
+        // 4. Twin cast-bronze side endcaps anchoring the chute seamlessly into TrimLeft & TrimRight
+        var endCapMesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(0.24f, 0.62f, 0.36f), 0.04f);
+        foreach (var sign in new[] { -1f, 1f })
+        {
+            chuteRoot.AddChild(new MeshInstance3D
+            {
+                Name = sign < 0 ? "DispenserEndcapL" : "DispenserEndcapR",
+                Mesh = endCapMesh,
+                MaterialOverride = darkBronzeMat,
+                Position = new Vector3(sign * (spanX * 0.5f + 0.02f), topY + 0.24f, -0.07f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            });
+        }
+
+        // 5. Engraved brass per-column chute lane divider teeth matching the exact live board width (8, 9, or 10 lanes!)
+        var finMesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(0.065f, 0.24f, 0.16f), 0.014f);
+        for (var c = 0; c <= width; c++)
+        {
+            var fx = (c - width * 0.5f) * cellSize;
+            chuteRoot.AddChild(new MeshInstance3D
+            {
+                Name = $"DispenserLaneDivider_{c}",
+                Mesh = finMesh,
+                MaterialOverride = trimMat,
+                Position = new Vector3(fx, topY - 0.03f, -0.06f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            });
+        }
+
+        // 6. Central miniature cast-brass keystone crest, twin eclipse pilot jewels, clockwork escapement gears & rivets
+        chuteRoot.AddChild(new MeshInstance3D
+        {
+            Name = "DispenserCenterKeystone",
+            Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(0.96f, 0.28f, 0.10f), 0.03f),
+            MaterialOverride = trimMat,
+            Position = new Vector3(0f, topY + 0.28f, 0.09f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
+        chuteRoot.AddChild(new MeshInstance3D
+        {
+            Name = "DispenserKeystoneDiamond",
+            Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(0.17f, 0.17f, 0.08f), 0.02f),
+            MaterialOverride = darkBronzeMat,
+            Position = new Vector3(0f, topY + 0.28f, 0.12f),
+            RotationDegrees = new Vector3(0f, 0f, 45f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
+
+        // Twin faceted eclipse-synced pilot cabochon jewels flanking the central keystone (Z <= +0.145f, clear of shroud!)
+        var pilotGemMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.84f, 0.64f, 0.24f),
+            Metallic = 0.15f,
+            Roughness = 0.14f,
+            ClearcoatEnabled = true,
+            Clearcoat = 0.90f,
+            EmissionEnabled = true,
+            Emission = new Color(1.0f, 0.80f, 0.34f),
+            EmissionEnergyMultiplier = 0.65f
+        };
+        var pilotBezelMesh = new TorusMesh { InnerRadius = 0.052f, OuterRadius = 0.082f, Rings = 14, RingSegments = 6 };
+        var pilotGemMesh = new SphereMesh { Radius = 0.058f, Height = 0.116f, RadialSegments = 10, Rings = 6 };
+        foreach (var sign in new[] { -1f, 1f })
+        {
+            var px = sign * 0.68f;
+            chuteRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = pilotBezelMesh,
+                MaterialOverride = darkBronzeMat,
+                Position = new Vector3(px, topY + 0.28f, 0.105f),
+                RotationDegrees = new Vector3(90f, 0f, 0f)
+            });
+            chuteRoot.AddChild(new MeshInstance3D
+            {
+                Name = sign < 0f ? "DispenserPilotGemL" : "DispenserPilotGemR",
+                Mesh = pilotGemMesh,
+                MaterialOverride = pilotGemMat,
+                Position = new Vector3(px, topY + 0.28f, 0.112f),
+                Scale = new Vector3(1f, 1f, 0.52f)
+            });
+        }
+
+        // Twin recessed counter-rotating horological brass escapement gears seated onto the walnut hood wings (Z <= +0.125f!)
+        var gearWellMesh = new CylinderMesh { TopRadius = 0.20f, BottomRadius = 0.20f, Height = 0.03f, RadialSegments = 18 };
+        var gearRimMesh = new TorusMesh { InnerRadius = 0.105f, OuterRadius = 0.145f, Rings = 16, RingSegments = 6 };
+        var gearHubMesh = new CylinderMesh { TopRadius = 0.048f, BottomRadius = 0.052f, Height = 0.048f, RadialSegments = 12 };
+        var gearToothMesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(0.042f, 0.068f, 0.032f), 0.008f);
+        var gearSpokeMesh = new BoxMesh { Size = new Vector3(0.24f, 0.026f, 0.024f) };
+        foreach (var sign in new[] { -1f, 1f })
+        {
+            var gx = sign * (spanX * 0.27f);
+            chuteRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = gearWellMesh,
+                MaterialOverride = chuteVoidMat,
+                Position = new Vector3(gx, topY + 0.28f, 0.088f),
+                RotationDegrees = new Vector3(90f, 0f, 0f)
+            });
+            var gearRoot = new Node3D
+            {
+                Name = sign < 0f ? "DispenserGearL" : "DispenserGearR",
+                Position = new Vector3(gx, topY + 0.28f, 0.106f)
+            };
+            chuteRoot.AddChild(gearRoot);
+            gearRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = gearRimMesh,
+                MaterialOverride = trimMat,
+                RotationDegrees = new Vector3(90f, 0f, 0f)
+            });
+            gearRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = gearHubMesh,
+                MaterialOverride = darkBronzeMat,
+                RotationDegrees = new Vector3(90f, 0f, 0f)
+            });
+            for (var sp = 0; sp < 2; sp++)
+            {
+                gearRoot.AddChild(new MeshInstance3D
+                {
+                    Mesh = gearSpokeMesh,
+                    MaterialOverride = trimMat,
+                    RotationDegrees = new Vector3(0f, 0f, sp * 90f)
+                });
+            }
+            for (var t = 0; t < 8; t++)
+            {
+                var rad = t * (MathF.PI / 4f);
+                gearRoot.AddChild(new MeshInstance3D
+                {
+                    Mesh = gearToothMesh,
+                    MaterialOverride = trimMat,
+                    Position = new Vector3(MathF.Cos(rad) * 0.155f, MathF.Sin(rad) * 0.155f, 0f),
+                    RotationDegrees = new Vector3(0f, 0f, t * 45f - 90f)
+                });
+            }
+        }
+
+        var rivetMesh = new SphereMesh { Radius = 0.048f, Height = 0.096f, RadialSegments = 8, Rings = 5 };
+        float[] rivetXs = [-spanX * 0.41f, -spanX * 0.14f, spanX * 0.14f, spanX * 0.41f];
+        foreach (var rx in rivetXs)
+        {
+            chuteRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = rivetMesh,
+                MaterialOverride = trimMat,
+                Position = new Vector3(rx, topY + 0.28f, 0.11f)
+            });
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -525,21 +762,6 @@ public static class GemMeshLibrary
             AddArrowCone(st, dir * 0.34f, dir * 0.56f, 0.10f);
         }
 
-        return st.Commit();
-    }
-
-    /// <summary>Crossed cursed chains framing a locked gem on the front face.</summary>
-    private static ArrayMesh BuildCurseCageMesh()
-    {
-        var st = BeginMesh();
-        // Outer square prison bars
-        AddBox(st, new Vector3(0f, 0.42f, 0.34f), new Vector3(0.92f, 0.08f, 0.08f));
-        AddBox(st, new Vector3(0f, -0.42f, 0.34f), new Vector3(0.92f, 0.08f, 0.08f));
-        AddBox(st, new Vector3(0.42f, 0f, 0.34f), new Vector3(0.08f, 0.92f, 0.08f));
-        AddBox(st, new Vector3(-0.42f, 0f, 0.34f), new Vector3(0.08f, 0.92f, 0.08f));
-        // Central cross lock bars
-        AddBox(st, new Vector3(0f, 0f, 0.37f), new Vector3(0.86f, 0.07f, 0.07f));
-        AddBox(st, new Vector3(0f, 0f, 0.37f), new Vector3(0.07f, 0.86f, 0.07f));
         return st.Commit();
     }
 

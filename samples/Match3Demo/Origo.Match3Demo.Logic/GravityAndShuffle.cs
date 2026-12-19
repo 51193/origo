@@ -82,7 +82,11 @@ public static class GravityAndShuffle
     ///     Computes downward gravity drops (toward Y = 0) and top refills for every
     ///     empty cell on <paramref name="grid" />.
     /// </summary>
-    public static GravityPlan ComputeGravity(TileCell?[,] grid, int colorCount, Func<int, int> nextInt)
+    public static GravityPlan ComputeGravity(
+        TileCell?[,] grid,
+        int colorCount,
+        Func<int, int> nextInt,
+        bool dampCascadeRefills = false)
     {
         ArgumentNullException.ThrowIfNull(grid);
         ArgumentNullException.ThrowIfNull(nextInt);
@@ -91,6 +95,13 @@ public static class GravityAndShuffle
         var height = grid.GetLength(1);
         var drops = new List<TileDrop>();
         var refills = new List<TileRefill>();
+        var finalColors = dampCascadeRefills ? new int[width, height] : null;
+        if (finalColors is not null)
+        {
+            for (var ix = 0; ix < width; ix++)
+                for (var iy = 0; iy < height; iy++)
+                    finalColors[ix, iy] = -1;
+        }
 
         for (var x = 0; x < width; x++)
         {
@@ -102,6 +113,8 @@ public static class GravityAndShuffle
 
                 if (writeY != readY)
                     drops.Add(new TileDrop(tile.EntityName, new CellPos(x, readY), new CellPos(x, writeY)));
+                if (finalColors is not null)
+                    finalColors[x, writeY] = tile.Color;
                 writeY++;
             }
 
@@ -111,6 +124,27 @@ public static class GravityAndShuffle
                 var spawnY = height + spawnOffset;
                 spawnOffset++;
                 var color = nextInt(colorCount);
+                if (finalColors is not null && colorCount >= 3)
+                {
+                    var forbV = fillY >= 2 && finalColors[x, fillY - 1] >= 0 && finalColors[x, fillY - 1] == finalColors[x, fillY - 2]
+                        ? finalColors[x, fillY - 1]
+                        : -1;
+                    var forbH = x >= 2 && finalColors[x - 1, fillY] >= 0 && finalColors[x - 1, fillY] == finalColors[x - 2, fillY]
+                        ? finalColors[x - 1, fillY]
+                        : -1;
+                    for (var tries = 0; tries < colorCount; tries++)
+                    {
+                        var cand = (color + tries) % colorCount;
+                        if (cand != forbV && cand != forbH)
+                        {
+                            color = cand;
+                            break;
+                        }
+                    }
+
+                    finalColors[x, fillY] = color;
+                }
+
                 refills.Add(new TileRefill(new CellPos(x, spawnY), new CellPos(x, fillY), color));
             }
         }
@@ -161,12 +195,16 @@ public static class GravityAndShuffle
             for (var y = 0; y < height; y++)
                 if (grid[x, y] is { Special: SpecialKind.ColorBomb })
                     fresh[x, y] = -1;
+                else if (grid[x, y] is { Color: Match3Keys.BloodstoneColor })
+                    fresh[x, y] = Match3Keys.BloodstoneColor;
 
         return fresh;
     }
 
     private static bool IsSwapValid(TileCell?[,] grid, CellPos posA, TileCell tileA, CellPos posB, TileCell tileB)
     {
+        if (tileA.Color == Match3Keys.BloodstoneColor || tileB.Color == Match3Keys.BloodstoneColor)
+            return false;
         if (tileA.Special == SpecialKind.ColorBomb || tileB.Special == SpecialKind.ColorBomb)
             return true;
         if (tileA.Special != SpecialKind.None && tileB.Special != SpecialKind.None)

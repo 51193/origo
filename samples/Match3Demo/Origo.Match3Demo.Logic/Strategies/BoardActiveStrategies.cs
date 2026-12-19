@@ -60,6 +60,8 @@ public sealed class BoardTrySwapActiveStrategy : ActiveStrategyJsonBase<SwapRequ
             return ActiveStrategyResults.Err("One or both cells are empty or out of bounds.");
         if (tileA.TryGetData<bool>(Match3Keys.TileLocked).value || tileB.TryGetData<bool>(Match3Keys.TileLocked).value)
             return ActiveStrategyResults.Err("Cursed locked gem cannot be swapped. Match or blast it to break the curse!");
+        if (tileA.TryGetData<bool>(Match3Keys.TileBloodstone).value || tileB.TryGetData<bool>(Match3Keys.TileBloodstone).value)
+            return ActiveStrategyResults.Err("Bloodstone obstacle cannot be swapped. Shatter it with adjacent matches or specials!");
 
         // Commit swapped grid coordinates and animate from old -> new positions.
         tileA.SetData(Match3Keys.TileFromX, posA.X);
@@ -276,6 +278,9 @@ public sealed class BoardApplySkillActiveStrategy : ActiveStrategyJsonBase<Board
             foreach (var (pos, t) in mapShuffle)
             {
                 t.SetData(Match3Keys.TileLocked, false);
+                t.SetData(Match3Keys.TileLockLayers, 0);
+                if (t.TryGetData<bool>(Match3Keys.TileBloodstone).value)
+                    continue;
                 if ((SpecialKind)t.GetData<int>(Match3Keys.TileSpecial) == SpecialKind.None)
                 {
                     t.SetData(Match3Keys.TileColor, shuffled[pos.X, pos.Y]);

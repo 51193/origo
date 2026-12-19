@@ -45,6 +45,11 @@ Thumbs.db
 
 # Godot user-data home used when the real HOME/XDG directories are read-only
 .godot-home/
+.godot-home-smoke/
+.godot-home-audit/
+
+# Local Match3Demo behavioral telemetry JSONL recordings (untracked by design)
+.telemetry/
 
 artifacts/
 

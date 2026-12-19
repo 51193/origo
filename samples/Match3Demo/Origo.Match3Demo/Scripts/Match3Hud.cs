@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Godot;
 using Origo.Core.Save.Meta;
 using Origo.Match3Demo.Logic;
@@ -32,35 +33,26 @@ public partial class Match3Hud : CanvasLayer
     private Button _newRunBtn = null!;
     private Button _autoSaveBtn = null!;
     private Button _slotsToggleBtn = null!;
+    private Button _pauseBtn = null!;
     private Button _muteBtn = null!;
     private Button _menuBtn = null!;
     private PanelContainer _savePanel = null!;
     private Control _slotsDivider = null!;
     private VBoxContainer _slotsBox = null!;
     private bool _slotsExpanded;
+    private PanelContainer _skillBarPanel = null!;
     private HBoxContainer _skillBarBox = null!;
     private RichTextLabel _synergyBarLabel = null!;
-
-    // Main Menu overlay
-    private ColorRect _mainMenuOverlay = null!;
-    private Label _menuTitleLabel = null!;
-    private Label _menuSubLabel = null!;
-    private Button _menuResumeBtn = null!;
-    private Button _menuStartBtn = null!;
-    private Button _menuContinueBtn = null!;
-    private Button _menuLoadToggleBtn = null!;
-    private VBoxContainer _menuLoadSlotsBox = null!;
-    private Button _menuLangBtn = null!;
-    private Button _menuQuitBtn = null!;
-    private bool _menuLoadExpanded;
 
     // Augment Draft modal (with per-slot independent rerolls)
     private ColorRect _draftOverlay = null!;
     private Label _draftHeaderLabel = null!;
+    private Label _draftSubtitleLabel = null!;
     private HBoxContainer _draftCardsBox = null!;
 
     // Blood-Moon Black Market Shop HUD strips (framing the open 3D wooden organizer box!)
     private Control _shopOverlay = null!;
+    private PanelContainer _shopBottomPanel = null!;
     private Label _shopTitleLabel = null!;
     private Label _shopGoldLabel = null!;
     private Label _shopRewardLabel = null!;
@@ -86,11 +78,16 @@ public partial class Match3Hud : CanvasLayer
     private Button _victoryEndlessBtn = null!;
     private Button _victoryReplayBtn = null!;
 
+    // Mid-battle Pause overlay
+    private ColorRect _pauseOverlay = null!;
+    private Label _pauseTitleLabel = null!;
+    private Label _pauseSubLabel = null!;
+    private Button _pauseResumeBtn = null!;
+    private Button _pauseMenuBtn = null!;
     private string _lang = Match3Loc.LangZh;
     private string _renderedDraftKey = string.Empty;
     private string _renderedShopKey = string.Empty;
     private string _renderedSkillsKey = string.Empty;
-    private bool _hasActiveRun;
     private bool _closingShopBox;
 
     /// <summary>Creates the HUD bound to <paramref name="entry" /> and <paramref name="input" />.</summary>
@@ -105,7 +102,7 @@ public partial class Match3Hud : CanvasLayer
     /// <inheritdoc />
     public override void _Ready()
     {
-        LoadLanguagePreference();
+        SyncLanguagePreference();
 
         _hudRoot = new Control
         {
@@ -133,7 +130,7 @@ public partial class Match3Hud : CanvasLayer
         BuildDraftOverlay(_hudRoot);
         BuildGameOverOverlay(_hudRoot);
         BuildVictoryOverlay(_hudRoot);
-        BuildMainMenuOverlay(_hudRoot);
+        BuildPauseOverlay(_hudRoot);
 
         ApplyLocalizedStaticLabels();
 
@@ -164,57 +161,56 @@ public partial class Match3Hud : CanvasLayer
 
     private void OnForegroundSessionChanged(Origo.Core.Abstractions.Lifecycle.ISessionRun? _) => RefreshSlotList();
 
-    private void LoadLanguagePreference()
+    private void SyncLanguagePreference()
     {
         var sysBb = _entry.Context.State.SystemBlackboard;
         var (found, savedLang) = sysBb.TryGet<string>(Match3Keys.SystemLangKey);
-        if (found && savedLang is not null &&
+        var nextLang = found && savedLang is not null &&
             (string.Equals(savedLang, Match3Loc.LangEn, StringComparison.OrdinalIgnoreCase) ||
-             string.Equals(savedLang, Match3Loc.LangZh, StringComparison.OrdinalIgnoreCase)))
-        {
-            _lang = savedLang.ToLowerInvariant();
-        }
-        else
-        {
-            _lang = Match3Loc.LangZh;
-        }
-    }
-
-    private void ToggleLanguage()
-    {
-        _lang = string.Equals(_lang, Match3Loc.LangZh, StringComparison.Ordinal)
-            ? Match3Loc.LangEn
+             string.Equals(savedLang, Match3Loc.LangZh, StringComparison.OrdinalIgnoreCase))
+            ? savedLang.ToLowerInvariant()
             : Match3Loc.LangZh;
 
-        _entry.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemLangKey, _lang);
-        _renderedDraftKey = string.Empty;
-        _renderedShopKey = string.Empty;
-        _renderedSkillsKey = string.Empty;
-        ApplyLocalizedStaticLabels();
-        RefreshSlotList();
+        if (!string.Equals(nextLang, _lang, StringComparison.Ordinal))
+        {
+            _lang = nextLang;
+            _renderedDraftKey = string.Empty;
+            _renderedShopKey = string.Empty;
+            _renderedSkillsKey = string.Empty;
+            if (_newRunBtn is not null)
+            {
+                ApplyLocalizedStaticLabels();
+                RefreshSlotList();
+            }
+        }
     }
 
     private void BuildTopBar(Control root)
     {
-        var panel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        var panel = new PanelContainer
+        {
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            GrowHorizontal = Control.GrowDirection.End
+        };
         panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopLeft);
         panel.OffsetLeft = 18;
         panel.OffsetTop = 10;
-        panel.OffsetRight = 760;
+        panel.OffsetRight = 18;
         panel.OffsetBottom = 50;
+        panel.CustomMinimumSize = new Vector2(0, 40);
         panel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
-            new Color(0.055f, 0.052f, 0.088f, 0.90f),
+            new Color(0.055f, 0.048f, 0.080f, 0.90f),
             GothicUiTheme.BurnishedGold,
             borderWidth: 2,
-            cornerRadius: 3,
+            cornerRadius: 4,
             shadowSize: 10));
         root.AddChild(panel);
 
         var margin = new MarginContainer();
-        margin.AddThemeConstantOverride("margin_left", 14);
-        margin.AddThemeConstantOverride("margin_right", 14);
-        margin.AddThemeConstantOverride("margin_top", 7);
-        margin.AddThemeConstantOverride("margin_bottom", 7);
+        margin.AddThemeConstantOverride("margin_left", 16);
+        margin.AddThemeConstantOverride("margin_right", 16);
+        margin.AddThemeConstantOverride("margin_top", 8);
+        margin.AddThemeConstantOverride("margin_bottom", 8);
         panel.AddChild(margin);
 
         _topStatsLabel = new RichTextLabel
@@ -233,40 +229,45 @@ public partial class Match3Hud : CanvasLayer
 
     private void BuildSavePanel(Control root)
     {
-        _savePanel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop };
+        _savePanel = new PanelContainer
+        {
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            GrowHorizontal = Control.GrowDirection.Begin,
+            GrowVertical = Control.GrowDirection.End
+        };
         _savePanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
-        _savePanel.OffsetLeft = -444;
+        _savePanel.OffsetLeft = -18;
         _savePanel.OffsetTop = 10;
-        _savePanel.OffsetRight = -16;
-        _savePanel.OffsetBottom = 52;
+        _savePanel.OffsetRight = -18;
+        _savePanel.OffsetBottom = 50;
+        _savePanel.CustomMinimumSize = new Vector2(0, 40);
         _savePanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
-            new Color(0.052f, 0.054f, 0.090f, 0.88f),
+            new Color(0.052f, 0.048f, 0.082f, 0.90f),
             GothicUiTheme.AntiqueBronze,
             borderWidth: 2,
-            cornerRadius: 3,
+            cornerRadius: 4,
             shadowSize: 10));
         root.AddChild(_savePanel);
 
         var margin = new MarginContainer();
-        margin.AddThemeConstantOverride("margin_left", 10);
-        margin.AddThemeConstantOverride("margin_right", 10);
-        margin.AddThemeConstantOverride("margin_top", 6);
-        margin.AddThemeConstantOverride("margin_bottom", 6);
+        margin.AddThemeConstantOverride("margin_left", 8);
+        margin.AddThemeConstantOverride("margin_right", 8);
+        margin.AddThemeConstantOverride("margin_top", 4);
+        margin.AddThemeConstantOverride("margin_bottom", 4);
         _savePanel.AddChild(margin);
 
         var box = new VBoxContainer();
-        box.AddThemeConstantOverride("separation", 6);
+        box.AddThemeConstantOverride("separation", 5);
         margin.AddChild(box);
 
         var actionRow = new HBoxContainer();
-        actionRow.AddThemeConstantOverride("separation", 6);
+        actionRow.AddThemeConstantOverride("separation", 5);
         box.AddChild(actionRow);
 
-        _newRunBtn = AddButton(actionRow, string.Empty, OnNewGamePressed);
-        _autoSaveBtn = AddButton(actionRow, string.Empty, OnAutoSavePressed);
-        _slotsToggleBtn = AddButton(actionRow, "▾", OnToggleSlotsPressed);
-        _muteBtn = AddButton(actionRow, "🔊", OnToggleMutePressed);
-        _menuBtn = AddButton(actionRow, string.Empty, OnReturnToMenuPressed);
+        // Sleek 3-button commercial utility strip (Archives | Audio | Pause) — New Run, Quick Save & Main Menu live safely inside the dropdown & Pause Menu!
+        _slotsToggleBtn = AddToolbarButton(actionRow, string.Empty, OnToggleSlotsPressed);
+        _muteBtn = AddToolbarButton(actionRow, string.Empty, OnToggleMutePressed);
+        _pauseBtn = AddToolbarButton(actionRow, string.Empty, OnTogglePausePressed);
 
         _slotsDivider = new HSeparator { Visible = false };
         box.AddChild(_slotsDivider);
@@ -274,6 +275,9 @@ public partial class Match3Hud : CanvasLayer
         _slotsBox = new VBoxContainer { Visible = false };
         _slotsBox.AddThemeConstantOverride("separation", 5);
         box.AddChild(_slotsBox);
+
+        _autoSaveBtn = AddButton(_slotsBox, string.Empty, OnAutoSavePressed);
+        _autoSaveBtn.Visible = false;
     }
 
     private void OnToggleSlotsPressed()
@@ -282,40 +286,46 @@ public partial class Match3Hud : CanvasLayer
         _slotsExpanded = !_slotsExpanded;
         _slotsDivider.Visible = _slotsExpanded;
         _slotsBox.Visible = _slotsExpanded;
-        _savePanel.OffsetBottom = _slotsExpanded ? 268 : 52;
-        _slotsToggleBtn.Text = _slotsExpanded ? "▴" : "▾";
+        _savePanel.OffsetBottom = _slotsExpanded ? 268 : 50;
+        _slotsToggleBtn.Text = $"{Match3Loc.Tr(_lang, "hud.slots")} {(_slotsExpanded ? "▴" : "▾")}";
     }
 
     private void OnToggleMutePressed()
     {
         Match3AudioManager.IsMuted = !Match3AudioManager.IsMuted;
-        _muteBtn.Text = Match3AudioManager.IsMuted ? "🔇" : "🔊";
+        _muteBtn.Text = Match3Loc.Tr(_lang, Match3AudioManager.IsMuted ? "hud.sfx_off" : "hud.sfx_on");
         if (!Match3AudioManager.IsMuted)
             Match3AudioManager.Play(Match3Sfx.UiClick);
     }
 
     private void BuildActiveSkillBar(Control root)
     {
-        var panel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft);
-        panel.OffsetLeft = 18;
-        panel.OffsetTop = -74;
-        panel.OffsetRight = 560;
-        panel.OffsetBottom = -10;
-        panel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
-            new Color(0.052f, 0.054f, 0.092f, 0.90f),
+        _skillBarPanel = new PanelContainer
+        {
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            GrowHorizontal = Control.GrowDirection.End,
+            GrowVertical = Control.GrowDirection.Begin
+        };
+        _skillBarPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft);
+        _skillBarPanel.OffsetLeft = 18;
+        _skillBarPanel.OffsetTop = -50;
+        _skillBarPanel.OffsetRight = 18;
+        _skillBarPanel.OffsetBottom = -10;
+        _skillBarPanel.CustomMinimumSize = new Vector2(0, 40);
+        _skillBarPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.052f, 0.048f, 0.082f, 0.88f),
             GothicUiTheme.AntiqueBronze,
             borderWidth: 2,
-            cornerRadius: 3,
+            cornerRadius: 4,
             shadowSize: 10));
-        root.AddChild(panel);
+        root.AddChild(_skillBarPanel);
 
         var margin = new MarginContainer();
-        margin.AddThemeConstantOverride("margin_left", 10);
-        margin.AddThemeConstantOverride("margin_right", 10);
-        margin.AddThemeConstantOverride("margin_top", 6);
-        margin.AddThemeConstantOverride("margin_bottom", 6);
-        panel.AddChild(margin);
+        margin.AddThemeConstantOverride("margin_left", 12);
+        margin.AddThemeConstantOverride("margin_right", 12);
+        margin.AddThemeConstantOverride("margin_top", 5);
+        margin.AddThemeConstantOverride("margin_bottom", 5);
+        _skillBarPanel.AddChild(margin);
 
         _skillBarBox = new HBoxContainer();
         _skillBarBox.AddThemeConstantOverride("separation", 8);
@@ -324,25 +334,30 @@ public partial class Match3Hud : CanvasLayer
 
     private void BuildMercSynergyBar(Control root)
     {
-        var panel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        var panel = new PanelContainer
+        {
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            GrowHorizontal = Control.GrowDirection.Begin
+        };
         panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomRight);
-        panel.OffsetLeft = -620;
-        panel.OffsetTop = -52;
-        panel.OffsetRight = -16;
+        panel.OffsetLeft = -18;
+        panel.OffsetTop = -50;
+        panel.OffsetRight = -18;
         panel.OffsetBottom = -10;
+        panel.CustomMinimumSize = new Vector2(0, 40);
         panel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
-            new Color(0.052f, 0.054f, 0.092f, 0.88f),
+            new Color(0.052f, 0.048f, 0.082f, 0.88f),
             GothicUiTheme.AntiqueBronze,
             borderWidth: 2,
-            cornerRadius: 3,
+            cornerRadius: 4,
             shadowSize: 10));
         root.AddChild(panel);
 
         var margin = new MarginContainer();
-        margin.AddThemeConstantOverride("margin_left", 12);
-        margin.AddThemeConstantOverride("margin_right", 12);
-        margin.AddThemeConstantOverride("margin_top", 8);
-        margin.AddThemeConstantOverride("margin_bottom", 6);
+        margin.AddThemeConstantOverride("margin_left", 14);
+        margin.AddThemeConstantOverride("margin_right", 14);
+        margin.AddThemeConstantOverride("margin_top", 9);
+        margin.AddThemeConstantOverride("margin_bottom", 9);
         panel.AddChild(margin);
 
         _synergyBarLabel = new RichTextLabel
@@ -398,79 +413,6 @@ public partial class Match3Hud : CanvasLayer
         margin.AddChild(_targetingBanner);
     }
 
-    private void BuildMainMenuOverlay(Control root)
-    {
-        _mainMenuOverlay = new ColorRect
-        {
-            Name = "MainMenuOverlay",
-            Color = new Color(0.025f, 0.020f, 0.045f, 0.78f),
-            Visible = true,
-            MouseFilter = Control.MouseFilterEnum.Stop
-        };
-        _mainMenuOverlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        root.AddChild(_mainMenuOverlay);
-
-        var center = new CenterContainer();
-        center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        _mainMenuOverlay.AddChild(center);
-
-        var card = new PanelContainer { CustomMinimumSize = new Vector2(480, 0) };
-        card.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
-            new Color(0.055f, 0.052f, 0.092f, 0.96f),
-            GothicUiTheme.BurnishedGold,
-            borderWidth: 3,
-            cornerRadius: 4,
-            shadowSize: 22,
-            shadowColor: new Color(0.45f, 0.06f, 0.12f, 0.42f)));
-        center.AddChild(card);
-
-        var margin = new MarginContainer();
-        margin.AddThemeConstantOverride("margin_left", 34);
-        margin.AddThemeConstantOverride("margin_right", 34);
-        margin.AddThemeConstantOverride("margin_top", 30);
-        margin.AddThemeConstantOverride("margin_bottom", 30);
-        card.AddChild(margin);
-
-        var box = new VBoxContainer();
-        box.AddThemeConstantOverride("separation", 12);
-        margin.AddChild(box);
-
-        _menuTitleLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
-        GothicUiTheme.StyleGildedTitle(_menuTitleLabel, 30, GothicUiTheme.BrightGold);
-        box.AddChild(_menuTitleLabel);
-
-        _menuSubLabel = new Label
-        {
-            HorizontalAlignment = HorizontalAlignment.Center
-        };
-        _menuSubLabel.AddThemeFontSizeOverride("font_size", 14);
-        _menuSubLabel.AddThemeColorOverride("font_color", GothicUiTheme.MutedParchment);
-        box.AddChild(_menuSubLabel);
-
-        box.AddChild(new HSeparator());
-
-        _menuResumeBtn = AddMenuButton(box, OnResumeRunPressed);
-        GothicUiTheme.ApplyCrimsonPrimaryButton(_menuResumeBtn);
-        _menuResumeBtn.Visible = false;
-
-        _menuStartBtn = AddMenuButton(box, OnStartNewRunFromMenuPressed);
-        GothicUiTheme.ApplyCrimsonPrimaryButton(_menuStartBtn);
-        _menuContinueBtn = AddMenuButton(box, OnContinuePressed);
-        _menuLoadToggleBtn = AddMenuButton(box, () =>
-        {
-            _menuLoadExpanded = !_menuLoadExpanded;
-            _menuLoadSlotsBox.Visible = _menuLoadExpanded;
-            RefreshSlotList();
-        });
-
-        _menuLoadSlotsBox = new VBoxContainer { Visible = false };
-        _menuLoadSlotsBox.AddThemeConstantOverride("separation", 6);
-        box.AddChild(_menuLoadSlotsBox);
-
-        _menuLangBtn = AddMenuButton(box, ToggleLanguage);
-        _menuQuitBtn = AddMenuButton(box, () => GetTree().Quit(0));
-    }
-
     private void BuildShopOverlay(Control root)
     {
         // Unobstructed pass-through container so the player interacts directly with the 3D beveled plaques inside the open box!
@@ -483,26 +425,26 @@ public partial class Match3Hud : CanvasLayer
         _shopOverlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         root.AddChild(_shopOverlay);
 
-        // 1. Slim Top Header Ribbon (Title + Stage Reward + Gold)
+        // 1. Ultra-Slim Top Header Ribbon clearing ALL 4 cabinet brass corner hinges cleanly!
         var topPanel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         topPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide);
-        topPanel.OffsetLeft = 80;
-        topPanel.OffsetRight = -80;
-        topPanel.OffsetTop = 10;
-        topPanel.OffsetBottom = 64;
+        topPanel.OffsetLeft = 110;
+        topPanel.OffsetRight = -110;
+        topPanel.OffsetTop = 6;
+        topPanel.OffsetBottom = 48;
         topPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
-            new Color(0.055f, 0.036f, 0.058f, 0.88f),
+            new Color(0.052f, 0.032f, 0.054f, 0.90f),
             GothicUiTheme.BurnishedGold,
             borderWidth: 2,
             cornerRadius: 4,
-            shadowSize: 12));
+            shadowSize: 10));
         _shopOverlay.AddChild(topPanel);
 
         var topMargin = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         topMargin.AddThemeConstantOverride("margin_left", 18);
         topMargin.AddThemeConstantOverride("margin_right", 18);
-        topMargin.AddThemeConstantOverride("margin_top", 8);
-        topMargin.AddThemeConstantOverride("margin_bottom", 8);
+        topMargin.AddThemeConstantOverride("margin_top", 4);
+        topMargin.AddThemeConstantOverride("margin_bottom", 4);
         topPanel.AddChild(topMargin);
 
         var headerRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -510,7 +452,7 @@ public partial class Match3Hud : CanvasLayer
         topMargin.AddChild(headerRow);
 
         _shopTitleLabel = new Label { VerticalAlignment = VerticalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
-        GothicUiTheme.StyleGildedTitle(_shopTitleLabel, 22, GothicUiTheme.BrightGold);
+        GothicUiTheme.StyleGildedTitle(_shopTitleLabel, 20, GothicUiTheme.BrightGold);
         headerRow.AddChild(_shopTitleLabel);
 
         _shopRewardLabel = new Label
@@ -525,41 +467,41 @@ public partial class Match3Hud : CanvasLayer
         headerRow.AddChild(_shopRewardLabel);
 
         _shopGoldLabel = new Label { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
-        GothicUiTheme.StyleGildedTitle(_shopGoldLabel, 22, new Color(1.0f, 0.84f, 0.30f));
+        GothicUiTheme.StyleGildedTitle(_shopGoldLabel, 20, new Color(1.0f, 0.84f, 0.30f));
         headerRow.AddChild(_shopGoldLabel);
 
-        // 2. Slim Bottom Control Dock (Evolve Forge + Loadout + Mercs + Reroll + Next Stage)
-        var bottomPanel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop };
-        bottomPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomWide);
-        bottomPanel.OffsetLeft = 80;
-        bottomPanel.OffsetRight = -80;
-        bottomPanel.OffsetTop = -126;
-        bottomPanel.OffsetBottom = -10;
-        bottomPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
-            new Color(0.055f, 0.036f, 0.058f, 0.90f),
+        // 2. Sleek Compact Gothic Bottom Command Strip (42% slimmer, leaves open 3D cabinet drawers & door bases proudly visible!)
+        _shopBottomPanel = new PanelContainer
+        {
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            GrowVertical = Control.GrowDirection.Begin
+        };
+        _shopBottomPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomWide);
+        _shopBottomPanel.OffsetLeft = 160;
+        _shopBottomPanel.OffsetRight = -160;
+        _shopBottomPanel.OffsetTop = -112;
+        _shopBottomPanel.OffsetBottom = -10;
+        _shopBottomPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.044f, 0.028f, 0.048f, 0.90f),
             GothicUiTheme.BurnishedGold,
             borderWidth: 2,
             cornerRadius: 4,
-            shadowSize: 14));
-        _shopOverlay.AddChild(bottomPanel);
+            shadowSize: 12));
+        _shopOverlay.AddChild(_shopBottomPanel);
 
         var botMargin = new MarginContainer();
-        botMargin.AddThemeConstantOverride("margin_left", 16);
-        botMargin.AddThemeConstantOverride("margin_right", 16);
-        botMargin.AddThemeConstantOverride("margin_top", 8);
-        botMargin.AddThemeConstantOverride("margin_bottom", 8);
-        bottomPanel.AddChild(botMargin);
+        botMargin.AddThemeConstantOverride("margin_left", 20);
+        botMargin.AddThemeConstantOverride("margin_right", 20);
+        botMargin.AddThemeConstantOverride("margin_top", 10);
+        botMargin.AddThemeConstantOverride("margin_bottom", 10);
+        _shopBottomPanel.AddChild(botMargin);
 
         var botBox = new VBoxContainer();
-        botBox.AddThemeConstantOverride("separation", 6);
+        botBox.AddThemeConstantOverride("separation", 10);
         botMargin.AddChild(botBox);
 
-        _shopEvolveBox = new HBoxContainer { Visible = false };
-        _shopEvolveBox.AddThemeConstantOverride("separation", 10);
-        botBox.AddChild(_shopEvolveBox);
-
         var infoRow = new HBoxContainer();
-        infoRow.AddThemeConstantOverride("separation", 14);
+        infoRow.AddThemeConstantOverride("separation", 16);
         botBox.AddChild(infoRow);
 
         _shopLoadoutLabel = new RichTextLabel
@@ -567,27 +509,37 @@ public partial class Match3Hud : CanvasLayer
             BbcodeEnabled = true,
             FitContent = true,
             ScrollActive = false,
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter
         };
-        _shopLoadoutLabel.AddThemeFontSizeOverride("normal_font_size", 13);
+        _shopLoadoutLabel.AddThemeFontSizeOverride("normal_font_size", 14);
+        _shopLoadoutLabel.AddThemeFontSizeOverride("bold_font_size", 14);
         infoRow.AddChild(_shopLoadoutLabel);
 
         _shopMercsBox = new HBoxContainer();
-        _shopMercsBox.AddThemeConstantOverride("separation", 6);
+        _shopMercsBox.AddThemeConstantOverride("separation", 8);
         infoRow.AddChild(_shopMercsBox);
 
+        // Unified Action Row: Reroll (left) — Centered Blood-Moon Forge CTA (fills center naturally!) — Next Stage (right)
         var footer = new HBoxContainer();
         footer.AddThemeConstantOverride("separation", 16);
         botBox.AddChild(footer);
 
-        _shopRerollBtn = new Button { CustomMinimumSize = new Vector2(210, 38) };
+        _shopRerollBtn = new Button { CustomMinimumSize = new Vector2(205, 36) };
+        _shopRerollBtn.AddThemeFontOverride("font", Match3Loc.GetDisplaySerifFont());
+        GothicUiTheme.ApplyGhostSecondaryButton(_shopRerollBtn, GothicUiTheme.BurnishedGold);
         _shopRerollBtn.Pressed += OnShopRerollPressed;
         footer.AddChild(_shopRerollBtn);
 
-        var spacer = new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        footer.AddChild(spacer);
+        _shopEvolveBox = new HBoxContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            Alignment = BoxContainer.AlignmentMode.Center
+        };
+        _shopEvolveBox.AddThemeConstantOverride("separation", 10);
+        footer.AddChild(_shopEvolveBox);
 
-        _shopNextBtn = new Button { CustomMinimumSize = new Vector2(230, 40) };
+        _shopNextBtn = new Button { CustomMinimumSize = new Vector2(220, 36) };
         GothicUiTheme.ApplyCrimsonPrimaryButton(_shopNextBtn);
         _shopNextBtn.Pressed += OnShopNextStagePressed;
         footer.AddChild(_shopNextBtn);
@@ -610,15 +562,42 @@ public partial class Match3Hud : CanvasLayer
         _draftOverlay.AddChild(center);
 
         var wrapper = new VBoxContainer();
-        wrapper.AddThemeConstantOverride("separation", 20);
+        wrapper.AddThemeConstantOverride("separation", 48);
         center.AddChild(wrapper);
 
-        _draftHeaderLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
-        GothicUiTheme.StyleGildedTitle(_draftHeaderLabel, 32, GothicUiTheme.BrightGold);
-        wrapper.AddChild(_draftHeaderLabel);
+        var headerCenter = new CenterContainer();
+        wrapper.AddChild(headerCenter);
 
-        _draftCardsBox = new HBoxContainer();
-        _draftCardsBox.AddThemeConstantOverride("separation", 18);
+        // Ornate Gothic wrought-brass & obsidian-damask cathedral escutcheon framing the Draft Header with clean bottom clearance above gold border!
+        var headerBanner = new PanelContainer { CustomMinimumSize = new Vector2(584, 98) };
+        headerBanner.AddThemeStyleboxOverride("panel", GothicUiTheme.CreateOrnateTarotCardStyle(
+            "ui_menu_header_banner.png",
+            new Color(0.032f, 0.022f, 0.044f, 0.92f),
+            GothicUiTheme.BurnishedGold));
+        headerCenter.AddChild(headerBanner);
+
+        var headerMargin = new MarginContainer();
+        headerMargin.AddThemeConstantOverride("margin_left", 42);
+        headerMargin.AddThemeConstantOverride("margin_right", 42);
+        headerMargin.AddThemeConstantOverride("margin_top", 10);
+        headerMargin.AddThemeConstantOverride("margin_bottom", 20);
+        headerBanner.AddChild(headerMargin);
+
+        var headerBlock = new VBoxContainer();
+        headerBlock.AddThemeConstantOverride("separation", 2);
+        headerMargin.AddChild(headerBlock);
+
+        _draftHeaderLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
+        GothicUiTheme.StyleGildedTitle(_draftHeaderLabel, 28, GothicUiTheme.BrightGold);
+        headerBlock.AddChild(_draftHeaderLabel);
+
+        _draftSubtitleLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
+        _draftSubtitleLabel.AddThemeFontSizeOverride("font_size", 14);
+        _draftSubtitleLabel.AddThemeColorOverride("font_color", new Color(0.92f, 0.86f, 0.74f));
+        headerBlock.AddChild(_draftSubtitleLabel);
+
+        _draftCardsBox = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        _draftCardsBox.AddThemeConstantOverride("separation", 24);
         wrapper.AddChild(_draftCardsBox);
     }
 
@@ -627,7 +606,7 @@ public partial class Match3Hud : CanvasLayer
         _gameOverOverlay = new ColorRect
         {
             Name = "GameOverOverlay",
-            Color = new Color(0.04f, 0.01f, 0.02f, 0.84f),
+            Color = new Color(0.012f, 0.005f, 0.012f, 0.82f),
             Visible = false,
             MouseFilter = Control.MouseFilterEnum.Stop
         };
@@ -638,43 +617,70 @@ public partial class Match3Hud : CanvasLayer
         center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         _gameOverOverlay.AddChild(center);
 
-        var card = new PanelContainer { CustomMinimumSize = new Vector2(470, 260) };
+        // Bespoke double-beveled Gothic cathedral reliquary defeat plaque (matches Augment Draft craft tier, ZERO neon-pink box glow!)
+        var outerCard = new PanelContainer { CustomMinimumSize = new Vector2(540, 310) };
+        outerCard.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.11f, 0.036f, 0.044f, 0.99f),
+            new Color(0.84f, 0.64f, 0.34f, 0.95f),
+            borderWidth: 2,
+            cornerRadius: 8,
+            shadowSize: 32,
+            shadowColor: new Color(0.0f, 0.0f, 0.0f, 0.90f)));
+        center.AddChild(outerCard);
+
+        var outerPad = new MarginContainer();
+        outerPad.AddThemeConstantOverride("margin_left", 8);
+        outerPad.AddThemeConstantOverride("margin_right", 8);
+        outerPad.AddThemeConstantOverride("margin_top", 8);
+        outerPad.AddThemeConstantOverride("margin_bottom", 8);
+        outerCard.AddChild(outerPad);
+
+        var card = new PanelContainer();
         card.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
-            new Color(0.08f, 0.035f, 0.055f, 0.96f),
-            GothicUiTheme.BloodCrimson,
-            borderWidth: 3,
-            cornerRadius: 4,
-            shadowSize: 22,
-            shadowColor: new Color(0.65f, 0.08f, 0.14f, 0.45f)));
-        center.AddChild(card);
+            new Color(0.056f, 0.022f, 0.032f, 0.98f),
+            new Color(0.66f, 0.16f, 0.22f, 0.88f),
+            borderWidth: 1,
+            cornerRadius: 5));
+        outerPad.AddChild(card);
 
         var margin = new MarginContainer();
-        margin.AddThemeConstantOverride("margin_left", 30);
-        margin.AddThemeConstantOverride("margin_right", 30);
-        margin.AddThemeConstantOverride("margin_top", 26);
-        margin.AddThemeConstantOverride("margin_bottom", 26);
+        margin.AddThemeConstantOverride("margin_left", 32);
+        margin.AddThemeConstantOverride("margin_right", 32);
+        margin.AddThemeConstantOverride("margin_top", 24);
+        margin.AddThemeConstantOverride("margin_bottom", 24);
         card.AddChild(margin);
 
         var box = new VBoxContainer();
-        box.AddThemeConstantOverride("separation", 14);
+        box.AddThemeConstantOverride("separation", 12);
         margin.AddChild(box);
 
+        var crestLbl = new Label { Text = "❖  ✦  ❖", HorizontalAlignment = HorizontalAlignment.Center };
+        crestLbl.AddThemeFontSizeOverride("font_size", 15);
+        crestLbl.AddThemeColorOverride("font_color", new Color(0.86f, 0.64f, 0.32f));
+        box.AddChild(crestLbl);
+
         _gameOverTitleLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
-        GothicUiTheme.StyleGildedTitle(_gameOverTitleLabel, 34, new Color(0.96f, 0.28f, 0.32f));
+        GothicUiTheme.StyleGildedTitle(_gameOverTitleLabel, 34, new Color(0.96f, 0.34f, 0.34f));
         box.AddChild(_gameOverTitleLabel);
 
         _gameOverSubLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
-        _gameOverSubLabel.AddThemeColorOverride("font_color", GothicUiTheme.MutedParchment);
+        _gameOverSubLabel.AddThemeFontSizeOverride("font_size", 15);
+        _gameOverSubLabel.AddThemeColorOverride("font_color", GothicUiTheme.ParchmentIvory);
         box.AddChild(_gameOverSubLabel);
 
-        box.AddChild(new HSeparator());
+        box.AddChild(new ColorRect
+        {
+            CustomMinimumSize = new Vector2(0, 1),
+            Color = new Color(0.82f, 0.62f, 0.32f, 0.45f)
+        });
 
         _gameOverSummaryLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
-        _gameOverSummaryLabel.AddThemeFontSizeOverride("font_size", 17);
+        _gameOverSummaryLabel.AddThemeFontSizeOverride("font_size", 16);
+        _gameOverSummaryLabel.AddThemeColorOverride("font_color", new Color(0.92f, 0.86f, 0.74f));
         box.AddChild(_gameOverSummaryLabel);
 
-        var buttons = new HBoxContainer();
-        buttons.AddThemeConstantOverride("separation", 12);
+        var buttons = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        buttons.AddThemeConstantOverride("separation", 14);
         box.AddChild(buttons);
 
         _gameOverRetryBtn = AddButton(buttons, string.Empty, OnNewGamePressed);
@@ -746,22 +752,85 @@ public partial class Match3Hud : CanvasLayer
         _victoryReplayBtn = AddButton(buttons, string.Empty, OnNewGamePressed);
     }
 
+    private void BuildPauseOverlay(Control root)
+    {
+        _pauseOverlay = new ColorRect
+        {
+            Name = "PauseOverlay",
+            Color = new Color(0.025f, 0.022f, 0.048f, 0.72f),
+            Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Stop
+        };
+        _pauseOverlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        root.AddChild(_pauseOverlay);
+
+        var center = new CenterContainer();
+        center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _pauseOverlay.AddChild(center);
+
+        var card = new PanelContainer { CustomMinimumSize = new Vector2(430, 210) };
+        card.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.06f, 0.052f, 0.095f, 0.96f),
+            GothicUiTheme.BurnishedGold,
+            borderWidth: 3,
+            cornerRadius: 4,
+            shadowSize: 20,
+            shadowColor: new Color(0.10f, 0.06f, 0.18f, 0.50f)));
+        center.AddChild(card);
+
+        var margin = new MarginContainer();
+        margin.AddThemeConstantOverride("margin_left", 30);
+        margin.AddThemeConstantOverride("margin_right", 30);
+        margin.AddThemeConstantOverride("margin_top", 26);
+        margin.AddThemeConstantOverride("margin_bottom", 26);
+        card.AddChild(margin);
+
+        var box = new VBoxContainer();
+        box.AddThemeConstantOverride("separation", 14);
+        margin.AddChild(box);
+
+        _pauseTitleLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
+        GothicUiTheme.StyleGildedTitle(_pauseTitleLabel, 30, GothicUiTheme.BrightGold);
+        box.AddChild(_pauseTitleLabel);
+
+        _pauseSubLabel = new Label
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart
+        };
+        _pauseSubLabel.AddThemeFontSizeOverride("font_size", 14);
+        _pauseSubLabel.AddThemeColorOverride("font_color", GothicUiTheme.MutedParchment);
+        box.AddChild(_pauseSubLabel);
+
+        box.AddChild(new HSeparator());
+
+        var buttons = new HBoxContainer();
+        buttons.AddThemeConstantOverride("separation", 10);
+        box.AddChild(buttons);
+
+        _pauseResumeBtn = AddButton(buttons, string.Empty, OnTogglePausePressed);
+        GothicUiTheme.ApplyCrimsonPrimaryButton(_pauseResumeBtn);
+        _newRunBtn = AddButton(buttons, string.Empty, OnNewGamePressed);
+        _pauseMenuBtn = AddButton(buttons, string.Empty, OnReturnToMenuPressed);
+        _menuBtn = _pauseMenuBtn;
+    }
+
     private void ApplyLocalizedStaticLabels()
     {
-        _menuTitleLabel.Text = Match3Loc.Tr(_lang, "title");
-        _menuSubLabel.Text = Match3Loc.Tr(_lang, "subtitle");
-        _menuResumeBtn.Text = Match3Loc.Tr(_lang, "menu.resume");
-        _menuStartBtn.Text = Match3Loc.Tr(_lang, "menu.start");
-        _menuContinueBtn.Text = Match3Loc.Tr(_lang, "menu.continue");
-        _menuLoadToggleBtn.Text = Match3Loc.Tr(_lang, "menu.load");
-        _menuLangBtn.Text = Match3Loc.Tr(_lang, "menu.lang");
-        _menuQuitBtn.Text = Match3Loc.Tr(_lang, "menu.quit");
-
         _newRunBtn.Text = Match3Loc.Tr(_lang, "hud.new_run");
         _autoSaveBtn.Text = Match3Loc.Tr(_lang, "hud.auto_save");
+        _slotsToggleBtn.Text = $"{Match3Loc.Tr(_lang, "hud.slots")} {(_slotsExpanded ? "▴" : "▾")}";
+        _pauseBtn.Text = Match3Loc.Tr(_lang, "hud.pause");
+        _muteBtn.Text = Match3Loc.Tr(_lang, Match3AudioManager.IsMuted ? "hud.sfx_off" : "hud.sfx_on");
         _menuBtn.Text = Match3Loc.Tr(_lang, "hud.menu");
 
+        _pauseTitleLabel.Text = Match3Loc.Tr(_lang, "pause.title");
+        _pauseSubLabel.Text = Match3Loc.Tr(_lang, "pause.sub");
+        _pauseResumeBtn.Text = Match3Loc.Tr(_lang, "pause.resume");
+        _pauseMenuBtn.Text = Match3Loc.Tr(_lang, "pause.menu");
+
         _draftHeaderLabel.Text = Match3Loc.Tr(_lang, "draft.header");
+        _draftSubtitleLabel.Text = Match3Loc.Tr(_lang, "draft.subtitle");
         _shopTitleLabel.Text = Match3Loc.Tr(_lang, "shop.title");
         _shopNextBtn.Text = Match3Loc.Tr(_lang, "shop.next_stage");
         _gameOverTitleLabel.Text = Match3Loc.Tr(_lang, "gameover.title");
@@ -776,6 +845,8 @@ public partial class Match3Hud : CanvasLayer
 
     private void UpdateStatsAndModals()
     {
+        SyncLanguagePreference();
+
         var session = _entry.Runtime.SessionManager.ForegroundSession;
         var board = session?.FindByName(Match3Keys.BoardEntityName);
         var hud = session?.FindByName(Match3Keys.HudEntityName);
@@ -784,13 +855,15 @@ public partial class Match3Hud : CanvasLayer
             return;
 
         var started = battle?.TryGetData<bool>(Match3Keys.BattleStarted).value ?? true;
+        var paused = battle?.TryGetData<bool>(Match3Keys.BattlePaused).value ?? false;
         var gameOver = battle?.TryGetData<bool>(Match3Keys.BattleGameOver).value ?? false;
         var victory = battle?.TryGetData<bool>(Match3Keys.BattleVictory).value ?? false;
         var endless = battle?.TryGetData<bool>(Match3Keys.BattleEndless).value ?? false;
 
-        _mainMenuOverlay.Visible = !started;
-        _inGameGroup.Visible = started;
-        _menuResumeBtn.Visible = !started && _hasActiveRun && !gameOver && !victory;
+        var menuPose = Match3EffectsController.MenuPoseAmount;
+        var hudReveal = started ? Mathf.Clamp((1f - menuPose - 0.55f) / 0.45f, 0f, 1f) : 0f;
+        _inGameGroup.Visible = hudReveal > 0.02f;
+        _inGameGroup.Modulate = new Color(1f, 1f, 1f, hudReveal);
 
         if (!started)
         {
@@ -798,16 +871,20 @@ public partial class Match3Hud : CanvasLayer
             _draftOverlay.Visible = false;
             _gameOverOverlay.Visible = false;
             _victoryOverlay.Visible = false;
+            _pauseOverlay.Visible = false;
             return;
         }
 
-        _hasActiveRun = true;
+        if (Match3EffectsController.MenuPoseAmount < 0.25f)
+            DiegeticMainMenuController.HasActiveRun = true;
 
         var score = hud?.TryGetData<int>(Match3Keys.HudObservedScore).value ?? board.GetData<int>(Match3Keys.BoardScore);
         var combo = hud?.TryGetData<int>(Match3Keys.HudObservedCombo).value ?? board.GetData<int>(Match3Keys.BoardCombo);
         var bestCombo = hud?.TryGetData<int>(Match3Keys.HudBestCombo).value ?? board.GetData<int>(Match3Keys.BoardBestCombo);
         var stage = Math.Max(1, battle?.TryGetData<int>(Match3Keys.BattleStage).value ?? 1);
         var kills = battle?.TryGetData<int>(Match3Keys.BattleKills).value ?? 0;
+        var stageKills = battle?.TryGetData<int>(Match3Keys.BattleStageKills).value ?? kills;
+        var stageQuota = Math.Max(1, battle?.TryGetData<int>(Match3Keys.BattleStageQuota).value ?? BattleRules.EnemyQuotaForStage(stage));
         var sanctumHp = battle?.TryGetData<int>(Match3Keys.BattleSanctumHp).value ?? Match3Keys.BattleDefaultSanctumHp;
         var sanctumMaxHp = Math.Max(1, battle?.TryGetData<int>(Match3Keys.BattleSanctumMaxHp).value ?? Match3Keys.BattleDefaultSanctumHp);
         var gold = battle?.TryGetData<int>(Match3Keys.BattleGold).value ?? 0;
@@ -824,16 +901,23 @@ public partial class Match3Hud : CanvasLayer
             ? $"{chap}-{sub} ({Match3Loc.Tr(_lang, "hud.endless")})"
             : $"{chap}-{sub}";
         var comboText = combo >= 2
-            ? $"  [color=#6e5838]◆[/color]  [color=#ffb84d][b]{Match3Loc.Tr(_lang, "hud.combo")} x{combo}[/b][/color]"
+            ? $"  [color=#6e5838]|[/color]  [color=#ffb84d][b]{Match3Loc.Tr(_lang, "hud.combo")} x{combo}[/b][/color]"
+            : string.Empty;
+        var runAscension = Match3Balance.ClampAscension(battle?.TryGetData<int>(Match3Keys.BattleAscension).value ?? 0);
+        var diffTag = runAscension > 0
+            ? $" [color=#e84a5f][b]{string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "hud.ascension"), runAscension)}[/b][/color]"
             : string.Empty;
         var bossTag = hasBoss ? $" [color=#ff4d5a][b]{Match3Loc.Tr(_lang, "hud.boss")}[/b][/color]" : string.Empty;
-        var shieldColor = sanctumHp <= 2 ? "#ff4d5a" : "#7cd4ff";
+        var shieldColor = sanctumHp <= 2 ? "#ff4d5a" : "#f2d88c";
+        var waveProgressText = string.Equals(_lang, Match3Loc.LangEn, StringComparison.Ordinal)
+            ? $"Wave [color=#f2c97d]{stageKills}/{stageQuota}[/color]"
+            : $"波次 [color=#f2c97d]{stageKills}/{stageQuota}[/color]";
+        var shieldPips = new string('◆', Math.Clamp(sanctumHp, 0, sanctumMaxHp)) + new string('◇', Math.Max(0, sanctumMaxHp - sanctumHp));
         _topStatsLabel.Text =
-            $"[color=#b5a88e]{Match3Loc.Tr(_lang, "hud.stage")}[/color] [color=#f0e6d2][b]{stageStr}[/b][/color]{bossTag}  [color=#6e5838]◆[/color]  " +
-            $"[color=#b5a88e]{Match3Loc.Tr(_lang, "hud.sanctum")}[/color] [color={shieldColor}][b]♥ {sanctumHp}/{sanctumMaxHp}[/b][/color]  [color=#6e5838]◆[/color]  " +
-            $"[color=#b5a88e]{Match3Loc.Tr(_lang, "hud.gold")}[/color] [color=#f7d87c][b]{gold}g[/b][/color]  [color=#6e5838]◆[/color]  " +
-            $"[color=#b5a88e]{Match3Loc.Tr(_lang, "hud.score")}[/color] [color=#f7d87c][b]{score}[/b][/color]{comboText}  [color=#6e5838]◆[/color]  " +
-            $"[color=#b5a88e]{Match3Loc.Tr(_lang, "hud.kills")}[/color] [color=#e86a76][b]{kills}[/b][/color]";
+            $"[color=#b5a88e]{Match3Loc.Tr(_lang, "hud.stage")}[/color] [color=#faf0dc][b]{stageStr}[/b][/color]{diffTag}{bossTag}  [color=#6e5838]·[/color]  [color=#b5a88e]{waveProgressText}[/color]   [color=#6e5838]|[/color]   " +
+            $"[color={shieldColor}][b][font_size=17]{Match3Loc.Tr(_lang, "hud.sanctum")} {shieldPips}  {sanctumHp}/{sanctumMaxHp}[/font_size][/b][/color]   [color=#6e5838]|[/color]   " +
+            $"[color=#ffe066][b]⚜ {gold}g[/b][/color]   [color=#5c4a32]|[/color]   " +
+            $"[color=#9b9284]{Match3Loc.Tr(_lang, "hud.score")} [color=#cfc6b4]{score}[/color]{comboText}[/color]";
 
         if (battle is not null)
         {
@@ -841,31 +925,47 @@ public partial class Match3Hud : CanvasLayer
             if (mercs.Count == 0)
             {
                 _synergyBarLabel.Text = string.Equals(_lang, Match3Loc.LangEn, StringComparison.Ordinal)
-                    ? "[color=#968a78]Squad: Hunter (Any Gem)  •  Hire Gothic Mercenaries in the Shop![/color]"
-                    : "[color=#968a78]圣坛守卫：猎魔人（任意消除驱动） •  通关后可在黑市雇佣宝石联动佣兵[/color]";
+                    ? "[color=#c2b69e]Squad: Hunter (Any Gem)  •  Hire Gothic Mercenaries in the Shop![/color]"
+                    : "[color=#c2b69e]圣坛守卫：猎魔人（任意消除驱动） •  通关后可在黑市雇佣宝石联动佣兵[/color]";
             }
             else
             {
-                var parts = new List<string>(mercs.Count + 1);
+                var parts = new List<string>(mercs.Count + 2);
+                var hasRedMerc = false;
                 foreach (var m in mercs)
                 {
+                    if (string.Equals(m.Id, "merc_whip", StringComparison.Ordinal))
+                        hasRedMerc = true;
                     var mDef = ArsenalCatalog.FindMercenary(m.Id);
                     var (mName, _) = mDef is not null ? Match3Loc.TrArsenal(_lang, mDef.Id, mDef.Name, mDef.Description) : (m.Id, string.Empty);
-                    var colorHex = m.Id switch
+                    var (colorHex, cutGlyph) = m.Id switch
                     {
-                        "merc_whip" => "#ff5c66",
-                        "merc_crossbow" => "#5cb8ff",
-                        "merc_nun" => "#4de68a",
-                        _ => "#ffd24d"
+                        "merc_whip" => ("#ff4a5c", "■"),
+                        "merc_crossbow" => ("#5cc2ff", "●"),
+                        "merc_nun" => ("#2ee888", "⬢"),
+                        _ => ("#ff9632", "◆")
                     };
-                    parts.Add($"[color={colorHex}]●[/color] [color=#f0e6d2]{mName}[/color][color=#c9a255]★{m.Star}[/color]");
+                    var starTag = m.Copies == 3 ? "★★+" : $"★{m.Star}";
+                    parts.Add($"[color={colorHex}]{cutGlyph}[/color] [color=#f2e8d4]{mName}[/color] [color=#dfb864]{starTag}[/color]");
                 }
 
-                var burstLabel = string.Equals(_lang, Match3Loc.LangEn, StringComparison.Ordinal)
-                    ? "[color=#c87dff]● Purple: All Burst![/color]"
-                    : "[color=#c87dff]● 紫晶:全队爆发[/color]";
+                if (!hasRedMerc)
+                {
+                    parts.Add(string.Equals(_lang, Match3Loc.LangEn, StringComparison.Ordinal)
+                        ? "[color=#ff4a5c]■[/color] [color=#f2e8d4]Ruby · Hunter[/color]"
+                        : "[color=#ff4a5c]■[/color] [color=#f2e8d4]红宝 · 猎人主炮[/color]");
+                }
+
+                var boardColors = board.TryGetData<int>(Match3Keys.BoardColorCount).value;
+                var burstLabel = boardColors <= 4
+                    ? (string.Equals(_lang, Match3Loc.LangEn, StringComparison.Ordinal)
+                        ? "[color=#dc96ff]▲[/color] [color=#f2e8d4]Combo x3+ · All Burst[/color]"
+                        : "[color=#dc96ff]▲[/color] [color=#f2e8d4]连击 · 全队爆发[/color]")
+                    : (string.Equals(_lang, Match3Loc.LangEn, StringComparison.Ordinal)
+                        ? "[color=#dc96ff]▲[/color] [color=#f2e8d4]Amethyst · All Burst[/color]"
+                        : "[color=#dc96ff]▲[/color] [color=#f2e8d4]紫晶 · 全队爆发[/color]");
                 parts.Add(burstLabel);
-                _synergyBarLabel.Text = string.Join("  ", parts);
+                _synergyBarLabel.Text = string.Join("  [color=#6a5534]|[/color]  ", parts);
             }
         }
 
@@ -883,19 +983,21 @@ public partial class Match3Hud : CanvasLayer
             _targetingPanel.Visible = false;
         }
 
-        // Hextech Augment Draft (renders ABOVE shop when both open on Boss clears)
+        // Hextech Augment Draft (deferred until the zero-black-screen cloth-lift & camera-rise settles!)
         var pendingJson = battle?.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson).value ?? "[]";
         var slotRerollsJson = battle?.TryGetData<string>(Match3Keys.AugmentsSlotRerollsJson).value ?? "[]";
+        var sharedRerollsLeft = battle?.TryGetData<int>(Match3Keys.AugmentsRerollsLeft).value ?? 0;
+        var isSharedRerollMode = Match3Balance.GetProfile(runAscension).SharedDraftReroll;
         var pendingList = AugmentCatalog.DeserializeStringList(pendingJson);
         var slotRerolls = AugmentCatalog.DeserializeIntList(slotRerollsJson);
-        _draftOverlay.Visible = !gameOver && !victory && pendingList.Count > 0;
+        _draftOverlay.Visible = !gameOver && !victory && pendingList.Count > 0 && menuPose < 0.08f;
         if (_draftOverlay.Visible)
         {
-            var draftKey = $"{_lang}|{pendingJson}|{slotRerollsJson}";
+            var draftKey = $"{_lang}|{pendingJson}|{slotRerollsJson}|{sharedRerollsLeft}|{isSharedRerollMode}";
             if (!string.Equals(draftKey, _renderedDraftKey, StringComparison.Ordinal))
             {
                 _renderedDraftKey = draftKey;
-                RebuildDraftCards(pendingList, slotRerolls);
+                RebuildDraftCards(pendingList, slotRerolls, isSharedRerollMode, sharedRerollsLeft);
             }
         }
         else
@@ -925,7 +1027,7 @@ public partial class Match3Hud : CanvasLayer
             : 0f;
         _shopOverlay.Visible = shopAlpha > 0.02f;
         _shopOverlay.Modulate = new Color(1f, 1f, 1f, shopAlpha);
-        _inGameGroup.Visible = started && shopAlpha <= 0.35f;
+        _inGameGroup.Visible = started && hudReveal > 0.02f && shopAlpha <= 0.35f && !_draftOverlay.Visible && !gameOver && !victory;
         if (wantShopVisible && battle is not null)
         {
             var offersJson = battle.TryGetData<string>(Match3Keys.BattleShopOffersJson).value ?? "[]";
@@ -950,12 +1052,15 @@ public partial class Match3Hud : CanvasLayer
 
         var skillsJson = battle?.TryGetData<string>(Match3Keys.AugmentsActiveSkillsJson).value ?? "[]";
         var skills = AugmentCatalog.DeserializeActiveSkills(skillsJson);
-        var skillRenderKey = $"{_lang}|" + string.Join("|", skills.Select(s =>
+        var autoCast = battle is null
+            || !battle.ContainsData(Match3Keys.BattleAutoCastSkills)
+            || battle.TryGetData<bool>(Match3Keys.BattleAutoCastSkills).value;
+        var skillRenderKey = $"{_lang}|{autoCast}|" + string.Join("|", skills.Select(s =>
             $"{s.SkillId}:{MathF.Round(s.CooldownRemaining, 1).ToString(CultureInfo.InvariantCulture)}")) + $"|{_input.PendingTargetSkillId}";
         if (!string.Equals(skillRenderKey, _renderedSkillsKey, StringComparison.Ordinal))
         {
             _renderedSkillsKey = skillRenderKey;
-            RebuildActiveSkillBar(skills);
+            RebuildActiveSkillBar(skills, autoCast);
         }
 
         _gameOverOverlay.Visible = gameOver;
@@ -975,14 +1080,20 @@ public partial class Match3Hud : CanvasLayer
                 Match3Loc.Tr(_lang, "gameover.summary"),
                 score, kills, stage, ownedCount, bestCombo);
         }
+
+        var canPause = !gameOver && !victory && !_draftOverlay.Visible && !shopOpen && menuPose < 0.08f;
+        _pauseBtn.Disabled = !canPause;
+        _pauseBtn.Text = Match3Loc.Tr(_lang, paused ? "hud.resume" : "hud.pause");
+        _pauseOverlay.Visible = paused && canPause;
     }
 
-    private void RebuildDraftCards(List<string> choiceIds, List<int> slotRerolls)
+    private void RebuildDraftCards(List<string> choiceIds, List<int> slotRerolls, bool isSharedRerollMode, int sharedRerollsLeft)
     {
         foreach (var child in _draftCardsBox.GetChildren())
             child.QueueFree();
 
-        var cardWidth = choiceIds.Count >= 4 ? 255 : 295;
+        var cardWidth = choiceIds.Count >= 4 ? 284 : 320;
+        const int cardHeight = 450;
 
         for (var i = 0; i < choiceIds.Count; i++)
         {
@@ -991,37 +1102,111 @@ public partial class Match3Hud : CanvasLayer
             if (def is null)
                 continue;
 
-            var rerollsForSlot = i < slotRerolls.Count ? slotRerolls[i] : 0;
+            var rerollsForSlot = isSharedRerollMode
+                ? sharedRerollsLeft
+                : (i < slotRerolls.Count ? slotRerolls[i] : 0);
             var (locName, locDesc, locBadge) = Match3Loc.TrAugment(_lang, def);
             var rarityText = Match3Loc.TrRarity(_lang, def.Rarity);
-            var (borderColor, bgColor, glowColor) = def.Rarity switch
+            var (borderColor, bgColor, _, accentHex, cardFrameFile) = def.Rarity switch
             {
-                AugmentRarity.Prismatic => (new Color(0.84f, 0.42f, 1.0f), new Color(0.11f, 0.055f, 0.16f, 0.97f), new Color(0.68f, 0.22f, 0.95f, 0.38f)),
-                AugmentRarity.Gold => (new Color(0.92f, 0.72f, 0.28f), new Color(0.13f, 0.10f, 0.055f, 0.97f), new Color(0.85f, 0.60f, 0.15f, 0.35f)),
-                _ => (new Color(0.68f, 0.76f, 0.86f), new Color(0.075f, 0.09f, 0.14f, 0.97f), new Color(0.42f, 0.54f, 0.72f, 0.30f))
+                AugmentRarity.Prismatic => (
+                    new Color(0.96f, 0.90f, 1.0f),
+                    new Color(0.09f, 0.07f, 0.14f, 0.97f),
+                    new Color(0.76f, 0.68f, 0.98f, 0.34f),
+                    "#e8a8ff",
+                    "ui_card_prismatic.png"),
+                AugmentRarity.Gold => (
+                    new Color(0.98f, 0.82f, 0.42f),
+                    new Color(0.125f, 0.090f, 0.048f, 0.97f),
+                    new Color(0.88f, 0.60f, 0.16f, 0.28f),
+                    "#7ce8ff",
+                    "ui_card_gold.png"),
+                _ => (
+                    new Color(0.86f, 0.92f, 0.98f),
+                    new Color(0.068f, 0.084f, 0.132f, 0.97f),
+                    new Color(0.46f, 0.58f, 0.78f, 0.24f),
+                    "#8ad4ff",
+                    "ui_card_silver.png")
             };
+            var emblemFile = ResolveAugmentEmblemFile(def);
 
-            var card = new PanelContainer { CustomMinimumSize = new Vector2(cardWidth, 345) };
-            card.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
-                bgColor, borderColor, borderWidth: 3, cornerRadius: 4, shadowSize: 16, shadowColor: glowColor));
-            _draftCardsBox.AddChild(card);
+            // Deep obsidian shadow under Silver/Gold + contour-hugging chamfered iridescent aura texture ONLY behind mythic Prismatic (ZERO rectangular box-shadow!)
+            var glowWrap = new PanelContainer { CustomMinimumSize = new Vector2(cardWidth, cardHeight) };
+            glowWrap.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+                new Color(0.015f, 0.012f, 0.024f, 0.0f),
+                new Color(borderColor.R, borderColor.G, borderColor.B, 0.0f),
+                borderWidth: 0,
+                cornerRadius: 8,
+                shadowSize: def.Rarity == AugmentRarity.Prismatic ? 0 : 22,
+                shadowColor: new Color(0.008f, 0.005f, 0.015f, 0.86f)));
+            _draftCardsBox.AddChild(glowWrap);
+
+            if (def.Rarity == AugmentRarity.Prismatic)
+            {
+                var auraTex = GothicCharacterFactory.LoadSpriteTexture("ui_card_prismatic_aura.png");
+                if (auraTex is not null)
+                {
+                    var auraHost = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
+                    var auraRect = new TextureRect
+                    {
+                        Texture = auraTex,
+                        ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                        StretchMode = TextureRect.StretchModeEnum.Scale,
+                        Position = new Vector2(-34f, -34f),
+                        Size = new Vector2(cardWidth + 68f, cardHeight + 68f),
+                        Modulate = new Color(1.0f, 0.88f, 0.78f, 0.76f),
+                        MouseFilter = Control.MouseFilterEnum.Ignore
+                    };
+                    auraHost.AddChild(auraRect);
+                    glowWrap.AddChild(auraHost);
+                }
+            }
+
+            var card = new PanelContainer { CustomMinimumSize = new Vector2(cardWidth, cardHeight) };
+            card.AddThemeStyleboxOverride("panel", GothicUiTheme.CreateOrnateTarotCardStyle(
+                cardFrameFile, bgColor, borderColor));
+            glowWrap.AddChild(card);
 
             var margin = new MarginContainer();
-            margin.AddThemeConstantOverride("margin_left", 16);
-            margin.AddThemeConstantOverride("margin_right", 16);
-            margin.AddThemeConstantOverride("margin_top", 14);
-            margin.AddThemeConstantOverride("margin_bottom", 14);
+            margin.AddThemeConstantOverride("margin_left", 28);
+            margin.AddThemeConstantOverride("margin_right", 28);
+            margin.AddThemeConstantOverride("margin_top", 20);
+            margin.AddThemeConstantOverride("margin_bottom", 32);
             card.AddChild(margin);
 
             var box = new VBoxContainer();
-            box.AddThemeConstantOverride("separation", 9);
+            box.AddThemeConstantOverride("separation", 6);
             margin.AddChild(box);
 
-            var tagText = locBadge is not null ? $"◆ {rarityText}  •  {locBadge} ◆" : $"◆ {rarityText} ◆";
-            var rarityLabel = new Label { Text = tagText, HorizontalAlignment = HorizontalAlignment.Center };
+            var tagText = locBadge is not null ? $"{rarityText} · {locBadge}" : rarityText;
+            var rarityLabel = new Label
+            {
+                Text = tagText,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                CustomMinimumSize = new Vector2(0, 22)
+            };
             rarityLabel.AddThemeFontSizeOverride("font_size", 13);
             rarityLabel.AddThemeColorOverride("font_color", borderColor);
+            rarityLabel.AddThemeConstantOverride("outline_size", 4);
+            rarityLabel.AddThemeColorOverride("font_outline_color", new Color(0.04f, 0.02f, 0.07f, 0.95f));
             box.AddChild(rarityLabel);
+
+            // Museum-grade circular Gothic Tarot Relic Emblem centered on the radial spotlight.
+            var emblemTex = GothicCharacterFactory.LoadSpriteTexture(emblemFile);
+            if (emblemTex is not null)
+            {
+                var emblemCenter = new CenterContainer { CustomMinimumSize = new Vector2(0, 134) };
+                var emblemRect = new TextureRect
+                {
+                    Texture = emblemTex,
+                    CustomMinimumSize = new Vector2(128, 128),
+                    ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                    StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                    MouseFilter = Control.MouseFilterEnum.Ignore
+                };
+                emblemCenter.AddChild(emblemRect);
+                box.AddChild(emblemCenter);
+            }
 
             var nameLabel = new Label
             {
@@ -1029,45 +1214,104 @@ public partial class Match3Hud : CanvasLayer
                 HorizontalAlignment = HorizontalAlignment.Center,
                 AutowrapMode = TextServer.AutowrapMode.WordSmart
             };
-            GothicUiTheme.StyleGildedTitle(nameLabel, 19, GothicUiTheme.ParchmentIvory);
+            GothicUiTheme.StyleGildedTitle(nameLabel, 21, GothicUiTheme.ParchmentIvory);
             box.AddChild(nameLabel);
 
-            box.AddChild(new HSeparator());
-
-            var descLabel = new Label
+            // Stat-highlighted BBCode description tucked cleanly above the Tarot frame's lower diamond divider.
+            var descWrap = new CenterContainer
             {
-                Text = locDesc,
-                AutowrapMode = TextServer.AutowrapMode.WordSmart,
-                SizeFlagsVertical = Control.SizeFlags.ExpandFill
+                SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+                CustomMinimumSize = new Vector2(0, 72)
             };
-            descLabel.AddThemeFontSizeOverride("font_size", 14);
-            descLabel.AddThemeColorOverride("font_color", GothicUiTheme.MutedParchment);
-            box.AddChild(descLabel);
+            var descRich = new RichTextLabel
+            {
+                BbcodeEnabled = true,
+                FitContent = true,
+                ScrollActive = false,
+                CustomMinimumSize = new Vector2(cardWidth - 52, 0),
+                Text = FormatAugmentDescBbcode(locDesc, accentHex),
+                MouseFilter = Control.MouseFilterEnum.Ignore
+            };
+            descRich.AddThemeFontSizeOverride("normal_font_size", 14);
+            descRich.AddThemeFontSizeOverride("bold_font_size", 15);
+            descRich.AddThemeColorOverride("default_color", new Color(0.80f, 0.80f, 0.82f));
+            descWrap.AddChild(descRich);
+            box.AddChild(descWrap);
+
+            // Clear breathing space straddling the ornate diamond rule etched at y=306.
+            var dividerGap = new Control { CustomMinimumSize = new Vector2(0, 14) };
+            box.AddChild(dividerGap);
 
             var capturedId = def.Id;
             var pickBtn = new Button
             {
                 Text = Match3Loc.Tr(_lang, "draft.select"),
-                CustomMinimumSize = new Vector2(0, 38)
+                CustomMinimumSize = new Vector2(0, 40)
             };
-            GothicUiTheme.ApplyCrimsonPrimaryButton(pickBtn);
+            GothicUiTheme.ApplyTierPrimaryButton(pickBtn, def.Rarity);
             pickBtn.Pressed += () => OnAugmentSelected(capturedId);
             box.AddChild(pickBtn);
 
-            // Per-slot independent reroll button (resets fresh every draft, greys out once used!)
+            // Sleek centered secondary ghost pill cleanly subordinated below the wide hammered-metal primary CTA!
             var capturedSlot = i;
             var slotRerollBtn = new Button
             {
                 Text = rerollsForSlot > 0
-                    ? string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "draft.slot_reroll"), rerollsForSlot)
+                    ? string.Format(
+                        CultureInfo.InvariantCulture,
+                        Match3Loc.Tr(_lang, isSharedRerollMode ? "draft.shared_reroll" : "draft.slot_reroll"),
+                        rerollsForSlot)
                     : Match3Loc.Tr(_lang, "draft.slot_used"),
                 Disabled = rerollsForSlot <= 0,
-                CustomMinimumSize = new Vector2(0, 32)
+                CustomMinimumSize = new Vector2(182, 32),
+                SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter
             };
+            slotRerollBtn.AddThemeFontSizeOverride("font_size", 14);
+            slotRerollBtn.AddThemeConstantOverride("outline_size", 2);
+            var rerollAccent = def.Rarity switch
+            {
+                AugmentRarity.Prismatic => new Color(0.76f, 0.90f, 1.0f),
+                AugmentRarity.Gold => new Color(0.96f, 0.82f, 0.44f),
+                _ => new Color(0.74f, 0.84f, 0.94f)
+            };
+            GothicUiTheme.ApplyGhostSecondaryButton(slotRerollBtn, rerollAccent);
             slotRerollBtn.Pressed += () => OnSlotRerollPressed(capturedSlot);
             box.AddChild(slotRerollBtn);
         }
     }
+
+    private static string ResolveAugmentEmblemFile(AugmentDefinition def) => def.Id switch
+    {
+        "sharp_blade" or "lucky_crit" or "crit_overload" or "color_red_fury" or "greedy_overflow" or "overkill_detonate" or "last_stand" => "ui_augment_blade.png",
+        "combo_frost_nova" or "frost_aura_1" or "active_time_freeze" or "heavy_knockback" or "active_shockwave" => "ui_augment_frost.png",
+        "god_longinus" or "active_cross_laser" or "dual_cross_line" or "alchemy_color_bomb" or "active_prism_forge" or "color_bomb_factory" => "ui_augment_longinus.png",
+        "swift_board" or "cd_haste" or "board_expand_9" or "board_expand_10" or "free_swap" or "combo_time_dilation" or "god_eclipse_watch" or "fate_dice" => "ui_augment_gear.png",
+        "compound_chalice" or "blood_loan" or "topaz_gold" or "black_market_vip" or "four_choices" or "blood_prophet" => "ui_augment_chalice.png",
+        "star_meteor" or "bomb_mastery_1" or "bomb_2x2" or "bomb_mega_5x5" or "active_pinpoint_bomb" or "active_chaos_shuffle" or "natural_special_1" or "combo_perpetual" => "ui_augment_storm.png",
+        "merc_arsenal" or "merc_commander" or "master_smith" => "ui_augment_crossbow.png",
+        _ => def.Rarity switch
+        {
+            AugmentRarity.Prismatic => "ui_augment_prismatic.png",
+            AugmentRarity.Gold => "ui_augment_gold.png",
+            _ => "ui_augment_silver.png"
+        }
+    };
+
+    private static string FormatAugmentDescBbcode(string rawDesc, string accentHex)
+    {
+        var escaped = rawDesc
+            .Replace("[", "〔", StringComparison.Ordinal)
+            .Replace("]", "〕", StringComparison.Ordinal)
+            .Replace("≥", "达 ", StringComparison.Ordinal);
+        var highlighted = AugmentHighlightRegex().Replace(escaped, m =>
+            m.Groups[1].Success
+                ? $"[color={accentHex}][b]{m.Value}[/b][/color]"
+                : $"[color=#ffbf38][b]{m.Value}[/b][/color]");
+        return $"[center]{highlighted}[/center]";
+    }
+
+    [GeneratedRegex(@"(【[^】]+】|〔[^〕]+〕|弑神圣光矛|冻结全场敌人|基础伤害|棱彩独有神兵|特殊砖块|彩虹炸弹)|([+-]?\d+(?:\.\d+)?(?:\s*(?:%|秒|次|格|颗|倍|s|x|×))?|x\d+(?:\.\d+)?|Combo\s*[≥>]\s*\d+|连击\s*[≥>]\s*\d+)", RegexOptions.CultureInvariant)]
+    private static partial Regex AugmentHighlightRegex();
 
     private void RebuildShopUi(
         Origo.Core.Abstractions.Entity.ISndEntity battle,
@@ -1082,46 +1326,72 @@ public partial class Match3Hud : CanvasLayer
         _shopGoldLabel.Text = $"⚜ {gold}g";
 
         var reward = ArsenalCatalog.DeserializeReward(rewardJson);
+        var controlsHint = Match3Loc.Tr(_lang, "shop.controls_hint");
         _shopRewardLabel.Text = reward is not null
-            ? string.Format(
-                CultureInfo.InvariantCulture,
-                Match3Loc.Tr(_lang, "shop.reward"),
-                reward.ClearedStage, reward.BaseBounty, reward.ScoreBonus, reward.NoHitBonus, reward.InterestBonus, reward.TotalEarned)
-            : string.Empty;
+            ? $"{string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "shop.reward"), reward.ClearedStage, reward.BaseBounty, reward.ScoreBonus, reward.NoHitBonus, reward.InterestBonus, reward.TotalEarned)}   ◆   {controlsHint}"
+            : controlsHint;
 
         var weapons = ArsenalCatalog.DeserializeWeapons(weaponsJson);
         var accessories = AugmentCatalog.DeserializeStringList(accJson);
         var mercs = ArsenalCatalog.DeserializeMercenaries(mercsJson);
         var stats = BoardStateHelper.GetAugmentStats(battle);
+        var ascProfile = Match3Balance.GetProfile(battle.TryGetData<int>(Match3Keys.BattleAscension).value);
+        var requiredEvolveLevel = stats.WeaponEvolveLevel + ascProfile.WeaponEvolveLevelBonus;
 
         // 1. Blood-Moon Forge Evolution Bar (highlights any weapon ready for Vampire-Survivors evolution!)
         foreach (var child in _shopEvolveBox.GetChildren())
             child.QueueFree();
-        var anyEvolvable = false;
         foreach (var w in weapons)
         {
-            if (!ArsenalCatalog.CanEvolve(w, accessories, stats.WeaponEvolveLevel))
+            if (!ArsenalCatalog.CanEvolve(w, accessories, requiredEvolveLevel))
                 continue;
             var wDef = ArsenalCatalog.FindWeapon(w.Id);
             if (wDef is null)
                 continue;
 
-            anyEvolvable = true;
             var (baseName, _) = Match3Loc.TrArsenal(_lang, wDef.Id, wDef.Name, wDef.Description, evolved: false);
             var (evoName, _) = Match3Loc.TrArsenal(_lang, wDef.Id, wDef.EvolvedName, wDef.EvolvedDescription, evolved: true);
+            // Luminous high-contrast royal-gold-framed Blood-Moon Forge centerpiece CTA (crisp bright champagne-white sans text, >13:1 contrast!)
             var evoBtn = new Button
             {
                 Text = string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "shop.evolve"), baseName, evoName),
-                CustomMinimumSize = new Vector2(0, 40),
-                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+                CustomMinimumSize = new Vector2(474, 38),
+                SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter
             };
-            GothicUiTheme.ApplyCrimsonPrimaryButton(evoBtn);
+            var evoNorm = GothicUiTheme.CreateSculptedButtonBox(
+                new Color(0.42f, 0.11f, 0.14f, 0.99f),
+                new Color(1.0f, 0.88f, 0.42f));
+            evoNorm.BorderWidthLeft = 2;
+            evoNorm.BorderWidthRight = 2;
+            evoNorm.BorderWidthTop = 2;
+            evoNorm.BorderWidthBottom = 2;
+            evoNorm.ShadowSize = 6;
+            evoNorm.ShadowColor = new Color(1.0f, 0.72f, 0.18f, 0.35f);
+            evoNorm.ContentMarginLeft = 20;
+            evoNorm.ContentMarginRight = 20;
+            evoNorm.ContentMarginTop = 6;
+            evoNorm.ContentMarginBottom = 6;
+            var evoHov = (StyleBoxFlat)evoNorm.Duplicate();
+            evoHov.BgColor = new Color(0.56f, 0.16f, 0.19f, 1.0f);
+            evoHov.BorderColor = new Color(1.0f, 0.96f, 0.68f);
+            var evoPress = (StyleBoxFlat)evoNorm.Duplicate();
+            evoPress.BgColor = new Color(0.28f, 0.06f, 0.08f, 1.0f);
+            evoBtn.AddThemeStyleboxOverride("normal", evoNorm);
+            evoBtn.AddThemeStyleboxOverride("hover", evoHov);
+            evoBtn.AddThemeStyleboxOverride("pressed", evoPress);
+            evoBtn.AddThemeFontSizeOverride("font_size", 16);
+            evoBtn.AddThemeColorOverride("font_color", new Color(1.0f, 0.98f, 0.88f));
+            evoBtn.AddThemeColorOverride("font_hover_color", Colors.White);
+            evoBtn.AddThemeColorOverride("font_outline_color", new Color(0.08f, 0.02f, 0.02f, 0.90f));
+            evoBtn.AddThemeConstantOverride("outline_size", 1);
             var capturedWId = w.Id;
             evoBtn.Pressed += () => OnShopEvolvePressed(capturedWId);
             _shopEvolveBox.AddChild(evoBtn);
         }
 
-        _shopEvolveBox.Visible = anyEvolvable;
+        // Keep _shopEvolveBox always visible as the flex spacer between Reroll and Next Stage; spacious 102px dock height!
+        _shopEvolveBox.Visible = true;
+        _shopBottomPanel.OffsetTop = -112;
 
         // 2. Shop items themselves are rendered & clicked directly as 3D beveled plaques inside
         //    the 4 velvet compartments by ShopBox3DRenderer (zero 2D shop cards blocking the 3D box!).
@@ -1133,7 +1403,7 @@ public partial class Match3Hud : CanvasLayer
             if (d is null)
                 return w.Id;
             var (n, _) = Match3Loc.TrArsenal(_lang, d.Id, w.Evolved ? d.EvolvedName : d.Name, d.Description, w.Evolved);
-            return w.Evolved ? $"[color=#ffd55a]🌟{n}[/color]" : $"{n} Lv.{w.Level}";
+            return w.Evolved ? $"[color=#ffd55a][b]❖ {n}[/b][/color]" : $"[color=#ffe394]{n}[/color] [color=#b4aa98]Lv.{w.Level}[/color]";
         });
         var accTags = accessories.Select(aId =>
         {
@@ -1141,8 +1411,8 @@ public partial class Match3Hud : CanvasLayer
             return d is null ? aId : Match3Loc.TrArsenal(_lang, d.Id, d.Name, d.Description).Name;
         });
         _shopLoadoutLabel.Text =
-            $"[color=#b5a88e]{Match3Loc.Tr(_lang, "shop.roster")}:[/color] {string.Join("  |  ", weaponTags)}" +
-            (accessories.Count > 0 ? $"   [color=#6e5838]◆[/color]   [color=#9ec5ff]{string.Join(", ", accTags)}[/color]" : string.Empty);
+            $"[color=#dccca6][b]{Match3Loc.Tr(_lang, "shop.roster")}：[/b][/color][color=#faf2e0]{string.Join("  |  ", weaponTags)}[/color]" +
+            (accessories.Count > 0 ? $"   [color=#a08452]◆[/color]   [color=#d8ecff][b]{string.Join("、", accTags)}[/b][/color]" : string.Empty);
 
         foreach (var child in _shopMercsBox.GetChildren())
             child.QueueFree();
@@ -1150,7 +1420,7 @@ public partial class Match3Hud : CanvasLayer
         {
             var hint = new Label { Text = Match3Loc.Tr(_lang, "shop.mercs_hint"), VerticalAlignment = VerticalAlignment.Center };
             hint.AddThemeFontSizeOverride("font_size", 13);
-            hint.AddThemeColorOverride("font_color", GothicUiTheme.MutedParchment);
+            hint.AddThemeColorOverride("font_color", new Color(0.86f, 0.80f, 0.68f));
             _shopMercsBox.AddChild(hint);
 
             for (var i = 0; i < mercs.Count; i++)
@@ -1160,7 +1430,38 @@ public partial class Match3Hud : CanvasLayer
                 var mName = mDef is not null ? Match3Loc.TrArsenal(_lang, mDef.Id, mDef.Name, mDef.Description).Name : mState.Id;
                 var wingKey = mState.WingSlot switch { > 0 => "wing.top", < 0 => "wing.bot", _ => "wing.mid" };
                 var stars = new string('★', mState.Star);
-                var mBtn = new Button { Text = $"{mName} {stars} [{Match3Loc.Tr(_lang, wingKey)}]", CustomMinimumSize = new Vector2(0, 32) };
+                var (gemShape, mercAccent) = mState.Id switch
+                {
+                    "merc_crossbow" => (0, new Color(0.30f, 0.66f, 1.0f)),
+                    "merc_nun" => (1, new Color(0.24f, 0.88f, 0.48f)),
+                    "merc_paladin" => (2, new Color(1.0f, 0.68f, 0.20f)),
+                    _ => (3, new Color(0.95f, 0.34f, 0.42f))
+                };
+                var mBtn = new Button
+                {
+                    Text = $"{mName} {stars} · {Match3Loc.Tr(_lang, wingKey)}",
+                    Icon = CreateMercGemIcon(gemShape, mercAccent),
+                    CustomMinimumSize = new Vector2(0, 32)
+                };
+                var pillBox = GothicUiTheme.CreatePanelBox(
+                    new Color(0.085f, 0.056f, 0.074f, 0.94f),
+                    new Color(mercAccent.R * 0.72f + 0.20f, mercAccent.G * 0.72f + 0.18f, mercAccent.B * 0.72f + 0.16f, 0.86f),
+                    borderWidth: 1,
+                    cornerRadius: 5,
+                    shadowSize: 4);
+                pillBox.ContentMarginLeft = 11;
+                pillBox.ContentMarginRight = 12;
+                pillBox.ContentMarginTop = 4;
+                pillBox.ContentMarginBottom = 4;
+                var pillHov = (StyleBoxFlat)pillBox.Duplicate();
+                pillHov.BgColor = new Color(0.15f, 0.10f, 0.13f, 0.98f);
+                pillHov.BorderColor = GothicUiTheme.BrightGold;
+                mBtn.AddThemeStyleboxOverride("normal", pillBox);
+                mBtn.AddThemeStyleboxOverride("hover", pillHov);
+                mBtn.AddThemeStyleboxOverride("pressed", pillBox);
+                mBtn.AddThemeColorOverride("font_color", GothicUiTheme.ParchmentIvory);
+                mBtn.AddThemeColorOverride("font_hover_color", GothicUiTheme.BrightGold);
+                mBtn.AddThemeConstantOverride("h_separation", 8);
                 var capturedMercIdx = i;
                 mBtn.Pressed += () => OnShopCycleMercWingPressed(capturedMercIdx);
                 _shopMercsBox.AddChild(mBtn);
@@ -1174,21 +1475,59 @@ public partial class Match3Hud : CanvasLayer
         _shopRerollBtn.Disabled = freeRerolls <= 0 && gold < rerollCost;
     }
 
-    private void RebuildActiveSkillBar(List<ActiveSkillSlotState> skills)
+    private void RebuildActiveSkillBar(List<ActiveSkillSlotState> skills, bool autoCast)
     {
         foreach (var child in _skillBarBox.GetChildren())
             child.QueueFree();
 
         if (skills.Count == 0)
         {
-            _skillBarBox.AddChild(new Label
+            _skillBarPanel.OffsetTop = -50;
+            // Render 3 sculpted Gothic locked relic sockets rather than a raw text-only debug placeholder!
+            for (var s = 0; s < 3; s++)
+            {
+                var socket = new PanelContainer { CustomMinimumSize = new Vector2(26, 26) };
+                socket.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+                    new Color(0.035f, 0.032f, 0.056f, 0.95f),
+                    new Color(0.42f, 0.34f, 0.22f, 0.85f),
+                    borderWidth: 1,
+                    cornerRadius: 3,
+                    shadowSize: 0));
+                var glyph = new Label
+                {
+                    Text = "❖",
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                glyph.AddThemeFontSizeOverride("font_size", 12);
+                glyph.AddThemeColorOverride("font_color", new Color(0.46f, 0.38f, 0.24f, 0.85f));
+                socket.AddChild(glyph);
+                _skillBarBox.AddChild(socket);
+            }
+
+            var hintLbl = new Label
             {
                 Text = Match3Loc.Tr(_lang, "hud.skills_hint"),
                 VerticalAlignment = VerticalAlignment.Center,
-                Modulate = new Color(0.68f, 0.72f, 0.82f)
-            });
+                Modulate = new Color(0.84f, 0.78f, 0.64f)
+            };
+            hintLbl.AddThemeFontSizeOverride("font_size", 13);
+            _skillBarBox.AddChild(hintLbl);
             return;
         }
+
+        _skillBarPanel.OffsetTop = -76;
+
+        // Mouse-only Auto-Cast toggle right on the skill bar (ON by default; Right-Click board also instant-casts!)
+        var autoBtn = new Button
+        {
+            Text = Match3Loc.Tr(_lang, autoCast ? "hud.autocast_on" : "hud.autocast_off"),
+            CustomMinimumSize = new Vector2(92, 54)
+        };
+        if (autoCast)
+            GothicUiTheme.ApplyCrimsonPrimaryButton(autoBtn);
+        autoBtn.Pressed += OnToggleAutoCastPressed;
+        _skillBarBox.AddChild(autoBtn);
 
         for (var i = 0; i < skills.Count && i < _skillHotkeys.Length; i++)
         {
@@ -1227,8 +1566,8 @@ public partial class Match3Hud : CanvasLayer
     {
         foreach (var child in _slotsBox.GetChildren())
             child.QueueFree();
-        foreach (var child in _menuLoadSlotsBox.GetChildren())
-            child.QueueFree();
+
+        _autoSaveBtn = AddButton(_slotsBox, Match3Loc.Tr(_lang, "hud.auto_save"), OnAutoSavePressed);
 
         Dictionary<string, SaveMetaDataEntry> existing;
         try
@@ -1240,8 +1579,6 @@ public partial class Match3Hud : CanvasLayer
         {
             existing = [];
         }
-
-        _menuContinueBtn.Disabled = existing.Count == 0;
 
         foreach (var slot in _manualSlots)
         {
@@ -1266,38 +1603,28 @@ public partial class Match3Hud : CanvasLayer
             loadBtn.Disabled = !hasSave;
             var delBtn = AddButton(buttons, Match3Loc.Tr(_lang, "hud.del"), () => RequestDelete(capturedSlot));
             delBtn.Disabled = !hasSave;
-
-            // Main Menu load slot row
-            var menuLoadBtn = new Button
-            {
-                Text = $"{Match3Loc.Tr(_lang, "hud.load")} {summary}",
-                Disabled = !hasSave,
-                CustomMinimumSize = new Vector2(0, 34)
-            };
-            menuLoadBtn.Pressed += () => RequestLoad(capturedSlot);
-            _menuLoadSlotsBox.AddChild(menuLoadBtn);
         }
-    }
-
-    private void OnStartNewRunFromMenuPressed()
-    {
-        _menuLoadExpanded = false;
-        _menuLoadSlotsBox.Visible = false;
-        OnNewGamePressed();
-        var battle = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BattleEntityName);
-        battle?.InvokeStrategy(Match3Keys.BattleStartActive);
-    }
-
-    private void OnResumeRunPressed()
-    {
-        var battle = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BattleEntityName);
-        battle?.InvokeStrategy(Match3Keys.BattleStartActive);
     }
 
     private void OnEnterEndlessPressed()
     {
         var battle = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BattleEntityName);
         battle?.InvokeStrategy(Match3Keys.BattleEnterEndlessActive);
+    }
+
+    private void OnToggleAutoCastPressed()
+    {
+        Match3AudioManager.Play(Match3Sfx.UiClick);
+        var battle = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BattleEntityName);
+        battle?.InvokeStrategy(Match3Keys.BattleToggleAutoCastActive);
+    }
+
+    private void OnTogglePausePressed()
+    {
+        Match3AudioManager.Play(Match3Sfx.UiClick);
+        _input.CancelTargeting();
+        var battle = _entry.Runtime.SessionManager.ForegroundSession?.FindByName(Match3Keys.BattleEntityName);
+        battle?.InvokeStrategy(Match3Keys.BattleTogglePauseActive);
     }
 
     private void OnReturnToMenuPressed()
@@ -1401,6 +1728,38 @@ public partial class Match3Hud : CanvasLayer
         RefreshSlotList();
     }
 
+    private static Button AddToolbarButton(Container parent, string text, Action onPressed)
+    {
+        var btn = new Button
+        {
+            Text = text,
+            CustomMinimumSize = new Vector2(0, 28)
+        };
+        btn.AddThemeFontSizeOverride("font_size", 13);
+        btn.AddThemeStyleboxOverride("normal", GothicUiTheme.CreatePanelBox(
+            new Color(0.095f, 0.105f, 0.165f, 0.96f),
+            new Color(0.46f, 0.37f, 0.23f),
+            borderWidth: 1,
+            cornerRadius: 3,
+            shadowSize: 0));
+        var norm = (StyleBoxFlat)btn.GetThemeStylebox("normal");
+        norm.ContentMarginLeft = 10;
+        norm.ContentMarginRight = 11;
+        norm.ContentMarginTop = 3;
+        norm.ContentMarginBottom = 3;
+        var hov = (StyleBoxFlat)norm.Duplicate();
+        hov.BgColor = new Color(0.17f, 0.11f, 0.16f, 0.98f);
+        hov.BorderColor = GothicUiTheme.BurnishedGold;
+        btn.AddThemeStyleboxOverride("hover", hov);
+        btn.Pressed += () =>
+        {
+            Match3AudioManager.Play(Match3Sfx.UiClick);
+            onPressed();
+        };
+        parent.AddChild(btn);
+        return btn;
+    }
+
     private static Button AddButton(Container parent, string text, Action onPressed)
     {
         var btn = new Button { Text = text, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
@@ -1409,12 +1768,48 @@ public partial class Match3Hud : CanvasLayer
         return btn;
     }
 
-    private static Button AddMenuButton(Container parent, Action onPressed)
+    private static readonly Dictionary<int, ImageTexture> _mercGemIcons = [];
+
+    private static ImageTexture CreateMercGemIcon(int shape, Color color)
     {
-        var btn = new Button { CustomMinimumSize = new Vector2(0, 42) };
-        btn.Pressed += onPressed;
-        parent.AddChild(btn);
-        return btn;
+        if (_mercGemIcons.TryGetValue(shape, out var cached))
+            return cached;
+
+        const int sz = 14;
+        var img = Image.CreateEmpty(sz, sz, false, Image.Format.Rgba8);
+        const float mid = (sz - 1) * 0.5f;
+        for (var y = 0; y < sz; y++)
+        {
+            var ny = (y - mid) / mid;
+            for (var x = 0; x < sz; x++)
+            {
+                var nx = (x - mid) / mid;
+                var d = shape switch
+                {
+                    0 => MathF.Sqrt(nx * nx + ny * ny),
+                    1 => MathF.Max(MathF.Abs(nx) * 0.866f + MathF.Abs(ny) * 0.5f, MathF.Abs(ny)),
+                    2 => MathF.Abs(nx) + MathF.Abs(ny),
+                    _ => MathF.Max(MathF.Abs(nx), MathF.Abs(ny))
+                };
+                if (d <= 0.92f)
+                {
+                    var isRim = d > 0.72f;
+                    var shine = Math.Clamp(1.0f - MathF.Sqrt((nx + 0.25f) * (nx + 0.25f) + (ny + 0.25f) * (ny + 0.25f)) * 0.50f, 0.75f, 1.18f);
+                    var c = isRim
+                        ? new Color(color.R * 0.35f, color.G * 0.35f, color.B * 0.35f, Math.Clamp((0.92f - d) / 0.18f, 0f, 1f))
+                        : new Color(
+                            Math.Clamp(color.R * shine, 0f, 1f),
+                            Math.Clamp(color.G * shine, 0f, 1f),
+                            Math.Clamp(color.B * shine, 0f, 1f),
+                            1f);
+                    img.SetPixel(x, y, c);
+                }
+            }
+        }
+
+        var tex = ImageTexture.CreateFromImage(img);
+        _mercGemIcons[shape] = tex;
+        return tex;
     }
 
     private static string GetMeta(SaveMetaDataEntry entry, string key) =>

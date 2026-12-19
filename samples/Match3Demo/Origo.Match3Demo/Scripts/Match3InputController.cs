@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text.Json;
 using Godot;
 using Origo.Core.Abstractions.Entity;
@@ -25,6 +26,7 @@ public partial class Match3InputController : Node
     private Vector2 _dragCurrentOffset;
     private bool _dragMoved;
     private bool _dragTriggered;
+    private ulong _dragStartMsec;
     private string? _clankedNeighborName;
 
     /// <summary>The active skill currently awaiting a board-cell click, or null.</summary>
@@ -65,7 +67,9 @@ public partial class Match3InputController : Node
         if (session is null || battle is null)
             return;
 
-        if (battle.TryGetData<bool>(Match3Keys.BattleGameOver).value || BoardStateHelper.IsDraftPending(battle))
+        if (battle.TryGetData<bool>(Match3Keys.BattleGameOver).value ||
+            battle.TryGetData<bool>(Match3Keys.BattlePaused).value ||
+            BoardStateHelper.IsDraftPending(battle))
             return;
 
         var skills = AugmentCatalog.DeserializeActiveSkills(
@@ -100,9 +104,86 @@ public partial class Match3InputController : Node
     /// <summary>Cancels any active board-cell targeting mode.</summary>
     public void CancelTargeting() => PendingTargetSkillId = null;
 
+    private void TryRightClickCastSkill(Vector2 screenPos)
+    {
+        if (Match3EffectsController.GameBoxOpenAmount > 0.10f || Match3EffectsController.MenuPoseAmount > 0.08f)
+            return;
+
+        var session = _entry.Runtime.SessionManager.ForegroundSession;
+        var board = session?.FindByName(Match3Keys.BoardEntityName);
+        var battle = session?.FindByName(Match3Keys.BattleEntityName);
+        if (session is null || board is null || battle is null)
+            return;
+
+        if (!battle.TryGetData<bool>(Match3Keys.BattleStarted).value ||
+            battle.TryGetData<bool>(Match3Keys.BattlePaused).value ||
+            battle.TryGetData<bool>(Match3Keys.BattleGameOver).value ||
+            battle.TryGetData<bool>(Match3Keys.BattleShopOpen).value ||
+            BoardStateHelper.IsDraftPending(battle))
+            return;
+
+        var skills = AugmentCatalog.DeserializeActiveSkills(
+            battle.TryGetData<string>(Match3Keys.AugmentsActiveSkillsJson).value);
+        if (skills.Count == 0)
+            return;
+
+        // Find the first ready active skill; if board-targeted, cast directly on the gem under the cursor!
+        var hitName = RaycastTileEntityName(screenPos);
+        var hitEntity = hitName is not null ? session.FindByName(hitName) : null;
+
+        foreach (var slot in skills)
+        {
+            if (slot.CooldownRemaining > 0.05f)
+                continue;
+
+            var def = AugmentCatalog.Find(slot.SkillId);
+            if (def is null)
+                continue;
+
+            if (def.NeedsBoardTarget)
+            {
+                if (hitEntity is null || hitEntity.IsPendingKill)
+                    continue;
+                var gx = hitEntity.GetData<int>(Match3Keys.TileGridX);
+                var gy = hitEntity.GetData<int>(Match3Keys.TileGridY);
+                ClearSelection(session);
+                battle.InvokeStrategy(
+                    Match3Keys.AugmentCastSkillActive,
+                    JsonSerializer.Serialize(new CastSkillRequest(def.Id, gx, gy)));
+                return;
+            }
+
+            ClearSelection(session);
+            battle.InvokeStrategy(
+                Match3Keys.AugmentCastSkillActive,
+                JsonSerializer.Serialize(new CastSkillRequest(def.Id)));
+            return;
+        }
+    }
+
+    private void TryTogglePause()
+    {
+        var session = _entry.Runtime.SessionManager.ForegroundSession;
+        var battle = session?.FindByName(Match3Keys.BattleEntityName);
+        if (battle is null || !battle.HasActiveStrategy(Match3Keys.BattleTogglePauseActive))
+            return;
+        if (!battle.TryGetData<bool>(Match3Keys.BattleStarted).value ||
+            battle.TryGetData<bool>(Match3Keys.BattleGameOver).value ||
+            battle.TryGetData<bool>(Match3Keys.BattleVictory).value ||
+            BoardStateHelper.IsDraftPending(battle))
+            return;
+
+        CancelTargeting();
+        Match3AudioManager.Play(Match3Sfx.UiClick);
+        battle.InvokeStrategy(Match3Keys.BattleTogglePauseActive);
+    }
+
     /// <inheritdoc />
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (Match3EffectsController.MenuPoseAmount > 0.08f)
+            return;
+
         if (@event is InputEventKey key && key.Pressed && !key.Echo)
         {
             switch (key.Keycode)
@@ -116,17 +197,26 @@ public partial class Match3InputController : Node
                 case Key.E:
                     TriggerSkillSlot(2);
                     return;
+                case Key.P:
+                    TryTogglePause();
+                    return;
                 case Key.Escape:
-                    CancelTargeting();
+                    if (PendingTargetSkillId is not null)
+                        CancelTargeting();
+                    else
+                        TryTogglePause();
                     return;
             }
         }
 
         if (@event is InputEventMouseButton mb)
         {
-            if (mb.ButtonIndex == MouseButton.Right && mb.Pressed && PendingTargetSkillId is not null)
+            if (mb.ButtonIndex == MouseButton.Right && mb.Pressed)
             {
-                CancelTargeting();
+                if (PendingTargetSkillId is not null)
+                    CancelTargeting();
+                else
+                    TryRightClickCastSkill(mb.Position);
                 return;
             }
 
@@ -154,6 +244,7 @@ public partial class Match3InputController : Node
 
         if (battle is not null &&
             (battle.TryGetData<bool>(Match3Keys.BattleGameOver).value ||
+             battle.TryGetData<bool>(Match3Keys.BattlePaused).value ||
              battle.TryGetData<bool>(Match3Keys.BattleShopOpen).value ||
              BoardStateHelper.IsDraftPending(battle)))
         {
@@ -161,7 +252,7 @@ public partial class Match3InputController : Node
             return;
         }
 
-        if (Match3EffectsController.GameBoxOpenAmount > 0.10f)
+        if (Match3EffectsController.GameBoxOpenAmount > 0.10f || Match3EffectsController.MenuPoseAmount > 0.08f)
             return;
 
         if (!string.Equals(board.GetData<string>(Match3Keys.BoardPhase), Match3Keys.PhaseReady, StringComparison.Ordinal))
@@ -192,11 +283,21 @@ public partial class Match3InputController : Node
             return;
         }
 
-        // Clicking a cursed-locked tile triggers tactile iron-chain clank feedback instead of selecting it.
-        if (hitEntity.TryGetData<bool>(Match3Keys.TileLocked).value)
+        // Clicking a cursed-locked tile or A10 Bloodstone obstacle triggers tactile clank feedback instead of selecting it.
+        if (hitEntity.TryGetData<bool>(Match3Keys.TileLocked).value ||
+            hitEntity.TryGetData<bool>(Match3Keys.TileBloodstone).value)
         {
             TileVisualSyncStrategy.TriggerLockClank(hitEntity);
             Match3AudioManager.Play(Match3Sfx.CurseLock, 1.35f);
+            if (Match3Telemetry.HasListeners)
+            {
+                Match3Telemetry.Emit("input_tile_select", new Dictionary<string, object?>
+                {
+                    ["cell"] = $"{hitEntity.GetData<int>(Match3Keys.TileGridX)},{hitEntity.GetData<int>(Match3Keys.TileGridY)}",
+                    ["locked"] = true
+                });
+            }
+
             ClearSelection(session);
             return;
         }
@@ -208,6 +309,7 @@ public partial class Match3InputController : Node
         _dragCurrentOffset = Vector2.Zero;
         _dragMoved = false;
         _dragTriggered = false;
+        _dragStartMsec = Time.GetTicksMsec();
         _clankedNeighborName = null;
 
         if (_selectedTileName is not null)
@@ -228,6 +330,16 @@ public partial class Match3InputController : Node
                     ClearSelection(session);
                     _dragTriggered = true;
                     TileVisualSyncStrategy.ClearActiveDrag(session);
+                    if (Match3Telemetry.HasListeners)
+                    {
+                        Match3Telemetry.Emit("input_swap_submitted", new Dictionary<string, object?>
+                        {
+                            ["method"] = "click",
+                            ["from"] = $"{posA.X},{posA.Y}",
+                            ["to"] = $"{posB.X},{posB.Y}",
+                            ["drag_ms"] = 0
+                        });
+                    }
                     TrySwap(board, posA, posB);
                     return;
                 }
@@ -237,6 +349,16 @@ public partial class Match3InputController : Node
         ClearSelection(session);
         _selectedTileName = hitName;
         hitEntity.SetData(Match3Keys.TileSelected, true);
+        if (Match3Telemetry.HasListeners)
+        {
+            Match3Telemetry.Emit("input_tile_select", new Dictionary<string, object?>
+            {
+                ["cell"] = $"{hitEntity.GetData<int>(Match3Keys.TileGridX)},{hitEntity.GetData<int>(Match3Keys.TileGridY)}",
+                ["color"] = hitEntity.GetData<int>(Match3Keys.TileColor),
+                ["special"] = ((SpecialKind)hitEntity.GetData<int>(Match3Keys.TileSpecial)).ToString(),
+                ["locked"] = false
+            });
+        }
     }
 
     private void HandleDrag(Vector2 currentPos)
@@ -287,7 +409,8 @@ public partial class Match3InputController : Node
         {
             BoardStateHelper.BuildGrid(board, out var entityMap);
             if (entityMap.TryGetValue(to, out neighbor))
-                neighborLocked = neighbor.TryGetData<bool>(Match3Keys.TileLocked).value;
+                neighborLocked = neighbor.TryGetData<bool>(Match3Keys.TileLocked).value
+                    || neighbor.TryGetData<bool>(Match3Keys.TileBloodstone).value;
         }
 
         // Clamp drag range: full 1-cell slide toward an unlocked neighbor; stiff resistance against edge/locked tile.
@@ -354,11 +477,21 @@ public partial class Match3InputController : Node
         if (!string.Equals(board.GetData<string>(Match3Keys.BoardPhase), Match3Keys.PhaseReady, StringComparison.Ordinal))
             return;
 
+        var dragMs = (int)Math.Min(60000UL, Time.GetTicksMsec() - _dragStartMsec);
         var cellSize = board.GetData<float>(Match3Keys.BoardCellSize);
         var horizontal = Mathf.Abs(offset.X) >= Mathf.Abs(offset.Y);
         var primary = horizontal ? offset.X : offset.Y;
         if (Mathf.Abs(primary) < cellSize * _dragSwapThresholdCellRatio)
         {
+            if (Match3Telemetry.HasListeners)
+            {
+                Match3Telemetry.Emit("input_drag_cancelled", new Dictionary<string, object?>
+                {
+                    ["reason"] = "below_threshold",
+                    ["drag_ms"] = dragMs
+                });
+            }
+
             // Released before swap threshold: gem springs back smoothly to its home cell.
             ClearSelection(session);
             return;
@@ -378,12 +511,34 @@ public partial class Match3InputController : Node
 
         if (target.TryGetData<bool>(Match3Keys.TileLocked).value)
         {
+            if (Match3Telemetry.HasListeners)
+            {
+                Match3Telemetry.Emit("input_drag_cancelled", new Dictionary<string, object?>
+                {
+                    ["reason"] = "target_locked",
+                    ["from"] = $"{from.X},{from.Y}",
+                    ["to"] = $"{to.X},{to.Y}",
+                    ["drag_ms"] = dragMs
+                });
+            }
+
             TileVisualSyncStrategy.TriggerLockClank(target);
             ClearSelection(session);
             return;
         }
 
         ClearSelection(session);
+        if (Match3Telemetry.HasListeners)
+        {
+            Match3Telemetry.Emit("input_swap_submitted", new Dictionary<string, object?>
+            {
+                ["method"] = "drag",
+                ["from"] = $"{from.X},{from.Y}",
+                ["to"] = $"{to.X},{to.Y}",
+                ["drag_ms"] = dragMs
+            });
+        }
+
         TrySwap(board, from, to);
     }
 
@@ -398,7 +553,7 @@ public partial class Match3InputController : Node
         if (Mathf.Abs(dir.Z) < 0.0001f)
             return null;
 
-        var t = -origin.Z / dir.Z;
+        var t = (-0.23f - origin.Z) / dir.Z;
         if (t < 0f)
             return null;
 

@@ -19,6 +19,7 @@ namespace Origo.Match3Demo.Logic.Tests;
 ///     via <c>HasStrategy</c>, cross-entity observer recovery, state-machine stack recovery,
 ///     and mid-cascade Save/Load determinism.
 /// </summary>
+[Collection("Match3Host")]
 public sealed class Match3SessionIntegrationTests
 {
     [Fact]
@@ -493,6 +494,8 @@ public sealed class Match3SessionIntegrationTests
         world.RegisterStrategy(() => new BattleResetActiveStrategy());
         world.RegisterStrategy(() => new BattleStartActiveStrategy());
         world.RegisterStrategy(() => new BattleReturnMenuActiveStrategy());
+        world.RegisterStrategy(() => new BattleTogglePauseActiveStrategy());
+        world.RegisterStrategy(() => new BattleToggleAutoCastActiveStrategy());
         world.RegisterStrategy(() => new BattleEnterEndlessActiveStrategy());
         world.RegisterStrategy(() => new AugmentPickActiveStrategy());
         world.RegisterStrategy(() => new AugmentRerollActiveStrategy());

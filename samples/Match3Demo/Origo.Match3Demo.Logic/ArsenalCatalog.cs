@@ -81,6 +81,8 @@ public sealed class ShopOfferState
     public int Cost { get; set; }
     public bool Purchased { get; set; }
     public bool Locked { get; set; }
+    /// <summary>A12 Blood-Wax sealed bay requiring an extra fee (<see cref="Match3Balance.WaxSealBreakFee" />) to break.</summary>
+    public bool WaxSealed { get; set; }
 }
 
 /// <summary>Serializable breakdown of gold earned at the end of a cleared stage.</summary>
@@ -103,7 +105,7 @@ public static class ArsenalCatalog
     public const int MaxWeaponSlots = 4;
     public const int MaxAccessorySlots = 4;
     public const int DefaultMaxMercenaries = 3;
-    public const int DefaultEvolveLevel = 5;
+    public const int DefaultEvolveLevel = 4;
     public const int ShopShelfRows = 4;
     public const int ShopShelfCols = 3;
     public const int ShopShelfTotalSlots = ShopShelfRows * ShopShelfCols;
@@ -116,10 +118,10 @@ public static class ArsenalCatalog
     private static readonly WeaponDefinition[] _weapons =
     [
         new("silver_crossbow", "Hunter Silver Crossbow",
-            "Fires rapid silver bolts at the nearest foe. Blue/Red gems grant +35% bonus.",
+            "Fires twin silver bolts piercing the two closest foes. Blue gems grant +35% bonus.",
             AffinityColor: 1, PairAccessoryId: "silver_quiver",
             EvolvedName: "Blood-Moon Storm Repeater",
-            EvolvedDescription: "EVOLVED: Unleashes a piercing 5-bolt silver volley with heavy knockback!",
+            EvolvedDescription: "EVOLVED: Unleashes a piercing silver volley across the plaza with heavy knockback!",
             BaseDamage: 24, DamagePerLevel: 12, AoeRadius: 0.65f, Knockback: 0.45f, BaseCost: 14),
 
         new("holy_water", "Consecrated Holy Water",
@@ -130,11 +132,11 @@ public static class ArsenalCatalog
             BaseDamage: 20, DamagePerLevel: 10, AoeRadius: 1.85f, Knockback: 0.15f, BaseCost: 15),
 
         new("whirl_blade", "Whirling Silver Chakram",
-            "Throws a spinning silver blade piercing across the 2D arena. Red gems grant +35% bonus.",
+            "Carves a 360-degree silver ring around the Sanctum. Red gems grant +35% bonus.",
             AffinityColor: 0, PairAccessoryId: "clockwork_gear",
             EvolvedName: "Perpetual Twin Scythes",
-            EvolvedDescription: "EVOLVED: Twin blood-silver scythes carve wide 2D arcs across every enemy!",
-            BaseDamage: 26, DamagePerLevel: 13, AoeRadius: 1.45f, Knockback: 0.30f, BaseCost: 16),
+            EvolvedDescription: "EVOLVED: Wide blood-silver twin scythes carve across all approaching foes!",
+            BaseDamage: 26, DamagePerLevel: 13, AoeRadius: 2.45f, Knockback: 0.30f, BaseCost: 16),
 
         new("storm_staff", "Tempest Judgement Staff",
             "Strikes with arcing chain lightning across nearby foes. Topaz gems grant +35% bonus.",
@@ -144,18 +146,18 @@ public static class ArsenalCatalog
             BaseDamage: 22, DamagePerLevel: 11, AoeRadius: 2.35f, Knockback: 0.20f, BaseCost: 16),
 
         new("blood_scythe", "Vampiric Blood Reaver",
-            "Cleaves foes in a crimson arc and drains essence. Amethyst gems grant +35% bonus.",
+            "Cleaves the strongest threat in crimson arcs. Amethyst gems (or 4-color combos) grant +35%.",
             AffinityColor: 4, PairAccessoryId: "crimson_chalice",
             EvolvedName: "Dracula's Soul Blade Array",
-            EvolvedDescription: "EVOLVED: Massive crimson cleave that restores Sanctum Shield or triggers blood nova!",
+            EvolvedDescription: "EVOLVED: Massive crimson cleave that restores +1 Sanctum Shield once/stage or fires a blood nova!",
             BaseDamage: 25, DamagePerLevel: 12, AoeRadius: 1.65f, Knockback: 0.35f, BaseCost: 17),
 
         new("sanctum_hammer", "Cathedral War Hammer",
-            "Slams the stone floor with a 2D shockwave & strong knockback. Red gems grant +35% bonus.",
+            "Slams the stone floor with a 360-degree shockwave & strong knockback. Red gems grant +35% bonus.",
             AffinityColor: 0, PairAccessoryId: "forged_anvil",
             EvolvedName: "Earthshatter Sanctum Maul",
             EvolvedDescription: "EVOLVED: Cataclysmic 2D shockwave crushing & hurling back the entire front line!",
-            BaseDamage: 28, DamagePerLevel: 14, AoeRadius: 2.20f, Knockback: 1.15f, BaseCost: 17),
+            BaseDamage: 28, DamagePerLevel: 14, AoeRadius: 2.60f, Knockback: 1.15f, BaseCost: 17),
 
         // Prismatic Exclusive God-Weapons (cannot appear in shop)
         new("longinus_spear", "Spear of Longinus",
@@ -167,10 +169,10 @@ public static class ArsenalCatalog
             IsPrismaticExclusive: true),
 
         new("eclipse_watch", "Blood-Moon Eclipse Watch",
-            "PRISMATIC RELIC: Slows all enemies 25% and triggers periodic 2.5s Eclipse Freeze!",
+            "PRISMATIC RELIC: Slows all enemies 18% and triggers periodic 1.45s Eclipse Freeze!",
             AffinityColor: -1, PairAccessoryId: string.Empty,
             EvolvedName: "Blood-Moon Eclipse Watch",
-            EvolvedDescription: "PRISMATIC RELIC: Slows all enemies 25% and triggers periodic 2.5s Eclipse Freeze!",
+            EvolvedDescription: "PRISMATIC RELIC: Slows all enemies 18% and triggers periodic 1.45s Eclipse Freeze!",
             BaseDamage: 65, DamagePerLevel: 20, AoeRadius: 3.50f, Knockback: 0.50f, BaseCost: 99,
             IsPrismaticExclusive: true)
     ];
@@ -259,8 +261,17 @@ public static class ArsenalCatalog
     public static int StarForCopies(int copies) => copies >= 4 ? 3 : (copies >= 2 ? 2 : 1);
 
     /// <summary>
-    ///     Generates a cleanly categorized 5-slot Black Market Shop shelf:
-    ///     [0..1] Weapons, [2] Relic Accessory, [3] Gothic Mercenary, [4] Supply / Scroll.
+    ///     Returns the smooth mercenary damage multiplier by total copies owned, ensuring
+    ///     the 3rd copy provides immediate combat value on the path from 2-star to 3-star.
+    /// </summary>
+    public static float DamageMultiplierForCopies(int copies) => copies switch
+    {
+        >= 4 => 2.75f,
+        3 => 2.15f,
+        2 => 1.70f,
+        _ => 1.0f
+    };
+
     /// <summary>
     ///     Rolls the 4×3 (12-bay) physical Black Market Shop shelf with randomized stock counts
     ///     per shelf row (more or fewer items each visit) while preserving locked unpurchased
@@ -275,7 +286,11 @@ public static class ArsenalCatalog
         int sanctumHp,
         int maxSanctumHp,
         float priceMultiplier,
-        Func<int, int> nextInt)
+        Func<int, int> nextInt,
+        int scrollsBought = 0,
+        bool stageScrollBought = false,
+        int maxWeaponLevel = DefaultEvolveLevel,
+        bool sealOneBay = false)
     {
         ArgumentNullException.ThrowIfNull(previousOffers);
         ArgumentNullException.ThrowIfNull(ownedWeapons);
@@ -336,9 +351,10 @@ public static class ArsenalCatalog
             var owned = ownedWeapons.Find(o => string.Equals(o.Id, w.Id, StringComparison.Ordinal));
             if (owned is not null)
             {
-                if (owned.Level < DefaultEvolveLevel && !owned.Evolved)
+                if (owned.Level < maxWeaponLevel && !owned.Evolved)
                 {
                     var offer = new ShopOfferState { Kind = ShopOfferKind.Weapon, ItemId = w.Id, Cost = ScalePrice(w.BaseCost + owned.Level * 3, priceMultiplier) };
+                    weaponPool.Add(offer);
                     weaponPool.Add(offer);
                     weaponPool.Add(offer);
                 }
@@ -361,7 +377,10 @@ public static class ArsenalCatalog
             var offer = new ShopOfferState { Kind = ShopOfferKind.Accessory, ItemId = a.Id, Cost = ScalePrice(a.BaseCost, priceMultiplier) };
             accPool.Add(offer);
             if (ownedWeapons.Exists(w => string.Equals(w.Id, a.PairWeaponId, StringComparison.Ordinal)))
+            {
                 accPool.Add(offer);
+                accPool.Add(offer);
+            }
         }
 
         var targetAccs = RollRowStockCount(nextInt, onePct: 35, twoPct: 45);
@@ -388,10 +407,13 @@ public static class ArsenalCatalog
         var targetMercs = RollRowStockCount(nextInt, onePct: 40, twoPct: 45);
         PopulateShelfRow(grid, row: 2, targetMercs, mercPool, usedMercs, nextInt);
 
-        // Row 3 (Bays 9..11): Supply & Scroll shelf — stocks 1 to 2 items (Elixir / Hextech Scroll)
+        // Row 3 (Bays 9..11): Supply & Scroll shelf — stocks 1 to 2 items (Elixir / Hextech Scroll, max 1 scroll/shop)
         var supplyPool = new List<ShopOfferState>();
-        if (!usedSupply.Contains("hextech_scroll"))
-            supplyPool.Add(new ShopOfferState { Kind = ShopOfferKind.AugmentScroll, ItemId = "hextech_scroll", Cost = ScalePrice(34, priceMultiplier) });
+        if (!stageScrollBought && !usedSupply.Contains("hextech_scroll"))
+        {
+            var scrollCost = ScalePrice(Match3Balance.ComputeScrollBaseCost(scrollsBought), priceMultiplier);
+            supplyPool.Add(new ShopOfferState { Kind = ShopOfferKind.AugmentScroll, ItemId = "hextech_scroll", Cost = scrollCost });
+        }
         if (!usedSupply.Contains("sanctum_elixir") && (sanctumHp < maxSanctumHp || nextInt(100) < 65))
             supplyPool.Add(new ShopOfferState { Kind = ShopOfferKind.SanctumHeal, ItemId = "sanctum_elixir", Cost = ScalePrice(12, priceMultiplier) });
         if (supplyPool.Count == 0 && !usedSupply.Contains("sanctum_elixir"))
@@ -405,6 +427,14 @@ public static class ArsenalCatalog
         {
             if (grid[i] is { } offer)
                 result.Add(offer);
+        }
+
+        // A12: Blood-wax seal one random unlocked shelf bay (+4g fee to unseal).
+        if (sealOneBay && result.Count > 0)
+        {
+            var sealCandidates = result.FindAll(static o => !o.Locked && !o.Purchased);
+            if (sealCandidates.Count > 0)
+                sealCandidates[nextInt(sealCandidates.Count)].WaxSealed = true;
         }
 
         return result;

@@ -29,7 +29,11 @@ public enum Match3Sfx
     BoxClose,
     ShopBuy,
     ShopEvolve,
-    UiClick
+    UiClick,
+    ClothLift,
+    PaperRustle,
+    AstrolabeTurn,
+    CandleSnuff
 }
 
 /// <summary>
@@ -138,6 +142,56 @@ public partial class Match3AudioManager : Node
         _bank[Match3Sfx.ShopBuy] = (SynthArpeggio(0.19f, [1318.5f, 1760f], decay: 14f), -11f, 0.07);
         _bank[Match3Sfx.ShopEvolve] = (SynthChord(0.46f, [440f, 554.37f, 659.25f, 880f, 1318.5f], decay: 5.5f), -8f, 0.20);
         _bank[Match3Sfx.UiClick] = (SynthChime(0.04f, 540f, 1080f, 0.22f, decay: 60f), -16f, 0.04);
+        _bank[Match3Sfx.ClothLift] = (SynthClothSwoosh(0.72f), -9f, 0.30);
+        _bank[Match3Sfx.PaperRustle] = (SynthPaperRustle(0.24f), -13f, 0.12);
+        _bank[Match3Sfx.AstrolabeTurn] = (SynthArpeggio(0.36f, [392f, 587.33f, 880f, 1174.66f], decay: 8.5f), -10f, 0.18);
+        _bank[Match3Sfx.CandleSnuff] = (SynthGlide(0.26f, 520f, 120f, noiseMix: 0.78f, decay: 9.0f), -11f, 0.25);
+    }
+
+    private static AudioStreamWav SynthClothSwoosh(float duration)
+    {
+        var count = Math.Max(1, (int)(duration * _sampleRate));
+        var data = new byte[count * 2];
+        var rng = new Random(9021);
+        var lp1 = 0f;
+        var lp2 = 0f;
+        for (var i = 0; i < count; i++)
+        {
+            var t = (float)i / _sampleRate;
+            var u = t / MathF.Max(0.001f, duration);
+            // Smooth velvet billow swell peaking around 38% then trailing off like heavy silk/velvet sliding off walnut
+            var env = MathF.Sin(MathF.PI * MathF.Pow(u, 0.72f)) * (1f - 0.35f * u);
+            var cutoff = 0.04f + 0.14f * MathF.Sin(MathF.PI * u);
+            var n = (float)(rng.NextDouble() * 2.0 - 1.0);
+            lp1 += (n - lp1) * cutoff;
+            lp2 += (lp1 - lp2) * (cutoff * 0.75f);
+            var sub = MathF.Sin(MathF.Tau * (95f + 55f * u) * t) * 0.12f;
+            WriteSample(data, i, (lp2 * 1.65f + sub) * env * 0.62f);
+        }
+
+        return MakeWav(data);
+    }
+
+    private static AudioStreamWav SynthPaperRustle(float duration)
+    {
+        var count = Math.Max(1, (int)(duration * _sampleRate));
+        var data = new byte[count * 2];
+        var rng = new Random(4411);
+        var prev = 0f;
+        var lp = 0f;
+        for (var i = 0; i < count; i++)
+        {
+            var t = (float)i / _sampleRate;
+            var u = t / MathF.Max(0.001f, duration);
+            var env = MathF.Min(1f, t / 0.015f) * MathF.Exp(-t * 11f) * (0.65f + 0.35f * MathF.Sin(u * MathF.Tau * 3f));
+            var n = (float)(rng.NextDouble() * 2.0 - 1.0);
+            var hp = n - prev * 0.82f;
+            prev = n;
+            lp += (hp - lp) * 0.42f;
+            WriteSample(data, i, lp * env * 0.42f);
+        }
+
+        return MakeWav(data);
     }
 
     private static AudioStreamWav SynthChime(float duration, float f1, float f2, float overtone, float decay)

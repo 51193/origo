@@ -55,9 +55,21 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(ctx);
+
+        if (BoardStateHelper.IsBattlePaused(entity))
+            return;
+
         var phase = entity.GetData<string>(Match3Keys.BoardPhase);
         if (string.Equals(phase, Match3Keys.PhaseReady, StringComparison.Ordinal))
+        {
+            if (BoardStateHelper.IsActiveCombatPlayable(entity))
+                Match3Telemetry.TickBoardIdle((float)Math.Clamp(delta, 0.0, 0.1));
+            else
+                Match3Telemetry.ResetBoardIdle();
             return;
+        }
+
+        Match3Telemetry.TickBoardAnimating((float)Math.Clamp(delta, 0.0, 0.1));
 
         var augments = BoardStateHelper.GetAugmentStats(entity);
         var combo = entity.GetData<int>(Match3Keys.BoardCombo);
@@ -149,6 +161,9 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         board.SetData(Match3Keys.BoardBestCombo, 0);
         board.SetData(Match3Keys.BoardShuffles, 0);
         board.SetData(Match3Keys.BoardLastClearCount, 0);
+        board.SetData(Match3Keys.BoardPerpetualUsed, false);
+        board.SetData(Match3Keys.BoardKillForgeUsed, false);
+        board.SetData(Match3Keys.BoardLastDispatchedWaveIndex, 0);
         BoardStateHelper.CleanupTransientTurnKeys(board);
     }
 
@@ -168,6 +183,20 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
 
         if (!resolution.HasMatches)
         {
+            var idleMs = Match3Telemetry.ConsumeThinkTimeAndBeginMove(validMove: false);
+            if (Match3Telemetry.HasListeners)
+            {
+                Match3Telemetry.Emit("board_swap_resolved", new Dictionary<string, object?>
+                {
+                    ["move_idx"] = board.GetData<int>(Match3Keys.BoardMoves),
+                    ["from"] = $"{posA.X},{posA.Y}",
+                    ["to"] = $"{posB.X},{posB.Y}",
+                    ["valid"] = false,
+                    ["free_swap"] = augments.FreeSwap,
+                    ["think_time_ms"] = idleMs
+                });
+            }
+
             if (augments.FreeSwap)
             {
                 // Unbound Hands augment: keep swapped positions without revert penalty!
@@ -189,7 +218,28 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         }
 
         // Valid swap: count move, start combo = 1, enter clearing phase.
-        board.SetData(Match3Keys.BoardMoves, board.GetData<int>(Match3Keys.BoardMoves) + 1);
+        var nextMove = board.GetData<int>(Match3Keys.BoardMoves) + 1;
+        board.SetData(Match3Keys.BoardMoves, nextMove);
+        var thinkMs = Match3Telemetry.ConsumeThinkTimeAndBeginMove(validMove: true);
+        if (Match3Telemetry.HasListeners)
+        {
+            var forged = new List<string>(resolution.Spawns.Count);
+            foreach (var sp in resolution.Spawns)
+                forged.Add(sp.Kind.ToString());
+            Match3Telemetry.Emit("board_swap_resolved", new Dictionary<string, object?>
+            {
+                ["move_idx"] = nextMove,
+                ["from"] = $"{posA.X},{posA.Y}",
+                ["to"] = $"{posB.X},{posB.Y}",
+                ["valid"] = true,
+                ["free_swap"] = false,
+                ["think_time_ms"] = thinkMs,
+                ["initial_cleared"] = resolution.ClearedCells.Count,
+                ["initial_waves"] = resolution.OrderedWaves.Count,
+                ["specials_forged"] = forged
+            });
+        }
+
         TryTriggerColorBombFactory(board, entityMap, resolution, augments);
         BeginClearPhase(board, entityMap, resolution, combo: 1, ctx);
     }
@@ -240,11 +290,38 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
             spawnMap[sp.Position] = sp;
 
         var grid = BoardStateHelper.BuildGrid(board, out var entityMap);
+        var width = grid.GetLength(0);
+        var height = grid.GetLength(1);
+        var clearSet = new HashSet<CellPos>(clearCells);
+        var shatteredBloodstones = 0;
 
         foreach (var pos in clearCells)
         {
             if (!entityMap.TryGetValue(pos, out var tile))
                 continue;
+
+            if (tile.TryGetData<bool>(Match3Keys.TileBloodstone).value)
+            {
+                shatteredBloodstones++;
+                BoardStateHelper.EmitGemEvent(board, pos.X, pos.Y, "shatter_bloodstone", -1);
+                session.RequestKillEntity(tile.Name);
+                grid[pos.X, pos.Y] = null;
+                continue;
+            }
+
+            if (tile.TryGetData<bool>(Match3Keys.TileLocked).value)
+            {
+                var layers = Math.Max(1, tile.TryGetData<int>(Match3Keys.TileLockLayers).value);
+                if (layers >= 2 && !spawnMap.ContainsKey(pos))
+                {
+                    // A8: Outer curse seal cracks first (2 -> 1); tile stays locked until struck/adjacent-matched again!
+                    tile.SetData(Match3Keys.TileLockLayers, layers - 1);
+                    tile.SetData(Match3Keys.TileClearing, false);
+                    tile.SetData(Match3Keys.TileCleared, false);
+                    BoardStateHelper.EmitGemEvent(board, pos.X, pos.Y, "crack_lock", tile.GetData<int>(Match3Keys.TileColor));
+                    continue;
+                }
+            }
 
             if (spawnMap.TryGetValue(pos, out var specialSpawn))
             {
@@ -254,6 +331,8 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
                 tile.SetData(Match3Keys.TileClearing, false);
                 tile.SetData(Match3Keys.TileCleared, false);
                 tile.SetData(Match3Keys.TileLocked, false);
+                tile.SetData(Match3Keys.TileLockLayers, 0);
+                tile.SetData(Match3Keys.TileBloodstone, false);
                 tile.SetData(Match3Keys.TileFromX, pos.X);
                 tile.SetData(Match3Keys.TileFromY, pos.Y);
                 BoardStateHelper.SyncSpecialStrategy(tile, specialSpawn.Kind);
@@ -267,6 +346,65 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
             }
         }
 
+        // Adjacent-match splash cracks/purifies neighboring Cursed Locks (A8) and shatters neighboring Bloodstones (A10)!
+        var touchedNeighbors = new HashSet<CellPos>();
+        (int Dx, int Dy)[] dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+        foreach (var pos in clearCells)
+        {
+            foreach (var (dx, dy) in dirs)
+            {
+                var nPos = new CellPos(pos.X + dx, pos.Y + dy);
+                if (nPos.X < 0 || nPos.X >= width || nPos.Y < 0 || nPos.Y >= height)
+                    continue;
+                if (clearSet.Contains(nPos) || !touchedNeighbors.Add(nPos))
+                    continue;
+                if (!entityMap.TryGetValue(nPos, out var neighbor) || neighbor.IsPendingKill)
+                    continue;
+
+                if (neighbor.TryGetData<bool>(Match3Keys.TileBloodstone).value)
+                {
+                    shatteredBloodstones++;
+                    BoardStateHelper.EmitGemEvent(board, nPos.X, nPos.Y, "shatter_bloodstone", -1);
+                    session.RequestKillEntity(neighbor.Name);
+                    grid[nPos.X, nPos.Y] = null;
+                }
+                else if (neighbor.TryGetData<bool>(Match3Keys.TileLocked).value)
+                {
+                    var layers = Math.Max(1, neighbor.TryGetData<int>(Match3Keys.TileLockLayers).value);
+                    if (layers >= 2)
+                    {
+                        neighbor.SetData(Match3Keys.TileLockLayers, layers - 1);
+                        BoardStateHelper.EmitGemEvent(board, nPos.X, nPos.Y, "crack_lock", neighbor.GetData<int>(Match3Keys.TileColor));
+                    }
+                    else
+                    {
+                        neighbor.SetData(Match3Keys.TileLocked, false);
+                        neighbor.SetData(Match3Keys.TileLockLayers, 0);
+                        BoardStateHelper.EmitGemEvent(board, nPos.X, nPos.Y, "purify_lock", neighbor.GetData<int>(Match3Keys.TileColor));
+                    }
+                }
+            }
+        }
+
+        if (shatteredBloodstones > 0)
+        {
+            var battle = session.FindByName(Match3Keys.BattleEntityName);
+            if (battle is not null)
+            {
+                battle.SetData(Match3Keys.BattleGold,
+                    battle.TryGetData<int>(Match3Keys.BattleGold).value + shatteredBloodstones * Match3Balance.BloodstoneShatterGold);
+                var skills = AugmentCatalog.DeserializeActiveSkills(
+                    battle.TryGetData<string>(Match3Keys.AugmentsActiveSkillsJson).value);
+                if (skills.Count > 0)
+                {
+                    var cdReduce = shatteredBloodstones * Match3Balance.BloodstoneShatterCooldownReduce;
+                    foreach (var s in skills)
+                        s.CooldownRemaining = Math.Max(0f, s.CooldownRemaining - cdReduce);
+                    battle.SetData(Match3Keys.AugmentsActiveSkillsJson, AugmentCatalog.SerializeActiveSkills(skills));
+                }
+            }
+        }
+
         board.RemoveData(Match3Keys.PendingClears);
         board.RemoveData(Match3Keys.PendingSpecials);
         board.RemoveData(Match3Keys.BoardClearWavesJson);
@@ -275,10 +413,14 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         // Ensure all stationary tiles have From == Grid before applying gravity drops.
         SnapAllTilesToGrid(board);
 
-        // Compute downward gravity and top refills on the post-clear grid.
+        // Compute downward gravity and top refills on the post-clear grid (with deep-cascade anti-run damping).
         var colorCount = board.GetData<int>(Match3Keys.BoardColorCount);
+        var clearCombo = board.GetData<int>(Match3Keys.BoardCombo);
         var gravity = GravityAndShuffle.ComputeGravity(
-            grid, colorCount, max => BoardRng.NextInt(session.SessionBlackboard, max));
+            grid,
+            colorCount,
+            max => BoardRng.NextInt(session.SessionBlackboard, max),
+            Match3Balance.ShouldDampCascadeRefills(clearCombo));
 
         foreach (var drop in gravity.Drops)
         {
@@ -293,8 +435,9 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
             var augments = BoardStateHelper.GetAugmentStats(board);
             var currentCombo = board.GetData<int>(Match3Keys.BoardCombo);
             var bb = session.SessionBlackboard;
-            // Cascade fatigue soft-cap: stop spawning natural specials once combo >= 6 to avoid endless loops.
-            var specialChanceThousandths = currentCombo >= 6 ? 0 : (int)(augments.NaturalSpecialChance * 1000f);
+            // I1 subcritical cascade damping: smoothly decay natural special spawns during deep cascades.
+            var dampedChance = Match3Balance.ComputeNaturalSpecialChance(augments.NaturalSpecialChance, currentCombo);
+            var specialChanceThousandths = (int)MathF.Round(dampedChance * 1000f);
             var newMetas = new SndMetaData[gravity.Refills.Count];
             for (var i = 0; i < gravity.Refills.Count; i++)
             {
@@ -328,8 +471,8 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         var bb = board.OwningSession.SessionBlackboard;
         var augments = BoardStateHelper.GetAugmentStats(board);
         var currentCombo = board.GetData<int>(Match3Keys.BoardCombo);
-        // Cascade fatigue soft-cap: suppress 2x2 auto-bombs once combo >= 6 so chains settle cleanly.
-        if (currentCombo >= 6 && augments.Enable2x2Bomb)
+        // I1 subcritical cascade damping: suppress 2x2 auto-bombs once combo reaches fatigue threshold.
+        if (!Match3Balance.Allow2x2ForCombo(currentCombo) && augments.Enable2x2Bomb)
             augments.Enable2x2Bomb = false;
 
         var cascade = MatchResolver.Resolve(grid, nextInt: max => BoardRng.NextInt(bb, max), augments: augments);
@@ -337,7 +480,12 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         if (cascade.HasMatches)
         {
             var nextCombo = board.GetData<int>(Match3Keys.BoardCombo) + 1;
-            BeginClearPhase(board, entityMap, cascade, nextCombo, ctx);
+            // I1: During deep auto-cascades (combo >= 4), matches still clear and detonate existing specials,
+            // but stop minting fresh special tiles from random refills so the branching mean stays subcritical.
+            var regulated = Match3Balance.AllowCascadeSpecialForging(nextCombo) || cascade.Spawns.Count == 0
+                ? cascade
+                : cascade with { Spawns = [] };
+            BeginClearPhase(board, entityMap, regulated, nextCombo, ctx);
             return;
         }
 
@@ -352,28 +500,49 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
 
             for (var x = 0; x < width; x++)
                 for (var y = 0; y < height; y++)
-                    if (entityMap.TryGetValue(new CellPos(x, y), out var tile))
+                    if (entityMap.TryGetValue(new CellPos(x, y), out var tile) &&
+                        !tile.TryGetData<bool>(Match3Keys.TileBloodstone).value)
                         tile.SetData(Match3Keys.TileColor, shuffled[x, y]);
 
             board.SetData(Match3Keys.BoardShuffles, board.GetData<int>(Match3Keys.BoardShuffles) + 1);
+            Match3Telemetry.MarkMoveDeadlockShuffled();
             ctx.Logger.Log(LogLevel.Info, _logTag, "Deadlock detected; board shuffled.");
             EnterPhase(board, Match3Keys.PhaseShuffling, Match3Keys.ShuffleDuration);
             return;
         }
 
+        EmitMoveSettledTelemetry(board, entityMap);
         board.SetData(Match3Keys.BoardCombo, 0);
         board.SetData(Match3Keys.BoardPerpetualUsed, false);
+        board.SetData(Match3Keys.BoardKillForgeUsed, false);
         BoardStateHelper.CleanupTransientTurnKeys(board);
         EnterPhase(board, Match3Keys.PhaseReady, 0f);
     }
 
     private static void CompleteShufflePhase(ISndEntity board, IStrategyContext ctx)
     {
+        _ = BoardStateHelper.BuildGrid(board, out var entityMap);
+        EmitMoveSettledTelemetry(board, entityMap);
         board.SetData(Match3Keys.BoardCombo, 0);
         board.SetData(Match3Keys.BoardPerpetualUsed, false);
+        board.SetData(Match3Keys.BoardKillForgeUsed, false);
         BoardStateHelper.CleanupTransientTurnKeys(board);
         EnterPhase(board, Match3Keys.PhaseReady, 0f);
         ctx.Logger.Log(LogLevel.Debug, _logTag, "Shuffle animation complete.");
+    }
+
+    private static void EmitMoveSettledTelemetry(ISndEntity board, Dictionary<CellPos, ISndEntity> entityMap)
+    {
+        var locked = 0;
+        foreach (var tile in entityMap.Values)
+            if (tile.TryGetData<bool>(Match3Keys.TileLocked).value)
+                locked++;
+
+        Match3Telemetry.FlushMoveSettled(
+            board.GetData<int>(Match3Keys.BoardMoves),
+            board.GetData<int>(Match3Keys.BoardWidth),
+            board.GetData<int>(Match3Keys.BoardColorCount),
+            locked);
     }
 
     internal static void BeginClearPhase(
@@ -422,7 +591,7 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         board.SetData(Match3Keys.BoardClearWavesJson, MatchResolver.SerializeWaves(waves));
 
         var combo = Math.Max(1, board.GetData<int>(Match3Keys.BoardCombo));
-        var waveScore = Math.Max(10, wave.Points * combo);
+        var waveScore = Match3Balance.ComputeLogComboScore(wave.Points, combo);
         _ = BoardStateHelper.BuildGrid(board, out var entityMap);
 
         var colorCounts = new int[5];
@@ -450,7 +619,27 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         board.SetData(Match3Keys.BoardLastClearNormX, avgNormX);
         board.SetData(Match3Keys.BoardLastClearNormY, avgNormY);
         board.SetData(Match3Keys.BoardLastClearedColors, string.Join(',', colorCounts));
+        board.SetData(Match3Keys.BoardLastDispatchedWaveIndex, waveIdx);
         board.SetData(Match3Keys.BoardScore, board.GetData<int>(Match3Keys.BoardScore) + waveScore);
+
+        Match3Telemetry.RecordMoveWave(wave.Cells.Count, waveScore, combo);
+        if (Match3Telemetry.HasListeners)
+        {
+            var triggers = new List<string>(wave.Triggers.Count);
+            foreach (var tr in wave.Triggers)
+                triggers.Add(tr.Kind.ToString());
+            Match3Telemetry.Emit("board_cascade_wave", new Dictionary<string, object?>
+            {
+                ["move_idx"] = board.GetData<int>(Match3Keys.BoardMoves),
+                ["combo"] = combo,
+                ["wave_idx"] = waveIdx,
+                ["wave_cells"] = wave.Cells.Count,
+                ["wave_points"] = wave.Points,
+                ["score_delta"] = waveScore,
+                ["color_counts"] = colorCounts,
+                ["triggers"] = triggers
+            });
+        }
     }
 
     private static void ActivateClearWave(
