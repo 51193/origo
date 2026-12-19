@@ -2152,162 +2152,223 @@ public partial class Match3EffectsController : Node
                 return mix(hash11(i), hash11(i + 1.0), f);
             }
 
-            // Organic clumped defocused eyelash shadow plume curving inward from a lid rim (upper or lower).
-            // d_lid is positive inward from the eyelid edge; reach is the max inward lash span in UV units.
-            float compute_lash_shadows(float x, float d_lid, float reach, float strand_count, float seed_offset, float sway_t) {
-                if (d_lid < -0.02 || d_lid > reach * 1.25 || reach < 0.005) {
+            // Ultra-soft near-field out-of-focus eyelash bokeh veil (ZERO sharp hairs/strands!).
+            // Physically, eyelashes sit ~1-2cm from the cornea (far inside near focus), so they cast
+            // wide, heavily overlapping, velvety soft shadow waves that dissolve into smooth haze inward.
+            float compute_defocused_lash_veil(float x, float d_lid, float reach, float seed, float sway_t) {
+                if (d_lid < -0.05 || d_lid > reach * 1.45 || reach < 0.008) {
                     return 0.0;
                 }
-                // Anatomical radial sweep: left lashes curve left, right lashes curve right as they extend toward center
-                float fan_dir = (x - 0.50) * 1.15;
-                float u_pos = x * strand_count;
-                float base_cell = floor(u_pos);
-                float acc = 0.0;
+                float prog = clamp(max(0.0, d_lid) / max(0.008, reach), 0.0, 1.45);
+                // Smooth inward optical falloff: silky near lid margin, softly feathering toward screen center
+                float long_env = exp(-pow(max(0.0, d_lid) / max(0.012, reach * 0.62), 1.60))
+                               * smoothstep(-0.045, 0.030, d_lid);
 
-                for (int k = -1; k <= 1; k++) {
-                    float cid = base_cell + float(k);
-                    float h1 = hash11(cid + seed_offset);
-                    float h2 = hash11(cid * 1.73 + seed_offset + 19.7);
-                    float h3 = hash11(cid * 2.41 + seed_offset + 53.1);
+                // Subtle outward radial fan plus slow drowsy breathing drift
+                float fan = (x - 0.46) * 0.32 * max(0.0, d_lid);
+                float sx = x - fan;
+                float drift = sin(sway_t) * 0.010;
 
-                    // Natural grouped lash clusters (irregular spacing, varied length & slight bend)
-                    float center_x = (cid + 0.18 + h1 * 0.64) / strand_count;
-                    float lash_len = reach * (0.58 + h2 * 0.62);
-                    // Subtle droop-coupled micro flutter & individual curvature
-                    float bend = (fan_dir * (0.38 + h3 * 0.28) + (h3 - 0.5) * 0.24) + sin(sway_t + cid * 0.7) * 0.012;
-                    float prog = clamp(d_lid / max(0.001, lash_len), 0.0, 1.35);
+                // Broad low-frequency blurred bokeh lobes (never fine individual needles)
+                float lobe_a = 0.5 + 0.5 * sin((sx + drift) * 26.0 + seed + noise1(sx * 5.5 + seed) * 2.2);
+                float lobe_b = 0.5 + 0.5 * sin((sx - drift * 0.7) * 44.0 + seed * 1.9 + noise1(sx * 9.5 + seed + 7.3) * 2.5);
+                float lobe_c = noise1(sx * 7.5 + seed + 19.1);
 
-                    // Curved eyelash spine position at inward depth d_lid
-                    float spine_x = center_x + bend * d_lid * (0.55 + 0.95 * prog);
-                    float dist_x = abs(x - spine_x);
+                // As shadow reaches further toward center, optical defocus dissolves lobes into velvety haze
+                float mod_a = mix(0.36, 0.10, smoothstep(0.0, 0.78, prog));
+                float mod_b = mix(0.20, 0.03, smoothstep(0.0, 0.55, prog));
+                float soft_wave = clamp(0.56 + (lobe_a - 0.5) * mod_a + (lobe_b - 0.5) * mod_b + (lobe_c - 0.5) * 0.16, 0.25, 1.0);
 
-                    // Physically defocused near-pupil shadow: crisp dark root tapering into recognizable curved smoky bokeh lash tips!
-                    float root_w = (0.13 + h1 * 0.13) / strand_count;
-                    float bokeh_w = root_w * mix(0.85, 1.85, prog);
-                    float cross_profile = exp(-pow(dist_x / max(0.0005, bokeh_w), 2.0));
+                return long_env * soft_wave;
+            }
 
-                    // Smooth longitudinal fade: strong through mid-span so curved lash tips remain unmistakable across screen center
-                    float len_fade = (1.0 - smoothstep(0.45, 1.06, prog)) * smoothstep(-0.015, 0.010, d_lid);
-                    float density = mix(0.66, 1.0, h2);
-                    acc = max(acc, cross_profile * len_fade * density);
+            // 17-tap aspect-corrected concentric optical bokeh blur (creamy defocus, zero ring-beading on bright embers)
+            vec3 sample_bokeh_blur(vec2 suv, float radius, vec2 aspect_scale) {
+                if (radius < 0.0004) {
+                    return texture(screen_tex, suv).rgb;
                 }
+                vec3 acc = texture(screen_tex, suv).rgb * 0.14;
+                float r_in = radius * 0.46;
+                float r_out = radius * 0.92;
+
+                // Inner ring (6 evenly spaced taps)
+                vec2 i0 = vec2(1.0, 0.0) * r_in * aspect_scale;
+                vec2 i1 = vec2(0.5, 0.8660) * r_in * aspect_scale;
+                vec2 i2 = vec2(-0.5, 0.8660) * r_in * aspect_scale;
+                acc += texture(screen_tex, clamp(suv + i0, vec2(0.001), vec2(0.999))).rgb * 0.07;
+                acc += texture(screen_tex, clamp(suv - i0, vec2(0.001), vec2(0.999))).rgb * 0.07;
+                acc += texture(screen_tex, clamp(suv + i1, vec2(0.001), vec2(0.999))).rgb * 0.07;
+                acc += texture(screen_tex, clamp(suv - i1, vec2(0.001), vec2(0.999))).rgb * 0.07;
+                acc += texture(screen_tex, clamp(suv + i2, vec2(0.001), vec2(0.999))).rgb * 0.07;
+                acc += texture(screen_tex, clamp(suv - i2, vec2(0.001), vec2(0.999))).rgb * 0.07;
+
+                // Outer ring (10 evenly spaced taps, phase-offset from inner ring for smooth circular bokeh)
+                vec2 o0 = vec2(0.9511, 0.3090) * r_out * aspect_scale;
+                vec2 o1 = vec2(0.5878, 0.8090) * r_out * aspect_scale;
+                vec2 o2 = vec2(0.0, 1.0) * r_out * aspect_scale;
+                vec2 o3 = vec2(-0.5878, 0.8090) * r_out * aspect_scale;
+                vec2 o4 = vec2(-0.9511, 0.3090) * r_out * aspect_scale;
+                acc += texture(screen_tex, clamp(suv + o0, vec2(0.001), vec2(0.999))).rgb * 0.044;
+                acc += texture(screen_tex, clamp(suv - o0, vec2(0.001), vec2(0.999))).rgb * 0.044;
+                acc += texture(screen_tex, clamp(suv + o1, vec2(0.001), vec2(0.999))).rgb * 0.044;
+                acc += texture(screen_tex, clamp(suv - o1, vec2(0.001), vec2(0.999))).rgb * 0.044;
+                acc += texture(screen_tex, clamp(suv + o2, vec2(0.001), vec2(0.999))).rgb * 0.044;
+                acc += texture(screen_tex, clamp(suv - o2, vec2(0.001), vec2(0.999))).rgb * 0.044;
+                acc += texture(screen_tex, clamp(suv + o3, vec2(0.001), vec2(0.999))).rgb * 0.044;
+                acc += texture(screen_tex, clamp(suv - o3, vec2(0.001), vec2(0.999))).rgb * 0.044;
+                acc += texture(screen_tex, clamp(suv + o4, vec2(0.001), vec2(0.999))).rgb * 0.044;
+                acc += texture(screen_tex, clamp(suv - o4, vec2(0.001), vec2(0.999))).rgb * 0.044;
 
                 return acc;
+            }
+
+            // Soft 5-tap pre-blurred sample for dreamy drowsy double-vision ghosting (zero sharp duplicated lines!)
+            vec3 sample_soft_ghost(vec2 suv, float blur_r, vec2 aspect_scale) {
+                vec2 d = vec2(blur_r) * aspect_scale;
+                vec3 c = texture(screen_tex, clamp(suv, vec2(0.001), vec2(0.999))).rgb * 0.36;
+                c += texture(screen_tex, clamp(suv + vec2(d.x, d.y * 0.55), vec2(0.001), vec2(0.999))).rgb * 0.16;
+                c += texture(screen_tex, clamp(suv - vec2(d.x, d.y * 0.55), vec2(0.001), vec2(0.999))).rgb * 0.16;
+                c += texture(screen_tex, clamp(suv + vec2(-d.x * 0.65, d.y), vec2(0.001), vec2(0.999))).rgb * 0.16;
+                c += texture(screen_tex, clamp(suv - vec2(-d.x * 0.65, d.y), vec2(0.001), vec2(0.999))).rgb * 0.16;
+                return c;
             }
 
             void fragment() {
                 vec2 uv = UV;
                 vec2 suv = SCREEN_UV;
-                float hit_wince = smoothstep(0.40, 1.0, u_hit_flash) * 0.18;
+                vec2 aspect_scale = vec2(SCREEN_PIXEL_SIZE.x / max(SCREEN_PIXEL_SIZE.y, 0.000001), 1.0);
+                float hit_wince = smoothstep(0.40, 1.0, u_hit_flash) * 0.16;
                 float eff_danger = clamp(u_danger + hit_wince, 0.0, 1.0);
 
                 // =========================================================================
-                // 1. DROWSY DOUBLE-VISION & TRAILING AFTERIMAGE GHOSTING (重影拖影)
-                //    Triggered smoothly as danger rises and surges rhythmically with each
-                //    heavy eyelid droop beat; primary image retains >= 54% weight so gems
-                //    stay clickable & readable while diplopia + trailing echoes scream danger!
+                // 1. ULTRA-BLURRED HEAVY EYELIDS + DEFOCUSED LASH VEIL GEOMETRY
+                //    Computes wide Gaussian-feathered eyelid aperture & dual-ghosted
+                //    defocused lash veil FIRST so the scene underneath can be optically
+                //    blurred in proportion to eyelid & lash-fringe proximity!
                 // =========================================================================
-                vec3 scene_col = texture(screen_tex, suv).rgb;
-                float dv_env = smoothstep(0.10, 0.95, eff_danger) * (0.42 + 0.58 * u_droop);
+                float lid_soft = 0.0;
+                float lid_core = 0.0;
+                float lash_veil = 0.0;
+                float lash_ghost_diff = 0.0;
+                float side_tunnel = 0.0;
+                float board_protect = smoothstep(0.09, 0.18, uv.x) * (1.0 - smoothstep(0.46, 0.56, uv.x));
+
+                if (eff_danger > 0.004) {
+                    float dx_eye = (uv.x - 0.42) / 0.66;
+                    float arch = clamp(dx_eye * dx_eye, 0.0, 1.0);
+                    float gentle_ramp = smoothstep(0.02, 1.0, eff_danger);
+
+                    // Smooth, gradually deepening drowsy lid curve (clearly awakens early, deepens steadily)
+                    float lid_prog = pow(gentle_ramp, 0.78);
+                    float droop_push = u_droop * lid_prog * mix(0.062, 0.032, board_protect);
+                    float upper_base = mix(0.008, mix(0.124, 0.066, board_protect), lid_prog) + droop_push;
+                    float lower_base = mix(0.008, mix(0.098, 0.056, board_protect), lid_prog) + droop_push * 0.64;
+
+                    float upper_edge = upper_base + arch * mix(0.028, mix(0.155, 0.074, board_protect), lid_prog);
+                    float lower_edge = lower_base + arch * mix(0.022, 0.128, lid_prog);
+
+                    // Very gentle organic waviness on the blurred lid margin
+                    float rim_wave = (noise1(uv.x * 11.0 + u_time * 0.18) - 0.5) * 0.010 * lid_prog;
+
+                    float d_top = uv.y - (upper_edge + rim_wave);
+                    float d_bot = (1.0 - uv.y) - (lower_edge - rim_wave * 0.75);
+
+                    // Wide, creamy Gaussian feather on the eyelids themselves (ZERO crisp dark rim!)
+                    float feather_u = mix(0.095, mix(0.210, 0.140, board_protect), lid_prog);
+                    float feather_l = mix(0.085, mix(0.190, 0.130, board_protect), lid_prog);
+
+                    float soft_u = exp(-pow(max(0.0, d_top) / max(0.001, feather_u * 0.72), 1.80));
+                    float soft_l = exp(-pow(max(0.0, d_bot) / max(0.001, feather_l * 0.72), 1.80));
+                    lid_soft = clamp(max(soft_u, soft_l), 0.0, 1.0);
+
+                    // Wide-transition deep core shadow (softly blurred 0.14-UV ramp, no sharp contour line!)
+                    float core_u = 1.0 - smoothstep(-0.048, 0.096, d_top);
+                    float core_l = 1.0 - smoothstep(-0.042, 0.088, d_bot);
+                    lid_core = clamp(max(core_u, core_l), 0.0, 1.0);
+
+                    // Ultra-blurred near-pupil eyelash bokeh veil + subtle optical double-shadow ghost
+                    float lash_drive = smoothstep(0.04, 0.96, eff_danger) * (0.56 + 0.44 * u_droop);
+                    float reach_u = mix(0.055, 0.39, lash_drive);
+                    float reach_l = mix(0.040, 0.25, lash_drive);
+
+                    float g_dx = (0.014 + 0.010 * u_droop) * (0.7 + 0.3 * cos(u_time * 1.1));
+                    float g_dy = 0.024 * lash_drive;
+
+                    float u_veil_main = compute_defocused_lash_veil(uv.x, d_top, reach_u, 11.3, u_time * 0.85);
+                    float u_veil_ghost = compute_defocused_lash_veil(uv.x + g_dx, d_top - g_dy, reach_u * 1.08, 11.3, u_time * 0.85 - 0.35);
+                    float l_veil_main = compute_defocused_lash_veil(uv.x, d_bot, reach_l, 41.7, u_time * 0.78 + 1.8);
+                    float l_veil_ghost = compute_defocused_lash_veil(uv.x - g_dx * 0.85, d_bot - g_dy * 0.85, reach_l * 1.08, 41.7, u_time * 0.78 + 1.45);
+
+                    float u_veil = clamp(u_veil_main * 0.72 + u_veil_ghost * 0.40, 0.0, 1.0);
+                    float l_veil = clamp(l_veil_main * 0.66 + l_veil_ghost * 0.36, 0.0, 1.0);
+                    lash_veil = max(u_veil, l_veil);
+                    lash_ghost_diff = clamp(max(u_veil_ghost, l_veil_ghost) * 0.68, 0.0, 1.0);
+
+                    // Soft lateral drowsiness vignette
+                    float side_l = 1.0 - smoothstep(0.0, 0.11, uv.x);
+                    float side_r = 1.0 - smoothstep(0.84, 1.0, uv.x);
+                    side_tunnel = max(side_l * 0.42, side_r * 0.75) * smoothstep(0.08, 0.95, eff_danger);
+                }
+
+                // =========================================================================
+                // 2. SPATIALLY COUPLED OPTICAL BOKEH BLUR + SUBTLE BLURRED DOUBLE-VISION
+                //    Scene blurs organically under the descending eyelids & lash bokeh veil
+                //    while adding gentle, dreamy blurred double-vision + trailing ghosting.
+                // =========================================================================
+                float blur_zone = clamp(lid_soft * 0.90 + lash_veil * 0.48 + side_tunnel * 0.28, 0.0, 1.0);
+                float global_drowsy_blur = smoothstep(0.14, 0.98, eff_danger) * (0.28 + 0.72 * u_droop) * mix(0.22, 0.10, board_protect);
+                float blur_radius = clamp(blur_zone * mix(0.0032, 0.0124, eff_danger) + global_drowsy_blur * 0.0052, 0.0, 0.0132);
+
+                vec3 scene_col = sample_bokeh_blur(suv, blur_radius, aspect_scale);
+
+                float dv_env = smoothstep(0.06, 0.96, eff_danger) * (0.40 + 0.60 * u_droop);
                 if (dv_env > 0.004) {
-                    // Slow dizzy figure-8 diplopia drift coupled with vertical droop sag
-                    float board_calm = smoothstep(0.10, 0.18, uv.x) * (1.0 - smoothstep(0.46, 0.54, uv.x));
-                    float amp = mix(0.0115, 0.0072, board_calm) * dv_env;
+                    // Subtle dreamy double-vision: stronger along blurred eyelid/lash fringe, gentler over Match-3 gems
+                    float fringe_boost = 0.58 + 0.62 * clamp(lid_soft * 0.7 + lash_veil * 0.85, 0.0, 1.0);
+                    float amp = mix(0.0076, 0.0044, board_protect) * dv_env * fringe_boost;
                     vec2 drift = vec2(
-                        cos(u_time * 1.55) * 0.88 + sin(u_time * 0.72) * 0.24,
-                        sin(u_time * 1.10) * 0.36 + u_droop * 0.26
+                        cos(u_time * 1.25) * 0.86 + sin(u_time * 0.58) * 0.22,
+                        sin(u_time * 0.88) * 0.34 + u_droop * 0.24
                     ) * amp;
 
-                    // Multi-tap binocular ghosting + trailing afterimage echo + subtle tired-eye crimson fringe
-                    vec2 uv_p1 = clamp(suv + drift, vec2(0.001), vec2(0.999));
-                    vec2 uv_p2 = clamp(suv + drift * 1.85, vec2(0.001), vec2(0.999));
-                    vec2 uv_n1 = clamp(suv - drift * 0.78, vec2(0.001), vec2(0.999));
+                    float ghost_blur = max(blur_radius * 0.95, 0.0030 * dv_env);
+                    vec3 ghost_p1 = sample_soft_ghost(suv + drift, ghost_blur, aspect_scale);
+                    vec3 ghost_p2 = sample_soft_ghost(suv + drift * 1.60, ghost_blur * 1.30, aspect_scale);
+                    vec3 ghost_n1 = sample_soft_ghost(suv - drift * 0.65, ghost_blur * 1.08, aspect_scale);
 
-                    vec3 ghost_p1 = texture(screen_tex, uv_p1).rgb;
-                    vec3 ghost_p2 = vec3(
-                        texture(screen_tex, clamp(uv_p2 + vec2(0.0018 * dv_env, 0.0), vec2(0.001), vec2(0.999))).r,
-                        texture(screen_tex, uv_p2).g,
-                        texture(screen_tex, clamp(uv_p2 - vec2(0.0018 * dv_env, 0.0), vec2(0.001), vec2(0.999))).b
-                    );
-                    vec3 ghost_n1 = texture(screen_tex, uv_n1).rgb;
-
-                    vec3 tired_tint = mix(vec3(0.94, 0.96, 1.05), vec3(1.08, 0.85, 0.88), u_eclipse);
-                    vec3 ghost_mix = ghost_p1 * 0.50 + ghost_p2 * tired_tint * 0.30 + ghost_n1 * 0.20;
-                    float ghost_w = clamp(dv_env * 0.46, 0.0, 0.46);
+                    vec3 tired_tint = mix(vec3(0.95, 0.97, 1.04), vec3(1.06, 0.88, 0.90), u_eclipse);
+                    vec3 ghost_mix = ghost_p1 * 0.54 + ghost_p2 * tired_tint * 0.28 + ghost_n1 * 0.18;
+                    float ghost_w = clamp(dv_env * mix(0.30, 0.20, board_protect) * (0.72 + 0.42 * fringe_boost), 0.0, 0.36);
                     scene_col = mix(scene_col, ghost_mix, ghost_w);
                 }
 
+                // =========================================================================
+                // 3. COMPOSITE SILKY BLURRED EYELID & LASH SHADOW VEIL
+                // =========================================================================
                 vec4 out_col = vec4(0.0);
-
-                // =========================================================================
-                // 2. CINEMATIC HEAVY-EYELIDS + INVADING DEFOCUSED EYELASH SHADOWS
-                //    Smooth arched upper & lower lids + long translucent curved eyelash
-                //    bokeh shadows sweeping inward toward the center of the screen so the
-                //    danger cue is unmistakable even while staring dead-center at Match-3!
-                // =========================================================================
                 if (eff_danger > 0.004) {
-                    float dx_eye = (uv.x - 0.38) / 0.65;
-                    float arch = clamp(dx_eye * dx_eye, 0.0, 1.0);
-                    float board_protect = smoothstep(0.08, 0.16, uv.x) * (1.0 - smoothstep(0.46, 0.56, uv.x));
+                    float gentle_ramp = smoothstep(0.02, 1.0, eff_danger);
+                    float lid_prog = pow(gentle_ramp, 0.78);
+                    float lash_drive = smoothstep(0.04, 0.96, eff_danger) * (0.56 + 0.44 * u_droop);
 
-                    // Heavy eyelids nod visibly deeper during each drowsy droop beat while keeping solid black rim off central gems
-                    float droop_push = u_droop * eff_danger * mix(0.068, 0.036, board_protect);
-                    float upper_base = mix(0.006, mix(0.112, 0.056, board_protect), pow(eff_danger, 0.88)) + droop_push;
-                    float lower_base = mix(0.005, mix(0.088, 0.050, board_protect), pow(eff_danger, 0.92)) + droop_push * 0.62;
+                    // Velvety translucent defocused lash shadow + subtle ghost fringe (never opaque black streaks!)
+                    float lash_alpha = (lash_veil * mix(0.14, 0.38, lash_drive) + lash_ghost_diff * mix(0.05, 0.13, lash_drive))
+                                     * (1.0 - lid_core * 0.78);
 
-                    float upper_edge = upper_base + arch * mix(0.020, mix(0.165, 0.068, board_protect), eff_danger);
-                    float lower_edge = lower_base + arch * mix(0.016, 0.135, eff_danger);
-
-                    float lash_edge_jit = (noise1(uv.x * 46.0 + u_time * 0.25) - 0.5) * 0.007 * smoothstep(0.20, 0.95, eff_danger);
-
-                    float feather_u = mix(0.044, mix(0.115, 0.052, board_protect), eff_danger);
-                    float feather_l = mix(0.042, mix(0.102, 0.050, board_protect), eff_danger);
-
-                    float d_top = uv.y - (upper_edge + lash_edge_jit);
-                    float d_bot = (1.0 - uv.y) - (lower_edge - lash_edge_jit * 0.8);
-
-                    float soft_u = exp(-pow(max(0.0, d_top) / max(0.001, feather_u * 0.66), 2.0));
-                    float soft_l = exp(-pow(max(0.0, d_bot) / max(0.001, feather_l * 0.66), 2.0));
-                    float soft_mask = clamp(max(soft_u, soft_l), 0.0, 1.0);
-
-                    float core_u = 1.0 - smoothstep(-0.026, 0.028, d_top);
-                    float core_l = 1.0 - smoothstep(-0.022, 0.026, d_bot);
-                    float core_mask = clamp(max(core_u, core_l), 0.0, 1.0);
-
-                    // Long curved translucent eyelash shadows invading inward into screen center!
-                    float lash_drive = smoothstep(0.14, 0.96, eff_danger) * (0.58 + 0.42 * u_droop);
-                    float reach_u = mix(0.025, 0.46, lash_drive);
-                    float reach_l = mix(0.018, 0.29, lash_drive);
-
-                    // Two organic clumped lash layers (primary long curved plumes + finer dense root lashes)
-                    float u_lash_primary = compute_lash_shadows(uv.x, d_top, reach_u, 22.0, 11.3, u_time * 1.15);
-                    float u_lash_fine = compute_lash_shadows(uv.x, d_top, reach_u * 0.70, 39.0, 71.9, u_time * 1.35 + 1.2) * 0.74;
-                    float l_lash_primary = compute_lash_shadows(uv.x, d_bot, reach_l, 19.0, 41.7, u_time * 1.05 + 2.4) * 0.80;
-                    float l_lash_fine = compute_lash_shadows(uv.x, d_bot, reach_l * 0.66, 34.0, 93.1, u_time * 1.25 + 0.7) * 0.58;
-
-                    float lash_shadow = clamp(max(max(u_lash_primary, u_lash_fine), max(l_lash_primary, l_lash_fine)), 0.0, 1.0);
-                    // Translucent shadow cap keeps gems readable straight through invading curved lash tips while unmistakable at screen center
-                    float lash_alpha = lash_shadow * mix(0.22, 0.62, lash_drive) * (1.0 - core_mask * 0.72);
-
-                    // Gentle outer side drowsiness tunneling
-                    float side_l = 1.0 - smoothstep(0.0, 0.09, uv.x);
-                    float side_r = 1.0 - smoothstep(0.87, 1.0, uv.x);
-                    float side_tunnel = max(side_l * 0.45, side_r * 0.82) * smoothstep(0.20, 0.95, eff_danger);
-
-                    vec3 lid_shadow = mix(vec3(0.006, 0.004, 0.010), vec3(0.014, 0.002, 0.006), u_eclipse);
-                    float penumbra = clamp(soft_mask - core_mask * 0.88, 0.0, 1.0);
-                    float heartbeat = 0.72 + 0.28 * sin(u_time * mix(3.0, 6.2, eff_danger));
-                    vec3 bloodshot_rim = vec3(0.46, 0.020, 0.042) * (0.78 + 0.42 * heartbeat);
+                    vec3 lid_shadow = mix(vec3(0.005, 0.004, 0.009), vec3(0.012, 0.002, 0.005), u_eclipse);
+                    float penumbra = clamp(lid_soft - lid_core * 0.82, 0.0, 1.0);
+                    float heartbeat = 0.76 + 0.24 * sin(u_time * mix(2.4, 5.2, eff_danger));
+                    // Restrained atmospheric warmth on outer penumbra (smooth, zero shredded red curtains)
+                    vec3 bloodshot_rim = vec3(0.30, 0.016, 0.032) * (0.80 + 0.32 * heartbeat);
 
                     float lid_alpha = clamp(
-                        core_mask * mix(0.24, 0.94, eff_danger)
-                        + penumbra * mix(0.10, 0.52, eff_danger)
+                        lid_core * mix(0.30, 0.90, lid_prog)
+                        + penumbra * mix(0.15, 0.46, lid_prog)
                         + lash_alpha
-                        + side_tunnel * 0.34,
-                        0.0, 0.95);
-                    vec3 lid_col = mix(lid_shadow, bloodshot_rim, penumbra * smoothstep(0.28, 0.95, eff_danger) * 0.50);
-                    // Eyelash shadows stay deep velvety obsidian-plum with a whisper of optical crimson warmth at the rim
-                    lid_col = mix(lid_col, lid_shadow * 0.85, clamp(lash_alpha * 1.4, 0.0, 0.82));
+                        + side_tunnel * 0.30,
+                        0.0, 0.93);
+                    vec3 lid_col = mix(lid_shadow, bloodshot_rim, penumbra * smoothstep(0.24, 0.95, eff_danger) * 0.36);
+                    lid_col = mix(lid_col, lid_shadow * 0.88, clamp(lash_alpha * 1.6, 0.0, 0.75));
                     out_col = vec4(lid_col, lid_alpha);
                 }
 
@@ -2412,24 +2473,26 @@ public partial class Match3EffectsController : Node
                         minDist = e.Distance;
                 }
 
-                // Safe zone (>= 4.65): 0. Mild outer-edge hint (3.5..4.65). Heavy closing eyelids (<= 3.5 -> 1.0 at <= 1.55).
-                if (minDist < 4.65f)
+                // Safe outer ring (>= 5.35u): 0.
+                // Early, gentle progressive warning from 5.35u down to 1.30u (Sanctum contact = 1.15u):
+                // Sub-quadratic ramp (pow 1.35) opens a generous ~10-15s reaction window before impact.
+                if (minDist < 5.35f)
                 {
-                    var norm = Mathf.Clamp((4.65f - minDist) / (4.65f - 1.55f), 0f, 1f);
-                    targetDanger = norm * norm * (0.35f + 0.65f * norm);
+                    var norm = Mathf.Clamp((5.35f - minDist) / (5.35f - 1.30f), 0f, 1f);
+                    targetDanger = MathF.Pow(norm, 1.35f);
                 }
             }
 
-            var rate = targetDanger > _dangerSmooth ? 4.2f : 2.6f;
+            var rate = targetDanger > _dangerSmooth ? 2.3f : 1.7f;
             _dangerSmooth = Mathf.Lerp(_dangerSmooth, targetDanger, MathF.Min(1f, dt * rate));
         }
         else
         {
-            _dangerSmooth = Mathf.Lerp(_dangerSmooth, 0f, MathF.Min(1f, dt * 6.0f));
+            _dangerSmooth = Mathf.Lerp(_dangerSmooth, 0f, MathF.Min(1f, dt * 4.5f));
         }
 
-        // 3. Natural asymmetric drowsy heavy-eyelid rhythm: slowly sags heavy over 78% of cycle, then snaps awake!
-        var cycleSpeed = Mathf.Lerp(0.55f, 1.15f, _dangerSmooth);
+        // 3. Natural asymmetric drowsy heavy-eyelid rhythm: slowly sags heavy over 78% of cycle, then eases back open
+        var cycleSpeed = Mathf.Lerp(0.42f, 0.88f, _dangerSmooth);
         _eyelidCycleTime += dt * cycleSpeed;
         var phase = _eyelidCycleTime - MathF.Floor(_eyelidCycleTime);
         float rawDroop;

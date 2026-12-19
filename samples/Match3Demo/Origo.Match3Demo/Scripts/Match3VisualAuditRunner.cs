@@ -157,12 +157,20 @@ public partial class Match3VisualAuditRunner : Node
                 battle.SetData(Match3Keys.BattleSanctumHp, 3);
                 Match3EffectsController.TargetAscension = 15;
                 Match3EffectsController.AuditDispenserColumnsMask = (1 << 2) | (1 << 6);
-                Match3EffectsController.AuditDangerOverride = 0.88f;
+                Match3EffectsController.AuditDangerOverride = 0.36f;
                 Match3EffectsController.AuditHitFlashOverride = 0f;
                 SeedA15BoardObstacles(session);
                 SeedLateGameBloodMoonHorde(battle);
-                _step = 62;
+                _step = 615;
                 _waitFrames = 14;
+                break;
+
+            case 615:
+                SaveShot("06a_gameplay_a15_early_eyelids.png");
+                Match3EffectsController.AuditDangerOverride = 0.88f;
+                Match3EffectsController.AuditHitFlashOverride = 0f;
+                _step = 62;
+                _waitFrames = 5;
                 break;
 
             case 62:

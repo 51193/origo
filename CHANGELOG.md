@@ -84,11 +84,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   clipping, and per-column emergence-only eclipse-tinted slot lights (lighting
   strictly the active dispensing columns while passing through the chute lip,
   shifting smoothly from warm gold at A0 to blood crimson at A15), a
-  non-blocking proximity heavy-eyelids danger cue featuring curved optically
-  defocused upper/lower eyelash shadows sweeping inward toward screen center
-  plus drowsy double-vision and trailing afterimage ghosting paired with a
-  saturated radial arterial-crimson Sanctum hit flash, cumulative 16-tier
-  Blood-Moon Ascension
+  non-blocking early-onset proximity heavy-eyelids danger cue (awakening gently
+  from `5.35u` with a smooth progressive ramp) featuring wide Gaussian-blurred
+  eyelid margins, 17-tap concentric optical bokeh defocus, an ultra-soft
+  defocused eyelash bokeh veil with subtle optical double-shadow ghosting, and
+  dreamy blurred double-vision paired with a saturated radial arterial-crimson
+  Sanctum hit flash, cumulative 16-tier Blood-Moon Ascension
   (`A0`–`A15`) with Slay-the-Spire-style mechanic modifiers (A2 4-shield
   Sanctum, A3 opening pre-locks, A4 +15% shop/8g reroll, A6 Elite Iron Poise,
   A7 shared draft reroll, A8 2-layer wrought-iron & amethyst curses, A9 Lv.5
