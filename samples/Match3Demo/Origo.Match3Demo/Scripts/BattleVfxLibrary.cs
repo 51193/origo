@@ -229,7 +229,7 @@ public static class BattleVfxLibrary
 
     private static ImageTexture? _softParticleTex;
 
-    private static ImageTexture GetSoftParticleTexture()
+    internal static ImageTexture GetSoftParticleTexture()
     {
         if (_softParticleTex is not null)
             return _softParticleTex;
@@ -305,6 +305,7 @@ instance uniform float sway_strength = 0.0;
 instance uniform vec3 outline_color = vec3(0.0);
 instance uniform float outline_strength = 0.0;
 instance uniform float ally_boost = 0.0;
+instance uniform vec3 heraldry_tint = vec3(1.0);
 
 void fragment() {
     // Gentle organic cloth/wing flutter near the lower/outer silhouette (ZERO rubber stretching!).
@@ -317,8 +318,8 @@ void fragment() {
         discard;
     }
 
-    // Ultra-delicate painterly rim-light edge detection (ZERO bright-white 2D cutout sticker outline feel!).
-    float px = 0.0034;
+    // Hairline 1px painterly edge bevel (eliminates bright-white 2D cutout sticker borders while preserving crisp silhouettes!).
+    float px = 0.0022;
     float d = px * 0.707;
     float edge_a = texture(albedo_tex, uv + vec2(px, 0.0)).a
                  * texture(albedo_tex, uv - vec2(px, 0.0)).a
@@ -330,19 +331,27 @@ void fragment() {
                  * texture(albedo_tex, uv - vec2(d, -d)).a;
     float rim = clamp(1.0 - edge_a, 0.0, 1.0);
 
-    // Grounded warm brazier ambient light integration + clear heroic shoulder highlight lift on allies (pops instantly against dark undead!)
+    // Balanced tabletop miniature lighting:
+    // 1. Soft specular-knee highlight rolloff prevents white Paladin armor & Nun robes from blowing out in overhead 06!
+    // 2. Adaptive dark-albedo lift + restrained cool moonlight upper bevel & warm brazier lower bevel give painted-figurine integration in 05 & 06!
     float upper_shoulders = 1.0 - smoothstep(0.10, 0.72, UV.y);
-    vec3 col = tex.rgb * (0.94 + ally_boost * (0.14 + 0.12 * upper_shoulders));
-    vec3 emit = tex.rgb * (0.06 + ally_boost * 0.10) + vec3(0.08, 0.042, 0.016) * (0.45 + 0.55 * rim);
+    float raw_luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
+    float dark_lift = 1.0 - smoothstep(0.14, 0.54, raw_luma);
+    vec3 tinted = tex.rgb * heraldry_tint;
+    vec3 lifted = tinted * (0.94 + dark_lift * 0.26 + ally_boost * (0.06 + 0.08 * upper_shoulders));
+    // Soft highlight knee compression keeps bright armor plates sculpted and painterly (ZERO flat #FFFFFF blowout!)
+    vec3 col = lifted / (vec3(1.0) + max(vec3(0.0), lifted - vec3(0.66)) * 1.18);
+    vec3 emit = col * (0.08 + dark_lift * 0.11 + ally_boost * 0.04) + vec3(0.07, 0.038, 0.016) * (0.40 + 0.35 * rim);
 
-    // Subtle painterly tabletop figurine rim (class color anchored by the 3D circular base pedestal; never blows out to white!)
+    // Sculpted heraldic tabletop figurine bevel rim (distinguishes allied classes cleanly from straight overhead!)
     if (outline_strength > 0.01) {
-        col = mix(col, outline_color, rim * min(0.24, outline_strength * 0.30));
-        emit += outline_color * rim * outline_strength * 0.24;
+        col = mix(col, outline_color, rim * min(0.38, outline_strength * 0.52));
+        emit += outline_color * rim * outline_strength * 0.34;
     }
 
-    // Warm candlelight bounce rim from the four corner Sanctum braziers integrating miniatures physically into the lit 3D stone arena!
-    emit += vec3(0.38, 0.21, 0.09) * rim * (0.22 + 0.14 * upper_shoulders);
+    // Restrained dual-temperature arena lighting bevel: subtle cool moonlight on upper shoulders + gentle warm amber bounce!
+    emit += vec3(0.38, 0.52, 0.76) * rim * upper_shoulders * (0.16 + dark_lift * 0.18);
+    emit += vec3(0.36, 0.20, 0.08) * rim * (0.12 + dark_lift * 0.12);
 
     // Restrained edge-only attack rim reflection (NEVER washes out bright white/silver mercenary interiors!)
     emit += vec3(0.36, 0.58, 0.80) * (rim * 0.20) * attack_glow;

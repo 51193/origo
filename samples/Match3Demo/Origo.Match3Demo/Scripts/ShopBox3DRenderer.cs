@@ -114,7 +114,7 @@ public partial class ShopBox3DRenderer : Node
             slot.Root.RotationDegrees = new Vector3(-2.4f * slot.HoverAmount, 0f, 0f);
             slot.RimMaterial.EmissionEnergyMultiplier = slot.Purchased
                 ? 0.04f
-                : (slot.IsPairHint ? 0.58f : 0.14f) + slot.HoverAmount * 0.52f;
+                : (slot.IsPairHint ? 0.34f : 0.22f) + slot.HoverAmount * 0.46f;
         }
     }
 
@@ -206,48 +206,47 @@ public partial class ShopBox3DRenderer : Node
         _plaquesRoot = new Node3D { Name = "ShopPlaques3D", Visible = false };
         box.AddChild(_plaquesRoot);
 
-        // Forward shelf Z (-3.14) & calibrated row Ys (+0.11..+0.19 clearance above every shelf top) -> ZERO Row 1/4 border or icon slicing!
-        const float plaqueZ = -3.14f;
+        // Uniform elevated seating above projecting brass shelf lips (shelf tops at [2.92, 0.40, -2.12, -4.64]; bottom rim at ry - 0.78 sits cleanly ON TOP with razor-flat row alignment!)
+        const float plaqueZ = -2.98f;
         var serifFont = Match3Loc.GetDisplaySerifFont();
         (float Y, Color Col)[] rows =
         [
-            (3.96f, new Color(0.92f, 0.80f, 0.52f)),
-            (1.40f, new Color(0.92f, 0.80f, 0.56f)),
-            (-1.16f, new Color(0.92f, 0.78f, 0.54f)),
-            (-3.68f, new Color(0.92f, 0.80f, 0.56f))
+            (3.94f, new Color(0.98f, 0.88f, 0.60f)),
+            (1.42f, new Color(0.98f, 0.88f, 0.62f)),
+            (-1.10f, new Color(0.98f, 0.86f, 0.60f)),
+            (-3.62f, new Color(0.98f, 0.88f, 0.62f))
         ];
 
-        var brassMat = GothicCharacterFactory.CreatePbrMaterial("pbr_bronze", new Color(0.86f, 0.72f, 0.40f), 0.54f, 0.48f, 0.42f, 0.45f, 0.24f);
-        // Understated dark stained-walnut & tarnished-bronze non-interactive shelf category plaques (clearly subordinate to clickable item cards!)
-        var categoryRimMat = GothicCharacterFactory.CreatePbrMaterial("pbr_bronze", new Color(0.44f, 0.35f, 0.20f), 0.34f, 0.70f, 0.32f, 0.45f, 0.12f);
-        var categoryPlaqueMat = GothicCharacterFactory.CreatePbrMaterial("pbr_walnut", new Color(0.22f, 0.14f, 0.11f), 0.02f, 0.92f, 0.52f, 0.45f, 0.06f);
+        var brassMat = GothicCharacterFactory.CreatePbrMaterial("pbr_bronze", new Color(0.88f, 0.74f, 0.42f), 0.56f, 0.44f, 0.42f, 0.45f, 0.28f);
+        // Slim brushed antique-brass engraved cabinet shelf plates (distinct metallic hierarchy vs. purchasable item plaques!)
+        var categoryRimMat = GothicCharacterFactory.CreatePbrMaterial("pbr_bronze", new Color(0.86f, 0.72f, 0.40f), 0.62f, 0.40f, 0.36f, 0.50f, 0.34f);
+        var categoryPlaqueMat = GothicCharacterFactory.CreatePbrMaterial("pbr_bronze", new Color(0.46f, 0.34f, 0.18f), 0.54f, 0.48f, 0.32f, 0.48f, 0.24f);
         categoryPlaqueMat.EmissionEnabled = true;
-        categoryPlaqueMat.Emission = new Color(0.055f, 0.032f, 0.020f);
-        categoryPlaqueMat.EmissionEnergyMultiplier = 0.22f;
-        // Soft translucent recessed shadow tint for empty bays so the sumptuous crimson damask wallpaper shines right through!
+        categoryPlaqueMat.Emission = new Color(0.14f, 0.095f, 0.042f);
+        categoryPlaqueMat.EmissionEnergyMultiplier = 0.24f;
+        // Soft recessed crimson-obsidian niche tint letting the damask velvet wallpaper breathe organically inside empty display bays!
         var emptyCushionMat = new StandardMaterial3D
         {
-            AlbedoColor = new Color(0.06f, 0.014f, 0.024f, 0.44f),
+            AlbedoColor = new Color(0.035f, 0.008f, 0.014f, 0.24f),
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             Roughness = 0.96f,
             Metallic = 0.0f,
             DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
         };
-        var emptyAlcoveRimMat = GothicCharacterFactory.CreatePbrMaterial("pbr_walnut", new Color(0.30f, 0.19f, 0.14f), 0.0f, 0.90f, 0.58f, 0.40f, 0.08f);
-        var pinMat = GothicCharacterFactory.CreatePbrMaterial("pbr_bronze", new Color(0.76f, 0.62f, 0.34f), 0.42f, 0.56f, 0.38f, 0.50f, 0.16f);
+        var pinMat = GothicCharacterFactory.CreatePbrMaterial("pbr_bronze", new Color(0.84f, 0.70f, 0.38f), 0.50f, 0.48f, 0.38f, 0.50f, 0.22f);
         // Quiet matte tarnished-antique-bronze filigree for empty alcove crests (ZERO specular white diamond glare!)
         var filigreeMat = new StandardMaterial3D
         {
-            AlbedoColor = new Color(0.48f, 0.37f, 0.20f),
-            Metallic = 0.14f,
-            Roughness = 0.88f,
-            MetallicSpecular = 0.05f,
+            AlbedoColor = new Color(0.52f, 0.40f, 0.22f),
+            Metallic = 0.18f,
+            Roughness = 0.84f,
+            MetallicSpecular = 0.08f,
             EmissionEnabled = true,
-            Emission = new Color(0.22f, 0.16f, 0.07f),
-            EmissionEnergyMultiplier = 0.06f
+            Emission = new Color(0.24f, 0.17f, 0.08f),
+            EmissionEnergyMultiplier = 0.08f
         };
-        // Warm overhead curiosity-cabinet brass showcase lights casting cozy golden pools onto stocked relics & velvet bays!
-        float[] showcaseXs = [1.25f, 7.15f, 13.05f];
+        // Warm overhead curiosity-cabinet brass showcase lights centered cleanly above the mathematically centered 3 item columns!
+        float[] showcaseXs = [1.69f, 7.59f, 13.49f];
         foreach (var scx in showcaseXs)
         {
             _plaquesRoot.AddChild(new OmniLight3D
@@ -291,8 +290,8 @@ public partial class ShopBox3DRenderer : Node
         var overhangGradImg = Image.CreateEmpty(4, 32, false, Image.Format.Rgba8);
         for (var gy = 0; gy < 32; gy++)
         {
-            var ga = MathF.Pow(1f - gy / 31f, 2.0f) * 0.62f;
-            var gc = new Color(0.01f, 0.005f, 0.01f, ga);
+            var ga = MathF.Pow(1f - gy / 31f, 1.85f) * 0.74f;
+            var gc = new Color(0.008f, 0.004f, 0.008f, ga);
             for (var gx = 0; gx < 4; gx++)
                 overhangGradImg.SetPixel(gx, gy, gc);
         }
@@ -310,27 +309,37 @@ public partial class ShopBox3DRenderer : Node
 
         foreach (var (ry, rcol) in rows)
         {
-            var tagRoot = new Node3D { Position = new Vector3(-3.85f, ry, plaqueZ) };
-            // Grounded drop-shadow behind riveted brass category nameplate
+            // Slim engraved antique-brass cabinet shelf plate (instantly distinguishable from purchasable relic plaques!)
+            var tagRoot = new Node3D { Position = new Vector3(-3.41f, ry, plaqueZ - 0.06f) };
             tagRoot.AddChild(new MeshInstance3D
             {
-                Mesh = new QuadMesh { Size = new Vector2(3.62f, 1.56f) },
+                Mesh = new QuadMesh { Size = new Vector2(3.26f, 1.24f) },
                 MaterialOverride = plaqueShadowMat,
-                Position = new Vector3(0.08f, -0.10f, -0.18f),
+                Position = new Vector3(0.06f, -0.08f, -0.16f),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             });
             tagRoot.AddChild(new MeshInstance3D
             {
-                Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(3.30f, 1.24f, 0.14f), 0.04f),
+                Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(3.04f, 1.00f, 0.14f), 0.040f),
                 MaterialOverride = categoryRimMat,
                 Position = new Vector3(0f, 0f, -0.05f)
             });
             tagRoot.AddChild(new MeshInstance3D
             {
-                Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(3.16f, 1.10f, 0.18f), 0.035f),
+                Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(2.86f, 0.84f, 0.18f), 0.030f),
                 MaterialOverride = categoryPlaqueMat,
                 Position = new Vector3(0f, 0f, -0.01f)
             });
+            // Engraved top & bottom antique-brass inlaid cabinet nameplate rules
+            foreach (var sy in syList)
+            {
+                tagRoot.AddChild(new MeshInstance3D
+                {
+                    Mesh = new BoxMesh { Size = new Vector3(2.36f, 0.026f, 0.02f) },
+                    MaterialOverride = categoryRimMat,
+                    Position = new Vector3(0f, sy * 0.34f, 0.105f)
+                });
+            }
             foreach (var sx in sxList)
             {
                 foreach (var sy in syList)
@@ -339,20 +348,20 @@ public partial class ShopBox3DRenderer : Node
                     {
                         Mesh = pinMesh,
                         MaterialOverride = pinMat,
-                        Position = new Vector3(sx * 1.44f, sy * 0.44f, 0.13f),
-                        Scale = Vector3.One * 0.75f
+                        Position = new Vector3(sx * 1.32f, sy * 0.34f, 0.125f),
+                        Scale = Vector3.One * 0.72f
                     });
                 }
             }
             var lbl = new Label3D
             {
                 Font = serifFont,
-                FontSize = 58,
-                PixelSize = 0.0072f,
+                FontSize = 54,
+                PixelSize = 0.0068f,
                 TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
-                Modulate = rcol,
-                OutlineModulate = new Color(0.04f, 0.02f, 0.01f),
-                OutlineSize = 8,
+                Modulate = new Color(1.0f, 0.96f, 0.80f),
+                OutlineModulate = new Color(0.08f, 0.04f, 0.01f),
+                OutlineSize = 9,
                 Position = new Vector3(0f, 0f, 0.145f),
                 Shaded = false
             };
@@ -360,8 +369,8 @@ public partial class ShopBox3DRenderer : Node
             _plaquesRoot.AddChild(tagRoot);
             _categoryLabels.Add(lbl);
 
-            // Vertical walnut bay-separator ribs dividing each shelf row cleanly into 3 physical cubbies
-            float[] dividerXs = [4.20f, 10.10f];
+            // Vertical walnut bay-separator ribs dividing each shelf row cleanly into 3 centered physical cubbies
+            float[] dividerXs = [4.64f, 10.54f];
             foreach (var dx in dividerXs)
             {
                 _plaquesRoot.AddChild(new MeshInstance3D
@@ -373,9 +382,10 @@ public partial class ShopBox3DRenderer : Node
             }
         }
 
-        // 4×3 = 12 physical 3D curio plaques seated cleanly ABOVE each walnut shelf top with uniform unclipped borders on ALL 4 rows!
-        float[] colXs = [1.25f, 7.15f, 13.05f];
-        var baySize = new Vector3(5.32f, 1.60f, 0.24f);
+        // 4×3 = 12 physical 3D curio plaques centered symmetrically inside the cabinet interior with grounded shelf stands!
+        float[] colXs = [1.69f, 7.59f, 13.49f];
+        var baySize = new Vector3(5.32f, 1.54f, 0.24f);
+        var emptyBayWoodMat = GothicCharacterFactory.CreatePbrMaterial("pbr_walnut", new Color(0.32f, 0.17f, 0.13f), 0.0f, 0.92f, 0.45f, 0.34f, 0.06f);
 
         for (var i = 0; i < ArsenalCatalog.ShopShelfTotalSlots; i++)
         {
@@ -383,82 +393,62 @@ public partial class ShopBox3DRenderer : Node
             var col = i % ArsenalCatalog.ShopShelfCols;
             var pos = new Vector3(colXs[col], rows[row].Y, plaqueZ);
 
-            // Empty bay: recessed sheer dark-velvet niche aligned cleanly inside each shelf bay (ZERO shelf occlusion on Row 1 or Row 4!)
-            var cradleRoot = new Node3D { Name = $"ShopBayCradle_{i}", Position = new Vector3(pos.X, pos.Y, plaqueZ - 0.42f) };
+            // Empty bay: whisper-quiet recessed collector's velvet alcove receding cleanly ~50% behind stocked items!
+            var cradleRoot = new Node3D { Name = $"ShopBayCradle_{i}", Position = new Vector3(pos.X, pos.Y, plaqueZ - 0.56f) };
             // Soft graduated upper-shelf overhang recess shadow casting natural cabinet depth onto every bay
             cradleRoot.AddChild(new MeshInstance3D
             {
-                Mesh = new QuadMesh { Size = new Vector2(baySize.X - 0.16f, 0.62f) },
+                Mesh = new QuadMesh { Size = new Vector2(baySize.X - 0.10f, 0.68f) },
                 MaterialOverride = overhangShadowMat,
-                Position = new Vector3(0f, baySize.Y * 0.5f - 0.24f, 0.06f),
+                Position = new Vector3(0f, baySize.Y * 0.5f - 0.22f, 0.06f),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             });
             cradleRoot.AddChild(new MeshInstance3D
             {
-                Mesh = new QuadMesh { Size = new Vector2(baySize.X - 0.18f, baySize.Y - 0.18f) },
+                Mesh = new QuadMesh { Size = new Vector2(baySize.X - 0.16f, baySize.Y - 0.10f) },
                 MaterialOverride = emptyCushionMat,
                 Position = new Vector3(0f, 0f, 0.02f),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             });
-            // Slim carved walnut inner niche molding framing the recessed crimson damask backplane (no heavy filled box!)
+            // Subdued matte-tarnished antique inlay receding quietly into the velvet bay so stocked goods command immediate focus!
+            var emptyInlayMat = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(0.24f, 0.17f, 0.10f),
+                Metallic = 0.14f,
+                Roughness = 0.90f,
+                MetallicSpecular = 0.04f
+            };
+            foreach (var sy in syList)
+            {
+                cradleRoot.AddChild(new MeshInstance3D
+                {
+                    Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(baySize.X - 0.18f, 0.045f, 0.03f), 0.010f),
+                    MaterialOverride = emptyBayWoodMat,
+                    Position = new Vector3(0f, sy * (baySize.Y * 0.5f - 0.06f), 0.045f)
+                });
+            }
             foreach (var sx in sxList)
             {
                 cradleRoot.AddChild(new MeshInstance3D
                 {
-                    Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(0.08f, baySize.Y - 0.12f, 0.09f), 0.018f),
-                    MaterialOverride = emptyAlcoveRimMat,
-                    Position = new Vector3(sx * (baySize.X * 0.5f - 0.08f), 0f, 0.05f)
+                    Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(0.045f, baySize.Y - 0.14f, 0.03f), 0.010f),
+                    MaterialOverride = emptyBayWoodMat,
+                    Position = new Vector3(sx * (baySize.X * 0.5f - 0.11f), 0f, 0.045f)
                 });
             }
-            // Subdued recessed tarnished-bronze filigree inlay embossed softly over the open damask velvet bay
-            var emptyInlayMat = new StandardMaterial3D
-            {
-                AlbedoColor = new Color(0.46f, 0.35f, 0.20f),
-                Metallic = 0.42f,
-                Roughness = 0.66f,
-                MetallicSpecular = 0.16f,
-                EmissionEnabled = true,
-                Emission = new Color(0.28f, 0.20f, 0.09f),
-                EmissionEnergyMultiplier = 0.05f
-            };
             cradleRoot.AddChild(new MeshInstance3D
             {
-                Mesh = new BoxMesh { Size = new Vector3(baySize.X - 0.40f, 0.018f, 0.014f) },
+                Mesh = new BoxMesh { Size = new Vector3(1.24f, 0.030f, 0.012f) },
                 MaterialOverride = emptyInlayMat,
-                Position = new Vector3(0f, baySize.Y * 0.5f - 0.14f, 0.06f)
+                Position = new Vector3(0f, 0f, 0.056f)
             });
             cradleRoot.AddChild(new MeshInstance3D
             {
-                Mesh = new BoxMesh { Size = new Vector3(baySize.X - 0.40f, 0.018f, 0.014f) },
+                Mesh = new TorusMesh { InnerRadius = 0.16f, OuterRadius = 0.20f, Rings = 18, RingSegments = 6 },
                 MaterialOverride = emptyInlayMat,
-                Position = new Vector3(0f, -baySize.Y * 0.5f + 0.14f, 0.06f)
+                Position = new Vector3(0f, 0f, 0.058f),
+                RotationDegrees = new Vector3(90f, 0f, 0f)
             });
-            cradleRoot.AddChild(new MeshInstance3D
-            {
-                Mesh = new BoxMesh { Size = new Vector3(1.24f, 0.034f, 0.014f) },
-                MaterialOverride = emptyInlayMat,
-                Position = new Vector3(0f, 0f, 0.062f)
-            });
-            cradleRoot.AddChild(new MeshInstance3D
-            {
-                Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(0.28f, 0.28f, 0.018f), 0.008f),
-                MaterialOverride = emptyInlayMat,
-                Position = new Vector3(0f, 0f, 0.062f),
-                RotationDegrees = new Vector3(0f, 0f, 45f)
-            });
-            foreach (var sx in sxList)
-            {
-                foreach (var sy in syList)
-                {
-                    cradleRoot.AddChild(new MeshInstance3D
-                    {
-                        Mesh = pinMesh,
-                        MaterialOverride = pinMat,
-                        Position = new Vector3(sx * (baySize.X * 0.5f - 0.22f), sy * (baySize.Y * 0.5f - 0.20f), 0.09f),
-                        Scale = Vector3.One * 0.65f
-                    });
-                }
-            }
             _plaquesRoot.AddChild(cradleRoot);
 
             var root = new Node3D
@@ -468,61 +458,62 @@ public partial class ShopBox3DRenderer : Node
                 RotationDegrees = Vector3.Zero,
                 Visible = false
             };
-            // Sculpted low walnut shelf plinth foot + twin brass clips seated flush on the wood shelf top (ZERO misaligned overhang!)
+            // Sculpted walnut & burnished-brass easel plinth foot resting physically flush on the mahogany shelf plank below (ZERO clipping into plaque bottom border!)
             root.AddChild(new MeshInstance3D
             {
                 Name = "PlaqueShelfStandFoot",
-                Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(baySize.X - 0.36f, 0.14f, 0.42f), 0.025f),
+                Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(baySize.X - 0.24f, 0.18f, 0.56f), 0.03f),
                 MaterialOverride = walnutDividerMat,
-                Position = new Vector3(0f, -baySize.Y * 0.5f - 0.06f, 0.02f)
+                Position = new Vector3(0f, -baySize.Y * 0.5f - 0.14f, -0.02f)
             });
             foreach (var fx in sxList)
             {
                 root.AddChild(new MeshInstance3D
                 {
-                    Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(0.42f, 0.10f, 0.48f), 0.02f),
+                    Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(0.46f, 0.12f, 0.58f), 0.022f),
                     MaterialOverride = brassMat,
-                    Position = new Vector3(fx * (baySize.X * 0.34f), -baySize.Y * 0.5f - 0.08f, 0.04f)
+                    Position = new Vector3(fx * (baySize.X * 0.34f), -baySize.Y * 0.5f - 0.15f, 0.02f)
                 });
             }
-            // Grounded soft contact shadow strip projected directly onto the sunlit wooden shelf lip beneath every stocked plaque!
+            // Grounded soft contact shadow strip projected directly forward across the wooden shelf top beneath every stocked plaque!
             root.AddChild(new MeshInstance3D
             {
                 Name = "ShelfContactShadow",
-                Mesh = new QuadMesh { Size = new Vector2(baySize.X + 0.08f, 0.68f) },
+                Mesh = new QuadMesh { Size = new Vector2(baySize.X + 0.26f, 0.88f) },
                 MaterialOverride = plaqueShadowMat,
-                Position = new Vector3(0.04f, -baySize.Y * 0.5f - 0.10f, 0.22f),
+                Position = new Vector3(0.04f, -baySize.Y * 0.5f - 0.13f, 0.20f),
                 RotationDegrees = new Vector3(90f, 0f, 0f),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             });
             // Grounded soft drop-shadow behind each stocked curio plaque against the velvet back wall
             root.AddChild(new MeshInstance3D
             {
-                Mesh = new QuadMesh { Size = new Vector2(baySize.X + 0.36f, baySize.Y + 0.30f) },
+                Mesh = new QuadMesh { Size = new Vector2(baySize.X + 0.36f, baySize.Y + 0.28f) },
                 MaterialOverride = plaqueShadowMat,
-                Position = new Vector3(0.08f, -0.10f, -0.18f),
+                Position = new Vector3(0.08f, -0.08f, -0.18f),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             });
-            // 100% opaque deep smooth matte obsidian-velvet plaque backing -> razor-sharp >15:1 contrast with ZERO damask/grain bleed behind descriptions!
-            var bodyMat = new StandardMaterial3D
-            {
-                AlbedoColor = new Color(0.068f, 0.044f, 0.046f),
-                Metallic = 0.0f,
-                Roughness = 0.96f,
-                MetallicSpecular = 0.04f,
-                EmissionEnabled = true,
-                Emission = new Color(0.028f, 0.018f, 0.022f),
-                EmissionEnergyMultiplier = 0.20f
-            };
+            // Rich carved hand-rubbed rosewood-mahogany 3D cabinet plaque (harmonizes natively with carved category plates & wood cabinet, >11:1 ivory readability!)
+            var bodyMat = GothicCharacterFactory.CreatePbrMaterial(
+                "pbr_walnut",
+                new Color(0.54f, 0.29f, 0.19f),
+                metallic: 0.04f,
+                roughness: 0.78f,
+                normalScale: 0.62f,
+                uvScale: 0.44f,
+                specular: 0.20f);
+            bodyMat.EmissionEnabled = true;
+            bodyMat.Emission = new Color(0.14f, 0.070f, 0.044f);
+            bodyMat.EmissionEnergyMultiplier = 0.44f;
             var rimMat = new StandardMaterial3D
             {
-                AlbedoColor = new Color(0.78f, 0.64f, 0.35f),
-                Metallic = 0.58f,
-                Roughness = 0.44f,
-                MetallicSpecular = 0.24f,
+                AlbedoColor = new Color(0.84f, 0.69f, 0.38f),
+                Metallic = 0.60f,
+                Roughness = 0.40f,
+                MetallicSpecular = 0.28f,
                 EmissionEnabled = true,
-                Emission = new Color(0.64f, 0.48f, 0.22f),
-                EmissionEnergyMultiplier = 0.16f
+                Emission = new Color(0.68f, 0.52f, 0.24f),
+                EmissionEnergyMultiplier = 0.18f
             };
 
             root.AddChild(new MeshInstance3D
@@ -536,13 +527,23 @@ public partial class ShopBox3DRenderer : Node
                 Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(baySize.X, baySize.Y, baySize.Z), 0.035f),
                 MaterialOverride = bodyMat
             });
-            // Real 3D cabinet upper-shelf overhang shadow cast onto the top ~26% of every stocked card face (eliminates "unlit 2D card" seam!)
+            // Raised beveled antique-gold inner cabinet inlay lines matching the left category brass plates!
+            foreach (var sy in syList)
+            {
+                root.AddChild(new MeshInstance3D
+                {
+                    Mesh = new BoxMesh { Size = new Vector3(baySize.X - 0.38f, 0.022f, 0.018f) },
+                    MaterialOverride = filigreeMat,
+                    Position = new Vector3(0f, sy * (baySize.Y * 0.5f - 0.075f), baySize.Z * 0.5f + 0.014f)
+                });
+            }
+            // Real 3D cabinet upper-shelf overhang shadow cast onto the top ~24% of every stocked card face
             root.AddChild(new MeshInstance3D
             {
                 Name = "PlaqueTopShelfShadow",
-                Mesh = new QuadMesh { Size = new Vector2(baySize.X + 0.06f, 0.54f) },
+                Mesh = new QuadMesh { Size = new Vector2(baySize.X + 0.06f, 0.46f) },
                 MaterialOverride = overhangShadowMat,
-                Position = new Vector3(0f, baySize.Y * 0.5f - 0.23f, baySize.Z * 0.5f + 0.026f),
+                Position = new Vector3(0f, baySize.Y * 0.5f - 0.19f, baySize.Z * 0.5f + 0.026f),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             });
             // Delicate antique-gold horizontal filigree divider rule cleanly clear below the generous price escutcheon!
@@ -568,49 +569,75 @@ public partial class ShopBox3DRenderer : Node
             }
 
             var halfW = baySize.X * 0.5f;
-            // Glare-proof flush dark obsidian price escutcheon with generous vertical padding inside the 1.60u bay!
+            // Glare-proof chamfered dark obsidian price escutcheon dead-centered on priceLbl (Y = 0.480, generous top/bottom padding!)
             root.AddChild(new MeshInstance3D
             {
                 Name = "PriceCoinBadgeRim",
-                Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(0.98f, 0.43f, 0.018f), 0.008f),
+                Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(1.06f, 0.44f, 0.018f), 0.012f),
                 MaterialOverride = priceRimMat,
-                Position = new Vector3(halfW - 0.60f, 0.49f, baySize.Z * 0.5f + 0.012f)
+                Position = new Vector3(halfW - 0.64f, 0.480f, baySize.Z * 0.5f + 0.012f)
             });
             root.AddChild(new MeshInstance3D
             {
                 Name = "PriceCoinBadge",
-                Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(0.90f, 0.36f, 0.022f), 0.008f),
+                Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(0.98f, 0.37f, 0.022f), 0.010f),
                 MaterialOverride = priceTagMat,
-                Position = new Vector3(halfW - 0.60f, 0.49f, baySize.Z * 0.5f + 0.018f)
+                Position = new Vector3(halfW - 0.64f, 0.480f, baySize.Z * 0.5f + 0.018f)
             });
+            foreach (var ds in sxList)
+            {
+                root.AddChild(new MeshInstance3D
+                {
+                    Mesh = new BoxMesh { Size = new Vector3(0.085f, 0.085f, 0.024f) },
+                    MaterialOverride = priceRimMat,
+                    Position = new Vector3(halfW - 0.64f + ds * 0.54f, 0.480f, baySize.Z * 0.5f + 0.018f),
+                    RotationDegrees = new Vector3(0f, 0f, 45f)
+                });
+            }
 
-            // Bespoke Gothic Relic / Mercenary Circular Medallion Artwork mounted cleanly with generous top & bottom padding inside the 1.60u bay!
+            // Subtle warm antique-gold circular spotlight behind each relic/mercenary portrait so darker Row-3 portraits pop luminously!
+            root.AddChild(new MeshInstance3D
+            {
+                Name = "RelicPortraitHalo",
+                Mesh = new QuadMesh { Size = new Vector2(1.42f, 1.42f) },
+                MaterialOverride = new StandardMaterial3D
+                {
+                    AlbedoTexture = BattleVfxLibrary.GetSoftParticleTexture(),
+                    AlbedoColor = new Color(0.96f, 0.78f, 0.44f, 0.36f),
+                    Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                    BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                    DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
+                },
+                Position = new Vector3(-halfW + 0.72f, 0.0f, baySize.Z * 0.5f + 0.024f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            });
+            // Bespoke Gothic Relic / Mercenary Circular Medallion Artwork with uniform generous breathing gap to description text across ALL 4 rows!
             var iconSprite = new Sprite3D
             {
                 Name = "RelicMedallionIcon",
-                Position = new Vector3(-halfW + 0.78f, 0.0f, baySize.Z * 0.5f + 0.035f),
-                PixelSize = 1.16f / 224f,
+                Position = new Vector3(-halfW + 0.72f, 0.0f, baySize.Z * 0.5f + 0.036f),
+                PixelSize = 1.08f / 224f,
                 Shaded = false,
                 DoubleSided = false,
                 TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic
             };
             root.AddChild(iconSprite);
 
-            // Crisp 2x-supersampled BILINEAR typography (TextureFilter=Linear -> ZERO mipmap atlas bleed or glyph top-edge slicing!)
-            var textLeftX = -halfW + 1.48f;
-            var textMaxW = baySize.X - 1.66f;
+            // Crisp 2x-supersampled BILINEAR typography with generous clearance between Mercenary upgrade titles (★2→3) and price badges!
+            var textLeftX = -halfW + 1.46f;
 
             var titleLbl = new Label3D
             {
                 Font = _cjkFont,
                 FontSize = 36,
-                PixelSize = 0.0080f,
+                PixelSize = 0.0074f,
                 TextureFilter = BaseMaterial3D.TextureFilterEnum.Linear,
                 HorizontalAlignment = HorizontalAlignment.Left,
                 Modulate = new Color(1.0f, 0.96f, 0.86f),
                 OutlineModulate = new Color(0.02f, 0.01f, 0.02f),
                 OutlineSize = 5,
-                Position = new Vector3(textLeftX, 0.47f, baySize.Z * 0.5f + 0.036f),
+                Position = new Vector3(textLeftX, 0.48f, baySize.Z * 0.5f + 0.036f),
                 Shaded = false
             };
             root.AddChild(titleLbl);
@@ -618,18 +645,18 @@ public partial class ShopBox3DRenderer : Node
             var descLbl = new Label3D
             {
                 Font = _cjkFont,
-                FontSize = 32,
-                PixelSize = 0.0084f,
+                FontSize = 36,
+                PixelSize = 0.0080f,
                 TextureFilter = BaseMaterial3D.TextureFilterEnum.Linear,
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Top,
                 AutowrapMode = TextServer.AutowrapMode.WordSmart,
                 LineSpacing = 2.0f,
-                Width = textMaxW / 0.0084f,
-                Modulate = new Color(0.97f, 0.94f, 0.86f),
+                Width = (baySize.X - 1.56f) / 0.0080f,
+                Modulate = new Color(0.99f, 0.96f, 0.90f),
                 OutlineModulate = new Color(0.02f, 0.01f, 0.02f),
-                OutlineSize = 5,
-                Position = new Vector3(textLeftX, 0.14f, baySize.Z * 0.5f + 0.036f),
+                OutlineSize = 6,
+                Position = new Vector3(textLeftX, 0.18f, baySize.Z * 0.5f + 0.036f),
                 Shaded = false
             };
             root.AddChild(descLbl);
@@ -638,30 +665,35 @@ public partial class ShopBox3DRenderer : Node
             {
                 Font = serifFont,
                 FontSize = 36,
-                PixelSize = 0.0070f,
+                PixelSize = 0.0068f,
                 TextureFilter = BaseMaterial3D.TextureFilterEnum.Linear,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
                 Modulate = new Color(1.0f, 0.92f, 0.44f),
                 OutlineModulate = new Color(0.02f, 0.01f, 0.01f),
                 OutlineSize = 4,
-                Position = new Vector3(halfW - 0.60f, 0.505f, baySize.Z * 0.5f + 0.034f),
+                Position = new Vector3(halfW - 0.64f, 0.472f, baySize.Z * 0.5f + 0.034f),
                 Shaded = false
             };
             root.AddChild(priceLbl);
 
-            // Crisp golden synergy badge with generous breathing margin cleanly above the bottom card border!
+            // Clean unclipped gilded synergy callout seated with generous breathing space above the lower gold rule!
+            var statusPill = new Node3D { Name = "StatusSynergyPill", Visible = false };
+            root.AddChild(statusPill);
+
             var statusLbl = new Label3D
             {
                 Font = _cjkFont,
-                FontSize = 30,
-                PixelSize = 0.0084f,
+                FontSize = 33,
+                PixelSize = 0.0077f,
                 TextureFilter = BaseMaterial3D.TextureFilterEnum.Linear,
-                HorizontalAlignment = HorizontalAlignment.Right,
-                Modulate = new Color(1.0f, 0.92f, 0.45f),
-                OutlineModulate = new Color(0.02f, 0.01f, 0.02f),
-                OutlineSize = 5,
-                Position = new Vector3(halfW - 0.34f, -0.45f, baySize.Z * 0.5f + 0.036f),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Center,
+                Modulate = new Color(1.0f, 0.90f, 0.36f),
+                OutlineModulate = new Color(0.05f, 0.015f, 0.01f),
+                OutlineSize = 6,
+                Position = new Vector3(textLeftX, -0.28f, baySize.Z * 0.5f + 0.048f),
+                RenderPriority = 6,
                 Shaded = false
             };
             root.AddChild(statusLbl);
@@ -679,7 +711,8 @@ public partial class ShopBox3DRenderer : Node
                 TitleLabel = titleLbl,
                 DescLabel = descLbl,
                 PriceLabel = priceLbl,
-                StatusLabel = statusLbl
+                StatusLabel = statusLbl,
+                StatusPill = statusPill
             });
         }
     }
@@ -778,8 +811,11 @@ public partial class ShopBox3DRenderer : Node
             var iconTex = GothicCharacterFactory.LoadSpriteTexture(iconFile);
             slot.IconSprite.Texture = iconTex;
             if (iconTex is not null)
-                slot.IconSprite.PixelSize = 1.24f / MathF.Max(1f, iconTex.GetWidth());
-            slot.IconSprite.Modulate = offer.Purchased ? new Color(0.42f, 0.40f, 0.44f, 0.72f) : Colors.White;
+                slot.IconSprite.PixelSize = 1.08f / MathF.Max(1f, iconTex.GetWidth());
+            // Brighten darker mercenary portrait medallions so Row-3 silhouettes shine crisply against the walnut plaque!
+            slot.IconSprite.Modulate = offer.Purchased
+                ? new Color(0.42f, 0.40f, 0.44f, 0.72f)
+                : (offer.Kind == ShopOfferKind.Mercenary ? new Color(1.24f, 1.24f, 1.28f) : new Color(1.08f, 1.08f, 1.08f));
 
             slot.TitleLabel.Text = isPair && !offer.Purchased ? $"★ {title}" : title;
             slot.TitleLabel.Modulate = offer.Purchased
@@ -788,7 +824,7 @@ public partial class ShopBox3DRenderer : Node
             slot.DescLabel.Text = desc;
             slot.DescLabel.Modulate = offer.Purchased ? new Color(0.36f, 0.35f, 0.40f) : new Color(0.97f, 0.94f, 0.86f);
 
-            slot.PriceLabel.Text = offer.Purchased ? Match3Loc.Tr(lang, "shop.sold") : $"{offer.Cost}g";
+            slot.PriceLabel.Text = offer.Purchased ? Match3Loc.Tr(lang, "shop.sold") : $"⚜{offer.Cost}g";
             slot.PriceLabel.Modulate = offer.Purchased
                 ? new Color(0.48f, 0.46f, 0.50f)
                 : (canBuy ? new Color(1.0f, 0.86f, 0.34f) : new Color(0.95f, 0.38f, 0.38f));
@@ -802,18 +838,19 @@ public partial class ShopBox3DRenderer : Node
                         ? blockReason
                         : (isPair ? Match3Loc.Tr(lang, "shop.pair_hint") : string.Empty)));
             slot.StatusLabel.Modulate = offer.Locked || isPair
-                ? GothicUiTheme.BrightGold
-                : new Color(0.96f, 0.48f, 0.44f);
+                ? new Color(1.0f, 0.95f, 0.56f)
+                : new Color(0.98f, 0.56f, 0.52f);
+            slot.StatusPill.Visible = !string.IsNullOrEmpty(slot.StatusLabel.Text);
 
-            // Uniform warm antique-bronze border for regular stocked plaques; ONLY Pair Hint glows luminous gilded-gold!
+            // Uniform crisp antique-gold border across ALL stocked cards (strictly identical visual card height on every shelf; Pair Hint gently brighter gold!)
             var activeRim = offer.Purchased
                 ? new Color(0.28f, 0.24f, 0.26f)
-                : (isPair ? GothicUiTheme.BrightGold : new Color(0.72f, 0.58f, 0.34f));
+                : (isPair ? new Color(1.0f, 0.86f, 0.36f) : new Color(0.84f, 0.68f, 0.38f));
             slot.RimMaterial.AlbedoColor = activeRim;
             slot.RimMaterial.Emission = activeRim;
             slot.BodyMaterial.AlbedoColor = offer.Purchased
-                ? new Color(0.042f, 0.034f, 0.038f)
-                : new Color(0.074f, 0.048f, 0.050f);
+                ? new Color(0.22f, 0.12f, 0.10f)
+                : new Color(0.54f, 0.29f, 0.19f);
         }
     }
 
@@ -1007,6 +1044,7 @@ public partial class ShopBox3DRenderer : Node
         public required Label3D DescLabel { get; init; }
         public required Label3D PriceLabel { get; init; }
         public required Label3D StatusLabel { get; init; }
+        public required Node3D StatusPill { get; init; }
         public int OfferIndex { get; set; } = -1;
         public bool Purchased { get; set; }
         public bool CanAfford { get; set; }

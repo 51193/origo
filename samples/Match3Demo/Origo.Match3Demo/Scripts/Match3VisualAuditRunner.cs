@@ -123,6 +123,7 @@ public partial class Match3VisualAuditRunner : Node
                 SaveShot("05_transition_mid_040.png");
                 // Shot 6: Settled Overhead Gameplay POV with live enemies, mercenaries, special gems & active combat volley!
                 Match3EffectsController.AuditTransitionOverride = 1.0f;
+                session.FindByName(Match3Keys.HudEntityName)?.SetData(Match3Keys.HudObservedScore, 1280);
                 SeedLiveActionBoardAndArena(board, battle);
                 _step = 6;
                 _waitFrames = 20;
@@ -177,6 +178,7 @@ public partial class Match3VisualAuditRunner : Node
         Origo.Core.Abstractions.Entity.ISndEntity board,
         Origo.Core.Abstractions.Entity.ISndEntity battle)
     {
+        board.SetData(Match3Keys.BoardScore, 1280);
         board.InvokeStrategy(Match3Keys.BoardSpawnSpecialActive, JsonSerializer.Serialize(new SpawnSpecialRequest(2, 5, "line_h")));
         board.InvokeStrategy(Match3Keys.BoardSpawnSpecialActive, JsonSerializer.Serialize(new SpawnSpecialRequest(5, 4, "bomb_3x3")));
         board.InvokeStrategy(Match3Keys.BoardSpawnSpecialActive, JsonSerializer.Serialize(new SpawnSpecialRequest(3, 2, "color_bomb")));
@@ -189,12 +191,12 @@ public partial class Match3VisualAuditRunner : Node
 
         var demoEnemies = new System.Collections.Generic.List<BattleEnemyState>
         {
-            CreateDemoEnemy(101, BattleEnemyKind.Orc, 3.9f, 2.2f, 64, false),
-            CreateDemoEnemy(102, BattleEnemyKind.Banshee, -3.7f, 3.0f, 118, true),
-            CreateDemoEnemy(103, BattleEnemyKind.Goblin, 3.5f, -3.2f, 28, false),
-            CreateDemoEnemy(104, BattleEnemyKind.Golem, -3.3f, -1.7f, 185, true),
-            CreateDemoEnemy(105, BattleEnemyKind.Goblin, 0.4f, 3.7f, 28, false),
-            CreateDemoEnemy(106, BattleEnemyKind.Orc, -2.7f, -4.3f, 64, false)
+            CreateDemoEnemy(101, BattleEnemyKind.Orc, 3.9f, 2.2f, 240, false),
+            CreateDemoEnemy(102, BattleEnemyKind.Banshee, -3.7f, 3.0f, 320, true),
+            CreateDemoEnemy(103, BattleEnemyKind.Goblin, 3.6f, -3.2f, 160, false),
+            CreateDemoEnemy(104, BattleEnemyKind.Golem, -3.6f, -1.6f, 420, true),
+            CreateDemoEnemy(105, BattleEnemyKind.Goblin, 0.4f, 4.1f, 160, false),
+            CreateDemoEnemy(106, BattleEnemyKind.Orc, 0.4f, -4.4f, 240, false)
         };
         battle.SetData(Match3Keys.BattleEnemiesJson, BattleRules.SerializeEnemies(demoEnemies));
     }
@@ -219,9 +221,10 @@ public partial class Match3VisualAuditRunner : Node
         var vfxSeq = battle.TryGetData<int>(Match3Keys.BattleVfxSeq).value + 1;
         var cues = new System.Collections.Generic.List<BattleVfxCue>
         {
-            new() { Kind = "silver_crossbow", FromX = 0f, FromY = 0f, ToX = -3.2f, ToY = 2.5f, MercIndex = 0, GemColor = 1 },
-            new() { Kind = "holy_water", FromX = 0f, FromY = 0f, ToX = 0.4f, ToY = 3.9f, MercIndex = 1, GemColor = 2 },
-            new() { Kind = "sanctum_hammer", FromX = 0f, FromY = 0f, ToX = 2.9f, ToY = -2.9f, MercIndex = 2, GemColor = 3 }
+            new() { Kind = "silver_crossbow", FromX = 0f, FromY = 0f, ToX = -3.6f, ToY = 2.8f, MercIndex = 0, GemColor = 1 },
+            new() { Kind = "holy_water", FromX = 0f, FromY = 0f, ToX = 3.4f, ToY = -3.0f, MercIndex = 1, GemColor = 2 },
+            new() { Kind = "sanctum_hammer", FromX = 0f, FromY = 0f, ToX = -3.2f, ToY = -1.6f, MercIndex = 2, GemColor = 3, Evolved = true },
+            new() { Kind = "storm_staff", FromX = 0f, FromY = 0f, ToX = 3.8f, ToY = 2.1f, MercIndex = -1, GemColor = 4, Evolved = true }
         };
         battle.SetData(Match3Keys.BattleVfxEventsJson, BattleRules.SerializeVfxCues(cues));
         battle.SetData(Match3Keys.BattleVfxSeq, vfxSeq);

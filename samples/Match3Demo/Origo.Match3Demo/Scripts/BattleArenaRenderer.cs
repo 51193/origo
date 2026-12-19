@@ -373,12 +373,19 @@ public partial class BattleArenaRenderer : Node
 
             vis.HitFlash = MathF.Max(0f, vis.HitFlash - dt * 5.8f);
 
-            var accX = (targetPos.X - vis.VisualX) * 115f - vis.VisualVelX * 16f;
-            var accY = (targetPos.Y - vis.VisualY) * 115f - vis.VisualVelY * 16f;
-            vis.VisualVelX += accX * dt;
-            vis.VisualVelY += accY * dt;
-            vis.VisualX += vis.VisualVelX * dt;
-            vis.VisualY += vis.VisualVelY * dt;
+            // Sub-stepped damped spring (unconditionally stable even across >80ms frame hitches or disk saves!)
+            var remDt = dt;
+            while (remDt > 0.0001f)
+            {
+                var stepDt = MathF.Min(remDt, 0.016f);
+                var accX = (targetPos.X - vis.VisualX) * 115f - vis.VisualVelX * 16f;
+                var accY = (targetPos.Y - vis.VisualY) * 115f - vis.VisualVelY * 16f;
+                vis.VisualVelX = Mathf.Clamp(vis.VisualVelX + accX * stepDt, -18f, 18f);
+                vis.VisualVelY = Mathf.Clamp(vis.VisualVelY + accY * stepDt, -18f, 18f);
+                vis.VisualX += vis.VisualVelX * stepDt;
+                vis.VisualY += vis.VisualVelY * stepDt;
+                remDt -= stepDt;
+            }
             vis.VisualZ = Mathf.Lerp(vis.VisualZ, targetPos.Z, Mathf.Min(1f, dt * 10f));
 
             // Strict inner Sanctum arena clamp so NO enemy miniature or ground ring can EVER clip over the gold border!
@@ -398,12 +405,11 @@ public partial class BattleArenaRenderer : Node
             var enterAlpha = Mathf.Clamp((edgeDist + 0.58f) / 0.88f, 0f, 1f);
             var enterShade = Mathf.Lerp(0.28f, 1.0f, enterAlpha);
             vis.Rig.Sprite.Modulate = new Color(enterShade, enterShade, enterShade, enterAlpha);
-            vis.Rig.HpFill.Visible = true;
-            if (vis.Rig.HpFill.GetParent() is Node3D hpParent)
-            {
-                // Keep HP bar crisp once inside the stone frame
-                _ = hpParent;
-            }
+            var showHpBar = Match3EffectsController.MenuPoseAmount < 0.12f;
+            var hpGroup = vis.Rig.Root.GetNodeOrNull<Node3D>("HpBarGroup");
+            if (hpGroup is not null && GodotObject.IsInstanceValid(hpGroup))
+                hpGroup.Visible = showHpBar;
+            vis.Rig.HpFill.Visible = showHpBar;
 
             // Per-species animated walk/flap/float motion (zero cheap rubber stretching!)
             float bobY = 0f;
@@ -468,7 +474,7 @@ public partial class BattleArenaRenderer : Node
 
             var ratio = vis.MaxHp > 0 ? Mathf.Clamp((float)vis.DisplayedHp / vis.MaxHp, 0.01f, 1f) : 0.01f;
             vis.Rig.HpFill.Scale = new Vector3(ratio, 1f, 1f);
-            vis.Rig.HpFill.Position = new Vector3(-(1f - ratio) * vis.Rig.HpBarHalfWidth, vis.Rig.HpBarY, 0.26f);
+            vis.Rig.HpFill.Position = new Vector3(-(1f - ratio) * vis.Rig.HpBarHalfWidth, vis.Rig.HpBarY, 0.566f);
         }
 
         // Remove slain undead ONLY once any in-flight projectile targeting them has impacted (Impact-Latched Death!).
@@ -547,13 +553,19 @@ public partial class BattleArenaRenderer : Node
             }
         }
 
-        // Crisp 2D micro-recoil spring away from shot direction
-        var accX = -_heroRecoilX * 210f - _heroRecoilVelX * 22f;
-        var accY = -_heroRecoilY * 210f - _heroRecoilVelY * 22f;
-        _heroRecoilVelX += accX * dt;
-        _heroRecoilVelY += accY * dt;
-        _heroRecoilX += _heroRecoilVelX * dt;
-        _heroRecoilY += _heroRecoilVelY * dt;
+        // Sub-stepped 2D micro-recoil spring (unconditionally stable across frame hitches — Hero NEVER explodes off the Sanctum!)
+        var recoilRem = dt;
+        while (recoilRem > 0.0001f)
+        {
+            var stepDt = MathF.Min(recoilRem, 0.016f);
+            var accX = -_heroRecoilX * 210f - _heroRecoilVelX * 24f;
+            var accY = -_heroRecoilY * 210f - _heroRecoilVelY * 24f;
+            _heroRecoilVelX = Mathf.Clamp(_heroRecoilVelX + accX * stepDt, -6f, 6f);
+            _heroRecoilVelY = Mathf.Clamp(_heroRecoilVelY + accY * stepDt, -6f, 6f);
+            _heroRecoilX = Mathf.Clamp(_heroRecoilX + _heroRecoilVelX * stepDt, -0.28f, 0.28f);
+            _heroRecoilY = Mathf.Clamp(_heroRecoilY + _heroRecoilVelY * stepDt, -0.28f, 0.28f);
+            recoilRem -= stepDt;
+        }
         if (MathF.Abs(_heroRecoilX) < 0.001f && MathF.Abs(_heroRecoilVelX) < 0.01f)
         {
             _heroRecoilX = 0f;
@@ -739,24 +751,38 @@ public partial class BattleArenaRenderer : Node
                 DoubleSided = true,
                 Modulate = isHeavy ? new Color(1.0f, 0.92f, 0.72f) : Colors.White
             });
-            // Subtle dark backing contrast ribbon + crisp glowing energy tail so bolts stay unmistakable over the golden floor sigil!
+            // Subtle dark backing contrast ribbon + punchy glowing energy tail + radiant warhead bloom!
             root.AddChild(new MeshInstance3D
             {
-                Mesh = new QuadMesh { Size = new Vector2(isHeavy ? 1.12f : 0.88f, isHeavy ? 0.22f : 0.18f) },
+                Mesh = new QuadMesh { Size = new Vector2(isHeavy ? 1.24f : 0.98f, isHeavy ? 0.26f : 0.21f) },
                 MaterialOverride = new StandardMaterial3D
                 {
-                    AlbedoColor = new Color(0.03f, 0.03f, 0.07f, 0.58f),
+                    AlbedoColor = new Color(0.03f, 0.03f, 0.07f, 0.62f),
                     Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
                     ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
                     DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
                 },
-                Position = new Vector3(isHeavy ? -0.32f : -0.24f, 0f, -0.018f)
+                Position = new Vector3(isHeavy ? -0.34f : -0.26f, 0f, -0.018f)
             });
             root.AddChild(new MeshInstance3D
             {
-                Mesh = new QuadMesh { Size = new Vector2(isHeavy ? 1.04f : 0.82f, isHeavy ? 0.16f : 0.13f) },
+                Mesh = new QuadMesh { Size = new Vector2(isHeavy ? 1.46f : 1.12f, isHeavy ? 0.26f : 0.20f) },
                 MaterialOverride = BattleVfxLibrary.CreateEnergyBoltMaterial(coreColor, edgeColor),
-                Position = new Vector3(isHeavy ? -0.34f : -0.26f, 0f, -0.01f)
+                Position = new Vector3(isHeavy ? -0.42f : -0.32f, 0f, -0.01f)
+            });
+            root.AddChild(new MeshInstance3D
+            {
+                Mesh = new QuadMesh { Size = new Vector2(isHeavy ? 0.62f : 0.46f, isHeavy ? 0.62f : 0.46f) },
+                MaterialOverride = new StandardMaterial3D
+                {
+                    AlbedoTexture = BattleVfxLibrary.GetSoftParticleTexture(),
+                    AlbedoColor = new Color(edgeColor.R, edgeColor.G, edgeColor.B, 0.88f),
+                    Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                    BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                    DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
+                },
+                Position = new Vector3(0.08f, 0f, 0.01f)
             });
         }
         else
@@ -800,8 +826,8 @@ public partial class BattleArenaRenderer : Node
         };
         root.AddChild(new MeshInstance3D
         {
-            Mesh = new QuadMesh { Size = new Vector2(evolved ? 0.82f : 0.64f, evolved ? 0.22f : 0.17f) },
-            MaterialOverride = BattleVfxLibrary.CreateEnergyBoltMaterial(new Color(0.76f, 0.96f, 1.0f), waterColor)
+            Mesh = new QuadMesh { Size = new Vector2(evolved ? 1.02f : 0.82f, evolved ? 0.28f : 0.22f) },
+            MaterialOverride = BattleVfxLibrary.CreateEnergyBoltMaterial(new Color(0.84f, 0.98f, 1.0f), waterColor)
         });
         root.AddChild(BattleVfxLibrary.CreateProjectileTrailParticles(new Color(0.82f, 0.96f, 1.0f), waterColor, isCurse: false));
         _fxRoot.AddChild(root);

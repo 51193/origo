@@ -344,8 +344,8 @@ public partial class DiegeticMainMenuController : Node
             HorizontalAlignment = HorizontalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
-        _subtitleLabel.AddThemeFontSizeOverride("font_size", 12);
-        _subtitleLabel.AddThemeColorOverride("font_color", new Color(0.88f, 0.82f, 0.70f, 0.96f));
+        _subtitleLabel.AddThemeFontSizeOverride("font_size", 13);
+        _subtitleLabel.AddThemeColorOverride("font_color", new Color(0.95f, 0.90f, 0.78f, 0.98f));
         _subtitleLabel.AddThemeConstantOverride("outline_size", 4);
         _subtitleLabel.AddThemeColorOverride("font_outline_color", new Color(0.03f, 0.02f, 0.05f, 0.95f));
         titleBox.AddChild(_subtitleLabel);
@@ -716,8 +716,8 @@ public partial class DiegeticMainMenuController : Node
             var shroudHoverFocus = (Match3EffectsController.AuditShroudHoverOverride ?? 0f) > 0.5f
                 || string.Equals(_hoveredActionId, "start", StringComparison.Ordinal);
             var scrollsFocus = _scrollsExpanded || AuditForceScrollsExpanded || _scrollsOpenBlend > 0.5f;
-            var keepInScrollFocus = string.Equals(art.ActionId, "load_toggle", StringComparison.Ordinal)
-                || string.Equals(art.ActionId, "resume", StringComparison.Ordinal);
+            // In scroll-archive view (03), keep ONLY the actionable Resume crossbow plaque visible (removes redundant floating tray tag over the crimson hem!)
+            var keepInScrollFocus = string.Equals(art.ActionId, "resume", StringComparison.Ordinal);
             var lblA = isStart
                 ? bannerFade
                 : (shroudHoverFocus
@@ -937,20 +937,24 @@ public partial class DiegeticMainMenuController : Node
             var scrollTitle = Match3Loc.Tr(_lang, $"menu.scroll.{i + 1}");
             var hasSave = _cachedSaves.TryGetValue(scroll.SlotId, out var meta);
             scroll.HasSave = hasSave;
+            scroll.Label.Text = scrollTitle;
             if (hasSave && meta is not null)
             {
                 var score = meta.MetaData.TryGetValue("match3.score", out var s) ? s : "0";
                 var savedAt = meta.MetaData.TryGetValue("match3.saved", out var t) ? t : string.Empty;
-                scroll.Label.Text = $"{scrollTitle}\n{Match3Loc.Tr(_lang, "hud.score")} {score}" +
+                scroll.SubLabel.Text = $"{Match3Loc.Tr(_lang, "hud.score")} {score}" +
                     (string.IsNullOrEmpty(savedAt) ? string.Empty : $"\n{savedAt}");
-                scroll.SealMaterial.AlbedoColor = new Color(0.76f, 0.10f, 0.14f);
-                scroll.SealMaterial.Emission = new Color(0.76f, 0.10f, 0.14f);
+                scroll.SubLabel.Modulate = new Color(0.20f, 0.075f, 0.025f, 0.96f);
+                // Rich sculpted oxblood sealing wax (subtle specular sheen, NEVER flat neon red!)
+                scroll.SealMaterial.AlbedoColor = new Color(0.46f, 0.036f, 0.048f);
+                scroll.SealMaterial.EmissionEnabled = false;
             }
             else
             {
-                scroll.Label.Text = $"{scrollTitle}\n{Match3Loc.Tr(_lang, "menu.scroll.unsealed")}";
-                scroll.SealMaterial.AlbedoColor = new Color(0.76f, 0.08f, 0.12f);
-                scroll.SealMaterial.Emission = new Color(0.62f, 0.06f, 0.09f);
+                scroll.SubLabel.Text = Match3Loc.Tr(_lang, "menu.scroll.unsealed");
+                scroll.SubLabel.Modulate = new Color(0.20f, 0.080f, 0.030f, 0.96f);
+                scroll.SealMaterial.AlbedoColor = new Color(0.38f, 0.030f, 0.042f);
+                scroll.SealMaterial.EmissionEnabled = false;
             }
         }
     }

@@ -67,6 +67,7 @@ public static class GothicStudySceneBuilder
         public Vector3 RestPos { get; init; }
         public Vector3 OpenPos { get; init; }
         public required Label3D Label { get; init; }
+        public required Label3D SubLabel { get; init; }
         public required StandardMaterial3D SealMaterial { get; init; }
         public float HoverAmount { get; set; }
         public bool HasSave { get; set; }
@@ -165,39 +166,39 @@ public static class GothicStudySceneBuilder
             });
         }
 
-        // Left & right full-height stone walls flanking the Gothic window
-        AddWallBlock("StudyWallLeft", new Vector3(22.0f, 1.4f, 34.0f), new Vector3(-14.4f, wallY, 9.5f), wallMat);
-        AddWallBlock("StudyWallRight", new Vector3(22.0f, 1.4f, 34.0f), new Vector3(25.5f, wallY, 9.5f), wallMat);
+        // Left & right full-height stone walls flanking the Gothic window (reaching cleanly past the widened side walls!)
+        AddWallBlock("StudyWallLeft", new Vector3(26.0f, 1.4f, 34.0f), new Vector3(-16.4f, wallY, 9.5f), wallMat);
+        AddWallBlock("StudyWallRight", new Vector3(26.0f, 1.4f, 34.0f), new Vector3(27.5f, wallY, 9.5f), wallMat);
         // Lower wall under windowsill + upper wall above window arch
         AddWallBlock("StudyWallLower", new Vector3(18.6f, 1.4f, 7.6f), new Vector3(centerX, wallY, floorZ + 3.6f), wallMat);
         AddWallBlock("StudyWallUpper", new Vector3(22.0f, 1.4f, 14.0f), new Vector3(centerX, wallY, 18.8f), wallMat);
         // Sculpted stone upper cornice beam along the back wall (remains behind the overhead camera!)
-        AddWallBlock("StudyCorniceBeam", new Vector3(58.0f, 1.6f, 0.72f), new Vector3(centerX, wallY - 0.55f, 12.6f), stoneTrimMat);
-        // Symmetrical dark-stone side walls framing BOTH far-left and far-right study flanks with visible masonry texture!
+        AddWallBlock("StudyCorniceBeam", new Vector3(66.0f, 1.6f, 0.72f), new Vector3(centerX, wallY - 0.55f, 12.6f), stoneTrimMat);
+        // Symmetrical dark-stone side walls set generously outside the carved oak desk edge (eliminates wall-to-wall floor-vs-desk scale paradox in 01-04!)
         var leftSideWall = new MeshInstance3D
         {
             Name = "StudyChamberSideL",
-            Mesh = new BoxMesh { Size = new Vector3(1.2f, 36.0f, 32.0f) },
+            Mesh = new BoxMesh { Size = new Vector3(1.2f, 38.0f, 34.0f) },
             MaterialOverride = sideWallMat,
-            Position = new Vector3(-20.4f, -2.0f, 8.5f),
+            Position = new Vector3(-25.8f, -2.0f, 8.5f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         };
         root.AddChild(leftSideWall);
         var rightSideWall = new MeshInstance3D
         {
             Name = "StudyChamberSideR",
-            Mesh = new BoxMesh { Size = new Vector3(1.2f, 36.0f, 32.0f) },
+            Mesh = new BoxMesh { Size = new Vector3(1.2f, 38.0f, 34.0f) },
             MaterialOverride = sideWallMat,
-            Position = new Vector3(31.5f, -2.0f, 8.5f),
+            Position = new Vector3(36.9f, -2.0f, 8.5f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         };
         root.AddChild(rightSideWall);
         AddWallBlock("StudyCornerPilasterL", new Vector3(1.35f, 1.55f, 24.0f), new Vector3(-16.8f, wallY - 0.65f, 7.5f), oakPanelMat);
         AddWallBlock("StudyCornerPilasterR", new Vector3(1.35f, 1.55f, 24.0f), new Vector3(27.9f, wallY - 0.65f, 7.5f), oakPanelMat);
 
-        // Dark carved oak wainscoting dado panel + cornice rail running along the lower study wall
-        AddWallBlock("OakWainscot", new Vector3(58.0f, 0.45f, 6.2f), new Vector3(centerX, wallY - 0.85f, floorZ + 3.2f), oakPanelMat);
-        AddWallBlock("OakDadoRail", new Vector3(58.0f, 0.72f, 0.42f), new Vector3(centerX, wallY - 0.95f, -0.55f), oakPanelMat);
+        // Dark carved oak wainscoting dado panel + cornice rail running seamlessly into both widened side walls
+        AddWallBlock("OakWainscot", new Vector3(66.0f, 0.45f, 7.2f), new Vector3(centerX, wallY - 0.85f, floorZ + 2.7f), oakPanelMat);
+        AddWallBlock("OakDadoRail", new Vector3(66.0f, 0.72f, 0.42f), new Vector3(centerX, wallY - 0.95f, -0.55f), oakPanelMat);
         // Deep sculpted stone windowsill & jambs framing the moonlit cathedral window (Z in [-0.2, +11.8])
         AddWallBlock("WindowSill", new Vector3(19.2f, 2.2f, 0.65f), new Vector3(centerX, wallY - 0.25f, -0.25f), stoneTrimMat);
         AddWallBlock("WindowJambL", new Vector3(1.05f, 2.1f, 12.6f), new Vector3(-3.65f, wallY - 0.10f, 5.95f), stoneTrimMat);
@@ -220,9 +221,9 @@ public static class GothicStudySceneBuilder
         var windowBackdrop = new MeshInstance3D
         {
             Name = "MoonlitWindowBackdrop",
-            Mesh = new QuadMesh { Size = new Vector2(18.2f, 11.8f) },
+            Mesh = new QuadMesh { Size = new Vector2(18.2f, 12.6f) },
             MaterialOverride = windowSkyMat,
-            Position = new Vector3(centerX, wallY + 0.95f, 5.05f),
+            Position = new Vector3(centerX, wallY + 0.95f, 4.15f),
             RotationDegrees = new Vector3(90f, 0f, 0f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         };
@@ -243,7 +244,7 @@ public static class GothicStudySceneBuilder
             Name = "WindowMoonHalo",
             Mesh = new QuadMesh { Size = new Vector2(8.8f, 8.8f) },
             MaterialOverride = haloMat,
-            Position = new Vector3(centerX - 0.8f, wallY + 0.55f, 6.45f),
+            Position = new Vector3(centerX - 0.8f, wallY + 0.55f, 5.55f),
             RotationDegrees = new Vector3(90f, 0f, 0f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
@@ -676,27 +677,27 @@ public static class GothicStudySceneBuilder
                 float hem_flutter = skirt_mask * 0.025 * (0.5 + 0.5 * sin(u_time * 1.7 + UV.x * 8.0 + UV.y * 5.0));
                 VERTEX.z += hem_flutter;
 
-                // Tactile AAA Hover Affordance: GRACEFUL WIDE C2 CENTER-GAP ARCH LIFT revealing FULL antique-brass keyhole & ring pull!
-                // Radiates tactile velvet tension creases up the front face while drawing flanking fabric naturally inward!
+                // Tactile AAA Hover Affordance: STRICTLY MONOTONIC GRACEFUL C2 CENTER-GAP ARCH LIFT revealing antique-brass keyhole & ring pull!
+                // Enforces dZ/d(UV.y) >= 0 and monotonic forward -Y clearance peaking at UV.y = 0 so the braided gold hem NEVER folds over or clips!
                 float dx_h = (UV.x - 0.5);
-                float arch_x = smoothstep(0.172, 0.0, abs(dx_h));
-                float arch_y = smoothstep(0.29, 0.0, UV.y);
+                float arch_x = smoothstep(0.175, 0.0, abs(dx_h));
+                float arch_y = smoothstep(0.28, 0.0, UV.y);
                 float arch_peel = arch_x * arch_y;
                 if (u_hover > 0.001) {
                     float curl = arch_peel * arch_peel * (3.0 - 2.0 * arch_peel);
-                    float fan_ang = atan(UV.y + 0.055, dx_h * 1.42);
-                    float fan_env = smoothstep(0.26, 0.0, abs(dx_h)) * smoothstep(0.48, 0.02, UV.y);
-                    // Sculpted radial tension folds fanning up from the lifted peak across the front velvet face!
-                    float apex_calm = smoothstep(0.015, 0.085, abs(dx_h) + UV.y * 0.55);
+                    float fan_ang = atan(UV.y + 0.065, dx_h * 1.48);
+                    float fan_env = smoothstep(0.27, 0.0, abs(dx_h)) * smoothstep(0.50, 0.04, UV.y);
+                    // Subtle radial tension flutes fanning cleanly upward above the smooth unbroken velvet arch apex!
+                    float apex_calm = smoothstep(0.025, 0.115, abs(dx_h) + UV.y * 0.65);
                     float radial_waves = (sin(fan_ang * 10.0) * 0.62 + cos(fan_ang * 18.0 + UV.y * 5.0) * 0.38) * apex_calm;
                     float radial_ridge = radial_waves * fan_env * skirt_depth;
-                    float ripple = 0.97 + 0.03 * sin(u_time * 2.6 + dx_h * 10.0);
+                    float ripple = 0.98 + 0.02 * sin(u_time * 2.6 + dx_h * 10.0);
 
-                    VERTEX.z += u_hover * (curl * (3.72 * skirt_depth + 0.16) * ripple + radial_ridge * 0.22);
-                    VERTEX.y -= u_hover * (curl * (0.90 * skirt_depth + 0.10) + max(0.0, radial_ridge) * 0.24);
-                    // Natural horizontal velvet tension drawing flanking pleats subtly toward the lifted center!
-                    VERTEX.x -= sign(dx_h) * fan_env * skirt_depth * u_hover * 0.38 * smoothstep(0.02, 0.12, abs(dx_h));
-                    v_hover_crease = radial_waves * fan_env * u_hover * 1.15;
+                    VERTEX.z += u_hover * (curl * (3.22 * skirt_depth + 0.14) * ripple + radial_ridge * 0.22);
+                    VERTEX.y -= u_hover * (curl * (0.72 * skirt_depth + 0.10) + max(0.0, radial_ridge) * 0.18);
+                    // Gentle horizontal velvet tension drawing flanking pleats smoothly inward without pinching the arch shoulders!
+                    VERTEX.x -= sign(dx_h) * fan_env * skirt_depth * u_hover * 0.32 * smoothstep(0.035, 0.14, abs(dx_h));
+                    v_hover_crease = radial_waves * fan_env * u_hover * 1.40;
                 }
 
                 // AAA MATHEMATICALLY FOLD-PROOF C-INFINITY MONOTONIC VELVET UNVEIL (d(eff_x)/d(UV.x) > 0 everywhere -> ZERO backface curl or sharp fin!)
@@ -717,31 +718,34 @@ public static class GothicStudySceneBuilder
                                      * smoothstep(0.0, 0.28, UV.y) * smoothstep(0.95, 0.24, UV.y);
                     float arc_env = sin(local_t * 3.14159);
 
-                    // Supple heavy-velvet gravity drape: gently softens outer right prow height while staying 100% CLEAR of the right box corner & wall!
+                    // Supple heavy-velvet gravity drape: sleeker sheet silhouette with natural trailing edge drape (ZERO inflated quilt cushion in 04!)
                     float skirt_relax = smoothstep(0.0, 0.60, local_t) * skirt_depth * 2.05;
-                    float right_tail = smoothstep(0.66, 1.0, UV.x);
-                    float tail_gravity_droop = right_tail * (1.25 + skirt_depth * 0.60) * smoothstep(0.08, 0.55, local_t);
+                    float right_tail = smoothstep(0.62, 1.0, UV.x);
+                    float tail_gravity_droop = right_tail * (1.52 + skirt_depth * 0.72) * smoothstep(0.08, 0.55, local_t);
 
-                    // Pronounced multi-frequency sweeping diagonal pull-tension creases + soft velvet hem billowing (supple heavy drapery in 04!)
-                    float pull_env = smoothstep(0.04, 0.24, local_t) * (1.0 - smoothstep(0.65, 0.96, local_t));
-                    float diag_wrinkles = (sin((UV.x * 1.45 - UV.y * 0.92) * 16.5 - u_lift * 11.0) * 0.56
-                                        + cos((UV.x * 0.88 - UV.y * 1.26) * 11.5 + u_lift * 6.5) * 0.30
-                                        + sin((UV.x * 2.10 + UV.y * 0.65) * 21.0) * 0.14) * 0.78 * pull_env;
+                    // Sculpted converging diagonal pull-tension drapery folds fanning organically from the lifted grab corner (NO smooth inflated double-pillow!)
+                    float pull_env = smoothstep(0.04, 0.22, local_t) * (1.0 - smoothstep(0.65, 0.96, local_t));
+                    float pull_ray = atan(UV.y - 0.14, 0.88 - UV.x);
+                    float raw_diag = sin((UV.x * 1.55 - UV.y * 0.96) * 18.0 - u_lift * 11.0 + pull_ray * 4.5) * 0.56
+                                   + cos((UV.x * 0.92 - UV.y * 1.32) * 13.0 + u_lift * 6.5) * 0.30
+                                   + sin((UV.x * 2.25 + UV.y * 0.70) * 23.0) * 0.14;
+                    float sharp_ridge = sign(raw_diag) * pow(abs(raw_diag), 0.78);
+                    float diag_wrinkles = sharp_ridge * 0.88 * pull_env;
 
                     // Graceful wide silk drapery billows + expressive secondary velvet hem wave along the sweeping edge!
                     float fold_phase = (UV.x * 0.72 + UV.y * 0.45) * 9.5 - u_lift * 7.5;
                     float cross_phase = (UV.x * 0.48 - UV.y * 0.55) * 7.5 + u_lift * 4.5;
                     float billow_fold = (sin(fold_phase) * 0.64 + cos(cross_phase) * 0.36) * arc_env * smoothstep(0.0, 0.16, UV.y);
-                    float hem_wave = (sin(UV.x * 22.0 - u_lift * 12.0) * 0.62 + cos(UV.x * 35.0 + UV.y * 9.0) * 0.38) * 0.48 * skirt_depth * pull_env;
-                    v_lift_fold = billow_fold + diag_wrinkles * 2.5 + hem_wave * 1.7;
+                    float hem_wave = (sin(UV.x * 22.0 - u_lift * 12.0) * 0.62 + cos(UV.x * 35.0 + UV.y * 9.0) * 0.38) * 0.50 * skirt_depth * pull_env;
+                    v_lift_fold = billow_fold + diag_wrinkles * 2.85 + hem_wave * 1.85;
 
                     // Supple gravity-weighted peel: trailing right edge arches gracefully clear of the mahogany chest corner with zero clipping!
                     float front_wall_clear = -sin(min(1.0, local_t / 0.42) * 3.14159) * skirt_depth * (1.0 - UV.y) * 0.46;
                     float lift_z = skirt_relax
                                  + catenary_t * 12.60
-                                 + arc_env * (1.65 + 1.25 * grab_focus)
+                                 + arc_env * (1.25 + 0.92 * grab_focus)
                                  - tail_gravity_droop
-                                 + billow_fold * 0.62
+                                 + billow_fold * 0.54
                                  + diag_wrinkles * smoothstep(0.0, 0.18, UV.y)
                                  + hem_wave;
 
@@ -805,27 +809,28 @@ public static class GothicStudySceneBuilder
                     float lift_fold_shade = clamp(1.0 + v_lift_fold * 0.52, 0.50, 1.22);
                     vec3 col = tex.rgb * tint_final * fold_ao * clamp(hover_crease_shade * lift_fold_shade, 0.52, 1.24);
 
-                    // Lush sculpted velvet drapery sheen across front vertical face (strongly damped on hover arch crest -> ZERO magenta hotspot in 02!)
-                    float pleat_ridge = pow(clamp(v_pleat_shade, 0.0, 1.0), 1.30);
+                    // Lush sculpted velvet drapery sheen across FULL front vertical face from upper lip down to hem (eliminates upper-third dark crush in 01-03!)
+                    float pleat_ridge = pow(clamp(v_pleat_shade, 0.0, 1.0), 1.25);
                     float arch_damp = 1.0 - v_arch_mask * u_hover * 0.72;
-                    float front_skirt_fill = v_skirt_depth * (1.0 - UV.y) * (0.24 + 0.46 * pleat_ridge) * (1.0 - u_lift * 0.35) * arch_damp;
-                    float right_moon_drape = v_skirt_depth * (1.0 - UV.y) * smoothstep(0.32, 0.92, UV.x) * (0.18 + 0.28 * pleat_ridge) * arch_damp;
-                    col += vec3(0.34, 0.058, 0.084) * front_skirt_fill;
-                    col += mix(vec3(0.22, 0.15, 0.28), vec3(0.32, 0.075, 0.095), u_blood_moon) * right_moon_drape;
+                    float skirt_fill_curve = pow(max(0.0, v_skirt_depth), 0.58);
+                    float front_skirt_fill = skirt_fill_curve * (1.0 - UV.y) * (0.34 + 0.50 * pleat_ridge) * (1.0 - u_lift * 0.35) * arch_damp;
+                    float right_moon_drape = skirt_fill_curve * (1.0 - UV.y) * smoothstep(0.36, 0.96, UV.x) * (0.50 + 0.52 * pleat_ridge) * arch_damp;
+                    col += vec3(0.40, 0.068, 0.094) * front_skirt_fill;
+                    col += (tex.rgb * vec3(0.76, 0.24, 0.30) + mix(vec3(0.28, 0.11, 0.16), vec3(0.34, 0.078, 0.105), u_blood_moon)) * right_moon_drape;
 
-                    // Subtle thick rolled-hem bevel shadow along the lifted hover arch edge (eliminates paper-thin cloth edge!)
-                    float rolled_hem_shadow = smoothstep(0.052, 0.0, UV.y) * v_arch_mask * u_hover;
-                    col *= (1.0 - rolled_hem_shadow * 0.46);
+                    // Soft rolled velvet cuff shadow strictly ABOVE the braided gold hem (preserves gleaming gold trim across 02 arch apex!)
+                    float rolled_hem_shadow = smoothstep(0.065, 0.022, UV.y) * smoothstep(0.015, 0.032, UV.y) * v_arch_mask * u_hover * (1.0 - gold_mask);
+                    col *= (1.0 - rolled_hem_shadow * 0.52);
 
                     // Restrained plush crushed-velvet grazing rim sheen (damped on hover arch crest to keep deep burgundy velvet!)
-                    float velvet_sheen = min(0.18, pow(1.0 - ndotv, 2.6) * (1.0 - gold_mask) * 0.24) * arch_damp;
-                    col += vec3(0.38, 0.072, 0.105) * velvet_sheen;
+                    float velvet_sheen = min(0.16, pow(1.0 - ndotv, 2.8) * (1.0 - gold_mask) * 0.22) * arch_damp;
+                    col += vec3(0.32, 0.058, 0.082) * velvet_sheen;
 
-                    // Cool silvery-blue moonlight / deep regal Blood-Moon grazing Fresnel sheen along back-top shroud (ZERO neon-coral blowout in 03!)
+                    // Deep burgundy-charcoal grazing velvet sheen (eliminates chalky magenta-pink Fresnel crest blowout during 04 sweep!)
                     float back_edge = smoothstep(0.54, 0.82, UV.y) * (1.0 - v_skirt_depth * 0.55);
-                    float moon_rim = pow(1.0 - ndotv, 2.0) * max(back_edge * (1.0 - u_lift * 0.5), u_lift * 0.32);
-                    vec3 moon_col = mix(vec3(0.58, 0.78, 1.0), vec3(0.54, 0.12, 0.16), u_blood_moon);
-                    col += moon_col * (moon_rim * 0.30);
+                    float moon_rim = pow(1.0 - ndotv, 2.5) * back_edge * (1.0 - smoothstep(0.02, 0.14, u_lift));
+                    vec3 moon_sheen = mix(vec3(0.22, 0.18, 0.26), vec3(0.42, 0.10, 0.13), u_blood_moon);
+                    col = mix(col, moon_sheen, clamp(moon_rim * 0.42 * (1.0 - gold_mask), 0.0, 0.44));
 
                     // Warm golden-amber candelabra bounce illumination spilling from the bottom-left candle onto the left velvet flank!
                     float candle_dist = length(vec2((UV.x - 0.06) * 2.3, (UV.y - 0.10) * 2.0));
@@ -833,32 +838,34 @@ public static class GothicStudySceneBuilder
                     vec3 candle_warm = vec3(1.0, 0.56, 0.18) * (candle_bounce * 0.34);
                     col += candle_warm * 0.72;
 
-                    // Restrained soft moonlit-burgundy silhouette rim (eliminates harsh bright magenta outline on right fold in 04!)
-                    float lifted_wing_rim = smoothstep(0.03, 0.14, u_lift) * smoothstep(0.66, 0.96, UV.x) * pow(1.0 - ndotv, 4.2);
-                    vec3 wing_rim_col = mix(vec3(0.32, 0.26, 0.34), vec3(0.58, 0.20, 0.24), u_blood_moon);
-                    col += wing_rim_col * lifted_wing_rim * 0.24;
+                    // Restrained deep-burgundy silhouette rim strictly clear of the bottom gold hem (ZERO magenta rim line along lifted right hem in 04!)
+                    float lifted_wing_rim = smoothstep(0.04, 0.16, u_lift) * smoothstep(0.68, 0.96, UV.x) * smoothstep(0.06, 0.20, UV.y) * pow(1.0 - ndotv, 4.4);
+                    vec3 wing_rim_col = mix(vec3(0.24, 0.16, 0.22), vec3(0.44, 0.12, 0.15), u_blood_moon);
+                    col += wing_rim_col * lifted_wing_rim * 0.18;
 
-                    // Rich burgundy jacquard bounce lifting the inner shadowed concave sweep in 04 (ZERO crushed black hollow!)
+                    // Rich crimson-damask sheen & directional moonlight lift across the steep right lifted flank in 04 (keeps velvet folds lush & tactile without pink cast!)
                     float lift_bounce_env = smoothstep(0.04, 0.22, u_lift);
-                    float lift_chiaro = clamp(0.74 + v_lift_fold * 0.46, 0.48, 1.26);
-                    float trailing_flap_fill = smoothstep(0.62, 0.96, UV.x) * (1.0 - smoothstep(0.0, 0.54, UV.y)) * lift_bounce_env;
-                    vec3 airborne_velvet_bounce = (tex.rgb * tint_final * 0.28 + vec3(0.10, 0.018, 0.026) * (1.0 - gold_mask)) * lift_chiaro * lift_bounce_env;
-                    col += airborne_velvet_bounce * 0.42 + (tex.rgb * vec3(0.52, 0.16, 0.18) + vec3(0.24, 0.052, 0.064)) * trailing_flap_fill * (0.55 + 0.45 * lift_chiaro);
+                    float lift_chiaro = clamp(0.76 + v_lift_fold * 0.54, 0.46, 1.32);
+                    float trailing_flap_fill = smoothstep(0.56, 0.96, UV.x) * (1.0 - smoothstep(0.0, 0.62, UV.y)) * lift_bounce_env;
+                    float right_velvet_sheen = smoothstep(0.64, 0.96, UV.x) * smoothstep(0.05, 0.18, UV.y) * pow(1.0 - ndotv, 2.2) * lift_bounce_env * (1.0 - gold_mask);
+                    vec3 airborne_velvet_bounce = (tex.rgb * tint_final * 0.34 + vec3(0.13, 0.020, 0.028) * (1.0 - gold_mask)) * lift_chiaro * lift_bounce_env;
+                    col += airborne_velvet_bounce * 0.48 + (tex.rgb * vec3(0.64, 0.18, 0.20) + vec3(0.28, 0.052, 0.064)) * trailing_flap_fill * (0.56 + 0.46 * lift_chiaro);
+                    col += vec3(0.30, 0.055, 0.072) * right_velvet_sheen * 0.34;
 
                     // Crisp animated golden shimmer across Hunter Guild Medallion + restrained moody burgundy emission floor
                     float sweep = exp(-pow((UV.x * 1.4 + UV.y * 0.6 - fract(u_time * 0.45) * 2.6 + 0.3) * 4.5, 2.0));
                     vec3 emit = vec3(0.94, 0.76, 0.36) * gold_mask * (0.12 + u_hover * (0.30 * v_crest_mask + 0.26 * sweep * v_crest_mask + 0.10) + lift_bounce_env * 0.14);
-                    emit += vec3(0.16, 0.028, 0.044) * (1.0 - gold_mask) * (0.14 + front_skirt_fill * 0.65 + right_moon_drape * 0.50);
-                    emit += airborne_velvet_bounce * 0.28 + wing_rim_col * lifted_wing_rim * 0.16 + vec3(0.26, 0.058, 0.068) * trailing_flap_fill * 0.54;
+                    emit += vec3(0.22, 0.038, 0.056) * (1.0 - gold_mask) * (0.16 + front_skirt_fill * 0.68 + right_moon_drape * 1.15);
+                    emit += airborne_velvet_bounce * 0.34 + wing_rim_col * lifted_wing_rim * 0.12 + vec3(0.28, 0.056, 0.066) * trailing_flap_fill * 0.54 + vec3(0.26, 0.050, 0.066) * right_velvet_sheen * 0.22;
                     emit += vec3(0.46, 0.32, 0.12) * v_arch_mask * u_hover * 0.06;
-                    emit += moon_col * (moon_rim * 0.20) + candle_warm * 0.38;
+                    emit += moon_sheen * (moon_rim * 0.14) + candle_warm * 0.38;
 
                     ALBEDO = col;
                     NORMAL_MAP = nrm;
                     NORMAL_MAP_DEPTH = mix(0.84, 1.15, gold_mask);
                     METALLIC = mix(0.0, 0.68, gold_mask);
-                    ROUGHNESS = mix(0.92, 0.34, gold_mask);
-                    SPECULAR = mix(0.07, 0.46, gold_mask);
+                    ROUGHNESS = mix(0.95, 0.34, gold_mask);
+                    SPECULAR = mix(0.015, 0.46, gold_mask);
                     EMISSION = emit;
                 }
             }
@@ -894,14 +901,47 @@ public static class GothicStudySceneBuilder
         var hoverCastShadow = new MeshInstance3D
         {
             Name = "HoverArchCastShadow",
-            Mesh = new QuadMesh { Size = new Vector2(7.4f, 2.3f) },
+            Mesh = new QuadMesh { Size = new Vector2(9.4f, 4.0f) },
             MaterialOverride = hoverCastShadowMat,
-            Position = new Vector3(5.65f, -6.16f, -1.94f),
+            Position = new Vector3(5.55f, -6.16f, -1.32f),
             RotationDegrees = new Vector3(90f, 0f, 0f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             Visible = false
         };
         root.AddChild(hoverCastShadow);
+
+        // Delicate moonlit dust motes stirred softly into the air as the heavy crimson velvet sweeps upward in 04!
+        var moteMat = new StandardMaterial3D
+        {
+            AlbedoTexture = CreateRadialSoftTexture(),
+            AlbedoColor = new Color(0.86f, 0.92f, 1.0f, 0.55f),
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+            BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
+        };
+        var liftDustMotes = new CpuParticles3D
+        {
+            Name = "ClothLiftDustMotes",
+            Position = new Vector3(12.2f, -1.2f, 2.6f),
+            Amount = 26,
+            Lifetime = 2.4f,
+            Preprocess = 1.6f,
+            LocalCoords = true,
+            Randomness = 0.55f,
+            Mesh = new QuadMesh { Size = new Vector2(0.14f, 0.14f), Material = moteMat },
+            EmissionShape = CpuParticles3D.EmissionShapeEnum.Box,
+            EmissionBoxExtents = new Vector3(6.8f, 3.5f, 2.2f),
+            Direction = new Vector3(-0.35f, 0.45f, 0.85f),
+            Spread = 35f,
+            Gravity = new Vector3(0f, 0f, 0.12f),
+            InitialVelocityMin = 0.22f,
+            InitialVelocityMax = 0.65f,
+            Emitting = false,
+            Visible = false
+        };
+        root.AddChild(liftDustMotes);
 
         // Dynamic soft velvet cast-shadow projected onto the newly exposed right walnut chest face during early cloth-lift (04)!
         var liftCastShadowMat = new StandardMaterial3D
@@ -1042,7 +1082,7 @@ public static class GothicStudySceneBuilder
         var propShadowMat = new StandardMaterial3D
         {
             AlbedoTexture = CreateRadialSoftTexture(),
-            AlbedoColor = new Color(0.01f, 0.008f, 0.018f, 0.74f),
+            AlbedoColor = new Color(0.006f, 0.004f, 0.010f, 0.90f),
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
@@ -1147,7 +1187,8 @@ public static class GothicStudySceneBuilder
         var startNode = new Node3D { Name = "MenuArtifact_Start", Position = startPos };
         root.AddChild(startNode);
         var startAccent = CreateAccentMat(new Color(1.0f, 0.84f, 0.42f), 0.28f);
-        var startLbl = CreateDiegeticLabel(startNode, new Vector3(0f, -4.96f, 0.30f), 0f, 0.0052f, plaqueWidth: 4.35f, plaqueHeight: 0.54f, isPrimaryCta: true);
+        // Commanding hammered-crimson & antique-gold primary CTA plaque sized prominently for effortless first-glance focus!
+        var startLbl = CreateDiegeticLabel(startNode, new Vector3(0f, -4.88f, 0.32f), 0f, 0.0064f, plaqueWidth: 5.25f, plaqueHeight: 0.72f, isPrimaryCta: true);
         artifacts.Add(new DeskMenuArtifact
         {
             ActionId = "start",
@@ -1162,8 +1203,8 @@ public static class GothicStudySceneBuilder
         });
 
         // 2. RESUME CURRENT RUN -> TRUE 3D Recessed Carved Walnut & Velvet Collector's Hand-Crossbow Presentation Case!
-        // Aligned cleanly along the unified foreground heirloom row (Y = -8.74, > 0.90 units clear of the velvet hem!)
-        var resumePos = new Vector3(5.55f, -8.74f, deskTopZ + 0.16f);
+        //    Seated cleanly forward at Y = -9.18 so the rear walnut frame & brass corners stay generously clear of the scalloped velvet hem in 03!
+        var resumePos = new Vector3(5.55f, -9.18f, deskTopZ + 0.16f);
         var resumeNode = new Node3D { Name = "MenuArtifact_Resume", Position = resumePos, Visible = false };
         root.AddChild(resumeNode);
         AddContactShadow(resumeNode, 4.3f, 2.8f, -0.145f);
@@ -1387,7 +1428,8 @@ public static class GothicStudySceneBuilder
             OmniRange = 5.0f
         };
         resumeNode.AddChild(resumeLight);
-        var resumeLbl = CreateDiegeticLabel(resumeNode, new Vector3(0f, 1.04f, 1.66f), 0f, 0.0054f, plaqueWidth: 3.45f, plaqueHeight: 0.60f);
+        // Primary crimson-gold CTA plaque elevated cleanly ABOVE the bottom gold velvet hem (zero hem straddle in 03!)
+        var resumeLbl = CreateDiegeticLabel(resumeNode, new Vector3(0f, 1.54f, 1.72f), 0f, 0.0056f, plaqueWidth: 3.65f, plaqueHeight: 0.58f, isPrimaryCta: true);
         artifacts.Add(new DeskMenuArtifact
         {
             ActionId = "resume",
@@ -1458,9 +1500,9 @@ public static class GothicStudySceneBuilder
         var contLight = new OmniLight3D
         {
             Position = new Vector3(0f, -0.3f, 1.55f),
-            LightColor = new Color(1.0f, 0.80f, 0.42f),
-            LightEnergy = 0.48f,
-            OmniRange = 4.8f
+            LightColor = new Color(1.0f, 0.82f, 0.44f),
+            LightEnergy = 0.78f,
+            OmniRange = 5.0f
         };
         contNode.AddChild(contLight);
         var contLbl = CreateDiegeticLabel(contNode, new Vector3(0.34f, 1.08f, 1.30f), parentRotZDeg: -9f, pixelSize: 0.0054f, plaqueWidth: 3.25f, plaqueHeight: 0.60f);
@@ -1558,13 +1600,13 @@ public static class GothicStudySceneBuilder
                 RotationDegrees = new Vector3(0f, 90f, 0f)
             });
         }
-        // Warm subtle tray catchlight so the emptied carved walnut & crimson-velvet scroll cradle stays crisply legible in 03!
+        // Warm tray catchlight so the emptied carved walnut & crimson-velvet scroll cradle stays richly legible even in Blood Moon mode!
         var loadLight = new OmniLight3D
         {
-            Position = new Vector3(0f, -0.35f, 1.35f),
+            Position = new Vector3(0f, -0.35f, 1.45f),
             LightColor = new Color(1.0f, 0.80f, 0.48f),
-            LightEnergy = 0.78f,
-            OmniRange = 4.2f
+            LightEnergy = 1.45f,
+            OmniRange = 4.6f
         };
         loadNode.AddChild(loadLight);
         var loadLbl = CreateDiegeticLabel(loadNode, new Vector3(0.08f, 1.04f, 1.64f), parentRotZDeg: 11f, pixelSize: 0.0054f, plaqueWidth: 2.95f, plaqueHeight: 0.60f);
@@ -1612,10 +1654,24 @@ public static class GothicStudySceneBuilder
             Metallic = 0.42f,
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic
         };
+        var astrolabePlinthMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.42f, 0.31f, 0.16f),
+            Metallic = 0.62f,
+            Roughness = 0.42f,
+            MetallicSpecular = 0.34f
+        };
         diffNode.AddChild(new MeshInstance3D
         {
-            Mesh = new CylinderMesh { TopRadius = 1.15f, BottomRadius = 1.28f, Height = 0.24f, RadialSegments = 28 },
+            Mesh = new CylinderMesh { TopRadius = 1.15f, BottomRadius = 1.30f, Height = 0.24f, RadialSegments = 32 },
+            MaterialOverride = astrolabePlinthMat,
+            RotationDegrees = new Vector3(90f, 0f, 0f)
+        });
+        diffNode.AddChild(new MeshInstance3D
+        {
+            Mesh = new TorusMesh { InnerRadius = 1.08f, OuterRadius = 1.18f, Rings = 32, RingSegments = 10 },
             MaterialOverride = bronzeMat,
+            Position = new Vector3(0f, 0f, 0.11f),
             RotationDegrees = new Vector3(90f, 0f, 0f)
         });
         diffNode.AddChild(new MeshInstance3D
@@ -1794,7 +1850,9 @@ public static class GothicStudySceneBuilder
         var quitPos = new Vector3(-7.85f, -8.55f, deskTopZ + 0.12f);
         var quitNode = new Node3D { Name = "MenuArtifact_Quit", Position = quitPos, RotationDegrees = new Vector3(0f, 0f, -24f) };
         root.AddChild(quitNode);
-        AddContactShadow(quitNode, 2.65f, 0.95f, -0.105f);
+        // Tight grounded contact shadows directly beneath BOTH the long brass handle and the snuffer bell!
+        AddContactShadow(quitNode, 2.85f, 0.62f, -0.105f);
+        AddContactShadow(quitNode, 0.95f, 0.95f, -0.102f);
         var quitAccent = CreateAccentMat(new Color(0.84f, 0.62f, 0.28f), 0.18f);
         var snufferPivot = new Node3D { Name = "CandleSnufferPivot", Position = Vector3.Zero };
         quitNode.AddChild(snufferPivot);
@@ -1828,8 +1886,8 @@ public static class GothicStudySceneBuilder
             BaseEmission = 0.18f
         });
 
-        // 8. Slim Open Carved-Walnut & Brass Tabletop Scroll-Stop Rail resting organically directly on the crimson velvet!
-        // (ZERO stark pitch-black rectangular backing slab — scrolls float gracefully over crimson damask with soft contact shadows!)
+        // 8. Carved-Walnut & Brass Tabletop Scroll Lectern resting on a plush dark-obsidian velvet runner pad
+        //    (quiets the circular tablecloth gold embroidery behind inter-scroll gaps for crisp AAA focal separation in 03!)
         var scrollRail = new Node3D
         {
             Name = "SaveScrollTabletopLectern",
@@ -1837,28 +1895,80 @@ public static class GothicStudySceneBuilder
             Visible = false
         };
         root.AddChild(scrollRail);
-        AddContactShadow(scrollRail, 15.8f, 3.4f, 0.015f);
+        AddContactShadow(scrollRail, 16.8f, 3.8f, 0.015f);
+        var lecternRunnerMat = GothicCharacterFactory.CreatePbrMaterial("pbr_velvet", new Color(0.11f, 0.025f, 0.042f), 0.0f, 0.96f, 0.30f, 0.55f, 0.04f);
+        scrollRail.AddChild(new MeshInstance3D
+        {
+            Name = "LecternVelvetRunner",
+            Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(15.65f, 1.98f, 0.07f), 0.02f),
+            MaterialOverride = lecternRunnerMat,
+            Position = new Vector3(0f, -0.02f, 0.035f)
+        });
+        // Sculpted carved-walnut 68-degree Gothic lectern backboard + antique-brass upper crown + warm candlelit reading light (ONLY active when scrolls are open!)
+        scrollRail.AddChild(new MeshInstance3D
+        {
+            Name = "LecternReclinedVelvetBackboard",
+            Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(15.20f, 2.02f, 0.12f), 0.03f),
+            MaterialOverride = darkWalnutMat,
+            Position = new Vector3(0f, 0.16f, 0.86f),
+            RotationDegrees = new Vector3(68f, 0f, 0f)
+        });
+        scrollRail.AddChild(new MeshInstance3D
+        {
+            Name = "LecternTopBrassCrown",
+            Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(15.36f, 0.10f, 0.16f), 0.02f),
+            MaterialOverride = bronzeMat,
+            Position = new Vector3(0f, 0.54f, 1.80f),
+            RotationDegrees = new Vector3(68f, 0f, 0f)
+        });
+        // Three focused warm amber-rose candlelight pools illuminating EACH scroll individually in genuine 3D PBR relief (zero flat self-lit glow!)
+        foreach (var slx in new[] { -5.10f, 0.0f, 5.10f })
+        {
+            scrollRail.AddChild(new OmniLight3D
+            {
+                Name = $"ScrollCandleSpot_{slx:F0}",
+                Position = new Vector3(slx, -2.5f, 3.0f),
+                LightColor = new Color(1.0f, 0.84f, 0.64f),
+                LightEnergy = 1.85f,
+                OmniRange = 10.5f,
+                OmniAttenuation = 1.05f
+            });
+        }
+        scrollRail.AddChild(new MeshInstance3D
+        {
+            Name = "LecternRunnerGoldTrimFront",
+            Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(15.72f, 0.06f, 0.085f), 0.015f),
+            MaterialOverride = bronzeMat,
+            Position = new Vector3(0f, -0.99f, 0.045f)
+        });
+        scrollRail.AddChild(new MeshInstance3D
+        {
+            Name = "LecternRunnerGoldTrimBack",
+            Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(15.72f, 0.06f, 0.085f), 0.015f),
+            MaterialOverride = bronzeMat,
+            Position = new Vector3(0f, 0.95f, 0.045f)
+        });
         // Sculpted Gothic carved-walnut & antique-brass 3-bay tabletop scroll lectern visibly cradling all 3 reclined parchment scrolls!
         scrollRail.AddChild(new MeshInstance3D
         {
-            Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(14.35f, 0.38f, 0.22f), 0.04f),
+            Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(15.20f, 0.38f, 0.22f), 0.04f),
             MaterialOverride = darkWalnutMat,
             Position = new Vector3(0f, -0.60f, 0.12f)
         });
         scrollRail.AddChild(new MeshInstance3D
         {
-            Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(14.50f, 0.09f, 0.12f), 0.025f),
+            Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(15.35f, 0.09f, 0.12f), 0.025f),
             MaterialOverride = bronzeMat,
             Position = new Vector3(0f, -0.76f, 0.21f)
         });
         // Upper rear lectern support bar & 4 visible Gothic A-frame walnut/brass bracket dividers physically supporting the 3 scrolls at 46°!
         scrollRail.AddChild(new MeshInstance3D
         {
-            Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(14.20f, 0.20f, 0.16f), 0.03f),
+            Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(15.05f, 0.20f, 0.16f), 0.03f),
             MaterialOverride = darkWalnutMat,
             Position = new Vector3(0f, 0.44f, 1.06f)
         });
-        float[] easelPillarXs = [-7.08f, -2.41f, 2.41f, 7.08f];
+        float[] easelPillarXs = [-7.50f, -2.55f, 2.55f, 7.50f];
         foreach (var ex in easelPillarXs)
         {
             // Seated walnut plinth foot resting solidly on the crimson velvet shroud
@@ -1892,25 +2002,27 @@ public static class GothicStudySceneBuilder
         }
 
         var saveScrolls = new List<DeskSaveScroll>(3);
-        var scrollInkFont = Match3Loc.CreateLocalizedTheme().DefaultFont;
+        // Refined Gothic display serif calligraphy matching the cathedral title crest (at 68° pitch -> zero oblique stroke aliasing!)
+        var scrollTitleFont = Match3Loc.GetDisplaySerifFont();
+        var scrollSubFont = Match3Loc.CreateLocalizedTheme().DefaultFont;
         string[] slots = ["slot_1", "slot_2", "slot_3"];
-        // Matte glare-free aged vellum scroll surface (ZERO bright specular washout behind CJK glyphs!)
+        // True PBR weathered parchment reacting organically to the Blood Moon + 3 warm lectern candlelights (ZERO flat unlit beige emission!)
         var scrollFaceMat = new StandardMaterial3D
         {
             AlbedoTexture = parchmentTex,
-            AlbedoColor = new Color(0.84f, 0.74f, 0.60f),
-            Roughness = 0.96f,
+            AlbedoColor = new Color(0.95f, 0.86f, 0.71f),
+            Roughness = 0.92f,
             Metallic = 0.0f,
-            MetallicSpecular = 0.04f,
+            MetallicSpecular = 0.06f,
             EmissionEnabled = true,
             EmissionTexture = parchmentTex,
-            Emission = new Color(0.46f, 0.34f, 0.25f),
-            EmissionEnergyMultiplier = 0.06f,
+            Emission = new Color(0.84f, 0.70f, 0.50f),
+            EmissionEnergyMultiplier = 0.28f,
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic
         };
         var scrollCleanCenterMat = new StandardMaterial3D
         {
-            AlbedoColor = new Color(0.88f, 0.76f, 0.62f, 0.50f),
+            AlbedoColor = new Color(0.96f, 0.88f, 0.72f, 0.14f),
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             Roughness = 0.94f,
             Metallic = 0.0f,
@@ -1925,14 +2037,14 @@ public static class GothicStudySceneBuilder
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
         };
-        // Subtle curved top/bottom roller crevice shadow gradient giving genuine curled-vellum cylindrical depth!
+        // Rich curved top/bottom roller crevice shadow gradient sculpting genuine rolled-vellum depth WITHOUT crowding upper calligraphy!
         var rollerCreviceImg = Image.CreateEmpty(4, 32, false, Image.Format.Rgba8);
         for (var gy = 0; gy < 32; gy++)
         {
             var t = gy / 31f;
             var edgeDist = MathF.Min(t, 1f - t);
-            var a = edgeDist < 0.24f ? MathF.Pow(1f - edgeDist / 0.24f, 1.8f) * 0.52f : 0f;
-            var c = new Color(0.10f, 0.04f, 0.02f, a);
+            var a = edgeDist < 0.18f ? MathF.Pow(1f - edgeDist / 0.18f, 1.85f) * 0.44f : 0f;
+            var c = new Color(0.11f, 0.042f, 0.018f, a);
             for (var gx = 0; gx < 4; gx++)
                 rollerCreviceImg.SetPixel(gx, gy, c);
         }
@@ -1944,17 +2056,17 @@ public static class GothicStudySceneBuilder
             DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled,
             RenderPriority = 2
         };
-        var rollerWoodMat = GothicCharacterFactory.CreatePbrMaterial("pbr_walnut", new Color(0.62f, 0.44f, 0.32f), 0.0f, 0.78f, 0.85f, 0.65f, 0.18f);
+        var rollerWoodMat = GothicCharacterFactory.CreatePbrMaterial("pbr_walnut", new Color(0.56f, 0.40f, 0.28f), 0.0f, 0.90f, 0.72f, 0.65f, 0.08f);
         for (var i = 0; i < slots.Length; i++)
         {
             var rest = loadPos + new Vector3(0f, 0f, 0.25f);
-            // Camera-facing 46° angle nestled solidly into the carved walnut lectern -> ZERO foreshortened CJK glyph erosion!
-            var open = new Vector3(0.73f + i * 4.82f, -3.52f, 1.46f);
+            // Wider 5.10u spacing pitched cleanly upright at 68° facing the seated camera (zero oblique CJK stroke aliasing!)
+            var open = new Vector3(0.45f + i * 5.10f, -3.52f, 1.56f);
             var sNode = new Node3D
             {
                 Name = $"DeskSaveScroll_{slots[i]}",
                 Position = rest,
-                RotationDegrees = new Vector3(46f, 0f, 0f),
+                RotationDegrees = new Vector3(68f, 0f, 0f),
                 Visible = false
             };
             root.AddChild(sNode);
@@ -1962,7 +2074,7 @@ public static class GothicStudySceneBuilder
             // Deep grounded shadow cast directly onto the crimson velvet shroud beneath each reclined scroll (quiets medallion behind gaps!)
             sNode.AddChild(new MeshInstance3D
             {
-                Mesh = new QuadMesh { Size = new Vector2(4.25f, 2.30f) },
+                Mesh = new QuadMesh { Size = new Vector2(4.45f, 2.34f) },
                 MaterialOverride = scrollShadowMat,
                 Position = new Vector3(0.08f, -0.14f, -0.10f),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
@@ -1970,7 +2082,7 @@ public static class GothicStudySceneBuilder
             sNode.AddChild(new MeshInstance3D
             {
                 Name = "ScrollVelvetCastShadow",
-                Mesh = new QuadMesh { Size = new Vector2(4.95f, 3.30f) },
+                Mesh = new QuadMesh { Size = new Vector2(5.10f, 3.35f) },
                 MaterialOverride = scrollShadowMat,
                 Position = new Vector3(0.16f, -0.26f, -0.68f),
                 RotationDegrees = new Vector3(-46f, 0f, 0f),
@@ -1982,51 +2094,51 @@ public static class GothicStudySceneBuilder
                 {
                     Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(0.14f, 1.24f, 0.12f), 0.02f),
                     MaterialOverride = darkWalnutMat,
-                    Position = new Vector3(strutSign * 1.15f, -0.14f, -0.34f),
+                    Position = new Vector3(strutSign * 1.24f, -0.14f, -0.34f),
                     RotationDegrees = new Vector3(-22f, 0f, 0f)
                 });
             }
-            // Sculpted slightly-thickened parchment sheet + curved top/bottom roller crevice shading + PBR walnut scroll rollers
+            // Generous 15%-upscaled illuminated parchment sheets so multi-line save calligraphy reads razor-sharp at 1600x900!
             sNode.AddChild(new MeshInstance3D
             {
-                Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(3.18f, 1.48f, 0.08f), 0.025f),
+                Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(3.68f, 1.66f, 0.08f), 0.025f),
                 MaterialOverride = scrollParchmentMat
             });
             sNode.AddChild(new MeshInstance3D
             {
-                Mesh = new QuadMesh { Size = new Vector2(3.08f, 1.38f) },
+                Mesh = new QuadMesh { Size = new Vector2(3.56f, 1.56f) },
                 MaterialOverride = scrollFaceMat,
                 Position = new Vector3(0f, 0f, 0.045f),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             });
             sNode.AddChild(new MeshInstance3D
             {
-                Mesh = new QuadMesh { Size = new Vector2(2.36f, 1.06f) },
+                Mesh = new QuadMesh { Size = new Vector2(2.86f, 1.24f) },
                 MaterialOverride = scrollCleanCenterMat,
-                Position = new Vector3(-0.30f, 0.02f, 0.052f),
+                Position = new Vector3(-0.24f, 0.02f, 0.052f),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             });
             sNode.AddChild(new MeshInstance3D
             {
                 Name = "ScrollRollerCreviceShadow",
-                Mesh = new QuadMesh { Size = new Vector2(3.10f, 1.40f) },
+                Mesh = new QuadMesh { Size = new Vector2(3.58f, 1.58f) },
                 MaterialOverride = rollerCreviceMat,
                 Position = new Vector3(0f, 0f, 0.056f),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             });
-            float[] rollerYs = [0.76f, -0.76f];
+            float[] rollerYs = [0.85f, -0.85f];
             foreach (var ry in rollerYs)
             {
                 sNode.AddChild(new MeshInstance3D
                 {
-                    Mesh = new CylinderMesh { TopRadius = 0.115f, BottomRadius = 0.115f, Height = 3.18f, RadialSegments = 14 },
+                    Mesh = new CylinderMesh { TopRadius = 0.115f, BottomRadius = 0.115f, Height = 3.68f, RadialSegments = 14 },
                     MaterialOverride = scrollParchmentMat,
                     Position = new Vector3(0f, ry, 0.03f),
                     RotationDegrees = new Vector3(0f, 0f, 90f)
                 });
                 sNode.AddChild(new MeshInstance3D
                 {
-                    Mesh = new CylinderMesh { TopRadius = 0.084f, BottomRadius = 0.084f, Height = 3.44f, RadialSegments = 14 },
+                    Mesh = new CylinderMesh { TopRadius = 0.084f, BottomRadius = 0.084f, Height = 3.80f, RadialSegments = 14 },
                     MaterialOverride = rollerWoodMat,
                     Position = new Vector3(0f, ry, 0.03f),
                     RotationDegrees = new Vector3(0f, 0f, 90f)
@@ -2035,73 +2147,129 @@ public static class GothicStudySceneBuilder
                 {
                     sNode.AddChild(new MeshInstance3D
                     {
-                        Mesh = new SphereMesh { Radius = 0.125f, Height = 0.25f, RadialSegments = 10, Rings = 6 },
+                        Mesh = new SphereMesh { Radius = 0.115f, Height = 0.23f, RadialSegments = 10, Rings = 6 },
                         MaterialOverride = bronzeMat,
-                        Position = new Vector3(endSign * 1.76f, ry, 0.03f)
+                        Position = new Vector3(endSign * 1.91f, ry, 0.03f)
                     });
                 }
             }
-            // Matte-satin deep oxblood wax seal (ZERO glossy plastic sheen!)
+            // Authentic sculpted deep-oxblood wax seal with genuine specular bevel & embossed cross (NOT overridden to bright flat red!)
             var sealMat = new StandardMaterial3D
             {
-                AlbedoColor = new Color(0.36f, 0.028f, 0.040f),
+                AlbedoColor = new Color(0.42f, 0.032f, 0.046f),
                 Metallic = 0.0f,
-                Roughness = 0.58f,
-                MetallicSpecular = 0.18f,
+                Roughness = 0.34f,
+                MetallicSpecular = 0.36f,
                 ClearcoatEnabled = true,
-                Clearcoat = 0.14f,
-                ClearcoatRoughness = 0.36f,
-                EmissionEnabled = true,
-                Emission = new Color(0.18f, 0.014f, 0.022f),
-                EmissionEnergyMultiplier = 0.04f
+                Clearcoat = 0.45f,
+                ClearcoatRoughness = 0.22f
+            };
+            var sealStampMat = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(0.22f, 0.015f, 0.024f),
+                Metallic = 0.0f,
+                Roughness = 0.62f,
+                MetallicSpecular = 0.14f
             };
             sNode.AddChild(new MeshInstance3D
             {
-                Mesh = new QuadMesh { Size = new Vector2(0.64f, 0.64f) },
+                Mesh = new QuadMesh { Size = new Vector2(0.68f, 0.68f) },
                 MaterialOverride = scrollShadowMat,
-                Position = new Vector3(1.18f, -0.36f, 0.056f),
+                Position = new Vector3(1.28f, -0.36f, 0.056f),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             });
             sNode.AddChild(new MeshInstance3D
             {
-                Mesh = new CylinderMesh { TopRadius = 0.20f, BottomRadius = 0.24f, Height = 0.08f, RadialSegments = 16 },
+                Mesh = new CylinderMesh { TopRadius = 0.22f, BottomRadius = 0.26f, Height = 0.075f, RadialSegments = 20 },
                 MaterialOverride = sealMat,
-                Position = new Vector3(1.16f, -0.33f, 0.090f),
+                Position = new Vector3(1.26f, -0.34f, 0.084f),
                 RotationDegrees = new Vector3(90f, 0f, 0f)
             });
             sNode.AddChild(new MeshInstance3D
             {
-                Mesh = new TorusMesh { InnerRadius = 0.12f, OuterRadius = 0.18f, Rings = 16, RingSegments = 8 },
+                Mesh = new TorusMesh { InnerRadius = 0.145f, OuterRadius = 0.220f, Rings = 20, RingSegments = 10 },
                 MaterialOverride = sealMat,
-                Position = new Vector3(1.16f, -0.33f, 0.126f),
+                Position = new Vector3(1.26f, -0.34f, 0.122f),
                 RotationDegrees = new Vector3(90f, 0f, 0f)
             });
-            // Embossed antique-gold Hunter Guild wax stamp relief pressed into the center of each crimson wax seal!
             sNode.AddChild(new MeshInstance3D
             {
-                Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(0.11f, 0.11f, 0.036f), 0.012f),
-                MaterialOverride = bronzeMat,
-                Position = new Vector3(1.16f, -0.33f, 0.132f),
-                RotationDegrees = new Vector3(0f, 0f, 45f)
+                Mesh = new CylinderMesh { TopRadius = 0.135f, BottomRadius = 0.145f, Height = 0.035f, RadialSegments = 16 },
+                MaterialOverride = sealStampMat,
+                Position = new Vector3(1.26f, -0.34f, 0.112f),
+                RotationDegrees = new Vector3(90f, 0f, 0f)
+            });
+            sNode.AddChild(new MeshInstance3D
+            {
+                Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(0.044f, 0.165f, 0.036f), 0.010f),
+                MaterialOverride = sealMat,
+                Position = new Vector3(1.26f, -0.34f, 0.128f)
+            });
+            sNode.AddChild(new MeshInstance3D
+            {
+                Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(0.145f, 0.044f, 0.036f), 0.010f),
+                MaterialOverride = sealMat,
+                Position = new Vector3(1.26f, -0.31f, 0.128f)
             });
 
-            // Generously padded warm aged iron-gall sepia-umber CJK ink centered cleanly clear of BOTH scroll margins & right wax seal!
-            // RenderPriority = 6 guarantees crisp ink sorting ABOVE parchment shading overlays across ALL 3 scroll perspectives!
+            // Hand-ruled antique-umber Gothic manuscript border frame & divider printed directly onto the weathered vellum!
+            var inkRuleMat = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(0.32f, 0.15f, 0.06f, 0.68f),
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
+            };
+            sNode.AddChild(new MeshInstance3D
+            {
+                Name = "ScrollInkDividerRule",
+                Mesh = new BoxMesh { Size = new Vector3(2.24f, 0.018f, 0.004f) },
+                MaterialOverride = inkRuleMat,
+                Position = new Vector3(-0.24f, -0.02f, 0.058f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            });
+            foreach (var by in new[] { -0.60f, 0.60f })
+            {
+                sNode.AddChild(new MeshInstance3D
+                {
+                    Mesh = new BoxMesh { Size = new Vector3(3.16f, 0.014f, 0.004f) },
+                    MaterialOverride = inkRuleMat,
+                    Position = new Vector3(0f, by, 0.057f),
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+                });
+            }
+
+            // Two-tier Gothic manuscript typography: bold display-serif header ABOVE rule + quieter antique-umber metadata BELOW rule!
             var sLbl = new Label3D
             {
-                Font = scrollInkFont,
-                FontSize = 48,
-                PixelSize = 0.0058f,
+                Font = scrollTitleFont,
+                FontSize = 66,
+                PixelSize = 0.0056f,
                 TextureFilter = BaseMaterial3D.TextureFilterEnum.Linear,
-                Modulate = new Color(0.22f, 0.085f, 0.042f, 0.96f),
+                Modulate = new Color(0.16f, 0.052f, 0.016f, 0.99f),
                 OutlineSize = 2,
-                OutlineModulate = new Color(0.36f, 0.18f, 0.10f, 0.34f),
-                Position = new Vector3(-0.18f, 0.05f, 0.078f),
+                OutlineModulate = new Color(0.24f, 0.095f, 0.035f, 0.36f),
+                Position = new Vector3(-0.24f, 0.25f, 0.062f),
                 RenderPriority = 6,
                 OutlineRenderPriority = 5,
                 Shaded = false
             };
             sNode.AddChild(sLbl);
+
+            var sSubLbl = new Label3D
+            {
+                Font = scrollSubFont,
+                FontSize = 52,
+                PixelSize = 0.0052f,
+                LineSpacing = 4f,
+                TextureFilter = BaseMaterial3D.TextureFilterEnum.Linear,
+                Modulate = new Color(0.22f, 0.085f, 0.032f, 0.96f),
+                OutlineSize = 0,
+                Position = new Vector3(-0.24f, -0.26f, 0.062f),
+                RenderPriority = 6,
+                Shaded = false
+            };
+            sNode.AddChild(sSubLbl);
 
             saveScrolls.Add(new DeskSaveScroll
             {
@@ -2110,6 +2278,7 @@ public static class GothicStudySceneBuilder
                 RestPos = rest,
                 OpenPos = open,
                 Label = sLbl,
+                SubLabel = sSubLbl,
                 SealMaterial = sealMat
             });
         }
@@ -2427,9 +2596,9 @@ public static class GothicStudySceneBuilder
                 var sx = MathF.Sign(nx);
                 var sy = MathF.Sign(ny);
 
-                // Tailored velvet shoulder roll conforming crisply to the rectangular collector's chest underneath (ZERO pillowy mattress rear contour!)
-                var rollStartX = flatEdgeX - 0.068f;
-                var rollStartY = flatEdgeY - 0.052f;
+                // Gently cushioned heavy velvet shoulder roll & rounded corner drape (eliminates razor-sharp box corners & front-left pinch!)
+                var rollStartX = flatEdgeX - 0.082f;
+                var rollStartY = flatEdgeY - 0.064f;
                 var overX = MathF.Max(0f, (ax - rollStartX) / (1f - rollStartX));
                 var overY = MathF.Max(0f, (ay - rollStartY) / (1f - rollStartY));
                 var dropT = MathF.Sqrt(overX * overX + overY * overY);
@@ -2439,9 +2608,9 @@ public static class GothicStudySceneBuilder
                 var topFracX = MathF.Min(1f, ax / flatEdgeX);
                 var topFracY = MathF.Min(1f, ay / flatEdgeY);
 
-                // Sculpted heavy velvet vertical drapery flutes & gathered corner waterfall folds (NEVER rigid flat wallpaper walls!)
+                // Softly gathered corner drape (eliminates sharp bottom-left triangular pinch!)
                 var cornerWeight = MathF.Min(overX, overY);
-                var cornerRound = cornerWeight * cornerWeight * 0.62f;
+                var cornerRound = cornerWeight * cornerWeight * 0.48f;
                 var angle = MathF.Atan2(ny, nx);
                 var rawWave = MathF.Sin(angle * 14f) * 0.58f + MathF.Cos(angle * 24f + 0.65f) * 0.42f;
                 var positivePleat = 0.5f + 0.5f * rawWave;
@@ -2449,9 +2618,9 @@ public static class GothicStudySceneBuilder
                 var sideFlute = MathF.Sin(ny * MathF.PI * 5.0f) * 0.18f;
                 var dropScale = MathF.Pow(smoothDrop, 0.68f);
 
-                var flareX = overX > 0f ? MathF.Max(0.05f, skirtOutX * MathF.Pow(overX, 0.85f) - cornerRound + sideFlute * dropScale * (1f - cornerWeight * 0.85f)) : 0f;
-                var flareY = overY > 0f ? MathF.Max(0.05f, skirtOutY * MathF.Pow(overY, 0.85f) - cornerRound + frontFlute * dropScale * (1f - cornerWeight * 0.85f)) : 0f;
-                var pleatAmp = dropScale * (0.32f * (1f - cornerWeight * 0.90f));
+                var flareX = overX > 0f ? MathF.Max(0.05f, skirtOutX * MathF.Pow(overX, 0.85f) - cornerRound + sideFlute * dropScale * (1f - cornerWeight * 0.92f)) : 0f;
+                var flareY = overY > 0f ? MathF.Max(0.05f, skirtOutY * MathF.Pow(overY, 0.85f) - cornerRound + frontFlute * dropScale * (1f - cornerWeight * 0.92f)) : 0f;
+                var pleatAmp = dropScale * (0.30f * (1f - cornerWeight * 0.95f));
 
                 var wx = cx + sx * (topFracX * boxHalfW + flareX + positivePleat * pleatAmp * (overX > 0.02f ? 1f : 0.10f));
                 var wy = sy * (topFracY * boxHalfH + flareY + positivePleat * pleatAmp * (overY > 0.02f ? 1f : 0.10f));

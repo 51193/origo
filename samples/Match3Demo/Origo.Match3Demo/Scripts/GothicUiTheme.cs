@@ -168,9 +168,9 @@ public static class GothicUiTheme
             "ui_btn_ghost.png", new Color(0.84f, 0.78f, 0.68f, 1.0f), new Color(0.17f, 0.12f, 0.22f, 0.98f), accentBorder, padH: 14, padV: 4));
         btn.AddThemeStyleboxOverride("disabled", CreateTexturedButtonStyle(
             "ui_btn_ghost.png", tintDis, new Color(0.035f, 0.035f, 0.055f, 0.56f), new Color(0.28f, 0.26f, 0.32f, 0.52f), padH: 14, padV: 4));
-        btn.AddThemeColorOverride("font_color", new Color(0.92f, 0.88f, 0.78f));
+        btn.AddThemeColorOverride("font_color", new Color(0.96f, 0.93f, 0.85f));
         btn.AddThemeColorOverride("font_hover_color", BrightGold);
-        btn.AddThemeColorOverride("font_disabled_color", new Color(0.50f, 0.48f, 0.54f));
+        btn.AddThemeColorOverride("font_disabled_color", new Color(0.52f, 0.50f, 0.56f));
     }
 
     /// <summary>Applies tier-distinct hammered-metal Gothic CTA button plates (Silver Steel / Gold Bronze / Iridescent Prismatic).</summary>
@@ -193,13 +193,15 @@ public static class GothicUiTheme
 
             case Origo.Match3Demo.Logic.AugmentRarity.Gold:
                 btn.AddThemeStyleboxOverride("normal", CreateTexturedButtonStyle(
-                    "ui_btn_gold.png", Colors.White, new Color(0.34f, 0.21f, 0.06f, 0.98f), BrightGold));
+                    "ui_btn_gold.png", Colors.White, new Color(0.28f, 0.17f, 0.045f, 0.98f), BrightGold));
                 btn.AddThemeStyleboxOverride("hover", CreateTexturedButtonStyle(
-                    "ui_btn_gold.png", new Color(1.16f, 1.12f, 1.04f), new Color(0.48f, 0.30f, 0.09f, 1.0f), BrightGold));
+                    "ui_btn_gold.png", new Color(1.16f, 1.12f, 1.04f), new Color(0.42f, 0.25f, 0.07f, 1.0f), BrightGold));
                 btn.AddThemeStyleboxOverride("pressed", CreateTexturedButtonStyle(
-                    "ui_btn_gold.png", new Color(0.85f, 0.80f, 0.72f), new Color(0.26f, 0.16f, 0.045f, 1.0f), BrightGold));
-                btn.AddThemeColorOverride("font_color", new Color(1.0f, 0.95f, 0.82f));
+                    "ui_btn_gold.png", new Color(0.85f, 0.80f, 0.72f), new Color(0.22f, 0.13f, 0.035f, 1.0f), BrightGold));
+                btn.AddThemeColorOverride("font_color", new Color(1.0f, 0.97f, 0.88f));
                 btn.AddThemeColorOverride("font_hover_color", Colors.White);
+                btn.AddThemeColorOverride("font_outline_color", new Color(0.08f, 0.04f, 0.01f, 0.95f));
+                btn.AddThemeConstantOverride("outline_size", 3);
                 break;
 
             default:

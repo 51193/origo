@@ -32,27 +32,35 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Bosses (9-stage campaign + Endless Mode), 6 base weapons with
   Vampire-Survivors-style Blood-Moon Forge super-weapon evolutions and 2
   Prismatic god-weapons, 6 relic accessories, 4 Gothic mercenaries with
-  color-coded enamel base rings and gem-color Match-3 synergy (plus Amethyst
-  full-squad bursts), silhouette rim outlines, off-edge enemy walk-in,
+  heraldic miniature pigments, color-coded enamel base rings, and gem-color
+  Match-3 synergy (plus Amethyst full-squad bursts), sculpted 4-prong wrought-
+  iron corner braziers, coplanar bronze-framed enemy HP bars, sub-stepped
+  damped recoil springs, silhouette rim outlines, off-edge enemy walk-in,
   impact-latched combat sync, anti-jitter firing-stance animations and bespoke
   Gothic projectile VFX, a bilaterally symmetrical chamfered PBR 3D hinged
-  tabletop collector's box with carved front relief drawers, centered keyhole
-  escutcheon and ring-pull, exterior brass hinges, crimson damask interior door
-  linings with inlaid gold astrolabe filigree, and continuous flanking study
-  table props (bestiary chart with forged silver dagger and brass loupe,
-  chamberstick with bolts, silver-bound field ledger, smoked-garnet elixir
-  phial, brass compass and coins), rotating cast-brass compass-rose lock clasp,
-  mipmapped PBR/GI lighting with Gothic window mullions and billowing curtain
-  shadows, a diegetic 4x3 (12-bay) fixed-slot 3D Black Market Shop with
-  bespoke painterly circular relic/mercenary medallions, randomized row stock,
-  lock persistence, Sanctum Elixir Max-HP reinforcement, and explicit
-  purchase-state reasons inside the opened box, a procedural Gothic audio
-  engine with 26 synthesized sound effects and mute toggle, a 46-augment
-  Hextech-style draft system with bespoke circular medallion art, Silver / Gold
-  / Prismatic Art Deco Gothic frames, independent per-slot rerolls, multi-stage
-  prerequisite chains, live board expansion (8x8 → 9x9 → 10x10), mid-battle
-  pause (`P`/`Esc` + HUD button), and mouse-only active skills (smart auto-cast
-  toggle, right-click gem instant-cast, and optional `Q`/`W`/`E` hotkeys),
+  tabletop collector's box with lengthwise-grain walnut framing, carved front
+  relief drawers, centered keyhole escutcheon and ring-pull, riveted exterior
+  and interior brass strap hinges, crimson damask interior door linings with
+  inlaid gold astrolabe filigree, and continuous flanking study table props
+  (bestiary chart with forged silver dagger and brass loupe, upright-flame
+  chamberstick with bolts, moonlit silver-bound field ledger, smoked-garnet
+  elixir phial, brass compass and coins), rotating cast-brass compass-rose lock
+  clasp, mipmapped PBR/GI lighting with Gothic window mullions and billowing
+  curtain shadows, a diegetic 4x3 (12-bay) fixed-slot 3D Black Market Shop with
+  carved rosewood shelf plaques, engraved brass category headers, recessed
+  collector alcoves, bespoke painterly circular relic/mercenary medallions,
+  randomized row stock, lock persistence, Sanctum Elixir Max-HP reinforcement,
+  explicit free Blood-Moon Forge evolution CTA, color-coded mercenary formation
+  toggles, and explicit purchase-state reasons inside the opened box, a
+  procedural Gothic audio engine with 26 synthesized sound effects and mute
+  toggle, a 46-augment Hextech-style draft system with bespoke circular
+  medallion art, tactile stone/vellum Silver / Gold / Prismatic Art Deco Gothic
+  frames with a contoured iridescent Prismatic aura, semantic color-coded
+  descriptions, independent per-slot rerolls, multi-stage prerequisite chains,
+  live board expansion (8x8 → 9x9 → 10x10), compact 3-button combat toolbar
+  with wave progress and visual Sanctum HP pips, mid-battle pause (`P`/`Esc` +
+  HUD button), and mouse-only active skills (smart auto-cast toggle, right-click
+  gem instant-cast, and optional `Q`/`W`/`E` hotkeys),
   multi-match special tiles (`LineH`, `LineV`, `Bomb3x3`, `ColorBomb`) with
   instant-clear sequential BFS chain waves, 3-phase ColorBomb Astrolabe VFX,
   bespoke gem-transformation animations, physical-fall animation barrier, a

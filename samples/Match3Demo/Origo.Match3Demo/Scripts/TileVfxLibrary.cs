@@ -384,32 +384,34 @@ void fragment() {
     float sheen_pos = fract(TIME * 0.38 + tile_seed * 0.61) * 2.6 - 0.8;
     float sheen = exp(-pow((axis + cross_axis * 0.4 - sheen_pos) * 10.0, 2.0)) * (1.0 - bolt) * 0.18;
 
-    // Forged antique-gold beveled directional spearheads + glowing royal-sapphire & molten-gold central rune channel
-    // (harmonizes 100% with Bomb3x3 gilded X-arrows & ColorBomb — ZERO flat unshaded solid-white 2D graphic!)
+    // Sculpted gilded bronze-gold directional arrowheads + bold luminous sapphire-cyan arcane channel
+    // (gives LineH/LineV the same authoritative 3D jewelry weight as Bomb3x3 & ColorBomb in 06!)
     float cross_dist = abs(cross_axis - 0.5);
-    float bevel_shade = clamp(1.0 - cross_dist * 3.8, 0.28, 1.0);
-    float edge_outline = smoothstep(0.08, 0.30, tex.a) * (1.0 - smoothstep(0.60, 0.90, tex.a));
-    float aura_band = exp(-pow(cross_dist * 7.5, 2.0)) * (1.0 - smoothstep(0.34, 0.46, abs(axis - 0.5)));
-    float center_groove = exp(-pow(cross_dist * 22.0, 2.0)) * (1.0 - smoothstep(0.26, 0.42, abs(axis - 0.5)));
+    float bevel_shade = clamp(1.0 - cross_dist * 3.0, 0.36, 1.0);
+    float edge_outline = smoothstep(0.06, 0.28, tex.a) * (1.0 - smoothstep(0.58, 0.88, tex.a));
+    float aura_band = exp(-pow(cross_dist * 6.5, 2.0)) * (1.0 - smoothstep(0.24, 0.36, abs(axis - 0.5)));
+    float gold_rail = exp(-pow((cross_dist - 0.078) * 26.0, 2.0)) * (1.0 - smoothstep(0.22, 0.36, abs(axis - 0.5)));
+    float center_groove = exp(-pow(cross_dist * 20.0, 2.0)) * (1.0 - smoothstep(0.18, 0.30, abs(axis - 0.5)));
 
-    // Sculpted gilded bronze-gold arrow body with rich metallic top-lit gradient (never flat white!)
+    // Sculpted gilded bronze-gold arrow body with crisp dark chased edge & rich antique-gold arrowheads matching Bomb3x3!
     float tex_luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
-    vec3 dark_bronze = vec3(0.26, 0.18, 0.08);
-    vec3 burnished_gold = vec3(0.92, 0.72, 0.30);
-    vec3 highlight_gold = vec3(1.0, 0.88, 0.54);
-    float top_light = clamp(0.65 + (0.5 - cross_axis) * 1.4, 0.35, 1.15);
-    vec3 gilded_metal = mix(dark_bronze, burnished_gold, clamp(tex_luma * bevel_shade * top_light, 0.0, 1.0));
-    gilded_metal = mix(gilded_metal, highlight_gold, clamp(sheen * 1.6, 0.0, 0.75));
-    gilded_metal = mix(gilded_metal, dark_bronze * 0.65, edge_outline * 0.70);
+    vec3 dark_bronze = vec3(0.22, 0.13, 0.04);
+    vec3 burnished_gold = vec3(0.95, 0.72, 0.24);
+    vec3 highlight_gold = vec3(1.0, 0.88, 0.48);
+    float top_light = clamp(0.70 + (0.5 - cross_axis) * 1.4, 0.38, 1.15);
+    vec3 gilded_metal = mix(dark_bronze, burnished_gold, clamp(tex_luma * bevel_shade * top_light + 0.16, 0.0, 1.0));
+    gilded_metal = mix(gilded_metal, highlight_gold, clamp(sheen * 1.6 + gold_rail * 0.45, 0.0, 0.78));
+    gilded_metal = mix(gilded_metal, dark_bronze * 0.48, edge_outline * 0.82);
 
-    // Rich sapphire-cyan arcane lightning groove running cleanly through the forged gold spear shaft!
-    vec3 arcane_core = mix(vec3(0.14, 0.54, 0.96), vec3(0.56, 0.92, 1.0), clamp(pulse1 * 0.85 + 0.25, 0.0, 1.0)) * surge;
-    vec3 final_col = mix(gilded_metal, arcane_core, clamp(bolt * 0.68 + center_groove * 0.78, 0.0, 0.92));
-    final_col += vec3(0.20, 0.66, 0.98) * aura_band * 0.28;
+    // Bold sapphire-cyan arcane lightning channel running cleanly between the two burnished antique-gold spearheads!
+    vec3 arcane_core = mix(vec3(0.14, 0.56, 0.98), vec3(0.62, 0.94, 1.0), clamp(pulse1 * 0.85 + 0.25, 0.0, 1.0)) * surge;
+    vec3 final_col = mix(gilded_metal, arcane_core, clamp(bolt * 0.58 + center_groove * 0.82, 0.0, 0.92));
+    final_col += burnished_gold * gold_rail * 0.32;
+    final_col += vec3(0.18, 0.66, 0.98) * aura_band * 0.28;
     final_col += vec3(0.95, 0.88, 0.68) * (clear_flash * 0.8);
 
     ALBEDO = final_col;
-    ALPHA = clamp(tex.a + aura_band * 0.20, 0.0, 1.0);
+    ALPHA = clamp(max(tex.a, gold_rail * 0.88) + aura_band * 0.28, 0.0, 1.0);
 }
 """
     };

@@ -222,10 +222,10 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
         var selectEased = selectProgress > 0.001f ? EaseOutBack(selectProgress, 1.15f) : 0f;
         var targetX = toWx + (isDragged ? _activeDragOffset.X : isDragNeighbor ? _activeDragNeighborOffset.X : 0f);
         var targetY = toWy + (isDragged ? _activeDragOffset.Y : isDragNeighbor ? _activeDragNeighborOffset.Y : 0f);
-        // Recess settled gems cleanly INSIDE the golden tray bezel (Z = -0.23, below TrimTop crest at -0.03 — ZERO back-row overflow in 05!)
+        // Recess settled gems cleanly INSIDE the golden tray bezel while revealing volumetric 3D crystal pavilion sidewalls in angled 05!
         var baseZ = isDragged
             ? 0.08f
-            : -0.23f + 0.20f * Mathf.Clamp(selectEased, 0f, 1.15f);
+            : -0.27f + 0.20f * Mathf.Clamp(selectEased, 0f, 1.15f);
 
         // Initialize or retrieve physical position & velocity.
         Vector3 physPos;
@@ -540,11 +540,12 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
         crystal.Mesh = special == SpecialKind.ColorBomb
             ? GemMeshLibrary.GetColorBombCoreMesh()
             : GemMeshLibrary.GetGemMesh(color);
-        crystal.Position = new Vector3(0f, 0f, -0.020f);
+        // Volumetric 3D crystal prism strictly BELOW GemSprite (top peak Z <= 0.175 < GemSprite Z=0.205 -> 3D sidewalls in 05 + 100% crisp Style-B medallions in 05 & 06!)
+        crystal.Position = new Vector3(0f, 0f, -0.025f);
         crystal.MaterialOverride = GetCrystalSideMaterial(color, special);
         crystal.Scale = special == SpecialKind.ColorBomb
-            ? new Vector3(s * 0.90f, s * 0.90f, s * 0.40f)
-            : new Vector3(s * 0.94f, s * 0.94f, s * 0.50f);
+            ? new Vector3(s * 0.90f, s * 0.90f, s * 0.56f)
+            : new Vector3(s * 0.95f, s * 0.95f, s * 0.64f);
     }
 
     private static StandardMaterial3D GetCrystalSideMaterial(int colorIndex, SpecialKind special)
@@ -614,7 +615,7 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
             var gemTex = GemMeshLibrary.GetRelicGemTexture(color, special);
             gemSprite.Texture = gemTex;
             gemSprite.PixelSize = pixelSize;
-            gemSprite.Position = new Vector3(0f, 0f, 0.160f);
+            gemSprite.Position = new Vector3(0f, 0f, 0.210f);
             gemSprite.RenderPriority = 0;
             gemSprite.MaterialOverride = TileVfxLibrary.GetGemShaderMaterial(color, special, gemTex);
             gemSprite.SetInstanceShaderParameter("tile_seed", tileSeed);
@@ -625,7 +626,7 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
             var overlayTex = GemMeshLibrary.GetSpecialOverlayTexture(special);
             specialSprite.Texture = overlayTex;
             specialSprite.PixelSize = special is SpecialKind.LineH or SpecialKind.LineV ? pixelSize * 1.14f : pixelSize * 1.06f;
-            specialSprite.Position = new Vector3(0f, 0f, 0.178f);
+            specialSprite.Position = new Vector3(0f, 0f, 0.228f);
             specialSprite.Visible = overlayTex is not null;
             specialSprite.RenderPriority = 1;
             specialSprite.MaterialOverride = TileVfxLibrary.GetSpecialShaderMaterial(special, overlayTex);
@@ -635,7 +636,7 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
 
         if (statusSprite is not null)
         {
-            statusSprite.Position = new Vector3(0f, 0f, 0.194f);
+            statusSprite.Position = new Vector3(0f, 0f, 0.244f);
             var curseTex = statusSprite.Texture ?? GemMeshLibrary.LoadGemTexture("overlay_curse.png");
             statusSprite.Texture = curseTex;
             statusSprite.PixelSize = pixelSize * 1.02f;

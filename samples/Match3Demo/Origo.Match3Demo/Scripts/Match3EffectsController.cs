@@ -452,16 +452,16 @@ public partial class Match3EffectsController : Node
 
                 if (GodotObject.IsInstanceValid(_shroudRig.HoverPeekLight))
                 {
-                    // Warm golden spotlight revealing the full ornate antique-brass keyhole & pull-ring under the hover arch in 02!
+                    // Warm golden treasure glint revealing the antique-brass ring-pull beneath the deep upper arch shadow pocket!
                     var peekFade = 1f - MathF.Min(1f, ClothLiftAmount * 8f);
-                    _shroudRig.HoverPeekLight.LightEnergy = 3.65f * _shroudHoverSmooth * peekFade;
+                    _shroudRig.HoverPeekLight.LightEnergy = 2.65f * _shroudHoverSmooth * peekFade;
                 }
 
                 if (GodotObject.IsInstanceValid(_shroudRig.HoverCastShadow))
                 {
-                    var shadowAlpha = _shroudHoverSmooth * (1f - MathF.Min(1f, ClothLiftAmount * 8f)) * 0.90f;
+                    var shadowAlpha = _shroudHoverSmooth * (1f - MathF.Min(1f, ClothLiftAmount * 8f)) * 0.96f;
                     _shroudRig.HoverCastShadow.Visible = shadowAlpha > 0.02f;
-                    _shroudRig.HoverCastShadowMat.AlbedoColor = new Color(0.004f, 0.002f, 0.006f, shadowAlpha);
+                    _shroudRig.HoverCastShadowMat.AlbedoColor = new Color(0.002f, 0.001f, 0.004f, shadowAlpha);
                 }
 
                 // Grounded velvet-to-box cast shadow hugging the diagonal rising hem across the exposed walnut chest face during early peel (04)!
@@ -481,6 +481,13 @@ public partial class Match3EffectsController : Node
                     {
                         deskShadow.Visible = liftShadowAlpha > 0.02f;
                         deskShadow.Position = new Vector3(20.6f - (ClothLiftAmount - 0.11f) * 8.0f, -1.6f + (ClothLiftAmount - 0.11f) * 6.0f, -5.042f);
+                    }
+                    var dustMotes = _shroudRig.Root.GetNodeOrNull<CpuParticles3D>("ClothLiftDustMotes");
+                    if (dustMotes is not null && GodotObject.IsInstanceValid(dustMotes))
+                    {
+                        var showMotes = ClothLiftAmount > 0.05f && ClothLiftAmount < 0.42f;
+                        dustMotes.Visible = showMotes;
+                        dustMotes.Emitting = showMotes;
                     }
                 }
             }
@@ -593,20 +600,20 @@ public partial class Match3EffectsController : Node
 
             if (GodotObject.IsInstanceValid(_studyRig.ChamberBounceLight))
             {
-                // Cool slate-indigo shadow fill in BOTH modes (shifts slightly plum-indigo in Blood Moon — NEVER red soup!)
+                // Preserve crisp cool midnight-indigo architectural shadows even during Blood Moon (prevents red-on-red flattening in 03!)
                 var coolBounce = new Color(0.76f, 0.80f, 0.92f);
-                var bloodBounce = new Color(0.62f, 0.44f, 0.68f);
-                _studyRig.ChamberBounceLight.LightColor = coolBounce.Lerp(bloodBounce, _bloodMoonBlend * 0.85f);
-                _studyRig.ChamberBounceLight.LightEnergy = Mathf.Lerp(2.85f, 2.75f, _bloodMoonBlend) * (0.35f + 0.65f * MenuPoseAmount);
+                var bloodBounce = new Color(0.42f, 0.48f, 0.84f);
+                _studyRig.ChamberBounceLight.LightColor = coolBounce.Lerp(bloodBounce, _bloodMoonBlend * 0.88f);
+                _studyRig.ChamberBounceLight.LightEnergy = Mathf.Lerp(2.95f, 3.15f, _bloodMoonBlend) * (0.35f + 0.65f * MenuPoseAmount);
             }
 
             if (GodotObject.IsInstanceValid(_studyRig.LeftWallWarmFill))
             {
-                // Symmetric architectural masonry fill lifting the far-left wall & Blood Moon upper corners out of shadow crush!
+                // Symmetric architectural cool-indigo fill separating dark curtains & bookshelves cleanly in Blood Moon!
                 var coolWall = new Color(0.76f, 0.82f, 0.96f);
-                var bloodWall = new Color(0.86f, 0.44f, 0.56f);
-                _studyRig.LeftWallWarmFill.LightColor = coolWall.Lerp(bloodWall, _bloodMoonBlend * 0.78f);
-                _studyRig.LeftWallWarmFill.LightEnergy = Mathf.Lerp(3.25f, 3.95f, _bloodMoonBlend) * (0.35f + 0.65f * MenuPoseAmount);
+                var bloodWall = new Color(0.56f, 0.50f, 0.82f);
+                _studyRig.LeftWallWarmFill.LightColor = coolWall.Lerp(bloodWall, _bloodMoonBlend * 0.82f);
+                _studyRig.LeftWallWarmFill.LightEnergy = Mathf.Lerp(3.25f, 3.85f, _bloodMoonBlend) * (0.35f + 0.65f * MenuPoseAmount);
             }
 
             foreach (var bLight in _studyRig.BookshelfLights)
@@ -621,11 +628,12 @@ public partial class Match3EffectsController : Node
 
             if (GodotObject.IsInstanceValid(_studyRig.BoxFrontShowcaseLight))
             {
-                // Illuminates carved walnut front drawer panels & brass keyhole during cloth-lift (04/05)
+                // Warm showcase fill illuminating carved walnut front drawer panels & brass diamond pull clearly during early peel (04/05)!
                 var frontCol = new Color(1.0f, 0.80f, 0.52f).Lerp(new Color(1.0f, 0.66f, 0.46f), _bloodMoonBlend * 0.40f);
                 _studyRig.BoxFrontShowcaseLight.LightColor = frontCol;
+                var peelLift = MathF.Sin(Mathf.Clamp(ClothLiftAmount * 2.2f, 0f, 1f) * MathF.PI) * 1.15f;
                 var showFactor = Mathf.Clamp(MenuPoseAmount * 1.15f + (1f - MenuPoseAmount) * 0.25f, 0f, 1.25f);
-                _studyRig.BoxFrontShowcaseLight.LightEnergy = 3.15f * showFactor;
+                _studyRig.BoxFrontShowcaseLight.LightEnergy = (3.25f + peelLift) * showFactor;
             }
 
             for (var i = 0; i < _studyRig.SconceFlames.Count; i++)
