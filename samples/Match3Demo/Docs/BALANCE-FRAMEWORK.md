@@ -43,12 +43,21 @@ by `Origo.Match3Demo.Logic` (`Match3Balance.cs`) and continuously verified by
    - `BattleRules.TickBossDpsBuckets` and `CompressBossBurstDamage` enforce a
      rolling leaky-bucket Boss DPS soft-cap (full throughput up to 14%/12% of
      Boss Max HP per second; square-root compression beyond).
+   - `Match3Balance.ComputeEffectiveKnockback` enforces Boss (88%) and Elite
+     (62%) knockback resistance, per-hit Boss stagger cap (`0.45`), progressive
+     knockback adaptation (diminishing returns on repeated knockbacks for all
+     tiers, including Boss poise immunity under spam), and strict in-arena
+     knockback clamping (`BossMaxKnockbackRadius` / `MaxKnockbackRadius`).
 
 4. **I4 — Smooth Threat Curves, Weapon/Mercenary Parity & Difficulty Tiers**:
    - `BattleDifficulty` offers **Normal** (accessible casual Match-3 pacing) and
      **BloodMoon** (+65% enemy HP, +34% speed, +70% Boss HP, 0.78x spawn
      interval, 0.75x curse interval, board-size-scaled curse lock caps, and
-     +1 mob per pack from Stage 6 onward), persisted in `SystemBlackboard`.
+     +1/+2 mobs per pack), persisted in `SystemBlackboard`.
+   - Late-game waves ramp into Vampire-Survivors-style 360-degree monster tides
+     (`BattleMaxConcurrentEnemies = 72`, Stage 7–9 quotas `108`–`132`, pack
+     sizes up to `13+` / `18` in Endless) with crisp fragile Bat-Fiend swarmers
+     contrasting against high-HP Elites and Chapter Bosses.
    - `god_eclipse_watch` applies `-18%` slow and a `1.45s` freeze every `14s`;
      4-color boards normalize per-wave damage by `0.76x`; `overkill_detonate`
      has a `55%` forge chance per qualifying kill-move.

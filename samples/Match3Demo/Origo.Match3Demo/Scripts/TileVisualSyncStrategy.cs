@@ -223,6 +223,7 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
         var targetX = toWx + (isDragged ? _activeDragOffset.X : isDragNeighbor ? _activeDragNeighborOffset.X : 0f);
         var targetY = toWy + (isDragged ? _activeDragOffset.Y : isDragNeighbor ? _activeDragNeighborOffset.Y : 0f);
         // Recess settled gems cleanly INSIDE the golden tray bezel while revealing volumetric 3D crystal pavilion sidewalls in angled 05!
+        var chuteMouthY = height * cellSize * 0.5f + 0.20f;
         var baseZ = isDragged
             ? 0.08f
             : -0.27f + 0.20f * Mathf.Clamp(selectEased, 0f, 1.15f);
@@ -425,6 +426,10 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
 
         var tileBasis = Basis.Identity.Scaled(scale);
         var tilePos = root.Position;
+        // Ease newly refilled gems gently out from inside the recessed top dispenser chute (Z tucked under the bronze lip!)
+        var chuteEmergeT = Mathf.Clamp((chuteMouthY + cellSize * 0.35f - physPos.Y) / (cellSize * 0.72f), 0f, 1f);
+        if (chuteEmergeT < 0.999f)
+            tilePos.Z -= (1f - chuteEmergeT) * 0.14f;
         if (transformTimer > 0.001f && !clearing)
         {
             var u = 1f - Mathf.Clamp(transformTimer / 0.42f, 0f, 1f);
@@ -471,6 +476,23 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
         }
 
         SyncMicroParticles(root, special, locked, clearing, cellSize);
+        var shadowNode = root.GetNodeOrNull<MeshInstance3D>(_gemPlinthNodeName);
+        if (shadowNode is not null)
+            shadowNode.Visible = physPos.Y <= chuteMouthY - cellSize * 0.08f;
+        var crystalNode = root.GetNodeOrNull<MeshInstance3D>(_gemCrystalNodeName);
+        if (crystalNode is not null)
+        {
+            var crystalVisible = physPos.Y <= chuteMouthY + cellSize * 0.08f;
+            crystalNode.Visible = crystalVisible;
+            if (crystalVisible)
+            {
+                var s = cellSize / Match3Keys.DefaultCellSize;
+                var yVis = chuteEmergeT < 0.999f ? Mathf.Clamp(chuteEmergeT, 0.08f, 1f) : 1f;
+                crystalNode.Scale = special == SpecialKind.ColorBomb
+                    ? new Vector3(s * 0.90f, s * 0.90f * yVis, s * 0.56f)
+                    : new Vector3(s * 0.95f, s * 0.95f * yVis, s * 0.64f);
+            }
+        }
         AnimateMedallion(
             gemSprite, specialSprite, statusSprite, selectionRing,
             special, selected || isDragged, clearing, locked,

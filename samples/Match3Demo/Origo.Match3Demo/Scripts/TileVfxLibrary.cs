@@ -23,6 +23,8 @@ public static class TileVfxLibrary
     private static Vector3 _wanderLightPos = new(0f, 0f, 2.5f);
     private static float _wanderLightStrength;
     private static Vector3 _wanderLightColor = new(0.90f, 0.94f, 1.0f);
+    private static Vector3 _wanderSpecColor = new(0.94f, 0.97f, 1.0f);
+    private static float _boardClipTop = 4.82f;
     private static QuadMesh? _sparkMeshH;
     private static QuadMesh? _sparkMeshV;
     private static QuadMesh? _emberMesh;
@@ -64,20 +66,42 @@ public static class TileVfxLibrary
         mat.SetShaderParameter("u_wander_pos", _wanderLightPos);
         mat.SetShaderParameter("u_wander_strength", _wanderLightStrength);
         mat.SetShaderParameter("u_wander_color", _wanderLightColor);
+        mat.SetShaderParameter("u_wander_spec_color", _wanderSpecColor);
+        mat.SetShaderParameter("u_board_clip_top", _boardClipTop);
 
         _materialCache[key] = mat;
         return mat;
     }
 
     /// <summary>
+    ///     Updates the world-space Y coordinate of the top gem dispenser chute mouth across all
+    ///     gem, special-overlay, and cursed-lock shaders so refill gems emerge cleanly from inside
+    ///     the sculpted brass-and-walnut aperture instead of spawning in mid-air above the box.
+    /// </summary>
+    public static void UpdateBoardClipTop(float clipTopY)
+    {
+        if (MathF.Abs(_boardClipTop - clipTopY) < 0.0005f)
+            return;
+
+        _boardClipTop = clipTopY;
+        foreach (var mat in _materialCache.Values)
+        {
+            if (GodotObject.IsInstanceValid(mat))
+                mat.SetShaderParameter("u_board_clip_top", _boardClipTop);
+        }
+    }
+
+    /// <summary>
     ///     Updates the world-space wandering board glint light parameters shared across all
     ///     base gem and Color Bomb shader materials so facets catch a subtle moving reflection.
     /// </summary>
-    public static void UpdateBoardWanderLight(Vector3 worldPos, float strength, Color color)
+    public static void UpdateBoardWanderLight(Vector3 worldPos, float strength, Color diffuseColor, Color? specColor = null)
     {
+        var sc = specColor ?? diffuseColor;
         _wanderLightPos = worldPos;
         _wanderLightStrength = strength;
-        _wanderLightColor = new Vector3(color.R, color.G, color.B);
+        _wanderLightColor = new Vector3(diffuseColor.R, diffuseColor.G, diffuseColor.B);
+        _wanderSpecColor = new Vector3(sc.R, sc.G, sc.B);
 
         foreach (var (key, mat) in _materialCache)
         {
@@ -87,6 +111,7 @@ public static class TileVfxLibrary
             mat.SetShaderParameter("u_wander_pos", _wanderLightPos);
             mat.SetShaderParameter("u_wander_strength", _wanderLightStrength);
             mat.SetShaderParameter("u_wander_color", _wanderLightColor);
+            mat.SetShaderParameter("u_wander_spec_color", _wanderSpecColor);
         }
     }
 
@@ -114,6 +139,7 @@ public static class TileVfxLibrary
             mat.SetShaderParameter("horizontal", 1.0f);
         else if (special == SpecialKind.LineV)
             mat.SetShaderParameter("horizontal", 0.0f);
+        mat.SetShaderParameter("u_board_clip_top", _boardClipTop);
 
         _materialCache[key] = mat;
         return mat;
@@ -132,6 +158,7 @@ public static class TileVfxLibrary
         };
         if (tex is not null)
             mat.SetShaderParameter("albedo_tex", tex);
+        mat.SetShaderParameter("u_board_clip_top", _boardClipTop);
 
         _materialCache[key] = mat;
         return mat;
@@ -320,6 +347,8 @@ uniform vec3 gem_tint = vec3(1.0);
 uniform vec3 u_wander_pos = vec3(0.0, 0.0, 2.5);
 uniform float u_wander_strength = 0.0;
 uniform vec3 u_wander_color = vec3(0.90, 0.94, 1.0);
+uniform vec3 u_wander_spec_color = vec3(0.94, 0.97, 1.0);
+uniform float u_board_clip_top = 4.82;
 
 instance uniform float tile_seed = 0.0;
 instance uniform float select_boost = 0.0;
@@ -333,6 +362,9 @@ void vertex() {
 }
 
 void fragment() {
+    if (v_world_pos.y > u_board_clip_top) {
+        discard;
+    }
     vec4 tex = texture(albedo_tex, UV);
     if (tex.a < 0.5) {
         discard;
@@ -377,8 +409,9 @@ void fragment() {
             float spec_broad = pow(ndh, 5.5);
             float wander_w = wander_pool * u_wander_strength * (1.0 - lock_darken * 0.72);
             float ridge_mask = smoothstep(0.14, 0.50, luma);
-            col *= 1.0 + wander_w * (0.15 + spec_broad * 0.18);
-            wander_emit = u_wander_color * wander_w * (spec_core * 0.74 * (0.42 + 0.58 * ridge_mask) + spec_broad * 0.15 * ridge_mask);
+            col *= 1.0 + wander_w * (0.16 + spec_broad * 0.18);
+            wander_emit = u_wander_spec_color * (wander_w * spec_core * 0.86 * (0.45 + 0.55 * ridge_mask))
+                        + u_wander_color * (wander_w * spec_broad * 0.22 * (0.35 + 0.65 * ridge_mask));
         }
     }
 
@@ -390,7 +423,10 @@ void fragment() {
     col *= 1.0 + select_boost * 0.20;
     vec3 emit = vec3(0.95, 0.88, 0.76) * glint + wander_emit + col * (0.04 + select_boost * 0.18);
 
-    // Clear pop flash.
+    // Clear pop flash + subtle contact-shadow darkening as gems slide out beneath the top dispenser hood.
+    float chute_ao = smoothstep(u_board_clip_top, u_board_clip_top - 0.34, v_world_pos.y);
+    col *= mix(0.32, 1.0, chute_ao);
+    emit *= mix(0.28, 1.0, chute_ao);
     col = mix(col, vec3(1.0, 0.96, 0.88), clear_flash * 0.55);
     emit += vec3(1.0, 0.92, 0.76) * (clear_flash * 0.85);
 
@@ -412,11 +448,21 @@ render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform float horizontal = 0.0;
+uniform float u_board_clip_top = 4.82;
 
 instance uniform float tile_seed = 0.0;
 instance uniform float clear_flash = 0.0;
 
+varying vec3 v_world_pos;
+
+void vertex() {
+    v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
 void fragment() {
+    if (v_world_pos.y > u_board_clip_top) {
+        discard;
+    }
     float axis = mix(UV.y, UV.x, horizontal);
     float cross_axis = mix(UV.x, UV.y, horizontal);
 
@@ -488,9 +534,16 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
+uniform float u_board_clip_top = 4.82;
 
 instance uniform float tile_seed = 0.0;
 instance uniform float clear_flash = 0.0;
+
+varying vec3 v_world_pos;
+
+void vertex() {
+    v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
 
 float hash21(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -510,6 +563,9 @@ float vnoise(vec2 p) {
 }
 
 void fragment() {
+    if (v_world_pos.y > u_board_clip_top) {
+        discard;
+    }
     vec4 tex = texture(albedo_tex, UV);
     if (tex.a < 0.04) {
         discard;
@@ -560,6 +616,8 @@ uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disabl
 uniform vec3 u_wander_pos = vec3(0.0, 0.0, 2.5);
 uniform float u_wander_strength = 0.0;
 uniform vec3 u_wander_color = vec3(0.90, 0.94, 1.0);
+uniform vec3 u_wander_spec_color = vec3(0.94, 0.97, 1.0);
+uniform float u_board_clip_top = 4.82;
 
 instance uniform float tile_seed = 0.0;
 instance uniform float select_boost = 0.0;
@@ -578,6 +636,9 @@ vec2 rot2(vec2 p, float a) {
 }
 
 void fragment() {
+    if (v_world_pos.y > u_board_clip_top) {
+        discard;
+    }
     vec2 p = UV - vec2(0.5);
     float r = length(p);
 
@@ -614,6 +675,7 @@ void fragment() {
         0.35 + 0.35 * cos(disp_t * 1.3));
 
     // Preserve 84% of the dark faceted obsidian/gem artwork so it belongs 100% to the Gothic jewel board!
+    float chute_ao = smoothstep(u_board_clip_top, u_board_clip_top - 0.34, v_world_pos.y);
     vec3 core_dark = tex.rgb * vec3(0.76, 0.72, 0.86) + crystal_disp * (facet_glint * 0.42 + star_glint * 0.34);
     vec3 ring_gold = tex.rgb * 1.04 + vec3(1.0, 0.86, 0.52) * sheen * 1.15;
     vec3 col = mix(core_dark, ring_gold, outer_mask) * (1.02 + select_boost * 0.16);
@@ -622,10 +684,10 @@ void fragment() {
         float wander_pool = exp(-dot(to_light.xy, to_light.xy) * 0.17) * u_wander_strength;
         vec3 dome_n = normalize(vec3(p.x * 1.2, -p.y * 1.2, 0.85));
         float spec = pow(max(dot(dome_n, normalize(normalize(to_light) + vec3(0.0, 0.0, 1.0))), 0.0), 12.0);
-        col += u_wander_color * wander_pool * (0.10 + spec * 0.36);
+        col += u_wander_color * (wander_pool * 0.12) + u_wander_spec_color * (wander_pool * spec * 0.42);
     }
     col += vec3(0.96, 0.84, 0.54) * (inner_ring_glow * 0.38);
-    col = min(col, vec3(0.96, 0.94, 0.98));
+    col = min(col, vec3(0.96, 0.94, 0.98)) * mix(0.32, 1.0, chute_ao);
     col += vec3(1.0, 0.96, 0.88) * (clear_flash * 0.85);
 
     ALBEDO = col;
@@ -641,9 +703,16 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
+uniform float u_board_clip_top = 4.82;
 
 instance uniform float tile_seed = 0.0;
 instance uniform float clank_glow = 0.0;
+
+varying vec3 v_world_pos;
+
+void vertex() {
+    v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
 
 float hash21(vec2 p) {
     p = fract(p * vec2(127.1, 311.7));
@@ -662,6 +731,9 @@ float vnoise(vec2 p) {
 }
 
 void fragment() {
+    if (v_world_pos.y > u_board_clip_top) {
+        discard;
+    }
     vec4 tex = texture(albedo_tex, UV);
     if (tex.a < 0.04) {
         discard;

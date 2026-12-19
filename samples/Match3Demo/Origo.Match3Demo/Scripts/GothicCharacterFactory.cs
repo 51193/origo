@@ -400,13 +400,14 @@ public static class GothicCharacterFactory
                 2 => ("boss_archbishop.png", 0.0074f, 0.52f, 1.18f, 0.96f, 0.80f, new Color(0.98f, 0.16f, 0.34f)),
                 _ => ("boss_dracula.png", 0.0084f, 0.56f, 1.24f, 1.00f, 0.80f, new Color(1f, 0.22f, 0.28f))
             },
-            _ => ("enemy_bat.png", 0.0058f, 0.29f, 0.82f, 0.54f, 1.00f, new Color(0.66f, 0.14f, 0.26f))
+            _ => ("enemy_bat.png", 0.0052f, 0.26f, 0.76f, 0.48f, 1.00f, new Color(0.66f, 0.14f, 0.26f))
         };
 
         var root = new Node3D { Name = $"Enemy_{state.Kind}_{state.Id}" };
         // Consistent unmistakable crimson hostility base ring across ALL non-boss enemies (including Banshees & Golems!)
         var enemyRim = new Color(0.96f, 0.16f, 0.24f);
-        AddFigurinePedestal(root, radius: state.IsBoss ? 0.48f : 0.30f, enemyRim, isHero: false, isEnemy: true);
+        var pedestalRadius = state.IsBoss ? 0.48f : (state.Kind == BattleEnemyKind.Goblin ? 0.24f : 0.30f);
+        AddFigurinePedestal(root, radius: pedestalRadius, enemyRim, isHero: false, isEnemy: true);
         var seed = (float)((state.Id * 19) % 31) / 31f;
         var sprite = CreateHd2DSprite(fileName, pixelSize, yOffset, seed, sway, out _);
         // Refined painterly crimson hostility bevel separating undead miniatures cleanly without bright sticker borders!
@@ -1942,11 +1943,13 @@ public static class GothicCharacterFactory
         waxMat.EmissionEnergyMultiplier = 0.22f;
         candleRoot.AddChild(new MeshInstance3D
         {
+            Name = "DeskWaxPool",
             Mesh = new CylinderMesh { TopRadius = 0.56f, BottomRadius = 0.62f, Height = 0.08f, RadialSegments = 18 },
             MaterialOverride = waxMat,
             Position = new Vector3(0.05f, 0.02f, 0.14f),
             RotationDegrees = new Vector3(90f, 0f, 0f)
         });
+        var flameIndex = 0;
         void AddDrippingCandle(Vector2 offset, float radius, float height, bool lit)
         {
             candleRoot.AddChild(new MeshInstance3D
@@ -1994,10 +1997,11 @@ public static class GothicCharacterFactory
             if (lit)
             {
                 // Upright (+Z) sculpted teardrop flame core + tapered tip + warm orange outer envelope + camera-facing halo (reads clearly in 01-06!)
-                var flameRoot = new Node3D { Name = "CandleFlameNode", Position = new Vector3(offset.X, offset.Y, 0.14f + height + 0.30f) };
+                var flameRoot = new Node3D { Name = $"CandleFlameNode_{flameIndex++}", Position = new Vector3(offset.X, offset.Y, 0.14f + height + 0.30f) };
                 candleRoot.AddChild(flameRoot);
                 flameRoot.AddChild(new MeshInstance3D
                 {
+                    Name = "FlameCore",
                     Mesh = new SphereMesh { Radius = 0.062f, Height = 0.24f, RadialSegments = 10, Rings = 6 },
                     MaterialOverride = flameCoreMat,
                     RotationDegrees = new Vector3(90f, 0f, 0f)
@@ -2011,6 +2015,7 @@ public static class GothicCharacterFactory
                 });
                 flameRoot.AddChild(new MeshInstance3D
                 {
+                    Name = "FlameOuter",
                     Mesh = new CylinderMesh { TopRadius = 0.006f, BottomRadius = 0.092f, Height = 0.34f, RadialSegments = 12 },
                     MaterialOverride = flameOuterMat,
                     Position = new Vector3(0f, 0f, 0.08f),
@@ -2019,6 +2024,7 @@ public static class GothicCharacterFactory
                 });
                 flameRoot.AddChild(new MeshInstance3D
                 {
+                    Name = "FlameHalo",
                     Mesh = new QuadMesh { Size = new Vector2(0.76f, 0.90f) },
                     MaterialOverride = flameHaloMat,
                     Position = new Vector3(0f, 0f, 0.08f),

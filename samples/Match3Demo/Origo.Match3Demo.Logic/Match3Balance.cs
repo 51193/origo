@@ -62,6 +62,68 @@ public static class Match3Balance
     /// <summary>Global enemy movement speed multiplier applied while Blood-Moon Eclipse Watch is equipped (-18% slow).</summary>
     public const float EclipseWatchSlowMultiplier = 0.82f;
 
+    /// <summary>Base knockback effectiveness multiplier for Elite enemies (62% knockback resistance).</summary>
+    public const float EliteKnockbackResistanceFactor = 0.38f;
+
+    /// <summary>Base knockback effectiveness multiplier for Chapter Bosses (88% knockback resistance).</summary>
+    public const float BossKnockbackResistanceFactor = 0.12f;
+
+    /// <summary>Hard per-hit knockback cap in arena units for Chapter Bosses so heavy blasts only briefly stagger them.</summary>
+    public const float BossMaxKnockbackPerHit = 0.45f;
+
+    /// <summary>Passive per-second decay rate of accumulated knockback adaptation fatigue.</summary>
+    public const float KnockbackFatigueDecayPerSecond = 0.14f;
+
+    /// <summary>
+    ///     I3: Computes effective knockback distance after applying class resistance (Boss/Elite poise)
+    ///     and progressive knockback adaptation (diminishing returns) so AOE knockback spam cannot
+    ///     permanently stunlock swarms or push Bosses out of the arena.
+    /// </summary>
+    public static float ComputeEffectiveKnockback(
+        float rawAmount,
+        bool isBoss,
+        bool isElite,
+        float currentFatigue,
+        out float updatedFatigue)
+    {
+        if (rawAmount <= 0f)
+        {
+            updatedFatigue = currentFatigue;
+            return 0f;
+        }
+
+        var fatigue = MathF.Max(0f, currentFatigue);
+        var classFactor = isBoss
+            ? BossKnockbackResistanceFactor
+            : isElite
+                ? EliteKnockbackResistanceFactor
+                : 1.0f;
+
+        float adaptFactor;
+        if (isBoss)
+        {
+            // Bosses gain temporary unstoppable poise after repeated knockback hits until fatigue cools down.
+            adaptFactor = fatigue >= 3.5f ? 0f : 1f / (1f + fatigue * 1.45f);
+        }
+        else if (isElite)
+        {
+            adaptFactor = MathF.Max(0.06f, 1f / (1f + fatigue * 0.85f));
+        }
+        else
+        {
+            // Normal/swarm foes adapt rapidly so repeated radial/AOE knockback decays toward a 10% floor.
+            adaptFactor = MathF.Max(0.10f, 1f / (1f + fatigue * 0.52f));
+        }
+
+        var effective = rawAmount * classFactor * adaptFactor;
+        if (isBoss)
+            effective = MathF.Min(BossMaxKnockbackPerHit, effective);
+
+        var fatigueGain = Math.Clamp(0.45f + rawAmount * 0.55f, 0.50f, 1.75f);
+        updatedFatigue = MathF.Min(12.0f, fatigue + fatigueGain);
+        return effective;
+    }
+
     private static readonly DifficultyProfile _normalProfile = new(
         BattleDifficulty.Normal,
         EnemyHpMultiplier: 1.0f,

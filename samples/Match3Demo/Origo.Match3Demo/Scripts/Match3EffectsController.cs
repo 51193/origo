@@ -90,6 +90,12 @@ public partial class Match3EffectsController : Node
     private OmniLight3D? _boxLeftWingLight;
     private OmniLight3D? _boxRightWingLight;
     private OmniLight3D? _deskCandleLight;
+    private StandardMaterial3D? _deskFlameCoreMat;
+    private StandardMaterial3D? _deskFlameOuterMat;
+    private StandardMaterial3D? _deskFlameHaloMat;
+    private StandardMaterial3D? _deskCandlePoolMat;
+    private StandardMaterial3D? _deskWaxMat;
+    private StandardMaterial3D? _dispenserSlotGlowMat;
     private OmniLight3D? _boardSparkleLight;
     private DirectionalLight3D? _keyLight;
     private GothicCharacterFactory.MoonlightAtmosphereRig? _moonRig;
@@ -318,7 +324,21 @@ public partial class Match3EffectsController : Node
             _boxRightWingLight = stage.GetNodeOrNull<OmniLight3D>("GameBoxInterior/BoxRightWingLight");
 
         if (_deskCandleLight is null || !GodotObject.IsInstanceValid(_deskCandleLight))
-            _deskCandleLight = stage.GetNodeOrNull<OmniLight3D>("GameBoxInterior/StudyTableProps/DeskCandlestick/DeskCandleLight");
+        {
+            var candleRoot = stage.GetNodeOrNull<Node3D>("GameBoxInterior/StudyTableProps/DeskCandlestick");
+            if (candleRoot is not null && GodotObject.IsInstanceValid(candleRoot))
+            {
+                _deskCandleLight = candleRoot.GetNodeOrNull<OmniLight3D>("DeskCandleLight");
+                _deskCandlePoolMat = candleRoot.GetNodeOrNull<MeshInstance3D>("CandleDeskWarmPool")?.MaterialOverride as StandardMaterial3D;
+                _deskWaxMat = candleRoot.GetNodeOrNull<MeshInstance3D>("DeskWaxPool")?.MaterialOverride as StandardMaterial3D;
+                _deskFlameCoreMat = candleRoot.GetNodeOrNull<MeshInstance3D>("CandleFlameNode_0/FlameCore")?.MaterialOverride as StandardMaterial3D;
+                _deskFlameOuterMat = candleRoot.GetNodeOrNull<MeshInstance3D>("CandleFlameNode_0/FlameOuter")?.MaterialOverride as StandardMaterial3D;
+                _deskFlameHaloMat = candleRoot.GetNodeOrNull<MeshInstance3D>("CandleFlameNode_0/FlameHalo")?.MaterialOverride as StandardMaterial3D;
+            }
+        }
+
+        if (_dispenserSlotGlowMat is null || !GodotObject.IsInstanceValid(_dispenserSlotGlowMat))
+            _dispenserSlotGlowMat = stage.GetNodeOrNull<MeshInstance3D>("BoardDecor/GemDispenserChute/DispenserSlotGlow")?.MaterialOverride as StandardMaterial3D;
 
         if (_moonRig is null || !GodotObject.IsInstanceValid(_moonRig.WindowCaster))
         {
@@ -598,14 +618,36 @@ public partial class Match3EffectsController : Node
                 c.RotationDegrees = new Vector3(90f, sway * (i < 4 ? 1f : -1f), 0f);
             }
 
-            // Warm flickering cathedral wall sconces + Rembrandt front study fill light (warm gold stays warm in Blood Moon!)
+            // Flickering cathedral wall sconces: warm golden fire in Normal -> eerie crimson ritual flames under Blood Moon!
+            var sconceLightCol = new Color(1.0f, 0.68f, 0.34f).Lerp(new Color(1.0f, 0.12f, 0.16f), _bloodMoonBlend);
+            var sconceBaseEnergy = Mathf.Lerp(4.15f, 5.10f, _bloodMoonBlend);
             for (var i = 0; i < _studyRig.SconceLights.Count; i++)
             {
                 var l = _studyRig.SconceLights[i];
                 if (!GodotObject.IsInstanceValid(l))
                     continue;
                 var f = 0.88f + 0.12f * MathF.Sin(_elapsed * 8.1f + i * 2.1f) * MathF.Cos(_elapsed * 4.7f + i);
-                l.LightEnergy = (4.15f * f) * (0.28f + 0.72f * MenuPoseAmount);
+                l.LightColor = sconceLightCol;
+                l.LightEnergy = (sconceBaseEnergy * f) * (0.28f + 0.72f * MenuPoseAmount);
+            }
+
+            if (GodotObject.IsInstanceValid(_studyRig.SconceFlameCoreMaterial))
+            {
+                _studyRig.SconceFlameCoreMaterial.AlbedoColor = new Color(1.0f, 0.95f, 0.72f).Lerp(new Color(1.0f, 0.36f, 0.32f), _bloodMoonBlend);
+                _studyRig.SconceFlameCoreMaterial.Emission = new Color(1.0f, 0.82f, 0.36f).Lerp(new Color(1.0f, 0.06f, 0.10f), _bloodMoonBlend);
+                _studyRig.SconceFlameCoreMaterial.EmissionEnergyMultiplier = Mathf.Lerp(3.8f, 4.75f, _bloodMoonBlend);
+            }
+
+            if (GodotObject.IsInstanceValid(_studyRig.SconceFlameHaloMaterial))
+            {
+                _studyRig.SconceFlameHaloMaterial.AlbedoColor = new Color(1.0f, 0.56f, 0.16f, 0.48f)
+                    .Lerp(new Color(1.0f, 0.08f, 0.12f, 0.70f), _bloodMoonBlend);
+            }
+
+            if (GodotObject.IsInstanceValid(_studyRig.SconceWaxMaterial))
+            {
+                _studyRig.SconceWaxMaterial.Emission = new Color(0.32f, 0.18f, 0.06f).Lerp(new Color(0.72f, 0.06f, 0.10f), _bloodMoonBlend);
+                _studyRig.SconceWaxMaterial.EmissionEnergyMultiplier = Mathf.Lerp(0.10f, 0.40f, _bloodMoonBlend);
             }
 
             if (GodotObject.IsInstanceValid(_studyRig.SeatedFillLight))
@@ -640,9 +682,9 @@ public partial class Match3EffectsController : Node
                 if (!GodotObject.IsInstanceValid(bLight))
                     continue;
                 var warmBook = new Color(1.0f, 0.78f, 0.48f);
-                var crimsonBook = new Color(1.0f, 0.66f, 0.46f);
-                bLight.LightColor = warmBook.Lerp(crimsonBook, _bloodMoonBlend * 0.45f);
-                bLight.LightEnergy = Mathf.Lerp(4.05f, 4.65f, _bloodMoonBlend) * (0.30f + 0.70f * MenuPoseAmount);
+                var crimsonBook = new Color(1.0f, 0.30f, 0.28f);
+                bLight.LightColor = warmBook.Lerp(crimsonBook, _bloodMoonBlend * 0.78f);
+                bLight.LightEnergy = Mathf.Lerp(4.05f, 4.75f, _bloodMoonBlend) * (0.30f + 0.70f * MenuPoseAmount);
             }
 
             if (GodotObject.IsInstanceValid(_studyRig.BoxFrontShowcaseLight))
@@ -706,25 +748,74 @@ public partial class Match3EffectsController : Node
         if (_deskCandleLight is not null && GodotObject.IsInstanceValid(_deskCandleLight))
         {
             var candleFlicker = 0.90f + 0.10f * MathF.Sin(_elapsed * 8.9f + 0.7f) * MathF.Cos(_elapsed * 5.3f);
-            _deskCandleLight.LightEnergy = 4.65f * candleFlicker;
+            _deskCandleLight.LightColor = new Color(1.0f, 0.58f, 0.20f).Lerp(new Color(1.0f, 0.12f, 0.16f), _bloodMoonBlend);
+            _deskCandleLight.LightEnergy = Mathf.Lerp(4.65f, 5.45f, _bloodMoonBlend) * candleFlicker;
         }
 
-        // Organic wandering moonlight glint drifting across the Match-3 gem board (unified with Moonlight/Blood-Moon palette; smoothly fades to 0 under velvet shroud or open shop!)
+        if (_deskFlameCoreMat is not null && GodotObject.IsInstanceValid(_deskFlameCoreMat))
+        {
+            _deskFlameCoreMat.AlbedoColor = new Color(1.0f, 0.94f, 0.64f).Lerp(new Color(1.0f, 0.32f, 0.28f), _bloodMoonBlend);
+            _deskFlameCoreMat.Emission = new Color(1.0f, 0.84f, 0.36f).Lerp(new Color(1.0f, 0.05f, 0.09f), _bloodMoonBlend);
+            _deskFlameCoreMat.EmissionEnergyMultiplier = Mathf.Lerp(2.65f, 3.60f, _bloodMoonBlend);
+        }
+
+        if (_deskFlameOuterMat is not null && GodotObject.IsInstanceValid(_deskFlameOuterMat))
+        {
+            _deskFlameOuterMat.AlbedoColor = new Color(1.0f, 0.50f, 0.10f, 0.62f)
+                .Lerp(new Color(1.0f, 0.08f, 0.14f, 0.78f), _bloodMoonBlend);
+        }
+
+        if (_deskFlameHaloMat is not null && GodotObject.IsInstanceValid(_deskFlameHaloMat))
+        {
+            _deskFlameHaloMat.AlbedoColor = new Color(1.0f, 0.56f, 0.14f, 0.36f)
+                .Lerp(new Color(1.0f, 0.08f, 0.14f, 0.60f), _bloodMoonBlend);
+        }
+
+        if (_deskCandlePoolMat is not null && GodotObject.IsInstanceValid(_deskCandlePoolMat))
+        {
+            _deskCandlePoolMat.AlbedoColor = new Color(1.0f, 0.46f, 0.12f, 0.18f)
+                .Lerp(new Color(1.0f, 0.08f, 0.12f, 0.34f), _bloodMoonBlend);
+        }
+
+        if (_deskWaxMat is not null && GodotObject.IsInstanceValid(_deskWaxMat))
+        {
+            _deskWaxMat.Emission = new Color(0.52f, 0.30f, 0.10f).Lerp(new Color(0.70f, 0.06f, 0.10f), _bloodMoonBlend);
+            _deskWaxMat.EmissionEnergyMultiplier = Mathf.Lerp(0.22f, 0.44f, _bloodMoonBlend);
+        }
+
+        if (_dispenserSlotGlowMat is not null && GodotObject.IsInstanceValid(_dispenserSlotGlowMat))
+        {
+            var isFalling = string.Equals(_lastBoardPhase, Match3Keys.PhaseFalling, StringComparison.Ordinal);
+            var dispenseBoost = isFalling ? 1.85f : 1.0f;
+            var slitCol = new Color(0.92f, 0.74f, 0.36f).Lerp(new Color(0.72f, 0.92f, 1.0f), _bloodMoonBlend * 0.55f);
+            _dispenserSlotGlowMat.Emission = slitCol;
+            _dispenserSlotGlowMat.EmissionEnergyMultiplier = 0.34f * dispenseBoost;
+            _dispenserSlotGlowMat.AlbedoColor = new Color(slitCol.R, slitCol.G, slitCol.B, isFalling ? 0.42f : 0.20f);
+        }
+
+        // Organic wandering moonlight glint drifting across the Match-3 gem board.
+        // Color-contrast calibrated via side-by-side Blood Moon visual study:
+        // - Normal (cool moonlight): warm-pearl silver contrast keeps gems jewel-bright without glare.
+        // - Blood Moon (crimson wash): cold lunar silver-cyan contrast cuts cleanly through the red mood (~2.3x photopic luminance vs monochrome red).
         var boardVisibleFactor = Mathf.Clamp((1f - MenuPoseAmount * 1.25f) * (1f - GameBoxOpenAmount * 1.25f), 0f, 1f);
         var wanderX = MathF.Sin(_elapsed * 0.62f) * 2.75f + MathF.Sin(_elapsed * 0.27f + 1.35f) * 1.15f;
         var wanderY = MathF.Cos(_elapsed * 0.47f + 0.40f) * 2.50f + MathF.Cos(_elapsed * 0.21f + 2.25f) * 1.05f;
         var wanderZ = 2.45f + 0.35f * MathF.Sin(_elapsed * 0.71f);
         var wanderPos = new Vector3(wanderX, wanderY, wanderZ);
         var wanderPulse = 0.88f + 0.12f * MathF.Sin(_elapsed * 1.35f);
-        var wanderCol = new Color(0.90f, 0.94f, 1.0f).Lerp(new Color(0.98f, 0.80f, 0.84f), _bloodMoonBlend);
+        var omniCol = new Color(0.92f, 0.95f, 1.0f).Lerp(new Color(0.70f, 0.93f, 1.0f), _bloodMoonBlend);
+        var diffuseCol = new Color(0.92f, 0.95f, 1.0f).Lerp(new Color(0.74f, 0.95f, 1.0f), _bloodMoonBlend);
+        var specCol = new Color(1.0f, 0.97f, 0.90f).Lerp(new Color(0.90f, 0.98f, 1.0f), _bloodMoonBlend);
+        var omniEnergy = Mathf.Lerp(0.96f, 1.38f, _bloodMoonBlend);
+        var shaderBoost = Mathf.Lerp(1.05f, 1.34f, _bloodMoonBlend);
         if (_boardSparkleLight is not null && GodotObject.IsInstanceValid(_boardSparkleLight))
         {
             _boardSparkleLight.Position = wanderPos;
-            _boardSparkleLight.LightColor = wanderCol;
-            _boardSparkleLight.LightEnergy = 0.86f * wanderPulse * boardVisibleFactor;
+            _boardSparkleLight.LightColor = omniCol;
+            _boardSparkleLight.LightEnergy = omniEnergy * wanderPulse * boardVisibleFactor;
         }
 
-        TileVfxLibrary.UpdateBoardWanderLight(wanderPos, boardVisibleFactor * wanderPulse, wanderCol);
+        TileVfxLibrary.UpdateBoardWanderLight(wanderPos, boardVisibleFactor * wanderPulse * shaderBoost, diffuseCol, specCol);
 
         for (var i = 0; i < _moonRig.BeamMaterials.Count; i++)
         {
@@ -885,6 +976,7 @@ public partial class Match3EffectsController : Node
 
         GemMeshLibrary.BuildBoardDeck(decor, width, height, cellSize);
         decor.SetMeta("origo_board_size", width);
+        TileVfxLibrary.UpdateBoardClipTop(height * cellSize * 0.5f + 0.20f);
     }
 
     private void TrackCamera(Node3D stage)
@@ -1754,6 +1846,12 @@ public partial class Match3EffectsController : Node
             _keyLight = null;
             _boxInteriorLight = null;
             _deskCandleLight = null;
+            _deskFlameCoreMat = null;
+            _deskFlameOuterMat = null;
+            _deskFlameHaloMat = null;
+            _deskCandlePoolMat = null;
+            _deskWaxMat = null;
+            _dispenserSlotGlowMat = null;
             _boardSparkleLight = null;
         }
         if (_calloutLabel is not null && GodotObject.IsInstanceValid(_calloutLabel))

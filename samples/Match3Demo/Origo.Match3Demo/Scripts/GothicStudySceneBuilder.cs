@@ -21,6 +21,9 @@ public static class GothicStudySceneBuilder
         ShaderMaterial CurtainShader,
         List<OmniLight3D> SconceLights,
         List<Node3D> SconceFlames,
+        StandardMaterial3D SconceFlameCoreMaterial,
+        StandardMaterial3D SconceFlameHaloMaterial,
+        StandardMaterial3D SconceWaxMaterial,
         OmniLight3D SeatedFillLight,
         OmniLight3D ChamberBounceLight,
         OmniLight3D LeftWallWarmFill,
@@ -386,7 +389,14 @@ public static class GothicStudySceneBuilder
         // 6. Twin Forged-Bronze Gothic Wall Sconces with Warm Flickering Candles (Rembrandt warm-vs-cool contrast!)
         var sconceLights = new List<OmniLight3D>(2);
         var sconceFlames = new List<Node3D>(2);
-        var waxMat = new StandardMaterial3D { AlbedoColor = new Color(0.82f, 0.74f, 0.60f), Roughness = 0.70f };
+        var waxMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.82f, 0.74f, 0.60f),
+            Roughness = 0.70f,
+            EmissionEnabled = true,
+            Emission = new Color(0.32f, 0.18f, 0.06f),
+            EmissionEnergyMultiplier = 0.10f
+        };
         var flameCoreMat = new StandardMaterial3D
         {
             AlbedoColor = new Color(1.0f, 0.95f, 0.72f),
@@ -547,7 +557,7 @@ public static class GothicStudySceneBuilder
 
         return new StudyChamberRig(
             root, windowSkyMat, haloMat, beamMats, windowCurtains, curtainShader, sconceLights, sconceFlames,
-            seatedFillLight, chamberBounceLight, leftWallWarmFill, bookshelfLights, boxFrontShowcaseLight);
+            flameCoreMat, flameHaloMat, waxMat, seatedFillLight, chamberBounceLight, leftWallWarmFill, bookshelfLights, boxFrontShowcaseLight);
     }
 
     private static ShaderMaterial CreateGothicCurtainMaterial()
@@ -603,8 +613,9 @@ public static class GothicStudySceneBuilder
                 vec3 gold_col = vec3(0.66, 0.50, 0.22) * (0.72 + 0.48 * front_face);
                 vec3 col = mix(fabric, gold_col, gold_trim);
 
-                // Warm subtle sconce catchlight on outer folds + crisp cool/crimson moonlight backlight along inner edges!
-                vec3 sconce_catch = vec3(0.92, 0.58, 0.26) * clamp(curtain_side * wn.x, 0.0, 1.0) * (0.16 + 0.14 * (fold_index / 3.0));
+                // Warm sconce catchlight on outer folds (shifts to crimson ritual candlelight in Blood Moon!) + cool/crimson moonlight backlight!
+                vec3 sconce_col = mix(vec3(0.92, 0.58, 0.26), vec3(1.0, 0.12, 0.16), u_blood_moon);
+                vec3 sconce_catch = sconce_col * clamp(curtain_side * wn.x, 0.0, 1.0) * (0.16 + 0.14 * (fold_index / 3.0));
                 vec3 emit = fabric * (0.18 + 0.16 * front_face)
                           + moon_rim_col * (rim_strength * 0.44)
                           + sconce_catch * 0.42
@@ -832,10 +843,11 @@ public static class GothicStudySceneBuilder
                     vec3 moon_sheen = mix(vec3(0.22, 0.18, 0.26), vec3(0.42, 0.10, 0.13), u_blood_moon);
                     col = mix(col, moon_sheen, clamp(moon_rim * 0.42 * (1.0 - gold_mask), 0.0, 0.44));
 
-                    // Warm golden-amber candelabra bounce illumination spilling from the bottom-left candle onto the left velvet flank!
+                    // Warm golden-amber candelabra bounce illumination (turns blood-crimson under Blood Moon!) spilling onto the left velvet flank!
                     float candle_dist = length(vec2((UV.x - 0.06) * 2.3, (UV.y - 0.10) * 2.0));
                     float candle_bounce = exp(-candle_dist * candle_dist * 3.2) * (1.0 - smoothstep(0.10, 0.55, u_lift));
-                    vec3 candle_warm = vec3(1.0, 0.56, 0.18) * (candle_bounce * 0.34);
+                    vec3 candle_col = mix(vec3(1.0, 0.56, 0.18), vec3(1.0, 0.10, 0.15), u_blood_moon);
+                    vec3 candle_warm = candle_col * (candle_bounce * mix(0.34, 0.46, u_blood_moon));
                     col += candle_warm * 0.72;
 
                     // Restrained deep-burgundy silhouette rim strictly clear of the bottom gold hem (ZERO magenta rim line along lifted right hem in 04!)

@@ -40,6 +40,8 @@ public sealed class BattleEnemyState
     public float DpsWindowDamage { get; set; }
     /// <summary>Fraction of MaxHp allowed per second before Boss burst compression engages.</summary>
     public float DpsWindowRatio { get; set; } = 0.14f;
+    /// <summary>Accumulated knockback adaptation fatigue driving diminishing returns on repeated knockbacks.</summary>
+    public float KnockbackFatigue { get; set; }
 
     public void SyncDistance() => Distance = MathF.Sqrt(PosX * PosX + PosY * PosY);
 }
@@ -70,6 +72,8 @@ public static class BattleRules
     public const float ArenaHalfExtent = 6.6f;
     public const float SanctumContactRadius = 1.15f;
     public const float SpawnRingRadius = 7.45f;
+    public const float MaxKnockbackRadius = ArenaHalfExtent - 0.55f;
+    public const float BossMaxKnockbackRadius = ArenaHalfExtent - 1.15f;
 
     private static readonly JsonSerializerOptions _jsonOptions = new()
     {
@@ -87,20 +91,20 @@ public static class BattleRules
 
     /// <summary>
     ///     Returns the horde kill quota (excluding boss) for <paramref name="stage" /> (1..9+).
-    ///     Designed for satisfying 40-75s horde-clearing stages with plenty of Match-3 time.
+    ///     Ramps from approachable opening skirmishes into Vampire-Survivors-style late-game monster tides.
     /// </summary>
     public static int EnemyQuotaForStage(int stage) => stage switch
     {
-        1 => 24,
-        2 => 30,
-        3 => 28, // + Chapter 1 Boss (Blood Gargoyle King)
-        4 => 38,
-        5 => 44,
-        6 => 36, // + Chapter 2 Boss (Crimson Archbishop)
-        7 => 50,
-        8 => 56,
-        9 => 44, // + Chapter 3 Final Boss (Lord Dracula)
-        _ => 54 + (stage - 9) * 10
+        1 => 28,
+        2 => 40,
+        3 => 44, // + Chapter 1 Boss (Blood Gargoyle King)
+        4 => 64,
+        5 => 82,
+        6 => 74, // + Chapter 2 Boss (Crimson Archbishop)
+        7 => 108,
+        8 => 132,
+        9 => 116, // + Chapter 3 Final Boss (Lord Dracula)
+        _ => Math.Min(320, 140 + (stage - 9) * 26)
     };
 
     /// <summary>Returns how many swarm foes spawn per wave pulse for <paramref name="stage" /> and <paramref name="difficulty" />.</summary>
@@ -108,12 +112,20 @@ public static class BattleRules
     {
         var basePack = stage switch
         {
-            <= 2 => 2,
-            <= 4 => 3,
-            <= 7 => 4,
-            _ => 5
+            1 => 3,
+            2 => 4,
+            3 => 5,
+            4 => 6,
+            5 => 7,
+            6 => 8,
+            7 => 10,
+            8 => 12,
+            9 => 13,
+            _ => Math.Min(18, 13 + (stage - 9))
         };
-        return difficulty == BattleDifficulty.BloodMoon && stage >= 6 ? basePack + 1 : basePack;
+        if (difficulty != BattleDifficulty.BloodMoon)
+            return basePack;
+        return stage >= 4 ? basePack + 2 : (stage >= 2 ? basePack + 1 : basePack);
     }
 
     /// <summary>Returns true if <paramref name="stage" /> culminates in a Chapter Boss (Stages 3, 6, 9...).</summary>
@@ -145,19 +157,22 @@ public static class BattleRules
         var stageScale = Match3Balance.StageHpScale(stage, difficulty);
         var speedScale = (1f + Math.Min(8, Math.Max(0, stage - 1)) * 0.035f) * profile.EnemySpeedMultiplier;
 
-        // Low-HP swarm packs mixed with tough Elites (Golem / Banshee)
+        // Crisp fragile swarm packs mixed with sturdy Nobles and towering Elites (Golem / Banshee)
         var (baseHp, baseSpeed, curseInterval, isElite) = kind switch
         {
-            BattleEnemyKind.Orc => (44, 0.42f, 0f, false),
-            BattleEnemyKind.Banshee => (108, 0.36f, 6.2f, true),
-            BattleEnemyKind.Golem => (175, 0.29f, 0f, true),
-            _ => (20, 0.56f, 0f, false) // Swarm Bat-Fiend: melts in packs!
+            BattleEnemyKind.Orc => (34, 0.42f, 0f, false),
+            BattleEnemyKind.Banshee => (104, 0.36f, 6.2f, true),
+            BattleEnemyKind.Golem => (178, 0.29f, 0f, true),
+            _ => (13, 0.56f, 0f, false) // Swarm Bat-Fiend: surges in dense tides and pops cleanly!
         };
 
-        // Golden-angle spiral guarantees even 360-degree coverage around the Sanctum!
-        var angle = id * 2.3999632f;
-        var px = overrideX ?? MathF.Cos(angle) * SpawnRingRadius;
-        var py = overrideY ?? MathF.Sin(angle) * SpawnRingRadius;
+        // Mix 360-degree golden-angle surround with organic swarm pack clustering & radial stagger!
+        var packCluster = (id / 3) * 2.3999632f;
+        var intraPackJitter = ((id % 3) - 1) * 0.28f;
+        var angle = stage >= 4 ? (packCluster + intraPackJitter) : (id * 2.3999632f);
+        var spawnRadius = SpawnRingRadius + (id % 4) * 0.16f;
+        var px = overrideX ?? MathF.Cos(angle) * spawnRadius;
+        var py = overrideY ?? MathF.Sin(angle) * spawnRadius;
 
         var maxHp = Math.Max(12, (int)MathF.Round(baseHp * stageScale));
         var enemy = new BattleEnemyState
@@ -249,8 +264,8 @@ public static class BattleRules
     /// <summary>Returns the horde pack spawn interval in seconds for <paramref name="stage" /> and <paramref name="difficulty" />.</summary>
     public static float SpawnIntervalForWave(int stage, BattleDifficulty difficulty = BattleDifficulty.Normal)
     {
-        var baseInterval = Math.Max(1.32f, 3.05f - Math.Max(0, stage - 1) * 0.16f);
-        return Math.Max(1.05f, baseInterval * Match3Balance.GetProfile(difficulty).SpawnIntervalMultiplier);
+        var baseInterval = Math.Max(1.05f, 2.60f - Math.Max(0, stage - 1) * 0.18f);
+        return Math.Max(0.82f, baseInterval * Match3Balance.GetProfile(difficulty).SpawnIntervalMultiplier);
     }
 
     /// <summary>
@@ -420,7 +435,7 @@ public static class BattleRules
 
             _ = DealDamageToEnemy(enemy, damage);
             if (knockback > 0f)
-                PushRadiallyOutward(enemy, enemy.IsBoss ? knockback * 0.4f : knockback);
+                PushRadiallyOutward(enemy, knockback);
             if (slowSeconds > 0f)
                 enemy.SlowTimer = Math.Max(enemy.SlowTimer, slowSeconds);
             if (burnDps > 0f && burnSeconds > 0f)
@@ -469,7 +484,7 @@ public static class BattleRules
 
             _ = DealDamageToEnemy(enemy, damage);
             if (knockback > 0f)
-                PushRadiallyOutward(enemy, enemy.IsBoss ? knockback * 0.4f : knockback);
+                PushRadiallyOutward(enemy, knockback);
             if (enemy.Hp <= 0)
                 kills++;
         }
@@ -537,18 +552,25 @@ public static class BattleRules
         PushRadiallyOutward(enemies[0], amount);
     }
 
-    /// <summary>Knocks all surviving enemies radially outward from the central Sanctum.</summary>
-    public static void KnockbackAll(List<BattleEnemyState> enemies, float amount, float minDistance = 0f)
+    /// <summary>
+    ///     Knocks all surviving enemies radially outward from the central Sanctum.
+    ///     Normal combat skills obey Boss/Elite resistance and adaptation; emergency Sanctum ward
+    ///     blasts (<paramref name="isSanctumWard" /> = true) guarantee <paramref name="minDistance" />
+    ///     breathing room while still clamping strictly inside the visible arena.
+    /// </summary>
+    public static void KnockbackAll(List<BattleEnemyState> enemies, float amount, float minDistance = 0f, bool isSanctumWard = false)
     {
         ArgumentNullException.ThrowIfNull(enemies);
         foreach (var enemy in enemies)
         {
-            PushRadiallyOutward(enemy, amount);
+            PushRadiallyOutward(enemy, amount, ignoreResistance: isSanctumWard);
             if (minDistance > 0f && enemy.Distance < minDistance)
             {
-                var scale = minDistance / MathF.Max(0.01f, enemy.Distance);
-                enemy.PosX = Math.Clamp(enemy.PosX * scale, -ArenaHalfExtent, ArenaHalfExtent);
-                enemy.PosY = Math.Clamp(enemy.PosY * scale, -ArenaHalfExtent, ArenaHalfExtent);
+                var maxRadius = enemy.IsBoss ? BossMaxKnockbackRadius : MaxKnockbackRadius;
+                var clampedMin = MathF.Min(minDistance, maxRadius);
+                var scale = clampedMin / MathF.Max(0.01f, enemy.Distance);
+                enemy.PosX = Math.Clamp(enemy.PosX * scale, -maxRadius, maxRadius);
+                enemy.PosY = Math.Clamp(enemy.PosY * scale, -maxRadius, maxRadius);
                 enemy.SyncDistance();
             }
         }
@@ -594,6 +616,9 @@ public static class BattleRules
             if (enemy.SlowTimer > 0f)
                 enemy.SlowTimer = Math.Max(0f, enemy.SlowTimer - deltaSeconds);
 
+            if (enemy.KnockbackFatigue > 0f)
+                enemy.KnockbackFatigue = Math.Max(0f, enemy.KnockbackFatigue - deltaSeconds * Match3Balance.KnockbackFatigueDecayPerSecond);
+
             if (enemy.BurnTimer > 0f)
             {
                 enemy.BurnTimer = Math.Max(0f, enemy.BurnTimer - deltaSeconds);
@@ -628,15 +653,33 @@ public static class BattleRules
         return (MathF.Cos(baseAngle) * radius, MathF.Sin(baseAngle) * radius);
     }
 
-    private static void PushRadiallyOutward(BattleEnemyState enemy, float amount)
+    private static void PushRadiallyOutward(BattleEnemyState enemy, float amount, bool ignoreResistance = false)
     {
+        if (amount <= 0f)
+            return;
+
         enemy.SyncDistance();
+        var effective = amount;
+        if (!ignoreResistance)
+        {
+            effective = Match3Balance.ComputeEffectiveKnockback(
+                amount, enemy.IsBoss, enemy.IsElite, enemy.KnockbackFatigue, out var nextFatigue);
+            enemy.KnockbackFatigue = nextFatigue;
+            if (effective <= 0.0001f)
+                return;
+        }
+
+        var maxRadius = enemy.IsBoss ? BossMaxKnockbackRadius : MaxKnockbackRadius;
+        // Enemies still walking in from the outer border cannot be pushed further off-map!
+        if (enemy.Distance >= maxRadius)
+            return;
+
         var nx = enemy.Distance > 0.001f ? enemy.PosX / enemy.Distance : 1f;
         var ny = enemy.Distance > 0.001f ? enemy.PosY / enemy.Distance : 0f;
-        var newDist = Math.Min(SpawnRingRadius, enemy.Distance + amount);
-        enemy.PosX = nx * newDist;
-        enemy.PosY = ny * newDist;
-        enemy.Distance = newDist;
+        var newDist = MathF.Min(maxRadius, enemy.Distance + effective);
+        enemy.PosX = Math.Clamp(nx * newDist, -maxRadius, maxRadius);
+        enemy.PosY = Math.Clamp(ny * newDist, -maxRadius, maxRadius);
+        enemy.SyncDistance();
     }
 
     public static string SerializeEnemies(List<BattleEnemyState> enemies) =>
@@ -653,12 +696,12 @@ public static class BattleRules
 
     private static BattleEnemyKind SelectEnemyKind(int id, int stage)
     {
-        // Mostly fast low-HP Bat-Fiend & Noble swarms, spiced with tough Elites!
-        if (stage >= 3 && id % 9 == 0)
+        // Dense Vampire-Survivors Bat-Fiend & Noble tides punctuated by imposing Elites!
+        if (stage >= 3 && id % 12 == 0)
             return BattleEnemyKind.Golem;
         if (stage >= 2 && id % 11 == 0)
             return BattleEnemyKind.Banshee;
-        if (id % 4 == 0)
+        if (stage >= 5 ? (id % 5 == 0) : (id % 4 == 0))
             return BattleEnemyKind.Orc;
         return BattleEnemyKind.Goblin;
     }

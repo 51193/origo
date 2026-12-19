@@ -257,13 +257,6 @@ public static class GemMeshLibrary
 
         decorRoot.AddChild(new MeshInstance3D
         {
-            Name = "TrimTop",
-            Mesh = hBarMesh,
-            MaterialOverride = trimMat,
-            Position = new Vector3(0f, spanY * 0.5f, -0.20f)
-        });
-        decorRoot.AddChild(new MeshInstance3D
-        {
             Name = "TrimBottom",
             Mesh = hBarMesh,
             MaterialOverride = trimMat,
@@ -283,6 +276,171 @@ public static class GemMeshLibrary
             MaterialOverride = trimMat,
             Position = new Vector3(spanX * 0.5f, 0f, -0.20f)
         });
+
+        BuildGemDispenserChute(decorRoot, width, cellSize, spanX, spanY, trimMat);
+    }
+
+    /// <summary>
+    ///     Builds a sculpted 3D Gothic mechanical gem dispenser chute along the top edge of the
+    ///     Match-3 tray (recessed dark aperture, angled dark-walnut feeder hood, overhanging
+    ///     burnished-bronze visor lip, per-column guide fins, and subtle interior slit glow) so
+    ///     newly refilled gemstones physically emerge from inside the wooden collector's box.
+    /// </summary>
+    private static void BuildGemDispenserChute(
+        Node3D decorRoot,
+        int width,
+        float cellSize,
+        float spanX,
+        float spanY,
+        StandardMaterial3D trimMat)
+    {
+        var chuteRoot = new Node3D { Name = "GemDispenserChute" };
+        decorRoot.AddChild(chuteRoot);
+
+        var topY = spanY * 0.5f;
+        var slotSpanW = width * cellSize + 0.12f;
+
+        var chuteVoidMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.010f, 0.008f, 0.014f),
+            Metallic = 0.05f,
+            Roughness = 0.96f
+        };
+        var chuteHoodWoodMat = GothicCharacterFactory.CreatePbrMaterial(
+            "pbr_walnut",
+            new Color(0.74f, 0.60f, 0.50f),
+            metallic: 0.0f,
+            roughness: 0.82f,
+            normalScale: 0.80f,
+            uvScale: 0.36f,
+            specular: 0.14f);
+        chuteHoodWoodMat.Uv1WorldTriplanar = false;
+        chuteHoodWoodMat.Uv1Scale = new Vector3(0.45f, 0.20f, 0.30f);
+        chuteHoodWoodMat.EmissionEnabled = true;
+        chuteHoodWoodMat.Emission = new Color(0.08f, 0.048f, 0.032f);
+        chuteHoodWoodMat.EmissionEnergyMultiplier = 0.16f;
+
+        var darkBronzeMat = GothicCharacterFactory.CreatePbrMaterial(
+            "pbr_bronze",
+            new Color(0.56f, 0.44f, 0.24f),
+            metallic: 0.64f,
+            roughness: 0.44f,
+            normalScale: 0.48f,
+            uvScale: 0.55f,
+            specular: 0.28f);
+
+        var slotGlowMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.95f, 0.78f, 0.42f, 0.22f),
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            EmissionEnabled = true,
+            Emission = new Color(0.92f, 0.74f, 0.36f),
+            EmissionEnergyMultiplier = 0.36f,
+            DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
+        };
+
+        // 1. Deep recessed obsidian feeder mouth spanning the full top row of columns
+        chuteRoot.AddChild(new MeshInstance3D
+        {
+            Name = "DispenserSlotVoid",
+            Mesh = new BoxMesh { Size = new Vector3(slotSpanW, 0.36f, 0.24f) },
+            MaterialOverride = chuteVoidMat,
+            Position = new Vector3(0f, topY - 0.02f, -0.35f)
+        });
+
+        // Subtle warm arcane slit recess glow deep inside the chute mouth (pulses slightly during refills)
+        chuteRoot.AddChild(new MeshInstance3D
+        {
+            Name = "DispenserSlotGlow",
+            Mesh = new QuadMesh { Size = new Vector2(slotSpanW - 0.12f, 0.14f) },
+            MaterialOverride = slotGlowMat,
+            Position = new Vector3(0f, topY - 0.01f, -0.21f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
+
+        // 2. Sculpted beveled walnut dispenser hood seated flush over the top box rail (Z <= +0.16f, well below velvet shroud!)
+        chuteRoot.AddChild(new MeshInstance3D
+        {
+            Name = "DispenserWalnutHood",
+            Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(spanX + 0.14f, 0.52f, 0.32f), 0.055f),
+            MaterialOverride = chuteHoodWoodMat,
+            Position = new Vector3(0f, topY + 0.28f, -0.07f),
+            RotationDegrees = new Vector3(-9f, 0f, 0f)
+        });
+
+        // 3. Overhanging burnished-bronze feeder visor lip framing the open mouth cleanly in BOTH angled 05 & overhead 06
+        chuteRoot.AddChild(new MeshInstance3D
+        {
+            Name = "DispenserBronzeVisorLip",
+            Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(spanX + 0.22f, 0.14f, 0.12f), 0.028f),
+            MaterialOverride = trimMat,
+            Position = new Vector3(0f, topY + 0.04f, 0.06f)
+        });
+
+        // Upper antique-bronze crest rail & back molding anchoring the feeder onto the cabinet lid
+        chuteRoot.AddChild(new MeshInstance3D
+        {
+            Name = "DispenserCrestRail",
+            Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(spanX + 0.18f, 0.11f, 0.10f), 0.022f),
+            MaterialOverride = darkBronzeMat,
+            Position = new Vector3(0f, topY + 0.49f, 0.07f)
+        });
+
+        // 4. Twin cast-bronze side endcaps anchoring the chute seamlessly into TrimLeft & TrimRight
+        var endCapMesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(0.24f, 0.62f, 0.36f), 0.04f);
+        foreach (var sign in new[] { -1f, 1f })
+        {
+            chuteRoot.AddChild(new MeshInstance3D
+            {
+                Name = sign < 0 ? "DispenserEndcapL" : "DispenserEndcapR",
+                Mesh = endCapMesh,
+                MaterialOverride = darkBronzeMat,
+                Position = new Vector3(sign * (spanX * 0.5f + 0.02f), topY + 0.24f, -0.07f)
+            });
+        }
+
+        // 5. Engraved brass per-column chute lane divider teeth matching the exact live board width (8, 9, or 10 lanes!)
+        var finMesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(0.065f, 0.24f, 0.16f), 0.014f);
+        for (var c = 0; c <= width; c++)
+        {
+            var fx = (c - width * 0.5f) * cellSize;
+            chuteRoot.AddChild(new MeshInstance3D
+            {
+                Name = $"DispenserLaneDivider_{c}",
+                Mesh = finMesh,
+                MaterialOverride = trimMat,
+                Position = new Vector3(fx, topY - 0.03f, -0.06f)
+            });
+        }
+
+        // 6. Central miniature cast-brass keystone crest & four domed rivets tying the chute to the box lock clasp
+        chuteRoot.AddChild(new MeshInstance3D
+        {
+            Name = "DispenserCenterKeystone",
+            Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(0.92f, 0.26f, 0.10f), 0.03f),
+            MaterialOverride = trimMat,
+            Position = new Vector3(0f, topY + 0.28f, 0.09f)
+        });
+        chuteRoot.AddChild(new MeshInstance3D
+        {
+            Name = "DispenserKeystoneDiamond",
+            Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(0.16f, 0.16f, 0.08f), 0.02f),
+            MaterialOverride = darkBronzeMat,
+            Position = new Vector3(0f, topY + 0.28f, 0.12f),
+            RotationDegrees = new Vector3(0f, 0f, 45f)
+        });
+        var rivetMesh = new SphereMesh { Radius = 0.048f, Height = 0.096f, RadialSegments = 8, Rings = 5 };
+        float[] rivetXs = [-spanX * 0.38f, -spanX * 0.16f, spanX * 0.16f, spanX * 0.38f];
+        foreach (var rx in rivetXs)
+        {
+            chuteRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = rivetMesh,
+                MaterialOverride = trimMat,
+                Position = new Vector3(rx, topY + 0.28f, 0.11f)
+            });
+        }
     }
 
     // -------------------------------------------------------------------------

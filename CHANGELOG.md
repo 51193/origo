@@ -19,7 +19,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   entities with filigree bezels and custom shaders, mouse-follow drag physics,
   score/combo-scaled camera shake and burst VFX, a narrative first-person 3D
   diegetic Gothic study Main Menu (moonlit cathedral arched window, bookshelves,
-  warm flickering wall sconces, fold-proof double-sided gold-embroidered
+  warm flickering wall sconces (shifting along with the desk chamberstick to
+  crimson ritual flames under Blood Moon), fold-proof double-sided gold-embroidered
   crimson damask velvet table shroud with hover-arch keyhole reveal, and
   interactive desk heirlooms for New Run, Resume sculpted mahogany silver
   crossbow case, Continue Chronicle Grimoire, Load Save unfurling tabletop
@@ -28,8 +29,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   cloth-peel and forward-leaning Bezier camera-arc transitions into gameplay
   and bilingual ZH/EN localization persisted via `SystemBlackboard`, a top-down
   2D Blood Moon Gothic Sanctum Plaza arena with a central circular Sanctum
-  Bastion, 360-degree converging undead hordes mixed with Elites and 3 Chapter
-  Bosses (9-stage campaign + Endless Mode), 6 base weapons with
+  Bastion, 360-degree converging late-game Vampire-Survivors-style undead
+  monster tides (up to 72 concurrent foes) mixed with knockback-resistant
+  Elites, knockback-adapting swarms, and 3 in-arena-clamped Chapter Bosses
+  (9-stage campaign + Endless Mode), 6 base weapons with
   Vampire-Survivors-style Blood-Moon Forge super-weapon evolutions and 2
   Prismatic god-weapons, 6 relic accessories, 4 Gothic mercenaries with
   heraldic miniature pigments, color-coded enamel base rings, and gem-color
@@ -46,8 +49,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   chamberstick with bolts, moonlit silver-bound field ledger, smoked-garnet
   elixir phial, brass compass and coins), rotating cast-brass compass-rose lock
   clasp, mipmapped PBR/GI lighting with Gothic window mullions, billowing
-  curtain shadows, and an organic wandering moonlight board glint light with
-  real-time faceted gem reflections, a diegetic 4x3 (12-bay) fixed-slot 3D
+  curtain shadows, a sculpted 3D Gothic mechanical gem dispenser chute along
+  the top board rim with per-column guide teeth and shader slot-emergence
+  clipping, and an organic wandering moonlight board glint light with
+  real-time faceted gem reflections (color-contrast calibrated to cold lunar
+  silver-cyan in Blood Moon), a diegetic 4x3 (12-bay) fixed-slot 3D
   Black Market Shop with
   carved rosewood shelf plaques, engraved brass category headers, recessed
   collector alcoves, bespoke painterly circular relic/mercenary medallions,

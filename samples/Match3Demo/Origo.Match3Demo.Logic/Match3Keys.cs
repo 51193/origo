@@ -197,7 +197,7 @@ public static class Match3Keys
     public const float BattleArenaLength = 6.6f;
     public const float BattleArenaHalfHeight = 6.6f;
     public const float BattleHeroContactDistance = 1.15f;
-    public const int BattleMaxConcurrentEnemies = 28;
+    public const int BattleMaxConcurrentEnemies = 72;
     public const int BattleCampaignMaxStage = 9;
     public const int BattleCampaignMaxWave = 9;
     public const int BattleDefaultSanctumHp = 5;

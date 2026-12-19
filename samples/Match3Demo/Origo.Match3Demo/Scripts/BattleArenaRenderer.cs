@@ -361,7 +361,7 @@ public partial class BattleArenaRenderer : Node
                     vis.DisplayedHp = state.Hp;
                     vis.HitFlash = 1.0f;
                     var d = MathF.Max(0.01f, state.Distance);
-                    var push = state.IsBoss ? 0.75f : 1.75f;
+                    var push = state.IsBoss ? 0.30f : (state.IsElite ? 0.85f : 1.55f);
                     vis.VisualVelX += (state.PosX / d) * push;
                     vis.VisualVelY += (state.PosY / d) * push;
                 }
@@ -405,7 +405,8 @@ public partial class BattleArenaRenderer : Node
             var enterAlpha = Mathf.Clamp((edgeDist + 0.58f) / 0.88f, 0f, 1f);
             var enterShade = Mathf.Lerp(0.28f, 1.0f, enterAlpha);
             vis.Rig.Sprite.Modulate = new Color(enterShade, enterShade, enterShade, enterAlpha);
-            var showHpBar = Match3EffectsController.MenuPoseAmount < 0.12f;
+            var showHpBar = Match3EffectsController.MenuPoseAmount < 0.12f
+                && (state.IsBoss || state.IsElite || state.Kind != BattleEnemyKind.Goblin || vis.DisplayedHp < vis.MaxHp);
             var hpGroup = vis.Rig.Root.GetNodeOrNull<Node3D>("HpBarGroup");
             if (hpGroup is not null && GodotObject.IsInstanceValid(hpGroup))
                 hpGroup.Visible = showHpBar;

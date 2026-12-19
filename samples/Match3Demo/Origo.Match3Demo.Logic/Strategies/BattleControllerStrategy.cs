@@ -423,7 +423,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                     hpLoss += enemies[i].IsBoss ? 2 : 1;
                     if (enemies[i].IsBoss)
                     {
-                        BattleRules.KnockbackAll([enemies[i]], 2.8f, minDistance: 3.4f);
+                        BattleRules.KnockbackAll([enemies[i]], 2.6f, minDistance: 3.4f, isSanctumWard: true);
                     }
                     else
                     {
@@ -445,7 +445,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                         entity.SetData(Match3Keys.AugmentsLastStandUsed, true);
                         entity.SetData(Match3Keys.BattleSanctumHp, 2);
                         sanctumHp = 2;
-                        BattleRules.KnockbackAll(enemies, 4.5f, minDistance: 5.5f);
+                        BattleRules.KnockbackAll(enemies, 4.5f, minDistance: 5.0f, isSanctumWard: true);
                         entity.SetData(Match3Keys.AugmentsFreezeTimer, Math.Max(freezeTimer, 2.2f));
                         ctx.Logger.Log(LogLevel.Info, "Match3Battle", "Last Stand triggered! Sanctum restored to 2 HP.");
                     }
@@ -481,7 +481,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                 else
                 {
                     // Sanctum Ward Blast knocks remaining enemies back so player has room to recover!
-                    BattleRules.KnockbackAll(enemies, 2.8f, minDistance: 3.5f);
+                    BattleRules.KnockbackAll(enemies, 2.8f, minDistance: 3.5f, isSanctumWard: true);
                 }
 
                 if (Match3Telemetry.HasListeners)
@@ -527,8 +527,9 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         // 5. Spawn 360-degree horde packs for the current stage (+ Chapter Boss when quota spawns finish).
         spawnTimer += dt;
         var interval = BattleRules.SpawnIntervalForWave(stage, difficulty);
+        var minAliveFloor = stage <= 2 ? 2 : Math.Min(12, stage + 2);
         if (stageSpawned < stageQuota && enemies.Count < Match3Keys.BattleMaxConcurrentEnemies &&
-            (spawnTimer >= interval || enemies.Count <= 1))
+            (spawnTimer >= interval || enemies.Count <= minAliveFloor))
         {
             spawnTimer = 0f;
             var packSize = BattleRules.PackSizeForStage(stage, difficulty);
@@ -538,7 +539,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                 stageSpawned++;
             }
         }
-        else if (stageSpawned >= stageQuota && BattleRules.IsBossStage(stage) && !bossSpawned && enemies.Count <= 4)
+        else if (stageSpawned >= stageQuota && BattleRules.IsBossStage(stage) && !bossSpawned && enemies.Count <= 16)
         {
             bossSpawned = true;
             var boss = BattleRules.CreateBoss(nextId++, stage, difficulty);

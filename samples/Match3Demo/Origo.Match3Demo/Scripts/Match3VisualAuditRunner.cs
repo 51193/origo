@@ -61,6 +61,8 @@ public partial class Match3VisualAuditRunner : Node
         {
             case 0:
                 // Shot 1: Seated First-Person Main Menu (Normal Silver Moonlight, resting flat shroud — ZERO false hover!)
+                _entry.Context.State.Blackboard.SystemBlackboard.SetValue(Match3Keys.SystemDifficultyKey, (int)BattleDifficulty.Normal);
+                battle.SetData(Match3Keys.BattleDifficulty, (int)BattleDifficulty.Normal);
                 Match3EffectsController.AuditTransitionOverride = 0f;
                 Match3EffectsController.AuditShroudHoverOverride = 0f;
                 Match3EffectsController.BloodMoonMood = false;
@@ -94,6 +96,7 @@ public partial class Match3VisualAuditRunner : Node
                 SaveShot("03_menu_bloodmoon_scrolls.png");
                 // Shot 4: Early Cloth-Lift Transition (t = 0.18) — verifies clean corner clearance, lit wood drawers & smooth prop slide!
                 _entry.Context.State.Blackboard.SystemBlackboard.SetValue(Match3Keys.SystemDifficultyKey, (int)BattleDifficulty.Normal);
+                battle.SetData(Match3Keys.BattleDifficulty, (int)BattleDifficulty.Normal);
                 Match3EffectsController.BloodMoonMood = false;
                 DiegeticMainMenuController.AuditForceScrollsExpanded = false;
                 DiegeticMainMenuController.HasActiveRun = false;
@@ -138,6 +141,25 @@ public partial class Match3VisualAuditRunner : Node
 
             case 61:
                 SaveShot("06_gameplay_action.png");
+                // Shot 6b: Blood Moon Late-Game Monster Sea + Cold-Silver Contrast Glint + 3D Gem Dispenser Chute
+                _entry.Context.State.Blackboard.SystemBlackboard.SetValue(Match3Keys.SystemDifficultyKey, (int)BattleDifficulty.BloodMoon);
+                battle.SetData(Match3Keys.BattleDifficulty, (int)BattleDifficulty.BloodMoon);
+                battle.SetData(Match3Keys.BattleStage, 8);
+                battle.SetData(Match3Keys.BattleStageQuota, BattleRules.EnemyQuotaForStage(8));
+                battle.SetData(Match3Keys.BattleStageKills, 54);
+                Match3EffectsController.BloodMoonMood = true;
+                SeedLateGameBloodMoonHorde(battle);
+                _step = 62;
+                _waitFrames = 14;
+                break;
+
+            case 62:
+                SaveShot("06b_gameplay_bloodmoon_horde.png");
+                // Restore Normal mode for Augment Draft & Shop showcase
+                _entry.Context.State.Blackboard.SystemBlackboard.SetValue(Match3Keys.SystemDifficultyKey, (int)BattleDifficulty.Normal);
+                battle.SetData(Match3Keys.BattleDifficulty, (int)BattleDifficulty.Normal);
+                battle.SetData(Match3Keys.BattleStage, 1);
+                Match3EffectsController.BloodMoonMood = false;
                 // Shot 7: Hextech Augment 3-Choose-1 Draft overlay over live 3D board (Silver + Gold + Prismatic showcase)
                 battle.SetData(Match3Keys.AugmentsPendingChoicesJson, AugmentCatalog.SerializeStringList(["sharp_blade", "combo_frost_nova", "god_longinus"]));
                 battle.SetData(Match3Keys.AugmentsSlotRerollsJson, AugmentCatalog.SerializeIntList([1, 1, 1]));
@@ -209,6 +231,31 @@ public partial class Match3VisualAuditRunner : Node
         e.Hp = (int)(maxHp * (id % 2 == 0 ? 0.85f : 0.68f));
         e.IsElite = isElite;
         return e;
+    }
+
+    private static void SeedLateGameBloodMoonHorde(Origo.Core.Abstractions.Entity.ISndEntity battle)
+    {
+        var horde = new System.Collections.Generic.List<BattleEnemyState>(38);
+        var boss = BattleRules.CreateBoss(500, 9, BattleDifficulty.BloodMoon);
+        boss.PosX = 4.6f;
+        boss.PosY = 0.25f;
+        boss.Hp = (int)(boss.MaxHp * 0.72f);
+        boss.SyncDistance();
+        horde.Add(boss);
+
+        for (var i = 0; i < 36; i++)
+        {
+            var angle = i * 2.3999632f;
+            var ring = 2.45f + (i % 5) * 0.72f;
+            var x = MathF.Cos(angle) * ring;
+            var y = MathF.Sin(angle) * ring;
+            var e = BattleRules.CreateEnemy(600 + i, 8, overrideX: x, overrideY: y, difficulty: BattleDifficulty.BloodMoon);
+            if (i % 4 == 0)
+                e.Hp = Math.Max(1, (int)(e.MaxHp * 0.58f));
+            horde.Add(e);
+        }
+
+        battle.SetData(Match3Keys.BattleEnemiesJson, BattleRules.SerializeEnemies(horde));
     }
 
     private static void TriggerLiveCombatVolley(Origo.Core.Abstractions.Entity.ISndEntity battle)
