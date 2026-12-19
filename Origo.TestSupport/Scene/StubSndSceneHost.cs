@@ -27,6 +27,13 @@ internal sealed class StubSndSceneHost : ISndSceneHost, IOwningSessionBindable
         _owningSession = session;
     }
 
+    public void ClearOwningSession(ISessionRun session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (ReferenceEquals(_owningSession, session))
+            _owningSession = null;
+    }
+
     public ISndEntity CreateEntity(SndMetaData metaData)
     {
         ArgumentNullException.ThrowIfNull(metaData);

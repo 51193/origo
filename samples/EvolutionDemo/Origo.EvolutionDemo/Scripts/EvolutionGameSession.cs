@@ -201,8 +201,15 @@ public sealed class EvolutionGameSession
             return;
         if (box.IsForeground)
             throw new InvalidOperationException("The foreground box cannot be removed.");
-        _boxes.Remove(box);
-        LiveSessions.DestroySession(box.Session.LevelId);
+        try
+        {
+            LiveSessions.DestroySession(box.Session.LevelId);
+        }
+        finally
+        {
+            if (!ReferenceEquals(LiveSessions.TryGet(box.Session.LevelId), box.Session))
+                _boxes.Remove(box);
+        }
     }
 
     /// <summary>Finds a box by stable id.</summary>

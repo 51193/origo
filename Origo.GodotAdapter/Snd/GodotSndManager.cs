@@ -62,6 +62,13 @@ internal partial class GodotSndManager
         _collection.OwningSession = session;
     }
 
+    void IOwningSessionBindable.ClearOwningSession(ISessionRun session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (ReferenceEquals(_collection.OwningSession, session))
+            _collection.OwningSession = null;
+    }
+
     /// <inheritdoc/>
     void ISndContextAttachableSceneHost.BindContext(ISndContext context, SndHookContexts hookContexts)
     {

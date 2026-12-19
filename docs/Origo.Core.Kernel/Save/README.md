@@ -41,26 +41,26 @@ SaveCoordinator.BuildSavePayload(...)
 SaveGamePayload (complete save object)
     │
     ▼
-SavePayloadWriter.WriteToCurrent(handle, payload)
-    ├── Create .write_in_progress marker
+SavePayloadWriter.WriteToCurrent(handle, payload, keepTransactionMarker: true)
+    ├── Validate payload and check for case-variant level directories
+    ├── Create .write_in_progress marker & invalidate current/.payload.sha
     ├── Write current/progress.json + progress_state_machines.json
     ├── Write current/level_*/snd_scene.json
     ├── Write current/level_*/session.json
     ├── Write current/level_*/session_state_machines.json
     ├── Write current/meta.map (display metadata and origo.format_version; a no-metadata v1 save may omit it)
-    └── Delete .write_in_progress
-    (current/.payload.sha is written separately by SaveAtomicWriter.WritePayloadSha, recording the combined hash)
+    └── Keep .write_in_progress active across .payload.sha write and snapshot
     │
     ▼
 DefaultSaveStorageService.WriteSavePayloadToCurrentThenSnapshot(...)
-    ├── Check current/ has no marker, save_{id}/.payload.sha exists, and hash matches → skip (idempotent dedup)
-    ├── Recreate .write_in_progress marker
+    ├── Validate payload, recover pending .extra_save_tx_rollback, and skip if no marker & both current/ + save_{id}/.payload.sha match
+    ├── Write current/ + current/.payload.sha under one continuous .write_in_progress marker
     ├── Copy current/ → save_{id}.tmp/
-    ├── Backup-replace: rename old save_{id}/ → save_{id}.bak/ → rename save_{id}.tmp/ → save_{id}/ → delete save_{id}.bak/
+    ├── Backup-replace: rename old save_{id}/ → save_{id}.bak/ → rename save_{id}.tmp/ → save_{id}/ → best-effort delete save_{id}.bak/
     └── Delete .write_in_progress marker
 ```
 
-> Note: `current/.payload.sha` is written after `WriteToCurrent` completes, before the snapshot marker is recreated, carrying the combined hash (payload + `extra/` directory); the snapshot's `.payload.sha` is used for idempotent dedup.
+> Note: `current/.payload.sha` is written under the same continuous `.write_in_progress` marker before the snapshot copy starts, carrying the combined hash (payload + `extra/` directory); both `current/.payload.sha` and `save_{id}/.payload.sha` are verified for idempotent dedup.
 
 > Save IDs must not end in `.tmp` or `.bak`: those suffixes are reserved for the staging and backup directories above. A crash between the two renames is recovered when the slot is next listed or read; a complete `.bak` is restored as the real slot, and incomplete staging/backup directories are never listed as saves. A backup whose only defect is a legacy level-directory name is not promoted; a direct read reports the actionable migration error naming the backup path instead.
 

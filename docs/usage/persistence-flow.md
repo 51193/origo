@@ -61,21 +61,22 @@ an empty target), and an empty `SaveId` means the target id names the slot.
 
 ### Phase 1: Write to current/
 
-1. Create `current/.write_in_progress`.
-2. Write `progress.json` and `progress_state_machines.json`.
-3. Write `meta.map` with custom display metadata plus `origo.format_version`
+1. Validate the payload and verify no case-variant legacy level directories
+   conflict with live level IDs before mutating `current/`.
+2. Create `current/.write_in_progress` and invalidate any stale
+   `current/.payload.sha`.
+3. Write `progress.json` and `progress_state_machines.json`.
+4. Write `meta.map` with custom display metadata plus `origo.format_version`
    when display metadata exists or the framework format is newer than v1. A
    no-metadata v1 save may omit `meta.map`; the reader maps the missing marker
    to version 1. A framework-reserved `origo.*` key is never exposed as display
    metadata.
-4. For each level, write `snd_scene.json`, `session.json`, and
+5. For each level, write `snd_scene.json`, `session.json`, and
    `session_state_machines.json`. The payload dictionary key must equal the
    level's `LevelId`; level directories not present in the payload are pruned.
-5. Write `current/.payload.sha` with the combined payload + extra/ hash.
-6. Recreate the marker after the payload is complete. The writer deletes and
-   recreates its own marker during this phase; the final state is a protected
-   `current/` so a crash before the snapshot cannot expose an unsnapshotted
-   write.
+6. Write `current/.payload.sha` with the combined payload + extra/ hash while
+   keeping `current/.write_in_progress` continuously in place through Phase 2,
+   so a crash before the snapshot finishes never exposes an unsnapshotted write.
 
 ### Phase 2: Snapshot to save_{id}/
 
@@ -88,7 +89,9 @@ an empty target), and an empty `SaveId` means the target id names the slot.
 4. Atomically rename `save_{id}.tmp/` to `save_{id}/`. If the rename fails, try
    to restore `.bak/` to `save_{id}/`; if rollback also fails, keep `.bak/` and
    report both failures.
-5. After the new snapshot is installed, delete `save_{id}.bak/`.
+5. After the new snapshot is installed, delete `save_{id}.bak/` on a best-effort
+   basis (a transient failure logs a warning without rolling back or sticking
+   the write marker; the next overwrite save or `DeleteSave` cleans it up).
 6. After the snapshot succeeds, delete `current/.write_in_progress`. If the
    snapshot fails, leave the marker in place so the next read of `current/` is
    rejected; the failure is logged and rethrown.
@@ -285,7 +288,7 @@ bool bootstrapped = ctx.Persistence.Lifecycle.IsBootstrapCompleted;
 
 Runtime/save strategy hooks (`IStrategyContext`, `IBeforeSaveContext`) can observe the same state via `ctx.IsPersistenceIdle` and `ctx.GetPendingPersistenceRequestCount()` on `ISndDeferredActions` without orchestrating it. Host/UI code can also subscribe to `ISndSaveOperations.SaveCompleted` / `LoadCompleted` and `ISessionManager.ForegroundSessionChanged` instead of polling:
 
-- `SaveCompleted` and `LoadCompleted` fire only after the workflow succeeds and the pending persistence request count decrements, so `IsPersistenceIdle` is already `true` (when no other requests are queued) and follow-up calls such as `DeleteSave` are permitted directly inside handlers.
+- `SaveCompleted` and `LoadCompleted` fire only after the workflow succeeds and the pending persistence request count decrements, so `IsPersistenceIdle` is already `true` (when no other requests are queued) and follow-up calls such as `DeleteSave` are permitted directly inside handlers. Reentrant `Shutdown()` inside `SaveCompleted` or `LoadCompleted` throws `InvalidOperationException` so callbacks cannot tear down the context mid-notification.
 - `LoadCompleted` receives the loaded slot ID (`"000"` for the initial save, or `""` for a synthetic main-menu entry load).
 - `ForegroundSessionChanged` fires through the unified runtime-lifetime `ISessionManager` facade (`runtime.SessionManager` and `session.SessionManager`) after foreground mount, entity spawn, and topology sync complete (or `null` when the foreground session tears down).
 

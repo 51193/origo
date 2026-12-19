@@ -265,6 +265,7 @@ if [[ $COMPARE_EXIT_CODE -eq 2 ]]; then
   if [[ "${BENCHMARK_RETRY:-0}" != "1" ]]; then
     echo ""
     echo "Benchmark throughput comparison failed; rerunning once to rule out transient noise."
+    rm -f "$RUN_LOG" "$CURRENT_JSON"
     export BENCHMARK_RETRY=1
     exec "$ROOT/scripts/bash/benchmark.sh" "$@"
   fi

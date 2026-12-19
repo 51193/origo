@@ -2,6 +2,7 @@ using System;
 using System.Text.Json;
 using Godot;
 using Origo.Core.Abstractions.Entity;
+using Origo.Core.Abstractions.Lifecycle;
 using Origo.Match3Demo.Logic;
 using Origo.Match3Demo.Logic.Strategies;
 
@@ -34,6 +35,26 @@ public partial class Match3InputController : Node
     {
         ArgumentNullException.ThrowIfNull(entry);
         _entry = entry;
+    }
+
+    /// <inheritdoc />
+    public override void _Ready() =>
+        _entry.Runtime.SessionManager.ForegroundSessionChanged += OnForegroundSessionChanged;
+
+    /// <inheritdoc />
+    public override void _ExitTree() =>
+        _entry.Runtime.SessionManager.ForegroundSessionChanged -= OnForegroundSessionChanged;
+
+    private void OnForegroundSessionChanged(ISessionRun? _)
+    {
+        _selectedTileName = null;
+        _dragTileName = null;
+        _dragStartWorld = Vector2.Zero;
+        _dragCurrentOffset = Vector2.Zero;
+        _dragMoved = false;
+        _dragTriggered = false;
+        _clankedNeighborName = null;
+        PendingTargetSkillId = null;
     }
 
     /// <summary>Triggers an equipped active skill by slot index (0=Q, 1=W, 2=E).</summary>

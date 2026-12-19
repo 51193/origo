@@ -244,6 +244,39 @@ public sealed class ContractHardeningTests
         clonedJagged[0][0] = 77;
         Assert.Equal(1, jagged[0][0]);
 
+        // Boxed TypedData values nested inside object?[] / object[,] must also deep-clone mutable payloads.
+        var boxedInnerArr = new[] { 10, 20 };
+        var boxedInnerDict = new Dictionary<string, string>(StringComparer.Ordinal) { ["x"] = "orig" };
+        var objArray = new object?[]
+        {
+            TypedData.From(boxedInnerArr),
+            TypedData.From(boxedInnerDict),
+            TypedData.From(42)
+        };
+        var matrixInnerArr = new[] { 5, 6 };
+        var objMatrix = new object[,] { { TypedData.From(matrixInnerArr) } };
+        meta.DataMetaData!.Pairs["boxed_arr"] = TypedData.From(objArray);
+        meta.DataMetaData!.Pairs["boxed_mat"] = TypedData.From(objMatrix);
+
+        var boxedClone = meta.DeepClone();
+        var clonedObjArray = (object?[])boxedClone.DataMetaData!.Pairs["boxed_arr"]._ref!;
+        var clonedInnerArr = (int[])((TypedData)clonedObjArray[0]!)._ref!;
+        var clonedInnerDict = (Dictionary<string, string>)((TypedData)clonedObjArray[1]!)._ref!;
+        Assert.NotSame(boxedInnerArr, clonedInnerArr);
+        Assert.NotSame(boxedInnerDict, clonedInnerDict);
+        clonedInnerArr[0] = 999;
+        clonedInnerDict["x"] = "mutated";
+        Assert.Equal(10, boxedInnerArr[0]);
+        Assert.Equal("orig", boxedInnerDict["x"]);
+        Assert.True(((TypedData)clonedObjArray[2]!).TryGetInt32(out var clonedScalar));
+        Assert.Equal(42, clonedScalar);
+
+        var clonedMatrix = (object[,])boxedClone.DataMetaData!.Pairs["boxed_mat"]._ref!;
+        var clonedMatrixArr = (int[])((TypedData)clonedMatrix[0, 0])._ref!;
+        Assert.NotSame(matrixInnerArr, clonedMatrixArr);
+        clonedMatrixArr[0] = 888;
+        Assert.Equal(5, matrixInnerArr[0]);
+
         var builder = new SndMetaFluentBuilder("e2")
             .AddLifecycleStrategy("s.a")
             .AddActiveStrategy("a.a");

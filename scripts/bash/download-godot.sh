@@ -82,13 +82,15 @@ find_godot_binary() {
     local candidate=""
     if [[ "$PLATFORM" == "win64" ]]; then
         # Prefer the console wrapper on Windows so headless stdout/stderr are
-        # attached to the calling shell instead of silently dropped.
-        candidate=$(find "$search_dir" -maxdepth 5 -type f -name "Godot*console*.exe" | head -1)
+        # attached to the calling shell instead of silently dropped. Consume the
+        # full stream via awk rather than piping to head -1 (SIGPIPE under
+        # pipefail) or using GNU-only find -quit (unsupported on macOS BSD find).
+        candidate=$(find "$search_dir" -maxdepth 5 -type f -name "Godot*console*.exe" -print | awk 'NR == 1 { first = $0 } END { if (NR) print first }')
         if [[ -z "$candidate" ]]; then
-            candidate=$(find "$search_dir" -maxdepth 5 -type f -name "Godot*.exe" | head -1)
+            candidate=$(find "$search_dir" -maxdepth 5 -type f -name "Godot*.exe" -print | awk 'NR == 1 { first = $0 } END { if (NR) print first }')
         fi
     else
-        candidate=$(find "$search_dir" -maxdepth 5 -type f -perm -111 -name "Godot*" ! -name "*.pdb" ! -name "*.xml" ! -name "*.dll" ! -name "*.zip" | head -1)
+        candidate=$(find "$search_dir" -maxdepth 5 -type f -perm -111 -name "Godot*" ! -name "*.pdb" ! -name "*.xml" ! -name "*.dll" ! -name "*.zip" -print | awk 'NR == 1 { first = $0 } END { if (NR) print first }')
     fi
     printf '%s\n' "$candidate"
 }

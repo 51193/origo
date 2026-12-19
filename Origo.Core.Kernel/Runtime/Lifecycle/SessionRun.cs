@@ -399,6 +399,18 @@ internal sealed class SessionRun : ISessionRun, IDisposable
             RecordFailure(ex, "SceneHost.RemoveAllEntities");
         }
 
+        // Clear session state machines again after entity/observer teardown so
+        // any machine created during OnUnmounted (for example when fireQuitHooks
+        // is false or no phase guard is bound) releases its strategy-pool refs.
+        try
+        {
+            _sessionScope.StateMachines.Clear();
+        }
+        catch (Exception ex)
+        {
+            RecordFailure(ex, "StateMachines.ClearPostTeardown");
+        }
+
         try
         {
             _pendingSpawns.Clear();
@@ -410,6 +422,16 @@ internal sealed class SessionRun : ISessionRun, IDisposable
             RecordFailure(ex, "ClearSessionState");
         }
 
+        try
+        {
+            if (_sceneHost is IOwningSessionBindable bindable)
+                bindable.ClearOwningSession(this);
+        }
+        catch (Exception ex)
+        {
+            RecordFailure(ex, "SceneHost.ClearOwningSession");
+        }
+
         _disposed = true;
         _disposing = false;
         _logger.Log(LogLevel.Info, _logTag,
@@ -417,9 +439,12 @@ internal sealed class SessionRun : ISessionRun, IDisposable
                 .SetElapsedMs(watch.Elapsed.TotalMilliseconds)
                 .Build($"Disposed SessionRun for level '{LevelId}'."));
 
+        var disposedHandlers = Disposed;
+        Disposing = null;
+        Disposed = null;
         try
         {
-            Disposed?.Invoke();
+            disposedHandlers?.Invoke();
         }
         catch (Exception ex)
         {
@@ -741,6 +766,7 @@ internal sealed class SessionRun : ISessionRun, IDisposable
         TryCleanupStep("state machines", () => _sessionScope.StateMachines.Clear(), failures);
         TryCleanupStep("entities", () => ReleaseAllEntitiesAndClear(false), failures);
         TryCleanupStep("scene host", () => _sceneHost.RemoveAllEntities(), failures);
+        TryCleanupStep("state machines (post-teardown)", () => _sessionScope.StateMachines.Clear(), failures);
         TryCleanupStep("pending spawns", () => _pendingSpawns.Clear(), failures);
         TryCleanupStep("runtime services", () => _runtimeServices.Clear(), failures);
         TryCleanupStep("blackboard", () => _sessionScope.Blackboard.Clear(), failures);

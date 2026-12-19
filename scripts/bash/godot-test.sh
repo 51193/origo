@@ -102,13 +102,18 @@ else
     echo "$GODOT_OUTPUT" | tail -30
 fi
 
-# Node-leak gate: Godot still exits 0 when ObjectDB instances leak, so the
-# script must treat the leak warning as a failure. Test fixtures are expected
-# to free every node they create.
-if [[ "$GODOT_OUTPUT" == *"ObjectDB instances were leaked"* ]]; then
+# Node/resource-leak gate: Godot still exits 0 when ObjectDB instances,
+# resources, or GPU RIDs leak at exit. Match both Godot 4.7.2's real exit
+# diagnostics and legacy wording so leaked fixtures or demo caches fail CI.
+has_godot_exit_leaks() {
+    local output="$1"
+    grep -Eq 'ObjectDB instances were leaked|ObjectDB instances? leaked at exit|resources still in use at exit|RID allocations.*were leaked at exit|[0-9]+ RIDs? of type .* (was|were) leaked|Leaked unsafe reference to (deleted )?object' <<< "$output"
+}
+
+if has_godot_exit_leaks "$GODOT_OUTPUT"; then
     echo ""
-    echo "Integration tests FAILED: Godot reported leaked ObjectDB instances."
-    echo "$GODOT_OUTPUT" | grep -A40 "Leaked instance" || true
+    echo "Integration tests FAILED: Godot reported leaked ObjectDB/resource/RID instances."
+    printf '%s\n' "$GODOT_OUTPUT" | grep -E -A10 'ObjectDB|resources still in use|RID allocations|RIDs? of type|Leaked instance|Leaked unsafe reference' || true
     exit 1
 fi
 
@@ -130,6 +135,11 @@ if [[ $EXIT_CODE -eq 0 ]]; then
     set -e
     printf '%s\n' "$DEMO_OUTPUT"
     require_demo_acceptance_markers "$DEMO_EXIT" "$DEMO_OUTPUT" 2 || exit 1
+    if has_godot_exit_leaks "$DEMO_OUTPUT"; then
+        echo "Evolution Demo smoke FAILED: Godot reported leaked ObjectDB/resource/RID instances." >&2
+        printf '%s\n' "$DEMO_OUTPUT" | grep -E -A10 'ObjectDB|resources still in use|RID allocations|RIDs? of type|Leaked instance|Leaked unsafe reference' >&2 || true
+        exit 1
+    fi
 
     # The Continue path needs a fresh user-data home: with a benchmark save
     # slot the runner takes the benchmark branch and never reaches Continue,
@@ -141,6 +151,11 @@ if [[ $EXIT_CODE -eq 0 ]]; then
     set -e
     printf '%s\n' "$DEMO_CONTINUE_OUTPUT"
     require_demo_continue_markers "$DEMO_CONTINUE_EXIT" "$DEMO_CONTINUE_OUTPUT" 2 || exit 1
+    if has_godot_exit_leaks "$DEMO_CONTINUE_OUTPUT"; then
+        echo "Evolution Demo continue smoke FAILED: Godot reported leaked ObjectDB/resource/RID instances." >&2
+        printf '%s\n' "$DEMO_CONTINUE_OUTPUT" | grep -E -A10 'ObjectDB|resources still in use|RID allocations|RIDs? of type|Leaked instance|Leaked unsafe reference' >&2 || true
+        exit 1
+    fi
 
     echo ""
     echo "Building Match-3 Demo for the headless acceptance smoke..."
@@ -160,8 +175,9 @@ if [[ $EXIT_CODE -eq 0 ]]; then
         echo "Match-3 Demo smoke FAILED: missing MATCH3_SMOKE_OK marker." >&2
         exit 1
     fi
-    if [[ "$MATCH3_OUTPUT" == *"ObjectDB instances were leaked"* ]]; then
-        echo "Match-3 Demo smoke FAILED: Godot reported leaked ObjectDB instances." >&2
+    if has_godot_exit_leaks "$MATCH3_OUTPUT"; then
+        echo "Match-3 Demo smoke FAILED: Godot reported leaked ObjectDB/resource/RID instances." >&2
+        printf '%s\n' "$MATCH3_OUTPUT" | grep -E -A10 'ObjectDB|resources still in use|RID allocations|RIDs? of type|Leaked instance|Leaked unsafe reference' >&2 || true
         exit 1
     fi
 fi

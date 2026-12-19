@@ -90,7 +90,7 @@ internal static class GodotDirectoryOperations
 
             foreach (var file in dir.GetFiles())
             {
-                var fileErr = dir.Remove(PathUtility.Combine(normalizedDir, file));
+                var fileErr = dir.Remove(file);
                 if (fileErr != Error.Ok)
                     throw new IOException($"Failed to delete file '{file}' in '{directoryPath}': {fileErr}");
             }
@@ -117,12 +117,11 @@ internal static class GodotDirectoryOperations
         // previous .bak slot on Windows) do not block subsequent renames.
         var slashPath = normalizedDir.Replace('\\', '/');
         var slash = slashPath.LastIndexOf('/');
-        if (slash < 0)
-            return;
-        var leaf = slashPath[(slash + 1)..];
+        var leaf = slash < 0 ? slashPath : slashPath[(slash + 1)..];
         if (string.IsNullOrEmpty(leaf))
             return;
-        using var parentDir = DirAccess.Open(slashPath[..^leaf.Length]);
+        var parentPath = slash < 0 ? "." : slashPath[..^leaf.Length];
+        using var parentDir = DirAccess.Open(parentPath);
         var removeErr = parentDir?.Remove(leaf) ?? Error.CantOpen;
         if (removeErr != Error.Ok && DirAccess.DirExistsAbsolute(normalizedDir))
         {

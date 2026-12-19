@@ -151,4 +151,63 @@ public class PersistentBlackboardTests
         Assert.True(found);
         Assert.Null(note);
     }
+
+    [Fact]
+    public void PersistentBlackboard_BackupDeleteFailureAfterCommitRename_KeepsMemoryAlignedWithDisk()
+    {
+        var inner = new MemoryFileSystem();
+        var failBakDelete = false;
+        var fs = new HookDeleteFileSystem(inner, path =>
+        {
+            if (failBakDelete && path.EndsWith(".bak.json", System.StringComparison.Ordinal))
+                throw new System.IO.IOException("simulated post-commit .bak.json lock");
+        });
+        var (metaAccess, pathResolver, dataSourceIo, registry) = CreateDeps(fs);
+        var filePath = "user://origo/system.json";
+        var board = new PersistentBlackboard(metaAccess, pathResolver, filePath, dataSourceIo, registry, new Blackboard.Blackboard());
+
+        board.SetValue("score", 10);
+        failBakDelete = true;
+
+        // Post-commit .bak.json delete failure throws, but disk already committed score=20,
+        // so memory must NOT be reverted back to 10.
+        Assert.Throws<System.IO.IOException>(() => board.SetValue("score", 20));
+        Assert.Equal((true, 20), board.TryGet<int>("score"));
+
+        failBakDelete = false;
+        var reloaded = new PersistentBlackboard(metaAccess, pathResolver, filePath, dataSourceIo, registry, new Blackboard.Blackboard());
+        reloaded.LoadFromDisk();
+        Assert.Equal((true, 20), reloaded.TryGet<int>("score"));
+
+        // Same contract for Remove after commit rename.
+        failBakDelete = true;
+        Assert.Throws<System.IO.IOException>(() => board.Remove("score"));
+        Assert.False(board.ContainsKey("score"));
+        failBakDelete = false;
+        reloaded.LoadFromDisk();
+        Assert.False(reloaded.ContainsKey("score"));
+    }
+
+    private sealed class HookDeleteFileSystem(MemoryFileSystem inner, System.Action<string> onDelete) : IFileSystem
+    {
+        public bool Exists(string path) => inner.Exists(path);
+        public bool DirectoryExists(string path) => inner.DirectoryExists(path);
+        public string ReadAllText(string path) => inner.ReadAllText(path);
+        public void WriteAllText(string path, string content, bool overwrite) => inner.WriteAllText(path, content, overwrite);
+        public void Copy(string sourcePath, string destinationPath, bool overwrite) => inner.Copy(sourcePath, destinationPath, overwrite);
+        public System.Collections.Generic.IEnumerable<string> EnumerateFiles(string directoryPath, string searchPattern, bool recursive) =>
+            inner.EnumerateFiles(directoryPath, searchPattern, recursive);
+        public void CreateDirectory(string directoryPath) => inner.CreateDirectory(directoryPath);
+        public void Delete(string path)
+        {
+            onDelete(path);
+            inner.Delete(path);
+        }
+        public string CombinePath(string basePath, string relativePath) => inner.CombinePath(basePath, relativePath);
+        public string GetParentDirectory(string path) => inner.GetParentDirectory(path);
+        public System.Collections.Generic.IEnumerable<string> EnumerateDirectories(string directoryPath) =>
+            inner.EnumerateDirectories(directoryPath);
+        public void Rename(string sourcePath, string destinationPath) => inner.Rename(sourcePath, destinationPath);
+        public void DeleteDirectory(string directoryPath) => inner.DeleteDirectory(directoryPath);
+    }
 }

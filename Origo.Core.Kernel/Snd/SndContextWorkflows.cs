@@ -8,6 +8,7 @@ using Origo.Core.Runtime;
 using Origo.Core.Runtime.Lifecycle;
 using Origo.Core.Save;
 using Origo.Core.Save.Storage;
+using Origo.Core.Snd.Strategy;
 using Origo.Core.StateMachine;
 
 namespace Origo.Core.Snd;
@@ -185,15 +186,7 @@ internal sealed class SndContextWorkflows(SndContext owner)
     private void ValidatePayloadBeforeTeardown(SaveGamePayload payload)
     {
         ArgumentNullException.ThrowIfNull(payload);
-        if (payload.Levels is null)
-            throw new InvalidOperationException(
-                "Save payload is missing required level data (Levels is null). " +
-                "The save payload is malformed and cannot be loaded.");
-
-        if (payload.ProgressNode is null || payload.ProgressNode.IsNull)
-            throw new InvalidOperationException("Save payload missing required ProgressNode.");
-        if (payload.ProgressStateMachinesNode is null || payload.ProgressStateMachinesNode.IsNull)
-            throw new InvalidOperationException("Save payload missing required ProgressStateMachinesNode.");
+        SavePayloadWriter.ValidatePayload(payload);
 
         var progressDict = owner.Runtime.SndWorld.ReadTypedDataMap(payload.ProgressNode);
         var stagedProgress = new Blackboard.Blackboard();
@@ -211,8 +204,9 @@ internal sealed class SndContextWorkflows(SndContext owner)
 
         ProgressRun.ValidatePayloadTopology(topology, payload);
 
-        _ = owner.Runtime.SndWorld.ConverterRegistry.Read<StateMachineContainerPayload>(
+        var progressMachines = owner.Runtime.SndWorld.ConverterRegistry.Read<StateMachineContainerPayload>(
             payload.ProgressStateMachinesNode);
+        ValidateStateMachineContainerPayload(progressMachines, "progress");
 
         foreach (var (levelId, levelPayload) in payload.Levels)
         {
@@ -234,8 +228,9 @@ internal sealed class SndContextWorkflows(SndContext owner)
             var stagedSession = new Blackboard.Blackboard();
             stagedSession.DeserializeAll(sessionDict);
 
-            _ = owner.Runtime.SndWorld.ConverterRegistry.Read<StateMachineContainerPayload>(
+            var sessionMachines = owner.Runtime.SndWorld.ConverterRegistry.Read<StateMachineContainerPayload>(
                 levelPayload.SessionStateMachinesNode);
+            ValidateStateMachineContainerPayload(sessionMachines, $"session '{levelId}'");
 
             if (levelPayload.SndSceneNode.Kind != DataSourceNodeKind.Array)
                 throw new InvalidOperationException("SND scene serialization data must be in array format.");
@@ -245,8 +240,43 @@ internal sealed class SndContextWorkflows(SndContext owner)
         }
     }
 
-    private static void ValidateEntityMetaList(IReadOnlyList<Metadata.SndMetaData> metaList, string levelId)
+    private void ValidateStateMachineContainerPayload(StateMachineContainerPayload? payload, string scope)
     {
+        if (payload?.Machines is null)
+            throw new InvalidOperationException($"StateMachineContainerPayload for {scope} is null or missing machines.");
+
+        var pool = owner.Runtime.SndWorld.StrategyPool;
+        var seenKeys = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var entry in payload.Machines)
+        {
+            if (entry is null)
+                throw new InvalidOperationException($"StateMachineEntry in {scope} cannot be null.");
+            if (string.IsNullOrWhiteSpace(entry.Key))
+                throw new InvalidOperationException($"StateMachineEntry key is required in {scope}.");
+            if (!seenKeys.Add(entry.Key))
+                throw new InvalidOperationException($"Duplicate state machine key '{entry.Key}' in {scope} payload.");
+            if (string.IsNullOrWhiteSpace(entry.PushIndex))
+                throw new InvalidOperationException($"StateMachineEntry '{entry.Key}' in {scope} is missing push index.");
+            if (string.IsNullOrWhiteSpace(entry.PopIndex))
+                throw new InvalidOperationException($"StateMachineEntry '{entry.Key}' in {scope} is missing pop index.");
+            pool.ValidateRegisteredType<StateMachineStrategyBase>(entry.PushIndex);
+            pool.ValidateRegisteredType<StateMachineStrategyBase>(entry.PopIndex);
+
+            if (entry.Stack is null)
+                throw new InvalidOperationException($"StateMachineEntry '{entry.Key}' in {scope} stack is required.");
+            foreach (var state in entry.Stack)
+            {
+                if (string.IsNullOrWhiteSpace(state))
+                    throw new InvalidOperationException(
+                        $"StateMachineEntry '{entry.Key}' in {scope} contains a null or whitespace state name.");
+            }
+        }
+    }
+
+    private void ValidateEntityMetaList(IReadOnlyList<Metadata.SndMetaData> metaList, string levelId)
+    {
+        var pool = owner.Runtime.SndWorld.StrategyPool;
+        var mappings = owner.Runtime.SndWorld.Mappings;
         var seenNames = new HashSet<string>(StringComparer.Ordinal);
         foreach (var meta in metaList)
         {
@@ -266,6 +296,41 @@ internal sealed class SndContextWorkflows(SndContext owner)
                 throw new InvalidOperationException(
                     $"Entity '{meta.Name}' in level '{levelId}' is missing required DataMetaData.");
 
+            foreach (var (nodeKey, resourceId) in meta.NodeMetaData.Pairs)
+            {
+                if (string.IsNullOrWhiteSpace(nodeKey))
+                    throw new InvalidOperationException(
+                        $"Entity '{meta.Name}' in level '{levelId}' contains a null or whitespace node key.");
+                if (string.IsNullOrWhiteSpace(resourceId))
+                    throw new InvalidOperationException(
+                        $"Entity '{meta.Name}' node '{nodeKey}' in level '{levelId}' has an empty resource id.");
+                _ = mappings.ResolveSceneAlias(resourceId);
+            }
+
+            var seenLifecycle = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var index in meta.StrategyMetaData.LifecycleIndices)
+            {
+                if (string.IsNullOrWhiteSpace(index))
+                    throw new InvalidOperationException(
+                        $"Entity '{meta.Name}' in level '{levelId}' contains a null or whitespace lifecycle strategy index.");
+                if (!seenLifecycle.Add(index))
+                    throw new InvalidOperationException(
+                        $"Entity '{meta.Name}' in level '{levelId}' declares duplicate lifecycle strategy '{index}'.");
+                pool.ValidateRegisteredType<LifecycleStrategyBase>(index);
+            }
+
+            var seenActive = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var index in meta.StrategyMetaData.ActiveIndices)
+            {
+                if (string.IsNullOrWhiteSpace(index))
+                    throw new InvalidOperationException(
+                        $"Entity '{meta.Name}' in level '{levelId}' contains a null or whitespace active strategy index.");
+                if (!seenActive.Add(index))
+                    throw new InvalidOperationException(
+                        $"Entity '{meta.Name}' in level '{levelId}' declares duplicate active strategy '{index}'.");
+                pool.ValidateRegisteredType<ActiveStrategyBase>(index);
+            }
+
             foreach (var (key, value) in meta.DataMetaData.Pairs)
             {
                 if (string.IsNullOrWhiteSpace(key))
@@ -275,6 +340,43 @@ internal sealed class SndContextWorkflows(SndContext owner)
                     throw new InvalidOperationException(
                         $"Entity '{meta.Name}' data entry '{key}' in level '{levelId}' contains a null value; " +
                         "entity data values must be non-null.");
+            }
+        }
+
+        // Validate observer bindings in a second pass after every entity name in
+        // the level has been collected so forward references resolve accurately.
+        foreach (var meta in metaList)
+        {
+            var seenObserverBindings = new HashSet<(string Target, string ObserverIndex)>();
+            foreach (var binding in meta.StrategyMetaData!.ObserverIndices)
+            {
+                if (binding is null)
+                    throw new InvalidOperationException(
+                        $"Entity '{meta.Name}' in level '{levelId}' contains a null observer binding.");
+                if (string.IsNullOrWhiteSpace(binding.Target))
+                    throw new InvalidOperationException(
+                        $"Entity '{meta.Name}' in level '{levelId}' contains an observer binding with an empty target.");
+                if (!seenNames.Contains(binding.Target))
+                    throw new InvalidOperationException(
+                        $"Entity '{meta.Name}' in level '{levelId}' declares an observer targeting '{binding.Target}', " +
+                        "but no entity with that name exists in the level.");
+                if (binding.ObserverIndices is null || binding.ObserverIndices.Count == 0)
+                    throw new InvalidOperationException(
+                        $"Entity '{meta.Name}' in level '{levelId}' observer binding for '{binding.Target}' " +
+                        "must contain at least one observer strategy index.");
+
+                foreach (var observerIndex in binding.ObserverIndices)
+                {
+                    if (string.IsNullOrWhiteSpace(observerIndex))
+                        throw new InvalidOperationException(
+                            $"Entity '{meta.Name}' in level '{levelId}' observer binding for '{binding.Target}' " +
+                            "contains a null or whitespace observer strategy index.");
+                    if (!seenObserverBindings.Add((binding.Target, observerIndex)))
+                        throw new InvalidOperationException(
+                            $"Entity '{meta.Name}' in level '{levelId}' declares duplicate observer '{observerIndex}' " +
+                            $"targeting '{binding.Target}'.");
+                    pool.ValidateRegisteredType<ObserverStrategyBase>(observerIndex);
+                }
             }
         }
     }

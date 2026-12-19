@@ -50,6 +50,30 @@ public sealed class RuntimeLifecycleHardeningTests
         }
     }
 
+    [StrategyIndex("test.r2.sm_late_noop")]
+    private sealed class LateNoopSmStrategy : StateMachineStrategyBase;
+
+    [StrategyIndex("test.r2.sm_throw_after_load")]
+    private sealed class ThrowAfterLoadSmStrategy : StateMachineStrategyBase
+    {
+        public override void OnPushAfterLoad(StateMachineStrategyContext context, IStateMachineContext ctx) =>
+            throw new InvalidOperationException("SM_AFTER_LOAD_BOOM");
+    }
+
+    private static readonly AsyncLocal<int> _lateSmCreatedCount = new();
+
+    [StrategyIndex("test.r2.obs_create_sm_on_unmount")]
+    [ObserveData("hp")]
+    private sealed class CreateSmOnUnmountObserver : ObserverStrategyBase
+    {
+        public override void OnDataChanged(ISndEntity self, IStrategyContext ctx, ISndEntity target, string dataKey, TypedData oldValue, TypedData newValue) { }
+        public override void OnUnmounted(ISndEntity self, IStrategyContext ctx, ISndEntity target)
+        {
+            self.OwningSession.SessionStateMachines.CreateOrGet("late_sm", "test.r2.sm_late_noop", "test.r2.sm_late_noop");
+            _lateSmCreatedCount.Value++;
+        }
+    }
+
     [StrategyIndex("test.r2.sm_cascade_pop")]
     private sealed class CascadePopStrategy : StateMachineStrategyBase
     {
@@ -974,6 +998,114 @@ public sealed class RuntimeLifecycleHardeningTests
             host.Runtime.SessionManager.ForegroundSessionChanged -= DirectDisposeSub;
             host.Runtime.SessionManager.ForegroundSessionChanged -= ObserveSub;
         }
+    }
+
+    [Fact]
+    public void SessionRun_DisposeWithoutQuitHooks_ClearsLateStateMachineWithoutPoolLeak_AndDetachesSceneHost()
+    {
+        var fs = new MemoryFileSystem();
+        fs.SeedFile("entry.json",
+            """{ "levels": { "main_menu": { "snd_scene": "res://levels/main_menu.json" } }, "main_menu_level": "main_menu" }""");
+        fs.SeedFile("res://levels/main_menu.json", "[]");
+
+        var logger = new TestLogger();
+        var host = OrigoHost.Create(new OrigoHostOptions
+        {
+            Meta = new OrigoMeta("R2", "0.2.0", "Test"),
+            FileSystem = fs,
+            Logger = logger,
+            SaveRootPath = "root",
+            InitialSaveRootPath = "res://initial",
+            EntryConfigPath = "entry.json",
+            AutoDiscoverStrategies = false
+        });
+        host.Runtime.SndWorld.RegisterStrategy(() => new LateNoopSmStrategy());
+        host.Runtime.SndWorld.RegisterStrategy(() => new ThrowAfterLoadSmStrategy());
+        host.Runtime.SndWorld.RegisterStrategy(() => new CreateSmOnUnmountObserver());
+        host.Bootstrap();
+        host.DriveFrame(0.016);
+
+        // Part 1: DestroySession detaches _owningSession from the scene host.
+        var bgDetach = host.Runtime.SessionManager.CreateBackgroundSession("bg_detach", "lvl_detach");
+        var bgHost = ((SessionRun)bgDetach).SceneHost;
+        host.Runtime.SessionManager.DestroySession("bg_detach");
+        Assert.Throws<InvalidOperationException>(() =>
+            bgHost.CreateEntity(new SndMetaFluentBuilder("orphan").Build()).OwningSession);
+
+        // Part 2: SessionRun.Dispose(fireQuitHooks: false) runs OnUnmounted outside BeforeQuit phase.
+        // CreateSmOnUnmountObserver actually creates "late_sm", and post-teardown StateMachines.Clear()
+        // must release its strategy-pool refcount.
+        _lateSmCreatedCount.Value = 0;
+        var bgNoQuit = host.Runtime.SessionManager.CreateBackgroundSession("bg_no_quit", "lvl_no_quit");
+        var bgTarget = bgNoQuit.Spawn(new SndMetaFluentBuilder("t").SetInt("hp", 10).Build());
+        var bgWatcher = bgNoQuit.Spawn(new SndMetaFluentBuilder("w").Build());
+        bgWatcher.MountObserverStrategy(bgTarget, "test.r2.obs_create_sm_on_unmount");
+        ((SessionRun)bgNoQuit).Dispose(fireQuitHooks: false);
+        Assert.Equal(1, _lateSmCreatedCount.Value);
+
+        // Part 3: SessionRun.ResetAfterLoadFailure() runs when FlushAllAfterLoad throws AFTER
+        // RecoverBindingsFor mounted CreateSmOnUnmountObserver. Unmount watcher on the live foreground
+        // after saving so old-foreground teardown succeeds cleanly and ResetAfterLoadFailure is reached.
+        var fg = host.Runtime.SessionManager.ForegroundSession!;
+        var target = fg.Spawn(new SndMetaFluentBuilder("t").SetInt("hp", 10).Build());
+        var watcher = fg.Spawn(new SndMetaFluentBuilder("w").Build());
+        watcher.MountObserverStrategy(target, "test.r2.obs_create_sm_on_unmount");
+        var sm = fg.SessionStateMachines.CreateOrGet("fail_sm", "test.r2.sm_throw_after_load", "test.r2.sm_late_noop");
+        sm.Push("state_a");
+        host.Context.Persistence.Save.RequestSaveGame("late_sm_fail_load");
+        host.DriveFrame(0.016);
+
+        // Remove observer on live foreground before reload so old-foreground BeforeQuit teardown
+        // does not invoke CreateSmOnUnmountObserver under the BeforeQuit guard.
+        watcher.UnmountObserverStrategy(target, "test.r2.obs_create_sm_on_unmount");
+        _lateSmCreatedCount.Value = 0;
+
+        host.Context.Persistence.Save.RequestLoadGame("late_sm_fail_load");
+        var loadEx = Assert.Throws<InvalidOperationException>(() => host.DriveFrame(0.016));
+        Assert.Contains("SM_AFTER_LOAD_BOOM", loadEx.Message, StringComparison.Ordinal);
+        Assert.Equal(1, _lateSmCreatedCount.Value);
+
+        // Shut down host — SndStrategyPool.LogPoolLeaks() must NOT report any leaked strategy refcounts!
+        host.Dispose();
+        Assert.DoesNotContain(logger.Warnings, w => w.Contains("Strategy leak detected", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ConsoleParserAndHandlers_RejectEmptyQuotedCommandAndBlankKeysWithoutCrashingDriveFrame()
+    {
+        Assert.False(ConsoleCommandParser.TryParse("\"\"", out _, out var emptyErr));
+        Assert.Equal("Empty command.", emptyErr);
+        Assert.False(ConsoleCommandParser.TryParse("\"   \"", out _, out var wsErr));
+        Assert.Equal("Empty command.", wsErr);
+
+        var fs = new MemoryFileSystem();
+        using var host = CreateBootstrappedHost(fs);
+        host.Runtime.SessionManager.ForegroundSession!.Spawn(new SndMetaFluentBuilder("hero").Build());
+
+        var output = new List<string>();
+        host.Context.Runtime.SubscribeConsoleOutput(output.Add);
+
+        Assert.True(host.Context.Runtime.TrySubmitConsoleCommand("bb_set system \"\" val"));
+        Assert.True(host.Context.Runtime.TrySubmitConsoleCommand("entity_set_data hero \"\" 1"));
+        Assert.True(host.Context.Runtime.TrySubmitConsoleCommand("entity_get_data hero \"\""));
+        Assert.True(host.Context.Runtime.TrySubmitConsoleCommand("invoke_strategy hero \"\""));
+
+        // DriveFrame must handle all 4 blank-key commands cleanly without throwing out of the frame loop.
+        host.DriveFrame(0.016);
+
+        Assert.Equal(4, output.Count);
+        Assert.All(output, line => Assert.Contains("cannot be empty", line, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void StateMachineContext_EnqueueBusinessDeferred_ThrowsAfterShutdown()
+    {
+        var fs = new MemoryFileSystem();
+        var host = CreateBootstrappedHost(fs);
+        var smCtx = host.Context.State.StateMachineContext;
+        host.Dispose();
+
+        Assert.Throws<InvalidOperationException>(() => smCtx.EnqueueBusinessDeferred(() => { }));
     }
 
     private sealed class DummyStateMachineContext : IStateMachineContext

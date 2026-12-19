@@ -40,6 +40,11 @@ internal static class ConsoleCommandParser
         }
 
         var command = tokens[0].Text;
+        if (string.IsNullOrWhiteSpace(command))
+        {
+            error = "Empty command.";
+            return false;
+        }
         var rest = tokens.Count > 1 ? tokens.GetRange(1, tokens.Count - 1) : [];
 
         if (StartsWithNamedArgument(rest))

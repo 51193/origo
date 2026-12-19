@@ -16,9 +16,81 @@ namespace Origo.Core.Save.Storage;
 /// </summary>
 internal sealed class DefaultSaveStorageService : ISaveStorageService
 {
+    internal const string ExtraSaveTxBackupDirName = ".extra_save_tx_bak";
+    internal const string ExtraSaveTxRollbackMarkerName = ".extra_save_tx_rollback";
+
     private readonly SaveFileHandle _handle;
 
     internal SaveFileHandle Handle => _handle;
+
+    internal static void RecoverPendingExtraRollback(SaveFileHandle handle) =>
+        RecoverPendingExtraRollback(
+            handle.IoGateway,
+            handle.MetaAccess,
+            handle.PathResolver,
+            handle.SaveRootPath,
+            handle.PathPolicy);
+
+    internal static void RecoverPendingExtraRollback(
+        IDataSourceIoGateway ioGateway,
+        IFileMetaAccess metaAccess,
+        IPathResolver pathResolver,
+        string saveRootPath,
+        ISavePathPolicy pathPolicy)
+    {
+        var rollbackMarkerAbs = pathResolver.CombinePath(saveRootPath, ExtraSaveTxRollbackMarkerName);
+        if (!metaAccess.FileExists(rollbackMarkerAbs))
+            return;
+
+        string mode;
+        using (var markerNode = ioGateway.ReadTree(rollbackMarkerAbs))
+            mode = markerNode.AsString().Trim();
+
+        var isRestore = string.Equals(mode, "restore", StringComparison.Ordinal);
+        var isDelete = string.Equals(mode, "delete", StringComparison.Ordinal);
+        if (!isRestore && !isDelete)
+            throw new InvalidOperationException(
+                $"Corrupt extra-directory rollback marker '{rollbackMarkerAbs}' with unexpected mode '{mode}'. " +
+                "Preserving current/extra/ and backup directory for manual inspection.");
+
+        var currentRel = pathPolicy.GetCurrentDirectory();
+        var extraRel = pathPolicy.GetExtraDirectory(currentRel);
+        var extraAbs = pathResolver.CombinePath(saveRootPath, extraRel);
+        var backupAbs = pathResolver.CombinePath(saveRootPath, ExtraSaveTxBackupDirName);
+
+        if (isRestore)
+        {
+            if (metaAccess.DirectoryExists(backupAbs))
+            {
+                if (metaAccess.DirectoryExists(extraAbs))
+                    metaAccess.DeleteDirectory(extraAbs);
+
+                var parent = pathResolver.GetParentDirectory(extraAbs);
+                if (!string.IsNullOrEmpty(parent) && !metaAccess.DirectoryExists(parent))
+                    metaAccess.CreateDirectory(parent);
+                metaAccess.Rename(backupAbs, extraAbs);
+            }
+            else if (!metaAccess.DirectoryExists(extraAbs))
+            {
+                throw new InvalidOperationException(
+                    $"Pending extra-directory rollback marker '{rollbackMarkerAbs}' requested restore, " +
+                    $"but neither backup '{backupAbs}' nor '{extraAbs}' exists.");
+            }
+            // If backupAbs is already gone and extraAbs exists, the prior rename
+            // succeeded before marker deletion failed; preserve extraAbs and
+            // finish removing the marker below.
+        }
+        else
+        {
+            if (metaAccess.DirectoryExists(extraAbs))
+                metaAccess.DeleteDirectory(extraAbs);
+            if (metaAccess.DirectoryExists(backupAbs))
+                metaAccess.DeleteDirectory(backupAbs);
+        }
+
+        if (metaAccess.FileExists(rollbackMarkerAbs))
+            metaAccess.Delete(rollbackMarkerAbs);
+    }
 
     internal bool HasCaseVariantSlot(string saveId) =>
         SaveStorageFacade.HasCaseVariantSlot(_handle, saveId);
@@ -81,17 +153,27 @@ internal sealed class DefaultSaveStorageService : ISaveStorageService
         SaveGamePayload payload,
         string newSaveId,
         ILogger logger,
-        out bool wroteToCurrent)
+        out bool wroteToCurrent,
+        bool skipPendingExtraRecovery = false,
+        Action? onWriteStarted = null)
     {
         wroteToCurrent = false;
+        ArgumentNullException.ThrowIfNull(logger);
         EnsureNoCaseVariantSlot(newSaveId);
+        SaveStorageFacade.ValidateWriteTargetAndPayload(payload, newSaveId);
+        if (!skipPendingExtraRecovery)
+            RecoverPendingExtraRollback(_handle);
         SaveStorageFacade.WriteSavePayloadToCurrentThenSnapshot(
-            _handle, payload, newSaveId, logger, out wroteToCurrent);
+            _handle, payload, newSaveId, logger, out wroteToCurrent, onWriteStarted);
     }
 
     /// <inheritdoc/>
     public void WriteLevelPayloadOnlyToCurrent(LevelPayload levelPayload)
     {
+        ArgumentNullException.ThrowIfNull(levelPayload);
+        SavePathLayout.ValidateLevelId(levelPayload.LevelId, nameof(levelPayload));
+        SavePayloadWriter.ValidateLevelPayloadNodes(levelPayload);
+
         var currentRel = _handle.PathPolicy.GetCurrentDirectory();
         SavePayloadWriter.EnsureNoCaseVariantLevelDirectory(_handle, currentRel, levelPayload.LevelId);
         SavePayloadWriter.ThrowIfInterruptedWriteMarkerExists(_handle, currentRel);
@@ -181,6 +263,7 @@ internal sealed class DefaultSaveStorageService : ISaveStorageService
     public void SnapshotCurrentToSave(string newSaveId)
     {
         EnsureNoCaseVariantSlot(newSaveId);
+        RecoverPendingExtraRollback(_handle);
         SaveStorageFacade.SnapshotCurrentToSave(_handle, newSaveId);
     }
 
@@ -191,12 +274,15 @@ internal sealed class DefaultSaveStorageService : ISaveStorageService
         var currentAbs = _handle.GetAbsolutePath(currentRel);
         if (_handle.MetaAccess.DirectoryExists(currentAbs))
             _handle.MetaAccess.DeleteDirectory(currentAbs);
+
+        ClearExtraTransactionArtifacts();
     }
 
     /// <inheritdoc/>
     public void RestoreExtraFilesFromSnapshot(string saveId)
     {
         EnsureNoCaseVariantSlot(saveId);
+        ClearExtraTransactionArtifacts();
         var extraDirectoryName = GetExtraDirectoryName(_handle);
         SaveStorageFacade.CopyDirectoryFromSnapshot(
             _handle, saveId, extraDirectoryName, _handle, extraDirectoryName);
@@ -216,12 +302,26 @@ internal sealed class DefaultSaveStorageService : ISaveStorageService
 
         EnsureNoCaseVariantSlot(saveId);
         source.EnsureNoCaseVariantSlot(saveId);
+        ClearExtraTransactionArtifacts();
         SaveStorageFacade.CopyDirectoryFromSnapshot(
             source.Handle,
             saveId,
             GetExtraDirectoryName(source.Handle),
             _handle,
             GetExtraDirectoryName(_handle));
+    }
+
+    private void ClearExtraTransactionArtifacts()
+    {
+        // Delete the rollback marker first so a failure while deleting the
+        // backup directory cannot leave an active marker pointing at a missing backup.
+        var rollbackMarkerAbs = _handle.GetAbsolutePath(ExtraSaveTxRollbackMarkerName);
+        if (_handle.MetaAccess.FileExists(rollbackMarkerAbs))
+            _handle.MetaAccess.Delete(rollbackMarkerAbs);
+
+        var extraBackupAbs = _handle.GetAbsolutePath(ExtraSaveTxBackupDirName);
+        if (_handle.MetaAccess.DirectoryExists(extraBackupAbs))
+            _handle.MetaAccess.DeleteDirectory(extraBackupAbs);
     }
 
     private static string GetExtraDirectoryName(SaveFileHandle handle)

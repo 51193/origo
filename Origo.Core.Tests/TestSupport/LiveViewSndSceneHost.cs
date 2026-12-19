@@ -47,6 +47,12 @@ internal sealed class LiveViewSndSceneHost : ISndSceneHost, ISndContextAttachabl
 
     public void SetOwningSession(ISessionRun session) => _session = session;
 
+    public void ClearOwningSession(ISessionRun session)
+    {
+        if (ReferenceEquals(_session, session))
+            _session = null;
+    }
+
     public ISndEntity CreateEntity(SndMetaData metaData)
     {
         var contexts = _hookContexts

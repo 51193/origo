@@ -35,7 +35,9 @@ DOC_PREFIXES = ("docs/",)
 GODOT_MARKERS = (".godot/", "project.godot", ".tscn", ".tres", ".gd")
 GODOT_SAMPLE_PREFIXES = (
     "samples/EvolutionDemo/Origo.EvolutionDemo/",
+    "samples/EvolutionDemo/Origo.EvolutionDemo.Logic/",
     "samples/Match3Demo/Origo.Match3Demo/",
+    "samples/Match3Demo/Origo.Match3Demo.Logic/",
 )
 
 
@@ -220,7 +222,11 @@ def classify(root: Path, changes: list[Change], base: str) -> dict:
 
     for path in paths:
         normalized = path.replace("\\", "/")
-        if normalized in FULL_PATHS or normalized.startswith((".github/", "scripts/")):
+        if (
+            normalized in FULL_PATHS
+            or normalized.startswith((".github/", "scripts/"))
+            or normalized.endswith((".sh", ".sha512"))
+        ):
             requires_full = True
             reasons.append(f"{normalized} changes the repository-wide contract")
         if normalized.startswith(DOC_PREFIXES):
@@ -270,8 +276,8 @@ def classify(root: Path, changes: list[Change], base: str) -> dict:
     if not paths:
         reasons.append("no tracked or working-tree changes; run scripts/bash/check.sh full explicitly")
         requires_full = True
-    if not selected and paths:
-        reasons.append("no test project is attributable; use full for a complete answer")
+    if not selected and not additional and paths:
+        reasons.append("no test project or gate is attributable; use full for a complete answer")
         requires_full = True
     return {
         "schemaVersion": 1,
@@ -393,8 +399,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if plan["requiresFull"]:
         raise RuntimeError(f"plan is stale, unknown, or repository-wide; stop and run {full_gate_hint()} explicitly")
-    if not plan["selectedProjects"]:
-        raise RuntimeError(f"affected found no test projects; run {full_gate_hint()} explicitly")
+    if not plan["selectedProjects"] and not plan["additionalGates"]:
+        raise RuntimeError(f"affected found no test projects or gates; run {full_gate_hint()} explicitly")
     for project in plan["selectedProjects"]:
         run_test_project(root, project, "Category!=Benchmark", coverage=True)
     if "godot" in plan["additionalGates"]:

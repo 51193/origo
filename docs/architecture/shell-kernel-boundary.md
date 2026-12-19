@@ -96,7 +96,8 @@ capability groups:
   `StrategyIndexAttribute`, `ObserveDataAttribute`, `IStrategyHookContext`,
   `IStrategyContext`, `IBeforeSaveContext`, `IBeforeQuitContext`,
   `IStrategyContentReadAccess`, `ISndArchiveReadAccess`,
-  `ISndArchiveFileAccess`, `ActiveStrategyResult`, `ActiveStrategyResults`, and strategy extensions;
+  `ISndArchiveFileAccess`, `ActiveStrategyResult`, `ActiveStrategyResults`,
+  `ActiveStrategyResultJsonConverter`, and strategy extensions;
 - data and metadata: `TypedData`, `SndMetaData`, node/strategy/data metadata,
   `SndMetaFluentBuilder`, `DataSourceNode`, and data-source contracts;
 - persistence and files: `ISndSaveOperations`, `ISndLifecycleOperations`,
@@ -109,11 +110,12 @@ capability groups:
 - ConsoleBridge: `ConsoleBridgeServer`, `ConsoleBridgeOptions`.
 
 Concrete value types and interface members follow the public surface of
-`Origo.Core.Contracts` and the shell assemblies. Every public type and member is
-classified as a shell contract, tooling extension, kernel implementation, or
-test-only before the contract is frozen. The current exports are listed in
-[shell-api-classification](shell-api-baseline.md); kernel
-implementation and test-only types do not enter the shell compilation surface.
+`Origo.Core.Contracts` and the shell assemblies. The tracked public surface is
+governed by the Roslyn metadata inventory in
+`tools/ApiInventoryTool/shell-api-baseline.json` (documented in
+[shell-api-baseline](shell-api-baseline.md) and rendered to
+[contract-api.md](../generated/contract-api.md)); kernel implementation and
+test-only types do not enter the shell compilation surface.
 
 ### TypedData registration scope
 

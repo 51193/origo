@@ -32,7 +32,7 @@ internal sealed class SndContextStateMachineContext(SndContext owner) : IStateMa
 
     /// <inheritdoc/>
     public void EnqueueBusinessDeferred(Action action) =>
-        owner.Runtime.EnqueueBusinessDeferred(action);
+        owner.RuntimeFacet.EnqueueBusinessDeferred(action);
 
     /// <inheritdoc/>
     public int GetPendingPersistenceRequestCount() =>

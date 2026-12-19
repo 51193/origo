@@ -191,4 +191,25 @@ public class GodotDirectoryOperationsIntegrationTests
         using var da = DirAccess.Open("user://");
         da!.Remove("test_dir_hidden_enum");
     }
+
+    [IntegrationTest(Description = "DeleteRecursive removes a single-segment relative directory and its contents")]
+    public void DeleteRecursive_SingleSegmentRelativePath_RemovesDirectory()
+    {
+        var dir = $"origo_single_seg_del_{System.Guid.NewGuid():N}";
+        GodotDirectoryOperations.Create(dir);
+        try
+        {
+            GodotFileOperations.WriteAllText($"{dir}/probe.txt", "ok", overwrite: true);
+            GodotDirectoryOperations.DeleteRecursive(dir);
+
+            IntegrationTestRunner.Assert(
+                !GodotDirectoryOperations.Exists(dir),
+                "Single-segment relative directory container should be removed after DeleteRecursive.");
+        }
+        finally
+        {
+            if (System.IO.Directory.Exists(dir))
+                System.IO.Directory.Delete(dir, recursive: true);
+        }
+    }
 }

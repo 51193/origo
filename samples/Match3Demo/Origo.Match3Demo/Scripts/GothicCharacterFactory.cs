@@ -56,10 +56,25 @@ public static class GothicCharacterFactory
     private static readonly Dictionary<string, Texture2D?> _spriteCache = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, ImageTexture?> _roughnessCache = new(StringComparer.Ordinal);
 
+    /// <summary>Releases all statically cached sprite and roughness textures.</summary>
+    public static void ClearCache()
+    {
+        foreach (var tex in _spriteCache.Values)
+            if (tex is not null && GodotObject.IsInstanceValid(tex))
+                tex.Dispose();
+        _spriteCache.Clear();
+
+        foreach (var tex in _roughnessCache.Values)
+            if (tex is not null && GodotObject.IsInstanceValid(tex))
+                tex.Dispose();
+        _roughnessCache.Clear();
+    }
+
     /// <summary>Loads and caches a texture from <c>res://Assets/Sprites/</c>.</summary>
     public static Texture2D? LoadSpriteTexture(string fileName)
     {
-        if (_spriteCache.TryGetValue(fileName, out var cached))
+        if (_spriteCache.TryGetValue(fileName, out var cached)
+            && (cached is null || GodotObject.IsInstanceValid(cached)))
             return cached;
 
         var resPath = $"res://Assets/Sprites/{fileName}";
@@ -558,7 +573,8 @@ public static class GothicCharacterFactory
     private static ImageTexture? GetOrBuildRoughnessTexture(string prefix, float minRough, float maxRough)
     {
         var key = $"{prefix}_{minRough:F2}_{maxRough:F2}";
-        if (_roughnessCache.TryGetValue(key, out var cached))
+        if (_roughnessCache.TryGetValue(key, out var cached)
+            && (cached is null || GodotObject.IsInstanceValid(cached)))
             return cached;
 
         var albedo = LoadSpriteTexture($"{prefix}_albedo.png");

@@ -12,4 +12,11 @@ internal interface IOwningSessionBindable
     /// <summary>Binds the session that owns this host.</summary>
     /// <param name="session">The owning session.</param>
     void SetOwningSession(ISessionRun session);
+
+    /// <summary>
+    ///     Detaches <paramref name="session" /> if it is still the bound owning
+    ///     session, preventing disposed sessions from being retained on the host.
+    /// </summary>
+    /// <param name="session">The session being disposed.</param>
+    void ClearOwningSession(ISessionRun session);
 }

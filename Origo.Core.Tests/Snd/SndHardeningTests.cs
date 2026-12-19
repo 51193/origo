@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using Origo.Core.Abstractions.Entity;
+using Origo.Core.Abstractions.Lifecycle;
 using Origo.Core.Abstractions.Node;
 using Origo.Core.Logging;
 using Origo.Core.Snd;
@@ -42,6 +43,16 @@ public sealed class SndHardeningTests
 
     [StrategyIndex("test.r3.open_generic")]
     private sealed class OpenGenericStrategy<T> : LifecycleStrategyBase;
+
+    [StrategyIndex("test.r3.zero_key_observer")]
+    private sealed class ZeroKeyObserver : ObserverStrategyBase
+    {
+        public override void OnDataChanged(
+            ISndEntity self, IStrategyContext ctx, ISndEntity target,
+            string dataKey, TypedData oldValue, TypedData newValue)
+        {
+        }
+    }
 
     private static OrigoHost CreateHost(MemoryFileSystem fs, Action<OrigoHost>? register = null)
     {
@@ -295,5 +306,158 @@ public sealed class SndHardeningTests
         Assert.Throws<KeyNotFoundException>(() => manager.Recover(meta));
         Assert.Equal(["body"], freed);
         Assert.Empty(manager.GetNodeNames());
+    }
+
+    [Fact]
+    public void ObserverTopology_MountZeroKeyObserverOnTornDownEntity_RejectsSameSessionCoreAndWrapperEntities()
+    {
+        var fs = new MemoryFileSystem();
+        using var host = CreateHost(fs, h => h.Runtime.SndWorld.RegisterStrategy(() => new ZeroKeyObserver()));
+
+        // 1. Same-session torn-down SndEntity target (IsPendingKill == false, OwningSession matches live):
+        //    must hit ObserverTopology.Mount's torn-down guard, not cross-session mismatch.
+        var fg = host.Runtime.SessionManager.ForegroundSession!;
+        var live = fg.Spawn(new SndMetaFluentBuilder("Live").Build());
+        var tornSameSession = fg.Spawn(new SndMetaFluentBuilder("TornSameSession").Build());
+        ((IEntityLifecycle)tornSameSession).TeardownOnly();
+
+        Assert.False(tornSameSession.IsPendingKill);
+        var targetEx = Assert.Throws<InvalidOperationException>(() =>
+            live.MountObserverStrategy(tornSameSession, "test.r3.zero_key_observer"));
+        Assert.Contains("torn down", targetEx.Message, StringComparison.OrdinalIgnoreCase);
+
+        // 2. Direct ObserverTopology.Mount with torn-down observer or adapter-style DelegatingSndEntity wrapper
+        //    (mimicking GodotSndEntity wrapping SndEntity) must also reject via IEntityLifecycle.IsTornDown.
+        var logger = NullLogger.Instance;
+        var rt = TestFactory.CreateRuntime(logger, new TestSndSceneHost(), new TypeStringMapping(), new Blackboard.Blackboard(), fs);
+        rt.SndWorld.RegisterStrategy(() => new ZeroKeyObserver());
+        rt.SndWorld.StrategyPool.SealRegistration();
+
+        var topology = new ObserverTopology(rt.SndWorld.StrategyPool, logger);
+        topology.BindContext(NullSndContext.Instance);
+        var contexts = ((ISndHookContextSource)NullSndContext.Instance).HookContexts;
+
+        var rawLive = rt.SndWorld.CreateEntity(new NullNodeFactory(), contexts, logger, topology);
+        rawLive.Name = "RawLive";
+        var rawTorn = rt.SndWorld.CreateEntity(new NullNodeFactory(), contexts, logger, topology);
+        rawTorn.Name = "RawTorn";
+        var liveWrapper = new DelegatingSndEntity(rawLive);
+        var tornWrapper = new DelegatingSndEntity(rawTorn);
+        ((IEntityLifecycle)tornWrapper).TeardownOnly();
+
+        Assert.False(tornWrapper.IsPendingKill);
+        var wrapperTargetEx = Assert.Throws<InvalidOperationException>(() =>
+            topology.Mount(liveWrapper, tornWrapper, "test.r3.zero_key_observer"));
+        Assert.Contains("torn down", wrapperTargetEx.Message, StringComparison.OrdinalIgnoreCase);
+
+        var wrapperObserverEx = Assert.Throws<InvalidOperationException>(() =>
+            topology.Mount(tornWrapper, liveWrapper, "test.r3.zero_key_observer"));
+        Assert.Contains("torn down", wrapperObserverEx.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void ObserverTopology_MountZeroKeyObserverOnNonSubscribableTarget_RejectsWithoutPoolLeak()
+    {
+        var fs = new MemoryFileSystem();
+        using var host = CreateHost(fs, h => h.Runtime.SndWorld.RegisterStrategy(() => new ZeroKeyObserver()));
+        var fg = host.Runtime.SessionManager.ForegroundSession!;
+        var live = fg.Spawn(new SndMetaFluentBuilder("Live").Build());
+        var target = fg.Spawn(new SndMetaFluentBuilder("Target").Build());
+
+        var pool = ((SndWorld)host.Runtime.SndWorld).StrategyPool;
+
+        // 1. ReadOnlySndEntity (wrapped by ReadOnlySceneAccess) implements only ISndEntity, not ISndEntityRawSubscription.
+        var readOnlyScene = new Origo.Core.Save.Meta.ReadOnlySceneAccess(fg);
+        var readOnlyTarget = readOnlyScene.FindByName("Target")!;
+        var readOnlyEx = Assert.Throws<InvalidOperationException>(() =>
+            live.MountObserverStrategy(readOnlyTarget, "test.r3.zero_key_observer"));
+        Assert.Contains("ISndEntityRawSubscription", readOnlyEx.Message, StringComparison.Ordinal);
+
+        // 2. Plain DummySndEntity (also non-ISndEntityRawSubscription) must fail fast without leaking pool refcount.
+        var dummyTarget = new DummySndEntity("DummyTarget");
+        var dummyEx = Assert.Throws<InvalidOperationException>(() =>
+            live.MountObserverStrategy(dummyTarget, "test.r3.zero_key_observer"));
+        Assert.Contains("ISndEntityRawSubscription", dummyEx.Message, StringComparison.Ordinal);
+
+        // Pool refcount must remain 0 (ReleaseStrategy throws when not acquired).
+        Assert.Throws<InvalidOperationException>(() => pool.ReleaseStrategy("test.r3.zero_key_observer"));
+
+        // Verify valid target still mounts and unmounts cleanly with refcount returning to 0.
+        live.MountObserverStrategy(target, "test.r3.zero_key_observer");
+        live.UnmountObserverStrategy(target, "test.r3.zero_key_observer");
+        Assert.Throws<InvalidOperationException>(() => pool.ReleaseStrategy("test.r3.zero_key_observer"));
+    }
+
+    [Fact]
+    public void ObserverTopology_MountOnTornDownEntityWhoseIsPendingKillThrows_ReportsTornDown()
+    {
+        var fs = new MemoryFileSystem();
+        var logger = NullLogger.Instance;
+        var rt = TestFactory.CreateRuntime(logger, new TestSndSceneHost(), new TypeStringMapping(), new Blackboard.Blackboard(), fs);
+        rt.SndWorld.RegisterStrategy(() => new ZeroKeyObserver());
+        rt.SndWorld.StrategyPool.SealRegistration();
+
+        var topology = new ObserverTopology(rt.SndWorld.StrategyPool, logger);
+        topology.BindContext(NullSndContext.Instance);
+        var contexts = ((ISndHookContextSource)NullSndContext.Instance).HookContexts;
+
+        var live = rt.SndWorld.CreateEntity(new NullNodeFactory(), contexts, logger, topology);
+        live.Name = "Live";
+        var released = new ReleasedLikeEntity("ReleasedGodotLike");
+
+        var targetEx = Assert.Throws<InvalidOperationException>(() =>
+            topology.Mount(live, released, "test.r3.zero_key_observer"));
+        Assert.Contains("torn down", targetEx.Message, StringComparison.OrdinalIgnoreCase);
+
+        var observerEx = Assert.Throws<InvalidOperationException>(() =>
+            topology.Mount(released, live, "test.r3.zero_key_observer"));
+        Assert.Contains("torn down", observerEx.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    ///     Mimics a released <c>GodotSndEntity</c>: <see cref="IEntityLifecycle.IsTornDown"/>
+    ///     returns <c>true</c> while <see cref="ISndEntity.IsPendingKill"/> throws because the
+    ///     backing Core entity was cleared on detach.
+    /// </summary>
+    private sealed class ReleasedLikeEntity(string name) : ISndEntity, IEntityLifecycle, ISndEntityRawSubscription
+    {
+        public string Name => name;
+        public bool IsPendingKill => throw new InvalidOperationException("Entity has been released from manager.");
+        public ISessionRun OwningSession => throw new InvalidOperationException("No backing entity.");
+        bool IEntityLifecycle.IsTornDown => true;
+
+        public void SetData<T>(string key, T value) => throw new NotSupportedException();
+        public T GetData<T>(string key) where T : notnull => throw new NotSupportedException();
+        public (bool found, T? value) TryGetData<T>(string key) => throw new NotSupportedException();
+        public bool RemoveData(string key) => throw new NotSupportedException();
+        public bool ContainsData(string key) => throw new NotSupportedException();
+        public IReadOnlyCollection<string> GetDataKeys() => throw new NotSupportedException();
+        public INodeHandle GetNode(string key) => throw new NotSupportedException();
+        public IReadOnlyCollection<string> GetNodeNames() => throw new NotSupportedException();
+        public void AddStrategy(string index) => throw new NotSupportedException();
+        public void RemoveStrategy(string index) => throw new NotSupportedException();
+        public bool HasStrategy(string index) => throw new NotSupportedException();
+        public void AddActiveStrategy(string index) => throw new NotSupportedException();
+        public void RemoveActiveStrategy(string index) => throw new NotSupportedException();
+        public bool HasActiveStrategy(string index) => throw new NotSupportedException();
+        public object? InvokeStrategy(string strategyIndex, object? input = null) => throw new NotSupportedException();
+        public void SetTransient<T>(string key, T value) where T : notnull => throw new NotSupportedException();
+        public bool TryGetTransient<T>(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out T? value) => throw new NotSupportedException();
+        public bool RemoveTransient(string key) => throw new NotSupportedException();
+        public void MountObserverStrategy(ISndEntity target, string observerIndex) => throw new NotSupportedException();
+        public void UnmountObserverStrategy(ISndEntity target, string observerIndex) => throw new NotSupportedException();
+        public bool HasObserverStrategy(ISndEntity target, string observerIndex) => throw new NotSupportedException();
+        void ISndEntityRawSubscription.SubscribeDataRaw(string key, Action<ISndEntity, TypedData, TypedData> callback, Func<ISndEntity, TypedData, TypedData, bool>? filter) => throw new NotSupportedException();
+        void ISndEntityRawSubscription.UnsubscribeDataRaw(string key, Action<ISndEntity, TypedData, TypedData> callback) => throw new NotSupportedException();
+        void IEntityLifecycle.RecoverForLifecycle(SndMetaData metaData) => throw new NotSupportedException();
+        void IEntityLifecycle.FireAfterSpawnHooks() => throw new NotSupportedException();
+        void IEntityLifecycle.FireAfterLoadHooks() => throw new NotSupportedException();
+        void IEntityLifecycle.FireBeforeSaveHooks(IBeforeSaveContext context) => throw new NotSupportedException();
+        void IEntityLifecycle.FireBeforeQuitHooks() => throw new NotSupportedException();
+        void IEntityLifecycle.FireBeforeDeadHooks() => throw new NotSupportedException();
+        void IEntityLifecycle.ReleaseStrategiesOnly() => throw new NotSupportedException();
+        void IEntityLifecycle.TeardownOnly() => throw new NotSupportedException();
+        void IEntityLifecycle.TeardownObserverBindings() => throw new NotSupportedException();
+        SndMetaData IEntityLifecycle.BuildMetaData() => throw new NotSupportedException();
     }
 }

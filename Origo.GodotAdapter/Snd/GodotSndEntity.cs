@@ -208,6 +208,8 @@ internal partial class GodotSndEntity : Node, ISndEntity, IEntityLifecycle, ISnd
 
     void IEntityLifecycle.FireBeforeQuitHooks() => ((IEntityLifecycle)Entity).FireBeforeQuitHooks();
 
+    bool IEntityLifecycle.IsTornDown => _releasedFromManager || (_entity?.IsTornDown ?? false);
+
     void IEntityLifecycle.FireBeforeDeadHooks() => ((IEntityLifecycle)Entity).FireBeforeDeadHooks();
 
     void IEntityLifecycle.ReleaseStrategiesOnly() => ((IEntityLifecycle)Entity).ReleaseStrategiesOnly();

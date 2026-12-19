@@ -306,6 +306,22 @@ if ! grep -q "CORE_CONSUMER_STARTUP_OK" <<<"$CORE_STARTUP_OUTPUT"; then
 fi
 echo "$CORE_STARTUP_OUTPUT" | grep "CORE_CONSUMER_STARTUP_OK"
 
+cp "$CORE_CONSUMER_DIR/AnalyzerDeliveryProbe.cs.template" "$CORE_CONSUMER_DIR/AnalyzerDeliveryProbe.cs"
+set +e
+CORE_ANALYZER_OUTPUT=$(cd "$CORE_CONSUMER_DIR" && dotnet build OrigoCorePackageConsumer.csproj \
+    --no-restore --configuration Release -warnaserror \
+    -p:OrigoShellPackageVersion="$VERSION" 2>&1)
+CORE_ANALYZER_EXIT=$?
+set -e
+rm -f "$CORE_CONSUMER_DIR/AnalyzerDeliveryProbe.cs"
+if [[ $CORE_ANALYZER_EXIT -eq 0 ]]; then
+    FAIL "Core-only transitive analyzer probe unexpectedly succeeded; Origo.SourceGeneration did not flow transitively through Origo.Core."
+fi
+if ! grep -q "ORIGOSG007" <<<"$CORE_ANALYZER_OUTPUT"; then
+    echo "$CORE_ANALYZER_OUTPUT" | tail -20
+    FAIL "Core-only transitive analyzer probe failed without the expected ORIGOSG007 diagnostic."
+fi
+
 cp "$CORE_CONSUMER_DIR/KernelLeakProbe.cs.template" "$CORE_CONSUMER_DIR/KernelLeakProbe.cs"
 set +e
 CORE_PROBE_OUTPUT=$(cd "$CORE_CONSUMER_DIR" && dotnet build OrigoCorePackageConsumer.csproj \

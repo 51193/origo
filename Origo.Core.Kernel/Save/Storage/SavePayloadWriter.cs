@@ -56,7 +56,9 @@ internal static class SavePayloadWriter
     {
         ArgumentNullException.ThrowIfNull(payload);
         ValidateStrictProgressPayload(payload.ProgressNode, payload.ProgressStateMachinesNode);
-        if (payload.Levels is null || !payload.Levels.TryGetValue(payload.ActiveLevelId, out _))
+        if (payload.Levels is null
+            || string.IsNullOrWhiteSpace(payload.ActiveLevelId)
+            || !payload.Levels.TryGetValue(payload.ActiveLevelId, out _))
             throw new InvalidOperationException(
                 $"Active level '{payload.ActiveLevelId}' not found in SaveGamePayload.");
 
@@ -67,6 +69,7 @@ internal static class SavePayloadWriter
             if (!string.Equals(level.Key, level.Value.LevelId, StringComparison.Ordinal))
                 throw new InvalidOperationException(
                     $"Level payload dictionary key '{level.Key}' does not match LevelId '{level.Value.LevelId}'.");
+            SavePathLayout.ValidateLevelId(level.Key, nameof(payload));
             ValidateLevelPayloadNodes(level.Value);
         }
     }
@@ -120,8 +123,17 @@ internal static class SavePayloadWriter
     public static void WriteToCurrent(
         SaveFileHandle handle,
         SaveGamePayload payload,
-        bool keepTransactionMarker = false)
+        bool keepTransactionMarker = false) =>
+        WriteToCurrent(handle, payload, keepTransactionMarker, out _);
+
+    internal static string WriteToCurrent(
+        SaveFileHandle handle,
+        SaveGamePayload payload,
+        bool keepTransactionMarker,
+        out bool wroteMarker,
+        Action? onWriteStarted = null)
     {
+        wroteMarker = false;
         ArgumentNullException.ThrowIfNull(handle);
         ArgumentNullException.ThrowIfNull(payload);
 
@@ -135,6 +147,8 @@ internal static class SavePayloadWriter
         EnsureNoCaseVariantLevelDirectories(handle, currentRel, payload.Levels.Keys);
 
         var markerAbs = WriteCheckpointMarker(handle, currentRel);
+        wroteMarker = true;
+        onWriteStarted?.Invoke();
         InvalidateCurrentPayloadSha(handle, currentRel);
 
         WriteProgressFilesToCurrent(
@@ -158,6 +172,8 @@ internal static class SavePayloadWriter
 
         if (!keepTransactionMarker)
             handle.MetaAccess.Delete(markerAbs);
+
+        return markerAbs;
     }
 
     internal static void EnsureNoCaseVariantLevelDirectory(
@@ -230,7 +246,7 @@ internal static class SavePayloadWriter
         LevelPayload level,
         bool overwrite = true) => WriteLevelPayload(handle, baseDirectoryRel, level, overwrite);
 
-    private static void ValidateLevelPayloadNodes(LevelPayload level)
+    internal static void ValidateLevelPayloadNodes(LevelPayload level)
     {
         if (level.SndSceneNode is null || level.SndSceneNode.IsNull)
             throw new InvalidOperationException(

@@ -64,6 +64,19 @@ internal sealed class ObserverTopology
             throw new ArgumentException("Observer strategy index cannot be null or whitespace.", nameof(observerIndex));
         var ctx = RequireContext();
 
+        if (target is not ISndEntityRawSubscription rawTarget)
+            throw new InvalidOperationException(
+                $"Target entity '{target.Name}' does not support observer subscriptions ({nameof(ISndEntityRawSubscription)}).");
+
+        // Check IsTornDown before IsPendingKill: engine wrappers such as
+        // GodotSndEntity report IsTornDown=true after manager release while
+        // IsPendingKill throws once the backing Core entity has been cleared.
+        if (observer is IEntityLifecycle { IsTornDown: true })
+            throw new InvalidOperationException(
+                $"Observer entity '{observer.Name}' has been torn down and cannot mount observer strategies.");
+        if (target is IEntityLifecycle { IsTornDown: true })
+            throw new InvalidOperationException(
+                $"Target entity '{target.Name}' has been torn down; observer strategies cannot be mounted on it.");
         if (observer.IsPendingKill)
             throw new InvalidOperationException(
                 $"Observer entity '{observer.Name}' is pending kill and cannot mount observer strategies.");
@@ -118,7 +131,7 @@ internal sealed class ObserverTopology
                 var targetCapture = target;
                 void wrappedCb(ISndEntity t, TypedData o, TypedData n) =>
                     strategyCapture.OnDataChanged(observerCapture, ctx, targetCapture, key, o, n);
-                ((ISndEntityRawSubscription)target).SubscribeDataRaw(key, wrappedCb, null);
+                rawTarget.SubscribeDataRaw(key, wrappedCb, null);
                 entry.DataWrappers[key] = wrappedCb;
             }
 
@@ -150,7 +163,7 @@ internal sealed class ObserverTopology
                 {
                     try
                     {
-                        ((ISndEntityRawSubscription)target).UnsubscribeDataRaw(key, wrapper);
+                        rawTarget.UnsubscribeDataRaw(key, wrapper);
                     }
                     catch (Exception unsubEx)
                     {

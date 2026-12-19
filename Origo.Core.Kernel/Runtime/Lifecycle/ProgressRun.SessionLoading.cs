@@ -633,6 +633,10 @@ internal sealed partial class ProgressRun
         {
             if (string.Equals(descriptor.Key, ISessionManager.ForegroundKey, StringComparison.Ordinal))
                 hasForeground = true;
+            else
+                SavePathLayout.ValidateToken(descriptor.Key, nameof(descriptor.Key), "session topology token");
+
+            SavePathLayout.ValidateLevelId(descriptor.LevelId, nameof(descriptor.LevelId));
 
             if (!referencedLevels.Add(descriptor.LevelId))
                 throw new InvalidOperationException(

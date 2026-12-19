@@ -348,6 +348,9 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
         }
     }
 
+    /// <inheritdoc/>
+    public bool IsTornDown => _tornDown;
+
     private void ThrowIfTornDown()
     {
         if (_tornDown)

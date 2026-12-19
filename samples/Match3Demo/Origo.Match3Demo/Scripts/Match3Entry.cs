@@ -52,6 +52,16 @@ public partial class Match3Entry : OrigoDefaultEntry
     }
 
     /// <inheritdoc />
+    public override void _ExitTree()
+    {
+        base._ExitTree();
+        TileVfxLibrary.ClearCache();
+        BattleVfxLibrary.ClearCache();
+        GemMeshLibrary.ClearCache();
+        GothicCharacterFactory.ClearCache();
+    }
+
+    /// <inheritdoc />
     protected override void ConfigureSaveMetadataContributors(ISndContext context)
     {
         ArgumentNullException.ThrowIfNull(context);

@@ -9,7 +9,7 @@
 `docs/` is the Origo framework's architecture, rationale, and usage manual, maintained alongside the source code in the same repository. Its goal is to preserve **contracts, boundaries, and `Why / Why not` design intent** that cannot be inferred from a single source file, while delegating compilable signatures and method-level test inventories to machine-checked sources of truth:
 
 - **Public shell signatures**: generated from `tools/ApiInventoryTool/shell-api-baseline.json` into [contract-api.md](generated/contract-api.md) (`bash scripts/bash/docs.sh generate`) and backed by XML `<summary>` comments enforced by `ApiDocumentationGuardrailTests`.
-- **Exported type ownership**: verified against `Assembly.GetExportedTypes()` in [shell-api-baseline.md](architecture/shell-api-baseline.md).
+- **Exported shell surface**: verified by `bash scripts/bash/api-inventory.sh` against `tools/ApiInventoryTool/shell-api-baseline.json` (see [shell-api-baseline.md](architecture/shell-api-baseline.md)).
 - **Per-method test inventories**: owned directly by `[Fact]` / `[Theory]` methods in `*.Tests/*.cs` (plus the count-checked class table in `docs/Origo.GodotAdapter.Integration.Tests/README.md`).
 
 Do not duplicate full public signature tables or per-`[Fact]` test method tables into hand-written Markdown where they can silently drift.
@@ -51,7 +51,7 @@ English documentation is the single maintained language for `docs/`. Every narra
 
 ### Situations Requiring Documentation Update
 
-1. **Public shell API addition, removal, or signature change** → regenerate the API baseline (`bash scripts/bash/api-inventory.sh generate`), update [shell-api-baseline.md](architecture/shell-api-baseline.md) if exported types changed, regenerate [contract-api.md](generated/contract-api.md) (`bash scripts/bash/docs.sh generate`), and update affected usage/design prose.
+1. **Public shell API addition, removal, or signature change** → regenerate the API baseline (`bash scripts/bash/api-inventory.sh generate`), regenerate [contract-api.md](generated/contract-api.md) (`bash scripts/bash/docs.sh generate`), and update affected usage/design prose (plus [shell-api-baseline.md](architecture/shell-api-baseline.md) if gate rules changed).
 2. **Subsystem addition, removal, rename, or inter-module dependency change** → update the affected package/subsystem `README.md` and cross-links.
 3. **Design decision, lifecycle/ordering invariant, or collaboration contract change** → update the `Design Decisions` or contract section of the owning subsystem entry (or `docs/architecture/`).
 4. **Config key, host option, or console command change** → update the relevant subsystem entry and `docs/usage/`.

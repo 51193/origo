@@ -72,6 +72,18 @@ internal sealed class SndStrategyPool
 
     internal bool IsRegistered(string index) => _factories.ContainsKey(index);
 
+    internal void ValidateRegisteredType<TBase>(string index) where TBase : BaseStrategy
+    {
+        if (string.IsNullOrWhiteSpace(index))
+            throw new ArgumentException("Strategy index cannot be null or whitespace.", nameof(index));
+        if (!_factories.TryGetValue(index, out var registration))
+            throw new InvalidOperationException($"Strategy factory for '{index}' not found.");
+        if (!typeof(TBase).IsAssignableFrom(registration.StrategyType))
+            throw new InvalidOperationException(
+                $"Strategy '{index}' registered type '{registration.StrategyType.FullName}' " +
+                $"is not assignable to '{typeof(TBase).FullName}'.");
+    }
+
     internal IReadOnlyCollection<string> EnumerateRegisteredIndices() => [.. _factories.Keys];
 
     public TBase GetStrategy<TBase>(string index) where TBase : BaseStrategy

@@ -101,14 +101,16 @@ internal sealed class PersistentBlackboard : IBlackboard
             var removed = _inner.Remove(key);
             if (!removed)
                 return false;
+            var committed = false;
             try
             {
-                Persist();
+                Persist(out committed);
                 return true;
             }
             catch
             {
-                _inner.DeserializeAll(snapshot);
+                if (!committed)
+                    _inner.DeserializeAll(snapshot);
                 throw;
             }
         }
@@ -164,13 +166,15 @@ internal sealed class PersistentBlackboard : IBlackboard
     {
         var snapshot = _inner.SerializeAll();
         mutate();
+        var committed = false;
         try
         {
-            Persist();
+            Persist(out committed);
         }
         catch
         {
-            _inner.DeserializeAll(snapshot);
+            if (!committed)
+                _inner.DeserializeAll(snapshot);
             throw;
         }
     }
@@ -219,8 +223,9 @@ internal sealed class PersistentBlackboard : IBlackboard
         }
     }
 
-    private void Persist()
+    private void Persist(out bool committed)
     {
+        committed = false;
         var data = _inner.SerializeAll();
         using var node = _registry.Write<IReadOnlyDictionary<string, TypedData>>(data);
 
@@ -243,6 +248,7 @@ internal sealed class PersistentBlackboard : IBlackboard
         try
         {
             _metaAccess.Rename(tempPath, _filePath);
+            committed = true;
         }
         catch
         {

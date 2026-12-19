@@ -86,6 +86,7 @@ public sealed class SndMetaData
         return source switch
         {
             Array array => CloneArray(array, ref visited),
+            TypedData td => CloneBoxedTypedData(td, source, ref visited),
             Dictionary<string, string> dict when dict.GetType() == typeof(Dictionary<string, string>) =>
                 new Dictionary<string, string>(dict, dict.Comparer),
             SortedDictionary<string, string> sorted when sorted.GetType() == typeof(SortedDictionary<string, string>) =>
@@ -94,6 +95,18 @@ public sealed class SndMetaData
                 new ConcurrentDictionary<string, string>(concurrent, concurrent.Comparer),
             _ => source
         };
+    }
+
+    private static object CloneBoxedTypedData(
+        TypedData value, object originalBox, ref Dictionary<object, object>? visited)
+    {
+        if (value._ref is null)
+            return originalBox;
+
+        var clonedRef = CloneReferenceValue(value._ref, ref visited);
+        return ReferenceEquals(clonedRef, value._ref)
+            ? originalBox
+            : new TypedData(value._kind, value._inlineBits, clonedRef);
     }
 
     private static Array CloneArray(Array source, ref Dictionary<object, object>? visited)

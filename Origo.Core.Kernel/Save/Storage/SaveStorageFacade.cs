@@ -425,15 +425,9 @@ internal static class SaveStorageFacade
         ILogger logger) =>
         WriteSavePayloadToCurrentThenSnapshot(handle, payload, newSaveId, logger, out _);
 
-    internal static void WriteSavePayloadToCurrentThenSnapshot(
-        SaveFileHandle handle,
-        SaveGamePayload payload,
-        string newSaveId,
-        ILogger logger,
-        out bool wroteToCurrent)
+    internal static void ValidateWriteTargetAndPayload(SaveGamePayload payload, string newSaveId)
     {
-        wroteToCurrent = false;
-        ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(payload);
         // The payload carries the slot it was built for and the method takes
         // the slot to write; the target id must name a slot. A non-empty
         // payload identity that disagrees means the caller is about to persist
@@ -450,11 +444,29 @@ internal static class SaveStorageFacade
                 nameof(payload));
         }
 
-        // Validate payload integrity before computing hashes or checking
-        // idempotent skip, so a malformed payload (e.g. missing ActiveLevelId
-        // or mismatched level key) always fails fast even if a matching hash
-        // happened to exist on disk.
+        // Validate target save id before touching current/ so direct internal
+        // facade callers with an invalid target save id fail before planting
+        // .write_in_progress.
+        SavePathLayout.ValidateSaveId(newSaveId, nameof(newSaveId));
+
+        // Validate payload integrity before recovering pending rollback state,
+        // computing hashes, or checking idempotent skip, so a malformed payload
+        // (e.g. missing ActiveLevelId, mismatched level key, or invalid LevelId)
+        // always fails fast before touching disk.
         SavePayloadWriter.ValidatePayload(payload);
+    }
+
+    internal static void WriteSavePayloadToCurrentThenSnapshot(
+        SaveFileHandle handle,
+        SaveGamePayload payload,
+        string newSaveId,
+        ILogger logger,
+        out bool wroteToCurrent,
+        Action? onWriteStarted = null)
+    {
+        wroteToCurrent = false;
+        ArgumentNullException.ThrowIfNull(logger);
+        ValidateWriteTargetAndPayload(payload, newSaveId);
 
         var watch = Stopwatch.StartNew();
 
@@ -464,8 +476,8 @@ internal static class SaveStorageFacade
             return;
 
         var currentRel = handle.PathPolicy.GetCurrentDirectory();
-        wroteToCurrent = true;
-        var markerAbs = SaveAtomicWriter.WriteCurrentWithMarker(handle, payload, currentRel, combinedHash);
+        var markerAbs = SaveAtomicWriter.WriteCurrentWithMarker(
+            handle, payload, currentRel, combinedHash, out wroteToCurrent, onWriteStarted);
 
         try
         {
@@ -601,7 +613,7 @@ internal static class SaveStorageFacade
                 "progress state-machine files); the existing snapshot was not replaced.");
         }
 
-        SaveAtomicWriter.SwapSnapshotDirectory(handle, saveAbs, tempAbs, saveRel);
+        SaveAtomicWriter.SwapSnapshotDirectory(handle, saveAbs, tempAbs, saveRel, logger);
 
         logger?.Log(LogLevel.Info, nameof(SaveStorageFacade),
             new LogMessageBuilder()

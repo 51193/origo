@@ -59,6 +59,7 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
         BeforeSave,
         BeforeQuit,
         SwitchTeardown,
+        CompletionNotification,
     }
 
     /// <summary>
@@ -76,6 +77,8 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
             "SndContext.Shutdown cannot run while a BeforeQuit hook is executing."),
         (SndBlockingPhase.Workflow,
             "SndContext.Shutdown cannot run while a lifecycle workflow (load/save/change-level) is in progress."),
+        (SndBlockingPhase.CompletionNotification,
+            "SndContext.Shutdown cannot run while SaveCompleted or LoadCompleted callbacks are executing."),
     ];
 
     private readonly SndContextParameters _parameters;
@@ -422,7 +425,7 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
     /// <summary>File access for reading/writing DataSourceNode trees and typed objects.</summary>
     internal ISndFileAccess FileAccess { get; }
     /// <summary>Save-archive-scoped file access with path traversal protection.</summary>
-    internal ISndArchiveFileAccess ArchiveFileAccess { get; }
+    internal SndContextArchiveFileAccess ArchiveFileAccess { get; }
     /// <summary>State machine context that composes system, progress, and session blackboards.</summary>
     internal IStateMachineContext StateMachineContext { get; }
 
@@ -731,13 +734,27 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
             cleanupPrepared);
     }
 
+    internal void BeginCompletionNotification() => PushBlockingPhase(SndBlockingPhase.CompletionNotification);
+
+    internal void EndCompletionNotification() => PopBlockingPhase(SndBlockingPhase.CompletionNotification);
+
     internal void NotifyLoadSucceeded(string saveId)
     {
         List<Exception>? failures = null;
         _progressRun?.CollectForegroundReady(ref failures);
 
         if (Save is SndContextSaveOperations saveOps)
-            saveOps.CollectLoadCompleted(saveId, ref failures);
+        {
+            BeginCompletionNotification();
+            try
+            {
+                saveOps.CollectLoadCompleted(saveId, ref failures);
+            }
+            finally
+            {
+                EndCompletionNotification();
+            }
+        }
 
         if (failures is null || failures.Count == 0)
             return;

@@ -326,6 +326,27 @@ public sealed class FoodSourceStrategy : LifecycleStrategyBase
 
     private static void EnsureDefaults(ISndEntity entity)
     {
+        var previous = DemoSettings.Current;
+        var controller = entity.OwningSession.FindByName(DemoEntry.ControllerName);
+        if (controller is not null)
+        {
+            var (hasConfig, configJson) = controller.TryGetData<string>(DemoKeys.ConfigJson);
+            if (hasConfig && !string.IsNullOrWhiteSpace(configJson))
+                DemoSettings.Current = WorldSimulationStrategy.ResolveCachedSettings(controller, configJson);
+        }
+
+        try
+        {
+            EnsureDefaultsCore(entity);
+        }
+        finally
+        {
+            DemoSettings.Current = previous;
+        }
+    }
+
+    private static void EnsureDefaultsCore(ISndEntity entity)
+    {
         if (!entity.TryGetData<string>(DemoKeys.Kind).found)
             entity.SetData(DemoKeys.Kind, SourceKind);
 

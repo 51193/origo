@@ -324,8 +324,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.local/share/godot/export_templates
-          key: godot-export-templates-${{ runner.os }}-${{ hashFiles('Origo.GodotAdapter/Origo.GodotAdapter.csproj') }}
-          restore-keys: godot-export-templates-${{ runner.os }}-
+          key: godot-export-templates-${{ runner.os }}-${{ hashFiles('Origo.GodotAdapter/Origo.GodotAdapter.csproj', 'samples/EvolutionDemo/Origo.EvolutionDemo/export-templates.sha512') }}
 
       - name: Install Godot mono export templates
         run: bash samples/EvolutionDemo/Origo.EvolutionDemo/install-export-templates.sh

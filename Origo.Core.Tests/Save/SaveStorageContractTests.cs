@@ -112,8 +112,9 @@ public class SaveStorageContractTests
     [Fact]
     public void WriteLevelPayloadOnlyToCurrent_Failure_LeavesMarkerSoReadersReject()
     {
-        var (ctx, fs) = CreateForegroundContext();
-
+        // Pre-write validation (null nodes) must fail cleanly BEFORE planting
+        // .write_in_progress so malformed inputs cannot poison a healthy current/.
+        var (ctx, cleanFs) = CreateForegroundContext();
         var invalidPayload = new LevelPayload
         {
             LevelId = "broken_level",
@@ -121,13 +122,22 @@ public class SaveStorageContractTests
             SessionNode = DataSourceNode.CreateNull(),
             SessionStateMachinesNode = DataSourceNode.CreateNull()
         };
-
         Assert.Throws<InvalidOperationException>(() =>
             ctx.StorageService.WriteLevelPayloadOnlyToCurrent(invalidPayload));
+        Assert.False(cleanFs.Exists("root/current/.write_in_progress"));
+
+        // A real mid-write I/O failure AFTER planting .write_in_progress must
+        // leave the marker on disk so readers reject the half-written directory.
+        var fs = new FailOnSecondWriteFileSystem(new MemoryFileSystem());
+        var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
+        var storage = new DefaultSaveStorageService(metaAccess, dataSourceIo, pathResolver, "root");
+
+        Assert.Throws<IOException>(() =>
+            storage.WriteLevelPayloadOnlyToCurrent(BuildLevelPayload("broken_level")));
 
         Assert.True(fs.Exists("root/current/.write_in_progress"));
         Assert.Throws<InvalidOperationException>(() =>
-            ctx.StorageService.TryReadLevelPayloadFromCurrent("broken_level"));
+            storage.TryReadLevelPayloadFromCurrent("broken_level"));
     }
 
     [Fact]

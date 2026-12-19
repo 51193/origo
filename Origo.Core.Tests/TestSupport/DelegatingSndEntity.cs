@@ -88,6 +88,8 @@ internal sealed class DelegatingSndEntity : ISndEntity, ISndEntityRawSubscriptio
     void ISndEntityRawSubscription.UnsubscribeDataRaw(string name, Action<ISndEntity, TypedData, TypedData> callback)
         => ((ISndEntityRawSubscription)_inner).UnsubscribeDataRaw(name, callback);
 
+    bool IEntityLifecycle.IsTornDown => ((IEntityLifecycle)_inner).IsTornDown;
+
     void IEntityLifecycle.RecoverForLifecycle(SndMetaData metaData) => ((IEntityLifecycle)_inner).RecoverForLifecycle(metaData);
 
     void IEntityLifecycle.FireAfterSpawnHooks() => ((IEntityLifecycle)_inner).FireAfterSpawnHooks();

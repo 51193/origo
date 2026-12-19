@@ -323,11 +323,15 @@ public class ObserverTopologyIntegrationTests
         var observer = harness.SpawnEntity("observer", []);
 
         harness.RequestKillEntity("target");
+        var pendingEx = Assert.Throws<InvalidOperationException>(
+            () => observer.MountObserverStrategy(target, "test.int.obs.topology"));
+        Assert.Contains("pending kill", pendingEx.Message, StringComparison.Ordinal);
+
         harness.DriveFrame();
 
-        var ex = Assert.Throws<InvalidOperationException>(
+        var tornDownEx = Assert.Throws<InvalidOperationException>(
             () => observer.MountObserverStrategy(target, "test.int.obs.topology"));
-        Assert.Contains("pending kill", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("torn down", tornDownEx.Message, StringComparison.Ordinal);
     }
 
     [Fact]

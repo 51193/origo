@@ -20,6 +20,23 @@ internal sealed class SndContextArchiveFileAccess(
     string saveRootPath,
     ISavePathPolicy savePathPolicy) : ISndArchiveFileAccess
 {
+    private int _activeExtraTxDepth;
+    private Action? _beforeExtraWrite;
+
+    internal void EnterExtraTransaction(Action? beforeExtraWrite)
+    {
+        _activeExtraTxDepth++;
+        _beforeExtraWrite = beforeExtraWrite;
+    }
+
+    internal void ExitExtraTransaction()
+    {
+        if (_activeExtraTxDepth > 0)
+            _activeExtraTxDepth--;
+        if (_activeExtraTxDepth == 0)
+            _beforeExtraWrite = null;
+    }
+
     /// <inheritdoc/>
     public DataSourceNode ReadFile(string relativePath)
     {
@@ -28,10 +45,12 @@ internal sealed class SndContextArchiveFileAccess(
     }
 
     /// <inheritdoc/>
-    public void WriteFile(string relativePath, DataSourceNode node, bool overwrite)
+    public void WriteFile(string relativePath, DataSourceNode node, bool overwrite = true)
     {
         RejectPathTraversal(relativePath);
+        ArgumentNullException.ThrowIfNull(node);
         var absPath = ResolveExtraPath(relativePath);
+        _beforeExtraWrite?.Invoke();
         EnsureParentDirectory(absPath);
         dataSourceIo.WriteTree(absPath, node, overwrite);
     }
@@ -52,11 +71,12 @@ internal sealed class SndContextArchiveFileAccess(
     }
 
     /// <inheritdoc/>
-    public void WriteObject<T>(string relativePath, T value, bool overwrite)
+    public void WriteObject<T>(string relativePath, T value, bool overwrite = true)
     {
         RejectPathTraversal(relativePath);
         using var node = converterRegistry.Write(value);
         var absPath = ResolveExtraPath(relativePath);
+        _beforeExtraWrite?.Invoke();
         EnsureParentDirectory(absPath);
         dataSourceIo.WriteTree(absPath, node, overwrite);
     }
@@ -107,6 +127,9 @@ internal sealed class SndContextArchiveFileAccess(
 
     private string ResolveExtraPath(string relativePath)
     {
+        if (_activeExtraTxDepth == 0)
+            DefaultSaveStorageService.RecoverPendingExtraRollback(
+                dataSourceIo, metaAccess, pathResolver, saveRootPath, savePathPolicy);
         var currentRel = savePathPolicy.GetCurrentDirectory();
         var extraRel = savePathPolicy.GetExtraDirectory(currentRel);
         var fileRel = SavePathLayout.Combine(extraRel, relativePath);

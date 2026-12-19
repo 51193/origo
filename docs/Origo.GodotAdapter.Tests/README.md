@@ -26,7 +26,7 @@ To keep the exclusion surface minimal, entity-collection orchestration (add/remo
 
 | Test Directory | Verification Focus | Owning Production Docs |
 |----------------|--------------------|------------------------|
-| `Architecture/` | Adapter `SndContext` role-interface completeness, `ISessionManager` lifecycle path, `CommandHandlerBase` public visibility, `GodotSndEntity` internal lifecycle sealing, `GodotSndManager` write-path sealing, `_camelCase` private fields, shell API classification completeness, no kernel types in public adapter signatures | [GodotAdapter](../Origo.GodotAdapter/README.md), [Shell API Classification](../architecture/shell-api-baseline.md) |
+| `Architecture/` | Adapter `SndContext` role-interface completeness, `ISessionManager` lifecycle path, `CommandHandlerBase` public visibility, `GodotSndEntity` internal lifecycle sealing, `GodotSndManager` write-path sealing, `_camelCase` private fields, no kernel types in public adapter signatures | [GodotAdapter](../Origo.GodotAdapter/README.md), [Shell API Baseline](../architecture/shell-api-baseline.md) |
 | `Snd/` | `SndEntityCollection<T>` CRUD, snapshot iteration, mutation-during-process rejection, staged batch recovery rollback, assembly-load `TypedData` kind registration, `SndEntityNodeExtensions` (`GetNativeNode` / `GetNodeFromSnd<T>`), `GodotPackedSceneNodeFactory` constructor guard | [GodotAdapter/Snd](../Origo.GodotAdapter/Snd/README.md) |
 | `Console/` | `press_button`, `camera_view`, and `tree_debug` validation/guards, `CommandHandlerBase` argument bounds, `ProjectionHelper` world-to-screen frustum and behind-camera math | [GodotAdapter/Console](../Origo.GodotAdapter/Console/README.md) |
 | `FileSystem/` | `GodotFileSystem` `res://` / `user://` path combination and parent-directory delegation to `PathUtility` | [GodotAdapter/FileSystem](../Origo.GodotAdapter/FileSystem/README.md) |
@@ -36,7 +36,7 @@ To keep the exclusion surface minimal, entity-collection orchestration (add/remo
 
 ## Local Test Support Facilities (`TestSupport/`)
 
-Common doubles (`TestLogger`, `PerfReporter`, `TestMemoryFileSystem`, etc.) are referenced from [Origo.TestSupport](../Origo.TestSupport/README.md). `Origo.GodotAdapter.Tests/TestSupport/` defines four adapter-local helpers in the flat `Origo.GodotAdapter.Tests` namespace — note the deliberate contract divergences from shared `Origo.TestSupport` types:
+Common doubles (`TestLogger`, `PerfReporter`, `MemoryFileSystem`, etc.) are referenced from [Origo.TestSupport](../Origo.TestSupport/README.md). `Origo.GodotAdapter.Tests/TestSupport/` defines four adapter-local helpers in the flat `Origo.GodotAdapter.Tests` namespace — note the deliberate contract divergences from shared `Origo.TestSupport` types:
 
 | Facility | Type | Purpose & Contract Divergence |
 |----------|------|-------------------------------|

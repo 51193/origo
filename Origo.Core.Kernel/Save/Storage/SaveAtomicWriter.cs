@@ -84,17 +84,19 @@ internal static class SaveAtomicWriter
     ///     reject an updated-but-unsnapshotted current/.
     /// </summary>
     public static string WriteCurrentWithMarker(
-        SaveFileHandle handle, SaveGamePayload payload, string currentRel, string combinedHash)
+        SaveFileHandle handle,
+        SaveGamePayload payload,
+        string currentRel,
+        string combinedHash,
+        out bool wroteToCurrent,
+        Action? onWriteStarted = null)
     {
-        var markerRel = handle.PathPolicy.GetWriteInProgressMarker(currentRel);
-        var markerAbs = handle.GetAbsolutePath(markerRel);
-        var currentAbs = handle.GetAbsolutePath(currentRel);
-        handle.MetaAccess.CreateDirectory(currentAbs);
-        handle.IoGateway.WriteTree(markerAbs, DataSourceNode.CreateString(""));
-
-        SavePayloadWriter.WriteToCurrent(handle, payload, keepTransactionMarker: true);
+        // Delegate marker creation to WriteToCurrent so pre-write checks such as
+        // EnsureNoCaseVariantLevelDirectories fail before planting .write_in_progress
+        // or setting wroteToCurrent = true.
+        var markerAbs = SavePayloadWriter.WriteToCurrent(
+            handle, payload, keepTransactionMarker: true, out wroteToCurrent, onWriteStarted);
         WritePayloadSha(handle, currentRel, combinedHash);
-
         return markerAbs;
     }
 
@@ -117,7 +119,7 @@ internal static class SaveAtomicWriter
     ///     into place → then delete the backup.
     /// </summary>
     public static void SwapSnapshotDirectory(
-        SaveFileHandle handle, string saveAbs, string tempAbs, string saveRel)
+        SaveFileHandle handle, string saveAbs, string tempAbs, string saveRel, ILogger? logger = null)
     {
         var bakRel = $"{saveRel}.bak";
         var bakAbs = handle.GetAbsolutePath(bakRel);
@@ -161,10 +163,24 @@ internal static class SaveAtomicWriter
             throw;
         }
 
-        // The new snapshot is installed; the previous generation (if any) is
-        // now safe to remove.
+        // The new snapshot is already committed at saveAbs. Deleting the
+        // superseded .bak generation is best-effort so a transient lock never
+        // leaves current/.write_in_progress stuck or skips live slot metadata
+        // updates; the next overwrite save or DeleteSave cleans up the stale .bak.
         if (handle.MetaAccess.DirectoryExists(bakAbs))
-            handle.MetaAccess.DeleteDirectory(bakAbs);
+        {
+            try
+            {
+                handle.MetaAccess.DeleteDirectory(bakAbs);
+            }
+            catch (Exception cleanupEx)
+            {
+                logger?.Log(LogLevel.Warning, nameof(SaveAtomicWriter),
+                    new LogMessageBuilder()
+                        .AddContext("backupPath", bakAbs)
+                        .Build($"Failed to delete superseded snapshot backup after commit: {cleanupEx.Message}"));
+            }
+        }
     }
 
     public static void CopyCurrentToTempDirectory(
