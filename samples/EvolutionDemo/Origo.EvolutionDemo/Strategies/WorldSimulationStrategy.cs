@@ -24,7 +24,12 @@ namespace Origo.EvolutionDemo;
 public sealed class WorldSimulationStrategy : LifecycleStrategyBase
 {
     private const double TwoPi = Math.PI * 2d;
-    private static readonly Dictionary<string, (PhenotypeV4 Phenotype, CompiledBrainV4 Brain, bool HasSpikePort)> BrainCache = new(StringComparer.Ordinal);
+
+    private sealed class SessionBrainCache
+    {
+        public Dictionary<string, (PhenotypeV4 Phenotype, CompiledBrainV4 Brain, bool HasSpikePort)> Entries { get; } =
+            new(StringComparer.Ordinal);
+    }
 
     /// <summary>
     ///     Reused per-creature spike-target buffer. The plan consumes it
@@ -94,10 +99,27 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
         }
     }
 
+    private sealed record CachedSettings(string Json, DemoSettings Settings);
+
+    internal static DemoSettings ResolveCachedSettings(ISndEntity controller, string configJson)
+    {
+        if (controller.TryGetTransient<CachedSettings>("evolution.cached_settings", out var cached)
+            && string.Equals(cached.Json, configJson, StringComparison.Ordinal))
+            return cached.Settings;
+        var parsed = DemoSettings.FromJson(configJson);
+        controller.SetTransient("evolution.cached_settings", new CachedSettings(configJson, parsed));
+        return parsed;
+    }
+
+    internal static DemoSettings ResolveBoxSettings(ISndEntity controller) =>
+        controller.TryGetData<string>(DemoKeys.ConfigJson) is { found: true, value: { } cfg }
+        && !string.IsNullOrWhiteSpace(cfg)
+            ? ResolveCachedSettings(controller, cfg)
+            : DemoSettings.Current;
+
     private static void ProcessWithSettings(ISndEntity entity, double delta, IStrategyContext ctx)
     {
-        if (entity.TryGetData<string>(DemoKeys.ConfigJson) is { found: true, value: { Length: > 0 } config })
-            DemoSettings.Current = DemoSettings.FromJson(config);
+        DemoSettings.Current = ResolveBoxSettings(entity);
         var phase = ReadString(entity, DemoKeys.Phase, DemoKeys.PhaseMenu);
         if (string.Equals(phase, DemoKeys.PhaseStarting, StringComparison.Ordinal))
         {
@@ -157,99 +179,116 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
 
     private static void EnsureDefaults(ISndEntity entity)
     {
-        if (!entity.TryGetData<string>(DemoKeys.Phase).found)
-            entity.SetData(DemoKeys.Phase, DemoKeys.PhaseMenu);
-        if (!entity.TryGetData<int>(DemoKeys.Seed).found)
-            entity.SetData(DemoKeys.Seed, Random.Shared.Next(1, int.MaxValue));
-        if (!entity.TryGetData<int>(DemoKeys.GameplayMode).found)
-            entity.SetData(DemoKeys.GameplayMode, (int)GameplayMode.Sandbox);
-        if (!entity.TryGetData<float>(DemoKeys.MutationRate).found)
-            entity.SetData(DemoKeys.MutationRate, (float)Tuning.DefaultMutationRate);
-        if (!entity.TryGetData<int>(DemoKeys.FoodPreset).found)
-            entity.SetData(DemoKeys.FoodPreset, 1);
-        if (!entity.TryGetData<int>(DemoKeys.Speed).found)
-            entity.SetData(DemoKeys.Speed, 1);
-        if (!entity.TryGetData<bool>(DemoKeys.Paused).found)
-            entity.SetData(DemoKeys.Paused, false);
-        if (!entity.TryGetData<float>(DemoKeys.Time).found)
-            entity.SetData(DemoKeys.Time, 0f);
-        if (!entity.TryGetData<int>(DemoKeys.Tick).found)
-            entity.SetData(DemoKeys.Tick, 0);
-        if (!entity.TryGetData<int>(DemoKeys.StarvationDeaths).found)
-            entity.SetData(DemoKeys.StarvationDeaths, 0);
-        if (!entity.TryGetData<int>(DemoKeys.PredationDeaths).found)
-            entity.SetData(DemoKeys.PredationDeaths, 0);
-        if (!entity.TryGetData<int>(DemoKeys.AgeDeaths).found)
-            entity.SetData(DemoKeys.AgeDeaths, 0);
-        if (!entity.TryGetData<string>(DemoKeys.DeathByRoot).found)
-            entity.SetData(DemoKeys.DeathByRoot, string.Empty);
-        if (!entity.TryGetData<string>(DemoKeys.BirthsByRoot).found)
-            entity.SetData(DemoKeys.BirthsByRoot, string.Empty);
-        if (!entity.TryGetData<float>(DemoKeys.Accumulator).found)
-            entity.SetData(DemoKeys.Accumulator, 0f);
-        if (!entity.TryGetData<float>(DemoKeys.FoodAccumulator).found)
-            entity.SetData(DemoKeys.FoodAccumulator, 0f);
-        if (!entity.TryGetData<bool>(DemoKeys.Initialized).found)
-            entity.SetData(DemoKeys.Initialized, false);
-        if (!entity.TryGetData<int>(DemoKeys.NextCreatureId).found)
-            entity.SetData(DemoKeys.NextCreatureId, 1);
-        if (!entity.TryGetData<int>(DemoKeys.NextFoodId).found)
-            entity.SetData(DemoKeys.NextFoodId, 1);
-        if (!entity.TryGetData<int>(DemoKeys.NextLineageId).found)
-            entity.SetData(DemoKeys.NextLineageId, 1);
-        if (!entity.TryGetData<int>(DemoKeys.NextCorpseId).found)
-            entity.SetData(DemoKeys.NextCorpseId, 1);
-        if (!entity.TryGetData<int>(DemoKeys.CorpsesCreated).found)
-            entity.SetData(DemoKeys.CorpsesCreated, 0);
-        if (!entity.TryGetData<int>(DemoKeys.Births).found)
-            entity.SetData(DemoKeys.Births, 0);
-        if (!entity.TryGetData<int>(DemoKeys.FoodPatchCount).found)
-            entity.SetData(DemoKeys.FoodPatchCount, Tuning.FoodPatchCount);
-        if (!entity.TryGetData<int>(DemoKeys.NextSourceIndex).found)
-            entity.SetData(DemoKeys.NextSourceIndex, Tuning.FoodPatchCount);
-        if (!entity.TryGetData<int>(DemoKeys.PendingSourceSpawns).found)
-            entity.SetData(DemoKeys.PendingSourceSpawns, 0);
-        if (!entity.TryGetData<int>(DemoKeys.PendingCreatureSpawns).found)
-            entity.SetData(DemoKeys.PendingCreatureSpawns, 0);
-        if (!entity.TryGetData<int>(DemoKeys.PendingFoodSpawns).found)
-            entity.SetData(DemoKeys.PendingFoodSpawns, 0);
-        if (!entity.TryGetData<int>(DemoKeys.CarrionFoodReleased).found)
-            entity.SetData(DemoKeys.CarrionFoodReleased, 0);
-        if (!entity.TryGetData<int>(DemoKeys.CorpseMeals).found)
-            entity.SetData(DemoKeys.CorpseMeals, 0);
-        if (!entity.TryGetData<int>(DemoKeys.CarrionDetections).found)
-            entity.SetData(DemoKeys.CarrionDetections, 0);
-        if (!entity.TryGetData<int>(DemoKeys.SprintActions).found)
-            entity.SetData(DemoKeys.SprintActions, 0);
-        if (!entity.TryGetData<int>(DemoKeys.FoodSoftMeals).found)
-            entity.SetData(DemoKeys.FoodSoftMeals, 0);
-        if (!entity.TryGetData<int>(DemoKeys.FoodToughMeals).found)
-            entity.SetData(DemoKeys.FoodToughMeals, 0);
-        if (!entity.TryGetData<int>(DemoKeys.FoodToxicMeals).found)
-            entity.SetData(DemoKeys.FoodToxicMeals, 0);
-        if (!entity.TryGetData<int>(DemoKeys.MaxGeneration).found)
-            entity.SetData(DemoKeys.MaxGeneration, 0);
-        if (!entity.TryGetData<int>(DemoKeys.FeedRequest).found)
-            entity.SetData(DemoKeys.FeedRequest, 0);
-        if (!entity.TryGetData<bool>(DemoKeys.FastForwardActive).found)
-            entity.SetData(DemoKeys.FastForwardActive, false);
-        if (!entity.TryGetData<float>(DemoKeys.FastForwardStart).found)
-            entity.SetData(DemoKeys.FastForwardStart, 0f);
-        if (!entity.TryGetData<float>(DemoKeys.FastForwardTarget).found)
-            entity.SetData(DemoKeys.FastForwardTarget, 0f);
-        if (!entity.TryGetData<float>(DemoKeys.FastForwardProgress).found)
-            entity.SetData(DemoKeys.FastForwardProgress, 0f);
-        if (!entity.TryGetData<float>(DemoKeys.RealSeconds).found)
-            entity.SetData(DemoKeys.RealSeconds, 0f);
-        if (!entity.TryGetData<bool>(DemoKeys.CollisionEnabled).found)
-            entity.SetData(DemoKeys.CollisionEnabled, Tuning.CollisionEnabled);
-        if (!entity.TryGetData<bool>(DemoKeys.BloomEnabled).found)
-            entity.SetData(DemoKeys.BloomEnabled, Tuning.EarlyFoodBloomEnabled);
         var configResult = entity.TryGetData<string>(DemoKeys.ConfigJson);
-        if (configResult.found && configResult.value is not null)
-            DemoSettings.Current = DemoSettings.FromJson(configResult.value);
-        else
-            entity.SetData(DemoKeys.ConfigJson, DemoSettings.Current.ToJson());
+        var hasValidConfig = configResult.found && !string.IsNullOrWhiteSpace(configResult.value);
+        var previousSettings = DemoSettings.Current;
+        var resolvedSettings = hasValidConfig
+            ? ResolveCachedSettings(entity, configResult.value!)
+            : previousSettings;
+        var restoreAfter = !entity.OwningSession.IsFrontSession;
+        var committed = false;
+        DemoSettings.Current = resolvedSettings;
+        try
+        {
+            if (!entity.TryGetData<string>(DemoKeys.Phase).found)
+                entity.SetData(DemoKeys.Phase, DemoKeys.PhaseMenu);
+            if (!entity.TryGetData<int>(DemoKeys.Seed).found)
+                entity.SetData(DemoKeys.Seed, Random.Shared.Next(1, int.MaxValue));
+            if (!entity.TryGetData<int>(DemoKeys.GameplayMode).found)
+                entity.SetData(DemoKeys.GameplayMode, (int)GameplayMode.Sandbox);
+            if (!entity.TryGetData<float>(DemoKeys.MutationRate).found)
+                entity.SetData(DemoKeys.MutationRate, (float)Tuning.DefaultMutationRate);
+            if (!entity.TryGetData<int>(DemoKeys.FoodPreset).found)
+                entity.SetData(DemoKeys.FoodPreset, 1);
+            if (!entity.TryGetData<int>(DemoKeys.Speed).found)
+                entity.SetData(DemoKeys.Speed, 1);
+            if (!entity.TryGetData<bool>(DemoKeys.Paused).found)
+                entity.SetData(DemoKeys.Paused, false);
+            if (!entity.TryGetData<float>(DemoKeys.Time).found)
+                entity.SetData(DemoKeys.Time, 0f);
+            if (!entity.TryGetData<int>(DemoKeys.Tick).found)
+                entity.SetData(DemoKeys.Tick, 0);
+            if (!entity.TryGetData<int>(DemoKeys.StarvationDeaths).found)
+                entity.SetData(DemoKeys.StarvationDeaths, 0);
+            if (!entity.TryGetData<int>(DemoKeys.PredationDeaths).found)
+                entity.SetData(DemoKeys.PredationDeaths, 0);
+            if (!entity.TryGetData<int>(DemoKeys.AgeDeaths).found)
+                entity.SetData(DemoKeys.AgeDeaths, 0);
+            if (!entity.TryGetData<string>(DemoKeys.DeathByRoot).found)
+                entity.SetData(DemoKeys.DeathByRoot, string.Empty);
+            if (!entity.TryGetData<string>(DemoKeys.BirthsByRoot).found)
+                entity.SetData(DemoKeys.BirthsByRoot, string.Empty);
+            if (!entity.TryGetData<float>(DemoKeys.Accumulator).found)
+                entity.SetData(DemoKeys.Accumulator, 0f);
+            if (!entity.TryGetData<float>(DemoKeys.FoodAccumulator).found)
+                entity.SetData(DemoKeys.FoodAccumulator, 0f);
+            if (!entity.TryGetData<bool>(DemoKeys.Initialized).found)
+                entity.SetData(DemoKeys.Initialized, false);
+            if (!entity.TryGetData<int>(DemoKeys.NextCreatureId).found)
+                entity.SetData(DemoKeys.NextCreatureId, 1);
+            if (!entity.TryGetData<int>(DemoKeys.NextFoodId).found)
+                entity.SetData(DemoKeys.NextFoodId, 1);
+            if (!entity.TryGetData<int>(DemoKeys.NextLineageId).found)
+                entity.SetData(DemoKeys.NextLineageId, 1);
+            if (!entity.TryGetData<int>(DemoKeys.NextCorpseId).found)
+                entity.SetData(DemoKeys.NextCorpseId, 1);
+            if (!entity.TryGetData<int>(DemoKeys.CorpsesCreated).found)
+                entity.SetData(DemoKeys.CorpsesCreated, 0);
+            if (!entity.TryGetData<int>(DemoKeys.Births).found)
+                entity.SetData(DemoKeys.Births, 0);
+            if (!entity.TryGetData<int>(DemoKeys.FoodPatchCount).found)
+                entity.SetData(DemoKeys.FoodPatchCount, Tuning.FoodPatchCount);
+            if (!entity.TryGetData<int>(DemoKeys.NextSourceIndex).found)
+                entity.SetData(DemoKeys.NextSourceIndex, Tuning.FoodPatchCount);
+            if (!entity.TryGetData<int>(DemoKeys.PendingSourceSpawns).found)
+                entity.SetData(DemoKeys.PendingSourceSpawns, 0);
+            if (!entity.TryGetData<int>(DemoKeys.PendingCreatureSpawns).found)
+                entity.SetData(DemoKeys.PendingCreatureSpawns, 0);
+            if (!entity.TryGetData<int>(DemoKeys.PendingFoodSpawns).found)
+                entity.SetData(DemoKeys.PendingFoodSpawns, 0);
+            if (!entity.TryGetData<int>(DemoKeys.CarrionFoodReleased).found)
+                entity.SetData(DemoKeys.CarrionFoodReleased, 0);
+            if (!entity.TryGetData<int>(DemoKeys.CorpseMeals).found)
+                entity.SetData(DemoKeys.CorpseMeals, 0);
+            if (!entity.TryGetData<int>(DemoKeys.CarrionDetections).found)
+                entity.SetData(DemoKeys.CarrionDetections, 0);
+            if (!entity.TryGetData<int>(DemoKeys.SprintActions).found)
+                entity.SetData(DemoKeys.SprintActions, 0);
+            if (!entity.TryGetData<int>(DemoKeys.FoodSoftMeals).found)
+                entity.SetData(DemoKeys.FoodSoftMeals, 0);
+            if (!entity.TryGetData<int>(DemoKeys.FoodToughMeals).found)
+                entity.SetData(DemoKeys.FoodToughMeals, 0);
+            if (!entity.TryGetData<int>(DemoKeys.FoodToxicMeals).found)
+                entity.SetData(DemoKeys.FoodToxicMeals, 0);
+            if (!entity.TryGetData<int>(DemoKeys.MaxGeneration).found)
+                entity.SetData(DemoKeys.MaxGeneration, 0);
+            if (!entity.TryGetData<int>(DemoKeys.FeedRequest).found)
+                entity.SetData(DemoKeys.FeedRequest, 0);
+            if (!entity.TryGetData<bool>(DemoKeys.FastForwardActive).found)
+                entity.SetData(DemoKeys.FastForwardActive, false);
+            if (!entity.TryGetData<float>(DemoKeys.FastForwardStart).found)
+                entity.SetData(DemoKeys.FastForwardStart, 0f);
+            if (!entity.TryGetData<float>(DemoKeys.FastForwardTarget).found)
+                entity.SetData(DemoKeys.FastForwardTarget, 0f);
+            if (!entity.TryGetData<float>(DemoKeys.FastForwardProgress).found)
+                entity.SetData(DemoKeys.FastForwardProgress, 0f);
+            if (!entity.TryGetData<float>(DemoKeys.RealSeconds).found)
+                entity.SetData(DemoKeys.RealSeconds, 0f);
+            if (!entity.TryGetData<bool>(DemoKeys.CollisionEnabled).found)
+                entity.SetData(DemoKeys.CollisionEnabled, Tuning.CollisionEnabled);
+            if (!entity.TryGetData<bool>(DemoKeys.BloomEnabled).found)
+                entity.SetData(DemoKeys.BloomEnabled, Tuning.EarlyFoodBloomEnabled);
+            if (!hasValidConfig)
+                entity.SetData(DemoKeys.ConfigJson, resolvedSettings.ToJson());
+            committed = true;
+        }
+        finally
+        {
+            if (restoreAfter || !committed)
+                DemoSettings.Current = previousSettings;
+            else if (hasValidConfig)
+                DemoSettings.Current = resolvedSettings.Clone();
+        }
     }
 
     private static void StartWorld(ISndEntity controller, IStrategyContext ctx)
@@ -356,8 +395,7 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
         controller.SetData(DemoKeys.FoodToxicMeals, 0);
         controller.SetData(DemoKeys.Phase, DemoKeys.PhaseStarting);
         controller.SetData(DemoKeys.GenomeVersion, DemoEntry.GenomeVersion);
-        var gameplaySession = EvolutionGameSession.ForSession(controller.OwningSession);
-        GameplayStateSync.Save(controller, gameplaySession.Runtime);
+        GameplayStateSync.Save(controller, box.Runtime);
 
         var session = controller.OwningSession;
         ctx.EnqueueBusinessDeferred(() =>
@@ -536,7 +574,7 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
                 // replaced by a random founder, so invalid saves cannot hide.
                 var decodeStart = profiler.Enabled ? GC.GetAllocatedBytesForCurrentThread() : 0L;
                 var decodeTick = profiler.Enabled ? System.Diagnostics.Stopwatch.GetTimestamp() : 0L;
-                var (phenotype, compiledBrain, phenotypeHasSpikePort) = GetBrainPhenotype(bodyGenome);
+                var (phenotype, compiledBrain, phenotypeHasSpikePort) = GetBrainPhenotype(entity.OwningSession, bodyGenome);
                 if (profiler.Enabled)
                 {
                     markerTicks[0] += System.Diagnostics.Stopwatch.GetElapsedTime(decodeTick).TotalMilliseconds;
@@ -614,7 +652,7 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
             }
             if (brainPhenotype is null)
             {
-                var (cachedPhenotype, _, cachedHasSpikePort) = GetBrainPhenotype(creature.BodyGenome);
+                var (cachedPhenotype, _, cachedHasSpikePort) = GetBrainPhenotype(entity.OwningSession, creature.BodyGenome);
                 brainPhenotype = cachedPhenotype;
                 hasSpikePort = cachedHasSpikePort;
             }
@@ -1195,16 +1233,24 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
     ///     fails fast rather than substituting another creature.
     /// </remarks>
     private static (PhenotypeV4 Phenotype, CompiledBrainV4 Brain, bool HasSpikePort) GetBrainPhenotype(
+        ISessionRun session,
         string bodyGenome)
     {
-        if (BrainCache.TryGetValue(bodyGenome, out var cached))
+        if (!session.TryGetRuntimeService<SessionBrainCache>(out var brainCache))
+        {
+            brainCache = new SessionBrainCache();
+            session.SetRuntimeService(brainCache);
+        }
+
+        var entries = brainCache.Entries;
+        if (entries.TryGetValue(bodyGenome, out var cached))
             return cached;
-        if (BrainCache.Count >= CacheEviction.DefaultLimit)
-            CacheEviction.TrimOldestHalf(BrainCache);
+        if (entries.Count >= CacheEviction.DefaultLimit)
+            CacheEviction.TrimOldestHalf(entries);
         var genome = CreatureGenome.FromSerialized(bodyGenome);
         var phenotype = GenomeV4Compiler.Compile(genome.Genome, ExpressionContextV4.Neutral);
         var entry = (phenotype, GenomeV4Compiler.CompileBrain(phenotype), HasActionPort(phenotype, ActionKindV4.Spike));
-        BrainCache[bodyGenome] = entry;
+        entries[bodyGenome] = entry;
         return entry;
     }
 

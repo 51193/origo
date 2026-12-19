@@ -9,9 +9,9 @@ namespace Origo.Core.Tests;
 
 public class SaveFormatVersionTests
 {
-    private static (TestMemoryFileSystem fs, SndContext ctx) CreateSavedGame(string saveId)
+    private static (MemoryFileSystem fs, SndContext ctx) CreateSavedGame(string saveId)
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var io = TestFactory.CreateIoGateway(fs);
         var metaAccess = TestFactory.CreateFileMetaAccess(fs);
         var pathResolver = TestFactory.CreatePathResolver(fs);

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Regression tests for scripts/bash/validate-release-artifacts.sh.
 #
-# The validator guards the exact fourteen-name release asset set; these fixtures
-# pin the complete set, every missing name, unexpected extras, nested entries,
-# wrong-version names, and the usage error paths.
+# The validator guards the exact twelve-name archive release asset set; these
+# fixtures pin the complete set, every missing name, unexpected extras, nested
+# entries, wrong-version names, and the usage error paths.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 FIXTURE="$(mktemp -d "${TMPDIR:-/tmp}/origo-validate-artifacts.XXXXXX")"
@@ -24,10 +24,6 @@ FAIL() {
 expected_assets() {
     local version="$1"
     printf '%s\n' \
-        "Origo.ConsoleBridge.${version}.nupkg" \
-        "Origo.Core.${version}.nupkg" \
-        "Origo.Core.Contracts.${version}.nupkg" \
-        "Origo.GodotAdapter.${version}.nupkg" \
         "origo-docs-${version}.tar.gz" \
         "origo-docs-${version}.zip" \
         "origo-source-${version}.tar.gz" \
@@ -35,9 +31,11 @@ expected_assets() {
         "origo-evolution-demo-${version}-linux-x86_64.tar.gz" \
         "origo-evolution-demo-${version}-windows-x86_64.zip" \
         "origo-evolution-demo-${version}-macos-universal.zip" \
+        "origo-match3-demo-${version}-linux-x86_64.tar.gz" \
+        "origo-match3-demo-${version}-windows-x86_64.zip" \
+        "origo-match3-demo-${version}-macos-universal.zip" \
         "origo-framework-${version}.zip" \
-        "origo-framework-${version}.tar.gz" \
-        "nuget.config"
+        "origo-framework-${version}.tar.gz"
 }
 
 reset_artifacts() {
@@ -107,12 +105,12 @@ expect_failure "unexpected nested entry" \
     "unexpected non-file artifact entry: nested" "$VERSION"
 
 reset_artifacts "$VERSION"
-rm -f "$ARTIFACTS/Origo.Core.${VERSION}.nupkg"
-printf 'wrong version\n' > "$ARTIFACTS/Origo.Core.0.1.1.nupkg"
-expect_failure "wrong package version name" \
-    "missing artifact: Origo.Core.${VERSION}.nupkg" "$VERSION"
-expect_failure "wrong package version extra" \
-    "unexpected artifact: Origo.Core.0.1.1.nupkg" "$VERSION"
+rm -f "$ARTIFACTS/origo-framework-${VERSION}.zip"
+printf 'wrong version\n' > "$ARTIFACTS/origo-framework-0.1.1.zip"
+expect_failure "wrong framework archive version" \
+    "missing artifact: origo-framework-${VERSION}.zip" "$VERSION"
+expect_failure "wrong framework archive extra" \
+    "unexpected artifact: origo-framework-0.1.1.zip" "$VERSION"
 
 reset_artifacts "$VERSION"
 rm -f "$ARTIFACTS/origo-source-${VERSION}.tar.gz"
@@ -127,7 +125,7 @@ expect_pass "suffixed version" "$SNAPSHOT_VERSION"
 EMPTY_DIR="$FIXTURE/empty"
 mkdir -p "$EMPTY_DIR"
 ARTIFACTS="$EMPTY_DIR"
-expect_failure "empty directory" "missing artifact: nuget.config" "$VERSION"
+expect_failure "empty directory" "missing artifact: origo-framework-${VERSION}.zip" "$VERSION"
 ARTIFACTS="$FIXTURE/artifacts"
 
 expect_usage_error "missing arguments"

@@ -13,29 +13,6 @@ The node container interface `INodeHost` is a Core-internal orchestration
 contract and remains in
 [Origo.Core.Kernel/Abstractions/Node](../../../Origo.Core.Kernel/Abstractions/Node/README.md).
 
-## Included Files
-
-| File | Responsibility |
-|------|----------------|
-| `INodeFactory.cs` | Create node instances by resource identifier |
-| `INodeHandle.cs` | Abstract node handle: Name / Free / SetVisible |
-
-## Interface Details
-
-### INodeFactory
-
-| Member | Description |
-|------|-------------|
-| `Create(logicalName, resourceId)` | Create node and return handle |
-
-### INodeHandle
-
-| Member | Description |
-|------|-------------|
-| `Name` | Node logical name |
-| `Free()` | Free node resources |
-| `SetVisible(bool)` | Control node visibility |
-
 ## Design Decisions
 
 ### Why INodeHandle does not expose native node objects

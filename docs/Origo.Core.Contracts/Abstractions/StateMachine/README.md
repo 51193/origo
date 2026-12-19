@@ -5,41 +5,12 @@
 ## Overview
 Defines the string-stack state machine system. The state machine only stores strings; Push/Pop semantics are by associated strategy hooks. Also defines `IStateMachineContext` and `IStateMachineContainer`.
 
-## Included Files
+## Contracts
 
-| File | Responsibility |
-|------|------|
-| `IStateMachine.cs` | String-stack state machine: Push/Pop/Peek/Snapshot + persistence |
-| `IStateMachineContext.cs` | Strategy hook runtime context: blackboard + scene + deferred queue |
-| `IStateMachineContainer.cs` | Container: CreateOrGet/TryGet/Remove/Clear |
+Full public signatures for `IStateMachine`, `IStateMachineContainer`, `IStateMachineContext`, and `StateMachineStrategyContext` live in [contract-api.md](../../../generated/contract-api.md). Key boundaries:
 
-## IStateMachine Members
-
-| Method | Description |
-|------|------|
-| `MachineKey` | Unique identifier |
-| `PushStrategyIndex` / `PopStrategyIndex` | Associated strategy indices |
-| `Push(value)` | Push onto stack |
-| `TryPopRuntime(out popped)` | Runtime pop: first triggers the pop strategy's `OnPopRuntime` hook, then pops |
-| `TryPopOnQuit(out popped)` | Exit pop: first triggers the pop strategy's `OnPopBeforeQuit` hook, then pops |
-| `Peek()` | View stack top |
-| `Snapshot()` | Bottom-to-top snapshot |
-| `FlushAfterLoad()` | Replay Push AfterLoad hooks in insertion order |
-| `RestoreStackWithoutHooks(list)` | Restore from save, no hooks triggered (`internal` — reserved for the framework's deserialization path; business code must use `Push`) |
-
-## IStateMachineContext Members
-
-> Members inherited from [ISndBlackboardAccess](../Snd/README.md) and [ISndDeferredActions](../Snd/README.md) are listed below with their inherited contracts so this context view is self-contained.
-
-| Member | Description |
-|------|------|
-| `SystemBlackboard` | System-level blackboard (cross-process), inherited from [ISndBlackboardAccess](../Snd/README.md) |
-| `ProgressBlackboard` | Progress-level blackboard; null when no active progress (inherited from [ISndBlackboardAccess](../Snd/README.md)) |
-| `EnqueueBusinessDeferred(action)` | Enqueue a business logic deferred action (inherited from [ISndDeferredActions](../Snd/README.md)) |
-| `GetPendingPersistenceRequestCount()` | Pending persistence request count (inherited from [ISndDeferredActions](../Snd/README.md)) |
-| `IsPersistenceIdle` | Whether no persistence request is pending or executing (inherited from [ISndDeferredActions](../Snd/README.md)) |
-| `SessionBlackboard` | Session-level blackboard; null when no active session (own) |
-| `SceneAccess` | Current session SND read-only scene access (`ISndSceneReadAccess`: GetEntities / FindByName) |
+- **`IStateMachine`**: public callers use `Push`, `TryPopRuntime`, `Peek`, and `Snapshot`. Framework-only lifecycle and deserialization paths (`TryPopOnQuit`, `FlushAfterLoad`, `RestoreStackWithoutHooks`) are `internal` so business code cannot bypass orchestrated load/quit pipelines.
+- **`IStateMachineContext`**: inherits [ISndBlackboardAccess](../Snd/README.md) (`SystemBlackboard`, `ProgressBlackboard`) and [ISndDeferredActions](../Snd/README.md) (`EnqueueBusinessDeferred`, `GetPendingPersistenceRequestCount`, `IsPersistenceIdle`), adding `SessionBlackboard`, `SceneAccess` (`ISndSceneReadAccess`), and `Logger`.
 
 ## Design Decisions
 
@@ -53,7 +24,7 @@ The two pop paths trigger different strategy hook semantics. Runtime pop trigger
 `SessionStateMachineContext` is a concrete implementation class defined in the `Origo.Core.Runtime.Lifecycle` namespace, not part of the Abstractions-layer interface contract. External code only needs to depend on the `IStateMachineContext` interface. Session-level context binding is performed internally by `SessionManager` when constructing `SessionRun`.
 
 ### Why IStateMachineContainer is needed
-`StateMachineContainer` is a concrete type (in `Runtime.StateMachine`); if `ISessionRun.GetSessionStateMachines()` returned it directly, `ISessionRun` (Abstractions layer) would depend on a Runtime-layer concrete type — violating the dependency direction. Introducing the `IStateMachineContainer` interface:
+`StateMachineContainer` is a concrete type (in `Runtime.StateMachine`); if `ISessionRun.SessionStateMachines` returned it directly, `ISessionRun` (Abstractions layer) would depend on a Runtime-layer concrete type — violating the dependency direction. Introducing the `IStateMachineContainer` interface:
 
 - Strategy code obtaining the container via `ISessionRun` depends only on the Abstractions layer
 - The concrete implementation `StateMachineContainer` keeps its internal methods (`FlushAllAfterLoad`, `SerializeToNode`) for Runtime-layer internal code

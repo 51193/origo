@@ -30,6 +30,7 @@ internal partial class GodotSndManager
         ISndSceneHostRuntimeBinder
 {
     private readonly SndEntityCollection<GodotSndEntity> _collection;
+    private readonly Dictionary<string, PackedScene> _packedSceneCache = new(StringComparer.Ordinal);
     private ObserverTopology? _observerTopology;
 
     private bool _runtimeDepsBound;
@@ -59,6 +60,13 @@ internal partial class GodotSndManager
     {
         ArgumentNullException.ThrowIfNull(session);
         _collection.OwningSession = session;
+    }
+
+    void IOwningSessionBindable.ClearOwningSession(ISessionRun session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (ReferenceEquals(_collection.OwningSession, session))
+            _collection.OwningSession = null;
     }
 
     /// <inheritdoc/>
@@ -93,7 +101,11 @@ internal partial class GodotSndManager
     }
 
     /// <inheritdoc/>
-    void ISndSceneHost.RemoveAllEntities() => _collection.RemoveAllEntities();
+    void ISndSceneHost.RemoveAllEntities()
+    {
+        _collection.RemoveAllEntities();
+        _packedSceneCache.Clear();
+    }
 
     /// <inheritdoc/>
     ISndEntity ISndSceneHost.CreateEntity(SndMetaData metaData)
@@ -117,11 +129,24 @@ internal partial class GodotSndManager
     /// <summary>Gets a view of all currently alive entities in the scene.</summary>
     public IReadOnlyCollection<ISndEntity> GetEntities() => _collection.GetEntities();
 
+    /// <inheritdoc/>
+    public IReadOnlyList<ISndEntity> FindByData<T>(string dataKey, T expectedValue) =>
+        _collection.FindByData(dataKey, expectedValue);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ISndEntity> FindByStrategy(string strategyIndex) =>
+        _collection.FindByStrategy(strategyIndex);
+
     /// <summary>Looks up an entity by its stable name.</summary>
     public ISndEntity? FindByName(string name) => _collection.FindByName(name);
 
     /// <inheritdoc/>
-    void ISndSceneHost.ProcessAll(double delta) => _collection.ProcessAll(delta);
+    void ISndSceneHost.ProcessAll(double delta)
+    {
+        if (_collection.Count == 0)
+            return;
+        _collection.ProcessAll(delta, _runtimeDepsBound ? SharedWorld.StrategyPool.GetLifecyclePhases() : null);
+    }
 
     /// <inheritdoc/>
     void ISndSceneHost.RemoveEntity(string name) => _collection.RemoveEntity(name);
@@ -132,7 +157,7 @@ internal partial class GodotSndManager
     /// <summary>
     ///     Binds the Core <see cref="SndWorld" /> and logger, and creates the
     ///     per-scene-host observer topology. Must be called before
-    ///     <see cref="BindContext" />; calling it twice throws.
+    ///     <c>BindContext</c>; calling it twice throws.
     ///     <para>
     ///         Framework-orchestrated startup wiring: driven only by the
     ///         bootstrap flow (<see cref="OrigoAutoHost" />) through this
@@ -163,10 +188,28 @@ internal partial class GodotSndManager
     private GodotSndEntity CreateSndEntity()
     {
         EnsureReadyForSpawn();
+        if (!IsInstanceValid(this))
+            throw new ObjectDisposedException(nameof(GodotSndManager),
+                "Cannot create SND entity because GodotSndManager has been freed.");
+
         var entity = GodotSndEntity.Create(SharedWorld, _hookContexts!.Value, SharedLogger, _observerTopology!,
-            factoryParent => new GodotPackedSceneNodeFactory(factoryParent));
-        AddChild(entity);
-        return entity;
+            factoryParent => new GodotPackedSceneNodeFactory(factoryParent, _packedSceneCache));
+        try
+        {
+            AddChild(entity);
+            return entity;
+        }
+        catch
+        {
+            if (IsInstanceValid(entity))
+            {
+                if (entity.GetParent() == this)
+                    RemoveChild(entity);
+                entity.Free();
+            }
+
+            throw;
+        }
     }
 
     /// <summary>
@@ -182,7 +225,7 @@ internal partial class GodotSndManager
     /// </summary>
     public override void _ExitTree()
     {
-        if (Context is not null && Context.State.Blackboard.ProgressBlackboard is not null)
+        if (Context is not null && Context.State.ProgressBlackboard is not null)
         {
             try
             {
@@ -217,9 +260,12 @@ internal partial class GodotSndManager
                 () => lifecycle.TeardownObserverBindings());
             RunExitTreeCleanupStep(entity.Name, "strategy release",
                 () => lifecycle.ReleaseStrategiesOnly());
+            RunExitTreeCleanupStep(entity.Name, "entity teardown",
+                () => lifecycle.TeardownOnly());
         }
 
         _collection.RemoveAllEntities();
+        _packedSceneCache.Clear();
     }
 
     private void RunExitTreeCleanupStep(string entityName, string step, Action action)

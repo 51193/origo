@@ -30,11 +30,11 @@ public class SaveLegacyLevelMigrationTests
         Assert.Contains("level_MainMenu", ex.Message, StringComparison.Ordinal);
         Assert.Contains("lowercase", ex.Message, StringComparison.Ordinal);
 
-        // The real load workflow tears down the active progress run (and its
-        // current/) before it reads the slot; the migration failure happens
-        // before the restore write, so no payload or marker appears afterwards.
-        Assert.False(fs.DirectoryExists("root/current"));
-        Assert.False(fs.Exists("root/current/progress.json"));
+        // Pre-validation rejects the legacy save BEFORE tearing down the active
+        // progress run or touching current/: the currently running session and
+        // its current/ directory stay intact with no partial restore or marker.
+        Assert.NotNull(ctx.Runtime.SessionManager.ForegroundSession);
+        Assert.True(fs.DirectoryExists("root/current"));
         Assert.False(fs.Exists("root/current/.write_in_progress"));
 
         // Documented migration: rename the directory to the lowercase id and
@@ -65,11 +65,12 @@ public class SaveLegacyLevelMigrationTests
         Assert.Contains("save_legacy_slot.bak", ex.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("Missing required progress.json", ex.Message, StringComparison.Ordinal);
 
-        // Reporting the failure must not mutate the only remaining copy: no
-        // promotion, no deletion, and no partial current/ restore.
+        // Reporting the failure must not mutate the only remaining copy and
+        // must leave the active progress run and current/ intact.
         Assert.True(fs.DirectoryExists("root/save_legacy_slot.bak"));
         Assert.False(fs.DirectoryExists("root/save_legacy_slot"));
-        Assert.False(fs.DirectoryExists("root/current"));
+        Assert.NotNull(ctx.Runtime.SessionManager.ForegroundSession);
+        Assert.True(fs.DirectoryExists("root/current"));
 
         // A retry while the backup is still legacy must report the same
         // actionable failure; a failed load must not poison later attempts.
@@ -164,9 +165,9 @@ public class SaveLegacyLevelMigrationTests
         Assert.False(fs.DirectoryExists("root/save_legacy_slot"));
     }
 
-    private static (TestMemoryFileSystem Fs, SndContext Ctx) CreateContextWithSavedSlot()
+    private static (MemoryFileSystem Fs, SndContext Ctx) CreateContextWithSavedSlot()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var io = TestFactory.CreateIoGateway(fs);
         var metaAccess = TestFactory.CreateFileMetaAccess(fs);
         var pathResolver = TestFactory.CreatePathResolver(fs);
@@ -189,17 +190,17 @@ public class SaveLegacyLevelMigrationTests
         return (fs, ctx);
     }
 
-    private static void MakeLevelLegacy(TestMemoryFileSystem fs, string legacyLevelId)
+    private static void MakeLevelLegacy(MemoryFileSystem fs, string legacyLevelId)
     {
         fs.Rename("root/save_legacy_slot/level_main_menu", $"root/save_legacy_slot/level_{legacyLevelId}");
         RewriteTopology(fs, "root/save_legacy_slot/progress.json", "=main_menu=", $"={legacyLevelId}=");
     }
 
-    private static void MoveSlotToBackup(TestMemoryFileSystem fs, string backupPath) =>
+    private static void MoveSlotToBackup(MemoryFileSystem fs, string backupPath) =>
         fs.Rename("root/save_legacy_slot", backupPath);
 
     private static void RewriteTopology(
-        TestMemoryFileSystem fs,
+        MemoryFileSystem fs,
         string progressPath,
         string oldValue,
         string newValue)
@@ -210,7 +211,7 @@ public class SaveLegacyLevelMigrationTests
         fs.WriteAllText(progressPath, after, overwrite: true);
     }
 
-    private static void AssertLoaded(SndContext ctx, TestMemoryFileSystem fs, string expectedLevelId)
+    private static void AssertLoaded(SndContext ctx, MemoryFileSystem fs, string expectedLevelId)
     {
         var session = Assert.IsType<ISessionRun>(
             ctx.Runtime.SessionManager.ForegroundSession, exactMatch: false);

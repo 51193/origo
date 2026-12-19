@@ -310,11 +310,11 @@ public partial class Match3EffectsController : Node
 
     private void SyncAnimationBarrier(ISessionRun session, ISndEntity board)
     {
-        // Register presentation-layer Animation Barrier:
+        // Register transient presentation-layer Animation Barrier (never serialized to saves):
         // - BoardFallSettled waits for physical gem gravity + bounce settle
         // - BoardVisualBusy ONLY tracks board-side multi-stage VFX (ColorBomb), NEVER blocking on right-side battle particles!
         // - BattleVisualBusy tracks battle projectiles/death bursts solely for deferring the post-stage Shop!
-        board.SetData(Match3Keys.BoardVisualBarrierEnabled, true);
+        board.SetTransient(Match3Keys.BoardVisualBarrierEnabled, true);
 
         var allSettled = true;
         foreach (var entity in session.GetEntities())
@@ -328,9 +328,9 @@ public partial class Match3EffectsController : Node
             }
         }
 
-        board.SetData(Match3Keys.BoardFallSettled, allSettled);
-        board.SetData(Match3Keys.BoardVisualBusy, _colorBombs.Count > 0);
-        board.SetData(Match3Keys.BattleVisualBusy, BattleArenaRenderer.HasActiveCombatProjectiles);
+        board.SetTransient(Match3Keys.BoardFallSettled, allSettled);
+        board.SetTransient(Match3Keys.BoardVisualBusy, _colorBombs.Count > 0);
+        board.SetTransient(Match3Keys.BattleVisualBusy, BattleArenaRenderer.HasActiveCombatProjectiles);
     }
 
     private void EnsureTabletopGameBoxBuilt(Node3D stage)
@@ -1984,8 +1984,23 @@ public partial class Match3EffectsController : Node
                 seq.Root.QueueFree();
         }
         _colorBombs.Clear();
+        foreach (var shard in _shards)
+        {
+            if (GodotObject.IsInstanceValid(shard.Node))
+                shard.Node.QueueFree();
+        }
         _shards.Clear();
+        foreach (var wave in _waves)
+        {
+            if (GodotObject.IsInstanceValid(wave.Node))
+                wave.Node.QueueFree();
+        }
         _waves.Clear();
+        foreach (var flash in _flashes)
+        {
+            if (GodotObject.IsInstanceValid(flash.Light))
+                flash.Light.QueueFree();
+        }
         _flashes.Clear();
         if (clearStageRigs)
         {

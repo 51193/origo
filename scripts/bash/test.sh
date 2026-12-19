@@ -42,13 +42,13 @@ fi
 # measured project that loses CollectCoverage, the threshold, or its assembly
 # Include filter silently stops being measured while CI stays green. Pin the
 # expected configuration here so drift fails before any test runs.
-# Entry format: <test project path>|<assembly Include filter token>
+# Entry format: <test project path>|<exact Include element>|<exact ExcludeByFile element or empty>
 MEASURED_COVERAGE_PROJECTS=(
-  "Origo.Core.Tests/Origo.Core.Tests.csproj|[Origo.Core]"
-  "Origo.GodotAdapter.Tests/Origo.GodotAdapter.Tests.csproj|[Origo.GodotAdapter]"
-  "Origo.ConsoleBridge.Tests/Origo.ConsoleBridge.Tests.csproj|[Origo.ConsoleBridge]"
-  "Origo.SourceGeneration.Tests/Origo.SourceGeneration.Tests.csproj|[Origo.SourceGeneration]"
-  "tools/ApiInventoryTool.Tests/ApiInventoryTool.Tests.csproj|[ApiInventoryTool]"
+  "Origo.Core.Tests/Origo.Core.Tests.csproj|<Include>[Origo.Core]*,[Origo.Core.Contracts]*,[Origo.Core.Kernel]*</Include>|<ExcludeByFile>**/Runtime/OrigoAutoInitializer.cs,**/*.g.cs</ExcludeByFile>"
+  "Origo.GodotAdapter.Tests/Origo.GodotAdapter.Tests.csproj|<Include>[Origo.GodotAdapter]*</Include>|<ExcludeByFile>**/Godot.SourceGenerators/**,**/Snd/GodotSndManager.cs,**/Snd/GodotSndEntity.cs,**/Snd/GodotNodeHandle.cs,**/Snd/GodotPackedSceneNodeFactory.cs,**/FileSystem/GodotFileOperations.cs,**/FileSystem/GodotDirectoryOperations.cs,**/FileSystem/GodotFileSystem.cs,**/Bootstrap/OrigoAutoHost.cs,**/Bootstrap/OrigoDefaultEntry.cs,**/Bootstrap/OrigoDefaultEntry.Bootstrap.cs,**/Console/CameraViewCommandHandler.cs</ExcludeByFile>"
+  "Origo.ConsoleBridge.Tests/Origo.ConsoleBridge.Tests.csproj|<Include>[Origo.ConsoleBridge]*</Include>|"
+  "Origo.SourceGeneration.Tests/Origo.SourceGeneration.Tests.csproj|<Include>[Origo.SourceGeneration]*</Include>|"
+  "tools/ApiInventoryTool.Tests/ApiInventoryTool.Tests.csproj|<Include>[ApiInventoryTool]*</Include>|"
 )
 
 COVERAGE_CONFIG_FAILURES=0
@@ -67,22 +67,49 @@ require_coverage_setting() {
 }
 
 verify_coverage_configuration() {
-  local entry project include_filter
+  local shared_props="Directory.Test.props"
+  if [[ ! -f "$shared_props" ]]; then
+    coverage_config_fail "shared test props file is missing: $shared_props"
+  else
+    require_coverage_setting "$shared_props" "<CollectCoverage>true</CollectCoverage>"
+    require_coverage_setting "$shared_props" "<CoverletOutputFormat>cobertura</CoverletOutputFormat>"
+    require_coverage_setting "$shared_props" "<ThresholdType>line</ThresholdType>"
+    require_coverage_setting "$shared_props" "<ThresholdStat>minimum</ThresholdStat>"
+    require_coverage_setting "$shared_props" "coverlet.msbuild"
+
+    local shared_threshold
+    shared_threshold="$(sed -n -E 's:.*<Threshold>([0-9]+)</Threshold>.*:\1:p' "$shared_props")"
+    if [[ ! "$shared_threshold" =~ ^[0-9]+$ ]]; then
+      coverage_config_fail "no numeric <Threshold> element is configured in $shared_props"
+    elif [[ "$shared_threshold" -lt 90 ]]; then
+      coverage_config_fail "coverage threshold $shared_threshold in $shared_props is below the documented 90% line gate"
+    fi
+  fi
+
+  local entry project include_filter exclude_by_file rest
   for entry in "${MEASURED_COVERAGE_PROJECTS[@]}"; do
     project="${entry%%|*}"
-    include_filter="${entry##*|}"
+    rest="${entry#*|}"
+    include_filter="${rest%%|*}"
+    exclude_by_file="${rest#*|}"
     if [[ ! -f "$project" ]]; then
       coverage_config_fail "measured test project is missing: $project"
       continue
     fi
 
-    require_coverage_setting "$project" "<CollectCoverage>true</CollectCoverage>"
-    require_coverage_setting "$project" "<CoverletOutputFormat>cobertura</CoverletOutputFormat>"
-    require_coverage_setting "$project" "<ThresholdType>line</ThresholdType>"
-    require_coverage_setting "$project" "<ThresholdStat>total</ThresholdStat>"
-    require_coverage_setting "$project" "coverlet.msbuild"
-    if ! grep -Fq -- "$include_filter" "$project"; then
-      coverage_config_fail "Include filter '$include_filter' is missing from $project"
+    if ! grep -Eq '<Import[[:space:]]+Project="[^"]*Directory\.Test\.props"[[:space:]]*/?>' "$project"; then
+      coverage_config_fail "explicit <Import Project=\"...Directory.Test.props\" /> is missing from $project"
+    fi
+    for forbidden_override in CollectCoverage CoverletOutputFormat ThresholdType ThresholdStat; do
+      if grep -Eq "<${forbidden_override}[[:space:]>]" "$project"; then
+        coverage_config_fail "$project must not override <${forbidden_override}> (centralized in Directory.Test.props)"
+      fi
+    done
+    require_coverage_setting "$project" "$include_filter"
+    if [[ -n "$exclude_by_file" ]]; then
+      require_coverage_setting "$project" "$exclude_by_file"
+    elif grep -Fq -- "<ExcludeByFile>" "$project"; then
+      coverage_config_fail "unexpected <ExcludeByFile> element added to $project"
     fi
 
     local solution_entry
@@ -91,12 +118,12 @@ verify_coverage_configuration() {
       coverage_config_fail "measured test project is not listed in Origo.sln: $project"
     fi
 
-    local threshold
-    threshold="$(sed -n -E 's:.*<Threshold>([0-9]+)</Threshold>.*:\1:p' "$project")"
-    if [[ ! "$threshold" =~ ^[0-9]+$ ]]; then
-      coverage_config_fail "no numeric <Threshold> element is configured in $project"
-    elif [[ "$threshold" -lt 90 ]]; then
-      coverage_config_fail "coverage threshold $threshold in $project is below the documented 90% line gate"
+    if grep -Eq '<Threshold[[:space:]>]' "$project"; then
+      local threshold
+      threshold="$(sed -n -E 's:.*<Threshold>([^<]*)</Threshold>.*:\1:p' "$project" | head -1 | tr -d '[:space:]')"
+      if [[ ! "$threshold" =~ ^[0-9]+$ || "$threshold" -lt 90 ]]; then
+        coverage_config_fail "invalid or below-90 <Threshold> '$threshold' in $project"
+      fi
     fi
   done
 

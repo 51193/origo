@@ -56,7 +56,7 @@ public class LifecycleStrategyBaseTests
         var host = new StubSndSceneHost();
         var logger = new TestLogger();
         var runtime = TestFactory.CreateRuntime(logger, host);
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("res://entry/entry.json", "{ \"levels\": { \"main_menu\": { \"snd_scene\": \"res://levels/main_menu.json\" } }, \"main_menu_level\": \"main_menu\" }");
         fs.SeedFile("res://levels/main_menu.json", "[]"); ;
         var io = TestFactory.CreateIoGateway(fs);
@@ -81,7 +81,7 @@ public class LifecycleStrategyBaseTests
         var host = new StubSndSceneHost();
         var logger = new TestLogger();
         var runtime = TestFactory.CreateRuntime(logger, host);
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("res://entry/entry.json", "{ \"levels\": { \"main_menu\": { \"snd_scene\": \"res://levels/main_menu.json\" } }, \"main_menu_level\": \"main_menu\" }");
         fs.SeedFile("res://levels/main_menu.json", "[]"); ;
         var io2 = TestFactory.CreateIoGateway(fs);
@@ -259,7 +259,7 @@ public class LifecycleStrategyBaseTests
         var world = TestFactory.CreateSndWorld(logger: logger);
         configureWorld(world);
         host.BindWorld(world);
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("res://entry/entry.json", "{ \"levels\": { \"main_menu\": { \"snd_scene\": \"res://levels/main_menu.json\" } }, \"main_menu_level\": \"main_menu\" }");
         fs.SeedFile("res://levels/main_menu.json", "[]"); ;
         var runtime = TestFactory.CreateRuntime(logger, host);

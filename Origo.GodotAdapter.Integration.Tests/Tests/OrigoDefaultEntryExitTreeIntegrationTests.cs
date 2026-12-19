@@ -66,6 +66,86 @@ public partial class OrigoDefaultEntryExitTreeIntegrationTests : IDeferredTestFi
             "normal entry exit must run the foreground entity BeforeQuit hook exactly once");
     }
 
+    [DeferredTest(Description = "NotificationWMCloseRequest does not shut down Context when AutoAcceptQuit is false")]
+    public void WmCloseRequest_WhenAutoAcceptQuitDisabled_DoesNotShutdownContext()
+    {
+        var entry = _entry!;
+        var tree = (SceneTree)Engine.GetMainLoop();
+        var previousAutoAccept = tree.AutoAcceptQuit;
+        tree.AutoAcceptQuit = false;
+        try
+        {
+            tree.Root.AddChild(entry);
+            entry.Runtime.DriveFrame(0);
+            var session = entry.Runtime.SessionManager.ForegroundSession;
+            IntegrationTestRunner.AssertNotNull(session, "foreground session after entry load");
+
+            session!.Spawn(new SndMetaData
+            {
+                Name = "wm_close_probe_entity",
+                NodeMetaData = new NodeMetaData(),
+                StrategyMetaData = new StrategyMetaData { LifecycleIndices = [_probeIndex] },
+                DataMetaData = new DataMetaData()
+            });
+
+            entry.Notification((int)Node.NotificationWMCloseRequest);
+
+            IntegrationTestRunner.Assert(
+                BeforeQuitProbeStrategy.BeforeQuitCalls == 0,
+                "BeforeQuit must not fire on WM close request when AutoAcceptQuit is false.");
+            IntegrationTestRunner.AssertNotNull(
+                entry.Runtime.SessionManager.ForegroundSession,
+                "Foreground session must remain live when quit is intercepted.");
+        }
+        finally
+        {
+            tree.AutoAcceptQuit = previousAutoAccept;
+        }
+    }
+
+    [DeferredTest(Description = "NotificationWMCloseRequest shuts down Context once when AutoAcceptQuit is true and _ExitTree stays idempotent")]
+    public void WmCloseRequest_WhenAutoAcceptQuitEnabled_ShutsDownContextOnceAndExitTreeIsIdempotent()
+    {
+        var entry = _entry!;
+        var tree = (SceneTree)Engine.GetMainLoop();
+        var previousAutoAccept = tree.AutoAcceptQuit;
+        tree.AutoAcceptQuit = true;
+        try
+        {
+            tree.Root.AddChild(entry);
+            entry.Runtime.DriveFrame(0);
+            var session = entry.Runtime.SessionManager.ForegroundSession;
+            IntegrationTestRunner.AssertNotNull(session, "foreground session after entry load");
+
+            session!.Spawn(new SndMetaData
+            {
+                Name = "wm_close_accept_entity",
+                NodeMetaData = new NodeMetaData(),
+                StrategyMetaData = new StrategyMetaData { LifecycleIndices = [_probeIndex] },
+                DataMetaData = new DataMetaData()
+            });
+
+            entry.Notification((int)Node.NotificationWMCloseRequest);
+
+            IntegrationTestRunner.Assert(
+                BeforeQuitProbeStrategy.BeforeQuitCalls == 1,
+                "BeforeQuit must fire once on WM close request when AutoAcceptQuit is true.");
+            IntegrationTestRunner.Assert(
+                entry.Runtime.SessionManager.ForegroundSession is null,
+                "Foreground session must be cleared after WM close shutdown.");
+
+            // Subsequent _ExitTree cleanup must stay idempotent and not replay BeforeQuit.
+            IntegrationTestRunner.FreeNode(entry);
+            IntegrationTestRunner.Assert(
+                BeforeQuitProbeStrategy.BeforeQuitCalls == 1,
+                "_ExitTree after WM close shutdown must not replay BeforeQuit.");
+        }
+        finally
+        {
+            tree.AutoAcceptQuit = previousAutoAccept;
+        }
+    }
+
     public void Dispose()
     {
         if (_entry is not null && GodotObject.IsInstanceValid(_entry))

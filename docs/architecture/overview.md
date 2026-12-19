@@ -81,7 +81,7 @@ The directory layout, phase steps, strict-read rules, and JSON formats are docum
 ## Concurrency Model
 
 Origo uses a single-threaded frame loop model:
-- Lifecycle actions are executed sequentially through deferred queues (`ActionScheduler` / `ConcurrentActionQueue`)
+- Lifecycle actions are executed sequentially through deferred queues (`ConcurrentActionQueue`)
 - A single frame is treated as a logical atomic boundary
 - Cross-frame semantics fall into recoverable state (blackboard, state machines, entity Data)
 
@@ -102,7 +102,7 @@ Business modules → DataSourceNode → IDataSourceIoGateway / IFileMetaAccess /
 
 Suffix routing, codec strategy, and I/O error semantics are centrally governed on the Gateway side. Raw text files like `.sha` and `.write_in_progress` also go through the codec route via `RawStringDataSourceCodec` — there is no direct read/write bypass. The Gateway uses a fail-fast strategy: when codec decoding fails (e.g., `.map` file format error), the Gateway wraps the exception as an `InvalidOperationException` containing the file path and immediately throws — it does not swallow errors.
 
-`IDataSourceIoGateway` is the framework's hard I/O content boundary: **any module within the system (including strategies) should access file content through this boundary**. File metadata operations (existence checks, directory management, etc.) go through `IFileMetaAccess`, and path operations through `IPathResolver`. Strategy hooks reach file content through the read-only `IStrategyContentReadAccess` and `IStrategyArchiveReadAccess` projections (and, only inside `BeforeSave`, the writable `IStrategyArchiveWriteAccess`); those projections delegate to the same three interfaces, so strategies do not handle raw text parsing or platform path differences themselves.
+`IDataSourceIoGateway` is the framework's hard I/O content boundary: **any module within the system (including strategies) should access file content through this boundary**. File metadata operations (existence checks, directory management, etc.) go through `IFileMetaAccess`, and path operations through `IPathResolver`. Strategy hooks reach file content through the read-only `IStrategyContentReadAccess` and `ISndArchiveReadAccess` projections (and, only inside `BeforeSave`, the writable `ISndArchiveFileAccess`); those projections delegate to the same three interfaces, so strategies do not handle raw text parsing or platform path differences themselves.
 
 > **Deferred direction**: Mount the local file system, save directories, and network resources as `DataSourceNode` tree roots, replacing several file APIs with navigation such as `path -> to -> file -> entity -> health_point`. Synchronous tree reads are sufficient for local files today, but remote nodes would block the frame, so this is deferred. See [#44](https://github.com/51193/origo/issues/44) for the full trade-off.
 
@@ -116,17 +116,17 @@ The Core layer follows the Interface Segregation Principle (ISP); `ISndContext` 
 
 | Role Interface | Responsibility |
 |---------------|---------------|
-| `ISndBlackboardAccess` | System-level + progress-level blackboard access |
-| `ISndDeferredActions` | Deferred action queues |
-| `ISndTemplateAccess` | Template cloning |
-| `ISndConsoleAccess` | Console command submission, output subscription, and unsubscribe (processing stays in the frame driver) |
-| `ISndStateMachineAccess` | Progress-level state machine container access |
-| `ISndSaveOperations` | Save/load/level switch/continue |
+| `ISndBlackboardAccess` | System-level + progress-level blackboard access (inherited by `ISndContextState`) |
+| `ISndDeferredActions` | Deferred action queues and persistence completion observation (inherited by `ISndContextRuntime`) |
+| `ISndTemplateAccess` | Template loading and cloning |
+| `ISndContextRuntime` | Frame-adjacent runtime facet: deferred actions + console submission/subscription |
+| `ISndContextState` | Progress-level state facet: blackboards + `ProgressStateMachines` + `StateMachineContext` |
+| `ISndSaveOperations` | Save/load/level switch/continue + `SaveCompleted` / `LoadCompleted` events |
 | `ISndLifecycleOperations` | Lifecycle entry points (Continue/Initial/MainMenu) |
 | `ISndFileAccess` | Static resource file access (via DataSource boundary + built-in parsing) |
-| `ISndArchiveFileAccess` | In-save file access (paths relative to the save's active `extra/` subdirectory, following save lifecycle) |
+| `ISndArchiveFileAccess` | In-save file access (paths relative to the save's active `extra/` subdirectory, following save lifecycle; extends `ISndArchiveReadAccess`) |
 
-Additionally, `ISessionManager` and `ISessionRun` live in the Abstractions layer. `ISessionRun.GetSessionStateMachines()` returns `IStateMachineContainer` (Abstractions layer interface) rather than a concrete `StateMachineContainer`, ensuring the interface layer is fully decoupled from the Runtime implementation.
+Additionally, `ISessionManager` and `ISessionRun` (extending `ISndSceneReadAccess`) live in the Abstractions layer. `ISessionRun.SessionStateMachines` exposes `IStateMachineContainer` (Abstractions layer interface) rather than a concrete `StateMachineContainer`, ensuring the interface layer is fully decoupled from the Runtime implementation.
 
 Strategy hooks do not receive this facade. The kernel projects three capability views from the bound context — `IStrategyContext` for runtime hooks, `IBeforeSaveContext` for the save write window, and `IBeforeQuitContext` for teardown — and hands them to the entity at creation time. The views expose game state, deferred work, read-only content/archive access, and (only in `BeforeSave`) save-scoped archive writes bound to the window that created the view; progress state-machine mutation is phase-checked while a save/quit phase is active, including runtime hooks invoked from that phase. `Bootstrap`, `Shutdown`, save/load/switch/delete/continue, console submission, and the full static-write facade stay on `ISndContext` for host/UI code.
 
@@ -157,7 +157,7 @@ The only adapter-side exception is the documented last-resort `GodotSndManager._
 | **Strategy system** | Strategy base classes, strategy pool, strategy manager, lifecycle hook definitions and firing |
 | **Entity lifecycle orchestration** | `SndEntityFactory.Spawn`/`SpawnMany` (AfterSpawn), `SessionRun` load/save/quit and `KillPending` (via the kernel frame driver's end-of-frame sweep) uniformly orchestrate all hooks |
 | **Scene host abstraction** | `ISndSceneHost` only defines container operations (create/lookup/remove), without hook semantics |
-| **Deferred action pipeline** | `ActionScheduler` business queue + system queue, `IOrigoFrameDriver.DriveFrame` uniformly flushes |
+| **Deferred action pipeline** | `ConcurrentActionQueue` business queue + system queue, `IOrigoFrameDriver.DriveFrame` uniformly flushes |
 | **Startup orchestration** | `SndContext.Bootstrap()` uniformly executes strategy discovery → ordering validation and registration freeze → alias/template loading → entry save loading |
 
 ### Responsibility Division in the Frame Loop
@@ -193,7 +193,6 @@ Origo.Core.Contracts/ # Stable consumer contracts and shared pure helpers
 
 Origo.Core.Kernel/    # Kernel implementation assembly (packaged inside Origo.Core)
 ├── Abstractions/     # Internal entity/node/scene contracts
-├── Addons/           # External algorithm library (FastNoiseLite)
 ├── DataSource/       # JSON/Map codec, factory, converters, and I/O
 ├── Ports/            # Internal kernel-shell host construction port
 ├── Runtime/          # Lifecycle, console routing, and frame scheduling
@@ -223,7 +222,7 @@ Origo.ConsoleBridge/  # TCP remote console
 
 - Core side: engine dependency leaks, lifecycle boundaries, persistence contracts, strategy pool constraints
 - Adapter side: host assembly, path strategy, serialization registration runnable under the Godot environment
-- `Origo.Core` total line coverage ≥ 90% (Coverlet)
+- Coverlet enforces ≥ 90% minimum line coverage per assembly (`ThresholdStat=minimum`) across all measured assemblies
 - Test directory structure mirrors production code
 
 ---

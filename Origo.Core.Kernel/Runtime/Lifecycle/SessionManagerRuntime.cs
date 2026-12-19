@@ -1,5 +1,6 @@
 using System;
 using Origo.Core.Abstractions.Blackboard;
+using Origo.Core.Abstractions.Lifecycle;
 using Origo.Core.Abstractions.Logging;
 using Origo.Core.Abstractions.Scene;
 using Origo.Core.Abstractions.StateMachine;
@@ -36,6 +37,8 @@ internal sealed class SessionManagerRuntime
         StateMachineContext = progressRuntime.StateMachineContext;
         SndContext = progressRuntime.SndContext;
         ProgressBlackboard = progressBlackboard;
+        NotifyForegroundSessionChanged = progressRuntime.NotifyForegroundSessionChanged;
+        RuntimeSessionManager = progressRuntime.RuntimeSessionManager;
     }
 
     internal ILogger Logger { get; }
@@ -44,6 +47,8 @@ internal sealed class SessionManagerRuntime
     internal ISndSceneHost AdapterSceneHost { get; }
     internal IStateMachineContext StateMachineContext { get; }
     internal ISndContext SndContext { get; }
+    internal ForegroundChangedNotifier NotifyForegroundSessionChanged { get; }
+    internal ISessionManager RuntimeSessionManager { get; }
 
     /// <summary>
     ///     The progress-level blackboard, passed directly by <see cref="SessionManager" />

@@ -104,13 +104,15 @@ are persisted and restored by the framework; do not manually reconnect them in
 
 Active strategies are indexed services separate from passive lifecycle
 strategies. Invoke them through `ISndEntity.InvokeStrategy`; see
-[Strategy Testing](strategy-testing.md).
+[Strategy Testing](strategy-testing.md). `ActiveStrategyJsonBase<TInput>`
+accepts either a JSON string or a direct `TInput` instance, and structured
+success/failure return values use `ActiveStrategyResult` /
+`ActiveStrategyResults` (`Ok()`, `Fail(error)`, `IsOk`, `TryGetError`).
 
 ```csharp
-// The generic helpers were removed in 0.2.0; serialize/deserialize at the call site.
-var input = JsonSerializer.Serialize(new DamageInput(target, 10));
-var result = entity.InvokeStrategy("game.damage_service", input);
-var damage = result is string json ? JsonSerializer.Deserialize<DamageResult>(json) : null;
+var result = entity.InvokeStrategy("game.damage_service", new DamageInput(target, 10));
+if (ActiveStrategyResults.TryGetError(result, out var error))
+    // handle structured failure without throwing
 ```
 
 ## Sessions and persistence
@@ -146,8 +148,8 @@ Strategy hooks receive a capability-scoped view, not the host facade:
 | Hook(s) | Context | Capabilities |
 |---|---|---|
 | `Process`, `AfterSpawn`, `AfterLoad`, `AfterAdd`, `BeforeRemove`, `BeforeDead`, observer hooks, active `Invoke` | `IStrategyContext` | blackboards, deferred work, progress state machines, read-only archive/content, and template/entity-list resolution |
-| `BeforeSave` | `IBeforeSaveContext` | blackboards, deferred work, read-only content; `IStrategyArchiveWriteAccess` archive writes only during the window that created the view; no progress or session state-machine mutation |
-| `BeforeQuit` | `IBeforeQuitContext` | blackboards, deferred work, read-only content/archive; no writes or progress/session state-machine mutation |
+| `BeforeSave` | `IBeforeSaveContext` | blackboards, deferred work, read-only content; `ISndArchiveFileAccess` archive writes only during the window that created the view; no progress or session state-machine mutation |
+| `BeforeQuit` | `IBeforeQuitContext` | blackboards, read-only content/archive; no deferred work, writes, or progress/session state-machine mutation |
 
 A save is written as one consistent snapshot: only `BeforeSave` may write
 save-scoped `extra/` files, writes outside the save window that created the

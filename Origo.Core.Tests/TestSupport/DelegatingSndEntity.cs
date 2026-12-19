@@ -44,8 +44,6 @@ internal sealed class DelegatingSndEntity : ISndEntity, ISndEntityRawSubscriptio
 
     public (bool found, T? value) TryGetData<T>(string name) => _inner.TryGetData<T>(name);
 
-    public bool TryGetData<T>(string name, out T? value) => _inner.TryGetData<T>(name, out value);
-
     public bool RemoveData(string name) => _inner.RemoveData(name);
 
     public bool ContainsData(string name) => _inner.ContainsData(name);
@@ -70,13 +68,18 @@ internal sealed class DelegatingSndEntity : ISndEntity, ISndEntityRawSubscriptio
 
     public object? InvokeStrategy(string strategyIndex, object? input = null) => _inner.InvokeStrategy(strategyIndex, input);
 
-    public void MountObserverStrategy(string targetName, string observerIndex) => _inner.MountObserverStrategy(targetName, observerIndex);
+    public void SetTransient<T>(string key, T value) where T : notnull => _inner.SetTransient(key, value);
 
-    public void UnmountObserverStrategy(string targetName, string observerIndex) => _inner.UnmountObserverStrategy(targetName, observerIndex);
+    public bool TryGetTransient<T>(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out T? value) =>
+        _inner.TryGetTransient(key, out value);
+
+    public bool RemoveTransient(string key) => _inner.RemoveTransient(key);
 
     public void MountObserverStrategy(ISndEntity target, string observerIndex) => _inner.MountObserverStrategy(target, observerIndex);
 
     public void UnmountObserverStrategy(ISndEntity target, string observerIndex) => _inner.UnmountObserverStrategy(target, observerIndex);
+
+    public bool HasObserverStrategy(ISndEntity target, string observerIndex) => _inner.HasObserverStrategy(target, observerIndex);
 
     void ISndEntityRawSubscription.SubscribeDataRaw(string name, Action<ISndEntity, TypedData, TypedData> callback,
         Func<ISndEntity, TypedData, TypedData, bool>? filter)
@@ -84,6 +87,8 @@ internal sealed class DelegatingSndEntity : ISndEntity, ISndEntityRawSubscriptio
 
     void ISndEntityRawSubscription.UnsubscribeDataRaw(string name, Action<ISndEntity, TypedData, TypedData> callback)
         => ((ISndEntityRawSubscription)_inner).UnsubscribeDataRaw(name, callback);
+
+    bool IEntityLifecycle.IsTornDown => ((IEntityLifecycle)_inner).IsTornDown;
 
     void IEntityLifecycle.RecoverForLifecycle(SndMetaData metaData) => ((IEntityLifecycle)_inner).RecoverForLifecycle(metaData);
 

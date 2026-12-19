@@ -154,7 +154,7 @@ public class CorruptObserverIndicesStrictReadTests
     private static (SndContext ctx, ProgressRun progressRun) CreateContext()
     {
         var logger = new TestLogger();
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var dataSourceIo = DataSourceFactory.CreateDefaultIoGateway(fs);
         var metaAccess = DataSourceFactory.CreateFileMetaAccess(fs);
         var pathResolver = DataSourceFactory.CreatePathResolver(fs);

@@ -6,10 +6,10 @@
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <RootNamespace>Origo.Core</RootNamespace>
         <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
     </PropertyGroup>
 
     <ItemGroup>
-        <InternalsVisibleTo Include="Origo.Core"/>
         <InternalsVisibleTo Include="Origo.Core.Kernel"/>
         <InternalsVisibleTo Include="Origo.GodotAdapter"/>
         <InternalsVisibleTo Include="Origo.Core.Tests"/>

@@ -13,17 +13,17 @@ persistence.
 | Building a game | [Usage Documentation](usage/README.md), then the [SND Entity Model](usage/snd-entity-model.md) |
 | Using an AI agent | [Agent Workflow](../AGENTS.md), [Agent Reference](usage/agent-reference.md), and the [generated contract API](generated/contract-api.md) |
 | Maintaining the framework | [Contributing](../CONTRIBUTING.md), [META](META.md), [Release Process](release-process.md), and [Review Process](review-process.md) |
-| Running the Evolution Demo | [Samples](../samples/README.md) |
-| Reading Evolution Demo design/playtest docs | [Demo docs](../samples/EvolutionDemo/Origo.EvolutionDemo/Docs/README.md) |
+| Running playable sample demos | [Samples](../samples/README.md) (Evolution Demo & Match-3 Demo) |
+| Reading sample design/playtest docs | [Evolution Demo docs](../samples/EvolutionDemo/Origo.EvolutionDemo/Docs/README.md) · [Match-3 Demo docs](../samples/Match3Demo/Origo.Match3Demo/Docs/README.md) |
 | Looking for a specific module | [Project Module Index](#project-module-index) |
 
-A runnable Evolution Demo and its local analysis tools live in
-[`samples/`](../samples/README.md). The demo is a consumer-facing example built
-on the local framework projects; the capability map, architecture documents, and
-the tested [package-consumer fixture](usage/shell-package-consumer.md) remain
-the API references. Demo design, playtest, and balance-baseline documents live
-under [`samples/EvolutionDemo/Origo.EvolutionDemo/Docs/`](../samples/EvolutionDemo/Origo.EvolutionDemo/Docs/README.md);
-they are intentionally separate from this framework manual.
+Runnable sample demos (Evolution Demo with local analysis tools, and Match-3
+Demo) live in [`samples/`](../samples/README.md). The demos are consumer-facing
+examples built on the local framework projects; the capability map, architecture
+documents, and the tested [package-consumer fixture](usage/shell-package-consumer.md)
+remain the API references. Sample design, playtest, and balance-baseline
+documents live under `samples/<Demo>/Origo.<Demo>/Docs/`; they are intentionally
+separate from this framework manual.
 
 ## What Origo owns
 
@@ -89,10 +89,10 @@ SND is split across layers rather than owned by one directory:
 
 The source version is defined by `<Version>` in
 [Directory.Build.props](../Directory.Build.props). The release workflow stamps
-the exact release version on the tag-only release commit. The bounded 0.1.x
-shell compatibility promise is documented in
+the exact release version on the tag-only release commit. The pre-1.0
+shell/kernel boundary and breaking-change policy are documented in
 [shell-kernel-boundary](architecture/shell-kernel-boundary.md); the kernel
-implementation assembly makes no consumer compatibility promise.
+implementation assembly inside `Origo.Core` exports no public types.
 
 ## Documentation tooling
 
@@ -104,5 +104,5 @@ bash scripts/bash/docs.sh generate
 bash scripts/bash/docs.sh check
 ```
 
-Windows uses `scripts/powershell/docs.ps1` with the same modes. Both local lint
-gates run the check automatically.
+`scripts/bash/lint-scripts.sh` runs the documentation check automatically.
+- [Pre-0.1.0 Changelog Archive](archive/CHANGELOG-0.0.x.md)

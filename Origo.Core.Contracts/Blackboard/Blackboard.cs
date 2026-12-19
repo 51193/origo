@@ -71,6 +71,14 @@ public sealed class Blackboard : IBlackboard
     public void DeserializeAll(IReadOnlyDictionary<string, TypedData> data)
     {
         ArgumentNullException.ThrowIfNull(data);
+        foreach (var pair in data)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(pair.Key, nameof(data));
+            if (pair.Value.IsNull || (pair.Value._kind == TypedData.UnregisteredKind && pair.Value._ref is null))
+                throw new ArgumentException(
+                    $"Blackboard entry '{pair.Key}' contains a null value without a registered type.",
+                    nameof(data));
+        }
         _data.Clear();
         foreach (var pair in data)
             _data[pair.Key] = pair.Value;

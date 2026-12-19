@@ -124,5 +124,6 @@ public class GodotNodeHandleIntegrationTests
 
         IntegrationTestRunner.Assert(ReferenceEquals(node, result), "UnsafeGetNode should return the original Node.");
         node.Free();
+        IntegrationTestRunner.Assert(handle.UnsafeGetNode() is null, "UnsafeGetNode should return null after the wrapped Node is freed.");
     }
 }

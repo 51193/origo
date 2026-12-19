@@ -61,15 +61,18 @@ Mounting and unmounting:
 
 ```csharp
 // EntityStrategy establishes self-observation in AfterSpawn
-entity.MountObserverStrategy(entity.Name, "character.intent_watcher");
+entity.MountObserverStrategy(entity, "character.intent_watcher");
+
+// Query whether an observer binding is currently mounted
+bool watching = entity.HasObserverStrategy(entity, "character.intent_watcher");
 
 // Unmount in BeforeDead
-entity.UnmountObserverStrategy(entity.Name, "character.intent_watcher");
+entity.UnmountObserverStrategy(entity, "character.intent_watcher");
 ```
 
-- Observation strategies are mounted via `MountObserverStrategy(targetName, strategyIndex)`
+- Observation strategies are mounted via `MountObserverStrategy(target, strategyIndex)` and queried via `HasObserverStrategy(target, strategyIndex)`
 - `entity` = observer entity, `target` = observed entity; both are the same entity for self-observation
-- `observer_indices` serializes cross-entity bindings into save data; wiring is auto-restored on load
+- `observer_indices` in entity metadata/templates are mounted automatically on spawn (`Spawn` / `SpawnMany`) as well as restored on load
 - Self-observation and cross-entity observation use the same mount API and the same binding topology format
 - Like Data/Strategy, Observer bindings are persisted on save and auto-restored on load
 ### Entity Strategy Lifecycle Hooks
@@ -148,12 +151,10 @@ failure.
 
 ### Entity identity comparison
 
-The `ISndEntity` a strategy receives (the inner `SndEntity`) and the entities returned by
-`ISessionRun.GetEntities()` (adapter wrappers such as `GodotSndEntity`) are **not guaranteed
-to be the same reference**, so `ReferenceEquals` is unreliable. Compare the owning session
-and name instead; unbound entities degenerate to name comparison. The former
-`IsSameEntityAs()` helper was removed in 0.2.0; implement the dual check in consumer code and
-guard the unbound case.
+The `ISndEntity` a strategy receives and the entities returned by
+`ISessionRun.GetEntities()` should be compared by owning session and entity name
+(guarding the unbound case where owning session is unavailable) rather than
+relying solely on `ReferenceEquals`.
 
 > Unique entity names within a session are enforced by the framework (spawn and load
 > orchestration validate before creating); `FindByName`, observer topology, and save
@@ -202,7 +203,7 @@ public readonly partial struct TypedData : IEquatable<TypedData>
 var (found, hp) = entity.TryGetData<int>("hp");
 if (found) { /* use hp */ }
 
-// Read the declared numeric type; the former cross-type coercion helper was removed in 0.2.0.
+// Read the declared numeric type directly.
 var (foundSpeed, speed) = entity.TryGetData<float>("speed");
 if (foundSpeed) { /* use speed */ }
 ```
@@ -230,7 +231,7 @@ After mounting the observer strategy, the framework auto-manages wiring and pers
 
 ```csharp
 // Mount in EntityStrategy's AfterSpawn
-entity.MountObserverStrategy(entity.Name, "my_game.hp_watcher");
+entity.MountObserverStrategy(entity, "my_game.hp_watcher");
 ```
 
 Observer binding relationships are persisted into save files via the `StrategyMetaData.ObserverIndices` field and auto-restored on load; no need to manually re-mount in AfterLoad.

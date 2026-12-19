@@ -102,15 +102,26 @@ else
     echo "$GODOT_OUTPUT" | tail -30
 fi
 
-# Node-leak gate: Godot still exits 0 when ObjectDB instances leak, so the
-# script must treat the leak warning as a failure. Test fixtures are expected
-# to free every node they create.
-if [[ "$GODOT_OUTPUT" == *"ObjectDB instances were leaked"* ]]; then
-    echo ""
-    echo "Integration tests FAILED: Godot reported leaked ObjectDB instances."
-    echo "$GODOT_OUTPUT" | grep -A40 "Leaked instance" || true
-    exit 1
-fi
+# Node/resource-leak gate: Godot still exits 0 when ObjectDB instances,
+# resources, or GPU RIDs leak at exit. Match both Godot 4.7.2's real exit
+# diagnostics and legacy wording so leaked fixtures or demo caches fail CI.
+has_godot_exit_leaks() {
+    local output="$1"
+    grep -Eq 'ObjectDB instances were leaked|ObjectDB instances? leaked at exit|resources still in use at exit|RID allocations.*were leaked at exit|[0-9]+ RIDs? of type .* (was|were) leaked|Leaked unsafe reference to (deleted )?object' <<< "$output"
+}
+
+assert_no_godot_exit_leaks() {
+    local label="$1"
+    local output="$2"
+    if has_godot_exit_leaks "$output"; then
+        echo "" >&2
+        echo "${label} FAILED: Godot reported leaked ObjectDB/resource/RID instances." >&2
+        printf '%s\n' "$output" | grep -E -A10 'ObjectDB|resources still in use|RID allocations|RIDs? of type|Leaked instance|Leaked unsafe reference' >&2 || true
+        exit 1
+    fi
+}
+
+assert_no_godot_exit_leaks "Integration tests" "$GODOT_OUTPUT"
 
 if [[ $EXIT_CODE -eq 0 ]]; then
     # The playable demo carries its own headless acceptance harness (caps,
@@ -118,7 +129,8 @@ if [[ $EXIT_CODE -eq 0 ]]; then
     # gate so those integration-level assertions cannot rot outside CI.
     DEMO_SMOKE_HOME="$(mktemp -d "${TMPDIR:-/tmp}/origo-demo-smoke.XXXXXX")"
     DEMO_CONTINUE_HOME="$(mktemp -d "${TMPDIR:-/tmp}/origo-demo-continue.XXXXXX")"
-    trap 'rm -rf "$DEMO_SMOKE_HOME" "$DEMO_CONTINUE_HOME"' EXIT
+    MATCH3_SMOKE_HOME="$(mktemp -d "${TMPDIR:-/tmp}/origo-match3-smoke.XXXXXX")"
+    trap 'rm -rf "$DEMO_SMOKE_HOME" "$DEMO_CONTINUE_HOME" "$MATCH3_SMOKE_HOME"' EXIT
     echo ""
     echo "Building Evolution Demo for the headless acceptance smoke..."
     dotnet build "$ROOT/samples/EvolutionDemo/Origo.EvolutionDemo/Origo.EvolutionDemo.csproj"         --configuration Debug --nologo --verbosity quiet
@@ -129,6 +141,7 @@ if [[ $EXIT_CODE -eq 0 ]]; then
     set -e
     printf '%s\n' "$DEMO_OUTPUT"
     require_demo_acceptance_markers "$DEMO_EXIT" "$DEMO_OUTPUT" 2 || exit 1
+    assert_no_godot_exit_leaks "Evolution Demo smoke" "$DEMO_OUTPUT"
 
     # The Continue path needs a fresh user-data home: with a benchmark save
     # slot the runner takes the benchmark branch and never reaches Continue,
@@ -140,6 +153,27 @@ if [[ $EXIT_CODE -eq 0 ]]; then
     set -e
     printf '%s\n' "$DEMO_CONTINUE_OUTPUT"
     require_demo_continue_markers "$DEMO_CONTINUE_EXIT" "$DEMO_CONTINUE_OUTPUT" 2 || exit 1
+    assert_no_godot_exit_leaks "Evolution Demo continue smoke" "$DEMO_CONTINUE_OUTPUT"
+
+    echo ""
+    echo "Building Match-3 Demo for the headless acceptance smoke..."
+    dotnet build "$ROOT/samples/Match3Demo/Origo.Match3Demo/Origo.Match3Demo.csproj" --configuration Debug --nologo --verbosity quiet
+    echo "Running Match-3 Demo headless acceptance smoke..."
+    set +e
+    MATCH3_OUTPUT=$(MATCH3_DEMO_SMOKE_HOME="$MATCH3_SMOKE_HOME" \
+        bash "$ROOT/samples/Match3Demo/Origo.Match3Demo/run-demo.sh" --no-build --headless 2>&1)
+    MATCH3_EXIT=$?
+    set -e
+    printf '%s\n' "$MATCH3_OUTPUT"
+    if [[ "$MATCH3_EXIT" -ne 0 ]]; then
+        echo "Match-3 Demo smoke FAILED (exit code: $MATCH3_EXIT)." >&2
+        exit 1
+    fi
+    if [[ "$MATCH3_OUTPUT" != *"MATCH3_SMOKE_OK"* ]]; then
+        echo "Match-3 Demo smoke FAILED: missing MATCH3_SMOKE_OK marker." >&2
+        exit 1
+    fi
+    assert_no_godot_exit_leaks "Match-3 Demo smoke" "$MATCH3_OUTPUT"
 fi
 
 exit $EXIT_CODE

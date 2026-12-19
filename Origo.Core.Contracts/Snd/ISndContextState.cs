@@ -4,16 +4,14 @@ using Origo.Core.Abstractions.StateMachine;
 namespace Origo.Core.Snd;
 
 /// <summary>
-///     State capabilities of <see cref="ISndContext" />: blackboard access,
-///     progress-level state machines, and the state-machine context view.
+///     State capabilities of <see cref="ISndContext" />: system/progress
+///     blackboards, progress-level state machines, and the state-machine
+///     context view.
 /// </summary>
-public interface ISndContextState
+public interface ISndContextState : ISndBlackboardAccess
 {
-    /// <summary>System-level and progress-level blackboard access.</summary>
-    ISndBlackboardAccess Blackboard { get; }
-
-    /// <summary>Progress-level state machine container access.</summary>
-    ISndStateMachineAccess StateMachines { get; }
+    /// <summary>Progress-level string-stack state machine container; null when no progress run is active.</summary>
+    IStateMachineContainer? ProgressStateMachines { get; }
 
     /// <summary>
     ///     State machine context (blackboard access + deferred actions +

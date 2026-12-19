@@ -52,20 +52,15 @@ internal sealed class PersistentBlackboard : IBlackboard
     }
 
     /// <summary>
-    ///     Sets a key-value pair and automatically persists to disk.
-    ///     <para>
-    ///         The in-memory value is committed before the disk write; if
-    ///         <c>Persist</c> throws (disk full, I/O error), the exception
-    ///         propagates while the in-memory value stays set. The next
-    ///         successful persist reconciles the disk state.
-    ///     </para>
+    ///     Sets a key-value pair and atomically persists to disk. If disk
+    ///     persistence throws, the in-memory blackboard is rolled back to its
+    ///     pre-call snapshot so memory and disk never diverge.
     /// </summary>
     public void SetValue<T>(string key, T value)
     {
         lock (_lock)
         {
-            _inner.SetValue(key, value);
-            Persist();
+            MutateAndPersist(() => _inner.SetValue(key, value));
         }
     }
 
@@ -83,29 +78,29 @@ internal sealed class PersistentBlackboard : IBlackboard
 
     /// <summary>
     ///     Clears all key-value pairs from the blackboard and persists
-    ///     the empty state to disk.
+    ///     the empty state to disk, rolling back on persistence failure.
     /// </summary>
     public void Clear()
     {
         lock (_lock)
         {
-            _inner.Clear();
-            Persist();
+            MutateAndPersist(() => _inner.Clear());
         }
     }
 
     /// <summary>
     ///     Removes the entry with the given key if present and persists
-    ///     the updated state to disk when an entry was removed.
+    ///     the updated state to disk when an entry was removed, rolling back
+    ///     on persistence failure.
     /// </summary>
     public bool Remove(string key)
     {
         lock (_lock)
         {
-            var removed = _inner.Remove(key);
-            if (removed)
-                Persist();
-            return removed;
+            if (!_inner.ContainsKey(key))
+                return false;
+            MutateAndPersist(() => _inner.Remove(key));
+            return true;
         }
     }
 
@@ -145,14 +140,30 @@ internal sealed class PersistentBlackboard : IBlackboard
 
     /// <summary>
     ///     Restores all blackboard key-value pairs from a typed-data
-    ///     dictionary and persists to disk.
+    ///     dictionary and persists to disk, rolling back on persistence failure.
     /// </summary>
     public void DeserializeAll(IReadOnlyDictionary<string, TypedData> data)
     {
         lock (_lock)
         {
-            _inner.DeserializeAll(data);
-            Persist();
+            MutateAndPersist(() => _inner.DeserializeAll(data));
+        }
+    }
+
+    private void MutateAndPersist(Action mutate)
+    {
+        var snapshot = _inner.SerializeAll();
+        mutate();
+        var committed = false;
+        try
+        {
+            Persist(out committed);
+        }
+        catch
+        {
+            if (!committed)
+                _inner.DeserializeAll(snapshot);
+            throw;
         }
     }
 
@@ -162,8 +173,9 @@ internal sealed class PersistentBlackboard : IBlackboard
     /// <summary>
     ///     Restores state from disk at startup. If the file does not exist,
     ///     this is a no-op. Stale temporary files from an interrupted atomic
-    ///     write are cleaned up automatically, and a previous version left in
-    ///     the backup file is restored when the primary file is missing.
+    ///     write are cleaned up automatically; a leftover backup file is
+    ///     restored when the primary file is missing and deleted when the
+    ///     primary file is already present.
     /// </summary>
     public void LoadFromDisk()
     {
@@ -176,6 +188,8 @@ internal sealed class PersistentBlackboard : IBlackboard
             var backupPath = _filePath + _backupSuffix;
             if (!_metaAccess.FileExists(_filePath) && _metaAccess.FileExists(backupPath))
                 _metaAccess.Rename(backupPath, _filePath);
+            else if (_metaAccess.FileExists(_filePath) && _metaAccess.FileExists(backupPath))
+                _metaAccess.Delete(backupPath);
 
             if (!_metaAccess.FileExists(_filePath))
                 return;
@@ -197,14 +211,16 @@ internal sealed class PersistentBlackboard : IBlackboard
         }
     }
 
-    private void Persist()
+    private void Persist(out bool committed)
     {
+        committed = false;
+        var data = _inner.SerializeAll();
+        using var node = _registry.Write<IReadOnlyDictionary<string, TypedData>>(data);
+
         var parentDir = _pathResolver.GetParentDirectory(_filePath);
         if (!string.IsNullOrEmpty(parentDir) && !_metaAccess.DirectoryExists(parentDir))
             _metaAccess.CreateDirectory(parentDir);
 
-        var data = _inner.SerializeAll();
-        using var node = _registry.Write<IReadOnlyDictionary<string, TypedData>>(data);
         var tempPath = _filePath + _tempSuffix;
         var backupPath = _filePath + _backupSuffix;
         _dataSourceIo.WriteTree(tempPath, node);
@@ -217,9 +233,41 @@ internal sealed class PersistentBlackboard : IBlackboard
             _metaAccess.Rename(_filePath, backupPath);
         }
 
-        _metaAccess.Rename(tempPath, _filePath);
+        try
+        {
+            _metaAccess.Rename(tempPath, _filePath);
+            committed = true;
+        }
+        catch
+        {
+            if (hadExisting && _metaAccess.FileExists(backupPath) && !_metaAccess.FileExists(_filePath))
+            {
+                try
+                {
+                    _metaAccess.Rename(backupPath, _filePath);
+                }
+                catch
+                {
+                    // Best-effort rollback; LoadFromDisk still recovers .bak.json on next startup.
+                }
+            }
 
-        if (hadExisting)
+            if (_metaAccess.FileExists(tempPath))
+            {
+                try
+                {
+                    _metaAccess.Delete(tempPath);
+                }
+                catch
+                {
+                    // Best-effort temp cleanup; never mask the original rename failure.
+                }
+            }
+
+            throw;
+        }
+
+        if (_metaAccess.FileExists(backupPath))
             _metaAccess.Delete(backupPath);
     }
 }

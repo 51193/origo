@@ -77,7 +77,7 @@ public class ProgressRunSessionLoadingEdgeTests
     {
         var logger = new TestLogger();
         var host = new TestSndSceneHost();
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var dataSourceIo = DataSourceFactory.CreateDefaultIoGateway(fs);
         var metaAccess = DataSourceFactory.CreateFileMetaAccess(fs);
         var pathResolver = DataSourceFactory.CreatePathResolver(fs);
@@ -98,7 +98,7 @@ public class ProgressRunSessionLoadingEdgeTests
     {
         var logger = new TestLogger();
         var host = new TestSndSceneHost();
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var dataSourceIo = DataSourceFactory.CreateDefaultIoGateway(fs);
         var metaAccess = DataSourceFactory.CreateFileMetaAccess(fs);
         var pathResolver = DataSourceFactory.CreatePathResolver(fs);
@@ -244,7 +244,7 @@ public class ProgressRunSessionLoadingEdgeTests
         // The failed progress run must not remain reachable: reads of the
         // progress blackboard and the progress-run accessor fail fast instead
         // of exposing half-deserialized state.
-        Assert.Null(ctx.Blackboard.ProgressBlackboard);
+        Assert.Null(ctx.StateFacet.ProgressBlackboard);
         Assert.Throws<InvalidOperationException>(() => ctx.EnsureProgressRun());
     }
 
@@ -252,7 +252,7 @@ public class ProgressRunSessionLoadingEdgeTests
     {
         var logger = new TestLogger();
         var host = new TestSndSceneHost();
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var dataSourceIo = DataSourceFactory.CreateDefaultIoGateway(fs);
         var metaAccess = DataSourceFactory.CreateFileMetaAccess(fs);
         var pathResolver = DataSourceFactory.CreatePathResolver(fs);

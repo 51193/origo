@@ -125,4 +125,20 @@ fi
 grep -F 'no pinned SHA-512' "$FIXTURE/unpinned.log" >/dev/null \
     || FAIL "unpinned version did not report the missing checksum"
 
+# Comments, CRLF endings, and uppercase hex digests are parsed consistently.
+rm -rf "${FIXTURE:?}/home"
+UPPER_SHA512="$(printf '%s' "$GOOD_SHA512" | tr '[:lower:]' '[:upper:]')"
+printf '# pinned export templates\r\n%s  %s\r\n' "$UPPER_SHA512" "$ARCHIVE" > "$DEMO/export-templates.sha512"
+run_install "$GOOD" >/dev/null
+[[ -f "$TEMPLATE_DIR/linux_release.x86_64" ]] || FAIL "CRLF/comment checksum file did not install templates"
+
+# Malformed non-128-hex entries are rejected before downloading.
+rm -rf "${FIXTURE:?}/home"
+printf 'not-a-valid-sha512  %s\n' "$ARCHIVE" > "$DEMO/export-templates.sha512"
+if run_install "$GOOD" >"$FIXTURE/malformed.log" 2>&1; then
+    FAIL "malformed checksum entry was accepted"
+fi
+grep -F 'no pinned SHA-512' "$FIXTURE/malformed.log" >/dev/null \
+    || FAIL "malformed checksum entry did not report a missing pinned SHA-512"
+
 echo "Demo export-template checksum: OK"

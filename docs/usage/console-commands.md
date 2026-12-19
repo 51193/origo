@@ -5,7 +5,7 @@
 
 ## Overview
 
-Origo's built-in console command system. Supports executing commands through the Godot console or TCP bridging (`Origo.ConsoleBridge`, port 9876). Commands support positional and named arguments.
+Origo's built-in console command system. Supports executing commands through the Godot console or TCP bridging (`Origo.ConsoleBridge`, port 9876). Commands support positional arguments (including quoted arguments and unquoted `=` payloads such as JSON), and handlers that opt in via `ConsoleCommandHandlerBase.AllowNamedArgs` (default `false`; enabled on `spawn`) also accept validated `key=value` / `key="quoted value"` named arguments.
 
 ## Available Commands
 

@@ -5,13 +5,6 @@
 ## Overview
 Type-to-string mapping infrastructure. During JSON serialization, `TypedData` needs precise CLR type info for correct deserialization. `TypeStringMapping` maintains bidirectional type ↔ stable string identifier mapping, avoiding full type names in JSON.
 
-## Included Files
-
-| File | Responsibility |
-|------|------|
-| `BclTypeNames.cs` | Stable string constants for the BCL primitives, their primitive arrays, and the immutable string collection types |
-| `TypeStringMapping.cs` | Bidirectional type ↔ string mapping table; registers all known types at startup |
-
 ## Implementation Details
 
 ### BclTypeNames

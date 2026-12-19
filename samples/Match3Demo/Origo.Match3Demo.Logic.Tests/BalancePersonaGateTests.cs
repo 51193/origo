@@ -204,7 +204,7 @@ public sealed class BalancePersonaGateTests
         int maxStages)
     {
         using var host = BalanceRegressionTests.CreateBattleHost($"persona-{persona}-a{ascension}-{seed}");
-        host.Context.State.Blackboard.SystemBlackboard.SetValue(Match3Keys.SystemAscensionKey, ascension);
+        host.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemAscensionKey, ascension);
         var session = host.Runtime.SessionManager.ForegroundSession!;
         var board = session.FindByName(Match3Keys.BoardEntityName)!;
         var battle = session.FindByName(Match3Keys.BattleEntityName)!;

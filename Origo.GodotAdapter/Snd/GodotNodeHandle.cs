@@ -9,10 +9,17 @@ namespace Origo.GodotAdapter.Snd;
 ///     Godot <see cref="Node" /> and exposes only the lifecycle operations
 ///     defined by the Core abstraction.
 /// </summary>
-internal sealed class GodotNodeHandle(Node node) : INodeHandle
+internal sealed class GodotNodeHandle : INodeHandle
 {
-    private readonly Node _node = node;
-    private readonly string _cachedName = node.Name;
+    private readonly Node _node;
+    private readonly string _cachedName;
+
+    public GodotNodeHandle(Node node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        _node = node;
+        _cachedName = node.Name;
+    }
 
     /// <inheritdoc/>
     public string Name => _cachedName;
@@ -25,12 +32,13 @@ internal sealed class GodotNodeHandle(Node node) : INodeHandle
     }
 
     /// <summary>
-    ///     Returns the raw Godot <see cref="Node" /> reference.
+    ///     Returns the raw Godot <see cref="Node" /> reference, or <c>null</c>
+    ///     if the underlying native node has already been freed.
     ///     This bypasses the <see cref="INodeHandle" /> abstraction and should be used
     ///     only in tightly controlled adapter-internal contexts where direct node access
     ///     is required (e.g., <see cref="GodotSndEntity.GetNodeFromSnd{TNode}" />).
     /// </summary>
-    internal Node UnsafeGetNode() => _node;
+    internal Node? UnsafeGetNode() => GodotObject.IsInstanceValid(_node) ? _node : null;
 
     /// <inheritdoc/>
     public void SetVisible(bool visible)

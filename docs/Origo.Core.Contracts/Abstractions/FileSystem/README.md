@@ -5,31 +5,6 @@
 ## Overview
 Defines the platform-independent file system abstraction interface `IFileSystem`. The Core layer has no awareness of the underlying file system (engine virtual paths, OS local paths); all path operations are handled by the implementation to correctly process platform-specific path semantics (such as Godot's `res://` and `user://` prefixes).
 
-## Included Files
-
-| File | Responsibility |
-|------|------|
-| `IFileSystem.cs` | Complete file system abstraction: read/write, enumeration, directory management, path joining |
-| `IPathResolver.cs` | Platform path computation: CombinePath, GetParentDirectory |
-
-## Interface Members
-
-| Method | Description |
-|------|------|
-| `Exists(path)` | Check if a file exists |
-| `DirectoryExists(path)` | Check if a directory exists |
-| `ReadAllText(path)` | Read entire file text |
-| `WriteAllText(path, content, overwrite)` | Write text; controllable overwrite behavior |
-| `Copy(src, dst, overwrite)` | Copy a file or directory |
-| `EnumerateFiles(dir, pattern, recursive)` | Enumerate files with search pattern and recursion |
-| `EnumerateDirectories(dir)` | Enumerate directories (non-recursive) |
-| `CreateDirectory(path)` | Create a directory (including parent directories) |
-| `Delete(path)` | Delete a file; silently ignored if non-existent |
-| `DeleteDirectory(path)` | Recursively delete a directory; silently ignored if non-existent |
-| `Rename(src, dst)` | Atomic rename/move |
-| `CombinePath(base, relative)` | Platform-correct path joining |
-| `GetParentDirectory(path)` | Get parent directory path |
-
 ## Design Decisions
 
 ### Why IFileSystem includes path operations
@@ -42,7 +17,7 @@ The safety semantics of path operations should be explicitly readable. Implicit 
 Different platforms (Godot virtual file system vs OS local file system) handle renaming onto an existing target differently. The Core layer should not presume a behavior; the adapter layer implements the safest policy according to platform semantics.
 
 ### Why strategies do not directly use IFileSystem
-`IFileSystem` is a platform implementation interface: neither framework-internal modules nor strategies reference it directly; it is implemented by adapters/hosts. Host/UI code accesses files through `ISndFileAccess` (static resource file access, `ISndContext.Content.FileAccess`) and `ISndArchiveFileAccess` (save-internal file access, `ISndContext.Persistence.ArchiveFileAccess`); strategy hooks receive the read-only `IStrategyContentReadAccess` / `IStrategyArchiveReadAccess` views, and the BeforeSave-only writable `IStrategyArchiveWriteAccess`. The host contracts and the views ultimately delegate to three base interfaces:
+`IFileSystem` is a platform implementation interface: neither framework-internal modules nor strategies reference it directly; it is implemented by adapters/hosts. Host/UI code accesses files through `ISndFileAccess` (static resource file access, `ISndContext.Content.FileAccess`) and `ISndArchiveFileAccess` (save-internal file access, `ISndContext.Persistence.ArchiveFileAccess`); strategy hooks receive the read-only `IStrategyContentReadAccess` / `ISndArchiveReadAccess` views, and the BeforeSave-only writable `ISndArchiveFileAccess`. The host contracts and the views ultimately delegate to three base interfaces:
 
 - `IDataSourceIoGateway`: content read/write (only `ReadTree`/`WriteTree`; all files are forced through the codec routing — including files without structured suffixes like `.sha` and `.write_in_progress`, routed via `RawStringDataSourceCodec`), returning parsed `DataSourceNode` trees
 - `IFileMetaAccess`: file metadata (FileExists, DirectoryExists, Enumerate, CreateDirectory, Delete, Copy, Rename)

@@ -5,31 +5,6 @@
 ## Overview
 Defines the input/output abstraction between the Core layer and external console systems. Core does not directly depend on a concrete console implementation. The adapter layer dispatches commands via `Enqueue`, and Core consumes them per-frame via `TryDequeueCommand`.
 
-## Included Files
-
-| File | Responsibility |
-|------|------|
-| `IConsoleInputSource.cs` | Bidirectional command input abstraction: adapter dispatches commands (Enqueue), Core consumes per-frame (TryDequeueCommand) |
-| `IConsoleOutputChannel.cs` | Publish-subscribe output channel, supporting multiple listeners |
-
-## Interface Details
-
-### IConsoleInputSource
-
-| Member | Description |
-|------|------|
-| `TryDequeueCommand(out string? line)` | Non-blocking retrieval of a command line; returns false when queue is empty |
-| `Enqueue(string line)` | Append a command line to the queue; blank lines are silently ignored |
-| `Clear()` | Clear all pending commands in the queue |
-
-### IConsoleOutputChannel
-
-| Member | Description |
-|------|------|
-| `Subscribe(Action<string>)` | Register an output listener, returns a subscription ID |
-| `Unsubscribe(long subscriptionId)` | Unsubscribe; returns false if ID does not exist |
-| `Publish(string line)` | Publish an output message to all listeners |
-
 ## Design Decisions
 
 ### Why Enqueue and Clear are also on the interface

@@ -35,7 +35,7 @@ public partial class Match3SmokeRunner : Node
             Fail("Timed out waiting for smoke test to finish.");
 
         if (!_entry.Context.Persistence.Lifecycle.IsBootstrapCompleted ||
-            !_entry.Context.Runtime.Deferred.IsPersistenceIdle)
+            !_entry.Context.Runtime.IsPersistenceIdle)
             return;
 
         var session = _entry.Runtime.SessionManager.ForegroundSession;

@@ -113,7 +113,7 @@ public class SndEntityAndAutoInitializerTests
         var host = new TestSndSceneHost();
         var session = new StubSessionRun(host);
         var runtime = TestFactory.CreateRuntime(logger, host);
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var io = TestFactory.CreateIoGateway(fs);
         fs.SeedFile("config/entry.json",
             """
@@ -141,7 +141,7 @@ public class SndEntityAndAutoInitializerTests
         var host = new TestSndSceneHost();
         var session = new StubSessionRun(host);
         var runtime = TestFactory.CreateRuntime(logger, host);
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var io = TestFactory.CreateIoGateway(fs);
         Assert.Throws<ArgumentException>(() =>
             OrigoAutoInitializer.LoadAndSpawnFromFile("  ", runtime.SndWorld, session, io, logger));
@@ -155,7 +155,7 @@ public class SndEntityAndAutoInitializerTests
         var host = new TestSndSceneHost();
         var session = new StubSessionRun(host);
         var runtime = TestFactory.CreateRuntime(logger, host);
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var io = TestFactory.CreateIoGateway(fs);
         Assert.Throws<InvalidOperationException>(() =>
             OrigoAutoInitializer.LoadAndSpawnFromFile("missing.json", runtime.SndWorld, session, io, logger));
@@ -168,7 +168,7 @@ public class SndEntityAndAutoInitializerTests
         var host = new TestSndSceneHost();
         var session = new StubSessionRun(host);
         var runtime = TestFactory.CreateRuntime(logger, host);
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var io = TestFactory.CreateIoGateway(fs);
         fs.SeedFile("empty.json", "   ");
         Assert.ThrowsAny<JsonException>(() =>
@@ -182,7 +182,7 @@ public class SndEntityAndAutoInitializerTests
         var host = new TestSndSceneHost();
         var session = new StubSessionRun(host);
         var runtime = TestFactory.CreateRuntime(logger, host);
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var io = TestFactory.CreateIoGateway(fs);
         fs.SeedFile("obj.json", """{"not":"array"}""");
         Assert.Throws<InvalidOperationException>(() =>
@@ -193,7 +193,7 @@ public class SndEntityAndAutoInitializerTests
     {
         var host = new TestSndSceneHost();
         var runtime = TestFactory.CreateRuntime(logger, host);
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var io = TestFactory.CreateIoGateway(fs);
         var metaAccess = TestFactory.CreateFileMetaAccess(fs);
         var pathResolver = TestFactory.CreatePathResolver(fs);
@@ -229,8 +229,13 @@ internal sealed class StubSessionRun : ISessionRun, IDisposable
     public string LevelId => "test";
     public bool IsFrontSession => true;
     public ISessionManager SessionManager => throw new NotSupportedException();
-    public IStateMachineContainer GetSessionStateMachines() => throw new NotSupportedException();
+    public IStateMachineContainer SessionStateMachines => throw new NotSupportedException();
     public ISndEntity? FindByName(string name) => _host.FindByName(name);
+    public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByData<T>(string dataKey, T expectedValue) => [];
+    public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByStrategy(string strategyIndex) => [];
+    public void SetRuntimeService<TService>(TService service) where TService : class => throw new System.NotSupportedException();
+    public bool TryGetRuntimeService<TService>([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out TService? service) where TService : class { service = null; return false; }
+    public bool RemoveRuntimeService<TService>() where TService : class => false;
     public IReadOnlyCollection<ISndEntity> GetEntities() => _host.GetEntities();
     public ISndEntity Spawn(SndMetaData meta) => SndEntityFactory.Spawn(_host, meta);
     public void SpawnMany(params SndMetaData[] metaList) => SndEntityFactory.SpawnMany(_host, metaList);

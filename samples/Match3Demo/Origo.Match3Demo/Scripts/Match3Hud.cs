@@ -84,8 +84,6 @@ public partial class Match3Hud : CanvasLayer
     private Label _pauseSubLabel = null!;
     private Button _pauseResumeBtn = null!;
     private Button _pauseMenuBtn = null!;
-
-    private double _refreshTimer;
     private string _lang = Match3Loc.LangZh;
     private string _renderedDraftKey = string.Empty;
     private string _renderedShopKey = string.Empty;
@@ -135,6 +133,19 @@ public partial class Match3Hud : CanvasLayer
         BuildPauseOverlay(_hudRoot);
 
         ApplyLocalizedStaticLabels();
+
+        _entry.Context.Persistence.Save.SaveCompleted += OnPersistenceChanged;
+        _entry.Context.Persistence.Save.LoadCompleted += OnPersistenceChanged;
+        _entry.Runtime.SessionManager.ForegroundSessionChanged += OnForegroundSessionChanged;
+        RefreshSlotList();
+    }
+
+    /// <inheritdoc />
+    public override void _ExitTree()
+    {
+        _entry.Context.Persistence.Save.SaveCompleted -= OnPersistenceChanged;
+        _entry.Context.Persistence.Save.LoadCompleted -= OnPersistenceChanged;
+        _entry.Runtime.SessionManager.ForegroundSessionChanged -= OnForegroundSessionChanged;
     }
 
     /// <inheritdoc />
@@ -144,18 +155,15 @@ public partial class Match3Hud : CanvasLayer
             return;
 
         UpdateStatsAndModals();
-
-        _refreshTimer += delta;
-        if (_refreshTimer >= 0.4)
-        {
-            _refreshTimer = 0;
-            RefreshSlotList();
-        }
     }
+
+    private void OnPersistenceChanged(string _) => RefreshSlotList();
+
+    private void OnForegroundSessionChanged(Origo.Core.Abstractions.Lifecycle.ISessionRun? _) => RefreshSlotList();
 
     private void SyncLanguagePreference()
     {
-        var sysBb = _entry.Context.State.Blackboard.SystemBlackboard;
+        var sysBb = _entry.Context.State.SystemBlackboard;
         var (found, savedLang) = sysBb.TryGet<string>(Match3Keys.SystemLangKey);
         var nextLang = found && savedLang is not null &&
             (string.Equals(savedLang, Match3Loc.LangEn, StringComparison.OrdinalIgnoreCase) ||

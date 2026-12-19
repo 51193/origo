@@ -35,6 +35,12 @@ internal sealed class BlackboardSetCommandHandler : ConsoleCommandHandlerBase
         var key = invocation.PositionalArgs[1].Trim();
         var raw = invocation.PositionalArgs[2].Trim();
 
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            errorMessage = "Blackboard key cannot be empty.";
+            return false;
+        }
+
         IBlackboard bb;
         try
         {

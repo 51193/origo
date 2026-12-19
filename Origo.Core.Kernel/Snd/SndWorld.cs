@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using Origo.Core.Abstractions.Logging;
 using Origo.Core.Abstractions.Node;
@@ -102,14 +103,30 @@ internal sealed class SndWorld : ISndWorldAccess
         registerMappings(TypeMapping);
     }
 
+    /// <summary>Checks whether a template with the given alias is currently loaded.</summary>
+    public bool HasTemplate(string templateAlias) => Mappings.HasTemplate(templateAlias);
+
+    /// <summary>
+    ///     Attempts to resolve and deep-clone an SndMetaData template by alias.
+    /// </summary>
+    public bool TryResolveTemplate(string templateAlias, [NotNullWhen(true)] out SndMetaData? metaData)
+    {
+        if (!Mappings.TryResolveTemplate(templateAlias, out var resolved))
+        {
+            metaData = null;
+            return false;
+        }
+
+        metaData = CloneMetaData(resolved);
+        return true;
+    }
+
     /// <summary>
     ///     Resolves and loads an SndMetaData template by alias. Returns a
     ///     deep clone so callers may freely mutate the returned metadata
     ///     without polluting the template cache.
     /// </summary>
     public SndMetaData ResolveTemplate(string templateAlias) => CloneMetaData(Mappings.ResolveTemplate(templateAlias));
-
-    SndMetaData ISndWorldAccess.CloneMetaData(SndMetaData meta) => CloneMetaData(meta);
 
     /// <summary>
     ///     Creates a deep copy of SND metadata. Used by template resolution
@@ -156,10 +173,11 @@ internal sealed class SndWorld : ISndWorldAccess
         INodeFactory nodeFactory,
         SndHookContexts contexts,
         ILogger logger,
-        ObserverTopology observerTopology)
+        ObserverTopology observerTopology,
+        Origo.Core.Abstractions.Entity.ISndEntity? selfFacade = null)
     {
         ArgumentNullException.ThrowIfNull(logger);
-        return new SndEntity(nodeFactory, StrategyPool, Mappings.ResolveSceneAlias, contexts, logger, observerTopology);
+        return new SndEntity(nodeFactory, StrategyPool, Mappings.ResolveSceneAlias, contexts, logger, observerTopology, selfFacade);
     }
 
     /// <summary>Serializes a single entity metadata into a data source node.</summary>

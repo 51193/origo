@@ -1,4 +1,5 @@
 using System;
+using Origo.Core.Abstractions.Lifecycle;
 using Origo.Core.Abstractions.Logging;
 using Origo.Core.Abstractions.Scene;
 using Origo.Core.Abstractions.StateMachine;
@@ -37,6 +38,8 @@ internal sealed class ProgressRuntime
         StateMachineContext = stateMachineContext;
         SndContext = sndContext;
         SavePathPolicy = systemRuntime.SavePathPolicy;
+        NotifyForegroundSessionChanged = systemRuntime.Runtime.NotifyForegroundSessionChanged;
+        RuntimeSessionManager = systemRuntime.Runtime.SessionManager;
     }
 
     internal ILogger Logger { get; }
@@ -46,6 +49,8 @@ internal sealed class ProgressRuntime
     internal IStateMachineContext StateMachineContext { get; }
     internal ISndContext SndContext { get; }
     internal ISavePathPolicy SavePathPolicy { get; }
+    internal ForegroundChangedNotifier NotifyForegroundSessionChanged { get; }
+    internal ISessionManager RuntimeSessionManager { get; }
 
     internal DataSourceConverterRegistry ConverterRegistry => SndWorld.ConverterRegistry;
 }

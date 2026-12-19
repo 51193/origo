@@ -704,54 +704,6 @@ public class InventoryBuilderTests
     }
 
     [Fact]
-    public void ComparePrevious_NormalizesVersionOneAndKeepsRemovalDetection()
-    {
-        var previous = new InventoryDocument
-        {
-            SchemaVersion = 1,
-            Assemblies =
-            [
-                new AssemblyInventory
-                {
-                    Name = "A",
-                    Api =
-                    [
-                        "T:public Interface A.IProducer<T> : ",
-                        "M:A.IProducer<T>.bool TryRead(out string? value)",
-                    ],
-                },
-            ],
-        };
-        var enrichedCompatible = new InventoryDocument
-        {
-            SchemaVersion = 2,
-            Assemblies =
-            [
-                new AssemblyInventory
-                {
-                    Name = "A",
-                    Api =
-                    [
-                        "T:public Interface A.IProducer<out T> : ",
-                        "M:A.IProducer<out T>.bool TryRead([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? value)",
-                    ],
-                },
-            ],
-        };
-
-        Assert.Empty(InventoryComparer.ComparePrevious(previous, enrichedCompatible));
-
-        var removed = new InventoryDocument
-        {
-            SchemaVersion = 2,
-            Assemblies = [new AssemblyInventory { Name = "A", Api = [] }],
-        };
-        Assert.Contains(
-            InventoryComparer.ComparePrevious(previous, removed),
-            failure => failure.Contains("removed or changed API", StringComparison.Ordinal));
-    }
-
-    [Fact]
     public void ComparePrevious_SameSchemaDetectsVarianceAndAttributeChanges()
     {
         var previous = new InventoryDocument
@@ -763,7 +715,7 @@ public class InventoryBuilderTests
                     Name = "A",
                     Api =
                     [
-                        "T:public Interface A.IProducer<out T> : ",
+                        "T:public Interface A.IProducer<out T>",
                         "M:A.IProducer<out T>.bool TryRead([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? value)",
                     ],
                 },
@@ -778,7 +730,7 @@ public class InventoryBuilderTests
                     Name = "A",
                     Api =
                     [
-                        "T:public Interface A.IProducer<T> : ",
+                        "T:public Interface A.IProducer<T>",
                         "M:A.IProducer<out T>.bool TryRead([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? value)",
                     ],
                 },
@@ -793,7 +745,7 @@ public class InventoryBuilderTests
                     Name = "A",
                     Api =
                     [
-                        "T:public Interface A.IProducer<out T> : ",
+                        "T:public Interface A.IProducer<out T>",
                         "M:A.IProducer<out T>.bool TryRead(out string? value)",
                     ],
                 },
@@ -805,16 +757,126 @@ public class InventoryBuilderTests
     }
 
     [Fact]
-    public void ProjectLineToSchemaOne_StripsOnlyEnrichedSegments()
+    public void Build_RecordsReturnTupleAttributes_ProtectedNestedTypes_ScopedAndEnumUnderlyingType()
     {
-        Assert.Equal(
-            "M:A.IProducer<T>.bool TryRead(out string? value)",
-            InventoryComparer.ProjectLineToSchemaOne(
-                "M:A.IProducer<out T>.bool TryRead([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? value)"));
-        Assert.Equal(
-            "M:A.Producer.bool TryRead(out string? value)",
-            InventoryComparer.ProjectLineToSchemaOne(
-                "M:A.Producer.bool TryRead([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? value)"));
+        var dir = Path.Combine(Path.GetTempPath(), $"origo-api-test-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var source = """
+                #nullable enable
+                using System;
+                using System.Diagnostics.CodeAnalysis;
+
+                namespace Sample.Rich
+                {
+                    public enum SmallEnum : byte { A = 1 }
+
+                    public class OpenHost
+                    {
+                        protected sealed class ProtectedNested { public int X => 1; }
+
+                        public (int a, int b) TupleReturn([NotNullWhen(true)] out string? s)
+                        {
+                            s = "ok";
+                            return (1, 2);
+                        }
+
+                        public void ScopedParams(scoped ref int r, scoped Span<int> span, out int o)
+                        {
+                            o = r + span.Length;
+                        }
+
+                        [DoesNotReturn]
+                        public void Fail() => throw new InvalidOperationException();
+                    }
+
+                    public sealed class SealedHost
+                    {
+                        private sealed class HiddenNested { }
+                    }
+                }
+                """;
+            var dll = TestAssemblyEmitter.Emit(dir, "Sample.Rich", source);
+            var result = InventoryBuilder.Build([new AssemblyInput("Sample.Rich", dll)], [dir], []);
+            Assert.True(result.Succeeded, string.Join("; ", result.Errors));
+            var api = Assert.Single(result.Document!.Assemblies).Api;
+
+            Assert.Contains(api, l => l.Contains("SmallEnum : byte", StringComparison.Ordinal));
+            Assert.Contains(api, l => l.Contains("ProtectedNested", StringComparison.Ordinal));
+            Assert.Contains(api, l => l.Contains("TupleReturn([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? s)", StringComparison.Ordinal));
+            Assert.Contains(api, l => l.Contains("scoped ref int r", StringComparison.Ordinal)
+                && l.Contains("scoped System.Span<int> span", StringComparison.Ordinal)
+                && !l.Contains("scoped out int o", StringComparison.Ordinal));
+            Assert.Contains(api, l => l.Contains("[System.Diagnostics.CodeAnalysis.DoesNotReturn]", StringComparison.Ordinal));
+        }
+        finally
+        {
+            TestAssemblyEmitter.TryDelete(dir);
+        }
     }
 
+    [Fact]
+    public void Verify_DetectsSchemaVersionMismatch()
+    {
+        var baseline = new InventoryDocument { SchemaVersion = 1, Assemblies = [] };
+        var current = new InventoryDocument { SchemaVersion = 3, Assemblies = [] };
+        var diffs = InventoryComparer.Verify(baseline, current);
+        Assert.Contains(diffs, d => d.Contains("schemaVersion mismatch", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ComparePrevious_RejectsNonCurrentSchemaVersionFailFast()
+    {
+        var current = new InventoryDocument { SchemaVersion = InventoryDocument.CurrentSchemaVersion, Assemblies = [] };
+        foreach (var badVersion in new[] { 0, 1, 2, 99 })
+        {
+            var mismatched = new InventoryDocument { SchemaVersion = badVersion, Assemblies = [] };
+            Assert.Throws<InvalidOperationException>(() => InventoryComparer.ComparePrevious(mismatched, current));
+            Assert.Throws<InvalidOperationException>(() => InventoryComparer.ComparePrevious(current, mismatched));
+        }
+    }
+
+    [Fact]
+    public void Build_AnnotatesParameterFlowAttributesWhenDefaultLiteralsContainSemicolonsOrParens()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"origo-api-literal-test-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var source = """
+                #nullable enable
+                using System.Diagnostics.CodeAnalysis;
+
+                namespace Sample.Literals
+                {
+                    public sealed class Parser
+                    {
+                        public (int a, int b) TrySplit(
+                            [NotNullWhen(true)] out string? part,
+                            string sep = "\";)]",
+                            char ch = '\'',
+                            [AllowNull] string tail = null)
+                        {
+                            part = sep + ch + tail;
+                            return (1, 2);
+                        }
+                    }
+                }
+                """;
+            var dll = TestAssemblyEmitter.Emit(dir, "Sample.Literals", source);
+            var result = InventoryBuilder.Build([new AssemblyInput("Sample.Literals", dll)], [dir], []);
+            Assert.True(result.Succeeded, string.Join("; ", result.Errors));
+            var api = Assert.Single(result.Document!.Assemblies).Api;
+
+            Assert.Contains(api, l =>
+                l.Contains("TrySplit(", StringComparison.Ordinal)
+                && l.Contains("[System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? part", StringComparison.Ordinal)
+                && l.Contains("[System.Diagnostics.CodeAnalysis.AllowNull] string tail", StringComparison.Ordinal));
+        }
+        finally
+        {
+            TestAssemblyEmitter.TryDelete(dir);
+        }
+    }
 }

@@ -31,6 +31,10 @@ internal sealed class SessionManager : ISessionManagerFrameDriver
     private bool _clearingSessions;
     private int _tearingDownSessions;
     private int _sessionOperationDepth;
+    private SessionRun? _announcingForeground;
+    private bool _foregroundAnnounced;
+    private bool _useRuntimeFacade;
+    private bool _disposed;
 
     // NOTE: MountedSession stores SessionRun (concrete) rather than ISessionRun (interface)
     // because SessionManager is internal and always creates SessionRun instances.
@@ -46,7 +50,10 @@ internal sealed class SessionManager : ISessionManagerFrameDriver
     }
 
     /// <inheritdoc />
-    public bool CanCreateSessions => true;
+    public event Action<ISessionRun?>? ForegroundSessionChanged;
+
+    /// <inheritdoc />
+    public bool CanCreateSessions => !_disposed;
 
     /// <inheritdoc />
     public ISessionRun? ForegroundSession =>
@@ -74,6 +81,7 @@ internal sealed class SessionManager : ISessionManagerFrameDriver
     /// <inheritdoc />
     public ISessionRun CreateBackgroundSession(string key, string levelId, bool syncProcess = false)
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         ThrowIfSessionSetMutationForbidden();
         if (_clearingSessions || _tearingDownSessions > 0)
             throw new InvalidOperationException(
@@ -87,29 +95,102 @@ internal sealed class SessionManager : ISessionManagerFrameDriver
         return session;
     }
 
+    /// <summary>
+    ///     Latches this manager to expose the runtime-lifetime
+    ///     <see cref="ISessionManager" /> facade permanently (even after a later
+    ///     progress-run swap or shutdown so event unsubscription via
+    ///     <c>oldSession.SessionManager.ForegroundSessionChanged -= ...</c> still
+    ///     targets the same facade).
+    /// </summary>
+    internal void BindRuntimeFacade() => _useRuntimeFacade = true;
+
+    /// <summary>
+    ///     Returns the runtime-lifetime <see cref="ISessionManager" /> facade when
+    ///     this manager was bound into <see cref="OrigoRuntime" />, falling back to
+    ///     <c>this</c> in standalone unit tests without a host context.
+    /// </summary>
+    internal ISessionManager PublicFacade =>
+        _useRuntimeFacade ? _managerRuntime.RuntimeSessionManager : this;
+
     /// <inheritdoc />
-    public void DestroySession(string key)
+    public void DestroySession(string key) => DestroySession(key, fireQuitHooks: true);
+
+    internal void DestroySession(string key, bool fireQuitHooks)
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         ThrowIfSessionSetMutationForbidden();
         if (string.IsNullOrWhiteSpace(key))
             return;
 
-        if (!_sessions.Remove(key, out var mounted))
+        if (!_sessions.TryGetValue(key, out var mounted))
             return;
 
-        // BeforeQuit hooks run inside Dispose. They must not extend the
-        // session set while teardown is in flight; otherwise a hook could add
-        // a session that Clear/the caller never disposes, or a foreground
-        // switch could race its own level-conflict validation.
+        if (ReferenceEquals(mounted.Session, _announcingForeground))
+            throw new InvalidOperationException(
+                $"Cannot destroy session '{key}' while ForegroundSessionChanged is announcing it. " +
+                "Defer session destruction via EnqueueBusinessDeferred.");
+
+        if (mounted.Session.IsOperationInProgress)
+            throw new InvalidOperationException(
+                $"Cannot destroy session '{key}' while it is actively executing an operation " +
+                "(ProcessAll, Spawn, KillPending, or LoadFromPayload). " +
+                "Defer session destruction via EnqueueBusinessDeferred.");
+
+        _sessions.Remove(key);
+        var isForeground = string.Equals(key, ISessionManager.ForegroundKey, StringComparison.Ordinal);
+        var shouldNotifyForegroundNull = isForeground && _foregroundAnnounced;
+        if (isForeground)
+            _foregroundAnnounced = false;
+
+        // Keep _tearingDownSessions active across BOTH Dispose (BeforeQuit hooks)
+        // and ForegroundSessionChanged(null) so neither quit hooks nor foreground-
+        // teardown listeners can create new sessions mid-teardown (bypassing
+        // ValidateLevelIdUnique or leaving orphans outside Clear).
         _tearingDownSessions++;
+        Exception? disposeFailure = null;
         try
         {
-            DisposeMountedSession(key, mounted);
+            try
+            {
+                DisposeMountedSession(key, mounted, fireQuitHooks);
+            }
+            catch (Exception ex)
+            {
+                disposeFailure = ex;
+            }
+            finally
+            {
+                if (shouldNotifyForegroundNull)
+                {
+                    try
+                    {
+                        RaiseForegroundSessionChanged(null);
+                    }
+                    catch (Exception eventEx)
+                    {
+                        if (disposeFailure is null)
+                            disposeFailure = eventEx;
+                        else
+                            _managerRuntime.Logger.Log(LogLevel.Warning, _logTag,
+                                $"ForegroundSessionChanged(null) handler failed after session dispose failure: {eventEx.Message}");
+                    }
+                }
+            }
         }
         finally
         {
             _tearingDownSessions--;
         }
+
+        if (disposeFailure is not null)
+            ExceptionDispatchInfo.Capture(disposeFailure).Throw();
+    }
+
+    internal void MarkDisposed()
+    {
+        _disposed = true;
+        _foregroundAnnounced = false;
+        ForegroundSessionChanged = null;
     }
 
     /// <summary>True while strategies/scene hosts are being processed, spawned, or killed.</summary>
@@ -117,6 +198,24 @@ internal sealed class SessionManager : ISessionManagerFrameDriver
 
     /// <summary>True while a session is being disposed or the session set is clearing.</summary>
     internal bool IsSessionTeardownInProgress => _clearingSessions || _tearingDownSessions > 0;
+
+    /// <summary>True while <see cref="ForegroundSessionChanged" /> is announcing a foreground session.</summary>
+    internal bool IsAnnouncingForeground => _announcingForeground is not null;
+
+    internal void ValidateDirectDispose(SessionRun session)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ThrowIfSessionSetMutationForbidden();
+        if (ReferenceEquals(session, _announcingForeground))
+            throw new InvalidOperationException(
+                $"Cannot destroy session '{session.MountKey}' while ForegroundSessionChanged is announcing it. " +
+                "Defer session destruction via EnqueueBusinessDeferred.");
+        if (session.IsOperationInProgress)
+            throw new InvalidOperationException(
+                $"Cannot destroy session '{session.MountKey}' while it is actively executing an operation " +
+                "(ProcessAll, Spawn, KillPending, or LoadFromPayload). " +
+                "Defer session destruction via EnqueueBusinessDeferred.");
+    }
 
     /// <summary>Enter a session operation that must not be interrupted by shutdown.</summary>
     internal void EnterSessionOperation() => _sessionOperationDepth++;
@@ -135,16 +234,16 @@ internal sealed class SessionManager : ISessionManagerFrameDriver
         EnterSessionOperation();
         try
         {
-            // Snapshot keys to allow modifications during iteration.
-            var keys = _sessions.Keys.ToArray();
+            // Snapshot keys in deterministic order (foreground first, then
+            // background keys sorted ordinally) to allow modifications to
+            // sibling sessions during iteration.
+            var keys = EnumerateDeterministicKeys(includeForeground, foregroundFirst: true);
             foreach (var key in keys)
             {
-                if (!includeForeground && string.Equals(key, ISessionManager.ForegroundKey, StringComparison.Ordinal))
-                    continue;
                 if (!_sessions.TryGetValue(key, out var mounted) || !mounted.SyncProcess)
                     continue;
 
-                mounted.Session.SceneHost.ProcessAll(delta);
+                mounted.Session.ProcessAll(delta);
             }
         }
         finally
@@ -159,7 +258,7 @@ internal sealed class SessionManager : ISessionManagerFrameDriver
         EnterSessionOperation();
         try
         {
-            var keys = _sessions.Keys.ToArray();
+            var keys = EnumerateDeterministicKeys(includeForeground: true, foregroundFirst: true);
             foreach (var key in keys)
             {
                 if (!_sessions.TryGetValue(key, out var mounted))
@@ -180,7 +279,7 @@ internal sealed class SessionManager : ISessionManagerFrameDriver
         EnterSessionOperation();
         try
         {
-            var keys = _sessions.Keys.ToArray();
+            var keys = EnumerateDeterministicKeys(includeForeground: true, foregroundFirst: true);
             foreach (var key in keys)
             {
                 if (!_sessions.TryGetValue(key, out var mounted))
@@ -203,8 +302,55 @@ internal sealed class SessionManager : ISessionManagerFrameDriver
     ///     against every other session first, then destroys the old
     ///     foreground before constructing and mounting the replacement.
     /// </summary>
-    internal ISessionRun CreateForegroundSession(string levelId)
+    internal ISessionRun CreateForegroundSession(string levelId, bool announce = true)
     {
+        var session = CreateForegroundSessionCore(levelId);
+        if (announce)
+            NotifyForegroundReady();
+        return session;
+    }
+
+    /// <summary>
+    ///     Creates a foreground session, restores state from the payload, and mounts it automatically.
+    ///     If a foreground session already exists, destroys the old one first.
+    ///     <see cref="ForegroundSessionChanged" /> is raised only after payload restoration completes
+    ///     (or deferred until <see cref="NotifyForegroundReady" /> when <paramref name="announce" /> is false).
+    /// </summary>
+    internal ISessionRun CreateForegroundFromPayload(string levelId, LevelPayload payload, bool announce = true)
+    {
+        ArgumentNullException.ThrowIfNull(payload);
+        var session = CreateForegroundSessionCore(levelId);
+        session.LoadFromPayload(payload);
+        if (announce)
+            NotifyForegroundReady();
+        return session;
+    }
+
+    /// <summary>
+    ///     Announces the currently mounted foreground session once multi-step
+    ///     startup, multi-session load, or swap orchestration has finished.
+    /// </summary>
+    internal void NotifyForegroundReady()
+    {
+        List<Exception>? failures = null;
+        CollectForegroundReady(ref failures);
+        ThrowCollectedForegroundFailures(failures);
+    }
+
+    internal void CollectForegroundReady(ref List<Exception>? failures)
+    {
+        var foreground = ForegroundSession;
+        if (foreground is null || _foregroundAnnounced)
+            return;
+
+        _foregroundAnnounced = true;
+        CollectForegroundSessionChanged(foreground, ref failures);
+    }
+
+    private SessionRun CreateForegroundSessionCore(string levelId)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ThrowIfSessionSetMutationForbidden();
         if (string.IsNullOrWhiteSpace(levelId))
             throw new ArgumentException("Level id cannot be null or whitespace.", nameof(levelId));
 
@@ -226,21 +372,10 @@ internal sealed class SessionManager : ISessionManagerFrameDriver
     }
 
     /// <summary>
-    ///     Creates a foreground session, restores state from the payload, and mounts it automatically.
-    ///     If a foreground session already exists, destroys the old one first.
-    /// </summary>
-    internal ISessionRun CreateForegroundFromPayload(string levelId, LevelPayload payload)
-    {
-        ArgumentNullException.ThrowIfNull(payload);
-        var session = CreateForegroundSession(levelId);
-        _sessions[ISessionManager.ForegroundKey].Session.LoadFromPayload(payload);
-        return session;
-    }
-
-    /// <summary>
     ///     Destroys the current foreground session (if any).
     /// </summary>
-    internal void DestroyForeground() => DestroySession(ISessionManager.ForegroundKey);
+    internal void DestroyForeground(bool fireQuitHooks = true) =>
+        DestroySession(ISessionManager.ForegroundKey, fireQuitHooks);
 
     /// <summary>
     ///     Clears all entities on the adapter scene host (used before mounting the first foreground session,
@@ -285,7 +420,10 @@ internal sealed class SessionManager : ISessionManagerFrameDriver
         Exception? firstFailure = null;
         try
         {
-            var keys = EnumerateManagedKeys(true);
+            // Destroy background sessions in deterministic ordinal order first,
+            // then the foreground session last so ForegroundSession remains
+            // observable while background teardown hooks run.
+            var keys = EnumerateDeterministicKeys(includeForeground: true, foregroundFirst: false);
             foreach (var key in keys)
             {
                 try
@@ -338,14 +476,14 @@ internal sealed class SessionManager : ISessionManagerFrameDriver
     /// </summary>
     internal IReadOnlyDictionary<string, LevelPayload> SerializeBackgroundSessions()
     {
-        var result = new Dictionary<string, LevelPayload>();
+        var result = new Dictionary<string, LevelPayload>(StringComparer.Ordinal);
         try
         {
-            foreach (var kvp in _sessions)
+            foreach (var key in EnumerateDeterministicKeys(includeForeground: false, foregroundFirst: false))
             {
-                if (string.Equals(kvp.Key, ISessionManager.ForegroundKey, StringComparison.Ordinal))
+                if (!_sessions.TryGetValue(key, out var mounted))
                     continue;
-                result[kvp.Key] = kvp.Value.Session.SerializeToPayload();
+                result[key] = mounted.Session.SerializeToPayload();
             }
 
             return result;
@@ -434,17 +572,105 @@ internal sealed class SessionManager : ISessionManagerFrameDriver
                 .Build($"Mounted session '{key}' (level: {session.LevelId}, syncProcess: {syncProcess})."));
 
         session.MountKey = key;
+        var directForegroundNeedsNotify = false;
+        var directTeardownEntered = false;
         session.Disposing += () =>
         {
             if (session.MountKey is not null)
+            {
+                var wasForeground = string.Equals(session.MountKey, ISessionManager.ForegroundKey, StringComparison.Ordinal);
                 _sessions.Remove(session.MountKey);
+                _tearingDownSessions++;
+                directTeardownEntered = true;
+                if (wasForeground && _foregroundAnnounced)
+                {
+                    _foregroundAnnounced = false;
+                    directForegroundNeedsNotify = true;
+                }
+            }
         };
+        session.Disposed += () =>
+        {
+            if (!directTeardownEntered)
+                return;
+
+            directTeardownEntered = false;
+            try
+            {
+                if (!directForegroundNeedsNotify)
+                    return;
+
+                directForegroundNeedsNotify = false;
+                RaiseForegroundSessionChanged(null);
+            }
+            finally
+            {
+                _tearingDownSessions--;
+            }
+        };
+    }
+
+    private void RaiseForegroundSessionChanged(ISessionRun? foreground)
+    {
+        List<Exception>? failures = null;
+        CollectForegroundSessionChanged(foreground, ref failures);
+        ThrowCollectedForegroundFailures(failures);
+    }
+
+    private void CollectForegroundSessionChanged(ISessionRun? foreground, ref List<Exception>? failures)
+    {
+        var previousAnnouncing = _announcingForeground;
+        _announcingForeground = foreground as SessionRun;
+        try
+        {
+            var directHandlers = ForegroundSessionChanged;
+            if (directHandlers is not null)
+            {
+                foreach (var entry in directHandlers.GetInvocationList())
+                {
+                    if (foreground is not null && !ReferenceEquals(ForegroundSession, foreground))
+                        break;
+
+                    try
+                    {
+                        ((Action<ISessionRun?>)entry)(foreground);
+                    }
+                    catch (Exception ex)
+                    {
+                        failures ??= [];
+                        failures.Add(ex);
+                        _managerRuntime.Logger.Log(LogLevel.Warning, _logTag,
+                            new LogMessageBuilder()
+                                .AddContext("levelId", foreground?.LevelId ?? "none")
+                                .Build($"ForegroundSessionChanged subscriber failed: {ex.Message}"));
+                    }
+                }
+            }
+
+            if (_useRuntimeFacade && (foreground is null || ReferenceEquals(ForegroundSession, foreground)))
+                _managerRuntime.NotifyForegroundSessionChanged(foreground, ref failures);
+        }
+        finally
+        {
+            _announcingForeground = previousAnnouncing;
+        }
+    }
+
+    private static void ThrowCollectedForegroundFailures(List<Exception>? failures)
+    {
+        if (failures is null || failures.Count == 0)
+            return;
+        if (failures.Count == 1)
+            ExceptionDispatchInfo.Capture(failures[0]).Throw();
+        throw new AggregateException(
+            $"Multiple subscribers ({failures.Count}) threw exceptions during ForegroundSessionChanged.",
+            failures);
     }
 
     private void ThrowIfSessionSetMutationForbidden()
     {
-        if (_managerRuntime.SndContext is SndContext sndContext
-            && sndContext.IsSessionSetMutationForbidden)
+        if (_managerRuntime.SndContext is ISndHookPhaseGuard phaseGuard
+            && phaseGuard.IsSessionSetMutationForbidden)
             throw new InvalidOperationException(
                 "Sessions cannot be created or destroyed while BeforeSave hooks are running. " +
                 "SaveCoordinator snapshots the session set before hooks execute; mutating it would " +
@@ -460,20 +686,45 @@ internal sealed class SessionManager : ISessionManagerFrameDriver
                throw new InvalidOperationException($"No session with key '{key}' is mounted.");
     }
 
-    private string[] EnumerateManagedKeys(bool includeForeground)
+    private string[] EnumerateDeterministicKeys(bool includeForeground, bool foregroundFirst)
     {
-        return [.. _sessions.Keys.Where(key =>
-                includeForeground || !string.Equals(key, ISessionManager.ForegroundKey, StringComparison.Ordinal))];
+        var backgroundKeys = new List<string>(_sessions.Count);
+        var hasForeground = false;
+        foreach (var key in _sessions.Keys)
+        {
+            if (string.Equals(key, ISessionManager.ForegroundKey, StringComparison.Ordinal))
+                hasForeground = true;
+            else
+                backgroundKeys.Add(key);
+        }
+
+        backgroundKeys.Sort(StringComparer.Ordinal);
+        if (!includeForeground || !hasForeground)
+            return [.. backgroundKeys];
+
+        var ordered = new string[backgroundKeys.Count + 1];
+        if (foregroundFirst)
+        {
+            ordered[0] = ISessionManager.ForegroundKey;
+            backgroundKeys.CopyTo(ordered, 1);
+        }
+        else
+        {
+            backgroundKeys.CopyTo(ordered, 0);
+            ordered[backgroundKeys.Count] = ISessionManager.ForegroundKey;
+        }
+
+        return ordered;
     }
 
-    private void DisposeMountedSession(string key, MountedSession mounted)
+    private void DisposeMountedSession(string key, MountedSession mounted, bool fireQuitHooks)
     {
         var watch = Stopwatch.StartNew();
         _managerRuntime.Logger.Log(LogLevel.Info, _logTag,
             $"Destroying session '{key}' (level: {mounted.Session.LevelId}).");
 
         mounted.Session.MountKey = null;
-        mounted.Session.Dispose();
+        mounted.Session.Dispose(fireQuitHooks);
         _managerRuntime.Logger.Log(LogLevel.Info, _logTag,
             new LogMessageBuilder()
                 .SetElapsedMs(watch.Elapsed.TotalMilliseconds)

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using Origo.Core.Abstractions.Snd;
 using Origo.Core.DataSource;
 using Origo.Core.Snd.Metadata;
@@ -10,12 +11,35 @@ namespace Origo.Core.Snd.Companions;
 internal sealed class SndContextTemplateAccess(SndContext owner) : ISndTemplateAccess
 {
     /// <inheritdoc/>
+    public bool HasTemplate(string templateKey) =>
+        owner.Runtime.SndWorld.HasTemplate(templateKey);
+
+    /// <inheritdoc/>
     public SndMetaData CloneTemplate(string templateKey, string? overrideName = null)
     {
         var cloned = owner.Runtime.SndWorld.ResolveTemplate(templateKey);
         if (!string.IsNullOrWhiteSpace(overrideName))
             cloned.Name = overrideName;
         return cloned;
+    }
+
+    /// <inheritdoc/>
+    public bool TryCloneTemplate(string templateKey, [NotNullWhen(true)] out SndMetaData? metaData) =>
+        TryCloneTemplate(templateKey, null, out metaData);
+
+    /// <inheritdoc/>
+    public bool TryCloneTemplate(string templateKey, string? overrideName, [NotNullWhen(true)] out SndMetaData? metaData)
+    {
+        if (!owner.Runtime.SndWorld.TryResolveTemplate(templateKey, out var cloned))
+        {
+            metaData = null;
+            return false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(overrideName))
+            cloned.Name = overrideName;
+        metaData = cloned;
+        return true;
     }
 
     /// <inheritdoc/>

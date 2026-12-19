@@ -127,7 +127,18 @@ internal interface ISavePathPolicy
                 continue;
             }
 
-            snapshots.TryAdd(id, leaf);
+            if (!snapshots.TryGetValue(id, out var existing))
+            {
+                snapshots[id] = leaf;
+            }
+            else if (!existing.EndsWith(SaveStorageFacade.SaveBackupDirectorySuffix, StringComparison.Ordinal)
+                     && leaf.EndsWith(SaveStorageFacade.SaveBackupDirectorySuffix, StringComparison.Ordinal))
+            {
+                // Prefer the canonical lowercase '.bak' suffix over a
+                // case-variant directory such as '.BAK' so an incomplete
+                // uppercase remnant cannot shadow the real backup on POSIX.
+                snapshots[id] = leaf;
+            }
         }
 
         return snapshots;

@@ -1,6 +1,5 @@
 #pragma warning disable IDE0130 // Intentional: kernel ports are required to live in the Origo.Core.Kernel.Ports namespace.
 using System;
-using System.Collections.Generic;
 using Origo.Core.Abstractions.Console;
 using Origo.Core.Abstractions.FileSystem;
 using Origo.Core.Abstractions.Logging;
@@ -46,14 +45,37 @@ internal static class AdapterHostKernelPort
             ?? throw new InvalidOperationException(
                 $"{nameof(OrigoHostOptions)}.{nameof(OrigoHostOptions.FileSystem)} must be supplied for the Godot adapter host.");
 
-        var services = HostConstruction.CreateServices(options, fileSystem, configureRegistry);
+        Action<TypeStringMapping, DataSourceConverterRegistry>? combinedConfigureRegistry =
+            (configureRegistry, options.ConfigureStartupRegistry) switch
+            {
+                (null, null) => null,
+                (not null, null) => configureRegistry,
+                (null, not null) => options.ConfigureStartupRegistry,
+                (var adapterConfig, var userConfig) => (tm, cr) =>
+                {
+                    adapterConfig(tm, cr);
+                    userConfig(tm, cr);
+                }
+            };
+
+        var services = HostConstruction.CreateServices(options, fileSystem, combinedConfigureRegistry);
         var systemBlackboard = HostConstruction.CreateSystemBlackboard(
             fileSystem,
             services,
             systemBlackboardPath);
 
-        var consoleInput = options.ConsoleInput ?? new ConsoleInputBuffer();
-        var consoleOutputChannel = options.ConsoleOutputChannel ?? new ConsoleOutputChannel();
+        IConsoleInputSource? consoleInput;
+        IConsoleOutputChannel? consoleOutputChannel;
+        if (options.ConsoleInput is null && options.ConsoleOutputChannel is null)
+        {
+            consoleInput = new ConsoleInputBuffer();
+            consoleOutputChannel = new ConsoleOutputChannel();
+        }
+        else
+        {
+            consoleInput = options.ConsoleInput;
+            consoleOutputChannel = options.ConsoleOutputChannel;
+        }
 
         var runtime = HostConstruction.CreateRuntime(
             options,
@@ -78,21 +100,20 @@ internal static class AdapterHostKernelPort
             services.DataSourceIo,
             services.MetaAccess,
             services.PathResolver,
-            consoleInput,
-            consoleOutputChannel);
+            consoleInput!,
+            consoleOutputChannel!);
     }
 
     /// <summary>
     ///     Creates the SND context for an adapter runtime and binds it to the scene
     ///     host through the existing kernel context-binding contract.
     /// </summary>
-    internal static ISndContext CreateContext(AdapterRuntimeBundle bundle, AdapterContextOptions options)
+    internal static ISndContext CreateContext(AdapterRuntimeBundle bundle, OrigoHostOptions options)
     {
         ArgumentNullException.ThrowIfNull(bundle);
         ArgumentNullException.ThrowIfNull(options);
 
         var context = HostConstruction.CreateContext(
-            bundle.Runtime,
             HostContextParameters.Create(
                 bundle.Runtime,
                 bundle.DataSourceIo,
@@ -131,16 +152,5 @@ internal sealed record AdapterRuntimeBundle(
     IPathResolver PathResolver,
     IConsoleInputSource ConsoleInput,
     IConsoleOutputChannel ConsoleOutputChannel);
-
-/// <summary>Stable shell inputs needed to create an adapter SND context.</summary>
-internal sealed record AdapterContextOptions(
-    string SaveRootPath,
-    string InitialSaveRootPath,
-    string EntryConfigPath,
-    bool AutoDiscoverStrategies = true,
-    IReadOnlyList<string>? DiscoverySkipPrefixes = null,
-    string? SceneAliasMapPath = null,
-    string? SndTemplateMapPath = null,
-    Action<DataSourceConverterRegistry>? ConfigureConverters = null);
 
 #pragma warning restore IDE0130

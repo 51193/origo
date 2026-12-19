@@ -1,44 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-    <PropertyGroup>
-        <OutputType>Exe</OutputType>
-        <RollForward>LatestMajor</RollForward>
-        <IsPackable>false</IsPackable>
-        <IsTestProject>true</IsTestProject>
-        <UseAppHost>true</UseAppHost>
-        <!-- Test methods use underscore naming convention by design. -->
-        <!-- CA1707: test method underscores; CA1861: inline arrays in assertions; CA1859: intentional interface-typed variables in architecture/contract tests -->
-        <NoWarn>$(NoWarn);CA1707;CA1861;CA1859</NoWarn>
-    </PropertyGroup>
+    <Import Project="..\Directory.Test.props"/>
 
     <PropertyGroup>
-        <!-- Coverlet: enforce Origo.Core line coverage in CI and local test runs for this project. -->
-        <CollectCoverage>true</CollectCoverage>
-        <CoverletOutputFormat>cobertura</CoverletOutputFormat>
+        <!-- CA1861: inline arrays in assertions; CA1859: intentional interface-typed variables in architecture/contract tests -->
+        <NoWarn>$(NoWarn);CA1861;CA1859</NoWarn>
         <Include>[Origo.Core]*,[Origo.Core.Contracts]*,[Origo.Core.Kernel]*</Include>
         <!-- Reflection-heavy bootstrap: excluded from line % gate; covered indirectly via LoadAndSpawnFromFile / guard tests. -->
-        <ExcludeByFile>**/Runtime/OrigoAutoInitializer.cs,**/Addons/FastNoiseLite/FastNoiseLite.cs,**/*.g.cs</ExcludeByFile>
-        <!-- CompilerGeneratedAttribute is intentionally NOT excluded: it would
-             silently remove async/iterator state-machine bodies from the
-             coverage denominator if Origo.Core ever gains such methods. -->
+        <ExcludeByFile>**/Runtime/OrigoAutoInitializer.cs,**/*.g.cs</ExcludeByFile>
+        <!-- CompilerGeneratedAttribute is intentionally NOT excluded so async/iterator state machines stay measured. -->
         <ExcludeByAttribute>Obsolete,GeneratedCodeAttribute</ExcludeByAttribute>
-        <Threshold>90</Threshold>
-        <ThresholdType>line</ThresholdType>
-        <ThresholdStat>total</ThresholdStat>
     </PropertyGroup>
-
-    <ItemGroup>
-        <PackageReference Include="coverlet.msbuild">
-            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-            <PrivateAssets>all</PrivateAssets>
-        </PackageReference>
-        <PackageReference Include="Microsoft.NET.Test.Sdk"/>
-        <PackageReference Include="xunit.v3"/>
-        <PackageReference Include="xunit.runner.visualstudio">
-            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-            <PrivateAssets>all</PrivateAssets>
-        </PackageReference>
-    </ItemGroup>
 
     <ItemGroup>
         <None Include="Save/Golden/**/*" CopyToOutputDirectory="PreserveNewest" />

@@ -21,7 +21,8 @@ internal sealed class SndContextLifecycleOperations(SndContext owner) : ISndLife
             return false;
 
         owner.EnqueueTrackedSystemDeferred(
-            () => { owner.SetProgressRun(owner.LoadOrContinueStrict(saveId)); });
+            () => owner.LoadOrContinueStrict(saveId),
+            () => owner.NotifyLoadSucceeded(saveId));
         return true;
     }
 
@@ -55,13 +56,17 @@ internal sealed class SndContextLifecycleOperations(SndContext owner) : ISndLife
     public void RequestLoadInitialSave()
     {
         owner.ThrowIfShutdown();
-        owner.EnqueueTrackedSystemDeferred(owner.ExecuteLoadInitialSaveNow);
+        owner.EnqueueTrackedSystemDeferred(
+            owner.ExecuteLoadInitialSaveNow,
+            () => owner.NotifyLoadSucceeded(SndDefaults.InitialSaveId));
     }
 
     /// <inheritdoc/>
     public void RequestLoadMainMenuEntrySave()
     {
         owner.ThrowIfShutdown();
-        owner.EnqueueTrackedSystemDeferred(owner.ExecuteLoadMainMenuEntrySaveNow);
+        owner.EnqueueTrackedSystemDeferred(
+            owner.ExecuteLoadMainMenuEntrySaveNow,
+            () => owner.NotifyLoadSucceeded(string.Empty));
     }
 }

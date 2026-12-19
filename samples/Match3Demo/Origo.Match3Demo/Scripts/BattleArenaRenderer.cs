@@ -1608,7 +1608,7 @@ public partial class BattleArenaRenderer : Node
 
         if (_bossBarLabel is not null && GodotObject.IsInstanceValid(_bossBarLabel))
         {
-            var sysBb = _entry.Context.State.Blackboard.SystemBlackboard;
+            var sysBb = _entry.Context.State.SystemBlackboard;
             var (foundLang, savedLang) = sysBb.TryGet<string>(Match3Keys.SystemLangKey);
             var isEn = foundLang && string.Equals(savedLang, Match3Loc.LangEn, StringComparison.OrdinalIgnoreCase);
             _bossBarLabel.Text = boss.BossVariant switch
@@ -1632,10 +1632,11 @@ public partial class BattleArenaRenderer : Node
         const float safeHalfX = _plazaSize * 0.415f;
         var maxY = _plazaCenterY + _plazaSize * 0.432f - (hasBossAlive ? 0.72f : 0.14f);
         var minY = _plazaCenterY - _plazaSize * 0.420f;
-        var placed = new List<(float X, float Y, float HalfW, float HalfH)>(bars.Count + _mercVisuals.Count + 1);
-
         // Pre-reserve Hero & Mercenary figurine zones so NO enemy HP bar can EVER cut across an ally's base ring!
-        placed.Add((_plazaCenterX, _plazaCenterY + 0.18f, 0.58f, 0.52f));
+        var placed = new List<(float X, float Y, float HalfW, float HalfH)>(bars.Count + _mercVisuals.Count + 1)
+        {
+            (_plazaCenterX, _plazaCenterY + 0.18f, 0.58f, 0.52f)
+        };
         foreach (var mv in _mercVisuals)
             placed.Add((mv.BasePosition.X, mv.BasePosition.Y + 0.14f, 0.54f, 0.48f));
 

@@ -46,8 +46,12 @@ internal sealed class SndStrategyManager
             {
                 var strategy = _pool.GetStrategy<BaseStrategy>(index);
                 if (strategy is LifecycleStrategyBase lifecycleStrategy)
+                {
+                    var order = _pool.GetLifecycleOrder(index);
+                    var phase = _pool.GetLifecyclePhase(index);
                     InsertSorted(new StrategyEntry
-                    { Index = index, Strategy = lifecycleStrategy });
+                    { Index = index, Strategy = lifecycleStrategy, Order = order, Phase = phase });
+                }
                 else
                 {
                     _pool.ReleaseStrategy(index);
@@ -71,9 +75,14 @@ internal sealed class SndStrategyManager
 
     internal void ReleaseStrategiesOnly()
     {
-        foreach (var entry in _strategies) _pool.ReleaseStrategy(entry.Index);
+        foreach (var entry in _strategies)
+        {
+            entry.Removed = true;
+            _pool.ReleaseStrategy(entry.Index);
+        }
 
         _strategies.Clear();
+        _processBuffer.Clear();
     }
 
     internal void TriggerAfterSpawn(ISndEntity entity, IStrategyContext ctx)
@@ -96,25 +105,36 @@ internal sealed class SndStrategyManager
         ISndEntity entity,
         TCtx ctx)
     {
-        foreach (var s in _strategies.ToArray()) hook(s.Strategy, entity, ctx);
+        foreach (var s in _strategies.ToArray())
+        {
+            if (s.Removed) continue;
+            hook(s.Strategy, entity, ctx);
+        }
     }
 
     internal IReadOnlyCollection<string> GetStrategyIndices() => [.. _strategies.Select(s => s.Index)];
 
-    internal bool HasMounted(string index) => _strategies.Any(s => s.Index == index);
+    internal bool HasMounted(string index)
+    {
+        for (var i = 0; i < _strategies.Count; i++)
+            if (string.Equals(_strategies[i].Index, index, StringComparison.Ordinal))
+                return true;
+        return false;
+    }
 
     public void Add(ISndEntity entity, string index, IStrategyContext ctx)
     {
-        if (_strategies.Any(s => s.Index == index))
+        if (HasMounted(index))
             throw new InvalidOperationException(
                 $"Strategy '{index}' is already mounted on entity '{entity.Name}'. " +
                 "Remove the existing strategy before adding it again.");
 
         var order = _pool.GetLifecycleOrder(index);
+        var phase = _pool.GetLifecyclePhase(index);
         var strategy = _pool.GetStrategy<LifecycleStrategyBase>(index);
-        var entry = new StrategyEntry { Index = index, Strategy = strategy };
+        var entry = new StrategyEntry { Index = index, Strategy = strategy, Order = order, Phase = phase };
 
-        InsertSorted(entry, order);
+        InsertSorted(entry);
         try
         {
             strategy.AfterAdd(entity, ctx);
@@ -144,15 +164,32 @@ internal sealed class SndStrategyManager
     /// <exception cref="InvalidOperationException">Thrown when <paramref name="index" /> is not mounted on the entity.</exception>
     public void Remove(ISndEntity entity, string index, IStrategyContext ctx)
     {
-        var i = _strategies.FindLastIndex(s => s.Index == index);
+        var i = -1;
+        for (var idx = _strategies.Count - 1; idx >= 0; idx--)
+        {
+            if (string.Equals(_strategies[idx].Index, index, StringComparison.Ordinal))
+            {
+                i = idx;
+                break;
+            }
+        }
+
         if (i < 0)
             throw new InvalidOperationException(
                 $"Strategy '{index}' is not mounted on entity '{entity.Name}'.");
 
         var entry = _strategies[i];
-        entry.Strategy.BeforeRemove(entity, ctx);
-        if (_strategies.Remove(entry))
+        entry.Removed = true;
+        _strategies.RemoveAt(i);
+        try
+        {
+            entry.Strategy.BeforeRemove(entity, ctx);
+        }
+        finally
+        {
             _pool.ReleaseStrategy(index);
+        }
+
         _logger.Log(LogLevel.Debug, _logTag, new LogMessageBuilder()
             .AddContext("entityName", entity.Name)
             .AddContext("strategyIndex", index)
@@ -163,16 +200,63 @@ internal sealed class SndStrategyManager
     {
         _processBuffer.Clear();
         _processBuffer.AddRange(_strategies);
-        foreach (var entry in _processBuffer)
-            entry.Strategy.Process(entity, delta, ctx);
+        try
+        {
+            foreach (var entry in _processBuffer)
+            {
+                if (entry.Removed) continue;
+                entry.Strategy.Process(entity, delta, ctx);
+            }
+        }
+        finally
+        {
+            _processBuffer.Clear();
+        }
     }
 
-    private void InsertSorted(StrategyEntry entry, int? resolvedOrder = null)
+    public void ProcessPhase(ISndEntity entity, double delta, IStrategyContext ctx, int phase)
     {
-        var order = resolvedOrder ?? _pool.GetLifecycleOrder(entry.Index);
+        var hasPhase = false;
+        for (var i = 0; i < _strategies.Count; i++)
+        {
+            if (_strategies[i].Phase == phase)
+            {
+                hasPhase = true;
+                break;
+            }
+        }
+
+        if (!hasPhase)
+            return;
+
+        _processBuffer.Clear();
+        for (var i = 0; i < _strategies.Count; i++)
+        {
+            var entry = _strategies[i];
+            if (entry.Phase == phase)
+                _processBuffer.Add(entry);
+        }
+
+        try
+        {
+            foreach (var entry in _processBuffer)
+            {
+                if (entry.Removed) continue;
+                entry.Strategy.Process(entity, delta, ctx);
+            }
+        }
+        finally
+        {
+            _processBuffer.Clear();
+        }
+    }
+
+    private void InsertSorted(StrategyEntry entry)
+    {
+        var order = entry.Order;
         var insertIndex = _strategies.Count;
         for (var i = 0; i < _strategies.Count; i++)
-            if (_pool.GetLifecycleOrder(_strategies[i].Index) > order)
+            if (_strategies[i].Order > order)
             {
                 insertIndex = i;
                 break;
@@ -185,5 +269,8 @@ internal sealed class SndStrategyManager
     {
         public required string Index { get; init; }
         public required LifecycleStrategyBase Strategy { get; init; }
+        public required int Order { get; init; }
+        public required int Phase { get; init; }
+        public bool Removed { get; set; }
     }
 }

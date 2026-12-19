@@ -26,7 +26,7 @@ public interface ISndContext
     ///     <c>current/</c> working directory. Session and progress quit hooks
     ///     run while their resources are still available. Idempotent; after
     ///     shutdown, bootstrap and persistence mutations (save/load/delete/continue/level-switch) fail explicitly.
-    ///     Throws <see cref="InvalidOperationException" /> when called while a
+    ///     Throws <see cref="System.InvalidOperationException" /> when called while a
     ///     lifecycle workflow (load/save/change-level) is in progress, from a
     ///     <c>BeforeSave</c> or <c>BeforeQuit</c> hook phase, while a level
     ///     switch is tearing down the old foreground, or while session

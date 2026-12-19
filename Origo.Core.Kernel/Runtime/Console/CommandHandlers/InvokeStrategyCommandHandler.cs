@@ -36,6 +36,12 @@ internal sealed class InvokeStrategyCommandHandler : ConsoleCommandHandlerBase
             ? invocation.PositionalArgs[2].Trim()
             : null;
 
+        if (string.IsNullOrWhiteSpace(strategyIndex))
+        {
+            errorMessage = "Strategy index cannot be empty.";
+            return false;
+        }
+
         if (!ConsoleCommandHelper.TryFindEntity(_runtime, entityName, out var entity, out errorMessage))
             return false;
 

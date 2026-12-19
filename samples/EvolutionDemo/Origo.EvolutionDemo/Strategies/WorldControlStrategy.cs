@@ -122,56 +122,65 @@ public sealed class WorldControlStrategy : ActiveStrategyBase
 
     private static bool HandleDropFoodAt(ISndEntity controller, IStrategyContext ctx, WorldControlCommand command)
     {
-        var session = controller.OwningSession;
-        var count = int.TryParse(command.StringValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
-            ? Math.Clamp(parsed, 1, 100)
-            : 12;
-        var foodType = (FoodType)Math.Clamp(command.IntValue, 0, 2);
-        var center = new NumericsVector2(command.FloatValue, command.FloatValue2);
-
-        var foodAlive = 0;
-        foreach (var candidate in session.GetEntities())
+        var previousSettings = DemoSettings.Current;
+        DemoSettings.Current = WorldSimulationStrategy.ResolveBoxSettings(controller);
+        try
         {
-            if (!candidate.IsPendingKill
-                && candidate.TryGetData<string>(DemoKeys.Kind) is { found: true, value: DemoKeys.FoodKind })
-                foodAlive++;
+            var session = controller.OwningSession;
+            var count = int.TryParse(command.StringValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+                ? Math.Clamp(parsed, 1, 100)
+                : 12;
+            var foodType = (FoodType)Math.Clamp(command.IntValue, 0, 2);
+            var center = new NumericsVector2(command.FloatValue, command.FloatValue2);
+
+            var foodAlive = 0;
+            foreach (var candidate in session.GetEntities())
+            {
+                if (!candidate.IsPendingKill
+                    && candidate.TryGetData<string>(DemoKeys.Kind) is { found: true, value: DemoKeys.FoodKind })
+                    foodAlive++;
+            }
+
+            var pending = ReadInt(controller, DemoKeys.PendingFoodSpawns, 0);
+            var freeSlots = Math.Max(0, Tuning.FoodCap - (foodAlive + pending));
+            var toSpawn = Math.Min(count, freeSlots);
+            if (toSpawn <= 0)
+                return false;
+
+            var seed = ReadInt(controller, DemoKeys.Seed, 1);
+            var rng = PersistentRandomAdapter.CreateOrResume(session.SessionBlackboard, "world", seed);
+            var nextFood = Math.Max(1, ReadInt(controller, DemoKeys.NextFoodId, 1));
+            var metas = new List<SndMetaData>(toSpawn);
+            for (var i = 0; i < toSpawn; i++)
+            {
+                var angle = rng.NextDouble() * Math.Tau;
+                var radius = MathF.Sqrt((float)rng.NextDouble()) * 42f;
+                var pos = WorldSimulationStrategy.ClampToPond(
+                    center + new NumericsVector2(MathF.Cos((float)angle) * radius, MathF.Sin((float)angle) * radius),
+                    Tuning.FoodPickupRadius);
+                metas.Add(EvolutionEntityFactory.Food(
+                    EvolutionEntityFactory.FoodName(nextFood++),
+                    pos.X,
+                    pos.Y,
+                    foodType: foodType,
+                    templates: ctx.Content));
+            }
+
+            controller.SetData(DemoKeys.NextFoodId, nextFood);
+            controller.SetData(DemoKeys.PendingFoodSpawns, pending + metas.Count);
+            ctx.EnqueueBusinessDeferred(() =>
+            {
+                session.SpawnMany(metas.ToArray());
+                controller.SetData(
+                    DemoKeys.PendingFoodSpawns,
+                    Math.Max(0, ReadInt(controller, DemoKeys.PendingFoodSpawns, 0) - metas.Count));
+            });
+            return true;
         }
-
-        var pending = ReadInt(controller, DemoKeys.PendingFoodSpawns, 0);
-        var freeSlots = Math.Max(0, Tuning.FoodCap - (foodAlive + pending));
-        var toSpawn = Math.Min(count, freeSlots);
-        if (toSpawn <= 0)
-            return false;
-
-        var seed = ReadInt(controller, DemoKeys.Seed, 1);
-        var rng = PersistentRandomAdapter.CreateOrResume(session.SessionBlackboard, "world", seed);
-        var nextFood = Math.Max(1, ReadInt(controller, DemoKeys.NextFoodId, 1));
-        var metas = new List<SndMetaData>(toSpawn);
-        for (var i = 0; i < toSpawn; i++)
+        finally
         {
-            var angle = rng.NextDouble() * Math.Tau;
-            var radius = MathF.Sqrt((float)rng.NextDouble()) * 42f;
-            var pos = WorldSimulationStrategy.ClampToPond(
-                center + new NumericsVector2(MathF.Cos((float)angle) * radius, MathF.Sin((float)angle) * radius),
-                Tuning.FoodPickupRadius);
-            metas.Add(EvolutionEntityFactory.Food(
-                EvolutionEntityFactory.FoodName(nextFood++),
-                pos.X,
-                pos.Y,
-                foodType: foodType,
-                templates: ctx.Content));
+            DemoSettings.Current = previousSettings;
         }
-
-        controller.SetData(DemoKeys.NextFoodId, nextFood);
-        controller.SetData(DemoKeys.PendingFoodSpawns, pending + metas.Count);
-        ctx.EnqueueBusinessDeferred(() =>
-        {
-            session.SpawnMany(metas.ToArray());
-            controller.SetData(
-                DemoKeys.PendingFoodSpawns,
-                Math.Max(0, ReadInt(controller, DemoKeys.PendingFoodSpawns, 0) - metas.Count));
-        });
-        return true;
     }
 
     private static bool HandleCullAt(ISndEntity controller, WorldControlCommand command)
@@ -188,76 +197,86 @@ public sealed class WorldControlStrategy : ActiveStrategyBase
 
     private static bool HandleMutateAt(ISndEntity controller, IStrategyContext ctx, WorldControlCommand command)
     {
-        var session = controller.OwningSession;
-        var target = FindNearestCreature(session, command.FloatValue, command.FloatValue2,
-            MathF.Max(16f, command.IntValue));
-        if (target is null)
-            return false;
-
-        var creatures = 0;
-        foreach (var candidate in session.GetEntities())
+        var previousSettings = DemoSettings.Current;
+        var boxSettings = WorldSimulationStrategy.ResolveBoxSettings(controller);
+        DemoSettings.Current = boxSettings;
+        try
         {
-            if (!candidate.IsPendingKill
-                && candidate.TryGetData<string>(DemoKeys.Kind) is { found: true, value: DemoKeys.CreatureKind })
-                creatures++;
+            var session = controller.OwningSession;
+            var target = FindNearestCreature(session, command.FloatValue, command.FloatValue2,
+                MathF.Max(16f, command.IntValue));
+            if (target is null)
+                return false;
+
+            var creatures = 0;
+            foreach (var candidate in session.GetEntities())
+            {
+                if (!candidate.IsPendingKill
+                    && candidate.TryGetData<string>(DemoKeys.Kind) is { found: true, value: DemoKeys.CreatureKind })
+                    creatures++;
+            }
+
+            var pending = ReadInt(controller, DemoKeys.PendingCreatureSpawns, 0);
+            if (creatures + pending >= Tuning.PopulationCap)
+                return false;
+
+            var genomeRaw = target.TryGetData<string>(DemoKeys.BodyGenome) is { found: true, value: not null } g
+                ? g.value
+                : string.Empty;
+            if (!CreatureGenome.TryDecode(genomeRaw, out var parentGenome) || parentGenome is null)
+                return false;
+
+            var seed = ReadInt(controller, DemoKeys.Seed, 1);
+            var rng = PersistentRandomAdapter.CreateOrResume(session.SessionBlackboard, "world", seed);
+            var profile = MutationProfile.ForOvergrowth(boxSettings, rng);
+            var mutated = CreatureGenome.Mutate(parentGenome, profile, rng, out _);
+            var phenotype = mutated.Phenotype;
+            var px = target.TryGetData<float>(DemoKeys.X) is { found: true } xVal ? xVal.value : command.FloatValue;
+            var py = target.TryGetData<float>(DemoKeys.Y) is { found: true } yVal ? yVal.value : command.FloatValue2;
+            var pos = WorldSimulationStrategy.ClampToPond(
+                new NumericsVector2(px, py) + WorldSimulationStrategy.RandomOffset(rng),
+                phenotype.BodyRadius);
+            var nextId = Math.Max(1, ReadInt(controller, DemoKeys.NextCreatureId, 1));
+            var nextLineage = Math.Max(1, ReadInt(controller, DemoKeys.NextLineageId, 1));
+            var gen = (target.TryGetData<int>(DemoKeys.Generation) is { found: true } genVal ? genVal.value : 0) + 1;
+            var rootLineage = target.TryGetData<int>(DemoKeys.RootLineage) is { found: true } rootVal
+                ? rootVal.value
+                : nextLineage;
+            var rootOriginBox = target.TryGetData<string>(DemoKeys.RootOriginBox) is { found: true, value: not null } originVal
+                ? originVal.value
+                : session.LevelId;
+            var child = EvolutionEntityFactory.Creature(
+                EvolutionEntityFactory.CreatureName(nextId),
+                mutated,
+                phenotype,
+                pos.X,
+                pos.Y,
+                (float)(rng.NextDouble() * Math.Tau),
+                MathF.Min(Tuning.InitialEnergy, phenotype.MaxEnergy),
+                gen,
+                nextLineage,
+                rootLineage,
+                "mutate_tool",
+                0f,
+                rootOriginBox,
+                templates: ctx.Content);
+
+            controller.SetData(DemoKeys.NextCreatureId, nextId + 1);
+            controller.SetData(DemoKeys.NextLineageId, nextLineage + 1);
+            controller.SetData(DemoKeys.PendingCreatureSpawns, pending + 1);
+            ctx.EnqueueBusinessDeferred(() =>
+            {
+                session.SpawnMany(child);
+                controller.SetData(
+                    DemoKeys.PendingCreatureSpawns,
+                    Math.Max(0, ReadInt(controller, DemoKeys.PendingCreatureSpawns, 0) - 1));
+            });
+            return true;
         }
-
-        var pending = ReadInt(controller, DemoKeys.PendingCreatureSpawns, 0);
-        if (creatures + pending >= Tuning.PopulationCap)
-            return false;
-
-        var genomeRaw = target.TryGetData<string>(DemoKeys.BodyGenome) is { found: true, value: not null } g
-            ? g.value
-            : string.Empty;
-        if (!CreatureGenome.TryDecode(genomeRaw, out var parentGenome) || parentGenome is null)
-            return false;
-
-        var seed = ReadInt(controller, DemoKeys.Seed, 1);
-        var rng = PersistentRandomAdapter.CreateOrResume(session.SessionBlackboard, "world", seed);
-        var profile = MutationProfile.ForOvergrowth(DemoSettings.Current, rng);
-        var mutated = CreatureGenome.Mutate(parentGenome, profile, rng, out _);
-        var phenotype = mutated.Phenotype;
-        var px = target.TryGetData<float>(DemoKeys.X) is { found: true } xVal ? xVal.value : command.FloatValue;
-        var py = target.TryGetData<float>(DemoKeys.Y) is { found: true } yVal ? yVal.value : command.FloatValue2;
-        var pos = WorldSimulationStrategy.ClampToPond(
-            new NumericsVector2(px, py) + WorldSimulationStrategy.RandomOffset(rng),
-            phenotype.BodyRadius);
-        var nextId = Math.Max(1, ReadInt(controller, DemoKeys.NextCreatureId, 1));
-        var nextLineage = Math.Max(1, ReadInt(controller, DemoKeys.NextLineageId, 1));
-        var gen = (target.TryGetData<int>(DemoKeys.Generation) is { found: true } genVal ? genVal.value : 0) + 1;
-        var rootLineage = target.TryGetData<int>(DemoKeys.RootLineage) is { found: true } rootVal
-            ? rootVal.value
-            : nextLineage;
-        var rootOriginBox = target.TryGetData<string>(DemoKeys.RootOriginBox) is { found: true, value: not null } originVal
-            ? originVal.value
-            : session.LevelId;
-        var child = EvolutionEntityFactory.Creature(
-            EvolutionEntityFactory.CreatureName(nextId),
-            mutated,
-            phenotype,
-            pos.X,
-            pos.Y,
-            (float)(rng.NextDouble() * Math.Tau),
-            MathF.Min(Tuning.InitialEnergy, phenotype.MaxEnergy),
-            gen,
-            nextLineage,
-            rootLineage,
-            "mutate_tool",
-            0f,
-            rootOriginBox,
-            templates: ctx.Content);
-
-        controller.SetData(DemoKeys.NextCreatureId, nextId + 1);
-        controller.SetData(DemoKeys.NextLineageId, nextLineage + 1);
-        controller.SetData(DemoKeys.PendingCreatureSpawns, pending + 1);
-        ctx.EnqueueBusinessDeferred(() =>
+        finally
         {
-            session.SpawnMany(child);
-            controller.SetData(
-                DemoKeys.PendingCreatureSpawns,
-                Math.Max(0, ReadInt(controller, DemoKeys.PendingCreatureSpawns, 0) - 1));
-        });
-        return true;
+            DemoSettings.Current = previousSettings;
+        }
     }
 
     private static ISndEntity? FindNearestCreature(

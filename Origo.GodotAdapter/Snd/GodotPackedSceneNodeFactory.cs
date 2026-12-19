@@ -12,7 +12,7 @@ namespace Origo.GodotAdapter.Snd;
 public sealed class GodotPackedSceneNodeFactory : INodeFactory
 {
     private readonly Node _parent;
-    private readonly Dictionary<string, PackedScene> _cache = [];
+    private readonly Dictionary<string, PackedScene> _cache;
 
     /// <summary>
     ///     Creates a factory that attaches newly created nodes to
@@ -22,9 +22,16 @@ public sealed class GodotPackedSceneNodeFactory : INodeFactory
     ///     Thrown when <paramref name="parent" /> is null.
     /// </exception>
     public GodotPackedSceneNodeFactory(Node parent)
+        : this(parent, new Dictionary<string, PackedScene>(StringComparer.Ordinal))
+    {
+    }
+
+    internal GodotPackedSceneNodeFactory(Node parent, Dictionary<string, PackedScene> sharedCache)
     {
         ArgumentNullException.ThrowIfNull(parent);
+        ArgumentNullException.ThrowIfNull(sharedCache);
         _parent = parent;
+        _cache = sharedCache;
     }
 
     /// <summary>
@@ -47,6 +54,7 @@ public sealed class GodotPackedSceneNodeFactory : INodeFactory
     public INodeHandle Create(string logicalName, string resourceId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(logicalName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(resourceId);
 
         // Godot's Node.Name setter silently replaces prohibited characters
         // with underscores. Reject them up front through the engine's own
@@ -60,7 +68,7 @@ public sealed class GodotPackedSceneNodeFactory : INodeFactory
                 "Rename the logical node so it matches Godot's node-name rules.",
                 nameof(logicalName));
 
-        if (!_cache.TryGetValue(resourceId, out var scene))
+        if (!_cache.TryGetValue(resourceId, out var scene) || !GodotObject.IsInstanceValid(scene))
         {
             scene = ResourceLoader.Load<PackedScene>(resourceId)
                 ?? throw new InvalidOperationException(
@@ -71,12 +79,30 @@ public sealed class GodotPackedSceneNodeFactory : INodeFactory
             _cache[resourceId] = scene;
         }
 
+        if (!GodotObject.IsInstanceValid(_parent))
+            throw new ObjectDisposedException(
+                nameof(GodotPackedSceneNodeFactory),
+                $"Cannot attach node '{logicalName}' because the parent Godot node has been freed.");
+
         var node = scene.Instantiate<Node>()
             ?? throw new InvalidOperationException(
                 $"Instantiation of PackedScene '{resourceId}' for logicalName='{logicalName}' " +
                 "returned null (a script error inside the scene root).");
-        node.Name = logicalName;
-        _parent.AddChild(node);
-        return new GodotNodeHandle(node);
+        try
+        {
+            node.Name = logicalName;
+            _parent.AddChild(node);
+            return new GodotNodeHandle(node);
+        }
+        catch
+        {
+            if (GodotObject.IsInstanceValid(node))
+            {
+                node.GetParent()?.RemoveChild(node);
+                node.Free();
+            }
+
+            throw;
+        }
     }
 }

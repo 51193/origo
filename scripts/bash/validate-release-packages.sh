@@ -4,6 +4,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
+source "$ROOT/scripts/bash/python-env.sh"
 
 ARTIFACTS_DIR="${1:-./artifacts}"
 VERSION="${2:-}"
@@ -15,7 +16,7 @@ VERSION="${2:-}"
 # download-godot.sh, so a Godot SDK bump cannot leave this expectation behind.
 GODOT_SDK_VERSION=$(bash "$ROOT/scripts/bash/download-godot.sh" --print-version)
 
-python3 - "$ARTIFACTS_DIR" "$VERSION" "$GODOT_SDK_VERSION" <<'PY'
+origo_python - "$ARTIFACTS_DIR" "$VERSION" "$GODOT_SDK_VERSION" <<'PY'
 import os
 import re
 import sys
@@ -38,13 +39,31 @@ def nuspec(path):
         return ET.fromstring(package.read(name))
 
 
-def dependency_map(root):
+def dependency_groups(root):
     ns = {"n": root.tag.split("}")[0].strip("{")}
-    result = {}
-    for dep in root.findall(".//n:dependency", ns):
-        dep_version = (dep.get("version") or "").strip()
-        result[dep.get("id")] = {"version": dep_version, "exclude": dep.get("exclude") or ""}
-    return result
+    groups = []
+    group_nodes = root.findall(".//n:dependencies/n:group", ns)
+    if group_nodes:
+        for group in group_nodes:
+            tfm = group.get("targetFramework") or "<default>"
+            entries = {}
+            for dep in group.findall("n:dependency", ns):
+                entries[dep.get("id")] = {
+                    "version": (dep.get("version") or "").strip(),
+                    "include": (dep.get("include") or "").strip(),
+                    "exclude": (dep.get("exclude") or "").strip(),
+                }
+            groups.append((tfm, entries))
+    else:
+        entries = {}
+        for dep in root.findall(".//n:dependency", ns):
+            entries[dep.get("id")] = {
+                "version": (dep.get("version") or "").strip(),
+                "include": (dep.get("include") or "").strip(),
+                "exclude": (dep.get("exclude") or "").strip(),
+            }
+        groups.append(("<default>", entries))
+    return groups
 
 
 packages = {}
@@ -57,14 +76,14 @@ for filename in os.listdir(artifacts_dir):
     package_version = root.find(".//{*}version").text
     if package_id in packages:
         failures.append(f"duplicate package id: {package_id}")
-    packages[package_id] = (path, package_version, dependency_map(root))
+    packages[package_id] = (path, package_version, dependency_groups(root))
 
 for package_id in sorted(expected - set(packages)):
     failures.append(f"missing required package: {package_id}")
 for package_id in sorted(set(packages) - expected):
     failures.append(f"unexpected package in release artifact set: {package_id}")
 
-for package_id, (_, package_version, deps) in packages.items():
+for package_id, (_, package_version, _) in packages.items():
     if package_version != version:
         failures.append(f"{package_id}: package version {package_version} != release version {version}")
 
@@ -76,20 +95,84 @@ pairing = {
     "Origo.Core": {"Origo.Core.Contracts": version},
     "Origo.GodotAdapter": {"Origo.Core": version, "GodotSharp": godot_sdk_version},
 }
+# Mirror NuGet.LibraryModel.LibraryIncludeFlags / LibraryIncludeFlagUtils.GetFlags:
+# 7 bits (Runtime, Compile, Build, Native, ContentFiles, Analyzers, BuildTransitive);
+# BuildTransitive implies Build (0x44); None is bitwise 0; omitted include defaults to
+# NoContent (all bits except ContentFiles).
+all_assets = {
+    "compile",
+    "runtime",
+    "contentfiles",
+    "build",
+    "buildtransitive",
+    "analyzers",
+    "native",
+}
+default_included_assets = all_assets - {"contentfiles"}
+required_origo_assets = {
+    "compile",
+    "runtime",
+    "build",
+    "buildtransitive",
+    "analyzers",
+}
+asset_flag_map = {
+    "all": all_assets,
+    "none": set(),
+    "compile": {"compile"},
+    "runtime": {"runtime"},
+    "contentfiles": {"contentfiles"},
+    "build": {"build"},
+    "buildtransitive": {"buildtransitive", "build"},
+    "analyzers": {"analyzers"},
+    "native": {"native"},
+}
+
+
+def parse_nuget_asset_flags(raw):
+    flags = set()
+    for token in raw.split(","):
+        normalized = token.strip().lower()
+        if normalized:
+            flags |= asset_flag_map.get(normalized, set())
+    return flags
+
+
 for package_id, requirements in pairing.items():
     if package_id not in packages:
         continue
-    deps = packages[package_id][2]
-    for dependency_id, required_version in requirements.items():
-        expected_version = (
-            f"[{required_version}]" if dependency_id.startswith("Origo.") else required_version
-        )
-        if dependency_id not in deps:
-            failures.append(f"{package_id}: missing dependency {dependency_id} {expected_version}")
-        elif deps[dependency_id]["version"] != expected_version:
-            failures.append(
-                f"{package_id}: dependency {dependency_id} version "
-                f"{deps[dependency_id]['version']} != {expected_version}")
+    for tfm, deps in packages[package_id][2]:
+        for dependency_id, required_version in requirements.items():
+            expected_version = (
+                f"[{required_version}]" if dependency_id.startswith("Origo.") else required_version
+            )
+            if dependency_id not in deps:
+                failures.append(
+                    f"{package_id} ({tfm}): missing dependency {dependency_id} {expected_version}"
+                )
+                continue
+            if deps[dependency_id]["version"] != expected_version:
+                failures.append(
+                    f"{package_id}: dependency {dependency_id} version "
+                    f"{deps[dependency_id]['version']} != {expected_version}"
+                )
+            if dependency_id.startswith("Origo."):
+                include_raw = deps[dependency_id]["include"]
+                exclude_raw = deps[dependency_id]["exclude"]
+                effective = (
+                    parse_nuget_asset_flags(include_raw)
+                    if include_raw
+                    else set(default_included_assets)
+                )
+                effective -= parse_nuget_asset_flags(exclude_raw)
+
+                missing_assets = sorted(required_origo_assets - effective)
+                if missing_assets:
+                    failures.append(
+                        f"{package_id}: dependency {dependency_id} omits required transitive assets "
+                        f"{missing_assets} (include='{include_raw}', exclude='{exclude_raw}'; "
+                        'PrivateAssets="none" is required for transitive assets)'
+                    )
 
 expected_origo_dependencies = {
     "Origo.Core.Contracts": set(),
@@ -100,11 +183,33 @@ expected_origo_dependencies = {
 for package_id, expected_deps in expected_origo_dependencies.items():
     if package_id not in packages:
         continue
-    actual_deps = {dep for dep in packages[package_id][2] if dep.startswith("Origo.")}
-    if actual_deps != expected_deps:
-        failures.append(
-            f"{package_id}: Origo dependency set {sorted(actual_deps)} "
-            f"!= expected {sorted(expected_deps)}")
+    for tfm, deps in packages[package_id][2]:
+        actual_deps = {dep for dep in deps if dep.startswith("Origo.")}
+        if actual_deps != expected_deps:
+            failures.append(
+                f"{package_id}: Origo dependency set {sorted(actual_deps)} "
+                f"!= expected {sorted(expected_deps)}")
+
+for package_id in sorted(expected & set(packages)):
+    with zipfile.ZipFile(packages[package_id][0]) as package:
+        names = set(package.namelist())
+        dll_tfms = sorted(
+            n.split("/")[1]
+            for n in names
+            if n.startswith("lib/") and n.count("/") == 2 and n.endswith(f"/{package_id}.dll")
+        )
+        xml_tfms = sorted(
+            n.split("/")[1]
+            for n in names
+            if n.startswith("lib/") and n.count("/") == 2 and n.endswith(f"/{package_id}.xml")
+        )
+        if not xml_tfms:
+            failures.append(f"{package_id}: missing XML documentation file lib/<tfm>/{package_id}.xml")
+        for tfm in dll_tfms:
+            if f"lib/{tfm}/{package_id}.xml" not in names:
+                failures.append(
+                    f"{package_id}: missing sibling XML documentation file lib/{tfm}/{package_id}.xml"
+                )
 
 if "Origo.Core.Contracts" in packages:
     with zipfile.ZipFile(packages["Origo.Core.Contracts"][0]) as package:

@@ -1,0 +1,19 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio 2012
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Origo.Match3Demo", "Origo.Match3Demo.csproj", "{8F3A4B6C-2D9E-4F1A-9C7B-5E1D8A6B3C2F}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+	Debug|Any CPU = Debug|Any CPU
+	ExportDebug|Any CPU = ExportDebug|Any CPU
+	ExportRelease|Any CPU = ExportRelease|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{8F3A4B6C-2D9E-4F1A-9C7B-5E1D8A6B3C2F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8F3A4B6C-2D9E-4F1A-9C7B-5E1D8A6B3C2F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8F3A4B6C-2D9E-4F1A-9C7B-5E1D8A6B3C2F}.ExportDebug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8F3A4B6C-2D9E-4F1A-9C7B-5E1D8A6B3C2F}.ExportDebug|Any CPU.Build.0 = Debug|Any CPU
+		{8F3A4B6C-2D9E-4F1A-9C7B-5E1D8A6B3C2F}.ExportRelease|Any CPU.ActiveCfg = ExportRelease|Any CPU
+		{8F3A4B6C-2D9E-4F1A-9C7B-5E1D8A6B3C2F}.ExportRelease|Any CPU.Build.0 = ExportRelease|Any CPU
+	EndGlobalSection
+EndGlobal

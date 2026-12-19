@@ -135,10 +135,11 @@ public class CoreArchitectureGuardrailTests
         Assert.NotNull(typeof(ISndContextContent).GetProperty(nameof(ISndContextContent.Template)));
         Assert.NotNull(typeof(ISndContextContent).GetProperty(nameof(ISndContextContent.FileAccess)));
         Assert.NotNull(typeof(ISndContextContent).GetProperty(nameof(ISndContextContent.EntryConfigPath)));
-        Assert.NotNull(typeof(ISndContextRuntime).GetProperty(nameof(ISndContextRuntime.Deferred)));
-        Assert.NotNull(typeof(ISndContextRuntime).GetProperty(nameof(ISndContextRuntime.ConsoleAccess)));
-        Assert.NotNull(typeof(ISndContextState).GetProperty(nameof(ISndContextState.Blackboard)));
-        Assert.NotNull(typeof(ISndContextState).GetProperty(nameof(ISndContextState.StateMachines)));
+        Assert.NotNull(typeof(ISndContextRuntime).GetProperty(nameof(ISndContextRuntime.Logger)));
+        Assert.Contains(typeof(ISndDeferredActions), typeof(ISndContextRuntime).GetInterfaces());
+        Assert.NotNull(typeof(ISndContextRuntime).GetMethod(nameof(ISndContextRuntime.TrySubmitConsoleCommand)));
+        Assert.Contains(typeof(ISndBlackboardAccess), typeof(ISndContextState).GetInterfaces());
+        Assert.NotNull(typeof(ISndContextState).GetProperty(nameof(ISndContextState.ProgressStateMachines)));
         Assert.NotNull(typeof(ISndContextState).GetProperty(nameof(ISndContextState.StateMachineContext)));
         Assert.NotNull(type.GetProperty(nameof(ISndContext.Persistence)));
         Assert.NotNull(typeof(ISndContextPersistence).GetProperty(nameof(ISndContextPersistence.Save)));
@@ -151,8 +152,8 @@ public class CoreArchitectureGuardrailTests
         Assert.DoesNotContain(typeof(ISndBlackboardAccess), interfaces);
         Assert.DoesNotContain(typeof(ISndDeferredActions), interfaces);
         Assert.DoesNotContain(typeof(ISndTemplateAccess), interfaces);
-        Assert.DoesNotContain(typeof(ISndConsoleAccess), interfaces);
-        Assert.DoesNotContain(typeof(ISndStateMachineAccess), interfaces);
+        Assert.DoesNotContain(typeof(ISndContextRuntime), interfaces);
+        Assert.DoesNotContain(typeof(ISndContextState), interfaces);
         Assert.DoesNotContain(typeof(ISndSaveOperations), interfaces);
         Assert.DoesNotContain(typeof(ISndLifecycleOperations), interfaces);
         Assert.DoesNotContain(typeof(ISndFileAccess), interfaces);
@@ -182,7 +183,7 @@ public class CoreArchitectureGuardrailTests
         // IOrigoFrameDriver.DriveFrame. Neither the business-facing console
         // companion nor the concrete OrigoConsole type may expose a direct
         // pump that can execute commands outside that order.
-        var companionMethods = typeof(ISndConsoleAccess)
+        var companionMethods = typeof(ISndContextRuntime)
             .GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
             .Select(m => m.Name);
         Assert.DoesNotContain("ProcessConsolePending", companionMethods);
@@ -231,7 +232,7 @@ public class CoreArchitectureGuardrailTests
         var logger = new TestLogger();
         var host = new TestSndSceneHost();
         var runtime = TestFactory.CreateRuntime(logger, host);
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var dataSourceIo = DataSourceFactory.CreateDefaultIoGateway(fs);
         var metaAccess = DataSourceFactory.CreateFileMetaAccess(fs);
         var pathResolver = DataSourceFactory.CreatePathResolver(fs);
@@ -257,7 +258,7 @@ public class CoreArchitectureGuardrailTests
     {
         var logger = new TestLogger();
         var host = new TestSndSceneHost();
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var runtime = TestFactory.CreateRuntime(logger, host, new TypeStringMapping(),
             new Blackboard.Blackboard(), fs);
         var dataSourceIo = DataSourceFactory.CreateDefaultIoGateway(fs);
@@ -265,13 +266,13 @@ public class CoreArchitectureGuardrailTests
         var pathResolver = DataSourceFactory.CreatePathResolver(fs);
         var ctx = new SndContext(new SndContextParameters(runtime, dataSourceIo, metaAccess, pathResolver, "root", "res://initial", "entry.json"));
 
-        var bb = ((ISndContext)ctx).State.Blackboard;
+        var bb = ((ISndContext)ctx).State;
         bb.SystemBlackboard.SetValue("consumer_key", "consumer_value");
         var (found, val) = bb.SystemBlackboard.TryGet<string>("consumer_key");
         Assert.True(found);
         Assert.Equal("consumer_value", val);
 
-        var def = ((ISndContext)ctx).Runtime.Deferred;
+        var def = ((ISndContext)ctx).Runtime;
         var executed = false;
         def.EnqueueBusinessDeferred(() => executed = true);
         ctx.FlushFrame();
@@ -285,7 +286,7 @@ public class CoreArchitectureGuardrailTests
 
         Assert.NotNull(ctx.Runtime.SessionManager);
 
-        var console = ((ISndContext)ctx).Runtime.ConsoleAccess;
+        var console = ((ISndContext)ctx).Runtime;
         Assert.False(console.TrySubmitConsoleCommand(""));
 
         ctx.FlushFrame();
@@ -316,7 +317,7 @@ public class CoreArchitectureGuardrailTests
         var logger = new TestLogger();
         var host = new TestSndSceneHost();
         var runtime = TestFactory.CreateRuntime(logger, host);
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var dataSourceIo = DataSourceFactory.CreateDefaultIoGateway(fs);
         var metaAccess = DataSourceFactory.CreateFileMetaAccess(fs);
         var pathResolver = DataSourceFactory.CreatePathResolver(fs);
@@ -344,7 +345,7 @@ public class CoreArchitectureGuardrailTests
         var logger = new TestLogger();
         var host = new TestSndSceneHost();
         var runtime = TestFactory.CreateRuntime(logger, host);
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var dataSourceIo = DataSourceFactory.CreateDefaultIoGateway(fs);
         var metaAccess = DataSourceFactory.CreateFileMetaAccess(fs);
         var pathResolver = DataSourceFactory.CreatePathResolver(fs);
@@ -355,7 +356,7 @@ public class CoreArchitectureGuardrailTests
         ctx.Lifecycle.RequestLoadMainMenuEntrySave();
         ctx.FlushFrame();
 
-        ctx.Blackboard.ProgressBlackboard!.SetValue("score", 99);
+        ctx.StateFacet.ProgressBlackboard!.SetValue("score", 99);
         ctx.Runtime.SessionManager.ForegroundSession!.SessionBlackboard.SetValue("level_data", "xyz");
 
         ctx.Save.RequestSaveGameAuto();
@@ -375,7 +376,7 @@ public class CoreArchitectureGuardrailTests
         var logger = new TestLogger();
         var host = new TestSndSceneHost();
         var runtime = TestFactory.CreateRuntime(logger, host);
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var dataSourceIo = DataSourceFactory.CreateDefaultIoGateway(fs);
         var metaAccess = DataSourceFactory.CreateFileMetaAccess(fs);
         var pathResolver = DataSourceFactory.CreatePathResolver(fs);
@@ -406,7 +407,7 @@ public class CoreArchitectureGuardrailTests
         var logger = new TestLogger();
         var host = new TestSndSceneHost();
         var runtime = TestFactory.CreateRuntime(logger, host);
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var dataSourceIo = DataSourceFactory.CreateDefaultIoGateway(fs);
         var metaAccess = DataSourceFactory.CreateFileMetaAccess(fs);
         var pathResolver = DataSourceFactory.CreatePathResolver(fs);
@@ -449,8 +450,8 @@ public class CoreArchitectureGuardrailTests
         Assert.DoesNotContain(typeof(ISndBlackboardAccess), interfaces);
         Assert.DoesNotContain(typeof(ISndDeferredActions), interfaces);
         Assert.DoesNotContain(typeof(ISndTemplateAccess), interfaces);
-        Assert.DoesNotContain(typeof(ISndConsoleAccess), interfaces);
-        Assert.DoesNotContain(typeof(ISndStateMachineAccess), interfaces);
+        Assert.DoesNotContain(typeof(ISndContextRuntime), interfaces);
+        Assert.DoesNotContain(typeof(ISndContextState), interfaces);
         Assert.DoesNotContain(typeof(ISndSaveOperations), interfaces);
         Assert.DoesNotContain(typeof(ISndLifecycleOperations), interfaces);
         Assert.DoesNotContain(typeof(IStateMachineContext), interfaces);
@@ -462,17 +463,17 @@ public class CoreArchitectureGuardrailTests
     public void SndContext_CompanionProperties_ShareConsistentState()
     {
         var runtime = TestFactory.CreateRuntime(new TestLogger(), new TestSndSceneHost());
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var dataSourceIo = DataSourceFactory.CreateDefaultIoGateway(fs);
         var metaAccess = DataSourceFactory.CreateFileMetaAccess(fs);
         var pathResolver = DataSourceFactory.CreatePathResolver(fs);
         var ctx = new SndContext(new SndContextParameters(runtime, dataSourceIo, metaAccess, pathResolver, "root", "initial", "entry.json"));
 
-        Assert.Same(((ISndContext)ctx).State.Blackboard.SystemBlackboard, ((ISndContext)ctx).State.StateMachineContext.SystemBlackboard);
-        Assert.Same(((ISndContext)ctx).State.Blackboard.ProgressBlackboard, ((ISndContext)ctx).State.StateMachineContext.ProgressBlackboard);
+        Assert.Same(((ISndContext)ctx).State.SystemBlackboard, ((ISndContext)ctx).State.StateMachineContext.SystemBlackboard);
+        Assert.Same(((ISndContext)ctx).State.ProgressBlackboard, ((ISndContext)ctx).State.StateMachineContext.ProgressBlackboard);
 
         var executed = false;
-        ((ISndContext)ctx).Runtime.Deferred.EnqueueBusinessDeferred(() => executed = true);
+        ((ISndContext)ctx).Runtime.EnqueueBusinessDeferred(() => executed = true);
         ctx.FlushFrame();
         Assert.True(executed);
     }
@@ -507,25 +508,8 @@ public class CoreArchitectureGuardrailTests
     }
 }
 
-public class CoreShellApiClassificationGuardTests
+public class CoreContractsDependencyGuardTests
 {
-    [Fact]
-    public void ShellApiClassification_CoversEveryCoreExport()
-    {
-        var violations = ShellApiClassificationInventory.FindViolations(typeof(OrigoHost).Assembly);
-        Assert.Empty(violations);
-    }
-}
-
-public class CoreContractsShellApiClassificationGuardTests
-{
-    [Fact]
-    public void ShellApiClassification_CoversEveryContractsExport()
-    {
-        var violations = ShellApiClassificationInventory.FindViolations(typeof(Origo.Core.OrigoMeta).Assembly);
-        Assert.Empty(violations);
-    }
-
     [Fact]
     public void Contracts_ShouldNotReferenceImplementationsOrGodot()
     {
@@ -552,20 +536,18 @@ public class CoreContractsShellApiClassificationGuardTests
     }
 }
 
-public class CoreKernelShellApiClassificationGuardTests
+public class CoreKernelDependencyGuardTests
 {
     [Fact]
-    public void ShellApiClassification_CoversEveryKernelExport()
+    public void Kernel_ShouldExportZeroPublicTypes()
     {
-        var violations = ShellApiClassificationInventory.FindViolations(
-            typeof(Origo.Core.Addons.FastNoiseLite.FastNoiseLite).Assembly);
-        Assert.Empty(violations);
+        Assert.Empty(typeof(OrigoRuntime).Assembly.GetExportedTypes());
     }
 
     [Fact]
     public void Kernel_ShouldNotReferenceImplementationsOrGodot()
     {
-        var references = typeof(Origo.Core.Addons.FastNoiseLite.FastNoiseLite).Assembly
+        var references = typeof(OrigoRuntime).Assembly
             .GetReferencedAssemblies();
         var names = references
             .Where(reference => reference.Name is not null)
@@ -583,7 +565,7 @@ public class CoreKernelShellApiClassificationGuardTests
     [Fact]
     public void Kernel_ShouldReferenceContracts()
     {
-        var references = typeof(Origo.Core.Addons.FastNoiseLite.FastNoiseLite).Assembly
+        var references = typeof(OrigoRuntime).Assembly
             .GetReferencedAssemblies();
         Assert.Contains(references, reference =>
             string.Equals(reference.Name, "Origo.Core.Contracts", StringComparison.Ordinal));
@@ -675,52 +657,52 @@ public class SndContractsIdentityTests
         // orchestration (Bootstrap, Shutdown, save/load/switch/delete/continue,
         // console submission, static writes) must never be added without
         // failing this guard.
-        Assert.Equal(
-            ["ArchiveFiles", "Content", "Logger", "ProgressStateMachines"],
-            DeclaredMemberNames(typeof(IStrategyContext)));
-        Assert.Equal(["ArchiveFiles", "Content", "Logger"], DeclaredMemberNames(typeof(IBeforeSaveContext)));
-        Assert.Equal(["ArchiveFiles", "Content", "Logger"], DeclaredMemberNames(typeof(IBeforeQuitContext)));
+        Assert.Equal(["ArchiveFiles", "Content", "Logger"], DeclaredMemberNames(typeof(IStrategyHookContext)));
+        Assert.Equal(["ProgressStateMachines"], DeclaredMemberNames(typeof(IStrategyContext)));
+        Assert.Equal(["ArchiveFiles"], DeclaredMemberNames(typeof(IBeforeSaveContext)));
+        Assert.Empty(DeclaredMemberNames(typeof(IBeforeQuitContext)));
 
         Assert.Equal(
-            [typeof(ISndBlackboardAccess), typeof(ISndDeferredActions)],
+            [typeof(ISndBlackboardAccess)],
+            InheritedInterfaces(typeof(IStrategyHookContext)));
+        Assert.Equal(
+            [typeof(ISndBlackboardAccess), typeof(ISndDeferredActions), typeof(IStrategyHookContext)],
             InheritedInterfaces(typeof(IStrategyContext)));
         Assert.Equal(
-            [typeof(ISndBlackboardAccess), typeof(ISndDeferredActions)],
+            [typeof(ISndBlackboardAccess), typeof(ISndDeferredActions), typeof(IStrategyHookContext)],
             InheritedInterfaces(typeof(IBeforeSaveContext)));
         Assert.Equal(
-            [typeof(ISndBlackboardAccess), typeof(ISndDeferredActions)],
+            [typeof(ISndBlackboardAccess), typeof(IStrategyHookContext)],
             InheritedInterfaces(typeof(IBeforeQuitContext)));
 
         Assert.Equal(
-            typeof(IStrategyArchiveReadAccess),
-            typeof(IStrategyContext).GetProperty(nameof(IStrategyContext.ArchiveFiles))!.PropertyType);
+            typeof(ISndArchiveReadAccess),
+            typeof(IStrategyHookContext).GetProperty(nameof(IStrategyHookContext.ArchiveFiles))!.PropertyType);
         Assert.Equal(
-            typeof(IStrategyArchiveReadAccess),
-            typeof(IBeforeQuitContext).GetProperty(nameof(IBeforeQuitContext.ArchiveFiles))!.PropertyType);
-        Assert.Equal(
-            typeof(IStrategyArchiveWriteAccess),
+            typeof(ISndArchiveFileAccess),
             typeof(IBeforeSaveContext).GetProperty(nameof(IBeforeSaveContext.ArchiveFiles))!.PropertyType);
         Assert.True(
-            typeof(IStrategyArchiveReadAccess).IsAssignableFrom(typeof(IStrategyArchiveWriteAccess)),
+            typeof(ISndArchiveReadAccess).IsAssignableFrom(typeof(ISndArchiveFileAccess)),
             "The BeforeSave archive view must remain a read-only archive view.");
 
         // Concrete internal views must implement only their phase interface and
         // the shared role interfaces; a view that implements ISndContext would
         // reopen the host facade through a downcast.
-        AssertViewInterfaces(typeof(SndStrategyContext), typeof(IStrategyContext));
-        AssertViewInterfaces(typeof(SndBeforeSaveContext), typeof(IBeforeSaveContext));
-        AssertViewInterfaces(typeof(SndBeforeQuitContext), typeof(IBeforeQuitContext));
+        AssertViewInterfaces(typeof(SndStrategyContext), typeof(IStrategyContext), hasDeferredActions: true);
+        AssertViewInterfaces(typeof(SndBeforeSaveContext), typeof(IBeforeSaveContext), hasDeferredActions: true);
+        AssertViewInterfaces(typeof(SndBeforeQuitContext), typeof(IBeforeQuitContext), hasDeferredActions: false);
 
         // The nested projections/proxies returned by the view properties are
         // part of the same boundary: each must expose exactly its declared
         // capability interface, so a host accessor cannot be added without
         // failing this guard.
-        Assert.Equal([typeof(IStrategyArchiveReadAccess)],
+        Assert.Equal([typeof(ISndArchiveReadAccess)],
             InheritedInterfaces(typeof(SndArchiveReadAccess)));
-        Assert.Equal([typeof(IStrategyContentReadAccess)],
+        Assert.Equal(
+            [typeof(ISndFileReadAccess), typeof(ISndTemplateReadAccess), typeof(IStrategyContentReadAccess)],
             InheritedInterfaces(typeof(SndContentReadAccess)));
         Assert.Equal(
-            [typeof(IStrategyArchiveReadAccess), typeof(IStrategyArchiveWriteAccess)],
+            [typeof(ISndArchiveFileAccess), typeof(ISndArchiveReadAccess)],
             InheritedInterfaces(typeof(SndBeforeSaveArchiveAccess)));
         Assert.Equal([typeof(IStateMachineContainer)],
             InheritedInterfaces(typeof(SndPhaseCheckedStateMachineAccess)));
@@ -728,10 +710,17 @@ public class SndContractsIdentityTests
             InheritedInterfaces(typeof(SndStateMachineAccess)));
     }
 
-    private static void AssertViewInterfaces(Type implementation, Type viewInterface)
+    private static void AssertViewInterfaces(Type implementation, Type viewInterface, bool hasDeferredActions)
     {
-        var expected = new[] { typeof(ISndBlackboardAccess), typeof(ISndDeferredActions), viewInterface }
-            .OrderBy(candidate => candidate.Name, StringComparer.Ordinal);
+        var expectedList = new List<Type>
+        {
+            typeof(ISndBlackboardAccess),
+            typeof(IStrategyHookContext),
+            viewInterface
+        };
+        if (hasDeferredActions)
+            expectedList.Add(typeof(ISndDeferredActions));
+        var expected = expectedList.OrderBy(candidate => candidate.Name, StringComparer.Ordinal);
         Assert.Equal(expected, InheritedInterfaces(implementation));
         Assert.DoesNotContain(typeof(ISndContext), implementation.GetInterfaces());
     }
@@ -754,7 +743,7 @@ public class ShellRuntimeSurfaceConvergenceTests
         Assert.Null(typeof(IOrigoRuntime).GetProperty("SystemBlackboard"));
         Assert.Null(typeof(ISndWorldAccess).GetMethod("ResolveMetaListFromJsonArray"));
         Assert.NotNull(typeof(ISndContext).GetProperty("State"));
-        Assert.NotNull(typeof(ISndContextState).GetProperty("Blackboard"));
-        Assert.NotNull(typeof(ISndTemplateAccess).GetMethod("ResolveMetaListFromJsonArray"));
+        Assert.Contains(typeof(ISndBlackboardAccess), typeof(ISndContextState).GetInterfaces());
+        Assert.NotNull(typeof(ISndTemplateReadAccess).GetMethod("ResolveMetaListFromJsonArray"));
     }
 }

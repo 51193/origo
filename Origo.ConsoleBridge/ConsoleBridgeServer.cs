@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -24,6 +23,8 @@ public sealed class ConsoleBridgeServer : IDisposable
 {
     private const int _maxPendingOutputLines = 1000;
     private const int _disposeJoinTimeoutMs = 3000;
+    private const int _wakeConnectTimeoutMs = 500;
+    private static readonly UTF8Encoding _utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
     private readonly IConsoleInputSource _input;
     private readonly ILogger _logger;
@@ -31,10 +32,13 @@ public sealed class ConsoleBridgeServer : IDisposable
     private readonly IConsoleOutputChannel _output;
     private readonly Queue<string> _pendingOutput = new();
 
+    private readonly Lock _lifecycleLock = new();
     private readonly Lock _writerLock = new();
     private readonly CancellationTokenSource _cts = new();
 
-    private TcpListener _listener = null!;
+    private TcpListener? _listener;
+    private int _outputSendTimeoutMs = 500;
+    private int _maxInputLineLength = 65536;
     private long _outputSubId;
     private int _started;
     private int _droppedLineCount;
@@ -78,21 +82,40 @@ public sealed class ConsoleBridgeServer : IDisposable
     /// </summary>
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref _disposeRequested, 1) != 0)
-            return;
+        TcpListener? listener;
+        Task? acceptTask;
+        long outputSubId;
+        int port;
 
-        // Cancel active reads first. The token must never be passed to
-        // AcceptTcpClientAsync; a pending accept is woken separately below.
-        _cts.Cancel();
-
-        // Do not dispose the writer here: it wraps the same NetworkStream the
-        // connection handler owns. _cts.Cancel() already unblocks the handler's
-        // ReadLineAsync, and its finally block closes the stream/client once, in
-        // order (a graceful FIN). Disposing the shared stream from this thread as
-        // well would race that teardown and can reset the connection (RST).
-        lock (_writerLock)
+        lock (_lifecycleLock)
         {
-            _writer = null;
+            if (Interlocked.Exchange(ref _disposeRequested, 1) != 0)
+                return;
+
+            // Cancel active reads first. The token must never be passed to
+            // AcceptTcpClientAsync; a pending accept is woken separately below.
+            _cts.Cancel();
+
+            // Do not dispose the writer here: it wraps the same NetworkStream the
+            // connection handler owns. _cts.Cancel() already unblocks the handler's
+            // ReadLineAsync, and its finally block closes the stream/client once, in
+            // order (a graceful FIN). Disposing the shared stream from this thread as
+            // well would race that teardown and can reset the connection (RST).
+            lock (_writerLock)
+            {
+                _writer = null;
+            }
+
+            listener = _listener;
+            acceptTask = _acceptTask;
+            outputSubId = _outputSubId;
+            port = ActualPort;
+
+            _listener = null;
+            _acceptTask = null;
+            _outputSubId = 0;
+            ActualPort = 0;
+            _started = 0;
         }
 
         // A pending accept cannot be stopped by just closing the listener:
@@ -100,14 +123,15 @@ public sealed class ConsoleBridgeServer : IDisposable
         // and leave the peer connected to a socket nobody owns. Wake the
         // pending accept with a loopback connection instead, let the loop
         // observe the cancellation, and only then close the listener.
-        TryWakePendingAccept();
+        TryWakePendingAccept(acceptTask, port);
 
-        if (_acceptTask is not null)
+        var acceptLoopCompleted = true;
+        if (acceptTask is not null)
         {
-            var acceptLoopCompleted = false;
+            acceptLoopCompleted = false;
             try
             {
-                acceptLoopCompleted = _acceptTask.Wait(_disposeJoinTimeoutMs);
+                acceptLoopCompleted = acceptTask.Wait(_disposeJoinTimeoutMs);
                 if (!acceptLoopCompleted)
                     _logger.Log(LogLevel.Warning, nameof(ConsoleBridgeServer),
                         new LogMessageBuilder().Build("Accept loop did not stop within the join timeout."));
@@ -117,35 +141,31 @@ public sealed class ConsoleBridgeServer : IDisposable
                 // Task.Wait only ever throws AggregateException; a faulted accept
                 // loop is logged as an Error so the host can restart the server
                 // (matching the documented exception-propagation strategy).
+                // Cancellation during shutdown is normal and not an error.
                 acceptLoopCompleted = true;
                 foreach (var inner in ex.InnerExceptions)
-                    _logger.Log(LogLevel.Error, nameof(ConsoleBridgeServer),
-                        new LogMessageBuilder().Build($"Accept loop faulted: {inner.Message}"));
+                    if (inner is not OperationCanceledException)
+                        _logger.Log(LogLevel.Error, nameof(ConsoleBridgeServer),
+                            new LogMessageBuilder().Build($"Accept loop faulted: {inner.Message}"));
             }
-
-            // On the normal path the accept task completed, so no
-            // AcceptTcpClientAsync call is in flight while the listening socket
-            // is destroyed. If the bounded join timed out, the listener is still
-            // torn down to release the port; a pending accept/peer from the
-            // stuck loop is an accepted best-effort shutdown edge.
-            _listener?.Stop();
-            _listener?.Dispose();
-            _output.Unsubscribe(_outputSubId);
-
-            // Only dispose the CTS once the accept loop has actually stopped.
-            // Disposing it while the loop is still running makes the task
-            // register callbacks on a disposed token and surface a misleading
-            // "non-cancellation error" log for a normal shutdown race.
-            if (acceptLoopCompleted)
-                _cts.Dispose();
         }
-        else
-        {
-            _listener?.Stop();
-            _listener?.Dispose();
-            _output.Unsubscribe(_outputSubId);
+
+        // On the normal path the accept task completed, so no
+        // AcceptTcpClientAsync call is in flight while the listening socket
+        // is destroyed. If the bounded join timed out, the listener is still
+        // torn down to release the port; a pending accept/peer from the
+        // stuck loop is an accepted best-effort shutdown edge.
+        listener?.Stop();
+        listener?.Dispose();
+        if (outputSubId != 0)
+            _output.Unsubscribe(outputSubId);
+
+        // Only dispose the CTS once the accept loop has actually stopped.
+        // Disposing it while the loop is still running makes the task
+        // register callbacks on a disposed token and surface a misleading
+        // "non-cancellation error" log for a normal shutdown race.
+        if (acceptLoopCompleted)
             _cts.Dispose();
-        }
     }
 
     /// <summary>
@@ -158,64 +178,73 @@ public sealed class ConsoleBridgeServer : IDisposable
     /// </exception>
     public void Start()
     {
-        ObjectDisposedException.ThrowIf(_cts.IsCancellationRequested, this);
-        if (Interlocked.CompareExchange(ref _started, 1, 0) != 0)
-            return;
-
-        try
+        lock (_lifecycleLock)
         {
-            // Socket.SendTimeout treats 0 as "infinite": a non-positive
-            // configured timeout would silently reintroduce the frame-thread
-            // stall the bounded send timeout exists to prevent.
-            if (_options.OutputSendTimeoutMs <= 0)
-                throw new ArgumentOutOfRangeException(nameof(_options), _options.OutputSendTimeoutMs,
-                    "OutputSendTimeoutMs must be positive; zero or negative values disable the " +
-                    "bounded send timeout (Socket.SendTimeout semantics).");
-            if (_options.MaxInputLineLength <= 0)
-                throw new ArgumentOutOfRangeException(nameof(_options), _options.MaxInputLineLength,
-                    "MaxInputLineLength must be positive.");
+            ObjectDisposedException.ThrowIf(IsDisposeRequested(), this);
+            if (_started != 0)
+                return;
 
-            _listener = new TcpListener(IPAddress.Loopback, _options.Port);
-            _listener.Server.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
-            _listener.Start();
-            ActualPort = ((IPEndPoint)_listener.LocalEndpoint).Port;
-
-            if (_outputSubId == 0)
-                _outputSubId = _output.Subscribe(OnConsoleOutput);
-
-            _acceptTask = Task.Run(() => AcceptLoopAsync(_cts.Token), _cts.Token);
-
-            if (_cts.IsCancellationRequested)
+            TcpListener? listener = null;
+            try
             {
-                // Start raced with Dispose: the accept loop was launched with an
-                // already-cancelled token and exits immediately, but a successful
-                // Start must never be observable after Dispose. Roll back so the
-                // instance is left cleanly disposed and retry-safe.
-                throw new ObjectDisposedException(nameof(ConsoleBridgeServer),
-                    "Dispose was called while Start was in progress.");
-            }
-        }
-        catch
-        {
-            // Roll back everything a failed Start acquired (listener, output
-            // subscription) so a retry after the cause is resolved starts
-            // from a clean state instead of leaking the socket or the
-            // subscription.
-            _listener?.Stop();
-            _listener?.Dispose();
-            if (_outputSubId != 0)
-            {
-                _output.Unsubscribe(_outputSubId);
-                _outputSubId = 0;
-            }
+                // Socket.SendTimeout treats 0 as "infinite": a non-positive
+                // configured timeout would silently reintroduce the frame-thread
+                // stall the bounded send timeout exists to prevent.
+                if (_options.OutputSendTimeoutMs <= 0)
+                    throw new ArgumentOutOfRangeException(nameof(_options), _options.OutputSendTimeoutMs,
+                        "OutputSendTimeoutMs must be positive; zero or negative values disable the " +
+                        "bounded send timeout (Socket.SendTimeout semantics).");
+                if (_options.MaxInputLineLength <= 0)
+                    throw new ArgumentOutOfRangeException(nameof(_options), _options.MaxInputLineLength,
+                        "MaxInputLineLength must be positive.");
 
-            _started = 0;
-            throw;
+                _outputSendTimeoutMs = _options.OutputSendTimeoutMs;
+                _maxInputLineLength = _options.MaxInputLineLength;
+
+                listener = new TcpListener(IPAddress.Loopback, _options.Port);
+                // On POSIX, SO_REUSEADDR allows quick TIME_WAIT rebind without
+                // allowing dual active listeners; on Windows it permits port
+                // hijacking by another process, so keep it POSIX-only.
+                if (!OperatingSystem.IsWindows())
+                    listener.Server.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+                listener.Start();
+
+                var boundPort = ((IPEndPoint)listener.LocalEndpoint).Port;
+                if (_outputSubId == 0)
+                    _outputSubId = _output.Subscribe(OnConsoleOutput);
+
+                _listener = listener;
+                ActualPort = boundPort;
+                _started = 1;
+                var ct = _cts.Token;
+                _acceptTask = Task.Run(() => AcceptLoopAsync(listener, ct));
+            }
+            catch
+            {
+                // Roll back everything a failed Start acquired (listener, output
+                // subscription) so a retry after the cause is resolved starts
+                // from a clean state instead of leaking the socket or the
+                // subscription.
+                listener?.Stop();
+                listener?.Dispose();
+                _listener = null;
+                ActualPort = 0;
+                if (_outputSubId != 0)
+                {
+                    _output.Unsubscribe(_outputSubId);
+                    _outputSubId = 0;
+                }
+
+                _acceptTask = null;
+                _started = 0;
+                throw;
+            }
         }
     }
 
     private void OnConsoleOutput(string line)
     {
+        string? detachFailureMessage = null;
         lock (_writerLock)
         {
             if (_writer is not null)
@@ -226,20 +255,11 @@ public sealed class ConsoleBridgeServer : IDisposable
                 }
                 catch (Exception ex) when (ex is IOException or ObjectDisposedException or SocketException)
                 {
-                    // A hard client disconnect (RST) breaks the socket write
-                    // path while the handler thread is still inside its read
-                    // loop. This is a connection-level failure: detach the
-                    // dead writer, close the dead client, and buffer the
-                    // undelivered line so the next connection replays it —
-                    // never let the failure propagate into the game frame
-                    // loop. Closing the client also ends the handler's read
-                    // loop, freeing the single connection slot: a dead
-                    // connection must not occupy it forever (otherwise no
-                    // "next connection" ever arrives and the buffered lines
-                    // are lost).
-                    _logger.Log(LogLevel.Warning, nameof(ConsoleBridgeServer),
-                        new LogMessageBuilder()
-                            .Build($"Output write failed; connection considered dead and detached: {ex.Message}"));
+                    // Clear _writer and close the client BEFORE logging outside
+                    // _writerLock so a logger wired back into the console output
+                    // channel cannot re-enter OnConsoleOutput on the dead writer
+                    // or invert lock ordering.
+                    detachFailureMessage = ex.Message;
                     _writer = null;
                     _detachRequested = true;
                     _client?.Close();
@@ -262,9 +282,14 @@ public sealed class ConsoleBridgeServer : IDisposable
                 _pendingOutput.Enqueue(line);
             }
         }
+
+        if (detachFailureMessage is not null)
+            _logger.Log(LogLevel.Warning, nameof(ConsoleBridgeServer),
+                new LogMessageBuilder()
+                    .Build($"Output write failed; connection considered dead and detached: {detachFailureMessage}"));
     }
 
-    private async Task AcceptLoopAsync(CancellationToken ct)
+    private async Task AcceptLoopAsync(TcpListener listener, CancellationToken ct)
     {
         while (!ct.IsCancellationRequested && !IsDisposeRequested())
         {
@@ -278,7 +303,7 @@ public sealed class ConsoleBridgeServer : IDisposable
                 // the peer connected to a server socket nobody owns or
                 // closes. The wake-up connection from Dispose ends this
                 // await instead; the returned client is closed below.
-                client = await _listener.AcceptTcpClientAsync(CancellationToken.None).ConfigureAwait(false);
+                client = await listener.AcceptTcpClientAsync(CancellationToken.None).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -300,8 +325,8 @@ public sealed class ConsoleBridgeServer : IDisposable
                         $"Accept loop stopped after a non-cancellation error: {ex.Message}"));
                 try
                 {
-                    _listener.Stop();
-                    _listener.Dispose();
+                    listener.Stop();
+                    listener.Dispose();
                 }
                 catch (Exception stopEx)
                 {
@@ -309,7 +334,16 @@ public sealed class ConsoleBridgeServer : IDisposable
                         new LogMessageBuilder().Build($"Failed to stop listener: {stopEx.Message}"));
                 }
 
-                Interlocked.Exchange(ref _started, 0);
+                lock (_lifecycleLock)
+                {
+                    if (ReferenceEquals(_listener, listener))
+                    {
+                        _listener = null;
+                        ActualPort = 0;
+                        _started = 0;
+                    }
+                }
+
                 break;
             }
 
@@ -367,11 +401,11 @@ public sealed class ConsoleBridgeServer : IDisposable
                 // input buffer.
                 return builder.ToString();
 
-            if (builder.Length >= _options.MaxInputLineLength)
+            if (builder.Length >= _maxInputLineLength)
             {
                 _logger.Log(LogLevel.Warning, nameof(ConsoleBridgeServer),
                     new LogMessageBuilder().Build(
-                        $"Console input line exceeded the configured {_options.MaxInputLineLength}-character limit; closing the connection."));
+                        $"Console input line exceeded the configured {_maxInputLineLength}-character limit; closing the connection."));
                 return null;
             }
 
@@ -381,75 +415,131 @@ public sealed class ConsoleBridgeServer : IDisposable
 
     private async Task HandleConnectionAsync(TcpClient client, CancellationToken ct)
     {
+        NetworkStream? stream = null;
+        StreamReader? reader = null;
+        StreamWriter? writer = null;
         try
         {
             // A bounded send timeout keeps output writes (which run on the
             // game frame thread) from stalling forever on a client that stops
             // reading: once the TCP send buffer stays full past the timeout,
             // the write fails and the connection is detached.
-            client.Client.SendTimeout = _options.OutputSendTimeoutMs;
-            using var stream = client.GetStream();
-            using var reader = new StreamReader(stream);
-            using var writer = new StreamWriter(stream) { AutoFlush = true };
-
-            lock (_writerLock)
+            client.Client.SendTimeout = _outputSendTimeoutMs;
+            stream = client.GetStream();
+            // Disable BOM auto-detection on the reader so Telnet IAC negotiation
+            // bytes (such as 0xFF 0xFE = IAC DONT) cannot switch the stream to
+            // UTF-16LE, and emit UTF-8 without a BOM on the writer.
+            reader = new StreamReader(stream, _utf8NoBom, detectEncodingFromByteOrderMarks: false,
+                bufferSize: 1024, leaveOpen: true);
+            writer = new StreamWriter(stream, _utf8NoBom,
+                bufferSize: 1024, leaveOpen: true)
             {
-                _writer = writer;
-                _client = client;
-                try
+                AutoFlush = true
+            };
+
+            string? flushWarningMessage = null;
+            var detachedDuringFlush = false;
+            var cancelledBeforeBind = false;
+            var budget = TimeSpan.FromMilliseconds(Math.Clamp(_outputSendTimeoutMs * 4L, 200, 1000));
+            var flushTimer = Stopwatch.StartNew();
+            var batch = new List<string>();
+
+            while (true)
+            {
+                int droppedToReport;
+                batch.Clear();
+                lock (_writerLock)
                 {
-                    if (_droppedLineCount > 0)
-                        writer.WriteLine(
-                            $"[ConsoleBridge] Warning: {_droppedLineCount} output line(s) were dropped due to buffer overflow.");
-
-                    // The backlog replay runs on a bounded time budget: a
-                    // slow-but-reading client drains each line below the send
-                    // timeout, so an unbounded replay would hold the writer
-                    // lock for the whole backlog and stall the game frame
-                    // thread (the caller of OnConsoleOutput) for seconds.
-                    // Aborting at the budget keeps the remaining lines
-                    // buffered for the next connection. The budget scales
-                    // with the send timeout but is capped so a large timeout
-                    // cannot reintroduce a long frame-thread stall (the
-                    // multiplication is widened to long so an extreme
-                    // configured timeout cannot overflow).
-                    var budget = TimeSpan.FromMilliseconds(
-                        Math.Clamp(_options.OutputSendTimeoutMs * 4L, 200, 1000));
-                    var flushTimer = Stopwatch.StartNew();
-                    while (_pendingOutput.Count > 0)
+                    if (ct.IsCancellationRequested || IsDisposeRequested())
                     {
-                        if (flushTimer.Elapsed >= budget)
-                        {
-                            _logger.Log(LogLevel.Warning, nameof(ConsoleBridgeServer),
-                                new LogMessageBuilder().Build(
-                                    "Backlog replay aborted at its time budget; the remaining lines stay buffered for the next connection."));
-                            break;
-                        }
-
-                        writer.WriteLine(_pendingOutput.Peek());
-                        _pendingOutput.Dequeue();
+                        cancelledBeforeBind = true;
+                        break;
                     }
 
-                    // Only reset the drop counter after the flush completed;
-                    // on a mid-flush write failure or a budget abort the
-                    // warning and the undelivered lines are retried by the
-                    // next connection.
-                    if (_pendingOutput.Count == 0)
-                        _droppedLineCount = 0;
+                    if (_droppedLineCount == 0 && _pendingOutput.Count == 0)
+                    {
+                        // Backlog is fully drained: publish _writer atomically so
+                        // live OnConsoleOutput writes strictly after all backlog
+                        // lines without blocking the game main thread during replay.
+                        _writer = writer;
+                        _client = client;
+                        break;
+                    }
+
+                    droppedToReport = _droppedLineCount;
+                    _droppedLineCount = 0;
+                    while (_pendingOutput.Count > 0)
+                        batch.Add(_pendingOutput.Dequeue());
+                }
+
+                var warningSent = droppedToReport == 0;
+                var writtenCount = 0;
+                try
+                {
+                    if (droppedToReport > 0)
+                    {
+                        if (ct.IsCancellationRequested || IsDisposeRequested())
+                        {
+                            cancelledBeforeBind = true;
+                        }
+                        else if (flushTimer.Elapsed >= budget)
+                        {
+                            flushWarningMessage =
+                                "Backlog replay aborted at its time budget; slow connection detached and remaining lines stay buffered.";
+                            detachedDuringFlush = true;
+                        }
+                        else
+                        {
+                            writer.WriteLine(
+                                $"[ConsoleBridge] Warning: {droppedToReport} output line(s) were dropped due to buffer overflow.");
+                            warningSent = true;
+                        }
+                    }
+
+                    if (!cancelledBeforeBind && !detachedDuringFlush)
+                    {
+                        for (; writtenCount < batch.Count; writtenCount++)
+                        {
+                            if (ct.IsCancellationRequested || IsDisposeRequested())
+                            {
+                                cancelledBeforeBind = true;
+                                break;
+                            }
+
+                            if (flushTimer.Elapsed >= budget)
+                            {
+                                flushWarningMessage =
+                                    "Backlog replay aborted at its time budget; slow connection detached and remaining lines stay buffered.";
+                                detachedDuringFlush = true;
+                                break;
+                            }
+
+                            writer.WriteLine(batch[writtenCount]);
+                        }
+                    }
                 }
                 catch (Exception ex) when (ex is IOException or ObjectDisposedException or SocketException)
                 {
-                    // A slow or dead client filled the send buffer past the
-                    // send timeout: end this connection instead of blocking
-                    // the caller. The backlog is still queued (it is cleared
-                    // only after a successful flush) for the next connection.
-                    _logger.Log(LogLevel.Warning, nameof(ConsoleBridgeServer),
-                        new LogMessageBuilder().Build(
-                            $"Initial output flush failed; connection detached: {ex.Message}"));
-                    _detachRequested = true;
-                    return;
+                    flushWarningMessage = $"Initial output flush failed; connection detached: {ex.Message}";
+                    detachedDuringFlush = true;
+                }
+
+                if (cancelledBeforeBind || detachedDuringFlush)
+                {
+                    var preserveDropped = !warningSent || (batch.Count > 0 && writtenCount == 0);
+                    RequeueUnsentBacklog(
+                        preserveDropped ? droppedToReport : 0,
+                        batch,
+                        writtenCount);
+                    break;
                 }
             }
+
+            if (flushWarningMessage is not null)
+                _logger.Log(LogLevel.Warning, nameof(ConsoleBridgeServer),
+                    new LogMessageBuilder().Build(flushWarningMessage));
+            if (detachedDuringFlush || cancelledBeforeBind)
+                return;
 
             while (!ct.IsCancellationRequested)
             {
@@ -488,6 +578,9 @@ public sealed class ConsoleBridgeServer : IDisposable
         }
         finally
         {
+            // Clear _writer under _writerLock BEFORE disposing writer/reader/
+            // stream/client so OnConsoleOutput on the game frame thread can
+            // never invoke WriteLine concurrently with StreamWriter.Dispose.
             lock (_writerLock)
             {
                 _writer = null;
@@ -495,24 +588,67 @@ public sealed class ConsoleBridgeServer : IDisposable
                 _detachRequested = false;
             }
 
+            try
+            {
+                writer?.Dispose();
+            }
+            catch (Exception ex) when (ex is IOException or ObjectDisposedException or SocketException)
+            {
+                // Expected when tearing down an already-detached or reset peer.
+            }
+
+            reader?.Dispose();
+            stream?.Dispose();
             client.Close();
         }
     }
 
-    private void TryWakePendingAccept()
+    private void RequeueUnsentBacklog(int unsentDropped, List<string> batch, int writtenCount)
     {
-        if (_acceptTask is null || _acceptTask.IsCompleted || ActualPort <= 0)
+        lock (_writerLock)
+        {
+            _droppedLineCount += unsentDropped;
+            var unsentCount = batch.Count - writtenCount;
+            if (unsentCount <= 0)
+                return;
+
+            // Preserve FIFO order: unsent backlog lines come ahead of any newer
+            // lines that arrived while we were writing, trimmed to the cap.
+            var newer = _pendingOutput.Count > 0 ? _pendingOutput.ToArray() : [];
+            _pendingOutput.Clear();
+
+            var total = unsentCount + newer.Length;
+            var toDrop = Math.Max(0, total - _maxPendingOutputLines);
+            _droppedLineCount += toDrop;
+
+            var startUnsent = Math.Min(unsentCount, toDrop);
+            for (var i = writtenCount + startUnsent; i < batch.Count; i++)
+                _pendingOutput.Enqueue(batch[i]);
+
+            var startNewer = Math.Max(0, toDrop - unsentCount);
+            for (var i = startNewer; i < newer.Length; i++)
+                _pendingOutput.Enqueue(newer[i]);
+        }
+    }
+
+    private static void TryWakePendingAccept(Task? acceptTask, int port)
+    {
+        if (acceptTask is null || acceptTask.IsCompleted || port <= 0)
             return;
 
         try
         {
             using var wake = new TcpClient();
-            wake.Connect(IPAddress.Loopback, ActualPort);
+            using var connectCts = new CancellationTokenSource(_wakeConnectTimeoutMs);
+            wake.ConnectAsync(IPAddress.Loopback, port, connectCts.Token)
+                .AsTask()
+                .GetAwaiter()
+                .GetResult();
         }
-        catch (Exception ex) when (ex is SocketException or ObjectDisposedException or InvalidOperationException)
+        catch (Exception ex) when (ex is SocketException or ObjectDisposedException or InvalidOperationException or OperationCanceledException)
         {
-            // The accept loop already faulted or the listener is no longer
-            // accepting; the join below handles the remaining shutdown.
+            // The accept loop already faulted, timed out, or the listener is no
+            // longer accepting; the join below handles the remaining shutdown.
         }
     }
 

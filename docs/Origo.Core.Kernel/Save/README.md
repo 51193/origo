@@ -31,49 +31,15 @@ ISndSaveOperations.RequestSaveGame(saveId)
     │
     ▼
 SaveCoordinator.BuildSavePayload(...)
-    ├── BuildSaveMetaContext()
-    │       └── Collect SaveMetaBuildContext (saveId, levelId, blackboard, scene)
-    ├── SerializeProgress()  →  progress.json
-    ├── SerializeSession()   →  session.json
-    └── BuildSndScene()  →  snd_scene.json
-    │
-    ▼
-SaveGamePayload (complete save object)
-    │
-    ▼
-SavePayloadWriter.WriteToCurrent(handle, payload)
-    ├── Create .write_in_progress marker
-    ├── Write current/progress.json + progress_state_machines.json
-    ├── Write current/level_*/snd_scene.json
-    ├── Write current/level_*/session.json
-    ├── Write current/level_*/session_state_machines.json
-    ├── Write current/meta.map (display metadata and origo.format_version; a no-metadata v1 save may omit it)
-    └── Delete .write_in_progress
-    (current/.payload.sha is written separately by SaveAtomicWriter.WritePayloadSha, recording the combined hash)
+    ├── Collect SaveMetaBuildContext (after BeforeSave hooks)
+    ├── Serialize Progress + Session blackboards, state machines, and SND scenes
     │
     ▼
 DefaultSaveStorageService.WriteSavePayloadToCurrentThenSnapshot(...)
-    ├── Check current/ has no marker, save_{id}/.payload.sha exists, and hash matches → skip (idempotent dedup)
-    ├── Recreate .write_in_progress marker
-    ├── Copy current/ → save_{id}.tmp/
-    ├── Backup-replace: rename old save_{id}/ → save_{id}.bak/ → rename save_{id}.tmp/ → save_{id}/ → delete save_{id}.bak/
-    └── Delete .write_in_progress marker
+    └── Validate → Idempotency check → Two-phase write to current/ → Atomic backup-replace snapshot to save_{id}/
 ```
 
-> Note: `current/.payload.sha` is written after `WriteToCurrent` completes, before the snapshot marker is recreated, carrying the combined hash (payload + `extra/` directory); the snapshot's `.payload.sha` is used for idempotent dedup.
-
-> Save IDs must not end in `.tmp` or `.bak`: those suffixes are reserved for the staging and backup directories above. A crash between the two renames is recovered when the slot is next listed or read; a complete `.bak` is restored as the real slot, and incomplete staging/backup directories are never listed as saves. A backup whose only defect is a legacy level-directory name is not promoted; a direct read reports the actionable migration error naming the backup path instead.
-
-## Strict Read Rules
-
-- **current/ has `.write_in_progress`** → throw exception (previous write interrupted; needs handling)
-- **Level three files partially present** → throw exception (data corruption)
-- **progress.json or progress_state_machines.json missing on a full payload read** → throw exception; the narrower `ReadProgressNodeFromSnapshot` probe returns `null` when the snapshot has no progress file, because it does not claim a complete save exists
-- **Format version below 1** → throw exception (the initial format is version 1; a no-metadata v1 save may omit the key, so an explicit 0/negative value is corrupt data)
-- **Format version newer than the supported one** → throw exception (refuses to load future saves)
-- **A level referenced by the topology has no payload** (foreground or background) → throw exception (an inconsistent topology; both foreground and background reject the silent fallback to an empty session)
-- **A payload level not referenced by the topology** → throw exception (an unreferenced level would otherwise be read and silently ignored, losing its state on the next save)
-- **A level directory whose name is not a valid level identity** (legacy mixed case or trailing period) → throw a migration error that names the director(y/ies) and instructs the lowercase/path-safe rename; the writer preserves such legacy data for explicit migration, so the reader neither skips it silently nor exposes a raw path-validation error. Snapshot read recovery raises the same error when a legacy level directory is the only reason an interrupted `.bak` backup cannot be promoted
+See [Storage/README.md](Storage/README.md) for the authoritative step-by-step Two-Phase Write protocol, Strict Read Rules, `.payload.sha` idempotency contract, `.extra_save_tx_*` rollback guarantees, and interrupted-snapshot `.bak` recovery rules.
 
 ## DataSourceNode Ownership
 

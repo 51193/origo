@@ -18,7 +18,7 @@ public class DisposeSemanticsTestsProgressRun
     {
         var (ctx, fs) = DisposeSemanticsTestInfrastructure.CreateForegroundContext();
 
-        ctx.Blackboard.ProgressBlackboard!.SetValue("test_key", 42);
+        ctx.StateFacet.ProgressBlackboard!.SetValue("test_key", 42);
 
         var progressRun = ctx.EnsureProgressRun();
         progressRun.Dispose();
@@ -117,7 +117,7 @@ public class DisposeSemanticsTestsProgressRun
     public void ProgressRun_AfterDispose_ProgressBlackboard_IsCleared()
     {
         var (ctx, _) = DisposeSemanticsTestInfrastructure.CreateForegroundContext();
-        ctx.Blackboard.ProgressBlackboard!.SetValue("key", "value");
+        ctx.StateFacet.ProgressBlackboard!.SetValue("key", "value");
 
         var progressRun = ctx.EnsureProgressRun();
         progressRun.Dispose();

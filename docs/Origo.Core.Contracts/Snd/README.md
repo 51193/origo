@@ -17,8 +17,8 @@ capability-scoped strategy hook views.
 
 ## Compact Areas Folded Here
 
-- **Entity (`Entity/`)**: `internal` entity capability contracts shared by public strategy base classes and kernel/adapter implementations via `InternalsVisibleTo` (`ISndEntityRawSubscription`, `ISndEntityStrategyQuery`).
-- **Strategy (`Strategy/`)**: stable strategy base classes and source-generator attributes (`BaseStrategy`, `LifecycleStrategyBase`, `ActiveStrategyBase`, `ActiveStrategyJsonBase`, `ObserverStrategyBase`, `ObserveDataAttribute`, `StrategyIndexAttribute`).
+- **Entity (`Entity/`)**: `internal` entity capability contracts shared by public strategy base classes and kernel/adapter implementations via `InternalsVisibleTo` (`ISndEntityRawSubscription`).
+- **Strategy (`Strategy/`)**: stable strategy base classes, structured active-strategy results, and source-generator attributes (`BaseStrategy`, `LifecycleStrategyBase`, `ActiveStrategyBase`, `ActiveStrategyJsonBase`, `ActiveStrategyResult`, `ActiveStrategyResults`, `ActiveStrategyResultJsonConverter`, `ObserverStrategyBase`, `ObserveDataAttribute`, `StrategyIndexAttribute`).
 
 ## Files at This Level
 
@@ -29,12 +29,11 @@ capability-scoped strategy hook views.
 | `ISndContextState.cs` | State facet: blackboards + state machines + state-machine context |
 | `ISndContextPersistence.cs` | Persistence facet: save + lifecycle + save-internal files + save paths |
 | `ISndContextContent.cs` | Content facet: templates + static file access + entry config path |
+| `IStrategyHookContext.cs` | Common capability base shared by `IStrategyContext`, `IBeforeSaveContext`, and `IBeforeQuitContext` (blackboards, structured logging, and read-only archive/content access) |
 | `IStrategyContext.cs` | Runtime hook view: game state, deferred work, progress state machines, and read-only archive/content; persistence/lifecycle orchestration stays on the host/UI `ISndContext` |
-| `IBeforeSaveContext.cs` | BeforeSave hook view: read-only content and `IStrategyArchiveWriteAccess` only during the save window that created the view |
-| `IBeforeQuitContext.cs` | BeforeQuit hook view: read-only content and archive files |
-| `IStrategyArchiveReadAccess.cs` | Read-only save `extra/` file access for strategy hooks |
-| `IStrategyArchiveWriteAccess.cs` | Writable save `extra/` file access for the BeforeSave hook window; extends the read-only interface |
-| `IStrategyContentReadAccess.cs` | Read-only static content, template cloning, and template/entity-list resolution for strategy hooks |
+| `IBeforeSaveContext.cs` | BeforeSave hook view: blackboards, deferred work, read-only content, and `ISndArchiveFileAccess` only during the save window that created the view |
+| `IBeforeQuitContext.cs` | BeforeQuit hook view: blackboards and read-only content/archive files (omits deferred scheduling) |
+| `IStrategyContentReadAccess.cs` | Read-only static content, template cloning, and template/entity-list resolution for strategy hooks (inherits `ISndFileReadAccess` and `ISndTemplateReadAccess`) |
 
 This directory also contains the Entity, Metadata, and Strategy sub-directories.
 

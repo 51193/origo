@@ -16,12 +16,12 @@ internal static class SaveAndSwitchForegroundTestInfrastructure
     public const string AfterSpawnEventPrefix = "AfterSpawn:";
     public const string AfterLoadEventPrefix = "AfterLoad:";
 
-    internal static (SndContext ctx, TestMemoryFileSystem fs) CreateForegroundContext(
+    internal static (SndContext ctx, MemoryFileSystem fs) CreateForegroundContext(
         Action<SndWorld>? configureWorld = null)
     {
         var logger = new TestLogger();
         var host = new TestSndSceneHost();
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("res://entry/entry.json", "{ \"levels\": { \"main_menu\": { \"snd_scene\": \"res://levels/main_menu.json\" } }, \"main_menu_level\": \"main_menu\" }");
         fs.SeedFile("res://levels/main_menu.json", "[]"); ;
         var dataSourceIo = DataSourceFactory.CreateDefaultIoGateway(fs);

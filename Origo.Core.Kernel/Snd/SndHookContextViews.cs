@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using Origo.Core.Abstractions.Blackboard;
 using Origo.Core.Abstractions.Logging;
 using Origo.Core.Abstractions.Snd;
@@ -32,36 +33,35 @@ internal abstract class SndHookContextViewBase
 
     public ILogger Logger => Owner.Runtime.Logger;
 
-    public IBlackboard SystemBlackboard => Owner.Blackboard.SystemBlackboard;
+    public IBlackboard SystemBlackboard => Owner.StateFacet.SystemBlackboard;
 
-    public IBlackboard? ProgressBlackboard => Owner.Blackboard.ProgressBlackboard;
+    public IBlackboard? ProgressBlackboard => Owner.StateFacet.ProgressBlackboard;
+}
 
-    public void EnqueueBusinessDeferred(Action action) => Owner.Deferred.EnqueueBusinessDeferred(action);
+/// <summary>
+///     Shared delegation for hook views that can enqueue deferred work
+///     (<see cref="IStrategyContext" /> and <see cref="IBeforeSaveContext" />).
+/// </summary>
+internal abstract class SndDeferredHookContextViewBase(SndContext owner) : SndHookContextViewBase(owner), ISndDeferredActions
+{
+    public void EnqueueBusinessDeferred(Action action) => Owner.RuntimeFacet.EnqueueBusinessDeferred(action);
 
-    public int GetPendingPersistenceRequestCount() => Owner.Deferred.GetPendingPersistenceRequestCount();
+    public int GetPendingPersistenceRequestCount() => Owner.RuntimeFacet.GetPendingPersistenceRequestCount();
 
-    public bool IsPersistenceIdle => Owner.Deferred.IsPersistenceIdle;
+    public bool IsPersistenceIdle => Owner.RuntimeFacet.IsPersistenceIdle;
 }
 
 /// <summary>
 ///     Runtime hook view: game state, deferred work, progress state machines,
 ///     and read-only content/archive access.
 /// </summary>
-internal sealed class SndStrategyContext(SndContext owner) : SndHookContextViewBase(owner), IStrategyContext
+internal sealed class SndStrategyContext(SndContext owner) : SndDeferredHookContextViewBase(owner), IStrategyContext
 {
     private SndArchiveReadAccess? _archive;
-    private SndPhaseCheckedStateMachineAccess? _progressStateMachines;
 
-    public IStateMachineContainer? ProgressStateMachines =>
-        Owner.StateMachines.GetProgressStateMachines() is null
-            ? null
-            : _progressStateMachines ??= new SndPhaseCheckedStateMachineAccess(
-                Owner,
-                () => Owner.StateMachines.GetProgressStateMachines(),
-                "No progress run is active; progress state machines are unavailable.",
-                "Progress");
+    public IStateMachineContainer? ProgressStateMachines => Owner.StateFacet.ProgressStateMachines;
 
-    public IStrategyArchiveReadAccess ArchiveFiles =>
+    public ISndArchiveReadAccess ArchiveFiles =>
         _archive ??= new SndArchiveReadAccess(Owner.ArchiveFileAccess);
 
     public IStrategyContentReadAccess Content => ContentView;
@@ -71,12 +71,14 @@ internal sealed class SndStrategyContext(SndContext owner) : SndHookContextViewB
 ///     BeforeSave hook view: the save workflow owns the write, and save-scoped
 ///     extra files are writable only during the save window that created it.
 /// </summary>
-internal sealed class SndBeforeSaveContext(SndContext owner, long windowId) : SndHookContextViewBase(owner), IBeforeSaveContext
+internal sealed class SndBeforeSaveContext(SndContext owner, long windowId) : SndDeferredHookContextViewBase(owner), IBeforeSaveContext
 {
     private SndBeforeSaveArchiveAccess? _archive;
 
-    public IStrategyArchiveWriteAccess ArchiveFiles =>
+    public ISndArchiveFileAccess ArchiveFiles =>
         _archive ??= new SndBeforeSaveArchiveAccess(Owner.ArchiveFileAccess, Owner, windowId);
+
+    ISndArchiveReadAccess IStrategyHookContext.ArchiveFiles => ArchiveFiles;
 
     public IStrategyContentReadAccess Content => ContentView;
 }
@@ -89,7 +91,7 @@ internal sealed class SndBeforeQuitContext(SndContext owner) : SndHookContextVie
 {
     private SndArchiveReadAccess? _archive;
 
-    public IStrategyArchiveReadAccess ArchiveFiles =>
+    public ISndArchiveReadAccess ArchiveFiles =>
         _archive ??= new SndArchiveReadAccess(Owner.ArchiveFileAccess);
 
     public IStrategyContentReadAccess Content => ContentView;
@@ -103,7 +105,7 @@ internal sealed class SndBeforeQuitContext(SndContext owner) : SndHookContextVie
 ///     work cannot drive game logic through a retained or fresh view.
 /// </summary>
 internal sealed class SndPhaseCheckedStateMachineAccess(
-    SndContext owner,
+    ISndHookPhaseGuard phaseGuard,
     Func<IStateMachineContainer?> provider,
     string unavailableMessage,
     string scope) : IStateMachineContainer
@@ -119,7 +121,7 @@ internal sealed class SndPhaseCheckedStateMachineAccess(
         return Wrap(machine);
     }
 
-    public bool TryGet(string machineKey, out IStateMachine? machine)
+    public bool TryGet(string machineKey, [NotNullWhen(true)] out IStateMachine? machine)
     {
         if (!Require().TryGet(machineKey, out var inner))
         {
@@ -127,15 +129,18 @@ internal sealed class SndPhaseCheckedStateMachineAccess(
             return false;
         }
 
-        machine = Wrap(inner!);
+        machine = Wrap(inner);
         return true;
     }
 
     public void Remove(string machineKey)
     {
         ThrowIfMutationForbidden();
-        Require().Remove(machineKey);
-        _machines.Clear();
+        var container = Require();
+        var hadMachine = container.TryGet(machineKey, out var existing);
+        container.Remove(machineKey);
+        if (hadMachine && existing is not null)
+            _machines.Remove(existing);
     }
 
     public void Clear()
@@ -162,7 +167,7 @@ internal sealed class SndPhaseCheckedStateMachineAccess(
     {
         if (!_machines.TryGetValue(machine, out var wrapped))
         {
-            wrapped = new SndStateMachineAccess(owner, machine, scope);
+            wrapped = new SndStateMachineAccess(phaseGuard, machine, scope);
             _machines[machine] = wrapped;
         }
 
@@ -170,14 +175,14 @@ internal sealed class SndPhaseCheckedStateMachineAccess(
     }
 
     private void ThrowIfMutationForbidden() =>
-        owner.ThrowIfStateMachineMutationForbidden(scope);
+        phaseGuard.ThrowIfStateMachineMutationForbidden(scope);
 }
 
 /// <summary>
 ///     Phase-aware wrapper around one state machine. Mutating calls are rejected
 ///     during save/quit hook phases; reads and snapshots stay available.
 /// </summary>
-internal sealed class SndStateMachineAccess(SndContext owner, IStateMachine inner, string scope) : IStateMachine
+internal sealed class SndStateMachineAccess(ISndHookPhaseGuard phaseGuard, IStateMachine inner, string scope) : IStateMachine
 {
     public string MachineKey => inner.MachineKey;
 
@@ -191,13 +196,13 @@ internal sealed class SndStateMachineAccess(SndContext owner, IStateMachine inne
         inner.Push(value);
     }
 
-    public bool TryPopRuntime(out string? popped)
+    public bool TryPopRuntime([NotNullWhen(true)] out string? popped)
     {
         ThrowIfMutationForbidden();
         return inner.TryPopRuntime(out popped);
     }
 
-    public bool TryPopOnQuit(out string? popped)
+    bool IStateMachine.TryPopOnQuit([NotNullWhen(true)] out string? popped)
     {
         ThrowIfMutationForbidden();
         return inner.TryPopOnQuit(out popped);
@@ -207,7 +212,7 @@ internal sealed class SndStateMachineAccess(SndContext owner, IStateMachine inne
 
     public IReadOnlyList<string> Snapshot() => inner.Snapshot();
 
-    public void FlushAfterLoad()
+    void IStateMachine.FlushAfterLoad()
     {
         ThrowIfMutationForbidden();
         inner.FlushAfterLoad();
@@ -220,11 +225,11 @@ internal sealed class SndStateMachineAccess(SndContext owner, IStateMachine inne
     }
 
     private void ThrowIfMutationForbidden() =>
-        owner.ThrowIfStateMachineMutationForbidden(scope);
+        phaseGuard.ThrowIfStateMachineMutationForbidden(scope);
 }
 
 /// <summary>Read-only projection over the save archive for runtime and teardown hooks.</summary>
-internal sealed class SndArchiveReadAccess(ISndArchiveFileAccess archive) : IStrategyArchiveReadAccess
+internal sealed class SndArchiveReadAccess(ISndArchiveReadAccess archive) : ISndArchiveReadAccess
 {
     public DataSourceNode ReadFile(string relativePath) => archive.ReadFile(relativePath);
 
@@ -243,8 +248,16 @@ internal sealed class SndContentReadAccess(ISndFileAccess files, ISndTemplateAcc
 
     public T ReadObject<T>(string path) => files.ReadObject<T>(path);
 
+    public bool HasTemplate(string templateKey) => templates.HasTemplate(templateKey);
+
     public SndMetaData CloneTemplate(string templateKey, string? overrideName = null) =>
         templates.CloneTemplate(templateKey, overrideName);
+
+    public bool TryCloneTemplate(string templateKey, [NotNullWhen(true)] out SndMetaData? metaData) =>
+        templates.TryCloneTemplate(templateKey, out metaData);
+
+    public bool TryCloneTemplate(string templateKey, string? overrideName, [NotNullWhen(true)] out SndMetaData? metaData) =>
+        templates.TryCloneTemplate(templateKey, overrideName, out metaData);
 
     public IReadOnlyList<SndMetaData> ResolveMetaListFromJsonArray(DataSourceNode root) =>
         templates.ResolveMetaListFromJsonArray(root);

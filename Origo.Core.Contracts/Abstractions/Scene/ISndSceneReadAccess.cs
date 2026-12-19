@@ -16,4 +16,16 @@ public interface ISndSceneReadAccess
 
     /// <summary>Looks up an entity by its stable name; returns null when not found.</summary>
     ISndEntity? FindByName(string name);
+
+    /// <summary>
+    ///     Finds all entities whose typed data entry for <paramref name="dataKey" />
+    ///     equals <paramref name="expectedValue" />.
+    /// </summary>
+    IReadOnlyList<ISndEntity> FindByData<T>(string dataKey, T expectedValue);
+
+    /// <summary>
+    ///     Finds all entities that currently have the lifecycle strategy
+    ///     <paramref name="strategyIndex" /> mounted.
+    /// </summary>
+    IReadOnlyList<ISndEntity> FindByStrategy(string strategyIndex);
 }

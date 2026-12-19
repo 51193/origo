@@ -9,10 +9,10 @@
 *.xml text eol=lf
 *.md text eol=lf
 *.sh text eol=lf
+*.sha512 text eol=lf
 *.yml text eol=lf
 *.yaml text eol=lf
 *.py text eol=lf
 .editorconfig text eol=lf
 dotnet text eol=lf
 .githooks/* text eol=lf
-*.ps1 text eol=lf

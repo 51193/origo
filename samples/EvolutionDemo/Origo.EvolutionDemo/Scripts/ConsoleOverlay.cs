@@ -82,14 +82,14 @@ public partial class ConsoleOverlay : CanvasLayer
         column.AddChild(_input);
 
         if (_entry.Context is not null)
-            _subscriptionId = _entry.Context.Runtime.ConsoleAccess.SubscribeConsoleOutput(AppendLine);
+            _subscriptionId = _entry.Context.Runtime.SubscribeConsoleOutput(AppendLine);
     }
 
     public override void _ExitTree()
     {
         if (_subscriptionId >= 0 && _entry.Context is not null)
         {
-            _entry.Context.Runtime.ConsoleAccess.UnsubscribeConsoleOutput(_subscriptionId);
+            _entry.Context.Runtime.UnsubscribeConsoleOutput(_subscriptionId);
             _subscriptionId = -1;
         }
     }
@@ -138,7 +138,7 @@ public partial class ConsoleOverlay : CanvasLayer
             return;
 
         AppendLine($"> {trimmed}");
-        if (_entry.Context is null || !_entry.Context.Runtime.ConsoleAccess.TrySubmitConsoleCommand(trimmed))
+        if (_entry.Context is null || !_entry.Context.Runtime.TrySubmitConsoleCommand(trimmed))
             AppendLine("[error] Console input queue is unavailable.");
     }
 

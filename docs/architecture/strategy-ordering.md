@@ -2,7 +2,12 @@
 
 > [↑ Back to Architecture](README.md)
 
-Lifecycle strategies declare relative Before / After ordering constraints. Constraints order lifecycle strategies on the same entity without requiring the referenced strategy to be mounted. Active, observer, and state machine strategies retain their own scheduling contracts. A single relative ordering model expresses ordering intent directly and avoids conflicting numeric and relational ordering semantics.
+Lifecycle strategies support two orthogonal ordering layers declared on `StrategyIndexAttribute`:
+
+- **Cross-entity `Phase` passes** (numeric, default `0`): during per-frame `Process(delta)`, scene hosts run registered lifecycle phases in ascending numeric order across all entities in the scene (all entities finish phase `0` before any entity runs phase `10`).
+- **Intra-phase `Before` / `After` constraints**: relative ordering constraints order lifecycle strategies within the same phase on the same entity without requiring the referenced strategy to be mounted. Cross-phase `Before` / `After` references fail fast at `SealRegistration()`.
+
+Active, observer, and state machine strategies retain their own scheduling contracts and reject non-zero `Phase` values.
 
 Constraints hold over the complete registration table. Entity ordering preserves transitive relations: if A precedes B and B precedes C, an entity mounting only A and C still executes A first. Unconstrained candidates are selected by ordinal index order so registration, mounting, and recovery input order do not affect the result. Process and bulk lifecycle hooks use the same direction; cleanup hooks are not automatically reversed. Ordering constraints express dependency direction, not resource-stack acquisition/release; keeping every batch phase in one direction avoids two order semantics across hooks and keeps save, recovery, and quit cleanup on one deterministic order.
 

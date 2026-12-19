@@ -105,7 +105,7 @@ public sealed class FrameworkCapabilityAdditionsTests
     [Fact]
     public void PersistentBlackboard_RemoveAndContainsKey_PersistAcrossReload()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var meta = DataSourceFactory.CreateFileMetaAccess(fs);
         var io = DataSourceFactory.CreateDefaultIoGateway(fs);
         var pathResolver = DataSourceFactory.CreatePathResolver(fs);
@@ -127,15 +127,15 @@ public sealed class FrameworkCapabilityAdditionsTests
     }
 
     [Fact]
-    public void ReadOnlyBlackboard_ContainsKeyReadsAndRemoveThrows()
+    public void ReadOnlyBlackboard_ContainsKeyReadsAndIsNotMutable()
     {
         var inner = new Blackboard.Blackboard();
         inner.SetValue("x", 10);
-        var ro = new ReadOnlyBlackboard(inner);
+        IReadOnlyBlackboard ro = new ReadOnlyBlackboard(inner);
 
         Assert.True(ro.ContainsKey("x"));
         Assert.False(ro.ContainsKey("y"));
-        Assert.Throws<InvalidOperationException>(() => ro.Remove("x"));
+        Assert.False(ro is IBlackboard);
     }
 
     // ── 3. ISndStrategyAccess.HasStrategy & ISndActiveStrategyAccess.HasActiveStrategy ──
@@ -196,7 +196,7 @@ public sealed class FrameworkCapabilityAdditionsTests
 
         entity.InvokeStrategy("test.cap.log_active", "ping");
 
-        var sm = session.GetSessionStateMachines().CreateOrGet(
+        var sm = session.SessionStateMachines.CreateOrGet(
             "flow", "test.cap.sm_push", "test.cap.sm_pop");
         sm.Push("active");
         sm.TryPopRuntime(out _);
@@ -330,7 +330,7 @@ public sealed class FrameworkCapabilityAdditionsTests
         ILogger logger,
         Action<Origo.Core.Abstractions.Runtime.ISndWorldAccess> registerStrategies)
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.WriteAllText("/entry/entry.json",
             """
             {

@@ -17,7 +17,7 @@ public class SavePayloadReaderDisposalTests
     [Fact]
     public void ReadFromCurrent_MissingProgressStateMachines_DisposesProgressNode()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("root/current/progress.json", "{}");
         var gateway = new TrackingIoGateway(TestFactory.CreateIoGateway(fs));
         var handle = new SaveFileHandle(
@@ -31,18 +31,38 @@ public class SavePayloadReaderDisposalTests
     }
 
     [Fact]
-    public void ReadFromCurrent_FutureFormatVersion_DisposesProgressTrees()
+    public void ReadFromCurrent_FutureFormatVersion_RejectsBeforeReadingProgressTrees()
     {
-        var fs = new TestMemoryFileSystem();
-        fs.SeedFile("root/current/progress.json", "{}");
+        var fs = new MemoryFileSystem();
+        fs.SeedFile("root/current/progress.json", "{corrupt future schema");
         fs.SeedFile("root/current/progress_state_machines.json", """{"machines":[]}""");
         fs.SeedFile("root/current/meta.map", "origo.format_version: 99");
         var gateway = new TrackingIoGateway(TestFactory.CreateIoGateway(fs));
         var handle = new SaveFileHandle(
             TestFactory.CreateFileMetaAccess(fs), gateway, TestFactory.CreatePathResolver(fs), "root");
 
-        Assert.Throws<InvalidOperationException>(
+        var ex = Assert.Throws<InvalidOperationException>(
             () => SavePayloadReader.ReadFromCurrent(handle, "slot", "default"));
+        Assert.Contains("format version 99", ex.Message, StringComparison.Ordinal);
+
+        Assert.True(gateway.Nodes.TryGetValue("root/current/meta.map", out var meta));
+        Assert.Throws<ObjectDisposedException>(() => _ = meta!.Kind);
+        Assert.False(gateway.Nodes.ContainsKey("root/current/progress.json"));
+        Assert.False(gateway.Nodes.ContainsKey("root/current/progress_state_machines.json"));
+    }
+
+    [Fact]
+    public void ReadFromCurrent_MissingActiveLevel_DisposesProgressTrees()
+    {
+        var fs = new MemoryFileSystem();
+        fs.SeedFile("root/current/progress.json", "{}");
+        fs.SeedFile("root/current/progress_state_machines.json", """{"machines":[]}""");
+        var gateway = new TrackingIoGateway(TestFactory.CreateIoGateway(fs));
+        var handle = new SaveFileHandle(
+            TestFactory.CreateFileMetaAccess(fs), gateway, TestFactory.CreatePathResolver(fs), "root");
+
+        Assert.Throws<InvalidOperationException>(
+            () => SavePayloadReader.ReadFromCurrent(handle, "slot", "missing_level"));
 
         Assert.True(gateway.Nodes.TryGetValue("root/current/progress.json", out var progress));
         Assert.True(gateway.Nodes.TryGetValue(
@@ -54,7 +74,7 @@ public class SavePayloadReaderDisposalTests
     [Fact]
     public void ReadFromCurrent_CorruptLevelStateMachines_DisposesLevelTrees()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("root/current/progress.json", "{}");
         fs.SeedFile("root/current/progress_state_machines.json", """{"machines":[]}""");
         fs.SeedFile("root/current/level_default/snd_scene.json", "[]");

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using Origo.Core.Abstractions.Blackboard;
 using Origo.Core.Abstractions.Lifecycle;
 using Origo.Core.Abstractions.Logging;
@@ -22,8 +23,8 @@ namespace Origo.Core.Tests;
 /// </summary>
 #pragma warning disable CA1822
 #pragma warning disable IDE0060
-public sealed class NullSndContext : ISndContext, ISndContextRuntime, ISndContextState, ISndContextPersistence, ISndContextContent, ISndBlackboardAccess, ISndDeferredActions,
-    ISndTemplateAccess, ISndConsoleAccess, ISndStateMachineAccess, ISndSaveOperations,
+public sealed class NullSndContext : ISndContext, ISndContextRuntime, ISndContextState, ISndContextPersistence, ISndContextContent,
+    ISndTemplateAccess, ISndSaveOperations,
     ISndLifecycleOperations, IStateMachineContext,
     IStrategyContext, IBeforeSaveContext, IBeforeQuitContext, ISndHookContextSource
 {
@@ -47,30 +48,23 @@ public sealed class NullSndContext : ISndContext, ISndContextRuntime, ISndContex
     public string InitialSaveRootPath => string.Empty;
     public string EntryConfigPath => string.Empty;
 
-    public ISndBlackboardAccess Blackboard => this;
-    public ISndDeferredActions Deferred => this;
     public ISndTemplateAccess Template => this;
-    public ISndConsoleAccess ConsoleAccess => this;
     public ILogger Logger => NullLogger.Instance;
     public ISndContextRuntime Runtime => this;
     public ISndContextState State => this;
     public ISndContextPersistence Persistence => this;
     public ISndContextContent Content => this;
-    public ISndStateMachineAccess StateMachines => this;
     public ISndSaveOperations Save => this;
     public ISndLifecycleOperations Lifecycle => this;
     public ISndFileAccess FileAccess => NullFileAccess.Instance;
     public ISndArchiveFileAccess ArchiveFileAccess => NullArchiveFileAccess.Instance;
     public IStateMachineContext StateMachineContext => this;
+    public IStateMachineContainer? ProgressStateMachines => null;
     IStateMachineContainer? IStrategyContext.ProgressStateMachines => GetProgressStateMachines();
 
-    IStrategyArchiveReadAccess IStrategyContext.ArchiveFiles => NullArchiveReadAccess.Instance;
-    IStrategyContentReadAccess IStrategyContext.Content => NullContentReadAccess.Instance;
-    IStrategyArchiveWriteAccess IBeforeSaveContext.ArchiveFiles => NullArchiveFileAccess.Instance;
-    IStrategyContentReadAccess IBeforeSaveContext.Content => NullContentReadAccess.Instance;
-
-    IStrategyArchiveReadAccess IBeforeQuitContext.ArchiveFiles => NullArchiveReadAccess.Instance;
-    IStrategyContentReadAccess IBeforeQuitContext.Content => NullContentReadAccess.Instance;
+    ISndArchiveReadAccess IStrategyHookContext.ArchiveFiles => NullArchiveReadAccess.Instance;
+    IStrategyContentReadAccess IStrategyHookContext.Content => NullContentReadAccess.Instance;
+    ISndArchiveFileAccess IBeforeSaveContext.ArchiveFiles => NullArchiveFileAccess.Instance;
 
     SndHookContexts ISndHookContextSource.HookContexts => new(this, this, this);
 
@@ -91,8 +85,22 @@ public sealed class NullSndContext : ISndContext, ISndContextRuntime, ISndContex
 
     public bool IsPersistenceIdle => true;
 
+    public bool HasTemplate(string templateKey) => false;
+
     public SndMetaData CloneTemplate(string templateKey, string? overrideName = null) =>
         throw new InvalidOperationException("NullSndContext does not support templates.");
+
+    public bool TryCloneTemplate(string templateKey, [NotNullWhen(true)] out SndMetaData? metaData)
+    {
+        metaData = null;
+        return false;
+    }
+
+    public bool TryCloneTemplate(string templateKey, string? overrideName, [NotNullWhen(true)] out SndMetaData? metaData)
+    {
+        metaData = null;
+        return false;
+    }
 
     public IReadOnlyList<SndMetaData> ResolveMetaListFromJsonArray(DataSourceNode root) =>
         throw new InvalidOperationException("NullSndContext does not support templates.");
@@ -115,6 +123,9 @@ public sealed class NullSndContext : ISndContext, ISndContextRuntime, ISndContex
     }
 
     public IStateMachineContainer? GetProgressStateMachines() => null;
+
+    public event Action<string>? SaveCompleted { add { } remove { } }
+    public event Action<string>? LoadCompleted { add { } remove { } }
 
     public IReadOnlyList<string> ListSaves() => [];
 
@@ -182,7 +193,7 @@ public sealed class NullSndContext : ISndContext, ISndContextRuntime, ISndContex
             throw new InvalidOperationException("NullSndContext does not support file access.");
     }
 
-    private sealed class NullArchiveFileAccess : ISndArchiveFileAccess, IStrategyArchiveWriteAccess
+    private sealed class NullArchiveFileAccess : ISndArchiveFileAccess
     {
         public static readonly NullArchiveFileAccess Instance = new();
 
@@ -214,8 +225,22 @@ public sealed class NullSndContext : ISndContext, ISndContextRuntime, ISndContex
 
         public T ReadObject<T>(string path) => NullFileAccess.Instance.ReadObject<T>(path);
 
+        public bool HasTemplate(string templateKey) => false;
+
         public SndMetaData CloneTemplate(string templateKey, string? overrideName = null) =>
             throw new InvalidOperationException("NullSndContext does not support templates.");
+
+        public bool TryCloneTemplate(string templateKey, [NotNullWhen(true)] out SndMetaData? metaData)
+        {
+            metaData = null;
+            return false;
+        }
+
+        public bool TryCloneTemplate(string templateKey, string? overrideName, [NotNullWhen(true)] out SndMetaData? metaData)
+        {
+            metaData = null;
+            return false;
+        }
 
         public IReadOnlyList<SndMetaData> ResolveMetaListFromJsonArray(DataSourceNode root) =>
             throw new InvalidOperationException("NullSndContext does not support templates.");
@@ -224,7 +249,7 @@ public sealed class NullSndContext : ISndContext, ISndContextRuntime, ISndContex
             throw new InvalidOperationException("NullSndContext does not support templates.");
     }
 
-    private sealed class NullArchiveReadAccess : IStrategyArchiveReadAccess
+    private sealed class NullArchiveReadAccess : ISndArchiveReadAccess
     {
         public static readonly NullArchiveReadAccess Instance = new();
 

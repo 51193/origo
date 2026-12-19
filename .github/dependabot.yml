@@ -4,10 +4,12 @@
 # (https://github.com/dependabot/dependabot-core/issues/8615, tracked as of
 # 2026-10 by https://github.com/dependabot/dependabot-core/pull/15745), so this pin is
 # the documented exception to AGENTS.md §1.9's grouping rule: bump it manually
-# in all three projects:
+# in all five Godot SDK projects:
 #   Origo.GodotAdapter/Origo.GodotAdapter.csproj (authority)
 #   Origo.GodotAdapter.Integration.Tests/Origo.GodotAdapter.Integration.Tests.csproj
 #   tools/ShellPackageConsumer/OrigoShellPackageConsumer.csproj
+#   samples/EvolutionDemo/Origo.EvolutionDemo/Origo.EvolutionDemo.csproj
+#   samples/Match3Demo/Origo.Match3Demo/Origo.Match3Demo.csproj
 # scripts/bash/godot-test.sh, scripts/bash/package-consumer-smoke.sh, and
 # scripts/bash/validate-release-packages.sh fail when the pins or the adapter's
 # GodotSharp dependency drift.

@@ -6,22 +6,6 @@
 
 Complete implementation of the save storage layer. Responsible for file I/O (read/write, directory management, snapshots), path layout strategy, and Payload construction. All file operations go through `IFileMetaAccess` + `IDataSourceIoGateway` + `IPathResolver`; no direct `File.*` API calls (`IFileSystem` is an adapter-layer extension point injected by the host).
 
-## Included Files
-
-| File | Responsibility |
-|------|---------------|
-| `ISaveStorageService.cs` | Internal save read/write/delete service interface, exposed to tests and shell assemblies through `InternalsVisibleTo` |
-| `ISavePathPolicy.cs` | Save path policy interface (replaceable layout, slot/level discovery, and interrupted-snapshot enumeration) |
-| `DefaultSaveStorageService.cs` | Default ISaveStorageService implementation; delegates snapshot reads to the recovery-aware facade and other I/O to SaveFileHandle + SavePayloadWriter/Reader |
-| `DefaultSavePathPolicy.cs` | Default ISavePathPolicy implementation, delegates to SavePathLayout |
-| `SaveFileHandle.cs` | Unified I/O context: encapsulates IFileMetaAccess + IDataSourceIoGateway + IPathResolver + saveRootPath + ISavePathPolicy, combining path utility methods and gateway creation |
-| `SavePathLayout.cs` | Standard path layout constants and methods (current/, save_*, level_*) |
-| `SavePayloadWriter.cs` | Save write orchestration (two-phase write + marker management) |
-| `SavePayloadReader.cs` | Save read orchestration (strict reading + integrity validation) |
-| `SaveGamePayloadFactory.cs` | Constructs SaveGamePayload (business data aggregation) |
-| `SaveStorageFacade.cs` | Save I/O orchestration layer (internal static): EnumerateSaveIds / EnumerateSavesWithMetaData / read/write orchestration / slot and remnant deletion / snapshot copy. Pure orchestration logic; concrete file parsing/serialization delegated to SavePayloadReader / SavePayloadWriter; atomic write logic delegated to SaveAtomicWriter |
-| `SaveAtomicWriter.cs` | Atomic write helper (internal static): SHA-256 idempotent dedup, write-in-progress marker management, temp directory preparation, backup-replace snapshot swap. Called exclusively by SaveStorageFacade |
-
 ## File Layout
 
 ```
@@ -44,16 +28,14 @@ Complete implementation of the save storage layer. Responsible for file I/O (rea
 
 ## Two-Phase Write Flow
 
-1. **Idempotency check** (only at `WriteSavePayloadToCurrentThenSnapshot` entry): if `current/` has no `.write_in_progress` marker, the target snapshot `save_{id}/.payload.sha` exists, and the hash matches, return immediately (skip write)
-2. **Write marker**: create `.write_in_progress` under `current/`
-3. **Integrity validation**: validate the payload before writing any payload file — active level must exist in `Levels`, progress node must be non-null. A validation failure leaves the marker in place, so `current/` is rejected by readers until the next write instead of being mistaken for a valid checkpoint
-4. **Write payload**: write progress.json, per-level three-piece sets, and meta.map (with `origo.format_version` plus any display metadata; a no-metadata v1 save may omit it); `.payload.sha` is written after the payload completes, before the marker is recreated (combined hash = payload + `extra/`)
+1. **Idempotency check** (only at `WriteSavePayloadToCurrentThenSnapshot` entry): validate the payload first, recover any pending `.extra_save_tx_rollback`, and if `current/` has no `.write_in_progress` marker and both `current/.payload.sha` and `save_{id}/.payload.sha` match the combined payload + `extra/` hash, return immediately (skip write)
+2. **Pre-write validation**: validate the payload (active level present in `Levels`, progress and per-level nodes non-null, dictionary keys matching `LevelId`, valid lowercase/path-safe `LevelId`s) and reject case-variant legacy level directories under `current/` **before** planting `.write_in_progress`
+3. **Write marker & invalidate SHA**: create `current/.write_in_progress` and delete any stale `current/.payload.sha` so an interrupted write leaves `current/` visibly marked for readers
+4. **Write payload**: write `progress.json`, `progress_state_machines.json`, per-level three-piece sets, and `meta.map` (with `origo.format_version` plus any display metadata; a no-metadata v1 save may omit it)
 5. **Clean up stale level directories**: delete `level_*` directories under `current/` that are not in the payload (e.g. levels of destroyed sessions). The payload is the authoritative set of active levels; cleanup keeps `current/` consistent with the payload and prevents stale data from being copied into every snapshot (this step runs within marker protection; failure rejects reads)
-6. **Clear phase-1 marker**: after the payload files and stale-level cleanup, `WriteToCurrent` deletes its marker
-7. **Write `.payload.sha` and recreate the marker**: `WriteCurrentWithMarker` writes the combined hash and then rebuilds the marker for the snapshot phase; if the snapshot fails, that marker remains so subsequent reads reject this "updated but not snapshotted" `current/`
-8. **Snapshot (backup-replace)**: copy `current/` to `save_{id}.tmp/` → rename existing `save_{id}/` to `save_{id}.bak/` → rename `.tmp` to the final `save_{id}/` → delete `.bak`. Old data is not deleted until new data is in place; if the temp-to-final rename fails, the code attempts to roll `.bak` back to `save_{id}/`, and keeps the `.bak` copy when rollback fails
-9. **Validate staged copy**: require `progress.json` and `progress_state_machines.json` at the root of `save_{id}.tmp/`; on failure delete the temp copy and keep the existing slot (the marker remains)
-10. **Clear marker**: delete the marker (the one recreated for the snapshot phase)
+6. **Write `.payload.sha` under the continuous marker**: `WriteCurrentWithMarker` keeps `.write_in_progress` active while writing `current/.payload.sha` (combined hash = payload + `extra/`) and entering the snapshot phase, so a crash between payload write and snapshot can never expose an unsnapshotted `current/`
+7. **Snapshot (backup-replace)**: copy `current/` to `save_{id}.tmp/` → validate staged copy (`progress.json` and `progress_state_machines.json` required at root of `save_{id}.tmp/`; on failure delete the temp copy and keep the existing slot while leaving the marker in place) → rename existing `save_{id}/` to `save_{id}.bak/` → rename `.tmp` to the final `save_{id}/` → best-effort delete `.bak` (logged on transient failure; cleaned up by the next overwrite save or `DeleteSave`). Old data is not deleted until new data is in place; if the temp-to-final rename fails, the code attempts to roll `.bak` back to `save_{id}/`, and keeps `.bak` when rollback fails
+8. **Clear marker**: delete `current/.write_in_progress` once the new snapshot is committed; `DeleteCurrentDirectory()` and `RestoreExtraFilesFromSnapshot(...)` also clear `.extra_save_tx_rollback` / `.extra_save_tx_bak` transaction artifacts so prior failed saves cannot contaminate a fresh slot
 
 ### Partial checkpoints and interrupted writes
 
@@ -156,11 +138,11 @@ Directory and slot members (`GetCurrentDirectory`, `GetSaveDirectory`, `GetLevel
 
 ### Why use SHA digest for idempotent deduplication
 
-When the same game state is written to the same save slot multiple times, SHA-256 digest comparison avoids unnecessary I/O. At the `WriteSavePayloadToCurrentThenSnapshot` entry point, the target snapshot's `.payload.sha` is compared against the hash of the payload to be written:
+When the same game state is written to the same save slot multiple times, SHA-256 digest comparison avoids unnecessary I/O. At the `WriteSavePayloadToCurrentThenSnapshot` entry point, **both** `current/.payload.sha` and the target snapshot's `save_{id}/.payload.sha` are compared against the combined hash of the payload and `current/extra/`:
 
-- **Hash matches and `current/` has no `.write_in_progress` marker** → log INFO
+- **Both hashes match and `current/` has no `.write_in_progress` marker** → log INFO
   "idempotent save skip", return immediately, no file operations performed
-- **Hash differs, `.sha` does not exist, or `current/` still has a marker** → proceed
+- **Either hash differs, either `.sha` does not exist, or `current/` still has a marker** → proceed
   with the normal two-phase write flow
 
 `ComputePayloadHash` computes SHA individually for each component's node tree and combines them, ensuring:
@@ -171,7 +153,7 @@ When the same game state is written to the same save slot multiple times, SHA-25
 - Node text change → hash differs → rewrite; text that is not well-formed UTF-16 (an unpaired surrogate) is rejected while hashing, because a replacement-fallback encoder would collapse it into U+FFFD and could make two distinct trees hash-equal
 - Only the target slot differs and the payload states no `SaveId` → always write (new slot has no .sha to compare). A non-empty payload `SaveId` that disagrees with the target (including an empty target) fails fast instead of silently writing another slot.
 
-The `current/.payload.sha` writes follow three deliberate, non-conflicting semantics: the snapshot path (`WriteSavePayloadToCurrentThenSnapshot`) writes the **combined hash** (payload + the policy's extra directory), which the next idempotency comparison consumes; the test path (`SaveStorageAndPayloadTests.WritePayloadWithPayloadSha`, which calls `SavePayloadWriter.WriteToCurrent` then `SaveAtomicWriter.WritePayloadSha`) writes the **payload-only hash** (tests have no extra side channel, so a combined hash would be inaccurate); the load-recovery path (`DefaultSaveStorageService.WriteSavePayloadToCurrent`) writes **no hash** — a recovery write has no idempotency contract, and only the snapshot phase performs deduplication. The only consumer of `.payload.sha` is `TryIdempotentSkip` comparing against the snapshot directory; the `current/` hash itself is consumed only indirectly when it is copied into a snapshot.
+The `current/.payload.sha` writes follow three deliberate, non-conflicting semantics: the snapshot path (`WriteSavePayloadToCurrentThenSnapshot`) writes the **combined hash** (payload + the policy's extra directory) under the continuous `.write_in_progress` marker, which `TryIdempotentSkip` consumes on both `current/` and the target snapshot; partial checkpoints (`WriteLevelPayloadOnlyToCurrent` / `WriteProgressOnlyToCurrent`) invalidate `current/.payload.sha` so a subsequent save cannot skip; the load-recovery path (`DefaultSaveStorageService.WriteSavePayloadToCurrent`) invalidates stale `current/.payload.sha` and writes **no hash** — a recovery write has no idempotency contract, and only the snapshot phase performs deduplication. `TryIdempotentSkip` directly verifies both `current/.payload.sha` and `save_{id}/.payload.sha` so a reloaded/modified `current/` or partial checkpoint can never trick a save into skipping.
 
 ### Why a mismatched payload save id fails fast
 

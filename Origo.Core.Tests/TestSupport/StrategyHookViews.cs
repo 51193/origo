@@ -1,6 +1,7 @@
 using System;
 using Origo.Core.Abstractions.Blackboard;
 using Origo.Core.Abstractions.Logging;
+using Origo.Core.Abstractions.Snd;
 using Origo.Core.Abstractions.StateMachine;
 using Origo.Core.Snd;
 
@@ -18,7 +19,7 @@ internal sealed class StrategyRuntimeHookView(StrategyTestContext owner) : IStra
 
     public IStateMachineContainer? ProgressStateMachines => ((IStrategyContext)owner).ProgressStateMachines;
 
-    public IStrategyArchiveReadAccess ArchiveFiles => ((IStrategyContext)owner).ArchiveFiles;
+    public ISndArchiveReadAccess ArchiveFiles => ((IStrategyContext)owner).ArchiveFiles;
 
     public IStrategyContentReadAccess Content => ((IStrategyContext)owner).Content;
 
@@ -38,8 +39,10 @@ internal sealed class StrategyBeforeSaveHookView(StrategyTestContext owner, long
 {
     public ILogger Logger => owner.Logger;
 
-    public IStrategyArchiveWriteAccess ArchiveFiles { get; } =
+    public ISndArchiveFileAccess ArchiveFiles { get; } =
         new StrategyBeforeSaveArchiveAccess(owner.ArchiveFileAccess, owner, windowId);
+
+    ISndArchiveReadAccess IStrategyHookContext.ArchiveFiles => ArchiveFiles;
 
     public IStrategyContentReadAccess Content => ((IBeforeSaveContext)owner).Content;
 
@@ -59,17 +62,11 @@ internal sealed class StrategyBeforeQuitHookView(StrategyTestContext owner) : IB
 {
     public ILogger Logger => owner.Logger;
 
-    public IStrategyArchiveReadAccess ArchiveFiles => ((IBeforeQuitContext)owner).ArchiveFiles;
+    public ISndArchiveReadAccess ArchiveFiles => ((IBeforeQuitContext)owner).ArchiveFiles;
 
     public IStrategyContentReadAccess Content => ((IBeforeQuitContext)owner).Content;
 
     public IBlackboard SystemBlackboard => owner.SystemBlackboard;
 
     public IBlackboard? ProgressBlackboard => owner.ProgressBlackboard;
-
-    public void EnqueueBusinessDeferred(Action action) => owner.EnqueueBusinessDeferred(action);
-
-    public int GetPendingPersistenceRequestCount() => owner.GetPendingPersistenceRequestCount();
-
-    public bool IsPersistenceIdle => owner.IsPersistenceIdle;
 }

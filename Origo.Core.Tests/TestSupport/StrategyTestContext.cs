@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Linq;
 using Origo.Core.Abstractions.Blackboard;
@@ -21,8 +22,8 @@ using Origo.Core.Snd.Metadata;
 
 namespace Origo.Core.Tests;
 
-internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISndContextState, ISndContextPersistence, ISndContextContent, ISndBlackboardAccess, ISndDeferredActions,
-    ISndTemplateAccess, ISndConsoleAccess, ISndStateMachineAccess, ISndSaveOperations,
+internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISndContextState, ISndContextPersistence, ISndContextContent,
+    ISndTemplateAccess, ISndSaveOperations,
     ISndLifecycleOperations, IStateMachineContext,
     IStrategyContext, IBeforeSaveContext, IBeforeQuitContext, ISndHookContextSource
 {
@@ -43,7 +44,7 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
         SessionManager = new TestSessionManager(session);
         ((IOwningSessionBindable)session.SceneHost).SetOwningSession(session);
 
-        var fileSystem = new TestMemoryFileSystem();
+        var fileSystem = new MemoryFileSystem();
         _metaAccess = DataSourceFactory.CreateFileMetaAccess(fileSystem);
         _dataSourceIo = DataSourceFactory.CreateDefaultIoGateway(fileSystem);
         _converterRegistry = DataSourceFactory.CreateDefaultRegistry(new TypeStringMapping());
@@ -65,35 +66,25 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
     public string InitialSaveRootPath => string.Empty;
     public string EntryConfigPath => string.Empty;
 
-    public ISndBlackboardAccess Blackboard => this;
-    public ISndDeferredActions Deferred => this;
     public ISndTemplateAccess Template => this;
-    public ISndConsoleAccess ConsoleAccess => this;
     public ILogger Logger { get; set; } = NullLogger.Instance;
     public ISndContextRuntime Runtime => this;
     public ISndContextState State => this;
     public ISndContextPersistence Persistence => this;
     public ISndContextContent Content => this;
-    public ISndStateMachineAccess StateMachines => this;
     public ISndSaveOperations Save => this;
     public ISndLifecycleOperations Lifecycle => this;
     public ISndFileAccess FileAccess { get; }
     public ISndArchiveFileAccess ArchiveFileAccess { get; }
     public IStateMachineContext StateMachineContext => this;
-    IStateMachineContainer? IStrategyContext.ProgressStateMachines => GetProgressStateMachines();
+    public IStateMachineContainer? ProgressStateMachines => null;
 
-    IStrategyArchiveReadAccess IStrategyContext.ArchiveFiles =>
+    ISndArchiveReadAccess IStrategyHookContext.ArchiveFiles =>
         _readArchiveFileAccess ??= new StrategyArchiveReadAccess(ArchiveFileAccess);
-    IStrategyContentReadAccess IStrategyContext.Content => ContentReadAccess;
+    IStrategyContentReadAccess IStrategyHookContext.Content => ContentReadAccess;
 
-    IStrategyArchiveWriteAccess IBeforeSaveContext.ArchiveFiles =>
+    ISndArchiveFileAccess IBeforeSaveContext.ArchiveFiles =>
         _defaultBeforeSaveArchiveAccess ??= new StrategyBeforeSaveArchiveAccess(ArchiveFileAccess, this, windowId: 0);
-
-    IStrategyContentReadAccess IBeforeSaveContext.Content => ContentReadAccess;
-
-    IStrategyArchiveReadAccess IBeforeQuitContext.ArchiveFiles =>
-        _readArchiveFileAccess ??= new StrategyArchiveReadAccess(ArchiveFileAccess);
-    IStrategyContentReadAccess IBeforeQuitContext.Content => ContentReadAccess;
 
     private SndHookContexts? _hookContexts;
 
@@ -149,6 +140,12 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
 
     public bool IsPersistenceIdle => true;
 
+    public bool HasTemplate(string templateKey)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(templateKey);
+        return _templates.ContainsKey(templateKey);
+    }
+
     public SndMetaData CloneTemplate(string templateKey, string? overrideName = null)
     {
         if (!_templates.TryGetValue(templateKey, out var template))
@@ -157,6 +154,25 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
         if (overrideName is not null)
             clone.Name = overrideName;
         return clone;
+    }
+
+    public bool TryCloneTemplate(string templateKey, [NotNullWhen(true)] out SndMetaData? metaData) =>
+        TryCloneTemplate(templateKey, null, out metaData);
+
+    public bool TryCloneTemplate(string templateKey, string? overrideName, [NotNullWhen(true)] out SndMetaData? metaData)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(templateKey);
+        if (!_templates.TryGetValue(templateKey, out var template))
+        {
+            metaData = null;
+            return false;
+        }
+
+        var clone = template.DeepClone();
+        if (!string.IsNullOrWhiteSpace(overrideName))
+            clone.Name = overrideName;
+        metaData = clone;
+        return true;
     }
 
     public IReadOnlyList<SndMetaData> ResolveMetaListFromJsonArray(DataSourceNode root) =>
@@ -183,7 +199,8 @@ internal sealed class StrategyTestContext : ISndContext, ISndContextRuntime, ISn
         throw new NotSupportedException(
             "StrategyTestContext does not expose console output; it is host-only.");
 
-    public IStateMachineContainer? GetProgressStateMachines() => null;
+    public event Action<string>? SaveCompleted { add { } remove { } }
+    public event Action<string>? LoadCompleted { add { } remove { } }
 
     public IReadOnlyList<string> ListSaves() => [];
 
@@ -321,7 +338,7 @@ internal sealed class StrategyArchiveFileAccess(
     }
 }
 
-internal sealed class StrategyArchiveReadAccess(ISndArchiveFileAccess inner) : IStrategyArchiveReadAccess
+internal sealed class StrategyArchiveReadAccess(ISndArchiveFileAccess inner) : ISndArchiveReadAccess
 {
     public DataSourceNode ReadFile(string relativePath) => inner.ReadFile(relativePath);
 
@@ -344,8 +361,16 @@ internal sealed class StrategyContentReadAccess(StrategyTestContext owner) : ISt
 
     public T ReadObject<T>(string path) => owner.FileAccess.ReadObject<T>(path);
 
+    public bool HasTemplate(string templateKey) => owner.HasTemplate(templateKey);
+
     public SndMetaData CloneTemplate(string templateKey, string? overrideName = null) =>
         owner.CloneTemplate(templateKey, overrideName);
+
+    public bool TryCloneTemplate(string templateKey, [NotNullWhen(true)] out SndMetaData? metaData) =>
+        owner.TryCloneTemplate(templateKey, out metaData);
+
+    public bool TryCloneTemplate(string templateKey, string? overrideName, [NotNullWhen(true)] out SndMetaData? metaData) =>
+        owner.TryCloneTemplate(templateKey, overrideName, out metaData);
 
     public IReadOnlyList<SndMetaData> ResolveMetaListFromJsonArray(DataSourceNode root) =>
         owner.ResolveMetaListFromJsonArray(root);
@@ -357,7 +382,7 @@ internal sealed class StrategyContentReadAccess(StrategyTestContext owner) : ISt
 internal sealed class StrategyBeforeSaveArchiveAccess(
     ISndArchiveFileAccess inner,
     StrategyTestContext owner,
-    long windowId) : IStrategyArchiveWriteAccess
+    long windowId) : ISndArchiveFileAccess
 {
     public DataSourceNode ReadFile(string relativePath) => inner.ReadFile(relativePath);
 
@@ -398,6 +423,7 @@ internal sealed class MinimalTestEntity : ISndEntity
 {
     public ISessionRun OwningSession { get; set; } = null!;
     private readonly Dictionary<string, object?> _data = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, object> _transients = new(StringComparer.Ordinal);
 
     internal Func<string, object?, object?>? InvokeStrategyHandler { get; set; }
 
@@ -419,13 +445,6 @@ internal sealed class MinimalTestEntity : ISndEntity
         return (false, default);
     }
 
-    public bool TryGetData<T>(string name, out T? value)
-    {
-        var (found, stored) = TryGetData<T>(name);
-        value = stored;
-        return found;
-    }
-
     public bool RemoveData(string name) => _data.Remove(name);
 
     public bool ContainsData(string name) => _data.ContainsKey(name);
@@ -434,11 +453,9 @@ internal sealed class MinimalTestEntity : ISndEntity
 
     public bool IsPendingKill { get; set; }
 
-    public void MountObserverStrategy(string targetName, string observerIndex) { }
-
-    public void UnmountObserverStrategy(string targetName, string observerIndex) { }
     public void MountObserverStrategy(Origo.Core.Abstractions.Entity.ISndEntity target, string observerIndex) { }
     public void UnmountObserverStrategy(Origo.Core.Abstractions.Entity.ISndEntity target, string observerIndex) { }
+    public bool HasObserverStrategy(Origo.Core.Abstractions.Entity.ISndEntity target, string observerIndex) => false;
 
     public INodeHandle GetNode(string name) =>
         throw new NotSupportedException("GetNode is not supported in strategy unit tests.");
@@ -472,10 +489,27 @@ internal sealed class MinimalTestEntity : ISndEntity
         throw new InvalidOperationException(
             "InvokeStrategy is not configured. Use StrategyTestScenario.ForActive<T>(...) to test ActiveStrategy subclasses.");
     }
+
+    public void SetTransient<T>(string key, T value) where T : notnull => _transients[key] = value;
+
+    public bool TryGetTransient<T>(string key, [NotNullWhen(true)] out T? value)
+    {
+        if (_transients.TryGetValue(key, out var stored) && stored is T typed)
+        {
+            value = typed;
+            return true;
+        }
+
+        value = default;
+        return false;
+    }
+
+    public bool RemoveTransient(string key) => _transients.Remove(key);
 }
 
 internal sealed class TestSessionManager : ISessionManager
 {
+    public event Action<ISessionRun?>? ForegroundSessionChanged { add { } remove { } }
     private readonly Dictionary<string, ISessionRun> _sessions = new(StringComparer.Ordinal);
 
     public TestSessionManager(ISessionRun foregroundSession)
@@ -508,6 +542,7 @@ internal sealed class TestSessionManager : ISessionManager
 internal sealed class TestSessionRun : ISessionRun, IDisposable
 {
     internal ISessionManager? _sessionManager;
+    private readonly Dictionary<Type, object> _runtimeServices = [];
 
     public IBlackboard SessionBlackboard { get; } = new Blackboard.Blackboard();
 
@@ -522,6 +557,29 @@ internal sealed class TestSessionRun : ISessionRun, IDisposable
 
     public ISndEntity? FindByName(string name) => SceneHost.FindByName(name);
     public IReadOnlyCollection<ISndEntity> GetEntities() => SceneHost.GetEntities();
+    public IReadOnlyList<ISndEntity> FindByData<T>(string dataKey, T expectedValue) => SceneHost.FindByData(dataKey, expectedValue);
+    public IReadOnlyList<ISndEntity> FindByStrategy(string strategyIndex) => SceneHost.FindByStrategy(strategyIndex);
+
+    public void SetRuntimeService<TService>(TService service) where TService : class
+    {
+        ArgumentNullException.ThrowIfNull(service);
+        _runtimeServices[typeof(TService)] = service;
+    }
+
+    public bool TryGetRuntimeService<TService>([NotNullWhen(true)] out TService? service) where TService : class
+    {
+        if (_runtimeServices.TryGetValue(typeof(TService), out var found))
+        {
+            service = (TService)found;
+            return true;
+        }
+
+        service = null;
+        return false;
+    }
+
+    public bool RemoveRuntimeService<TService>() where TService : class =>
+        _runtimeServices.Remove(typeof(TService));
 
     public ISndEntity Spawn(SndMetaData meta) =>
         throw new NotSupportedException("Spawn not supported in strategy unit tests.");
@@ -543,7 +601,7 @@ internal sealed class TestSessionRun : ISessionRun, IDisposable
             "GetSessionStateMachines is not supported in strategy unit tests. " +
             "Use StateMachineStrategyTestScenario for state machine strategy testing.");
 
-    IStateMachineContainer ISessionRun.GetSessionStateMachines() => GetSessionStateMachines();
+    IStateMachineContainer ISessionRun.SessionStateMachines => GetSessionStateMachines();
 
     public void Dispose()
     {
@@ -561,6 +619,13 @@ internal sealed class TestSceneHost : ISndSceneHost, IOwningSessionBindable
         _owningSession = session;
     }
 
+    public void ClearOwningSession(ISessionRun session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (ReferenceEquals(_owningSession, session))
+            _owningSession = null;
+    }
+
     public ISndEntity CreateEntity(SndMetaData metaData)
     {
         var entity = new MinimalTestEntity { Name = metaData.Name, OwningSession = _owningSession! };
@@ -572,6 +637,19 @@ internal sealed class TestSceneHost : ISndSceneHost, IOwningSessionBindable
 
     public ISndEntity? FindByName(string name) =>
         _entities.FirstOrDefault(e => string.Equals(e.Name, name, StringComparison.Ordinal));
+
+    public IReadOnlyList<ISndEntity> FindByData<T>(string dataKey, T expectedValue)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(dataKey);
+        var comparer = EqualityComparer<T>.Default;
+        return [.. _entities.Where(e => { var (found, actual) = e.TryGetData<T>(dataKey); return found && comparer.Equals(actual!, expectedValue); })];
+    }
+
+    public IReadOnlyList<ISndEntity> FindByStrategy(string strategyIndex)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(strategyIndex);
+        return [.. _entities.Where(e => e.HasStrategy(strategyIndex))];
+    }
 
     public void ProcessAll(double delta)
     {

@@ -7,13 +7,15 @@ namespace Origo.Core.Tests;
 
 public class ActiveStrategyJsonBaseTests
 {
+    private static readonly DummySndEntity _entity = new("active_test");
+
     [Fact]
     public void Invoke_ValidJsonInput_DeserializesAndSerializesResult()
     {
         var strategy = new EchoStrategy();
 
         var result = strategy.Invoke(
-            null!, NullSndContext.Instance, "{\"Value\": 7}");
+            _entity, NullSndContext.Instance, "{\"Value\": 7}");
 
         var json = Assert.IsType<string>(result);
         var payload = System.Text.Json.JsonSerializer.Deserialize<TestPayload>(json);
@@ -27,7 +29,7 @@ public class ActiveStrategyJsonBaseTests
         var strategy = new StringResultStrategy();
 
         var result = strategy.Invoke(
-            null!, NullSndContext.Instance, "{}");
+            _entity, NullSndContext.Instance, "{}");
 
         var json = Assert.IsType<string>(result);
         Assert.Equal("\"ok\"", json);
@@ -39,7 +41,7 @@ public class ActiveStrategyJsonBaseTests
         var strategy = new StringResultStrategy();
 
         var result = strategy.Invoke(
-            null!, NullSndContext.Instance, "{\"Value\": -1}");
+            _entity, NullSndContext.Instance, "{\"Value\": -1}");
 
         var json = Assert.IsType<string>(result);
         Assert.Equal("\"err:invalid\"", json);
@@ -51,7 +53,7 @@ public class ActiveStrategyJsonBaseTests
         var strategy = new EchoStrategy();
 
         var result = strategy.Invoke(
-            null!, NullSndContext.Instance, "not-json");
+            _entity, NullSndContext.Instance, "not-json");
 
         var json = Assert.IsType<string>(result);
         Assert.Equal("\"err:Invalid request\"", json);
@@ -63,7 +65,7 @@ public class ActiveStrategyJsonBaseTests
         var strategy = new EchoStrategy();
 
         var result = strategy.Invoke(
-            null!, NullSndContext.Instance, new object());
+            _entity, NullSndContext.Instance, new object());
 
         var json = Assert.IsType<string>(result);
         Assert.Equal("\"err:Invalid request\"", json);
@@ -75,7 +77,7 @@ public class ActiveStrategyJsonBaseTests
         var strategy = new NullResultStrategy();
 
         var result = strategy.Invoke(
-            null!, NullSndContext.Instance, "{}");
+            _entity, NullSndContext.Instance, "{}");
 
         Assert.Equal("null", result);
     }
@@ -86,7 +88,7 @@ public class ActiveStrategyJsonBaseTests
         var strategy = new IntResultStrategy();
 
         var result = strategy.Invoke(
-            null!, NullSndContext.Instance, null);
+            _entity, NullSndContext.Instance, null);
 
         var json = Assert.IsType<string>(result);
         Assert.Equal("0", json);
@@ -98,7 +100,7 @@ public class ActiveStrategyJsonBaseTests
         var strategy = new EchoStringStrategy();
 
         var result = strategy.Invoke(
-            null!, NullSndContext.Instance, "\"hello\"");
+            _entity, NullSndContext.Instance, "\"hello\"");
 
         var json = Assert.IsType<string>(result);
         Assert.Equal("\"hello\"", json);
@@ -110,9 +112,17 @@ public class ActiveStrategyJsonBaseTests
         var strategy = new EchoStringStrategy();
 
         var result = strategy.Invoke(
-            null!, NullSndContext.Instance, "null");
+            _entity, NullSndContext.Instance, "null");
 
         Assert.Equal("null", result);
+    }
+
+    [Fact]
+    public void Invoke_NullEntityOrContext_ThrowsArgumentNullException()
+    {
+        var strategy = new EchoStrategy();
+        Assert.Throws<System.ArgumentNullException>(() => strategy.Invoke(null!, NullSndContext.Instance, "{}"));
+        Assert.Throws<System.ArgumentNullException>(() => strategy.Invoke(_entity, null!, "{}"));
     }
     private sealed class TestPayload
     {

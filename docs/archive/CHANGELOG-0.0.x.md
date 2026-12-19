@@ -1,0 +1,995 @@
+# Changelog Archive (0.0.1 – 0.0.9)
+
+Pre-0.1.0 prototype release history archived from root `CHANGELOG.md`.
+
+## [0.0.9] - 2026-09-03
+
+### Added
+
+- **`OrigoDefaultEntry.Context`** — the default Godot entry now exposes the
+  created `ISndContext` after `_Ready`, so presentation/game code can query
+  saves, continue availability, lifecycle entry points, templates, and
+  blackboards without routing every read through an entity active strategy.
+- **`ISndSaveOperations.ListSavesWithMetaData()`** — save-selection UI can
+  now list save slots together with their `meta.map` display metadata through
+  the public save companion; framework-reserved `origo.*` keys are stripped.
+- **`SndMetaFluentBuilder` recoverable defaults** — builders created with a
+  name now emit empty `NodeMetaData` and `StrategyMetaData` sections, so
+  their output is directly usable by `ISessionRun.Spawn` and scene recovery.
+- **`SndMetaFluentBuilder.AddObserverBinding(target, observerIndices)`** —
+  fluent observer-topology construction that generates the framework's
+  `{ "target": ["observer.index"] }` serialization shape; same-target calls
+  merge and duplicate indices fail fast.
+- **`ISndSceneReadAccess`** — public read-only scene view (`GetEntities` / `FindByName`) for state-machine hooks and save-meta contributors, decoupled from internal scene orchestration.
+- **Complete English documentation** — 129 English `.en.md` files alongside existing Chinese `.zh.md` files.
+- **`camera_view` console command** — displays screen coordinates and depth of Godot entity nodes visible through the active `Camera3D`.
+- **`ILogger<TCategory>`** — generic logging interface that auto-derives the log tag from the category type name.
+- **`SndContextParameters.InitialLevelId`** — configurable initial save level ID (defaults to `"default"`).
+
+- **`ActiveStrategyJsonBase<TInput>`** — active strategy base class that owns the JSON
+  serialization contract: input strings are deserialized to `TInput` and `Execute` results
+  are serialized back, so subclasses implement strongly-typed logic with plain object
+  returns. Use `ActiveStrategyResults.Ok()` / `Err(message)` for the conventional
+  success/error markers.
+- **`ISndDataAccess.TryGetData<T>(string, out T?)`** — out-parameter variant of the
+  tuple-returning `TryGetData`, enabling the idiomatic `if (TryGetData("hp", out var hp))`
+  pattern without nullable propagation traps.
+- **`EntityExtensions.IsSameEntityAs`** — reliable entity identity comparison across
+  inner/wrapper references (name + owning session), where `ReferenceEquals` is unreliable.
+- **Levels-based entry config** — `RequestLoadMainMenuEntrySave` now resolves the main-menu
+  level's `snd_scene` from a levels-structured `entry.json`
+  (`{ "levels": { "<id>": { "snd_scene": "..." } }, "main_menu_level": "<id>" }`).
+- **`InvokeStrategy<TInput, TOutput>` bare-string tolerance** — string results that are
+  not valid JSON are returned as-is when the expected output type is `string`, instead of
+  throwing opaque `JsonException`s at the call site.
+- **Source generator diagnostic `ORIGOSG005`** — reports kind-name collisions (same-named
+  types from different namespaces, or generic instantiations whose sanitized names collapse
+  to one identifier) as build errors instead of emitting uncompilable code.
+- **Source generator diagnostic `ORIGOSG007`** — a non-home assembly that declares
+  `SndInlineTypes` adapter registrations without being in Origo.Core's
+  `InternalsVisibleTo` whitelist now gets one actionable build error instead of
+  generated code that fails with CS0122/CS0117. Only Origo.GodotAdapter is
+  currently whitelisted for adapter-mode generation.
+- **`ConsoleBridgeOptions.OutputSendTimeoutMs`** — bounded send timeout (default 100ms)
+  for console output writes: a client that stops reading is detached (and the undelivered
+  lines stay buffered for the next connection) instead of stalling the game frame thread.
+- **Local SDK bootstrap tooling** — `scripts/install-dotnet.sh` installs the exact SDK required by `global.json` into the default install root (or a repository-local fallback), repository scripts source `scripts/dotnet-env.sh`, and the tracked root `./dotnet` wrapper runs the local SDK without caller-side `PATH`/`DOTNET_ROOT` exports.
+- **NuGet packages embed the repository README** — Origo.Core, Origo.GodotAdapter, and Origo.ConsoleBridge now include the README in the generated `.nupkg`.
+
+### Changed
+
+- **BREAKING: `ISndSaveOperations` gains `ListSavesWithMetaData()`** — external
+  implementations of the save companion must implement the new metadata
+  listing member.
+- **`SndMetaFluentBuilder.Build()` behavior clarified** — name-constructed
+  builders now always produce complete recoverable metadata; `From(existing)`
+  preserves the original metadata so corrupted templates still fail strict
+  recovery.
+- **`DataSourceNode.CreateNumber` validates number literals at construction** — the string overload now accepts only valid JSON number literals and rejects malformed literals (`"abc"`, `" 42"`, `"NaN"`, ...) with `ArgumentException`; the `float`/`double` overloads reject NaN and infinity with `ArgumentOutOfRangeException`. Invalid values previously reached the JSON writer (or produced non-portable JSON) instead of failing at the API boundary.
+- **PR commit lint enforces the 72-character body-line rule** — `scripts/lint-commits.sh` now rejects commit body lines longer than 72 characters, matching `docs/META` instead of enforcing only the subject rules.
+- **Documentation drift corrections** — capability counts in the top-level manual now match the actual Core (32) and GodotAdapter (7) test-doc indexes; `agent-reference` includes the `TryGetData<T>(string, out T?)` overload; manual examples use language-suffixed paths; TestSupport documents the test-side frame-flush driver; the active-strategy JSON error protocol is explicit.
+- **DocSyncTool derives `docsync-revision` from git history** — `generate` now plans revision headers automatically from content-changing commits since the last generated snapshot, catches stale translations up to the peer revision, and records content hashes in `.sync-status.json` as an idempotent planning anchor. Doc authors no longer bump revision numbers by hand; CI fetches full history so multi-commit pushes are counted commit-by-commit even though GitHub Actions runs only the final commit.
+- **BREAKING: `OrigoAutoInitializer` and `SndWorld.LoadSceneAliases` / `LoadTemplates` are now `internal`** — strategy auto-discovery, JSON-array spawning, and alias/template map loading are reachable only through the `ISndContext.Bootstrap` orchestration (and its `SndContextParameters`); game-side strategy registration remains available through `SndWorld.RegisterStrategy`.
+- **BREAKING: `ISndTemplateAccess` now exposes the complete template-entity path** — in addition to `CloneTemplate`, it provides `ResolveMetaListFromJsonArray`, `LoadMetaListFromFile` (JSON array files with `templateKey`/`sndName` shorthand), and runtime `LoadTemplates` / `LoadSceneAliases` map reloads. External implementations of `ISndTemplateAccess` must implement the new members; business code no longer needs `OrigoAutoInitializer.LoadAndSpawnFromFile` or raw `SndWorld` access to load/spawn template entities.
+
+- **BREAKING: BeforeSave hooks cannot create or destroy sessions** — `ISessionManager.CreateBackgroundSession` and `DestroySession` throw `InvalidOperationException` while BeforeSave hooks run. The save coordinator snapshots the session topology and session set before invoking the hooks, so such mutations would otherwise serialize an incomplete or inconsistent save.
+
+- **BREAKING: `ISaveStorageService.RestoreExtraFilesFromSnapshot(ISaveStorageService, string)`** —
+  cross-storage-root extra/ restore: the destination storage service can restore archive
+  files from a snapshot owned by an explicitly named source storage service (used when an
+  initial save under `res://` is loaded into the writable runtime save root). External
+  implementations must implement the new member. The default implementation supports only
+  a default source; custom source/destination pairs must be implemented together, and an
+  unsupported pair throws explicitly instead of silently copying from the wrong root.
+
+- **BREAKING: console processing is sealed behind the frame driver** — `ISndConsoleAccess.ProcessConsolePending()` is removed and `OrigoConsole.ProcessPending()` is now `internal`. Business code can submit commands and subscribe to output, but command execution now happens only through `IOrigoFrameDriver.DriveFrame(delta)` in the fixed frame order.
+- **BREAKING: entity names are now enforced as unique within a session** — `SndEntityFactory` (runtime spawn) and `SndSceneSerializer` (load recovery) reject duplicate names before any host mutation, both against existing scene entities and within a batch. Callers relying on duplicate names being tolerated now receive `InvalidOperationException` at spawn/load time.
+- **BREAKING: `DataSourceNode.Keys` / `Count` / `Elements` are shape-strict** — accessing `Keys` on a non-Map node or `Count`/`Elements` on a non-Array node now throws `InvalidOperationException` instead of silently returning an empty collection. This also makes all primitive-array converters reject null/scalar/object root nodes instead of deserializing corrupt save data as an empty array.
+- **BREAKING: `.map` encoding rejects keys and child kinds that cannot round-trip** — keys that are empty, contain a leading/trailing whitespace, start with `#`, or contain `:`/line breaks now throw; Number/Bool children are rejected because the string-only `.map` format would silently lose their type on decode.
+- **`ConsoleOutputChannel` aggregates every failed listener** — when multiple subscribers throw during `Publish`, the thrown `AggregateException` now contains every failure; the single-failure behavior remains a direct rethrow of that exception.
+- **BREAKING: scene orchestration interfaces are now `internal`** — `ISndSceneHost`, `ISndSceneAccess`, `ISndContextAttachableSceneHost`, `IOwningSessionBindable`, `SndEntityFactory`, and the `OrigoRuntime` constructor are no longer public. Business code can no longer cast `GodotSndManager` to a scene-host interface and bypass spawn/load/kill orchestration; scene queries go through the public `ISndSceneReadAccess`. Adapter/test assemblies retain access via `InternalsVisibleTo`.
+- **PR commit messages are now machine-linted** — `scripts/lint-commits.sh` and the
+  `commit-lint` workflow enforce Conventional Commits, the 72-character subject limit,
+  and the no-trailing-period rule on pull requests.
+- **BREAKING: deferred-frame flushing is no longer a business-visible API** —
+  `ISndDeferredActions.FlushDeferredActionsForCurrentFrame` is removed, and
+  `OrigoRuntime.EnqueueBusinessDeferred` / `EnqueueSystemDeferred` /
+  `FlushEndOfFrameDeferred` / `ResetConsoleState` are now `internal`. The only
+  frame-boundary path is `IOrigoFrameDriver.DriveFrame(delta)`; tests reach the
+  internal pipeline via `InternalsVisibleTo`.
+- **`EnsureStrategy` mounts before writing its marker** — a failed `AddStrategy` (unregistered index, duplicate mount, or a throwing `AfterAdd`) no longer leaves a half-committed data marker; the idempotency marker is written only after the mount succeeds.
+- **`TypedData` no longer contains a test-only reset hook** — global kind-registry reset moved to `Origo.TestSupport.TypedDataTestSupport` (internal test helper), keeping production code free of test conveniences.
+- **String collection reads are strictly null-aware** — `string[]` arrays, string dictionaries, state-machine stacks, strategy-index lists, and node-pair maps now throw `InvalidOperationException` when an element/value is a null node, matching the existing `Read<string>` contract. Previously a null element silently drifted into an empty string, so corrupt save data surfaced later as an opaque strategy/node lookup failure instead of at the converter layer.
+- **BREAKING: `ISaveStorageService` surface tightened** — the raw-path `WriteLevelPayloadOnly(baseDirectoryRel, ...)`, the `ReadSavePayloadFromCurrent` member, and the always-true `overwrite` parameters of `WriteLevelPayloadOnlyToCurrent` / `WriteProgressOnlyToCurrent` are removed. The `current/` full read remains available to framework internals (`SavePayloadReader`); external callers use the snapshot read or the level-payload reads.
+- **BREAKING: `OrigoConsole` extra-handlers constructor removed** — the four-argument constructor (`extraHandlers` variant) had no callers anywhere; additional handlers are registered via the public `RegisterHandler` method.
+- **BREAKING: `PersistentRandom.InitSeed` now returns `void`** — the previous return value was always `true` and carried no information.
+- **BREAKING: `IStateMachineContainer.Remove` throws for unknown keys** — removing a state machine that is not in the container now throws `InvalidOperationException` instead of silently succeeding (consistent with the strategy managers' remove contracts).
+- **`TestSndSceneHost.RecoverFromMetaList` now matches the production scene-host contract** — it appends to the existing scene instead of clearing it first (per `ISndSceneAccess`'s "does not automatically clear" contract; callers handle cleanup), removing a test-blind-spot divergence.
+- **Grid/Random/`Logger<T>` consumption notes** — the READMEs now state that these framework capabilities have no in-repo production consumer and are provided for game-side use.
+- **Documentation drift corrections** — usage and module READMEs were aligned with the real API: the nonexistent `AddPrefix`/`AddSuffix` log-builder methods, the outdated `TryGetNumeric` fallback order (three places), the snapshot-phase description that claimed `save_{id}/` is deleted (actual behavior is backup-replace), the A* claim that the start cell is blocking-checked (standard A* semantics documented instead), and the misleading "atomic" wording of `PersistentRandom.TryNextInt32`.
+- **`DataSourceConverterRegistry.Read<T>` / `Read(Type, ...)` validate the returned instance** — a converter resolved through the base/interface chain must return a value assignable to the requested type: incompatible requests now throw a clear `InvalidOperationException` (naming the converter and the requested type) instead of an opaque `InvalidCastException` or a silently drifted value type. `StringDictionaryConverter` now returns `ReadOnlyDictionary<string,string>`, so a `ReadOnlyDictionary` stored in a blackboard survives save/load round-trips (including re-saves) without drifting to `Dictionary`.
+- **`TryGetNumeric` covers all integer types** — reading entity data as `float` now also tries
+  `byte`/`sbyte`/`short`/`ushort`/`char`/`uint`/`ulong` (previously only `float`/`int`/`long`/
+  `double`), so any stored integer is readable through the numeric accessor instead of returning
+  "not found". Wide values convert with the documented precision loss.
+- **A kill-pending entity is always removed from its session even when a `BeforeDead` hook throws** —
+  the kill sweep now mirrors the dispose path: each pending entity's phases (observer teardown,
+  `BeforeDead` hooks, strategy/node/data release, physical removal) run independently, so a
+  throwing hook no longer leaves the entity stuck pending forever (it used to re-fail every
+  frame); the first hook failure still propagates fail-fast after the sweep completes.
+- **Loading a save whose topology references a background level with no payload now fails** —
+  previously the background session was silently mounted empty (only the foreground path was
+  strict); an inconsistent topology now fails the load with `InvalidOperationException`, matching
+  the foreground behavior.
+- **`SessionTopologyCodec.Parse` rejects empty entries** — an empty segment in the topology
+  string (e.g. a double comma) was silently dropped; it is now a malformed-entry error, matching
+  the documented strict contract.
+- **`SndEntity.RecoverForLifecycle` rejects empty entity names** — spawning an entity with a
+  blank name now throws `ArgumentException` at recovery instead of registering an unnamed entity
+  that would silently break name-based lookups and observer resolution.
+- **`FullMemorySndSceneHost.ProcessAll` detects container mutation during processing** — a
+  strategy that spawns/removes entities mid-`ProcessAll` previously skipped entities silently;
+  the host now throws when the entity count changes during processing (mutating the host during
+  frame processing was already a documented caller contract).
+
+- **`PathUtility.NormalizeDirectoryPath(null)` throws `ArgumentNullException`** — matching `Combine`; previously it silently returned an empty string. `LogMessageBuilder.SetElapsedMs` rejects NaN/negative/infinite values; `SndMetaFluentBuilder.SetString`/`SetBytes` reject null values (consistent with the data layer's non-null invariant); `TypeStringMapping.GetTypeByName` rejects blank names; `ValueInference` no longer infers NaN/Infinity floats; `SndDataManager.TryGetData`/`GetRequiredData` validate key names like `SetData`.
+- **`SndContextParameters.InitialLevelId` is validated at context construction** — blank values and
+  non-token characters (such as path separators) now throw `ArgumentException` immediately instead
+  of failing later when a level directory path is assembled.
+- **Godot integration test script rejects `Godot.NET.Sdk` drift** — the adapter and integration-test
+  projects must reference the same Godot SDK version; `scripts/godot-test.sh` fails fast when they
+  differ instead of downloading the adapter's engine binary and testing a mismatched project.
+- **BREAKING: `GodotSndManager.BindRuntimeDependencies` is now `internal`** — runtime
+  dependency binding (World + Logger) is framework-orchestrated startup wiring, driven only by
+  `OrigoAutoHost` (and the `InternalsVisibleTo` test projects); business code can no longer rebind
+  the runtime dependencies on the concrete manager type. External consumers must let the bootstrap
+  flow perform the binding.
+- **BREAKING: `GodotSndManager.BindContext` is now an explicit interface implementation** —
+  context binding is framework-orchestrated startup wiring; it is driven only through the
+  `ISndContextAttachableSceneHost` interface (by `SessionRun` and the bootstrap flow). Business
+  code can no longer rebind the context on the concrete manager type.
+- **`GodotSndManager.GetEntities` returns a snapshot instead of a live view** — consistent with
+  the Core scene hosts: iterating while the host is mutated no longer throws, and the result
+  cannot be downcast to the mutable backing list (no manual mutations bypassing collection
+  management). The read operation remains public.
+- **Format gate now enforces the style rules** — `.editorconfig` style rules
+  (`csharp_style_*`) and the private-field naming rule were `suggestion`-level, which
+  `dotnet format --verify-no-changes --severity info` (the CI gate) never reports; they are now
+  `info`-level so the declared style rules are actually enforced. (Naming rules remain fix-only
+  in dotnet format and are enforced by review.)
+- **Release workflow gates on the Godot integration tests** — the release job now runs after the
+  headless Godot integration tests instead of publishing first and testing afterwards, and runs
+  the DocSync validation; the release test step now uses `scripts/test.sh` (same command as CI,
+  including the 90% coverage gates) instead of a duplicated inline command.
+
+- **`StubSndSceneHost` now matches the scene-host contract** — `RemoveEntity` on a missing entity
+  throws `InvalidOperationException` (consistent with `FullMemorySndSceneHost`), and
+  `RecoverFromMetaList` no longer clears existing entities (per the `ISndSceneAccess`
+  "does not automatically clear" contract; callers handle cleanup).
+- **`RequestSwitchForegroundLevel` is now tracked as a pending persistence request** —
+  `GetPendingPersistenceRequestCount()` counts level switches (they persist session/progress
+  state to disk) alongside save/load requests, so awaiters of persistence completion no longer
+  underestimate in-flight work.
+- **`SndContextArchiveFileAccess` traversal check is segment-based** — a `..` inside a file name
+  (e.g. `v1..2.map`) is no longer rejected; only actual `..` path segments escape the archive.
+- **BREAKING: `IStateMachine.RestoreStackWithoutHooks` is now `internal`** — the only unguarded
+  public stack-write path (it bypasses `Push` strategy hooks) is sealed; business code must modify
+  the stack through `Push`/`TryPopRuntime`/`TryPopOnQuit`. The framework's deserialization path
+  (`StateMachineContainer`) still uses it via the internal interface member.
+- **BREAKING: `GodotSndManager` write operations are now explicit interface implementations** —
+  `CreateEntity`/`RemoveEntity`/`RemoveAllEntities`/`ProcessAll`/`RequestKillEntity`/`BuildMetaList`/
+  `RecoverFromMetaList` are no longer callable on the concrete manager type; they are driven only
+  through the `ISndSceneHost`/`ISndSceneAccess` interfaces held internally by Core. This closes the
+  bypass of spawn/kill hook orchestration (a direct `CreateEntity` previously skipped AfterSpawn).
+  Read operations `GetEntities`/`FindByName` remain public.
+- **`MemoryFileSystem` is now `internal`** — it had no production consumer (test projects reach it
+  via `InternalsVisibleTo`); the public reference-implementation status is no longer warranted.
+- **`SndContext.Bootstrap()` is single-use and validates scene-host readiness** — calling it twice,
+  or before the adapter scene host's observer topology context is bound (e.g. before
+  `SndManager.BindContext`), now throws `InvalidOperationException` immediately. Previously a
+  misordered startup failed late, at deferred-queue flush time, with an unclear error.
+- **BREAKING: `TypedData.AsString` is now `internal`** — the generated accessor was the only
+  unguarded (no kind check) public read path on `TypedData`, inconsistent with the documented
+  design where all `AsXxx` accessors are `internal`. No in-repo caller used it; business reads go
+  through `TryGetString(out string)` or `ISndEntity.TryGetData<string>`. External consumers must
+  migrate.
+- **`GodotSndManager.SharedWorld` / `SharedLogger` / `Context` are now `internal`** — observability properties with no production consumers are no longer public (test projects reach them via `InternalsVisibleTo`), closing a side door to framework internals.
+- **BREAKING: `TypedDataLayeredExtensions` is now `internal`** — the adapter-generated `AsXxx`/`TryGetXxx` extension methods on `TypedData` are no longer public, matching the home assembly's internal `AsXxx` accessors. They are unguarded (no kind check) and were the only public read path that could misread a wrong kind. Business reads go through `ISndEntity.TryGetData<T>` or the generated typed `TryGetXxx` accessors; external consumers must migrate.
+- **Benchmark regression gates run only on the baseline machine** — `scripts/benchmark.sh`
+  skips all numeric gates (throughput and allocation) when the current machine's id does not
+  match the baseline's `machine_id` (CI runners are random VMs; allocation counts also vary
+  across machines/runtime builds because JIT inlining decisions change per-instruction
+  allocation, so cross-machine comparison was producing false failures). On the baseline
+  machine the full gates still apply; CI benchmark steps act as smoke tests.
+- **BREAKING:** `GodotSndManager.ProcessTickCount` and `ProcessDeltaSum` removed — these were
+  observability members with no production consumer (the integration test that read the tick
+  counter now verifies `ProcessAll` behaviorally, by driving an entity's Process strategy).
+- **Removing a strategy that is not mounted now throws** — `ISndStrategyAccess.RemoveStrategy`
+  and `ISndActiveStrategyAccess.RemoveActiveStrategy` throw `InvalidOperationException` when the
+  index is not mounted on the entity, instead of silently succeeding. The plan engine's internal
+  cleanup guards with an explicit mount check before removing its action strategy, preserving its
+  idempotent-teardown semantics.
+- **BREAKING:** `TypedData.RegisterKind` throws `InvalidOperationException` when a kind is
+  registered to a different type than an existing mapping (idempotent re-registration of the
+  same type is still allowed) — two adapter layers using overlapping kind ranges now fail
+  loudly at assembly load instead of silently corrupting TypedData type interpretation.
+- **`GodotSndEntity.IsPendingKill` throws after release** — accessing the property on an
+  entity detached from its manager now throws `InvalidOperationException` (consistent with
+  the other members) instead of silently returning `false`.
+
+- **BREAKING: Target framework upgraded from `net8.0` to `net10.0`** — all projects (Origo.Core, Origo.ConsoleBridge, Origo.GodotAdapter, and test projects) now target `net10.0`; consumers must build with the .NET 10 SDK and run on the .NET 10 runtime. `Origo.SourceGeneration` keeps `netstandard2.0` (Roslyn analyzer constraint). GodotAdapter verified against Godot 4.7.2 mono (93 headless integration tests pass on `net10.0`).
+- **BREAKING:** `SndContext` and `ISndContext` refactored to companion-object pattern. All role interfaces (`ISndSaveOperations`, `ISndBlackboardAccess`, `ISndDeferredActions`, etc.) are now exposed through typed companion properties (`ctx.Save`, `ctx.Blackboard`, `ctx.Deferred`, etc.) instead of direct interface inheritance. `ISndEntityRawSubscription` made `internal`.
+- **BREAKING:** `DataSourceNode.AsByte`/`AsInt`/`AsFloat`/... (12 numeric-typed methods) replaced by a single unified `As<T>()` generic method. `AsString()` and `AsChar()` retained.
+- **BREAKING:** `DataSourceNode.AsChar` now throws `InvalidOperationException` on `Map`/`Array` nodes instead of silently returning `'\0'`.
+- **BREAKING:** `ISndDataAccess.GetData<T>` and `SetData<T>` now require `T : notnull`. `SetData<T>` throws `ArgumentNullException` when `value` is null for reference types.
+- **BREAKING:** `SndEntity.IsPendingKill` setter is now `internal` — use `ISessionRun.RequestKillEntity(name)` instead.
+- **BREAKING:** Concrete entity lifecycle methods are now `internal` — `SndEntity.Process`/`SpawnSingle`/`LoadSingle`/`QuitSingle`/`DeadSingle`/`SaveSingle`, `GodotSndEntity.SpawnSingle`/`LoadSingle`/`SaveSingle`/`ProcessSnd`, and the `IEntityLifecycle` interface are no longer public. Entity lifecycle must be driven through `ISessionRun` (`Spawn`/`SpawnMany`/`RequestKillEntity`) and the framework's batch hook pipeline; concrete-type casts no longer expose lifecycle orchestration.
+- **BREAKING:** `ConsoleCommandRouter.Register` throws `InvalidOperationException` on duplicate command names instead of silently overwriting.
+- **BREAKING:** All console messages are now in English (built-in commands, error messages, `tree_debug`, `camera_view` output).
+- **`ActiveStrategyJsonBase<TInput>` invalid-input error message is now English** — the error result for invalid/non-JSON input is `"err:Invalid request"` instead of the previous Chinese string.
+- **Console type inference supports `long`** — `entity_set_data` / `bb_set` values beyond `Int32` range are now stored as `Int64` (matching archetype loading) instead of degrading to `Single` with precision loss.
+- **BREAKING:** `GodotLogger` requires a non-null handler at construction.
+- **BREAKING:** `GodotNodeHandle.SetVisible` throws `ObjectDisposedException` on freed nodes instead of silently returning.
+- **BREAKING:** `GetNumeric` extension method no longer accepts a default fallback — callers must explicitly pass a fallback value.
+- **Public API XML doc comments translated to English** — all previously Chinese `<summary>` comments are now in English for IDE IntelliSense.
+- **Godot upgraded to 4.7.2** — `Godot.NET.Sdk` version bumped from 4.6.3 to 4.7.2 in `Origo.GodotAdapter` and `Origo.GodotAdapter.Integration.Tests`; `scripts/download-godot.sh` resolves the matching Godot 4.7.2 mono binary, and the demo project's offline NuGet configuration and launch scripts target 4.7.2 as well. All 93 Godot headless integration tests pass on `net10.0`.
+- **ConsoleBridgeServer** uses `async`/`await` for the accept/read loop, eliminating the 100ms polling loop. Connection handling is race-free and survives hard client disconnects and handler exceptions.
+- **Save idempotency now includes `extra/` files in hash computation**, preventing silent skip of changed side-channel files.
+- Source generator diagnostic messages carry source locations from `SndInlineTypesAttribute` syntax, so build errors point to the exact attribute location.
+- **BREAKING:** `RequestLoadMainMenuEntrySave` requires the levels-based entry config
+  structure; a bare entity array in `entry.json` is rejected with an explicit error.
+  `OrigoAutoInitializer.LoadAndSpawnFromFile` keeps its array semantics for direct use.
+- **BREAKING:** `ISndDataAccess` gained the `TryGetData<T>(string, out T?)` member;
+  all implementers (including test doubles) were updated.
+- **BREAKING: Session level IDs and keys are restricted to ASCII letters, digits, `.`, `_`, `-`** — creating a session with other characters throws `ArgumentException`, and the session-topology parser rejects entries with extra fields or non-boolean sync values. Saves written with special characters in level IDs fail to load with an explicit error instead of silently mis-parsing.
+- **`SndWorld.ResolveTemplate` returns a deep copy** — mutating the returned metadata no longer pollutes the template cache.
+- **Mounting the same strategy index twice on an entity now throws** — previously the passive strategy manager silently ran the strategy twice per frame.
+- **Attaching a second `PlanExecutionStrategyBase`-derived strategy to the same entity now throws** — previously it silently unsubscribed the first plan strategy's callbacks.
+- **BREAKING: TypedData kind 255 rejected by the source generator** — `ORIGOSG003` now limits the valid range to `[1, 254]`; 255 is the reserved `UnregisteredKind` sentinel, and registering it used to corrupt `DataType` resolution and extraction.
+- **Godot `DeleteRecursive` now best-effort removes the directory container** — after clearing all contents (including hidden files) it attempts to remove the container through its parent handle, matching `IFileSystem.DeleteDirectory`. When the engine holds an open handle (e.g. inside the Godot editor) the removal fails and the empty container is left behind, which is harmless; in headless/exported processes the container is removed, preventing `SwapSnapshotDirectory` from failing its rename over a stale empty `.bak` container.
+- **`PlanExecutionStrategyBase` marks the intent status `active` when a plan starts** — `StartIntent` now writes `IntentStatusActive` ("active") to the intent-status key, completing the three-state protocol (`active` → `completed`/`failed`); observers reading the status key no longer see a stale value from a previous plan while an intent is executing.
+- **`PathUtility.Combine` rejects a null base path** — a null `basePath` now throws `ArgumentNullException` instead of silently returning the relative path (an empty-string base still passes the relative path through).
+- **Grid coordinate conversions reject non-positive or non-finite dimensions** — a non-finite `cellSize`, `cellSize <= 0`, or `gridSize <= 0` now throws `ArgumentOutOfRangeException` instead of silently producing NaN/out-of-range coordinates.
+- **Duplicate named console arguments are rejected** — `spawn name=a name=b` now fails parsing with an explicit error instead of silently letting the last value win.
+- **A failed save load disposes the progress run and clears the context reference** — after a load failure, the half-initialized `ProgressRun` is disposed, its strategy pool references are returned, and `ctx.Blackboard.ProgressBlackboard` / `ctx.StateMachines` fail fast (null / "no active progress run") instead of exposing partially deserialized state. The original load exception still propagates.
+- **Observer mounting is now fail-fast like strategy mounting** — mounting the same (observer, target, strategy index) twice throws `InvalidOperationException` (previously it double-subscribed and double-fired `OnDataChanged`), and unmounting a pair that is not mounted throws instead of silently succeeding.
+- **DocSync validation warns on bilingual heading-structure drift** — `DocSyncTool validate` now compares `##`/`###` section counts between a pair's languages and warns when they differ (revision equality alone cannot prove content parity); warnings do not fail the build.
+- **`scripts/doc-sync.sh` no longer fails local runs on uncommitted doc changes** — its committed-files check is restricted to CI runs, while `scripts/ci.sh` keeps a separate local committed-docs gate that must run after the commit.
+- **`DataSourceFactory.CreateDefaultIoGateway` accepts an optional logger** — `.map` codec decode warnings (e.g. duplicate keys) now reach a real logger instead of being silently discarded; the optional parameter keeps existing call sites source-compatible.
+- **`DocSyncTool.Tests` no longer pollutes the CI log with expected tool output** — the tool's "Validation FAILED" diagnostics (produced on purpose by the negative validator tests), generate progress lines, and migration banners are captured by a test helper (`ConsoleOutputCapture`) instead of being printed straight into the test-runner log, where "Validation FAILED" looks like a build failure. The four capturing test classes run in a serialized collection (redirecting the process-global console streams is not parallel-safe).
+- **`scripts/test.sh` runs the test projects sequentially** — parallel test processes on multi-core Windows runners stall xUnit v3's assembly-info child process long enough to hit upstream bug xunit/xunit#3576, where the "Waiting 10 seconds for foreground threads to exit..." message pollutes the assembly-info JSON and VSTest fails discovery with "Test process did not return valid JSON". Sequential runs keep each child process's exit fast enough to avoid the race (fixed upstream only in xunit.v3 4.0.0-pre.128+, which requires the Microsoft Testing Platform migration).
+
+- **BREAKING: `SaveMetaBuildContext.Progress` / `Session` are now enforced read-only adapters** — save-meta contributors receive `IBlackboard` views whose `SetValue` / `Clear` / `DeserializeAll` throw `InvalidOperationException`; the documented read-only context contract is now enforced by the framework instead of relying on contributor discipline.
+
+### Removed
+
+- **BREAKING: `TypedDataInitializer` removed** — adapter layers no longer get a public
+  entry point just to force assembly loading. Referencing any public GodotAdapter type
+  loads the assembly and runs its generated `[ModuleInitializer]` registrations; tests
+  force loading through a public type reference instead of a production helper.
+- **`TypedData.ResetForTesting()`** — the production test-only reset hook is removed; tests reset the registry through `Origo.TestSupport` instead.
+- **BREAKING:** `GodotSndBootstrap` class and `BindRuntimeAndContext` method removed. The two-step binding (`BindRuntimeDependencies` then `BindContext`) is now framework-orchestrated startup wiring driven entirely by `OrigoAutoHost`.
+- **`SndEntity.QuitSingle` / `DeadSingle` removed** — single-entity teardown now goes exclusively through `ISessionRun.RequestKillEntity` / the session kill pipeline. The two methods had diverging hook orders from the session pipeline and were only exercised by tests.
+- **`SndEntity.SpawnSingle` / `LoadSingle` / `SaveSingle` and their `GodotSndEntity` counterparts removed** — these internal single-entity shortcuts had no production callers (spawn/load/save uniformly go through `SndEntityFactory` / `SessionRun` / the serialization pipeline) and were only used by tests, which now drive the `IEntityLifecycle` phased methods directly.
+- **BREAKING: `SaveGamePayload.FormatVersion` property removed** — the framework neither read nor wrote it (the on-disk version always comes from `CurrentFormatVersion` via `meta.map`); only `CurrentFormatVersion` and the `FormatVersionMetaKey` constant remain.
+- **BREAKING: `ISessionRun` no longer inherits `IDisposable`** — sessions must be destroyed through `ISessionManager.DestroySession` (or the framework's foreground switch / cleanup paths); `Dispose()` is no longer reachable through the business-facing session facade. The internal concrete `SessionRun` keeps `IDisposable` for framework and test use.
+- **BREAKING: `StateMachineContainer`, `StackStateMachine`, `ConsoleCommandParser`, and `ConsoleMessages` are now `internal`** — none had cross-assembly consumers (state-machine instances are only reachable through their interfaces), so the unreachable public surfaces are sealed.
+- **BREAKING: `DataSourceFactory.CreateIoGateway` removed** — `CreateDefaultIoGateway` provides identical behavior and is the single entry point.
+- **BREAKING: `DiffUtility` removed** — it had no production consumers; its documented use cases (topology-change computation) were not backed by code.
+
+### Fixed
+- **Session topology entries are written in canonical key order** — the same set of background sessions now produces the same topology string and payload hash regardless of creation order, preventing dictionary enumeration order from defeating save idempotency deduplication.
+- **`CreateForegroundSession` honors its foreground replacement contract** — replacing the foreground slot with the same or a different level now validates level conflicts against other sessions first, then destroys the old foreground before constructing the new one. A conflict with a background session leaves the current foreground untouched, and old-session teardown hooks run before the adapter scene host is rebound to the replacement.
+- **Observer binding teardown releases the pooled strategy even when `OnUnmounted` throws** — `FullCleanup` now runs unsubscription, the user hook, and the pool release as independent steps; previously a throwing hook skipped the release after the binding had already been removed, permanently leaking the pooled observer strategy.
+- **`GodotSndManager._ExitTree` runs strategy release independently of observer teardown** — when the manager node is removed directly and an `OnUnmounted` hook throws, entity strategy references are still returned to the pool instead of being skipped behind the failed teardown step.
+- **`DataSourceNode.Keys` / `Elements` no longer expose mutable backing lists** — the enumerations now return read-only views, so callers can no longer downcast them to `List<T>` and mutate the node graph behind the tree API.
+
+
+- **`HasContinueData` / `RequestContinueGame` verify the target save actually exists** — a continue target previously returned true for a missing save slot and then destroyed the current foreground while failing the load; both entry points now consult save enumeration and refuse missing slots before any workflow starts.
+- **`RequestSwitchForegroundLevel` validates level IDs before destructive switch steps** — malformed IDs (e.g. containing path separators) used to fail only after the old foreground had been persisted and destroyed; the token check now runs before any session is touched.
+- **Persistence-request accounting survives fail-fast queue abandonment** — when a tracked system request threw, later tracked requests in the same batch were discarded without running their decrement, leaving the pending count stuck forever; discarded actions now run an explicit cleanup callback.
+- **Godot batch-recovery rollback releases Core resources of already-recovered entities** — when a later entity failed during `RecoverFromMetaList`, earlier staged Godot entities were detached without releasing strategy/node acquisitions, leaking pool references; rollback now releases those resources before detaching.
+- **`GodotFileOperations.WriteAllText` creates missing parent directories** — nested writes under `user://`/`res://` previously failed when parent directories did not exist, diverging from the in-memory file-system behavior; the parent is now created recursively before opening the file.
+- **`ProgressRun.Dispose` and `SessionManager.Clear` keep cleaning after a throwing session hook** — a throwing `BeforeQuit`/subscriber hook previously skipped `current/` deletion and later sessions; every cleanup step now runs independently and the first failure is rethrown after the remaining cleanup completes.
+- **`DataSourceNode` rejects null builder inputs** — `CreateString(null)`, `CreateNumber((string)null)`, and `Add` with a null child now throw `ArgumentNullException` instead of silently creating empty text nodes or failing later at encode time.
+- **Null-returning strategy factories fail with a clear error** — acquiring a strategy whose registered factory returned null previously produced a `NullReferenceException`; the pool now throws `InvalidOperationException` naming the offending index.
+- **Initial saves now restore their `extra/` files from the initial storage root** — the
+  initial-load workflow previously restored `extra/` through the runtime storage service,
+  so archive files shipped in the initial save were ignored and stale runtime files could
+  be copied instead. It now names the initial storage service as the source, so
+  `res://.../save_000/extra/` reaches `current/extra/` through the real workflow.
+- **State-machine container clear releases every machine even when one dispose throws** — previously the first release failure aborted the clear loop, leaving later machines mounted and dictionaries uncleared; `StateMachineContainer.Clear` now disposes all machines independently, clears the container, then rethrows the first failure. `SessionRun.Dispose` / `ProgressRun.Dispose` nest the clear inside independent `finally` blocks so entity release, blackboard clear, and the disposed flag still commit when `Clear` throws.
+- **Godot integration tests leave no ObjectDB nodes behind, and `scripts/godot-test.sh` fails on leaks** — deferred/integration fixtures now free every node they create; null-argument `GodotSndEntity` construction validates before allocating a native node; the Godot test script treats `ObjectDB instances were leaked` as a hard failure.
+- **Local `scripts/ci.sh` now enforces committed generated docs** — after `doc-sync.sh`, any uncommitted changes under `docs/` fail the run, matching the CI PR gate.
+- **Private `_camelCase` field naming is now test-enforced** — because `dotnet format` cannot report fix-only naming rules, architecture tests in every test project reflectively scan production assemblies.
+- **DocSyncTool validates directory links, anchors, reference-style definitions, and monotonic revisions** — broken directory targets and anchors now fail validation; reference links without definitions fail; `generate` records previous revisions in `.sync-status.json` and `validate` rejects backwards revision movement.
+- **Save converters reject wrong-shaped array/object fields** — a corrupt state-machine `stack` object, strategy-index object, node/data `pairs` array, blackboard/string dictionary array, or non-object `SndMetaData` used to silently deserialize as an empty collection and lose state; these wrong node shapes now throw `InvalidOperationException` at the converter layer. Blank observer binding targets are rejected instead of silently dropped.
+- **Godot foreground `ProcessAll` detects container mutation like the memory host** — a strategy that spawns/removes entities while the Godot scene host processes a frame previously let the index loop silently skip or double-process entities; the adapter entity collection now throws `InvalidOperationException` when the count changes during processing.
+- **A second failed snapshot swap no longer deletes the previous snapshot backup** — after an interrupted backup-replace swap, a retry used to remove `save_*.bak` before the new snapshot was installed, so a second failure could lose the last known-good snapshot; the previous snapshot is now preserved/rolled back until the new one is safely in place.
+- **A derived `OrigoDefaultEntry` post-runtime bootstrap failure now disables frame driving** — an exception after `OrigoAutoHost._Ready` (e.g. a throwing save-metadata contributor hook) previously left `_Process` driving a half-initialized runtime; the entry now marks the bootstrap failed and the next frame throws `InvalidOperationException`.
+
+- **A console client that stops reading is actually disconnected** — the send-timeout detach previously only dropped the output writer while the dead client kept occupying the single connection slot forever (no "next connection" ever arrived, so the buffered lines were never replayed). The dead client is now closed, freeing the slot; the undelivered lines replay on the next connection as documented.
+- **Backlog replay to a slow-but-reading console client runs on a bounded time budget** — the initial output flush previously held the writer lock for the whole backlog when every line drained just below the send timeout, stalling the game frame thread for seconds; the replay now aborts at a capped time budget (remaining lines stay buffered for the next connection).
+- **`SndEntityFactory` rollback runs every teardown step independently** — a throwing step (e.g. an `OnUnmounted` hook inside observer-binding teardown) no longer masks the original `AfterSpawn` failure nor skips the remaining rollback steps: the remaining teardown still runs (teardown steps are best-effort, as the static factory has no logger to report their failures through).
+- **Corrupt `observer_indices` bindings with multiple target keys fail the load** — a damaged binding object with several keys previously had all but the first binding silently dropped; it now throws `InvalidOperationException` like other malformed binding entries.
+- **`DataSourceNode.Add` rejects children on scalar nodes** — children added to a text/number/bool/null node were silently dropped by every codec (encode only visits Map/Array children); the invalid builder call now throws immediately.
+- **Loading a save whose topology references a foreground level with no payload now fails** — the foreground mount previously fell back to an empty session (only the background path was strict); an inconsistent topology now fails the load with `InvalidOperationException`.
+- **`PathUtility.Combine` rejects traversal sequences with an empty base or scheme-root base** — the traversal guard was skipped when the base path was empty, so `Combine("", "../x")` passed the escape through; the guard now runs before the base-path branches.
+- **`Read<string>` rejects a null data node** — reading a null node as `string` silently drifted a null value into an empty string; it now throws `InvalidOperationException`, and callers must check `IsNull` / `TryGetValue` first (the pattern `TypedDataConverter` already uses).
+- **`.map` codec rejects values containing line breaks** — encoding a value with a `\n`/`\r` produced a file the strict decoder cannot parse back; such values now fail the encode. Duplicate-key warnings on decode are also observable now (they previously went to a null logger).
+- **`Astar.FindPath` validates the grid size** — a non-positive `gridSize` previously returned `null` as a side effect of the bounds check; it now throws `ArgumentOutOfRangeException` like the grid coordinate system's dimension validation.
+- **`FileMetaAccess.DirectoryExists` validates its path** — a null or blank path previously passed through to the file system; it now throws `ArgumentException`, matching `FileExists`.
+- **`TestSndSceneHost` (test infrastructure) matches the production scene-host contract** — `GetEntities()` returns a snapshot and `RemoveEntity` throws for unknown entities (previously a silent no-op); tests relying on the old permissive behavior were aligned, removing a test blind spot.
+- **Source generator reports invalid and reserved kind names** — a registered pointer type (whose name sanitizes to an identifier containing `*`) previously emitted uncompilable accessor code (CS1001) instead of a diagnostic; the new ORIGOSG006 rejects kind names that are not valid C# identifiers. An adapter type named like a Home inline kind (e.g. the user's own `Int32`) previously generated an `AsInt32` extension that silently shadowed the Home accessor semantics for consumers; it is now rejected with ORIGOSG005.
+- **`GodotSndManager` surfaces the NotReady contract error instead of a `NullReferenceException`** —
+  `CreateEntity` / `RecoverFromMetaList` before `BindRuntimeDependencies` used to mask the
+  "manager is not ready" contract error with a `NullReferenceException` inside the rollback
+  logging path; the error message now identifies the missing binding.
+- **`SndStrategyManager.Add` no longer double-releases the pool reference when a strategy removes
+  itself inside `AfterAdd` and then throws** — the rollback used to release the already-released
+  strategy and mask the original `AfterAdd` failure with a pool error; the original failure now
+  propagates.
+- **`SndMappings` reload failures no longer destroy the previous mappings** — a failed
+  `LoadSceneAliases` / `LoadTemplates` (missing file, parse error) previously cleared the
+  existing aliases/templates before failing; the previous state now survives the failed reload.
+- **A leftover write-in-progress marker no longer keeps `current/` refusing reads forever** — a
+  retry with identical save content used to take the idempotent skip, leaving the marker from a
+  failed snapshot phase in place; the retry now rewrites `current/` and clears the marker.
+- **Save ids ending in `.tmp`/`.bak` are enumerable again** — a slot named e.g. `save_foo.tmp`
+  was always filtered as an interrupted-snapshot leftover; it is now only filtered when the real
+  `save_foo` slot exists (the actual leftover case).
+- **`WriteLevelPayloadOnly` validates all three level files before writing any** — a missing
+  `session_state_machines.json` used to be detected after `snd_scene.json`/`session.json` were
+  already written, potentially leaving a partial level on the bare write path.
+- **A completed plan clears the action key** — the action descriptor (`ActionKey`) was left
+  stale (with any `,param` suffix) after plan termination; it is now cleared together with the
+  plan-step and intent keys.
+- **`ConsoleBridgeServer` no longer logs a false error when shutting down** — disposing the
+  server cancels the accept loop and stops the listener; a plain socket error during that
+  window was misreported as a genuine failure (and reset the started flag) instead of being
+  treated as a normal shutdown.
+- **`GodotSndManager._ExitTree` cleanup survives hook-driven collection changes** — the exit
+  fallback iterated the live entity collection; an `OnUnmounted` hook that mutated it aborted
+  the enumeration and skipped the remaining entities' cleanup. The collection is now snapshotted
+  before teardown.
+- **`GridParser` parses coordinates culture-invariantly** — integer parsing previously used the
+  ambient culture, so a locale with a dot thousands separator changed which inputs were accepted.
+- **`NoiseMapGenerator` validates its extended parameters** — `octaves`/`lacunarity`/`gain`/
+  `frequency`/`worleyFrequencyMultiplier` outside their valid ranges (including non-finite
+  float values) now throw `ArgumentOutOfRangeException` instead of producing undefined noise.
+- **`SndContextArchiveFileAccess` rejects null/blank relative paths** — the six archive methods
+  previously threw a `NullReferenceException` on null paths instead of a parameter error.
+- **Generated `TypedData` bit-pattern conversions are `unchecked`** — consumers compiling with
+  `/checked` previously hit overflow exceptions on `uint`/`ulong` bit-pattern storage; the
+  reinterpretations are now explicitly unchecked.
+- **`TryExtract` reference types are extracted without a castclass** — the factory's reference
+  branch now reinterprets like the home `TryGetString` accessor (same semantics, no
+  castclass-check block, consistent with the documented de-castclass design).
+
+- **`CreateBackgroundSession` can no longer occupy the reserved `__foreground__` slot** — a background session created under the foreground key previously destroyed the real foreground and mounted an in-memory-host session into the foreground slot, bypassing the adapter scene-host binding; the reserved key now throws `InvalidOperationException` at creation.
+- **`SndEntityFactory.SpawnMany` rolls back already-staged entities when staging fails** — if a batch's creation fails mid-way (e.g. a strategy index with no registered factory), entities staged before the failure previously stayed registered on the host as ghosts that never fired `AfterSpawn`; they are now rolled back like unfired-hook entities.
+- **`SessionRun.Dispose` keeps releasing remaining entities when a hook throws** — a throwing `BeforeQuit`/`OnUnmounted` on one entity previously aborted the release loop, leaking the remaining entities' strategy-pool references and node handles (the scene container was still cleared, hiding the leak); each entity is now released independently, the first hook failure still propagates, and further failures are logged.
+- **`spawn` reports unknown templates as command errors** — a mistyped template alias (or templates not yet loaded) previously threw `KeyNotFoundException`/`InvalidOperationException` out of the command loop, silently dropping the remaining commands in the batch; it now returns a readable error message like `bb_get`'s unknown-layer handling.
+- **`SessionRun.LoadFromPayload` rejects null payload nodes** — a level payload whose JSON content is null previously loaded as a silently empty scene/blackboard (the direct-load path was stricter); it now fails the strict read with `InvalidOperationException`.
+- **A stopped-reading console client no longer stalls the game frame thread** — output writes previously blocked forever once the TCP send buffer filled; the bounded send timeout detaches the dead connection and keeps the undelivered lines buffered for the next connection.
+- **`GodotSndManager` releases Core-side state when the node leaves the tree outside the framework** — removing or freeing the manager node directly (a scene switch or business code bypassing session teardown) previously left dangling entities with leaked strategy references and observer subscriptions; `_ExitTree` now tears down bindings, releases strategies, and clears the collection (idempotent with the framework path).
+- **`ProgressRun` load rollback no longer masks the original failure** — when a session mount fails mid-load, the rollback `Clear()` is exception-protected: a `BeforeQuit` hook that throws during cleanup is logged as a warning and the original load failure still propagates (previously the cleanup exception replaced it).
+- **`SessionRun` load-failure rollback runs every cleanup step independently** — `ResetAfterLoadFailure` executes each step (state machines, entities, scene host, blackboard) with per-step protection, so a throwing `OnUnmounted` hook cannot skip the remaining cleanup; step failures are logged and rethrown as an `AggregateException`, and the original load failure still propagates.
+- **Corrupt `observer_indices` entries fail the load** — a save whose `observer_indices` array contains a non-object element now throws `InvalidOperationException` instead of silently dropping the damaged binding (the writer only ever emits object elements).
+- **Stale level directories are pruned on save** — a full save now removes `current/` level directories that are not in the payload (e.g. a destroyed background session's level); previously the stale data accumulated in `current/` and was copied into every subsequent snapshot.
+- **`ProgressRun.Dispose` stays fully released when a quit-pop hook throws** — an `OnPopBeforeQuit`
+  hook failure inside the dispose path previously aborted the finally block before the state-machine
+  container and progress blackboard were cleared and the disposed flag committed, leaving the run
+  permanently stuck in a half-closed state with leaked strategy-pool references. The release steps
+  and the flag commit now run regardless of hook exceptions (the hook exception still propagates).
+- **`SessionRun.Dispose` keeps releasing when a disposing subscriber or quit-pop hook throws** — a
+  throwing `Disposing` subscriber or `OnPopBeforeQuit` hook previously skipped the session
+  state-machine clear and the entity release, leaking strategy-pool references (only the scene
+  container and blackboard were guaranteed). The session state machines and entity strategies are
+  now released and the disposed flag committed via nested finally blocks (matching
+  `ProgressRun.Dispose`), while the hook exception still propagates.
+- **Level switches now run full disposal semantics on the old foreground** — `SwitchForeground` /
+  `MountEmptyForeground` previously cleared the scene host *before* disposing the session, making
+  `SessionRun.Dispose`'s BeforeQuit hooks, observer-binding teardown, strategy pool release, and
+  node teardown all no-ops. Consequences: quit hooks never fired, strategy pool references leaked
+  permanently, and switching back to a previously visited level failed the load with
+  "Observer strategy ... is already mounted" (stale bindings survived in the per-scene-host
+  topology). Destruction now happens first; the scene is cleared afterwards.
+- **A failed level switch no longer leaves a half-mounted foreground behind** — if the new level
+  fails to load after the old foreground was destroyed, the partially mounted new session is
+  disposed (cleanup failures are logged, never masking the original exception) and the session
+  manager returns to a no-foreground state, so a retry is safe.
+- **`SndEntityFactory.Spawn` / `SpawnMany` roll back on AfterSpawn hook failure** — a hook
+  exception previously left the created entity on the host with acquired strategies and nodes
+  unreleased; the entity is now removed, observer bindings torn down, and strategies/nodes
+  released before the exception propagates. `SpawnMany` keeps entities whose hooks already fired
+  and rolls back the rest.
+- **Batch hook iteration is safe when hooks spawn entities** — `SessionRun`'s AfterLoad /
+  BeforeSave / BeforeQuit iterations previously threw "Collection was modified" on hosts exposing
+  a live entity view (the Godot adapter); they now iterate snapshots, and disposal harvests
+  entities spawned inside quit hooks in additional passes (failing loudly if teardown does not
+  converge).
+- **Source generator `ORIGOSG005` now rejects types named `Null`** — a registered type whose
+  sanitized kind name is `Null` collides with the always-emitted `KindMap.Null = 0` sentinel (and,
+  for value types, the handwritten `IsNull` property) and previously produced uncompilable
+  duplicate members; it is now reported as a build error and dropped.
+- **State-machine payload entries validate their identity fields** — a corrupt archive whose
+  `machines` entry is missing `key` / `pushIndex` / `popIndex` now fails the strict read with
+  `InvalidOperationException` instead of silently producing empty-key state machine entries.
+- **`scripts/benchmark.sh` no longer masks benchmark run failures** — the comparison result
+  previously overwrote the `dotnet test` exit code, so on CI (where numeric gates are skipped) a
+  completely failed benchmark run still returned success; run failures and comparison failures are
+  now tracked independently and either one fails the step. A failed run also no longer captures a
+  corrupted baseline (with or without `--update-baseline`).
+- **`PathUtility` handles `scheme://` roots correctly** — `Combine`/`NormalizeDirectoryPath`/
+  `GetParentDirectory` previously mangled `user://` into `user:` / `user:/`; scheme roots are now
+  preserved, the parent of `user://x` is `user://`, and backslash-separated paths are handled
+  consistently with forward slashes.
+- **DocSyncTool validation catches links escaping into sibling directories** — the
+  `docs/`-prefix check was bypassable by `docs-backup/`-style names; escape detection now uses
+  relative-path comparison. Generation also removes stale auto-generated `README.md` hubs of
+  directories whose docs were deleted (and no longer lists them as ghost subdirectories).
+- **Plan engine failure paths are explicit** — re-entering the same plan step now always rewrites
+  the canonical `ActionKey` descriptor (clearing stale `,param` suffixes); a `StartIntent` failure
+  during wiring rolls the subscriptions back so the entity can be re-wired; an action completing
+  while no intent is active throws instead of silently stalling the plan.
+
+- **`GodotNodeHandle.SetVisible` throws on node types without a `Visible` property** — setting
+  visibility on a node that is neither `CanvasItem` nor `Node3D` now throws
+  `InvalidOperationException` instead of silently doing nothing.
+- **`PlanExecutionStrategyBase.Wire` rolls back the intent subscription when the action-status
+  subscription fails** — a partial wire no longer leaves an orphaned callback that `Unwire`
+  cannot reach.
+
+- **`ObserverTopology.RecoverBindingsFor` rejects blank observer targets** — an archived binding
+  with a null/whitespace target now fails the load (consistent with the dangling-binding
+  fail-fast), instead of being silently skipped.
+- **Dangling observer bindings now fail the load** — `ObserverTopology.RecoverBindingsFor` and
+  `SessionRun.LoadFromPayload` throw `InvalidOperationException` when an archived observer binding
+  references an entity that does not exist in the recovered scene, instead of silently skipping the
+  binding (inconsistent save data surfaces as an explicit load failure).
+- **Entity recovery failure now releases all previously acquired strategies** — `SndEntity.RecoverForLifecycle`
+  rolls back across all phases (passive strategies, active strategies, nodes) when a later phase fails, so
+  no strategy pool reference or node handle leaks regardless of which scene host performed the recovery.
+- **`TypedDataConverter` rejects null data for registered value types** — a save entry like `{"type":"Int32","data":null}` now throws `InvalidOperationException` instead of silently coercing the value to `0` (data loss); reference types still load null values through the `_ref` slot.
+- **`TryGetData<string>` finds null-string entries** — `TypedDataFactory<T>.TryExtract` for a reference-kind `TypedData` now reports found=true with a null value when the stored `_ref` is null, consistent with the generated `TryGetString` accessor.
+- **`TypedData.RegisterKind` validates its inputs** — a null type now throws `ArgumentNullException`, and the reserved kind 255 (`UnregisteredKind` sentinel) is rejected with `ArgumentOutOfRangeException`.
+- **Source generator diagnostic `ORIGOSG005` also rejects duplicate registrations of the same type** — the same type listed twice (same or different kinds) previously produced uncompilable duplicate identifiers in generated code; it now fails the build with the diagnostic.
+- **`GodotSndEntity.DetachFromManager` no longer frees the Godot node itself** — engine teardown (`RemoveChild`/`Free`) is now consistently performed by the manager's detach callback; previously the entity freed itself first, making the callback dead code and leaving the "engine work injected via callback" contract unfulfilled.
+- **`GodotPackedSceneNodeFactory` no longer caches failed scene loads** — a missing `PackedScene` resource can be retried after it becomes available instead of being pinned as a permanent failure.
+- **`DataSourceNode.ComputeSha256Hash` expands lazy subtrees recursively** — the save idempotency hash previously treated unexpanded nested JSON children as empty maps, so deep changes inside `extra/` files produced identical hashes and the whole save could be silently skipped.
+- **Save topology is re-solidified after `BeforeSave` hooks** — the framework-computed `SessionTopology` value is written after hooks fire, so hook writes to framework-owned blackboard keys cannot corrupt the persisted save topology.
+- **Plan actions already mounted via `LifecycleIndices` are reused** — `PlanExecutionStrategyBase` no longer fails when the action strategy for a plan step is already mounted on the entity; it reuses the existing mount instead of throwing a duplicate-mount exception.
+- **Foreground sessions now fire `BeforeSave` hooks on full save** — `RequestSaveGame` previously serialized foreground entities without triggering `BeforeSave`, so hook-written data never reached the save file; background sessions already fired them.
+- **`entity_set_data` reports parse failures** — a value that cannot be converted to an existing key's type now returns an error message and keeps the original value, instead of reporting success.
+- **Level-switch checkpoints are marker-protected** — `WriteProgressOnlyToCurrent` / `WriteLevelPayloadOnlyToCurrent` now use the write-in-progress marker, so a crash between the two files leaves a state that readers reject instead of silently accepting a mixed generation.
+- **`PersistentBlackboard` writes are backup-swapped** — crash between the old delete+rename steps no longer loses `system.json`; the previous version is kept in a `.bak.json` file and restored by `LoadFromDisk` when the primary is missing.
+- **`PersistentRandom.NextFloat` stays in `[0, 1)`** — the raw-value upper bound could previously round up to exactly `1.0f` (~1-in-16-million chance per call).
+- **`ObserverTopology.Mount` rollback guard** — prevents strategy reference-count corruption when `GetStrategy` throws before pool acquisition.
+- **`GodotDirectoryOperations.Create` / `DeleteRecursive`** — error codes from Godot API calls are checked (fail-fast) instead of discarded.
+- **`GodotFileOperations.Delete`** — error code from `DirAccess.RemoveAbsolute` is checked instead of discarded.
+- **`SndDataManager.SetData` leaves no residual entry on conversion failure** — the value is converted before the dictionary slot is created, so a throwing adapter converter no longer leaves a default (null) data entry behind that would leak into serialized saves.
+- **`GodotDirectoryOperations` enumerates and deletes hidden files** — `EnumerateFiles`/`EnumerateDirectories`/`DeleteRecursive` now include dot-prefixed files (`DirAccess.IncludeHidden`), so a leftover `.write_in_progress` marker (from an interrupted save write) is actually removed by directory cleanup instead of silently surviving and causing strict readers to reject the save. Save-file snapshot copies now also include hidden files under `extra/`.
+
+- **Documentation examples now match the real API** — `ctx.RequestSaveGame`,
+  `ctx.RequestKillEntity`, and `ctx.CloneTemplate` usages in docs were corrected to
+  `ctx.Save.RequestSaveGame`, `entity.OwningSession.RequestKillEntity`, and
+  `ctx.Template.CloneTemplate`.
+- **Observer bindings are actually restored across save/load** — `SessionRun.LoadFromPayload` now restores bindings from the deserialized metadata instead of the (empty) live topology, so mounted observers resume firing after a reload. Previously the restore loop read the freshly-created topology and silently did nothing.
+- **Session teardown unmounts observers** — quitting a session now fires `OnUnmounted` on all mounted observer strategies and unsubscribes their target data channels before strategies are released (previously observers were silently released without notification).
+- **Session ids are validated** — `RequestSaveGame` / `RequestLoadGame` / `SetContinueTarget` reject ids outside `[A-Za-z0-9._-]` with `ArgumentException`, matching session/level key validation; ids with path separators previously created nested or escaped save directories.
+- **Save format version is written and validated** — every save with user meta now records `origo.format_version` in `meta.map`; loading a save written by a newer framework version fails with an explicit error instead of mis-parsing.
+- **Snapshots no longer contain the write-in-progress marker** — the transient marker was previously copied into the snapshot directory, falsely marking completed snapshots as interrupted writes.
+- **`DataSourceNode.AsString`/`AsChar` fail fast on wrong shapes** — `AsString` throws on `Map`/`Array` nodes (previously returned `""`) and `AsChar` throws on empty text (previously returned `'\0'`), matching the `AsChar` shape-check precedent.
+- **`DataSourceConverterRegistry.Read<T>`/`Write<T>` fall back along base-class/interface chains** — matching the non-generic paths and the documented behavior; previously only the exact type was looked up.
+- **`IsSameEntityAs` degrades to name equality for unbound entities** — concrete entities throw from `OwningSession` before session binding; the comparison now treats that as "unbound" per its documented contract instead of crashing.
+- **`ObserverTopology.Unmount` releases the pool reference even when `OnUnmounted` throws** — a throwing hook previously leaked the strategy reference count permanently.
+- **Observer mounting rejects dead or cross-session targets** — mounting on a pending-kill entity, or across sessions (different scene hosts), now throws `InvalidOperationException`; cross-session mounts previously leaked subscriptions that teardown could not resolve.
+- **Strategy registration rejects abstract types and duplicate indices** — registering an abstract strategy type (allowed through until first acquire) or re-registering an existing index now throws at registration time.
+- **`PlanExecutionStrategyBase` writes a distinct failed status** — a plan terminated by failure now records `IntentStatusFailed` ("failed") instead of reusing the success status.
+- **`PersistentRandom.NextInt32` removes modulo bias** — rejection sampling keeps the range uniformly distributed (the previous `% range` skewed small ranges).
+- **`LogMessageBuilder` keeps context order explicitly** — context pairs are stored in a list (insertion order is now a documented contract instead of relying on dictionary behavior).
+- **`FullMemorySndSceneHost` rolls back failed entity recovery** — a recovery exception now removes the half-initialized entity and releases its strategies before rethrowing (previously the broken entity stayed findable).
+- **`EnumerateSaveIds` skips staging/backup directories** — `.tmp`/`.bak` leftovers from interrupted snapshots are no longer listed as save slots.
+- **Level payload key/`LevelId` mismatch is rejected at write time** — writing a payload whose dictionary key differs from `LevelId` now throws instead of writing to the wrong directory.
+- **`PathUtility.NormalizeDirectoryPath` handles backslashes** — consistent with `SaveFileHandle` path handling on Windows-style paths.
+- **`SndMetaFluentBuilder` validates before constructing** — an invalid name no longer allocates a throwaway metadata object.
+- **`GodotFileOperations.WriteAllText` checks the write result** — a failed `StoreString` now throws `IOException` instead of silently losing data.
+- **`GodotSndManager` error logs no longer mask the original error** — entity creation/recovery failure paths guard against an unbound logger (previously a `NullReferenceException` replaced the intended error message).
+- **`OrigoAutoHost` fails loudly after bootstrap failure** — frame driving after a failed `_Ready` throws instead of silently running without a runtime.
+- **Foreground session state machines fire `OnPushAfterLoad` exactly once per restored layer after save/load** — a redundant second flush in the foreground-mount finalization previously re-fired the hook on every payload load.
+- **The progress blackboard topology keeps restored background sessions after a full load** — the load path no longer overwrites the complete deserialized topology with a foreground-only value before background sessions are mounted; it re-solidifies the full live topology once all sessions are mounted.
+- **`ProgressRun.Dispose` releases progress state machines and blackboard even when session teardown throws** — the disposed flag is committed and progress-level state is released in a `finally` block, mirroring `SessionRun.Dispose`.
+- **Structurally invalid state-machine save files now fail the load** — a `session_state_machines.json` / `progress_state_machines.json` that is not an object with a `machines` array is rejected with an explicit error instead of silently clearing every machine.
+- **Killing any entity now tears down its observer bindings before release** — `SessionRun.KillPending` no longer restricts observer teardown to bare `SndEntity` types; adapter wrapper entities (e.g. `GodotSndEntity`) are unmounted uniformly (`OnUnmounted` fires, the target data channel is unsubscribed, and the pool reference is released), closing a leak where a released observer strategy kept receiving `OnDataChanged` from a live target.
+- **`PersistentRandom.NextInt32` stays within bounds for spans wider than `int.MaxValue`** — range arithmetic is done in `long`, so ranges like `NextInt32(-5, int.MaxValue)` no longer produce roughly half the results outside the requested range.
+- **Benchmark metric lines are locale-independent** — `PerfReporter.EmitMetric` formats with the invariant culture, so `scripts/benchmark.sh` parses `BENCH|` lines identically on every machine locale instead of silently skipping the regression gates.
+- **`DataSourceNode` canonical hashes escape structural characters in map keys** — keys containing `=`, `,`, `{`, `}`, `[`, `]`, quotes or backslashes no longer produce ambiguous encodings in the save idempotency hash.
+- **`FullMemorySndSceneHost.RecoverFromMetaList` is all-or-nothing** — a failed batch load rolls back every entity created before the failure, matching the Godot adapter's staged loading.
+
+## [0.0.8] - 2026-06-30
+
+### Added
+
+- **`ObserverStrategyBase`** — new first-class strategy base class (alongside LifecycleStrategyBase and ActiveStrategyBase). Provides three virtual hooks: `OnMounted`, `OnDataChanged`, `OnUnmounted`. Observer strategies are stateless, pooled, and auto-persisted across save/load.
+- **`ISndObserverStrategyAccess`** — new entity interface: `MountObserverStrategy(targetName, observerIndex)` / `UnmountObserverStrategy(targetName, observerIndex)`. Supports both self-observation (targetName == entity.Name) and cross-entity observation.
+- **`ObserveDataAttribute`** — declare data keys that an ObserverStrategy observes. Multiple attributes per class supported. Keys are extracted at pool registration time.
+- **`StrategyMetaData.ObserverIndices`** — new serialization field storing observer binding topology (`[{targetName: [observerIndices]}]`) alongside `lifecycle_indices` and `active_indices` in save files. Observer bindings are automatically serialized and restored across save/load cycles, eliminating the need for manual AfterLoad re-subscription.
+- **`DiffUtility`** — generic diff helper in `Origo.Core.Utility`: `Diff<T>(old, new) -> (added, removed)`.
+- **`GridParser`** — coordinate string parser supporting `"x,z"` format and `JsonElement` input; returns `(int X, int Z)?`
+- **`ISndEntity.EnsureStrategy()`** extension method — lazy strategy attachment with idempotency guard; checks a data key and only adds the strategy if no value is already set.
+- **`ISndEntity.EnsureReplaceableStrategy()`** extension method — supports the `*_impl` replaceable-strategy pattern. Reads a configured override from entity data, falling back to a default strategy index, with idempotency guard.
+- **Logger minimum level filtering** — `GodotLogger` and `TestLogger` accept a `MinimumLevel` parameter (default `Info`) to suppress `Debug`-level messages in production. `TestLogger` also exposes a settable `MinimumLevel` property for tests.
+- **`PlanExecutionStrategyBase`** — intent-driven entity-level plan execution base class in `Origo.Core.Planning`. Manages subscription wiring, action strategy plug/unplug, plan advancement, and idle timing automatically. Users provide only `ResolveNextStep(intent, currentStep, failed, entity)` and `StepToActionIndex(stepType)`. Reduces AI scheduling boilerplate from ~250 lines to ~70.
+- **TypedData generator diagnostics `ORIGOSG001`–`ORIGOSG004`** — the source generator now fails the build instead of silently degrading: when a system primitive is registered in an adapter `SndInlineTypes` group (`ORIGOSG001`), an unsupported value type is registered in the home assembly (`ORIGOSG002`), a registered kind falls outside the byte range `[1, 255]` (`ORIGOSG003`), or overlapping `SndInlineTypes` startKind ranges assign one kind byte to multiple types (`ORIGOSG004`). This prevents out-of-bounds inline registrations and silent kind collisions that would corrupt TypedData storage at runtime.
+- **`Origo.SourceGeneration.Tests`** — dedicated test project that drives the TypedData source generator over in-memory compilations, verifying home/adapter output, the inline-vs-`_ref` storage model, the diagnostics, and generation determinism (Coverlet line coverage gate ≥ 85%). It also includes lenient performance benchmarks comparing the generated inline `TypedData` against an unoptimized boxing implementation across several value types and the `string` reference type; benchmarks are tagged `[Trait("Category","Benchmark")]` and run in a dedicated CI step (`scripts/benchmark.sh`), separate from the coverage-gated test run.
+- **`ISndEntity.OwningSession`** — every entity exposes its owning `ISessionRun` via this non-null property, bound at creation time. Strategies reach their session (and other sessions via `OwningSession.SessionManager`) directly, without going through a global context lookup.
+- **`ISessionRun.SessionManager`** — each session exposes its parent `ISessionManager`, enabling strategies to access cross-session operations via `entity.OwningSession.SessionManager.TryGet(key)`.
+- **`ISessionRun` entity operations** — `FindByName(name)`, `GetEntities()`, `Spawn(meta)`, `SpawnMany(metaList)`, `RequestKillEntity(name)`. These provide a session-scoped entity operation facade, replacing the now-internal `SceneHost` property. `Spawn`/`SpawnMany` fire `AfterSpawn` lifecycle hooks (via `SndEntityFactory`); `CreateEntity` remains available on `ISndSceneHost` for framework-internal use without hooks.
+- **SndEntity AfterLoad edge-case tests** — `AfterLoad_EmptyIndices_NoThrow` (entity with zero lifecycle strategies loads without error) and `AfterLoad_ThrowingStrategy_HookExceptionPropagates` (hook exceptions from `AfterLoad` propagate to the caller, upholding fail-fast).
+- **TypedData source generator branch coverage tests** — home assembly with only reference types (verifies `GeneratAsMethods`/`GenerateTryGetMethods`/`GenerateImplicitConversions` early-return when no inline types exist); overlapping kind ranges with the same CLR type (verifies `RejectKindCollisions` same-type deduplication path).
+
+### Changed
+
+- **BREAKING: `ISndSessionAccess` and `ISndEntityOperations` removed from `ISndContext`** — the two role interfaces are deleted. `SessionManager` is now a standalone `public` member of `ISessionRun` (accessible via `entity.OwningSession.SessionManager`), not on `ISndContext`. `CurrentSession`, `IsFrontSession`, `RequestKillAll`, and `RequestKillEntity` are no longer part of the public `ISndContext` contract. Strategies that used `ctx.CurrentSession` should migrate to `entity.OwningSession`; `ctx.RequestKillEntity(name)` callers should use `entity.OwningSession.RequestKillEntity(name)`.
+- **BREAKING: `ISndEntity` now requires a non-null `OwningSession` member** — every entity must have its owning session bound at creation time. Implementations of `ISndEntity` (including test stubs and adapter-level entities) must provide this property.
+- **BREAKING: `ISessionRun.SceneHost` removed from the public interface** — session-level scene host access is no longer exposed to strategies. Code that previously accessed `ctx.CurrentSession.SceneHost.FindByName(name)` should instead call `entity.OwningSession.FindByName(name)` (same session) or `entity.OwningSession.SessionManager.TryGet(key)` (cross-session). `ISessionRun` now provides direct entity operation methods (`FindByName`, `GetEntities`, `Spawn`, `SpawnMany`, `RequestKillEntity`) that replace the corresponding `SceneHost.*` calls. The concrete `SessionRun.SceneHost` remains `internal` for framework-internal use only.
+- **BREAKING: `SndWorld.CreateEntity` is now `internal`** — the entity factory takes a per-scene-host observer topology and is no longer part of the public API surface. Entities are still created through `ISndSceneHost` / `ISessionRun`; observer-strategy behavior (mount/unmount, cross-entity teardown, save/load of observer bindings) and the save-file format are unchanged. Observer bindings are tracked by a per-scene-host topology rather than per-entity, an internal architecture change with no effect on observer-strategy authoring.
+- **BREAKING: `StrategyMetaData.EntityIndices` renamed to `LifecycleIndices`** — the C# property and its save-file JSON key `"entity_indices"` are now `LifecycleIndices` / `"lifecycle_indices"`, matching the concrete base class `LifecycleStrategyBase`. `SndMetaFluentBuilder.AddEntityStrategy` is now `AddLifecycleStrategy`. All existing save files and templates must be updated.
+- **BREAKING: `EntityStrategyBase` renamed to `LifecycleStrategyBase`** — concrete strategy types must now be `sealed`. Registration rejects non-sealed, non-abstract types at startup with `InvalidOperationException`. This enforces the pool's singleton-sharing model and prevents accidental subclassing.
+- **BREAKING: OrigoConsole no longer swallows command handler exceptions** — `ProcessPending()` now lets exceptions from command handlers propagate to the caller instead of logging at Warning level and publishing an error message. Console command handlers that throw will now surface bugs immediately during development.
+- **ConsoleOutputChannel.Publish no longer drops subsequent listeners when one throws** — exceptions from individual listeners are caught so that all subscribers receive every published line; the first exception is re-thrown after the publish loop completes, preserving fail-fast while ensuring output is never silently lost to a single misbehaving subscriber.
+- **ConsoleBridgeServer: all best-effort exception swallowing removed** — Dispose, AcceptLoop, and HandleConnection no longer silently catch and discard `IOException`/`ObjectDisposedException`/`SocketException`. Unrecoverable I/O errors now propagate.
+- **ProgressRun.Dispose: exception swallowing removed** — `SessionManager.Clear()` and `DeleteCurrentDirectory()` errors during Dispose are no longer caught and logged at Warning; they now propagate to the caller.
+- **SessionRun.ResetAfterLoadFailure: multi-step exception accumulation removed** — each cleanup step (state machine clear, entity release, scene remove, blackboard clear) now propagates immediately instead of accumulating `firstError` and wrapping in `AggregateException`.
+- **SaveStorageFacade: SHA read fallback removed** — failing to read the existing `.payload.sha` file no longer falls back to `string.Empty` and unconditional overwrite; the error now propagates.
+- **`LogMessageBuilder` format simplified** — `AddPrefix`/`AddSuffix` replaced by unified `AddContext`; output format changed from `[+ms] prefix=val | msg | suffix=val` to `[+ms] msg | key=val, key=val`.
+- **Log tags standardized** — all components use `nameof(ClassName)` consistently instead of mixed string literals.
+- **High-frequency log messages downgraded to `Debug`** — strategy pool create/release, entity lifecycle hooks (spawn/load/quit/dead), strategy manager add/remove, and per-strategy auto-registration messages no longer appear at `Info` level.
+- **`OrigoRuntime` banner downgraded to `Debug`** — no longer outputs the multi-line banner at `Info` level.
+- **Performance timing added to key operations** — `OrigoConsole` command processing, `SessionRun` create/dispose/load/persist, `ProgressRun` create/dispose, `SaveStorageFacade` write/snapshot, and `SessionManager` mount/destroy now include elapsed milliseconds in log output.
+- **`TreatWarningsAsErrors` enabled solution-wide** — all projects now fail the build on compiler and analyzer warnings, making code-quality regressions a hard build failure rather than ignorable warnings.
+- **Console command handlers for entity operations now require a foreground session** — `kill_all`, `snd_count`, and `spawn` no longer silently fall back to `ForegroundSceneHost` when no session is active. With no foreground session, `kill_all` and `spawn` return a clear error message; `snd_count` reports zero. This closes a side door left behind by the SessionManager refactoring.
+
+- **BREAKING: `OrigoRuntime.ForegroundSceneHost` removed** — the `internal` property is deleted, and with it the entire `ForegroundSceneHost` cascade through `SystemRuntime`, `ProgressRuntime`, and `SessionManagerRuntime`. The adapter scene host now flows through `SystemParameters` → `SystemRuntime.AdapterSceneHost` → `ProgressRuntime.AdapterSceneHost` → `SessionManagerRuntime.AdapterSceneHost` → `SessionManager` (where it is stored and used exclusively for session creation). `OrigoRuntime` retains the host only via the narrow `GetAdapterSceneHost()` bootstrap method, which is called once by `SndContext`. Console handlers (`ConsoleCommandHelper`, GodotAdapter `PressButtonCommandHandler`, `TreeDebugCommandHandler`) no longer fall back to the removed property. The `ResetForeground` logic now accesses the scene through the current foreground session, not through a runtime-level property.
+
+- **BREAKING: `SessionManager.CreateForegroundSession` and `CreateForegroundFromPayload` no longer accept an `ISndSceneHost` parameter** — `SessionManager` stores the adapter scene host at construction and uses it internally when creating foreground sessions. Callers (`ProgressRun.SessionLoading`) no longer thread the host from `ProgressRuntime` into session creation.
+
+- **`SystemParameters` gains `AdapterSceneHost` field** — the adapter scene host is now a first-class system parameter, threaded through `SystemRuntime` → `ProgressRuntime` → `SessionManagerRuntime` → `SessionManager`.
+
+- **BREAKING: `ISessionManager SessionManager` removed from `ISndContext` and `SndContext`** — the session manager is no longer part of the context interface or concrete class. Framework internals access `ProgressRun.SessionManager` directly. Strategies that need cross-session access must use `entity.OwningSession.SessionManager`. Tests access the session manager through `SndContext.Runtime.SessionManager` (via `InternalsVisibleTo`). This change closes the last remaining side door in the context interface: `ctx.SessionManager` allowed bypassing entity ownership, since the caller had to know the target session's key — `entity.OwningSession.SessionManager` intrinsically knows which session the entity belongs to.
+
+- **BREAKING: `ProgressRun.ForegroundSession` removed** — `ProgressRun` no longer holds a forwarding property for `_sessionManager.ForegroundSession`. All internal callers (`SndContext`, `SessionLifecycle`, `RequireForegroundSession`) now dereference through `SessionManager` explicitly. Cross-layer holding of session state is eliminated.
+
+- **`StubSndSceneHost` now implements `IOwningSessionBindable`** — stub entities created through `StubSndSceneHost.CreateEntity` / `RecoverFromMetaList` now have their `OwningSession` bound. `StubSndEntity.OwningSession` accepts a setter. Test strategies that receive `(ISndEntity entity, ISndContext ctx)` can now use `entity.OwningSession` rather than casting `ctx` to access the session manager.
+
+- **`StrategyTestScenario` harness now binds `OwningSession` on test entities** — `BaseStrategyTestScenarioBuilder.Build()` sets `entity.OwningSession` to the foreground session after creation. `TestSessionRun.SessionManager` no longer throws — it receives a back-reference from `TestSessionManager` at construction.
+
+- **BREAKING: `CurrentSession` and `IsFrontSession` removed from `SndContext`** — both properties are deleted. `IsFrontSession` remains available on `ISessionRun` via `entity.OwningSession.IsFrontSession`. The session can be accessed through `ctx.Runtime.SessionManager.ForegroundSession` (internal, for framework/test use). Test strategies that used `((SndContext)ctx).CurrentSession` to reach `SceneHost.FindByName` now use `entity.OwningSession.FindByName`.
+
+- **`TestSceneHost` now implements `IOwningSessionBindable`** — consistent with `StubSndSceneHost` and `FullMemorySndSceneHost`. Entities created through `TestSceneHost.CreateEntity()` now have `OwningSession` bound.
+
+- **`OrigoRuntime.SessionManager` changed from `internal` to `public`** — non-entity code (e.g. console command handlers in external assemblies) now has a public path to `ISessionManager`. Strategies should still use `entity.OwningSession.SessionManager`.
+- **`GodotAdapter.Tests` coverage exclusions expanded** — `GodotFileSystem.cs`, `GodotSndBootstrap.cs`, and `CameraViewCommandHandler.cs` are now excluded from line coverage measurement. These files are thin passthrough delegates to Godot engine APIs with no independently testable logic.
+
+### Removed
+
+- **BREAKING: `SndRuntime` removed** — the public SND runtime facade is gone. Spawning (with `AfterSpawn` hooks) is now performed by `SndEntityFactory` / `ISessionRun.Spawn`, while frame drive and end-of-frame kill-pending orchestration moved to `SessionManager` / `SessionRun`. The save-file format and observer-strategy behavior are unchanged.
+- **`ISndObservation`** — removed. The old cross-entity ObserveData/ObserveLifecycle API has been replaced by `ISndObserverStrategyAccess.MountObserverStrategy` / `UnmountObserverStrategy` with ObserverStrategy as a first-class strategy type.
+- **`ISndEntityLifecycleAccess` / `EntityLifecycleEvent`** — removed. Lifecycle subscriptions via SubscribeLifecycle/UnsubscribeLifecycle on `ISndEntity` are no longer supported, and the accompanying `EntityLifecycleEvent` enum is removed along with them. Use ObserverStrategy with OnMounted/OnUnmounted instead.
+- **`ISndDataAccess.Subscribe` / `Unsubscribe`** — removed. Self-data subscriptions must now use `MountObserverStrategy` with the entity's own name as the target.
+- **BREAKING: `TypedData.Data` property** — removed. The public boxing accessor formed a bypass of the zero-boxing `TryGetXxx` and `TypedDataFactory<T>.TryExtract` read paths. For type-erased access, framework-internal callers (serialization, console debug) now use `TypedDataObjectConverter.ToObject` directly.
+- **BREAKING: `TypedData(Type, object?)` constructor and `TypedData.FromObject` static factory** — removed. Construct TypedData values via explicit operators (`(TypedData)42`), `TypedDataFactory<T>.Create()`, or the `SndMetaFluentBuilder` convenience API. The deserialization path (`TypedDataConverter.Read`) now uses `TypedDataTypeMap.GetKindForType` + `TypedDataObjectConverter.FromObject` internally.
+- **Dead code in `TypedDataGenerator.ExtractTypes`** — removed unreachable branch that matched a single `INamedTypeSymbol` constructor argument (`SndInlineTypes` always uses `params Type[]`, so the argument is always `TypedConstantKind.Array`).
+
+### Fixed
+
+- **`DataSourceNode.Dispose` and `BuildCanonicalString` now use iterative traversal** — prevents `StackOverflowException` on extremely deep or degenerate tree structures that can arise from runtime-generated data.
+- **`GodotNodeHandle` name is now cached at construction** — prevents crashes when accessing `.Name` after the underlying Godot node has been freed externally. `Free()` and `SetVisible` now check `IsInstanceValid` before accessing the node.
+- **`GodotPackedSceneNodeFactory` now caches loaded scenes** — avoids redundant disk I/O when the same `PackedScene` resource is instantiated multiple times.
+- **`GodotSndManager.RemoveAllEntities` properly frees Godot nodes** — entities are now detached and freed before the internal list is cleared, preventing orphaned nodes in the scene tree.
+- **`GodotPathResolver.GetParentDirectory` throws on root paths** — paths without a parent directory (e.g. `"/"`, `"res://"`) now throw `InvalidOperationException` instead of returning an empty string.
+- **`OrigoDefaultEntry.Bootstrap` throws a descriptive error when Console is null** — replaces the null-forgiving operator with a runtime null check that produces a clear `InvalidOperationException`.
+- **`PersistentRandom.NextInt32` validates its range** — calling it with `maxExclusive <= minInclusive` now throws `ArgumentOutOfRangeException` instead of throwing `DivideByZeroException` (when equal) or returning an out-of-range value (when inverted).
+- **Archetype integer values no longer lose precision** — `.map` archetype values that exceed `int` range are now stored as `long` instead of being silently coerced to `float`. Integer parsing is also culture-invariant.
+- **Snapshotting an existing save no longer risks losing it on failure** — overwriting a save slot now moves the old directory aside, renames the freshly built copy into place, and only then drops the backup, so the previous data is never deleted before the new data is durably in place.
+- **`current/` is no longer left half-written when a save payload is incomplete** — the payload's active level is now validated before any file is written, so a payload missing its active level fails before touching `current/` instead of after writing the progress and meta files.
+- **ConsoleBridge no longer corrupts output under concurrent writes** — when a client connects, the buffered backlog is now flushed while holding the writer lock, so it can no longer interleave with the live output broadcast on another thread.
+- **`ConsoleBridgeServer` thread-safety hardening** — `_handleThread` creation is now performed inside the `_acceptLock` critical section, and `Start()` uses `Interlocked.CompareExchange` for its idempotency guard, closing races that could allow two concurrent Handle threads.
+- **`ConsoleBridgeServer` accept loop no longer races with HandleConnection teardown** — `Monitor.Wait`/`Pulse` over the accept lock now coordinates the handoff between the accept loop and the handle-thread finally block, ensuring a newly accepted connection is not immediately closed because `_hasActiveClient` hasn't been cleared yet by the previous connection's teardown.
+- **`ISndEntity.AddStrategy` is now atomic on failure** — if a strategy's `AfterAdd` hook throws, the strategy is removed from the entity and returned to the pool before the exception propagates, instead of leaving it half-attached and leaking its pool reference.
+- **`Astar.FindPath` missing start bounds check** — the start position is now validated against `gridSize` before pathfinding begins, matching the existing endpoint validation.
+- **`SndStrategyManager.RecoverStrategiesOnly` no longer silently drops non-`LifecycleStrategyBase` strategies** — recovering a non-lifecycle strategy in entity strategy slots now throws `InvalidOperationException` instead of silently releasing the strategy.
+- **Active-strategy recovery no longer silently drops non-`ActiveStrategyBase` strategies** — loading an entity whose active-strategy slot references a non-`ActiveStrategyBase` strategy now throws `InvalidOperationException`, and any active strategies already acquired during the same recovery are rolled back so no half-initialized state remains.
+- **`PersistProgress` now requires an active foreground session** — calling `PersistProgress` without a mounted foreground session now throws `InvalidOperationException` instead of silently writing a partially-empty session payload.
+- **`SessionRun.Dispose` no longer throws `ObjectDisposedException` during BeforeQuit** — session resources remain accessible while BeforeQuit hooks run during teardown, via a two-phase flag (`_disposing` re-entrancy guard, `_disposed` set only after cleanup completes) with `try/finally` to guarantee entity removal even if a hook throws.
+
+---
+
+## [0.0.7] - 2026-06-11
+
+### Added
+
+- **`Origo.ConsoleBridge`** module — TCP remote console server (`ConsoleBridgeServer`) for external agent interaction; single-connection model with Accept + Handle threads; configurable via `ConsoleBridgeOptions` (default port 9876)
+- **`Origo.SourceGeneration`** module — Roslyn incremental source generator for TypedData inline types; dual-mode architecture (Home / Adapter) via `SndInlineTypesAttribute`; generates `KindMap`, `AsXxx`/`TryGetXxx` accessors, `TypedDataFactory<T>`, and `ModuleInitializer` registration
+- **`ISndFileAccess`** — role interface for strategy-scoped structured file I/O (5 members: `ReadFile`, `WriteFile`, `FileExists`, `ReadObject<T>`, `WriteObject<T>`)
+- **`ISndArchiveFileAccess`** — archive-scoped file I/O role interface (6 members: adds `DeleteFile`); paths relative to archive's `extra/` subdirectory
+- **`SndMetaFluentBuilder`** — fluent API for constructing `SndMetaData` with typed setters (`SetInt`, `SetFloat`, `SetDouble`, `SetLong`, `SetBool`, `SetString`, `SetBytes`, `SetNode`, `AddEntityStrategy`, `AddActiveStrategy`) and `From(SndMetaData)` factory
+- **`SndArchetypeLoader`** — `.map`-based archetype loading with type inference order (int → float → bool → string); `TryLoad(ISndFileAccess, string)` and `ApplyAttributes(ISndEntity, Dictionary<string, string>)`
+- **`GridCoordinateSystem`** — grid↔world coordinate conversion utilities (`GridToWorld`, `WorldToGrid` with `outOfBounds` detection)
+- **`PersistentRandom`** — entity-scoped deterministic RNG with blackboard persistence; `InitSeed`, `TryNextInt32`, `NextInt32(min, max)`, `NextFloat`; customizable state key names
+- **Generic `InvokeStrategy<TInput, TOutput>`** extension methods on `ISndEntity` — type-safe active strategy invocation eliminating manual JSON serialization boilerplate
+- **`TryGetNumericExtensions`** — cross-numeric-type entity data reading (`TryGetNumeric`, `GetNumeric`); fallback order: float → int → long → double
+- **`SndEntityNodeExtensions`** — adapter-layer Godot node access: `GetNativeNode(INodeHandle)` and `GetNodeFromSnd<TNode>(ISndEntity, string)`
+- **`ISndEntityOperations`** — entity destruction API: `RequestKillEntity(string entityName)`, `RequestKillAll()`; entity marked immediately (`IsPendingKill = true`), physically destroyed at end-of-frame
+- **Dynamic strategy management** — `ISndStrategyAccess.AddStrategy` / `RemoveStrategy` (passive) and `ISndActiveStrategyAccess.AddActiveStrategy` / `RemoveActiveStrategy` (active) with `AfterAdd` / `BeforeRemove` lifecycle hooks
+- **Entity lifecycle batch orchestration** — `SpawnMany` interface for bulk entity spawning
+- **TypedData generation for `Origo.GodotAdapter`** — adapter-layer inline type registration (`Vector2`, `Vector3`, `Transform2D`, `Transform3D`, `Color`, etc.) and converter/TypeMap registration via source-generated `ModuleInitializer`
+- **`ISaveMetaContributor` registration** via `ISndSaveOperations.RegisterSaveMetaContributor` — supports both `ISaveMetaContributor` interface instances and `Func<SaveMetaBuildContext, IReadOnlyDictionary<string, string>>` delegate overloads
+- **Console commands**: `entity_get_data <entity> <key>`, `entity_set_data <entity> <key> <value>` (with type inference preserving existing key type), `tree_debug <entity>` (Godot scene tree visualization)
+- **`CommandHandlerBase`** / **`PressButtonCommandHandler`** — adapter-layer console command infrastructure with tests
+- **Strategy Priority** (`StrategyIndexAttribute.Priority`, default 6205): all lifecycle hooks (Process, AfterSpawn, AfterLoad, BeforeRemove, BeforeSave, BeforeQuit, BeforeDead) execute in ascending priority order; same priority uses FIFO insertion order; `SndStrategyPool.GetPriority(string index)` query API; `SndStrategyManager.InsertSorted` maintains sorted order
+- **Extended `NoiseMapGenerator`** capabilities for procedural content generation
+- **Deferred entity cleanup** — end-of-frame entity destruction with extended type mapping support
+- **Extensive new test coverage**: SND hot-path functional and performance tests, TypedData integration and performance tests, save metadata contributor integration tests, coverage gap elimination, internal type downcast removal, static state isolation
+
+### Changed
+
+- **`IFileSystem` eliminated from public API** — all file content I/O routed exclusively through `IDataSourceIoGateway` (`ReadTree` / `WriteTree`); zero-bypass Gateway enforcement; `MemoryFileSystem` remains public for tests/adapters
+- **`INodeHandle.Native` removed** — DIP enforced in `ISndStateMachineAccess`; adapter-layer node access migrated to `SndEntityNodeExtensions`
+- **`ISaveMetaContributor.Contribute`** return type changed to `IReadOnlyDictionary<string, string>` (immutable contract)
+- **`ISndEntity` subscription methods redesigned** — improved `Subscribe` / `Unsubscribe` API with lifecycle observation support
+- **Frame control, entity processing, and bootstrap delegated from adapter to Core** — `GodotSndManager` thinned to pure Godot scene-tree binding; `OrigoAutoHost` delegates orchestration to Core
+- **Session lifecycle overhauled** — collision detection and session switch semantics redesigned; topology builder deduplicated
+- **ConsoleBridge pipeline simplified** — thread safety hardened with bounded buffers; `OrigoConsole` refactored for Open/Closed Principle
+- **Save subsystem I/O streamlined** — public interface contract tightened; runtime error handling hardened with transactional rollback guards
+- **Adapter/Core layer boundary solidified** — strict SOLID principle enforcement; hook firing made internal; constants extracted and code deduplicated
+- **`ISndContext` interface redesigned** — SHA-based duplicate save detection; deferred entity cleanup integration
+- **`SndStrategyManager.Add()` and `Recover()`** use insertion sort; all lifecycle hook snapshots inherit priority ordering; `SerializeIndices` returns indices in priority order preserved across Save/Load roundtrips
+- **API renames** to resolve analyzer warnings and remove suppressions (e.g., `SetValue` → renamed, `ConsoleInputBuffer` alignment, `DataSourceNodeKind` alignment)
+
+### Fixed
+
+- **ConsoleBridge deadlock** resolved — thread synchronization rewritten to prevent blocking on concurrent read/write
+- **Entity discoverability during hooks** — entities now visible to queries during lifecycle callbacks; session topology integrity preserved across concurrent operations
+- **Command handler base classes** made `public` (were incorrectly `internal`, preventing adapter-layer extension)
+- **Original load error preserved** — framework no longer swallows the root-cause exception during failed save loads
+- **Readonly field validation relaxed** — strategy stateless enforcement no longer rejects `readonly` fields (only writable instance fields flagged)
+- **Duplicate Godot entry** in bootstrap pipeline fixed
+- **Assembly version format** corrected for nightly builds (`0.0.7.0` instead of malformed format)
+
+---
+
+## [0.0.6] - 2026-05-24
+
+### Added
+
+- **FastNoiseLite** vendored library (`Origo.Core/Addons/FastNoiseLite/`) and **`NoiseMapGenerator`** for deterministic noise map generation, enabling procedural content generation in background sessions
+- **`THIRD_PARTY_NOTICES.md`** — attribution for vendored FastNoiseLite library
+- **`IDataSourceIoGateway` / `DataSourceIoGateway`** — unified DataSource file I/O routing layer that replaces the scattered `IDataSourceCodec` injection in `SndWorld`; routes `meta.map`, save payloads, and serialization through a single abstraction
+- **`StrategyTestScenario`** fluent builder and **`StrategyTestContext`** test double for isolated entity strategy testing with configurable data, blackboards, templates, and lifecycle hooks — enables fast standalone strategy verification without spinning up a full runtime
+- **`SndContextParameters`** — sealed parameter object replacing the 8-argument `SndContext` constructor; supports optional `ISaveStorageService`, `ISavePathPolicy`, and initial-storage override via `init`-only properties
+- **`SystemParameters`** — internal record struct consolidating the 6 scattered `SystemRun` constructor parameters into a single immutable argument
+- **`ISndSceneHost.ProcessAll(double delta)`** — new interface method for unified frame-update of all alive entities; implementations that do not manage process cycles default to no-op
+- **`ISndContextAttachableSceneHost`** — interface allowing foreground `SessionRun` to bind its `SessionSndContext` into the scene host after construction
+- **`ISaveStorageService.ReadLevelPayload(string levelId)`** — internal method exposing level payload reads through the storage abstraction
+- **`Debug`** level added to `LogLevel` enum (was documented as supported but not implemented)
+- **`SndWorld.IsStrategyRegistered(string index)`** and **`SndWorld.GetRegisteredStrategyIndices()`** — diagnostics surface for debugging strategy registration failures
+- **`OrigoMeta`** record (`OrigoMeta.cs`) — lightweight metadata carrier exposing `Name`, `Version`, and `Banner` for project introspection; default banner is a simple emoticon
+- **GitHub Actions `release.yml`** — tagged-release workflow that builds, tests, packs `Origo.Core` and `Origo.GodotAdapter` NuGet packages, and creates a GitHub Release with auto-generated notes
+- **Godot adapter tests**: `GodotSndBootstrapTests`, `GodotFileSystemPathTests`, `GodotJsonConverterRegistryTests`
+- **New Core test files**: `StrategyTestScenarioTests`, `SndContextWorkflowTests`, `NullSndContextExtendedTests`, `SessionSndContextExtendedTests`, `NullLoggerTests`, `SaveGamePayloadTests`, `LevelBuilderExtendedTests`, `StubSndEntityTests`, `LifecycleStrategyBaseTests`, `StateMachineStrategyBaseTests`, `BlackboardSerializerTests`, `SaveContextTests`, `SndSceneSerializerTests`, `SaveMetaMapCodecExtendedTests`, `ProgressRunSessionLoadingEdgeTests`, `ConcurrentActionQueueConcurrencyTests`, and others
+
+### Changed
+
+- **`SndContext`** constructor refactored: accepts `SndContextParameters` instead of 8 individual parameters; `RunWorkflow` pattern extracted to consolidate `BeginWorkflow`/`try`/`finally`/`EndWorkflow` across save/load operations
+- **`SystemRun`** constructor now takes `SystemParameters` record struct instead of 6 scattered parameters
+- **`SndWorld`** constructor replaced `IDataSourceCodec jsonCodec` + `IDataSourceCodec mapCodec` with a single `IDataSourceIoGateway`
+- **Save I/O**: `meta.map` read/write routed through `IDataSourceIoGateway`; `SavePayloadReader` enforces `.write_in_progress` marker detection to fail fast on interrupted saves; `ReadLevelPayload()` exposed as `internal` via `ISaveStorageService`
+- **`RandomNumberGenerator`** made stateless — all state embedded in returned seed for reproducibility; improved seed handling
+- **Strategy stateless enforcement** unified across auto-discovery and manual registration paths; extended to detect writable instance properties (not only fields)
+- **Test reorganization**: `IntegrationTests/`, `SystemRuntimeTests/`, `SessionRuntimeTests/`, `SessionManagerRuntimeTests/`, `ProgressRuntimeTests/` flattened into domain-aligned subdirectories (`Architecture/`, `Runtime/`, `Snd/`, `Save/`, etc.); deleted `Utils/KeyValueFileParser.cs` moved to `DataSource/`
+- **Code quality**: 14 implementation types correctly made `internal`; all files reformatted; functions split to meet 50-line constraint including `ConsoleCommandParser.TryParse` (66→42), `SaveStorageFacade.SnapshotCurrentToSave` (57→32), `DataSourceFactory.CreateDefaultRegistry` (55→8), `StateMachineContainer.DeserializeFromNode` (53→14), `OrigoAutoHost.CreateRuntime` (52→35)
+- **`NullSndContext`** mutation operations now throw `InvalidOperationException` instead of silently swallowing — fail-fast semantics for save/load/level-change ops
+- **`SystemRuntime`** constructor uses `ISaveStorageService` directly instead of raw file-system primitives
+- **`ProgressRun`** split into nested `SessionLifecycle` and `SaveCoordinator` to isolate mount, switch, and save orchestration
+- **`FullMemorySndSceneHost`** derives from `StubSndSceneHost` to reduce duplication
+- **Godot adapter renames**: `GodotPathHelper` → `GodotPathResolver`, `SaveStorageCommon` → `SaveStorageGatewayFactory`
+- **README** and **README.zh-CN** rewritten as concise, synchronized integration-focused guides aligned with current architecture; XML doc caveats added for `TryGetData<T>`, `ISndSceneHost.Spawn()`, and `ProjectReference` bridge-class requirement
+
+### Removed
+
+- **`origo.active_level_id`** — consolidated into `origo.session_topology`; all session topology is now a single codec-managed key
+- **`IRandom`** abstraction — `RandomNumberGenerator` is now directly consumed
+- **`SessionManagerParameters`** — empty YAGNI record struct deleted
+- **`Origo.Core.Utils`** namespace — types relocated to `DataSource` and `Scheduling`
+- Selected redundant integration test files replaced by the reorganised test suite
+
+### Fixed
+
+- **Crash recovery**: stale `current/` directory is now deleted on startup (`ExecuteLoadMainMenuEntrySaveNow`) to prevent entity name conflicts from interrupted prior runs
+- `SndEntity.Spawn` / `Load` now tolerates null `StrategyMetaData` (uses `?.Indices`), matching the nullable declaration and avoiding a null-reference crash
+- **Transactional rollback guards** in `SessionRun`, `ProgressRun`, `SndStrategyManager`, and `StackStateMachine` prevent partial state leaks when load or acquire operations fail mid-way
+- **`DataSourceNode` lazy expansion** commits atomically — child graph is built in a local structure and assigned only on success, avoiding half-applied mutations
+- Save **write-in-progress marker** validated by `SavePayloadReader` before reading — prevents loading corrupted or half-written saves
+
+### Security
+
+- Save `.write_in_progress` marker enforcement prevents loading inadvertently corrupted saves after an interrupted write, reducing risk of irreversible data corruption
+
+---
+
+## [0.0.5] - 2026-04-12
+
+### Added
+
+- **Structured runtime containers** — three internal, single-responsibility holders replacing the old `RunDependencies` / `RunFactory` DI pattern:
+  - `SystemRuntime` — system-layer container; holds objects shared across the entire application lifetime: `ILogger`, `IFileSystem`, `OrigoRuntime`, `ISaveStorageService`, `ISavePathPolicy`, and `SaveRootPath`; convenience accessors expose `SndWorld`, `SndRuntime`, `ISndSceneHost`, and `SystemBlackboard`
+  - `ProgressRuntime` — progress-layer container built from `SystemRuntime`; narrows the exposed surface to only the dependencies `ProgressRun` and `SessionManager` need; carries `IStateMachineContext` and `ISndContext` in addition to the shared subset
+  - `SessionManagerRuntime` — session-manager-layer container built from `ProgressRuntime`; adds `ProgressBlackboard` passed directly to avoid ordering hazards; provides convenience `JsonCodec` and `ConverterRegistry` accessors
+- **`NullSndContext`** — Null Object implementation of `ISndContext` for pure unit-test scenarios; all members are safe no-ops; exposes a singleton `Instance`; used internally before any `ProgressRun` is active
+- **`SessionSndContext`** — session-level `ISndContext` decorator that wraps a global context but pins `CurrentSession` to a specific `ISessionRun`; ensures entity strategies executing within a session see the correct session binding via `IsFrontSession` and `CurrentSession`
+- **`ISndContextAttachableSceneHost`** — new interface allowing `SessionRun` to bind its `SessionSndContext` to the scene host after construction, so all strategy hooks on entities see the session-scoped context
+- **`SessionTopologyCodec`** — internal static codec for the session topology string stored under `WellKnownKeys.SessionTopology`; serializes / deserializes named session descriptors (`key`, `levelId`, `syncProcess`) with explicit failure on malformed entries; format: `key=levelId=syncProcess,...`
+- **Structured parameter records** for lifecycle construction — each run tier now receives an immutable record instead of a flat parameter list:
+  - `ProgressParameters(string SaveId)` — identifies the save slot to load for `ProgressRun`
+  - `SessionManagerParameters` — empty record reserved for the unified (Runtime, Parameters) construction pattern
+  - `SessionParameters(string LevelId, IBlackboard SessionBlackboard, ISndSceneHost SceneHost, bool IsFrontSession)` — full construction context for `SessionRun`, including the front-session flag set immutably by `SessionManager`
+- **`ISessionRun.IsFrontSession`** — new read-only boolean property indicating whether the session is the foreground session; value is determined by `SessionManager` at creation time and never changes
+- **`ISndContext.CurrentSession`** and **`ISndContext.IsFrontSession`** — new properties exposing the session binding and front-session flag to strategy hooks and game code; global context returns the foreground session; `SessionSndContext` returns its pinned session
+- **`ISessionManager.ProcessAllSessions(double delta, bool includeForeground = false)`** — unified session process API replacing `ProcessBackgroundSessions`; by default processes only background sessions; optionally includes the foreground session when `includeForeground` is `true`
+- **Expanded and reorganised test suite**:
+  - `IntegrationTests/ContextBoundaryTests` — verifies `SessionSndContext` delegation and `NullSndContext` safety
+  - `IntegrationTests/CoverageBoostTests` — broad integration coverage across runtime components
+  - `ProgressRuntimeTests/PlayStopPlayRoundTripTests` — full play-stop-play round-trip: `ProgressRun` serializes, disposes, rebuilds, and deserializes; asserts foreground identity preservation, per-session blackboard isolation, and tick-state retention
+  - `ProgressRuntimeTests/SndContextEntryFlowTests` — validates `RequestLoadMainMenuEntrySave` mounts a foreground session and spawns entities from the entry JSON config
+  - `SessionRuntimeTests/BackgroundSession/BackgroundSession_CreationWithCorrectFlagTests` — asserts `IsFrontSession == false` on background sessions
+  - `SessionRuntimeTests/BackgroundSession/BackgroundSession_MultipleInstancesAllowedTests` — asserts multiple background sessions may coexist
+  - `SessionRuntimeTests/BackgroundSession/BackgroundSession_StrategyContextReceivesBackgroundFlagTests` — asserts strategies in background sessions receive `IsFrontSession == false`
+  - `SessionRuntimeTests/FrontSession/FrontSession_CreationWithCorrectFlagTests` — asserts `IsFrontSession == true` on the foreground session
+  - `SessionRuntimeTests/FrontSession/FrontSession_StrategyContextReceivesFrontFlagTests` — asserts strategies in the foreground session receive `IsFrontSession == true`
+  - `SessionRuntimeTests/FrontSession/FrontSession_UniqueConstraintValidationTests` — asserts that creating a second foreground session is rejected
+  - Existing tests reorganised into `IntegrationTests/`, `ProgressRuntimeTests/`, `SessionManagerRuntimeTests/`, `SessionRuntimeTests/` subdirectories for clearer categorisation; `TestDoubles.cs` added as a shared test-double module
+
+### Changed
+
+- **`SndContext`** refactored constructor: builds `SystemRuntime` and `SystemRun` directly instead of delegating to `RunFactory`; `partial` modifier removed; no longer holds `EntryPointWorkflow`, `SaveGameWorkflow`, or a `_saveMetaContributors` list
+- **`SessionRun`** constructor simplified: accepts `(SessionManagerRuntime, SessionParameters)` instead of six individual parameters; creates and stores a `SessionSndContext` to bind itself as `CurrentSession` for all strategies executing within the session
+- **`ISndContext`** API simplified:
+  - `RequestSaveGame(string newSaveId)` — `baseSaveId` and optional `customMeta` parameters removed
+  - `RequestSaveGameAuto(string? newSaveId = null)` — optional `customMeta` parameter removed
+  - `ListSavesWithMetaData()` removed — save metadata retrieval is no longer part of the context interface
+  - `ClearContinueTarget()` removed
+  - `CreateLevelBuilder(string levelId)` removed from the interface (functionality remains internal)
+  - `RegisterSaveMetaContributor` overloads removed from the public interface
+- **`OrigoAutoHost`** and **`OrigoDefaultEntry.Bootstrap`** updated to match the refactored `SndContext` and `OrigoRuntime` initialization APIs
+
+### Removed
+
+- **`RunDependencies`** — superseded by the three structured runtime containers (`SystemRuntime`, `ProgressRuntime`, `SessionManagerRuntime`)
+- **`RunFactory`** — replaced by inline construction in `SndContext` and the individual run classes
+- **`IProgressRun`**, **`ISystemRun`** — public lifecycle interfaces removed; internal runtime state is no longer exposed via interfaces
+- **`IOrigoRuntimeProvider`** — abstraction removed
+- **`EntryPointWorkflow`**, **`SaveGameWorkflow`** — workflow orchestration helpers removed; logic consolidated into `SndContext`
+- **`DefaultSessionDefaultsProvider`**, **`ISessionDefaultsProvider`** — session-defaults abstraction removed
+- **`SndContext.SaveMeta.cs`** partial — save-meta-contributor registration removed from the `ISndContext` public API
+- **Console command handlers** removed from `Runtime/Console/CommandImpl/`: `AutoSaveCommandHandler`, `ChangeLevelCommandHandler`, `ContinueGameCommandHandler`, `ListSavesCommandHandler`, `LoadGameCommandHandler`, `SaveGameCommandHandler`
+- **`LevelBuilderTests`** (flat file) — replaced by tests reorganised into the new subdirectory structure
+
+---
+
+## [0.0.4] - 2026-04-04
+
+### Added
+
+- **Full three-tier lifecycle runtime** — concrete interfaces and implementations for the `SystemRun` / `ProgressRun` / `SessionRun` hierarchy:
+  - `ISystemRun` — holds the system blackboard and loads/continues a save slot into a `ProgressRun`
+  - `IProgressRun` — holds the progress blackboard, `ISessionManager`, and process-level state machine container
+  - `ISessionRun` — holds the session blackboard, scene access, and session-level state machine container
+  - `SystemRun`, `ProgressRun`, `SessionRun` — concrete sealed implementations of the three lifecycle tiers
+  - `ISessionManager`, `SessionManager` — KVP-based session lifecycle manager; creates, holds, serializes/deserializes, and destroys sessions; no architectural distinction between foreground and background sessions
+  - `EmptySessionManager` — Null Object implementation used before any `ProgressRun` is active
+  - `RunFactory` — internal DI factory that constructs all three run tiers from `RunDependencies`
+  - `RunStateScope` — scoping container holding a run's `IBlackboard` and deferred scheduler reference
+- **`OrigoRuntime`** — unified runtime entry point aggregating the SND subsystem and the system blackboard; exposes dual `ActionScheduler` queues for business-deferred and system-deferred work; drives `FlushEndOfFrameDeferred` at end of each frame
+- **`OrigoAutoInitializer`** — reflection-based auto-initialization: scans loaded assemblies for `BaseStrategy` subclasses and registers them to the strategy pool; reads a JSON config array of `SndMetaData` to auto-spawn entities; skips system/Microsoft/Godot assembly prefixes
+- **`SndWorld`** — unified SND entry point encapsulating the strategy pool (`SndStrategyPool`), type string mapping, DataSource converter registry, and JSON/Map codecs; exposes entity creation, serialization, and template resolution
+- **`ISndContext`** — comprehensive facade interface for strategy hooks and game logic: three-tier blackboard access, session management, save/load/auto-save, level change, console registration, deferred action scheduling, and state machine access; does not expose internal framework details
+- **`SndContext`** — full `ISndContext` implementation; orchestrates `OrigoRuntime`, `SystemRun` / `ProgressRun` / `SessionRun` lifecycles, `SndWorld`, and all built-in console commands; handles `ContinueGame`, `LoadGame`, `SaveGame`, `ChangeLevel`, `ClearEntities`
+- **`SndRuntime`** — lightweight facade combining `SndWorld` and an `ISndSceneHost`; provides `Spawn`, `SpawnMany`, `SerializeMetaList`, `ClearAll`, and `FindByName` over the scene host
+- **`LevelBuilder`** — fluent API for offline level construction using `StubSndSceneHost`; supports adding entities and session blackboard key-value pairs; produces a `LevelPayload` via `Build()` or commits directly to disk via `Commit()`; decoupled from concrete storage via `ISaveStorageService`
+- **`StateMachineContainer`** — manages multiple named `StackStateMachine` instances keyed by string; lifecycle aligned with strategy pool reference counts; uses `IStateMachineContext` to remain compatible with both foreground and background sessions
+- **`IStateMachineContext`** — minimal context interface exposing system/progress/session blackboards, scene access, and deferred schedulers for state machine strategy hooks; carries no foreground/background semantics
+- **`SessionStateMachineContext`** — session-level adapter that binds an `IStateMachineContext` global with a specific session's `IBlackboard` and `ISndSceneAccess`; ensures foreground and background sessions have identical state machine hook semantics
+- **In-memory scene infrastructure**:
+  - `StubSndSceneHost` — pure in-memory `ISndSceneHost`; used by `LevelBuilder` and unit tests
+  - `FullMemorySndSceneHost` — full-featured in-memory scene host creating real `SndEntity` instances via `SndWorld`; complete strategy lifecycle, data subscription, and `Process` support; used for background sessions created via `SndContext.CreateBackgroundSession`
+  - `NullNodeFactory` — engine-free `INodeFactory` producing `NullNodeHandle` placeholders; used internally by `FullMemorySndSceneHost`
+- **`MemoryFileSystem`** — pure in-memory `IFileSystem` implementation with full directory and file emulation; used for background levels, `LevelBuilder`, and unit tests
+- **`INodeHost`** — internal abstraction for SND node container behavior: node recovery, query, release, and metadata export
+- **Save storage abstraction layer**:
+  - `ISaveStorageService` — abstract read/write service for save slots; decouples callers from concrete layout; supports current-directory writes, snapshot copies, progress JSON, level scenes, state machine snapshots, and metadata
+  - `DefaultSaveStorageService` — default `ISaveStorageService` implementation backed by `IFileSystem` and `ISavePathPolicy`
+  - `ISavePathPolicy` — pluggable path policy interface for all save-related directory and file paths
+  - `DefaultSavePathPolicy` — default `ISavePathPolicy` implementation using `SavePathLayout` rules
+  - `SavePathLayout` — internal static helper defining standard relative path constants and assembly rules (`current/`, `save_*`, `level_*`, `.write_in_progress`, etc.)
+  - `SavePathResolver` — resolves full paths by combining a root with `ISavePathPolicy` outputs
+  - `SavePayloadReader` — typed payload reader that deserializes progress, session blackboards, state machines, and SND scenes from a save directory
+  - `SavePayloadWriter` — typed payload writer that serializes a `SaveGamePayload` into the `current/` directory layout
+  - `SaveGamePayloadFactory` — assembles a `SaveGamePayload` from live scene and blackboard state
+- **Save metadata pipeline**:
+  - `SaveMetaBuildContext` — context object passed to `ISaveMetaContributor` implementations during meta-building
+  - `DelegateSaveMetaContributor` — delegate-based `ISaveMetaContributor` for inline registration
+  - `SaveMetaMerger` — merges contributions from multiple `ISaveMetaContributor` instances into a unified `meta.map` file
+- **`LogMessageBuilder`** — structured log message builder with prefix/suffix key-value context and optional elapsed-milliseconds annotation; used internally for consistent log formatting
+- **`ConcurrentActionQueue`** — thread-safe deferred execution queue; batches `Action` delegates and drains them in bulk; guards against infinite synchronous re-entrancy (internal)
+- **`ActionScheduler`** — `IScheduler` implementation backed by `ConcurrentActionQueue`; host calls `Tick()` to drain queued actions
+- **Strategy infrastructure**:
+  - `BaseStrategy` — root abstract base for all strategy types; enforces stateless constraint (no instance fields) detected at registration time by `OrigoAutoInitializer`
+  - `LifecycleStrategyBase` — entity strategy base class with full lifecycle hooks: `Process`, `AfterSpawn`, `AfterLoad`, `AfterAdd`, `BeforeRemove`, `BeforeSave`, `BeforeQuit`, `BeforeDead`
+  - `SndStrategyManager` — internal per-entity strategy set manager; drives all lifecycle callbacks
+- **Godot adapter — bootstrap infrastructure**:
+  - `OrigoAutoHost` — Godot `[GlobalClass]` node implementing `IOrigoRuntimeProvider`; creates a new `OrigoRuntime` or binds to an existing host via `HostPath`
+  - `OrigoDefaultEntry` — default entry-point node extending `OrigoAutoHost`; delegates full initialization to `OrigoAutoInitializer` with Godot-specific skip prefixes; exports `ConfigPath`, `SceneAliasMapPath`, `SndTemplateMapPath`, `SaveRootPath`, `InitialSaveRootPath`, and `AutoDiscoverStrategies`
+  - `OrigoConsolePump` — Godot node that pumps console input from a UI source into `OrigoConsole` on each frame
+  - `GodotSndBootstrap` — static helper binding `GodotSndManager` runtime dependencies and context in a single call
+  - `GodotSndManager` — Godot `Node`-backed `ISndSceneHost` that manages `GodotSndEntity` nodes in the scene tree
+  - `GodotSndEntity` — Godot `[GlobalClass]` node wrapping Core's `SndEntity`; binds Core strategy lifecycle to Godot's `_Process` / `_Ready` / `_ExitTree` callbacks
+  - `GodotPackedSceneNodeFactory` — `INodeFactory` that instantiates a Godot `PackedScene` and mounts it under a parent node
+  - `GodotJsonConverterRegistry` — one-stop registration of all Godot built-in type mappings (`Vector2`, `Vector3`, `Transform2D`, `Transform3D`, `Color`, `Rect2`, `Quaternion`, `Basis`, etc.) and DataSource converters
+  - `GodotFileSystem` refactored into three focused classes: `GodotFileOperations`, `GodotDirectoryOperations`, `GodotPathHelper`
+- **Extensive new test coverage** (40+ test classes):
+  - `AutoInitializerGuardTests` — strategy registration guard and stateless enforcement
+  - `BackgroundSessionTests` — full lifecycle of background sessions (create, process, save, load, dispose)
+  - `ConsoleTests` — console command parsing, routing, and output channel
+  - `EmptySessionManagerTests` — Null Object session manager contract
+  - `EntityAndSerializationExtendedTests` — extended entity data, node, and strategy serialization
+  - `ForegroundBackgroundContractTests` — contract parity between foreground and background sessions
+  - `JsonAndMappingsTests` — JSON codec and `TypeStringMapping` round-trips
+  - `LevelBuilderTests` — `LevelBuilder` fluent API, `Commit`, and `Build`
+  - `LifecycleRunsTests` — `SystemRun` / `ProgressRun` / `SessionRun` lifecycle state transitions
+  - `MemoryFileSystemTests` — `MemoryFileSystem` read/write/rename/delete contract
+  - `NullNodeFactoryTests` — `NullNodeFactory` and `NullNodeHandle` contract
+  - `PersistentBlackboardTests` — `PersistentBlackboard` read/write/persist contract
+  - `RandomAndStateMachine.ContainerTests` — `StateMachineContainer` create/get/persistence
+  - `RandomAndStateMachine.SessionAndAdapterTests` — session-level state machine adapter
+  - `RandomAndStateMachine.StringStackTests` — `StackStateMachine` string-key push/pop/peek
+  - `RandomNumberGeneratorTests` — XorShift128+ determinism and distribution
+  - `SaveMetaMergerTests` — multi-contributor metadata merge
+  - `SavePathPolicyContractTests` — `ISavePathPolicy` path composition contracts
+  - `SaveSystemExtendedTests` — extended save/load round-trips across all payload components
+  - `SchedulingAndTypeMappingTests` — `ActionScheduler` tick behaviour and type mapping
+  - `SessionDecouplingTests` — session isolation (independent blackboards, entity sets, state machines)
+  - `SessionManagerTests` — session manager create/get/destroy/serialize lifecycle
+  - `SndContextChangeLevelContractTests` — `ChangeLevel` contract and scene transition
+  - `SndContextContinueContractTests` — `ContinueGame` contract
+  - `SndContextDeferredExecutionTests` — deferred action scheduling and flush
+  - `SndContextFlowTests` — full new-game and load-game flow through `SndContext`
+  - `SndContextListSavesContractTests` — `ListSaves` enumeration contract
+  - `SndContextLoadGameContractTests` — `LoadGame` contract
+  - `SndContextSaveGameContractTests` — `SaveGame` contract
+  - `SndEntityAfterLoadTests` — `AfterLoad` hook invocation on deserialized entities
+  - `SndEntityAndAutoInitializerTests` — entity creation via `OrigoAutoInitializer`
+  - `SndWorldAndDiscoveryCoverageTests` — strategy discovery and `SndWorld` coverage
+  - `SpawnTemplateCommandHandlerTests` — `SpawnTemplateCommandHandler` integration
+  - `StrategyPoolAndRuntimeTests` — strategy pool reference counting and runtime integration
+  - `SystemBlackboardPersistenceTests` — system blackboard persist/restore across runs
+  - `UtilityTests` — `ConcurrentActionQueue`, `KeyValueFileParser`, and other utilities
+
+### Changed
+
+- `GodotFileSystem` decomposed into `GodotFileOperations`, `GodotDirectoryOperations`, and `GodotPathHelper` for improved separation of concerns
+- Save storage responsibility separated: `SaveStorageFacade` now coexists with the new `ISaveStorageService` / `DefaultSaveStorageService` abstraction used by the lifecycle runtime, enabling pluggable storage backends for testing and non-Godot environments
+- `SndStrategyPool` integrated with `SndStrategyManager` for per-entity lifecycle dispatch
+- `StackStateMachine` wired through `StateMachineContainer` for keyed multi-machine management
+
+---
+
+## [0.0.3] - 2026-03-31
+
+### Added
+- **DataSource abstraction system** — a new tree-based data representation layer for structured data access and conversion:
+  - `DataSourceNode`, `DataSourceNodeKind`, `DataSourceFactory`
+  - `DataSourceConverter`, `DataSourceConverterRegistry`, `IDataSourceCodec`
+  - Codecs: `JsonDataSourceCodec`, `MapDataSourceCodec`
+  - Converters: `DomainConverters`, `PrimitiveConverters`, `TypedDataConverter`
+- **Expanded console command system** — 13 new command handlers covering all major runtime operations:
+  - `AutoSaveCommandHandler` (`auto_save`)
+  - `BlackboardGetCommandHandler` (`bb_get`)
+  - `BlackboardKeysCommandHandler` (`bb_keys`)
+  - `BlackboardSetCommandHandler` (`bb_set`)
+  - `ChangeLevelCommandHandler` (`change_level`)
+  - `ClearEntitiesCommandHandler` (`clear_entities`)
+  - `ContinueGameCommandHandler` (`continue_game`)
+  - `FindEntityCommandHandler` (`find_entity`)
+  - `HelpCommandHandler` (`help`)
+  - `ListSavesCommandHandler` (`list_saves`)
+  - `LoadGameCommandHandler` (`load_game`)
+  - `SaveGameCommandHandler` (`save_game`)
+  - `ConsoleCommandHandlerBase` — abstract base class for all command handlers
+- New abstractions: `IOrigoRuntimeProvider`, `ISndSceneHost`, `IStateMachine`, `INodeHandle`
+- `OrigoJson` — unified JSON serialization utilities
+- `BlackboardSerializer` — refactored blackboard serialization
+- `WellKnownKeys` — well-known save key constants
+- `SaveMetaDataEntry`, `ISaveMetaContributor` — structured save metadata
+- `NodeMetaData`, `DataMetaData`, `SndMetaData` — explicit metadata structures for entity components
+- `TypedData` — type-aware data value wrapper
+- `StrategyIndexAttribute` — attribute for strategy indexing
+- `StateMachinePersistenceModels` — persistence model for state machines
+- `GodotDataSourceConverters`, `GodotLogger`, `GodotNodeHandle` — Godot adapter additions
+- Architecture guardrail tests (`AdapterArchitectureGuardrailTests`, `CoreArchitectureGuardrailTests`)
+- New tests: `DataSourceTests`, `ConsoleCommandExtendedTests`, `TypeStringMappingTests`
+
+### Changed
+- Refactored `ConsoleCommandParser` and `ConsoleCommandRouter` with improved command dispatching
+- `ConsoleCommandInvocation` renamed to `CommandInvocation`
+- Random module relocated to `Origo.Core/Random/RandomNumberGenerator.cs`
+- State machine refactored with new `StateMachinePersistenceModels`; `StateMachineDataKeys` replaced by `WellKnownKeys`
+- `SndSceneJsonSerializer` renamed to `SndSceneSerializer`
+- Updated README with expanded documentation
+
+### Removed
+- Legacy Godot serialization files: `GodotJsonPropertyNames`, `GodotJsonReaderStrict`, `GodotMiscConverters`, `GodotTransformConverters`, `GodotVectorConverters`
+- Old Snd JSON converters: `DataMetaDataJsonConverter`, `SndMetaDataJsonConverter`, `StrategyMetaDataJsonConverter`, `TypedDataJsonConverter` (replaced by unified converters)
+- `StateMachineStrategyEntityAdapter` (functionality integrated elsewhere)
+- `SaveStorageAndPayloadTests` (replaced with more targeted tests)
+
+---
+
+## [0.0.2] - 2026-03-30
+
+### Added
+- New abstractions: `ISndDataAccess`, `ISndNodeAccess` for typed component access on entities
+- `NullLogger` — no-op logger implementation
+- `RunDependencies` — lifecycle dependency injection container
+- `SndDefaults` — default configuration values
+- `EntryPointWorkflow`, `SaveGameWorkflow` — orchestration helpers for common game flows
+- `BclTypeNames` — BCL type name mapping for serialization
+- `KeyValueFileParser` — configuration file parser
+- `SndTemplateResolver` — entity template resolution
+- Godot adapter serialization infrastructure: `GodotEngineTypeNames`, `GodotJsonPropertyNames`, `GodotJsonReaderStrict`
+- New test coverage: `DataObserverManagerTests`, `ExtendedCoverageTests`, `StrategyPoolTypeSafetyAndExtensionTests`, `TechnicalDebtFixTests`, `SaveMetaMapCodecTests`, `SaveStorageAndPayloadTests`
+- Chinese documentation (`README.zh-CN.md`)
+- MIT License (`LICENSE`)
+- CI workflow (`.github/workflows/ci.yml`)
+- `.editorconfig` for consistent code style
+
+### Changed
+- Blackboard API: `ExportAll()` renamed to `SerializeAll()`, `ImportAll()` renamed to `DeserializeAll()`
+- `IFileSystem` extended with `Rename()` and `DeleteDirectory()` methods
+- `INodeFactory.Create()` now returns non-nullable `INodeHandle` (previously `INodeHandle?`)
+- `ISndEntity` and related interfaces updated with improved component access patterns
+- `ConsoleCommandParser` improved for robust command tokenisation
+- `TypedDataJsonConverter` and `StrategyMetaDataJsonConverter` enhanced for better type mapping
+- `Directory.Build.props` centralised project-wide build settings (nullable, analysers)
+- Project file cleaned up — duplicate `TargetFramework`/`Nullable` properties removed from `Origo.Core.csproj`
+
+### Removed
+- `IClock` abstraction — time handling delegated to the scheduler
+- `SaveFormat` — format handling simplified
+- `SaveSnapshotService` — snapshot logic integrated into `SaveStorageFacade`
+- `GodotScheduler` — scheduling moved to adapter configuration
+- Partial `SndContext` files (`ActiveSaveState`, `Entry`, `SaveFlow`) — consolidated into `SndContext.cs`
+
+### Fixed
+- Strategy pool now enforces fail-fast type checking for type safety
+
+---
+
+## [0.0.1] - 2026-03-26
+
+### Added
+- Initial release of **Origo** — a game architecture framework targeting .NET 8 with a first-party Godot 4 adapter
+- **SND entity model** — Data, Node, and Strategy component architecture for game entities
+- **Three-layer lifecycle system**: `SystemRun`, `ProgressRun`, `SessionRun`
+- **Typed blackboards** (`IBlackboard`) with `TypedData` serialization support
+- **Slot-based save system** with `SaveMetaMapCodec`, `SaveMetaMerger`, `SaveStorageFacade`, `SaveSnapshotService`
+- **Persistent blackboard** (`PersistentBlackboard`) for cross-session data persistence
+- **Stack state machine** (`StackStateMachine`, `StateMachineStrategyBase`, `StateMachineStrategyEntityAdapter`)
+- **Strategy pool** (`SndStrategyPool`) for stateless strategy management
+- **Built-in console system** with `SndCountCommandHandler` and `SpawnTemplateCommandHandler`
+- **Deterministic RNG** (`RandomNumberGenerator`) using XorShift128+ algorithm
+- **Data observer manager** (`DataObserverManager`) for reactive data-change notifications
+- **Godot 4 adapter** with file system, scheduling, serialization, and entity factory implementations
+- Core abstractions: `IBlackboard`, `IClock`, `IFileSystem`, `INodeFactory`, `IScheduler`, `ISndEntity`, `ISndSceneAccess`, `ISndStrategyAccess`, `ISndDataAccess`, `ISndNodeAccess`
+- Comprehensive test suite covering lifecycle, save/load, strategies, state machines, and serialization

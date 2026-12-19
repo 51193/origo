@@ -5,13 +5,6 @@
 ## Overview
 Display-metadata merge implementation for `meta.map`: the delegate adapter and the merger that runs the registered contributors in registration order. The contributor contract, build context, read-only blackboard adapter, and slot entry model live in [Origo.Core.Contracts/Save/Meta](../../../Origo.Core.Contracts/Save/README.md).
 
-## Included Files
-
-| File | Responsibility |
-|------|------|
-| `DelegateSaveMetaContributor.cs` | `internal` `ISaveMetaContributor` adapter for a `Func<SaveMetaBuildContext, IReadOnlyDictionary<string, string>>` delegate |
-| `SaveMetaMerger.cs` | `internal` static merge: contributor outputs in registration order, later same-name keys override earlier ones |
-
 ## Module Details
 
 ### Metadata Contribution Flow

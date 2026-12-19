@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Enumeration;
 using System.Linq;
 using Origo.Core.Abstractions.FileSystem;
 
@@ -8,13 +9,21 @@ namespace Origo.TestSupport;
 
 /// <summary>
 ///     A pure in-memory <see cref="IFileSystem" /> implementation, with no dependency on any physical
-///     file system or engine API. Shared test-support reference implementation
-///     used directly by test projects and wrapped by <see cref="TestMemoryFileSystem" />.
+///     file system or engine API.
 /// </summary>
 public sealed class MemoryFileSystem : IFileSystem
 {
     private readonly HashSet<string> _directories = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _files = new(StringComparer.Ordinal);
+
+    /// <summary>Number of times <see cref="ReadAllText" /> has been called.</summary>
+    public int ReadAllTextCallCount { get; private set; }
+
+    /// <summary>Optional hook invoked before a directory deletion to simulate I/O failures.</summary>
+    public Action<string>? BeforeDeleteDirectory { get; set; }
+
+    /// <summary>Writes a file, creating any missing parent directories.</summary>
+    public void SeedFile(string path, string content) => WriteAllText(path, content, overwrite: true);
 
     /// <inheritdoc />
     public bool Exists(string path)
@@ -36,6 +45,7 @@ public sealed class MemoryFileSystem : IFileSystem
     public string ReadAllText(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
+        ReadAllTextCallCount++;
         var normalized = Normalize(path);
         if (!_files.TryGetValue(normalized, out var content))
             throw new FileNotFoundException($"File not found: {normalized}", normalized);
@@ -90,8 +100,9 @@ public sealed class MemoryFileSystem : IFileSystem
                     continue;
             }
 
+            var fileName = file[(file.LastIndexOf('/') + 1)..];
             if (searchPattern is "*" or "*.*" ||
-                file.EndsWith(searchPattern.TrimStart('*'), StringComparison.Ordinal))
+                FileSystemName.MatchesSimpleExpression(searchPattern, fileName, ignoreCase: false))
                 yield return file;
         }
     }
@@ -173,7 +184,21 @@ public sealed class MemoryFileSystem : IFileSystem
         var src = Normalize(sourcePath).TrimEnd('/');
         var dst = Normalize(destinationPath).TrimEnd('/');
 
+        var srcIsFile = _files.ContainsKey(src);
+        var srcIsDir = DirectoryExists(src);
+        if (!srcIsFile && !srcIsDir)
+            throw new FileNotFoundException($"Source path not found: {src}", src);
+
+        if (string.Equals(src, dst, StringComparison.Ordinal))
+            return;
+
+        if (_files.ContainsKey(dst) || DirectoryExists(dst))
+            throw new IOException($"Destination path already exists: {dst}");
+
         var srcPrefix = src + "/";
+        if (srcIsDir && dst.StartsWith(srcPrefix, StringComparison.Ordinal))
+            throw new IOException($"Cannot rename directory '{src}' into a descendant of itself ('{dst}').");
+
         var filesToMove = _files.Keys
             .Where(f => f.StartsWith(srcPrefix, StringComparison.Ordinal) || f == src)
             .ToList();
@@ -195,13 +220,16 @@ public sealed class MemoryFileSystem : IFileSystem
             _directories.Add(newDir);
         }
 
-        EnsureParents(dst + "/dummy");
+        if (srcIsDir)
+            _directories.Add(dst);
+        EnsureParents(dst);
     }
 
     /// <inheritdoc />
     public void DeleteDirectory(string directoryPath)
     {
         ArgumentNullException.ThrowIfNull(directoryPath);
+        BeforeDeleteDirectory?.Invoke(directoryPath);
         var normalized = Normalize(directoryPath).TrimEnd('/');
         var prefix = normalized + "/";
 

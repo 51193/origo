@@ -36,10 +36,10 @@ public static class PathUtility
             return path.Length == 0 ? path : path[..1];
         }
 
-        // "C:\" trims to the drive-relative "C:"; keep the separator so the
-        // result stays an absolute root.
+        // "C:\" trims to the drive-relative "C:"; keep a single separator so the
+        // result stays an absolute root without extra trailing separators.
         if (trimmed.Length == 2 && trimmed[1] == ':' && char.IsLetter(trimmed[0]))
-            return path;
+            return path.Length > 2 ? path[..3] : path;
 
         return trimmed;
     }
@@ -65,36 +65,60 @@ public static class PathUtility
 
         // The traversal guard applies to every branch, including an empty
         // base (where Combine would otherwise pass the relative path
-        // through untouched) and scheme roots.
+        // through untouched) and scheme roots. Check exact path segments so
+        // legitimate names like "save.." or "foo../a.json" are not rejected.
         if (relativePath.Contains("..", StringComparison.Ordinal))
         {
             var normalized = relativePath.Replace('\\', '/');
-            if (normalized.Contains("../", StringComparison.Ordinal)
-                || normalized.EndsWith("..", StringComparison.Ordinal))
-                throw new ArgumentException(
-                    $"Relative path must not contain path traversal sequences: '{relativePath}'",
-                    nameof(relativePath));
+            foreach (var segment in normalized.Split('/'))
+            {
+                if (segment == "..")
+                    throw new ArgumentException(
+                        $"Relative path must not contain path traversal sequences: '{relativePath}'",
+                        nameof(relativePath));
+            }
         }
 
         if (basePath.Length == 0)
             return relativePath;
 
+        var trimmedRelative = relativePath.TrimStart('/', '\\');
+
         // A scheme root ("user://", "user:///") must keep its double slash;
         // trimming it would produce the invalid "user:/" prefix.
         if (TryGetSchemeRoot(basePath, out var schemeRoot))
-            return $"{schemeRoot}{relativePath.TrimStart('/')}";
-        return $"{basePath.TrimEnd('/', '\\')}/{relativePath.TrimStart('/')}";
+            return $"{schemeRoot}{trimmedRelative}";
+        return $"{basePath.TrimEnd('/', '\\')}/{trimmedRelative}";
     }
 
     /// <summary>
-    ///     Recognizes a scheme root: a non-empty scheme, "://", and only
+    ///     Recognizes a scheme prefix ("scheme://") where the scheme has at least
+    ///     two characters and contains no path separators.
+    /// </summary>
+    private static bool TryFindSchemeIndex(string path, out int schemeIndex)
+    {
+        schemeIndex = path.IndexOf("://", StringComparison.Ordinal);
+        // Require a multi-character scheme (e.g. "user://", "res://") with no
+        // preceding path separators so drive paths ("C:///") and POSIX paths
+        // containing "://" ("/tmp/a://") are not misclassified as schemes.
+        if (schemeIndex <= 1)
+            return false;
+        for (var i = 0; i < schemeIndex; i++)
+        {
+            if (path[i] is '/' or '\\')
+                return false;
+        }
+        return true;
+    }
+
+    /// <summary>
+    ///     Recognizes a scheme root: a valid scheme, "://", and only
     ///     separators after it. Extra separators are normalized away.
     /// </summary>
     private static bool TryGetSchemeRoot(string path, out string root)
     {
         root = string.Empty;
-        var schemeIndex = path.IndexOf("://", StringComparison.Ordinal);
-        if (schemeIndex <= 0)
+        if (!TryFindSchemeIndex(path, out var schemeIndex))
             return false;
         for (var index = schemeIndex + 3; index < path.Length; index++)
         {
@@ -113,11 +137,10 @@ public static class PathUtility
 
         // Scheme paths ("user://dir/file"): the scheme root "user://" is the
         // top of the hierarchy; splitting must not truncate its double slash.
-        var schemeIndex = path.IndexOf("://", StringComparison.Ordinal);
-        if (schemeIndex >= 0)
+        if (TryFindSchemeIndex(path, out var schemeIndex))
         {
             var schemeRoot = path[..(schemeIndex + 3)];
-            var rest = path[(schemeIndex + 3)..].TrimEnd('/', '\\');
+            var rest = path[(schemeIndex + 3)..].TrimStart('/', '\\').TrimEnd('/', '\\');
             if (rest.Length == 0)
                 throw new InvalidOperationException(
                     $"Path '{path}' is at root and has no parent directory.");
@@ -125,15 +148,22 @@ public static class PathUtility
             var lastSlash = Math.Max(rest.LastIndexOf('/'), rest.LastIndexOf('\\'));
             if (lastSlash < 0)
                 return schemeRoot;
-            var parent = rest[..lastSlash];
+            var parent = rest[..lastSlash].TrimEnd('/', '\\');
             return parent.Length == 0 ? schemeRoot : $"{schemeRoot}{parent}";
         }
 
         var trimmed = path.TrimEnd('/', '\\');
+        if (trimmed.Length == 0
+            || (trimmed.Length == 2 && trimmed[1] == ':' && char.IsLetter(trimmed[0])))
+        {
+            throw new InvalidOperationException(
+                $"Path '{path}' is at root and has no parent directory.");
+        }
+
         var lastSeparator = Math.Max(trimmed.LastIndexOf('/'), trimmed.LastIndexOf('\\'));
         if (lastSeparator < 0)
         {
-            if (trimmed.Length == 0 || trimmed.IndexOf(':') == trimmed.Length - 1)
+            if (trimmed.IndexOf(':') == trimmed.Length - 1)
                 throw new InvalidOperationException(
                     $"Path '{path}' is at root and has no parent directory.");
 
@@ -142,9 +172,11 @@ public static class PathUtility
 
         var parentDir = trimmed[..lastSeparator];
         if (parentDir.Length == 0)
-            throw new InvalidOperationException(
-                $"Path '{path}' is at root and has no parent directory.");
+            return trimmed[..1];
 
-        return parentDir;
+        if (parentDir.Length == 2 && parentDir[1] == ':' && char.IsLetter(parentDir[0]))
+            return trimmed[..(lastSeparator + 1)];
+
+        return NormalizeDirectoryPath(parentDir);
     }
 }

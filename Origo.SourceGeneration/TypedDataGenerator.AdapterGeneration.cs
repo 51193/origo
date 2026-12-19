@@ -58,6 +58,16 @@ public sealed partial class TypedDataGenerator
         sb.AppendLine("    }");
         sb.AppendLine();
 
+        sb.AppendLine("    [MethodImpl(MethodImplOptions.AggressiveInlining)]");
+        sb.AppendLine("    private static object? EnsureType<T>(object? value)");
+        sb.AppendLine("    {");
+        sb.AppendLine("        if (value is T)");
+        sb.AppendLine("            return value;");
+        sb.AppendLine("        if (value is null && default(T) is null)");
+        sb.AppendLine("            return null;");
+        sb.AppendLine("        throw new InvalidCastException($\"Cannot convert {(value is null ? \"null\" : $\"value of type '{value.GetType()}'\")} to '{typeof(T)}'.\");");
+        sb.AppendLine("    }");
+        sb.AppendLine();
         sb.AppendLine("    private static (long inlineBits, object? refValue)? AdapterFromObject(byte kind, object value)");
         sb.AppendLine("    {");
         sb.AppendLine("        switch (kind)");
@@ -65,7 +75,7 @@ public sealed partial class TypedDataGenerator
 
         foreach (var t in types)
         {
-            sb.AppendLine($"            case {t.KindValue}: return (0, value);");
+            sb.AppendLine($"            case {t.KindValue}: return (0, EnsureType<{t.ClrTypeName}>(value));");
         }
 
         sb.AppendLine("            default: return null;");

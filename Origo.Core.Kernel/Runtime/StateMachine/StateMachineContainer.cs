@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.ExceptionServices;
 using System.Linq;
 using Origo.Core.Abstractions.StateMachine;
@@ -56,7 +57,7 @@ internal sealed class StateMachineContainer : IStateMachineContainer
     }
 
     /// <summary>Looks up an existing state machine instance by key.</summary>
-    public bool TryGet(string machineKey, out StackStateMachine? machine) =>
+    public bool TryGet(string machineKey, [NotNullWhen(true)] out StackStateMachine? machine) =>
         _machines.TryGetValue(machineKey, out machine);
 
     /// <summary>
@@ -70,9 +71,9 @@ internal sealed class StateMachineContainer : IStateMachineContainer
         if (!_machines.TryGetValue(machineKey, out var sm))
             throw new InvalidOperationException(
                 $"State machine '{machineKey}' does not exist in the container.");
-        sm.Dispose();
         _machines.Remove(machineKey);
         _machineOrder.Remove(machineKey);
+        sm.Dispose();
     }
 
     /// <summary>
@@ -108,7 +109,19 @@ internal sealed class StateMachineContainer : IStateMachineContainer
 
     /// <summary>Pops all state machine stacks at runtime, one by one.</summary>
     public void PopAllRuntime()
-        => ForEachMachine(sm => { while (sm.TryPopRuntime(out _)) { } });
+        => ForEachMachine(static sm =>
+        {
+            var initialDepth = sm.Snapshot().Count;
+            var maxPops = Math.Max(64, initialDepth * 4 + 16);
+            var pops = 0;
+            while (sm.TryPopRuntime(out _))
+            {
+                if (++pops > maxPops)
+                    throw new InvalidOperationException(
+                        $"State machine '{sm.MachineKey}' did not converge after {maxPops} runtime pops: " +
+                        "an OnPopRuntime hook keeps pushing states without terminating.");
+            }
+        });
 
     /// <summary>
     ///     Pops all state machine stacks during the quit process, one by one.
@@ -130,8 +143,20 @@ internal sealed class StateMachineContainer : IStateMachineContainer
             {
                 // Snapshot before the hook: a throwing hook may have pushed or
                 // popped levels, and force-removing the current top would then
-                // re-run the same failing level forever or skip a hook.
-                var beforePop = sm.Snapshot();
+                // re-run the same failing level forever or skip a hook. Guard
+                // Snapshot() inside try/catch so a machine disposed mid-teardown
+                // cannot abort remaining machines' quit hooks.
+                IReadOnlyList<string> beforePop;
+                try
+                {
+                    beforePop = sm.Snapshot();
+                }
+                catch (Exception snapshotEx)
+                {
+                    failures.Add(snapshotEx);
+                    break;
+                }
+
                 bool popped;
                 try
                 {
@@ -162,12 +187,22 @@ internal sealed class StateMachineContainer : IStateMachineContainer
                 if (!popped)
                     break;
 
-                // A hook may push a level and return normally: TryPopCore then
-                // removes that pushed level, reports success, and the original
-                // stack never shrinks. Detect the no-progress iteration and drop
-                // the level identified by the pre-hook snapshot instead, so the
-                // loop always terminates.
-                if (sm.Snapshot().Count < beforePop.Count)
+                // A hook may push replacement levels and return normally, so
+                // the stack never shrinks. Detect the no-progress iteration and
+                // drop the level identified by the pre-hook snapshot instead, so
+                // the loop always terminates.
+                IReadOnlyList<string> afterPop;
+                try
+                {
+                    afterPop = sm.Snapshot();
+                }
+                catch (Exception snapshotEx)
+                {
+                    failures.Add(snapshotEx);
+                    break;
+                }
+
+                if (afterPop.Count < beforePop.Count)
                     continue;
 
                 try
@@ -280,7 +315,18 @@ internal sealed class StateMachineContainer : IStateMachineContainer
         catch
         {
             foreach (var sm in newMachines.Values)
-                sm.Dispose();
+            {
+                try
+                {
+                    sm.Dispose();
+                }
+                catch
+                {
+                    // Best-effort rollback: never mask the original validation/creation failure
+                    // or skip releasing remaining newly created machines.
+                }
+            }
+
             throw;
         }
 
@@ -301,16 +347,29 @@ internal sealed class StateMachineContainer : IStateMachineContainer
             _machines[key] = newMachines[key];
         }
 
+        Exception? firstFailure = null;
         foreach (var sm in oldMachines.Values)
-            sm.Dispose();
+        {
+            try
+            {
+                sm.Dispose();
+            }
+            catch (Exception ex)
+            {
+                firstFailure ??= ex;
+            }
+        }
+
+        if (firstFailure is not null)
+            ExceptionDispatchInfo.Capture(firstFailure).Throw();
     }
 
     private IEnumerable<StackStateMachine> EnumerateMachinesInInsertionOrder()
     {
-        foreach (var key in _machineOrder)
+        foreach (var key in _machineOrder.ToArray())
         {
             if (!_machines.TryGetValue(key, out var sm))
-                throw new InvalidOperationException($"StateMachineContainer order contains missing key '{key}'.");
+                continue;
             yield return sm;
         }
     }
@@ -318,7 +377,7 @@ internal sealed class StateMachineContainer : IStateMachineContainer
     IStateMachine IStateMachineContainer.CreateOrGet(string machineKey, string pushStrategyIndex, string popStrategyIndex)
         => CreateOrGet(machineKey, pushStrategyIndex, popStrategyIndex);
 
-    bool IStateMachineContainer.TryGet(string machineKey, out IStateMachine? machine)
+    bool IStateMachineContainer.TryGet(string machineKey, [NotNullWhen(true)] out IStateMachine? machine)
     {
         var result = _machines.TryGetValue(machineKey, out var sm);
         machine = sm;

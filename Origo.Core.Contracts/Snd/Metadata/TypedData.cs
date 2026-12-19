@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.CompilerServices;
+using System.Threading;
 
 namespace Origo.Core.Snd.Metadata;
 
@@ -40,7 +41,7 @@ public readonly partial struct TypedData : IEquatable<TypedData>
         get
         {
             if (_kind == UnregisteredKind) return _ref?.GetType() ?? typeof(object);
-            return KindTypeMap[_kind] ?? typeof(object);
+            return Volatile.Read(ref KindTypeMap[_kind]) ?? typeof(object);
         }
     }
 
@@ -95,18 +96,17 @@ public readonly partial struct TypedData : IEquatable<TypedData>
             throw new ArgumentOutOfRangeException(nameof(kind), kind,
                 $"Kind {UnregisteredKind} is the reserved UnregisteredKind sentinel and cannot be registered.");
         ArgumentNullException.ThrowIfNull(type);
-        var existing = KindTypeMap[kind];
+        var existing = Interlocked.CompareExchange(ref KindTypeMap[kind], type, null);
         if (existing is not null && existing != type)
             throw new InvalidOperationException(
                 $"TypedData kind {kind} is already registered to '{existing.FullName}'; " +
                 $"cannot register '{type.FullName}' to the same kind. " +
                 "Adapter layers must use non-overlapping kind ranges (see SndInlineTypesAttribute StartKind).");
-        KindTypeMap[kind] = type;
     }
 
     /// <summary>
     ///     Value equality: same kind, and equal reference values or equal
-    ///     inline bits.
+    ///     inline bits (with IEEE-754 signed zeros normalized).
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool Equals(TypedData other)
@@ -115,7 +115,7 @@ public readonly partial struct TypedData : IEquatable<TypedData>
         if (_kind == 0) return true;
         if (_ref is not null || other._ref is not null)
             return Equals(_ref, other._ref);
-        return _inlineBits == other._inlineBits;
+        return CanonicalizeInlineBits(_kind, _inlineBits) == CanonicalizeInlineBits(other._kind, other._inlineBits);
     }
 
     /// <summary>Value equality against another boxed <see cref="TypedData" />.</summary>
@@ -124,7 +124,32 @@ public readonly partial struct TypedData : IEquatable<TypedData>
 
     /// <summary>Combined hash of the kind, inline bits, and reference value.</summary>
     public override int GetHashCode() =>
-        HashCode.Combine(_kind, _inlineBits, _ref);
+        HashCode.Combine(_kind, CanonicalizeInlineBits(_kind, _inlineBits), _ref);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static long CanonicalizeInlineBits(byte kind, long bits)
+    {
+        if (kind == KindMap.Single)
+        {
+            var raw = unchecked((int)bits);
+            if (raw == int.MinValue)
+                return 0;
+            if (float.IsNaN(BitConverter.Int32BitsToSingle(raw)))
+                return BitConverter.SingleToInt32Bits(float.NaN);
+            return bits;
+        }
+
+        if (kind == KindMap.Double)
+        {
+            if (bits == long.MinValue)
+                return 0;
+            if (double.IsNaN(BitConverter.Int64BitsToDouble(bits)))
+                return BitConverter.DoubleToInt64Bits(double.NaN);
+            return bits;
+        }
+
+        return bits;
+    }
 
     /// <summary>Value equality operator.</summary>
     public static bool operator ==(TypedData left, TypedData right) =>

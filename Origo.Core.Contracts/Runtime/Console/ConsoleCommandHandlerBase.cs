@@ -23,13 +23,26 @@ public abstract class ConsoleCommandHandlerBase : IConsoleCommandHandler
     public abstract int MaxPositionalArgs { get; }
 
     /// <summary>
-    ///     Validates the positional argument count against the declared bounds
-    ///     and delegates to <see cref="ExecuteCore" />.
+    ///     Whether this handler accepts named (<c>key=value</c>) arguments.
+    ///     Defaults to <c>false</c>; commands that do not opt in reject any
+    ///     unexpected named arguments instead of ignoring them.
+    /// </summary>
+    protected virtual bool AllowNamedArgs => false;
+
+    /// <summary>
+    ///     Validates the positional argument count and named-argument allowance
+    ///     against the declared bounds, then delegates to <see cref="ExecuteCore" />.
     /// </summary>
     public bool TryExecute(CommandInvocation invocation, IConsoleOutputChannel outputChannel, out string? errorMessage)
     {
         ArgumentNullException.ThrowIfNull(invocation);
         ArgumentNullException.ThrowIfNull(outputChannel);
+
+        if (!AllowNamedArgs && invocation.NamedArgs.Count > 0)
+        {
+            errorMessage = $"{ConsoleMessages.InvalidArgumentCount} {HelpText}";
+            return false;
+        }
 
         var count = invocation.PositionalArgs.Count;
 

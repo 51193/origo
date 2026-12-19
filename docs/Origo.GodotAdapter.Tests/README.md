@@ -13,7 +13,7 @@ Since `GodotAdapter` links `GodotSharp`, **any native Godot engine call (includi
 - `GodotNodeHandle.cs`, `GodotPackedSceneNodeFactory.cs` (require live engine nodes/resources)
 - `CameraViewCommandHandler.cs` (`ExecuteCore` starts with `Engine.GetMainLoop()`)
 
-To keep the exclusion surface minimal, entity-collection orchestration (add/remove, lookup, staged batch recovery rollback, frame iteration with mutation detection, kill marking) is extracted into pure-C# `SndEntityCollection<T>` (`Origo.GodotAdapter/Snd/SndEntityCollection.cs`) and unit-tested directly; generated `TypedData` accessors for every registered Godot type are covered parametrically by `GodotTypedDataGeneratedCoverageTests`. Coverlet enforces ≥ 90% total line coverage (`Threshold=90`, `ThresholdStat=total`) over all non-excluded `[Origo.GodotAdapter]*` files, while engine-dependent files are verified inside a real `godot --headless` runtime by [Origo.GodotAdapter.Integration.Tests](../Origo.GodotAdapter.Integration.Tests/README.md).
+To keep the exclusion surface minimal, entity-collection orchestration (add/remove, lookup, staged batch recovery rollback, frame iteration with mutation detection, kill marking) is extracted into pure-C# `SndEntityCollection<T>` (`Origo.GodotAdapter/Snd/SndEntityCollection.cs`) and unit-tested directly; generated `TypedData` accessors for every registered Godot type are covered parametrically by `GodotTypedDataGeneratedCoverageTests`. Coverlet enforces ≥ 90% minimum line coverage (`Threshold=90`, `ThresholdStat=minimum`, centralized in `Directory.Test.props`) over all non-excluded `[Origo.GodotAdapter]*` files, while engine-dependent files are verified inside a real `godot --headless` runtime by [Origo.GodotAdapter.Integration.Tests](../Origo.GodotAdapter.Integration.Tests/README.md).
 
 ## Test Layers
 
@@ -26,7 +26,7 @@ To keep the exclusion surface minimal, entity-collection orchestration (add/remo
 
 | Test Directory | Verification Focus | Owning Production Docs |
 |----------------|--------------------|------------------------|
-| `Architecture/` | Adapter `SndContext` role-interface completeness, `ISessionManager` lifecycle path, `CommandHandlerBase` public visibility, `GodotSndEntity` internal lifecycle sealing, `GodotSndManager` write-path sealing, `_camelCase` private fields, shell API classification completeness, no kernel types in public adapter signatures | [GodotAdapter](../Origo.GodotAdapter/README.md), [Shell API Classification](../architecture/shell-api-classification.md) |
+| `Architecture/` | Adapter `SndContext` role-interface completeness, `ISessionManager` lifecycle path, `CommandHandlerBase` public visibility, `GodotSndEntity` internal lifecycle sealing, `GodotSndManager` write-path sealing, `_camelCase` private fields, no kernel types in public adapter signatures | [GodotAdapter](../Origo.GodotAdapter/README.md), [Shell API Baseline](../architecture/shell-api-baseline.md) |
 | `Snd/` | `SndEntityCollection<T>` CRUD, snapshot iteration, mutation-during-process rejection, staged batch recovery rollback, assembly-load `TypedData` kind registration, `SndEntityNodeExtensions` (`GetNativeNode` / `GetNodeFromSnd<T>`), `GodotPackedSceneNodeFactory` constructor guard | [GodotAdapter/Snd](../Origo.GodotAdapter/Snd/README.md) |
 | `Console/` | `press_button`, `camera_view`, and `tree_debug` validation/guards, `CommandHandlerBase` argument bounds, `ProjectionHelper` world-to-screen frustum and behind-camera math | [GodotAdapter/Console](../Origo.GodotAdapter/Console/README.md) |
 | `FileSystem/` | `GodotFileSystem` `res://` / `user://` path combination and parent-directory delegation to `PathUtility` | [GodotAdapter/FileSystem](../Origo.GodotAdapter/FileSystem/README.md) |
@@ -36,7 +36,7 @@ To keep the exclusion surface minimal, entity-collection orchestration (add/remo
 
 ## Local Test Support Facilities (`TestSupport/`)
 
-Common doubles (`TestLogger`, `PerfReporter`, `TestMemoryFileSystem`, etc.) are referenced from [Origo.TestSupport](../Origo.TestSupport/README.md). `Origo.GodotAdapter.Tests/TestSupport/` defines four adapter-local helpers in the flat `Origo.GodotAdapter.Tests` namespace — note the deliberate contract divergences from shared `Origo.TestSupport` types:
+Common doubles (`TestLogger`, `PerfReporter`, `MemoryFileSystem`, etc.) are referenced from [Origo.TestSupport](../Origo.TestSupport/README.md). `Origo.GodotAdapter.Tests/TestSupport/` defines four adapter-local helpers in the flat `Origo.GodotAdapter.Tests` namespace — note the deliberate contract divergences from shared `Origo.TestSupport` types:
 
 | Facility | Type | Purpose & Contract Divergence |
 |----------|------|-------------------------------|

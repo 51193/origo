@@ -358,7 +358,7 @@ public sealed class BalanceRegressionTests
 
         // A7: Shared draft reroll pool + A10 Bloodstone unswappable + A14 Boss Phase-2 mechanic via live OrigoHost.
         using var host = CreateBattleHost("ascension-mechanics-e2e");
-        host.Context.State.Blackboard.SystemBlackboard.SetValue(Match3Keys.SystemAscensionKey, 14);
+        host.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemAscensionKey, 14);
         var session = host.Runtime.SessionManager.ForegroundSession!;
         var board = session.FindByName(Match3Keys.BoardEntityName)!;
         var battle = session.FindByName(Match3Keys.BattleEntityName)!;
@@ -386,7 +386,7 @@ public sealed class BalanceRegressionTests
     public void Ascension8And10_DoubleLayerCurseCracksAndBloodstoneShattersForGoldAndCd()
     {
         using var host = CreateBattleHost("a8-a10-board-test");
-        host.Context.State.Blackboard.SystemBlackboard.SetValue(Match3Keys.SystemAscensionKey, 10);
+        host.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemAscensionKey, 10);
         var session = host.Runtime.SessionManager.ForegroundSession!;
         var board = session.FindByName(Match3Keys.BoardEntityName)!;
         var battle = session.FindByName(Match3Keys.BattleEntityName)!;
@@ -646,7 +646,7 @@ public sealed class BalanceRegressionTests
 
     internal static OrigoHost CreateBattleHost(string seed = "balance-test-seed")
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.WriteAllText("/entry/entry.json",
             """
             {

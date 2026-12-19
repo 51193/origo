@@ -1,6 +1,7 @@
 using System;
 using Godot;
 using Origo.Match3Demo.Logic;
+using static Origo.Match3Demo.GodotResourceCache;
 
 namespace Origo.Match3Demo;
 
@@ -36,10 +37,32 @@ public static class GemMeshLibrary
     private static Mesh? _shardMesh;
     private static readonly System.Collections.Generic.Dictionary<string, Texture2D?> _gemTextureCache = new(StringComparer.Ordinal);
 
+    /// <summary>Releases all statically cached gemstone meshes and textures.</summary>
+    public static void ClearCache()
+    {
+        for (var i = 0; i < _gemMeshCache.Length; i++)
+            Release(ref _gemMeshCache[i]);
+        Release(ref _colorBombCoreMesh);
+        Release(ref _lineHPrimaryMesh);
+        Release(ref _lineHSecondaryMesh);
+        Release(ref _lineVPrimaryMesh);
+        Release(ref _lineVSecondaryMesh);
+        Release(ref _bombPrimaryMesh);
+        Release(ref _bombSecondaryMesh);
+        Release(ref _colorRingPrimaryMesh);
+        Release(ref _colorRingSecondaryMesh);
+        Release(ref _selectionRingMesh);
+        Release(ref _curseCageMesh);
+        Release(ref _shardMesh);
+
+        ClearDictionary(_gemTextureCache);
+    }
+
     /// <summary>Loads and caches a Style B ornate relic medallion texture from <c>res://Assets/Gems/</c>.</summary>
     public static Texture2D? LoadGemTexture(string fileName)
     {
-        if (_gemTextureCache.TryGetValue(fileName, out var cached))
+        if (_gemTextureCache.TryGetValue(fileName, out var cached)
+            && (cached is null || GodotObject.IsInstanceValid(cached)))
             return cached;
 
         var resPath = $"res://Assets/Gems/{fileName}";
@@ -96,49 +119,51 @@ public static class GemMeshLibrary
     public static Mesh GetGemMesh(int colorIndex)
     {
         var idx = ((colorIndex % _palette.Length) + _palette.Length) % _palette.Length;
-        return _gemMeshCache[idx] ??= idx switch
+        return GetOrCreate(ref _gemMeshCache[idx], () => idx switch
         {
             0 => BuildRubyOctagonCut(),
             1 => BuildSapphireBrilliantCut(),
             2 => BuildEmeraldHexCrystal(),
             3 => BuildTopazRadiantDiamond(),
             _ => BuildAmethystFacetedTear()
-        };
+        });
     }
 
     /// <summary>Returns the faceted icosahedron core mesh used by <see cref="SpecialKind.ColorBomb" />.</summary>
-    public static Mesh GetColorBombCoreMesh() => _colorBombCoreMesh ??= BuildIcosahedron(0.41f);
+    public static Mesh GetColorBombCoreMesh() =>
+        GetOrCreate(ref _colorBombCoreMesh, static () => BuildIcosahedron(0.41f));
 
     /// <summary>Returns the cached shard mesh used for gem shatter bursts.</summary>
-    public static Mesh GetShardMesh() => _shardMesh ??= BuildOctahedron(0.14f, 0.22f, 0.12f);
+    public static Mesh GetShardMesh() =>
+        GetOrCreate(ref _shardMesh, static () => BuildOctahedron(0.14f, 0.22f, 0.12f));
 
     /// <summary>Returns the glowing selection ring mesh.</summary>
-    public static Mesh GetSelectionRingMesh() => _selectionRingMesh ??= new TorusMesh
+    public static Mesh GetSelectionRingMesh() => GetOrCreate(ref _selectionRingMesh, static () => new TorusMesh
     {
         InnerRadius = 0.45f,
         OuterRadius = 0.52f,
         Rings = 28,
         RingSegments = 12
-    };
+    });
 
     /// <summary>Returns the crossed dark-violet cursed iron cage mesh for locked gems.</summary>
-    public static Mesh GetCurseCageMesh() => _curseCageMesh ??= BuildCurseCageMesh();
+    public static Mesh GetCurseCageMesh() => GetOrCreate(ref _curseCageMesh, BuildCurseCageMesh);
 
     /// <summary>Returns primary and secondary ornament meshes for a special tile.</summary>
     public static (Mesh? Primary, Mesh? Secondary) GetSpecialOrnamentMeshes(SpecialKind special) => special switch
     {
         SpecialKind.LineH => (
-            _lineHPrimaryMesh ??= BuildLineArrowsMesh(horizontal: true),
-            _lineHSecondaryMesh ??= BuildLineRailsMesh(horizontal: true)),
+            GetOrCreate(ref _lineHPrimaryMesh, static () => BuildLineArrowsMesh(horizontal: true)),
+            GetOrCreate(ref _lineHSecondaryMesh, static () => BuildLineRailsMesh(horizontal: true))),
         SpecialKind.LineV => (
-            _lineVPrimaryMesh ??= BuildLineArrowsMesh(horizontal: false),
-            _lineVSecondaryMesh ??= BuildLineRailsMesh(horizontal: false)),
+            GetOrCreate(ref _lineVPrimaryMesh, static () => BuildLineArrowsMesh(horizontal: false)),
+            GetOrCreate(ref _lineVSecondaryMesh, static () => BuildLineRailsMesh(horizontal: false))),
         SpecialKind.Bomb3x3 => (
-            _bombPrimaryMesh ??= BuildBombCageMesh(),
-            _bombSecondaryMesh ??= BuildBombStudsMesh()),
+            GetOrCreate(ref _bombPrimaryMesh, BuildBombCageMesh),
+            GetOrCreate(ref _bombSecondaryMesh, BuildBombStudsMesh)),
         SpecialKind.ColorBomb => (
-            _colorRingPrimaryMesh ??= new TorusMesh { InnerRadius = 0.43f, OuterRadius = 0.50f, Rings = 28, RingSegments = 12 },
-            _colorRingSecondaryMesh ??= new TorusMesh { InnerRadius = 0.48f, OuterRadius = 0.53f, Rings = 28, RingSegments = 10 }),
+            GetOrCreate(ref _colorRingPrimaryMesh, static () => new TorusMesh { InnerRadius = 0.43f, OuterRadius = 0.50f, Rings = 28, RingSegments = 12 }),
+            GetOrCreate(ref _colorRingSecondaryMesh, static () => new TorusMesh { InnerRadius = 0.48f, OuterRadius = 0.53f, Rings = 28, RingSegments = 10 })),
         _ => (null, null)
     };
 

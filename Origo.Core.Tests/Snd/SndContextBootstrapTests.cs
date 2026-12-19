@@ -45,14 +45,14 @@ public class SndContextBootstrapTests
         ctx.Bootstrap();
 
         Assert.False(ctx.Lifecycle.IsBootstrapCompleted);
-        Assert.False(ctx.Deferred.IsPersistenceIdle);
-        Assert.Equal(1, ctx.Deferred.GetPendingPersistenceRequestCount());
+        Assert.False(ctx.RuntimeFacet.IsPersistenceIdle);
+        Assert.Equal(1, ctx.RuntimeFacet.GetPendingPersistenceRequestCount());
 
         ctx.FlushFrame();
 
         Assert.True(ctx.Lifecycle.IsBootstrapCompleted);
-        Assert.True(ctx.Deferred.IsPersistenceIdle);
-        Assert.Equal(0, ctx.Deferred.GetPendingPersistenceRequestCount());
+        Assert.True(ctx.RuntimeFacet.IsPersistenceIdle);
+        Assert.Equal(0, ctx.RuntimeFacet.GetPendingPersistenceRequestCount());
     }
 
     [Fact]
@@ -64,8 +64,8 @@ public class SndContextBootstrapTests
         Assert.Throws<FileNotFoundException>(() => ctx.FlushFrame());
 
         Assert.False(ctx.Lifecycle.IsBootstrapCompleted);
-        Assert.True(ctx.Deferred.IsPersistenceIdle);
-        Assert.Equal(0, ctx.Deferred.GetPendingPersistenceRequestCount());
+        Assert.True(ctx.RuntimeFacet.IsPersistenceIdle);
+        Assert.Equal(0, ctx.RuntimeFacet.GetPendingPersistenceRequestCount());
     }
 
     [Fact]
@@ -175,7 +175,7 @@ public class SndContextBootstrapTests
     public void Bootstrap_WhenSceneHostTopologyUnbound_Throws()
     {
         var logger = new TestLogger();
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var tm = new TypeStringMapping();
         var host = new FullMemorySndSceneHost(logger);
         host.BindWorld(TestFactory.CreateSndWorld(tm, logger, fs));
@@ -195,7 +195,7 @@ public class SndContextBootstrapTests
     public void Bootstrap_AfterUnboundHostFailure_CannotBeRetried()
     {
         var logger = new TestLogger();
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var tm = new TypeStringMapping();
         var host = new FullMemorySndSceneHost(logger);
         host.BindWorld(TestFactory.CreateSndWorld(tm, logger, fs));
@@ -286,7 +286,7 @@ public class SndContextBootstrapTests
     // ── Helpers ────────────────────────────────────────────────────────
 
     private static SndContext CreateBootstrapContext(
-        out TestMemoryFileSystem fs,
+        out MemoryFileSystem fs,
         bool autoDiscover = false,
         string? templateMapPath = null,
         Action<DataSourceConverterRegistry>? configureConverters = null,
@@ -296,7 +296,7 @@ public class SndContextBootstrapTests
         var host = new TestSndSceneHost();
         var tm = new TypeStringMapping();
         var bb = new Blackboard.Blackboard();
-        fs = new TestMemoryFileSystem();
+        fs = new MemoryFileSystem();
         var io = TestFactory.CreateIoGateway(fs);
         var metaAccess = TestFactory.CreateFileMetaAccess(fs);
         var pathResolver = TestFactory.CreatePathResolver(fs);

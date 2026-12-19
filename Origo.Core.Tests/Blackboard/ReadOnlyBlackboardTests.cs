@@ -1,15 +1,14 @@
-using System;
-using System.Collections.Generic;
+using Origo.Core.Abstractions.Blackboard;
 using Origo.Core.Save.Meta;
-using Origo.Core.Snd.Metadata;
 using Xunit;
 
 namespace Origo.Core.Tests;
 
 /// <summary>
-///     Covers the read-only blackboard facade used by save-meta contexts: reads
-///     delegate to the wrapped blackboard (including the found-null nullable
-///     contract) and every mutation fails fast.
+///     Covers the read-only blackboard projection used by save-meta contexts:
+///     reads delegate to the wrapped blackboard (including the found-null
+///     nullable contract) and the projection does not implement
+///     <see cref="IBlackboard" />, preventing mutation even via downcast.
 /// </summary>
 public class ReadOnlyBlackboardTests
 {
@@ -29,18 +28,16 @@ public class ReadOnlyBlackboardTests
         Assert.Equal(7, readOnly.TryGet<int>("score").value);
         Assert.False(readOnly.TryGet<int>("missing").found);
         Assert.False(readOnly.TryGet<long>("score").found);
+        Assert.True(readOnly.ContainsKey("score"));
         Assert.Contains("score", readOnly.GetKeys());
         Assert.True(readOnly.SerializeAll().ContainsKey("score"));
     }
 
     [Fact]
-    public void ReadOnlyBlackboard_MutationsThrow()
+    public void ReadOnlyBlackboard_CannotBeDowncastToMutableBlackboard()
     {
-        var readOnly = new ReadOnlyBlackboard(new Blackboard.Blackboard());
+        IReadOnlyBlackboard readOnly = new ReadOnlyBlackboard(new Blackboard.Blackboard());
 
-        Assert.Throws<InvalidOperationException>(() => readOnly.SetValue("x", 1));
-        Assert.Throws<InvalidOperationException>(() => readOnly.Clear());
-        Assert.Throws<InvalidOperationException>(
-            () => readOnly.DeserializeAll(new Dictionary<string, TypedData>()));
+        Assert.False(readOnly is IBlackboard);
     }
 }

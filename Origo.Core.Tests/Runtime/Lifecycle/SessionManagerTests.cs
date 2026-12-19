@@ -523,7 +523,7 @@ public class SessionManagerTests
         ctx.Runtime.SndWorld.RegisterStrategy(() => new ThrowingBeforeQuitStrategy());
         SetupForegroundSession(ctx);
 
-        var manager = ctx.Runtime.SessionManager;
+        var manager = (SessionManager)ctx.EnsureProgressRun().SessionManager;
         var logger = (TestLogger)ctx.Runtime.Logger;
 
         // Both background sessions use FullMemorySndSceneHost, whose entities
@@ -536,7 +536,7 @@ public class SessionManagerTests
         // Both session disposals fail; Clear must still remove every session,
         // rethrow the first failure, and log the later failure.
         var ex = Assert.Throws<InvalidOperationException>(() =>
-            ((SessionManager)manager).Clear());
+            manager.Clear());
         Assert.Contains("bg1_probe boom", ex.Message, StringComparison.Ordinal);
 
         Assert.Empty(manager.Keys);
@@ -568,11 +568,11 @@ public class SessionManagerTests
             DataMetaData = new DataMetaData()
         };
 
-    private static (SndContext ctx, TestMemoryFileSystem fs) CreateContext()
+    private static (SndContext ctx, MemoryFileSystem fs) CreateContext()
     {
         var logger = new TestLogger();
         var host = new TestSndSceneHost();
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("res://entry/entry.json", "{ \"levels\": { \"main_menu\": { \"snd_scene\": \"res://levels/main_menu.json\" } }, \"main_menu_level\": \"main_menu\" }");
         fs.SeedFile("res://levels/main_menu.json", "[]"); ;
         var dataSourceIo = DataSourceFactory.CreateDefaultIoGateway(fs);

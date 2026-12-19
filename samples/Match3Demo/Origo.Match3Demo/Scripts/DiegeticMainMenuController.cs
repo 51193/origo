@@ -307,7 +307,7 @@ public partial class DiegeticMainMenuController : Node
 
     private void SyncPreferencesFromBlackboard()
     {
-        var sysBb = _entry.Context.State.Blackboard.SystemBlackboard;
+        var sysBb = _entry.Context.State.SystemBlackboard;
         var (foundLang, savedLang) = sysBb.TryGet<string>(Match3Keys.SystemLangKey);
         var nextLang = foundLang && savedLang is not null &&
             (string.Equals(savedLang, Match3Loc.LangEn, StringComparison.OrdinalIgnoreCase) ||
@@ -929,7 +929,7 @@ public partial class DiegeticMainMenuController : Node
     private void SelectAscension(int level)
     {
         _ascension = Match3Balance.ClampAscension(level);
-        _entry.Context.State.Blackboard.SystemBlackboard.SetValue(Match3Keys.SystemAscensionKey, _ascension);
+        _entry.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemAscensionKey, _ascension);
         Match3EffectsController.TargetAscension = _ascension;
         _astrolabeSpinBoost = 1.0f;
         var pitch = 0.84f + 0.30f * (_ascension / (float)Match3Keys.MaxAscensionLevel);
@@ -1098,7 +1098,7 @@ public partial class DiegeticMainMenuController : Node
                 _lang = string.Equals(_lang, Match3Loc.LangZh, StringComparison.Ordinal)
                     ? Match3Loc.LangEn
                     : Match3Loc.LangZh;
-                _entry.Context.State.Blackboard.SystemBlackboard.SetValue(Match3Keys.SystemLangKey, _lang);
+                _entry.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemLangKey, _lang);
                 _quillDipTimer = 0.55f;
                 Match3AudioManager.Play(Match3Sfx.PaperRustle, 1.15f);
                 RefreshLocalizedLabels();

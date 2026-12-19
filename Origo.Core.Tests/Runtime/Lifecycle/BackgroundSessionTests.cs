@@ -18,7 +18,7 @@ namespace Origo.Core.Tests;
 /// <summary>
 ///     Tests for background <see cref="ISessionRun" /> (created via
 ///     <see cref="ISessionManager.CreateBackgroundSession" />), <see cref="FullMemorySndSceneHost" />,
-///     <see cref="NullNodeFactory" />, and <see cref="TestMemoryFileSystem" />.
+///     <see cref="NullNodeFactory" />, and <see cref="MemoryFileSystem" />.
 ///     Tests prefer the <see cref="ISndSceneHost" /> interface; concrete
 ///     <see cref="FullMemorySndSceneHost" /> is only used where its extra methods
 ///     (ProcessAll, DeadByName) are under test.
@@ -88,10 +88,10 @@ public class BackgroundSessionTests
 
         using var bg = (SessionRun)ctx.Runtime.SessionManager.CreateBackgroundSession("bg", "bg");
 
-        ctx.Blackboard.ProgressBlackboard!.SetValue("shared_key", 42);
+        ctx.StateFacet.ProgressBlackboard!.SetValue("shared_key", 42);
 
         // Background session shares the same ProgressBlackboard via SndContext.
-        var (found, value) = ctx.Blackboard.ProgressBlackboard!.TryGet<int>("shared_key");
+        var (found, value) = ctx.StateFacet.ProgressBlackboard!.TryGet<int>("shared_key");
         Assert.True(found);
         Assert.Equal(42, value);
     }
@@ -102,9 +102,9 @@ public class BackgroundSessionTests
         var (ctx, _) = CreateForegroundContext();
 
         using var bg = (SessionRun)ctx.Runtime.SessionManager.CreateBackgroundSession("bg", "bg");
-        ctx.Blackboard.ProgressBlackboard!.SetValue("from_bg", "hello");
+        ctx.StateFacet.ProgressBlackboard!.SetValue("from_bg", "hello");
 
-        var (found, value) = ctx.Blackboard.ProgressBlackboard!.TryGet<string>("from_bg");
+        var (found, value) = ctx.StateFacet.ProgressBlackboard!.TryGet<string>("from_bg");
         Assert.True(found);
         Assert.Equal("hello", value);
     }
@@ -409,8 +409,8 @@ public class BackgroundSessionTests
         bg.SessionBlackboard.SetValue("patrol_route", "north");
 
         // Write to ProgressBlackboard (shared with foreground).
-        ctx.Blackboard.ProgressBlackboard!.SetValue("generated_level_ready", true);
-        var (ready, _) = ctx.Blackboard.ProgressBlackboard!.TryGet<bool>("generated_level_ready");
+        ctx.StateFacet.ProgressBlackboard!.SetValue("generated_level_ready", true);
+        var (ready, _) = ctx.StateFacet.ProgressBlackboard!.TryGet<bool>("generated_level_ready");
         Assert.True(ready);
 
         // Save via ISndContext.
@@ -728,7 +728,7 @@ public class BackgroundSessionTests
         Assert.True(payload.Levels.ContainsKey("bg_level"));
 
         // Session topology should be persisted in progress blackboard.
-        var (found, bgIds) = ctx.Blackboard.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology);
+        var (found, bgIds) = ctx.StateFacet.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology);
         Assert.True(found);
         Assert.Contains("bg1=bg_level", bgIds);
     }
@@ -772,7 +772,7 @@ public class BackgroundSessionTests
         var (ctx, _) = CreateForegroundContext();
 
         // Set a stale but valid topology value (includes foreground + stale background).
-        ctx.Blackboard.ProgressBlackboard!.SetValue(
+        ctx.StateFacet.ProgressBlackboard!.SetValue(
             WellKnownKeys.SessionTopology,
             $"{ISessionManager.ForegroundKey}=test_level=false,stale=old=false");
 
@@ -780,7 +780,7 @@ public class BackgroundSessionTests
         ctx.FlushFrame();
 
         // SessionTopology should always include foreground session.
-        var (found, bgIds) = ctx.Blackboard.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology);
+        var (found, bgIds) = ctx.StateFacet.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology);
         Assert.True(found);
         Assert.Contains($"{ISessionManager.ForegroundKey}=test_level=false", bgIds);
 
@@ -799,7 +799,7 @@ public class BackgroundSessionTests
         ctx.Save.RequestSaveGame("save_sync_test");
         ctx.FlushFrame();
 
-        var (found, bgIds) = ctx.Blackboard.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology);
+        var (found, bgIds) = ctx.StateFacet.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology);
         Assert.True(found);
         Assert.Contains("bg_sync=bg_sync_level=true", bgIds);
         Assert.Contains("bg_nosync=bg_nosync_level=false", bgIds);
@@ -831,7 +831,7 @@ public class BackgroundSessionTests
         // Verify via another save: the persisted format records the correct flags.
         ctx.Save.RequestSaveGame("save_sync_rt2");
         ctx.FlushFrame();
-        var (found2, bgIds2) = ctx.Blackboard.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology);
+        var (found2, bgIds2) = ctx.StateFacet.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology);
         Assert.True(found2);
         Assert.Contains("bg_sync=bg_sync_level=true", bgIds2);
         Assert.Contains("bg_nosync=bg_nosync_level=false", bgIds2);
@@ -859,7 +859,7 @@ public class BackgroundSessionTests
         // The progress blackboard topology must reflect the full live session
         // set (foreground + restored background), not a foreground-only
         // value written while background sessions were still unmounting.
-        var (found, topology) = ctx.Blackboard.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology);
+        var (found, topology) = ctx.StateFacet.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology);
         Assert.True(found);
         Assert.Contains($"{ISessionManager.ForegroundKey}=test_level=false", topology);
         Assert.Contains("sim1=bg_sim=true", topology);
@@ -930,13 +930,13 @@ public class BackgroundSessionTests
 
     // ── Helper methods ────────────────────────────────────────────────
 
-    private static (SndContext ctx, TestMemoryFileSystem fs) CreateForegroundContext(
+    private static (SndContext ctx, MemoryFileSystem fs) CreateForegroundContext(
         Action<SndWorld>? configureWorld = null,
         ISndSceneHost? sceneHost = null)
     {
         var logger = new TestLogger();
         var host = sceneHost ?? new TestSndSceneHost();
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("res://entry/entry.json", "{ \"levels\": { \"main_menu\": { \"snd_scene\": \"res://levels/main_menu.json\" } }, \"main_menu_level\": \"main_menu\" }");
         fs.SeedFile("res://levels/main_menu.json", "[]"); ;
         var dataSourceIo = DataSourceFactory.CreateDefaultIoGateway(fs);

@@ -8,6 +8,11 @@
 # worktree is created from HEAD, not from uncommitted files.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+if [[ -f "$ROOT/scripts/bash/python-env.sh" ]]; then
+    source "$ROOT/scripts/bash/python-env.sh"
+else
+    origo_python() { python3 "$@"; }
+fi
 VERSION="${1:-}"
 
 if [[ -z "$VERSION" ]]; then
@@ -109,7 +114,7 @@ git -C "$ROOT" worktree add --detach "$WORKTREE" HEAD >/dev/null
 
 (
     cd "$WORKTREE"
-    python3 scripts/python/write-version-stamp.py "$VERSION"
+    origo_python scripts/python/write-version-stamp.py "$VERSION"
     TAG_VERSION="$VERSION" bash scripts/bash/verify-release.sh
 )
 

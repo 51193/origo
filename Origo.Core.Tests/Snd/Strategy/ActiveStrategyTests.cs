@@ -106,9 +106,10 @@ public class ActiveStrategyTests
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMetaWithActive([_queryHpIndex])); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
         DestroySingleEntity(entity, topology, quit: true);
 
+        Assert.False(entity.HasActiveStrategy(_queryHpIndex));
         var ex = Assert.Throws<InvalidOperationException>(() =>
             entity.InvokeStrategy(_queryHpIndex));
-        Assert.Contains(_queryHpIndex, ex.Message, StringComparison.Ordinal);
+        Assert.Contains("torn down", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -118,9 +119,10 @@ public class ActiveStrategyTests
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMetaWithActive([_queryHpIndex])); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
         DestroySingleEntity(entity, topology, quit: false);
 
+        Assert.False(entity.HasActiveStrategy(_queryHpIndex));
         var ex = Assert.Throws<InvalidOperationException>(() =>
             entity.InvokeStrategy(_queryHpIndex));
-        Assert.Contains(_queryHpIndex, ex.Message, StringComparison.Ordinal);
+        Assert.Contains("torn down", ex.Message, StringComparison.Ordinal);
     }
 
     // ── Recover fail-fast (non-active type in ActiveIndices) ───────────
@@ -353,7 +355,7 @@ public class ActiveStrategyTests
         runtime.SndWorld.RegisterStrategy(() => new QueryHpStrategy());
         runtime.SndWorld.RegisterStrategy(() => new CmdDamageStrategy());
         runtime.SndWorld.RegisterStrategy(() => new EntityOnlyStrategy());
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var io = TestFactory.CreateIoGateway(fs);
         var metaAccess = TestFactory.CreateFileMetaAccess(fs);
         var pathResolver = TestFactory.CreatePathResolver(fs);
@@ -373,7 +375,7 @@ public class ActiveStrategyTests
         runtime.SndWorld.RegisterStrategy(() => new QueryHpStrategy());
         runtime.SndWorld.RegisterStrategy(() => new CmdDamageStrategy());
         runtime.SndWorld.RegisterStrategy(() => new EntityOnlyStrategy());
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var io = TestFactory.CreateIoGateway(fs);
         var metaAccess = TestFactory.CreateFileMetaAccess(fs);
         var pathResolver = TestFactory.CreatePathResolver(fs);

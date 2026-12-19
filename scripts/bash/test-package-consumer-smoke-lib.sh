@@ -26,7 +26,7 @@ RESOLVED=$(canonicalize_directory "$WORK/cache-link/sub")
 [[ "$RESOLVED" == "$WORK_REAL/cache-real/sub" ]] \
     || FAIL "canonicalize_directory did not resolve a symlinked path: $RESOLVED"
 
-# File-presence checks use find's own -quit instead of piping into grep -q.
+# File-presence checks drain find output in bash rather than using GNU -quit or piping into grep -q.
 mkdir -p "$WORK/tree/nested"
 printf 'x' > "$WORK/tree/nested/found.dll"
 FOUND=$(find_first_file "$WORK/tree" -type f -name "found.dll")
@@ -69,16 +69,5 @@ grep -Fq "Origo.Core.Runtime" "$CORE_LEAK_PROBE" \
     || FAIL "Core-only kernel leak probe must reference the kernel namespace."
 grep -Fq "OrigoRuntime" "$CORE_LEAK_PROBE" \
     || FAIL "Core-only kernel leak probe must reference OrigoRuntime."
-
-PS_SMOKE="$ROOT/scripts/powershell/package-consumer-smoke.ps1"
-[[ -f "$PS_SMOKE" ]] || FAIL "PowerShell package-consumer smoke is missing."
-grep -Fq 'tools\CorePackageConsumer' "$PS_SMOKE" \
-    || FAIL "PowerShell smoke must include the Core-only consumer fixture."
-grep -Fq 'OrigoCorePackageConsumer.csproj' "$PS_SMOKE" \
-    || FAIL "PowerShell smoke must restore/build the Core-only consumer."
-grep -Fq 'CORE_CONSUMER_STARTUP_OK' "$PS_SMOKE" \
-    || FAIL "PowerShell smoke must verify the Core-only consumer marker."
-grep -Fq 'Core kernel leak probe' "$PS_SMOKE" \
-    || FAIL "PowerShell smoke must run the Core-only kernel leak probe."
 
 echo "Package consumer smoke lib: OK"

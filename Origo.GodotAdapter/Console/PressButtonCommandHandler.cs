@@ -27,9 +27,15 @@ internal sealed class PressButtonCommandHandler(IOrigoRuntime runtime) : Command
             return false;
 
         var button = godotEntity.GetNodeOrNull<Button>(buttonPath);
-        if (button is null || !godotEntity.IsAncestorOf(button))
+        if (button is null || !GodotObject.IsInstanceValid(button) || !godotEntity.IsAncestorOf(button))
         {
             errorMessage = $"Button not found under entity '{entityName}' at path '{buttonPath}'.";
+            return false;
+        }
+
+        if (button.IsQueuedForDeletion() || !button.IsVisibleInTree() || button.Disabled)
+        {
+            errorMessage = $"Button '{buttonPath}' on entity '{entityName}' is not interactable (disabled, hidden, or queued for deletion).";
             return false;
         }
 

@@ -3,4 +3,5 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
-exec python3 scripts/python/work_identity.py "$@"
+source "$ROOT/scripts/bash/python-env.sh"
+exec "${ORIGO_PYTHON_CMD[@]}" scripts/python/work_identity.py "$@"

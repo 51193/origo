@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Origo.Core.Abstractions.StateMachine;
 
 /// <summary>
@@ -15,7 +17,7 @@ public interface IStateMachineContainer
     IStateMachine CreateOrGet(string machineKey, string pushStrategyIndex, string popStrategyIndex);
 
     /// <summary>Look up an existing state machine by key.</summary>
-    bool TryGet(string machineKey, out IStateMachine? machine);
+    bool TryGet(string machineKey, [NotNullWhen(true)] out IStateMachine? machine);
 
     /// <summary>
     ///     Remove and release a state machine by key. Throws

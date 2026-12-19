@@ -15,6 +15,7 @@ internal sealed class ConsoleInputBuffer : IConsoleInputSource
     private readonly Lock _lock = new();
     private readonly Queue<string> _queue = new();
     private readonly int _maxPendingCommands;
+    private long _droppedCommandCount;
 
     /// <summary>
     ///     Creates a command queue bounded to <paramref name="maxPendingCommands" />.
@@ -32,7 +33,7 @@ internal sealed class ConsoleInputBuffer : IConsoleInputSource
     }
 
     /// <summary>Number of commands dropped because the pending bound was reached.</summary>
-    public long DroppedCommandCount { get; private set; }
+    public long DroppedCommandCount => Interlocked.Read(ref _droppedCommandCount);
 
     /// <summary>Dequeues the next command, if any.</summary>
     public bool TryDequeueCommand([NotNullWhen(true)] out string? line)
@@ -61,7 +62,7 @@ internal sealed class ConsoleInputBuffer : IConsoleInputSource
             if (_queue.Count >= _maxPendingCommands)
             {
                 _queue.Dequeue();
-                DroppedCommandCount++;
+                Interlocked.Increment(ref _droppedCommandCount);
             }
 
             _queue.Enqueue(line.Trim());

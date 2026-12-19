@@ -36,32 +36,43 @@ internal static class SaveAtomicWriter
         // A leftover write-in-progress marker in current/ means the previous
         // save's snapshot phase failed. Skipping this write would leave
         // current/ refusing reads until the next content change; only skip
-        // when current/ is clean.
+        // when current/ is clean AND BOTH current/ and the target snapshot
+        // already match the combined hash (so a stale/reloaded current/ or a
+        // partial level checkpoint never tricks a save into skipping).
         var currentRel = handle.PathPolicy.GetCurrentDirectory();
         var markerRel = handle.PathPolicy.GetWriteInProgressMarker(currentRel);
         if (handle.MetaAccess.FileExists(handle.GetAbsolutePath(markerRel)))
             return false;
 
-        var snapshotDirRel = handle.PathPolicy.GetSaveDirectory(newSaveId);
-        var snapshotShaRel = handle.PathPolicy.GetPayloadShaFile(snapshotDirRel);
-        var snapshotShaAbs = handle.GetAbsolutePath(snapshotShaRel);
-
-        if (!handle.MetaAccess.FileExists(snapshotShaAbs))
+        var currentAbs = handle.GetAbsolutePath(currentRel);
+        if (!handle.MetaAccess.DirectoryExists(currentAbs))
             return false;
 
-        using var existingHashNode = handle.IoGateway.ReadTree(snapshotShaAbs);
-        var existingHash = existingHashNode.AsString().Trim();
-        if (existingHash.Length > 0
-            && string.Equals(existingHash, combinedHash, StringComparison.Ordinal))
-        {
-            logger.Log(LogLevel.Info, nameof(SaveStorageFacade),
-                new LogMessageBuilder()
-                    .SetElapsedMs(watch.Elapsed.TotalMilliseconds)
-                    .Build($"Idempotent save skip: combined hash unchanged for save '{newSaveId}'."));
-            return true;
-        }
+        var currentShaAbs = handle.GetAbsolutePath(handle.PathPolicy.GetPayloadShaFile(currentRel));
+        if (!HasMatchingPayloadSha(handle, currentShaAbs, combinedHash))
+            return false;
 
-        return false;
+        var snapshotDirRel = handle.PathPolicy.GetSaveDirectory(newSaveId);
+        var snapshotShaAbs = handle.GetAbsolutePath(handle.PathPolicy.GetPayloadShaFile(snapshotDirRel));
+        if (!HasMatchingPayloadSha(handle, snapshotShaAbs, combinedHash))
+            return false;
+
+        logger.Log(LogLevel.Info, nameof(SaveStorageFacade),
+            new LogMessageBuilder()
+                .SetElapsedMs(watch.Elapsed.TotalMilliseconds)
+                .Build($"Idempotent save skip: combined hash unchanged for save '{newSaveId}'."));
+        return true;
+    }
+
+    private static bool HasMatchingPayloadSha(SaveFileHandle handle, string shaAbs, string expectedHash)
+    {
+        if (!handle.MetaAccess.FileExists(shaAbs))
+            return false;
+
+        using var existingHashNode = handle.IoGateway.ReadTree(shaAbs);
+        var existingHash = existingHashNode.AsString().Trim();
+        return existingHash.Length > 0
+               && string.Equals(existingHash, expectedHash, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -73,18 +84,19 @@ internal static class SaveAtomicWriter
     ///     reject an updated-but-unsnapshotted current/.
     /// </summary>
     public static string WriteCurrentWithMarker(
-        SaveFileHandle handle, SaveGamePayload payload, string currentRel, string combinedHash)
+        SaveFileHandle handle,
+        SaveGamePayload payload,
+        string currentRel,
+        string combinedHash,
+        out bool wroteToCurrent,
+        Action? onWriteStarted = null)
     {
-        var markerRel = handle.PathPolicy.GetWriteInProgressMarker(currentRel);
-        var markerAbs = handle.GetAbsolutePath(markerRel);
-        var currentAbs = handle.GetAbsolutePath(currentRel);
-        handle.MetaAccess.CreateDirectory(currentAbs);
-        handle.IoGateway.WriteTree(markerAbs, DataSourceNode.CreateString(""));
-
-        SavePayloadWriter.WriteToCurrent(handle, payload);
+        // Delegate marker creation to WriteToCurrent so pre-write checks such as
+        // EnsureNoCaseVariantLevelDirectories fail before planting .write_in_progress
+        // or setting wroteToCurrent = true.
+        var markerAbs = SavePayloadWriter.WriteToCurrent(
+            handle, payload, keepTransactionMarker: true, out wroteToCurrent, onWriteStarted);
         WritePayloadSha(handle, currentRel, combinedHash);
-
-        handle.IoGateway.WriteTree(markerAbs, DataSourceNode.CreateString(""));
         return markerAbs;
     }
 
@@ -107,7 +119,7 @@ internal static class SaveAtomicWriter
     ///     into place → then delete the backup.
     /// </summary>
     public static void SwapSnapshotDirectory(
-        SaveFileHandle handle, string saveAbs, string tempAbs, string saveRel)
+        SaveFileHandle handle, string saveAbs, string tempAbs, string saveRel, ILogger? logger = null)
     {
         var bakRel = $"{saveRel}.bak";
         var bakAbs = handle.GetAbsolutePath(bakRel);
@@ -151,10 +163,24 @@ internal static class SaveAtomicWriter
             throw;
         }
 
-        // The new snapshot is installed; the previous generation (if any) is
-        // now safe to remove.
+        // The new snapshot is already committed at saveAbs. Deleting the
+        // superseded .bak generation is best-effort so a transient lock never
+        // leaves current/.write_in_progress stuck or skips live slot metadata
+        // updates; the next overwrite save or DeleteSave cleans up the stale .bak.
         if (handle.MetaAccess.DirectoryExists(bakAbs))
-            handle.MetaAccess.DeleteDirectory(bakAbs);
+        {
+            try
+            {
+                handle.MetaAccess.DeleteDirectory(bakAbs);
+            }
+            catch (Exception cleanupEx)
+            {
+                logger?.Log(LogLevel.Warning, nameof(SaveAtomicWriter),
+                    new LogMessageBuilder()
+                        .AddContext("backupPath", bakAbs)
+                        .Build($"Failed to delete superseded snapshot backup after commit: {cleanupEx.Message}"));
+            }
+        }
     }
 
     public static void CopyCurrentToTempDirectory(
@@ -164,6 +190,8 @@ internal static class SaveAtomicWriter
         try
         {
             var currentAbs = handle.GetAbsolutePath(currentRel);
+            var markerRel = SavePathLayout.StripPathPrefix(
+                handle.PathPolicy.GetWriteInProgressMarker(currentRel), currentRel);
             foreach (var srcAbs in handle.MetaAccess.EnumerateFiles(currentAbs, "*", true))
             {
                 var relFromRoot = handle.GetRelativePath(srcAbs);
@@ -174,9 +202,18 @@ internal static class SaveAtomicWriter
                 // in flight; it must not be copied into snapshots, where it would
                 // falsely mark the completed snapshot as an interrupted write.
                 // A same-named file below extra/ is archive data and must survive.
-                var markerRel = SavePathLayout.StripPathPrefix(
-                    handle.PathPolicy.GetWriteInProgressMarker(currentRel), currentRel);
                 if (string.Equals(relFromCurrent, markerRel, StringComparison.Ordinal))
+                    continue;
+
+                // Skip OS folder metadata junk (such as .DS_Store / Thumbs.db)
+                // so explorer/Finder files never poison snapshots.
+                if (IsOsMetadataFile(relFromCurrent))
+                    continue;
+
+                // Preserve unmigrated legacy level directories in current/
+                // without copying them into brand-new snapshots (where strict
+                // read would reject the new snapshot).
+                if (IsUnderLegacyLevelDirectory(handle, relFromCurrent))
                     continue;
 
                 var destRel = $"{tempRel}/{relFromCurrent}";
@@ -228,7 +265,9 @@ internal static class SaveAtomicWriter
         if (!handle.MetaAccess.DirectoryExists(dirAbs))
             return string.Empty;
 
-        var files = handle.MetaAccess.EnumerateFiles(dirAbs, "*", true).ToList();
+        var files = handle.MetaAccess.EnumerateFiles(dirAbs, "*", true)
+            .Where(f => !IsOsMetadataFile(f))
+            .ToList();
         if (files.Count == 0)
             return string.Empty;
 
@@ -275,6 +314,25 @@ internal static class SaveAtomicWriter
         BinaryPrimitives.WriteInt32LittleEndian(lengthBytes, value.Length);
         sha.AppendData(lengthBytes);
         sha.AppendData(value);
+    }
+
+    internal static bool IsOsMetadataFile(string path)
+    {
+        var leaf = SaveFileHandle.GetLeafDirectoryName(path);
+        return string.Equals(leaf, ".DS_Store", StringComparison.OrdinalIgnoreCase)
+               || string.Equals(leaf, "Thumbs.db", StringComparison.OrdinalIgnoreCase)
+               || string.Equals(leaf, "desktop.ini", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsUnderLegacyLevelDirectory(SaveFileHandle handle, string relFromCurrent)
+    {
+        var slashIndex = relFromCurrent.IndexOf('/');
+        if (slashIndex <= 0)
+            return false;
+
+        var topDir = relFromCurrent[..slashIndex];
+        var levelId = handle.PathPolicy.TryGetLevelIdFromDirectory(topDir);
+        return levelId is not null && !SavePathLayout.IsValidLevelId(levelId);
     }
 
     internal static void WritePayloadSha(SaveFileHandle handle, string currentRel, string hash)

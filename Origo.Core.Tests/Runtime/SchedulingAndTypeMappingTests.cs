@@ -9,32 +9,32 @@ namespace Origo.Core.Tests;
 public class SchedulingAndTypeMappingTests
 {
     [Fact]
-    public void ActionScheduler_Tick_ExecutesQueuedAndNestedActions()
+    public void ConcurrentActionQueue_ExecuteAll_ExecutesQueuedAndNestedActions()
     {
-        var scheduler = new ActionScheduler(NullLogger.Instance);
+        var queue = new ConcurrentActionQueue(NullLogger.Instance);
         var order = new List<int>();
 
-        scheduler.Enqueue(() =>
+        queue.Enqueue(() =>
         {
             order.Add(1);
-            scheduler.Enqueue(() => order.Add(3));
+            queue.Enqueue(() => order.Add(3));
         });
-        scheduler.Enqueue(() => order.Add(2));
+        queue.Enqueue(() => order.Add(2));
 
-        var executed = scheduler.Tick();
+        var executed = queue.ExecuteAll();
 
         Assert.Equal(3, executed);
         Assert.Equal(new[] { 1, 2, 3 }, order);
     }
 
     [Fact]
-    public void ActionScheduler_Clear_RemovesPendingActions()
+    public void ConcurrentActionQueue_Clear_RemovesPendingActions()
     {
-        var scheduler = new ActionScheduler(NullLogger.Instance);
-        scheduler.Enqueue(() => throw new InvalidOperationException("should not execute"));
-        scheduler.Clear();
+        var queue = new ConcurrentActionQueue(NullLogger.Instance);
+        queue.Enqueue(() => throw new InvalidOperationException("should not execute"));
+        queue.Clear();
 
-        var executed = scheduler.Tick();
+        var executed = queue.ExecuteAll();
         Assert.Equal(0, executed);
     }
 

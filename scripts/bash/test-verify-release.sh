@@ -20,6 +20,7 @@ FAIL() {
 
 mkdir -p "$FIXTURE/scripts/bash" "$FIXTURE/Origo.SourceGeneration"
 cp "$ROOT/scripts/bash/verify-release.sh" "$FIXTURE/scripts/bash/verify-release.sh"
+cp "$ROOT/scripts/bash/python-env.sh" "$FIXTURE/scripts/bash/python-env.sh"
 
 write_props() {
     local version="$1"
@@ -105,10 +106,18 @@ $POSITIVE_OUTPUT"
 STAGED_DIR="$FIXTURE/.release-validators/scripts"
 mkdir -p "$STAGED_DIR"
 cp "$ROOT/scripts/bash/verify-release.sh" "$STAGED_DIR/verify-release.sh"
+cp "$ROOT/scripts/bash/python-env.sh" "$STAGED_DIR/python-env.sh"
+# Poison the repository's own python-env.sh and plant a hostile datetime.py
+# at the repo root to prove the staged verifier ONLY sources python-env.sh from
+# its own trusted directory and runs Python in isolated mode (-I).
+printf 'echo HOSTILE_PYTHON_ENV_EXECUTED >&2\nexit 99\n' > "$FIXTURE/scripts/bash/python-env.sh"
+printf 'raise SystemExit("HOSTILE_CWD_PYTHON_IMPORT_EXECUTED")\n' > "$FIXTURE/datetime.py"
 STAGED_OUTPUT="$(TAG_VERSION=0.1.0 bash "$STAGED_DIR/verify-release.sh")"
 grep -q "Release metadata verification PASSED for 0.1.0." <<<"$STAGED_OUTPUT" \
     || FAIL "workflow-staged verifier depth did not pass:
 $STAGED_OUTPUT"
+rm -f "$FIXTURE/datetime.py"
+cp "$ROOT/scripts/bash/python-env.sh" "$FIXTURE/scripts/bash/python-env.sh"
 
 DEEP_DIR="$FIXTURE/.release-validators/scripts/bash"
 mkdir -p "$DEEP_DIR"

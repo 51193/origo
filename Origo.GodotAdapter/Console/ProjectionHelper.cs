@@ -14,21 +14,27 @@ internal static class ProjectionHelper
         Vector3 worldPos,
         Vector2 viewportSize)
     {
+        if (!float.IsFinite(viewportSize.X) || !float.IsFinite(viewportSize.Y)
+            || viewportSize.X <= 0f || viewportSize.Y <= 0f)
+            return null;
+
         Vector3 localPos = cameraGlobal.AffineInverse() * worldPos;
 
-        if (localPos.Z >= 0f)
+        if (!float.IsFinite(localPos.X) || !float.IsFinite(localPos.Y) || !float.IsFinite(localPos.Z)
+            || localPos.Z >= 0f)
             return null;
 
         Vector4 clip = cameraProj * new Vector4(localPos.X, localPos.Y, localPos.Z, 1.0f);
 
-        if (Mathf.IsZeroApprox(clip.W))
+        if (!float.IsFinite(clip.W) || Mathf.IsZeroApprox(clip.W))
             return null;
 
         var ndcX = clip.X / clip.W;
         var ndcY = clip.Y / clip.W;
         var ndcZ = clip.Z / clip.W;
 
-        if (ndcX < -1f || ndcX > 1f || ndcY < -1f || ndcY > 1f || ndcZ < -1f || ndcZ > 1f)
+        if (!float.IsFinite(ndcX) || !float.IsFinite(ndcY) || !float.IsFinite(ndcZ)
+            || ndcX < -1f || ndcX > 1f || ndcY < -1f || ndcY > 1f || ndcZ < -1f || ndcZ > 1f)
             return null;
 
         var screenX = (ndcX * 0.5f + 0.5f) * viewportSize.X;

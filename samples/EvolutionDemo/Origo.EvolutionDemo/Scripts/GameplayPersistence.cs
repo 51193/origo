@@ -17,6 +17,6 @@ public sealed class GameplayPersistence
     public void Flush(ISndEntity? controller)
     {
         if (controller is not null)
-            GameplayStateSync.Save(controller, _session.Runtime);
+            GameplayStateSync.Save(controller, _session.BoxFor(controller.OwningSession).Runtime);
     }
 }

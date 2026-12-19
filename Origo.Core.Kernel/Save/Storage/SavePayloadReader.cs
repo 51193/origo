@@ -23,7 +23,7 @@ internal static class SavePayloadReader
         ArgumentNullException.ThrowIfNull(handle);
         var baseRel = handle.PathPolicy.GetCurrentDirectory();
         ThrowIfWriteInProgressMarkerExists(handle, baseRel, logger);
-        return ReadFromBase(handle, saveId, activeLevelId, baseRel, "current");
+        return ReadFromBase(handle, saveId, activeLevelId, resolveActiveLevelId: null, baseRel, "current");
     }
 
     public static SaveGamePayload ReadFromSnapshot(
@@ -33,17 +33,36 @@ internal static class SavePayloadReader
     {
         ArgumentNullException.ThrowIfNull(handle);
         var baseRel = handle.PathPolicy.GetSaveDirectory(saveId);
-        return ReadFromBase(handle, saveId, activeLevelId, baseRel, $"save '{saveId}'");
+        return ReadFromBase(handle, saveId, activeLevelId, resolveActiveLevelId: null, baseRel, $"save '{saveId}'");
+    }
+
+    /// <summary>
+    ///     Reads a snapshot payload while resolving the active level ID from the
+    ///     already-decoded <c>progress.json</c> node, validating the format
+    ///     version in <c>meta.map</c> BEFORE decoding <c>progress.json</c> and
+    ///     avoiding reading <c>progress.json</c> twice.
+    /// </summary>
+    public static SaveGamePayload ReadFromSnapshot(
+        SaveFileHandle handle,
+        string saveId,
+        Func<DataSourceNode, string> resolveActiveLevelId)
+    {
+        ArgumentNullException.ThrowIfNull(handle);
+        ArgumentNullException.ThrowIfNull(resolveActiveLevelId);
+        var baseRel = handle.PathPolicy.GetSaveDirectory(saveId);
+        return ReadFromBase(handle, saveId, activeLevelId: null, resolveActiveLevelId, baseRel, $"save '{saveId}'");
     }
 
     private static SaveGamePayload ReadFromBase(
         SaveFileHandle handle,
         string saveId,
-        string activeLevelId,
+        string? activeLevelId,
+        Func<DataSourceNode, string>? resolveActiveLevelId,
         string baseRel,
         string location)
     {
-        ValidateActiveLevelId(activeLevelId, location);
+        if (activeLevelId is not null)
+            ValidateActiveLevelId(activeLevelId, location);
 
         var progressRel = handle.PathPolicy.GetProgressFile(baseRel);
         var progressSmRel = handle.PathPolicy.GetProgressStateMachinesFile(baseRel);
@@ -52,7 +71,16 @@ internal static class SavePayloadReader
         Dictionary<string, LevelPayload>? levels = null;
         try
         {
-            var (progress, progressSm, customMeta) = ReadProgressAndCustomMeta(
+            // Validate origo.format_version from meta.map BEFORE decoding
+            // progress.json or progress_state_machines.json, so saves written
+            // by a newer format surface a version-incompatibility error rather
+            // than a misleading schema/type error.
+            var customMetaRel = handle.PathPolicy.GetCustomMetaFile(baseRel);
+            var customMetaAbs = handle.GetAbsolutePath(customMetaRel);
+            var customMeta = ReadOptionalStringMap(handle, customMetaAbs);
+            ValidateFormatVersion(baseRel, customMeta);
+
+            var (progress, progressSm) = ReadProgressFiles(
                 handle,
                 baseRel,
                 $"Missing required progress.json in {location} (path='{progressRel}').",
@@ -60,14 +88,16 @@ internal static class SavePayloadReader
             progressNode = progress;
             progressStateMachinesNode = progressSm;
 
-            ValidateFormatVersion(baseRel, customMeta);
+            var effectiveActiveLevelId = activeLevelId ?? resolveActiveLevelId!(progress);
+            if (activeLevelId is null)
+                ValidateActiveLevelId(effectiveActiveLevelId, location);
 
-            levels = CreateLevelPayloadMap(handle, baseRel, activeLevelId);
+            levels = CreateLevelPayloadMap(handle, baseRel, effectiveActiveLevelId);
             ReadRemainingLevelPayloads(handle, baseRel, levels, location);
 
             return CreateSavePayload(
                 saveId,
-                activeLevelId,
+                effectiveActiveLevelId,
                 progress,
                 progressSm,
                 StripFrameworkMetaKeys(customMeta),
@@ -132,9 +162,15 @@ internal static class SavePayloadReader
         ArgumentNullException.ThrowIfNull(handle);
 
         var saveRel = handle.PathPolicy.GetSaveDirectory(saveId);
+
+        // Validate format version before inspecting or returning progress.json so
+        // saves written by a newer format always surface a version error first.
+        var customMetaRel = handle.PathPolicy.GetCustomMetaFile(saveRel);
+        var customMeta = ReadOptionalStringMap(handle, handle.GetAbsolutePath(customMetaRel));
+        ValidateFormatVersion(saveRel, customMeta);
+
         var progressRel = handle.PathPolicy.GetProgressFile(saveRel);
         var progressAbs = handle.GetAbsolutePath(progressRel);
-
         return handle.MetaAccess.FileExists(progressAbs) ? handle.IoGateway.ReadTree(progressAbs) : null;
     }
 
@@ -225,10 +261,8 @@ internal static class SavePayloadReader
         };
     }
 
-    private static (DataSourceNode ProgressNode, DataSourceNode ProgressStateMachinesNode,
-        IReadOnlyDictionary<string, string>?
-        CustomMeta)
-        ReadProgressAndCustomMeta(
+    private static (DataSourceNode ProgressNode, DataSourceNode ProgressStateMachinesNode)
+        ReadProgressFiles(
             SaveFileHandle handle,
             string baseDirectoryRel,
             string missingProgressMessage,
@@ -248,11 +282,7 @@ internal static class SavePayloadReader
                 throw new InvalidOperationException(missingProgressStateMachinesMessage);
             progressStateMachinesNode = handle.IoGateway.ReadTree(progressSmAbs);
 
-            var customMetaRel = handle.PathPolicy.GetCustomMetaFile(baseDirectoryRel);
-            var customMetaAbs = handle.GetAbsolutePath(customMetaRel);
-            var customMeta = ReadOptionalStringMap(handle, customMetaAbs);
-
-            return (progressNode, progressStateMachinesNode, customMeta);
+            return (progressNode, progressStateMachinesNode);
         }
         catch
         {

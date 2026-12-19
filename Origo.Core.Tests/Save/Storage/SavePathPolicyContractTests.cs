@@ -34,7 +34,7 @@ public class SavePathPolicyContractTests
         var logger = new TestLogger();
         var host = new TestSndSceneHost();
         var runtime = TestFactory.CreateRuntime(logger, host);
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         fs.SeedFile("res://entry/entry.json", "{ \"levels\": { \"main_menu\": { \"snd_scene\": \"res://levels/main_menu.json\" } }, \"main_menu_level\": \"main_menu\" }");
         fs.SeedFile("res://levels/main_menu.json", "[]"); ;
@@ -73,7 +73,7 @@ public class SavePathPolicyContractTests
         var logger = new TestLogger();
         var host = new TestSndSceneHost();
         var runtime = TestFactory.CreateRuntime(logger, host);
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         fs.SeedFile("res://entry/entry.json", "{ \"levels\": { \"main_menu\": { \"snd_scene\": \"res://levels/main_menu.json\" } }, \"main_menu_level\": \"main_menu\" }");
         fs.SeedFile("res://levels/main_menu.json", "[]"); ;
@@ -110,7 +110,7 @@ public class SavePathPolicyContractTests
         var logger = new TestLogger();
         var host = new TestSndSceneHost();
         var runtime = TestFactory.CreateRuntime(logger, host);
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var customPolicy = new TestPrefixedPathPolicy("rf_");
 
@@ -144,7 +144,7 @@ public class SavePathPolicyContractTests
         // point: the save-listing behavior is verified through the public
         // ISndSaveOperations.ListSaves() pipeline instead of constructing
         // the internal storage service directly.
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var policy = new TestPrefixedPathPolicy("p_");
         var runtime = TestFactory.CreateRuntime(new TestLogger(), new TestSndSceneHost());
@@ -166,7 +166,7 @@ public class SavePathPolicyContractTests
     [Fact]
     public void DefaultSaveStorageService_EnumerateSavesWithMetaData_Uses_PathPolicy()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var policy = new TestPrefixedPathPolicy("p_");
         var runtime = TestFactory.CreateRuntime(new TestLogger(), new TestSndSceneHost());
@@ -194,7 +194,7 @@ public class SavePathPolicyContractTests
     [Fact]
     public void DefaultSaveStorageService_WriteSavePayloadToCurrentThenSnapshot_Uses_PathPolicy()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var policy = new TestPrefixedPathPolicy("ws_");
         var storage = new DefaultSaveStorageService(metaAccess, dataSourceIo, pathResolver, "root", policy);
@@ -219,7 +219,7 @@ public class SavePathPolicyContractTests
     [Fact]
     public void DefaultSaveStorageService_SnapshotCurrentToSave_Uses_PathPolicy()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var policy = new TestPrefixedPathPolicy("sn_");
         var storage = new DefaultSaveStorageService(metaAccess, dataSourceIo, pathResolver, "root", policy);
@@ -245,7 +245,7 @@ public class SavePathPolicyContractTests
     [Fact]
     public void DefaultSaveStorageService_WriteSavePayloadToCurrent_Uses_PathPolicy()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var policy = new TestPrefixedPathPolicy("wc_");
         var storage = new DefaultSaveStorageService(metaAccess, dataSourceIo, pathResolver, "root", policy);
@@ -262,7 +262,7 @@ public class SavePathPolicyContractTests
     [Fact]
     public void DefaultSaveStorageService_ReadWriteRoundTrip_Uses_PathPolicy()
     {
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         var policy = new TestPrefixedPathPolicy("rt_");
         var storage = new DefaultSaveStorageService(metaAccess, dataSourceIo, pathResolver, "root", policy);
@@ -368,7 +368,7 @@ public class SavePathPolicyContractTests
 
     // ── Helpers ────────────────────────────────────────────────────────
 
-    private static (SndContext ctx, TestMemoryFileSystem fs) CreateContext(
+    private static (SndContext ctx, MemoryFileSystem fs) CreateContext(
         Action<SndWorld>? configureWorld = null)
     {
         var logger = new TestLogger();
@@ -376,7 +376,7 @@ public class SavePathPolicyContractTests
         var runtime = TestFactory.CreateRuntime(logger, host);
         configureWorld?.Invoke(runtime.SndWorld);
 
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
         fs.SeedFile("res://entry/entry.json", "{ \"levels\": { \"main_menu\": { \"snd_scene\": \"res://levels/main_menu.json\" } }, \"main_menu_level\": \"main_menu\" }");
         fs.SeedFile("res://levels/main_menu.json", "[]"); ;

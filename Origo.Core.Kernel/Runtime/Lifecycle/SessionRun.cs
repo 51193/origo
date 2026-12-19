@@ -44,6 +44,8 @@ internal sealed class SessionRun : ISessionRun, IDisposable
     private readonly RunStateScope _sessionScope;
     private readonly ISaveStorageService _storageService;
     private readonly List<SndMetaData> _pendingSpawns = [];
+    private readonly Dictionary<Type, object> _runtimeServices = [];
+    private int _activeOperationDepth;
     private bool _disposing;
     private bool _disposed;
 
@@ -88,6 +90,7 @@ internal sealed class SessionRun : ISessionRun, IDisposable
     internal string? MountKey { get; set; }
 
     internal event Action? Disposing;
+    internal event Action? Disposed;
 
     /// <inheritdoc/>
     public IBlackboard SessionBlackboard
@@ -113,7 +116,8 @@ internal sealed class SessionRun : ISessionRun, IDisposable
     public bool IsFrontSession { get; }
 
     /// <inheritdoc/>
-    public ISessionManager SessionManager => _sessionManager;
+    public ISessionManager SessionManager =>
+        _sessionManager is SessionManager concrete ? concrete.PublicFacade : _sessionManager;
 
     /// <inheritdoc/>
     public ISndEntity? FindByName(string name)
@@ -127,6 +131,50 @@ internal sealed class SessionRun : ISessionRun, IDisposable
     {
         ThrowIfDisposed();
         return _sceneHost.GetEntities();
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ISndEntity> FindByData<T>(string dataKey, T expectedValue)
+    {
+        ThrowIfDisposed();
+        return _sceneHost.FindByData(dataKey, expectedValue);
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ISndEntity> FindByStrategy(string strategyIndex)
+    {
+        ThrowIfDisposed();
+        return _sceneHost.FindByStrategy(strategyIndex);
+    }
+
+    /// <inheritdoc/>
+    public void SetRuntimeService<TService>(TService service) where TService : class
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(service);
+        _runtimeServices[typeof(TService)] = service;
+    }
+
+    /// <inheritdoc/>
+    public bool TryGetRuntimeService<TService>([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out TService? service)
+        where TService : class
+    {
+        ThrowIfDisposed();
+        if (_runtimeServices.TryGetValue(typeof(TService), out var found))
+        {
+            service = (TService)found;
+            return true;
+        }
+
+        service = null;
+        return false;
+    }
+
+    /// <inheritdoc/>
+    public bool RemoveRuntimeService<TService>() where TService : class
+    {
+        ThrowIfDisposed();
+        return _runtimeServices.Remove(typeof(TService));
     }
 
     /// <inheritdoc/>
@@ -159,14 +207,34 @@ internal sealed class SessionRun : ISessionRun, IDisposable
         }
     }
 
+    internal bool IsOperationInProgress => _activeOperationDepth > 0;
+
+    internal void ProcessAll(double delta)
+    {
+        ThrowIfDisposed();
+        EnterSessionOperation();
+        try
+        {
+            _sceneHost.ProcessAll(delta);
+        }
+        finally
+        {
+            ExitSessionOperation();
+        }
+    }
+
     private void EnterSessionOperation()
     {
+        _activeOperationDepth++;
         if (_sessionManager is SessionManager manager)
             manager.EnterSessionOperation();
     }
 
     private void ExitSessionOperation()
     {
+        if (_activeOperationDepth == 0)
+            throw new InvalidOperationException("Session operation guard is not active.");
+        _activeOperationDepth--;
         if (_sessionManager is SessionManager manager)
             manager.ExitSessionOperation();
     }
@@ -176,7 +244,7 @@ internal sealed class SessionRun : ISessionRun, IDisposable
     {
         ThrowIfDisposed();
         ValidatePendingSpawnMeta(meta, nameof(meta));
-        _pendingSpawns.Add(meta);
+        _pendingSpawns.Add(meta.DeepClone());
     }
 
     /// <inheritdoc/>
@@ -186,7 +254,8 @@ internal sealed class SessionRun : ISessionRun, IDisposable
         ArgumentNullException.ThrowIfNull(metaList);
         foreach (var meta in metaList)
             ValidatePendingSpawnMeta(meta, nameof(metaList));
-        _pendingSpawns.AddRange(metaList);
+        foreach (var meta in metaList)
+            _pendingSpawns.Add(meta.DeepClone());
     }
 
     private static void ValidatePendingSpawnMeta(SndMetaData meta, string paramName)
@@ -225,95 +294,165 @@ internal sealed class SessionRun : ISessionRun, IDisposable
         return _sessionScope.StateMachines;
     }
 
-    IStateMachineContainer ISessionRun.GetSessionStateMachines()
+    IStateMachineContainer ISessionRun.SessionStateMachines
     {
-        ThrowIfDisposed();
-        if (_sndContext is not SndContext sndContext)
-            return GetSessionStateMachines();
+        get
+        {
+            ThrowIfDisposed();
+            if (_sndContext is not ISndHookPhaseGuard phaseGuard)
+                return GetSessionStateMachines();
 
-        return _sessionStateMachineView ??= new SndPhaseCheckedStateMachineAccess(
-            sndContext,
-            () => GetSessionStateMachines(),
-            "Session state machines are unavailable.",
-            "Session");
+            return _sessionStateMachineView ??= new SndPhaseCheckedStateMachineAccess(
+                phaseGuard,
+                () => GetSessionStateMachines(),
+                "Session state machines are unavailable.",
+                "Session");
+        }
     }
 
     /// <inheritdoc/>
-    public void Dispose()
+    public void Dispose() => Dispose(fireQuitHooks: true);
+
+    internal void Dispose(bool fireQuitHooks)
     {
         if (_disposed || _disposing) return;
+        if (MountKey is not null && _sessionManager is SessionManager concreteManager)
+            concreteManager.ValidateDirectDispose(this);
         _disposing = true;
         var watch = Stopwatch.StartNew();
         _logger.Log(LogLevel.Info, _logTag,
             $"Disposing SessionRun for level '{LevelId}' (mount key: {MountKey ?? "none"}).");
 
+        Exception? firstFailure = null;
+        void RecordFailure(Exception ex, string step)
+        {
+            if (firstFailure is not null)
+            {
+                _logger.Log(LogLevel.Warning, _logTag,
+                    new LogMessageBuilder()
+                        .AddContext("levelId", LevelId)
+                        .AddContext("step", step)
+                        .Build($"Additional failure during SessionRun dispose ({step}): {ex.Message}"));
+                return;
+            }
+
+            firstFailure = ex;
+        }
+
         try
         {
-            // The disposing notification and the session-scoped state
-            // machines' quit-pop hooks can throw (exceptions propagate to the
-            // caller per the fail-fast contract); the session state machines,
-            // entity strategies, scene container, and blackboard are still
-            // guaranteed to be released and the disposed flag committed via
-            // the nested finally blocks (matching ProgressRun.Dispose).
             Disposing?.Invoke();
         }
-        finally
+        catch (Exception ex)
         {
-            // Cleared even when a Disposing subscriber throws: the session
-            // manager's subscriber removes its own _sessions entry, so a
-            // stale MountKey must not survive the dispose.
-            MountKey = null;
+            RecordFailure(ex, "Disposing");
+        }
 
+        // Cleared even when a Disposing subscriber throws: the session
+        // manager's subscriber removes its own _sessions entry, so a
+        // stale MountKey must not survive the dispose.
+        MountKey = null;
+
+        if (fireQuitHooks)
+        {
+            // State-machine quit hooks are quit-time code too; run them
+            // under the BeforeQuit guard so a retained runtime view cannot
+            // mutate progress/session state machines while the framework is
+            // popping the stacks.
             try
             {
-                // State-machine quit hooks are quit-time code too; run them
-                // under the BeforeQuit guard so a retained runtime view cannot
-                // mutate progress/session state machines while the framework is
-                // popping the stacks.
-                if (_sndContext is SndContext quitGuard)
+                if (_sndContext is ISndHookPhaseGuard quitGuard)
                     quitGuard.RunBeforeQuitHookPhase(_sessionScope.StateMachines.PopAllOnQuit);
                 else
                     _sessionScope.StateMachines.PopAllOnQuit();
             }
-            finally
+            catch (Exception ex)
             {
-                try
-                {
-                    _sessionScope.StateMachines.Clear();
-                }
-                finally
-                {
-                    try
-                    {
-                        ReleaseAllEntitiesAndClear(true);
-                    }
-                    finally
-                    {
-                        try
-                        {
-                            _sceneHost.RemoveAllEntities();
-                        }
-                        finally
-                        {
-                            try
-                            {
-                                _pendingSpawns.Clear();
-                                _sessionScope.Blackboard.Clear();
-                            }
-                            finally
-                            {
-                                _disposed = true;
-                                _disposing = false;
-                                _logger.Log(LogLevel.Info, _logTag,
-                                    new LogMessageBuilder()
-                                        .SetElapsedMs(watch.Elapsed.TotalMilliseconds)
-                                        .Build($"Disposed SessionRun for level '{LevelId}'."));
-                            }
-                        }
-                    }
-                }
+                RecordFailure(ex, "StateMachines.PopAllOnQuit");
             }
         }
+
+        try
+        {
+            _sessionScope.StateMachines.Clear();
+        }
+        catch (Exception ex)
+        {
+            RecordFailure(ex, "StateMachines.Clear");
+        }
+
+        try
+        {
+            ReleaseAllEntitiesAndClear(fireQuitHooks);
+        }
+        catch (Exception ex)
+        {
+            RecordFailure(ex, "ReleaseAllEntitiesAndClear");
+        }
+
+        try
+        {
+            _sceneHost.RemoveAllEntities();
+        }
+        catch (Exception ex)
+        {
+            RecordFailure(ex, "SceneHost.RemoveAllEntities");
+        }
+
+        // Clear session state machines again after entity/observer teardown so
+        // any machine created during OnUnmounted (for example when fireQuitHooks
+        // is false or no phase guard is bound) releases its strategy-pool refs.
+        try
+        {
+            _sessionScope.StateMachines.Clear();
+        }
+        catch (Exception ex)
+        {
+            RecordFailure(ex, "StateMachines.ClearPostTeardown");
+        }
+
+        try
+        {
+            _pendingSpawns.Clear();
+            _runtimeServices.Clear();
+            _sessionScope.Blackboard.Clear();
+        }
+        catch (Exception ex)
+        {
+            RecordFailure(ex, "ClearSessionState");
+        }
+
+        try
+        {
+            if (_sceneHost is IOwningSessionBindable bindable)
+                bindable.ClearOwningSession(this);
+        }
+        catch (Exception ex)
+        {
+            RecordFailure(ex, "SceneHost.ClearOwningSession");
+        }
+
+        _disposed = true;
+        _disposing = false;
+        _logger.Log(LogLevel.Info, _logTag,
+            new LogMessageBuilder()
+                .SetElapsedMs(watch.Elapsed.TotalMilliseconds)
+                .Build($"Disposed SessionRun for level '{LevelId}'."));
+
+        var disposedHandlers = Disposed;
+        Disposing = null;
+        Disposed = null;
+        try
+        {
+            disposedHandlers?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            RecordFailure(ex, "Disposed");
+        }
+
+        if (firstFailure is not null)
+            ExceptionDispatchInfo.Capture(firstFailure).Throw();
     }
 
     internal LevelPayload SerializeToPayload()
@@ -329,6 +468,7 @@ internal sealed class SessionRun : ISessionRun, IDisposable
         var watch = Stopwatch.StartNew();
         _logger.Log(LogLevel.Info, _logTag, $"Loading payload for level '{LevelId}'.");
 
+        EnterSessionOperation();
         try
         {
             // A null node is corrupted data (the writer always emits the full
@@ -410,6 +550,10 @@ internal sealed class SessionRun : ISessionRun, IDisposable
 
             throw;
         }
+        finally
+        {
+            ExitSessionOperation();
+        }
     }
 
     internal void PersistLevelState()
@@ -453,6 +597,22 @@ internal sealed class SessionRun : ISessionRun, IDisposable
         if (pending.Count == 0)
             return;
 
+        EnterSessionOperation();
+        try
+        {
+            KillPendingCore(entities, pending, topology);
+        }
+        finally
+        {
+            ExitSessionOperation();
+        }
+    }
+
+    private void KillPendingCore(
+        IReadOnlyCollection<ISndEntity> entities,
+        List<ISndEntity> pending,
+        ObserverTopology? topology)
+    {
         Exception? firstFailure = null;
 
         if (topology is not null)
@@ -478,18 +638,18 @@ internal sealed class SessionRun : ISessionRun, IDisposable
             // regardless of whether the entity is a bare SndEntity or an
             // adapter wrapper implementing ISndEntityRawSubscription.
             foreach (var e in pending)
-                firstFailure = TryEntityStep(e, firstFailure, "observer teardown (outgoing)",
-                    () => TeardownOutgoingObserverBindings(e, entitiesByName, topology));
+                firstFailure = TryTeardownStep(e.Name, firstFailure, "observer teardown (outgoing)",
+                    () => topology.TeardownAllBindingsFor(e));
 
-            // Incoming teardown via the topology's O(1) incoming index: a
-            // dying entity may be the target of other entities' bindings.
+            // Incoming teardown via the topology's O(1) incoming index: isolate
+            // each observer individually so a throwing OnUnmounted on one
+            // observer never aborts cleanup for the remaining observers
+            // targeting the same dying entity.
             foreach (var e in pending)
-                firstFailure = TryEntityStep(e, firstFailure, "observer teardown (incoming)", () =>
-                {
-                    foreach (var observerName in topology.GetObserverNamesTargeting(e.Name))
-                        if (entitiesByName.TryGetValue(observerName, out var observer))
-                            topology.RemoveBindingsTargetingFor(observer, e.Name);
-                });
+                foreach (var observerName in topology.GetObserverNamesTargeting(e.Name))
+                    if (entitiesByName.TryGetValue(observerName, out var observer))
+                        firstFailure = TryTeardownStep(observer.Name, firstFailure, "observer teardown (incoming)",
+                            () => topology.RemoveBindingsTargetingFor(observer, e.Name));
         }
 
         // Each phase runs independently per entity (matching the dispose
@@ -502,12 +662,12 @@ internal sealed class SessionRun : ISessionRun, IDisposable
                 () => ((IEntityLifecycle)e).FireBeforeDeadHooks());
 
         foreach (var e in pending)
-            firstFailure = TryEntityStep(e, firstFailure, "strategy release", () =>
-            {
-                var lifecycle = (IEntityLifecycle)e;
-                lifecycle.ReleaseStrategiesOnly();
-                lifecycle.TeardownOnly();
-            });
+        {
+            firstFailure = TryEntityStep(e, firstFailure, "strategy release",
+                () => ((IEntityLifecycle)e).ReleaseStrategiesOnly());
+            firstFailure = TryEntityStep(e, firstFailure, "entity teardown",
+                () => ((IEntityLifecycle)e).TeardownOnly());
+        }
 
         // Physical removal is a host operation independent of lifecycle
         // delegation: every pending entity must leave the host for the sweep
@@ -519,13 +679,6 @@ internal sealed class SessionRun : ISessionRun, IDisposable
             ExceptionDispatchInfo.Capture(firstFailure).Throw();
     }
 
-    private static void TeardownOutgoingObserverBindings(ISndEntity entity,
-        Dictionary<string, ISndEntity> entitiesByName, ObserverTopology topology)
-    {
-        topology.TeardownOutgoingFor(entity, targetName =>
-            entitiesByName.TryGetValue(targetName, out var target) ? target : null);
-    }
-
     /// <summary>
     ///     Fires BeforeSave hooks on all entities in this session's scene,
     ///     giving strategies a final chance to flush in-memory state into
@@ -534,12 +687,12 @@ internal sealed class SessionRun : ISessionRun, IDisposable
     internal void FireBeforeSaveHooks()
     {
         ThrowIfDisposed();
-        var sndContext = _sndContext as SndContext;
+        var phaseGuard = _sndContext as ISndHookPhaseGuard;
         SndBeforeSaveHookWindow? window = null;
         IBeforeSaveContext hookContext;
-        if (sndContext is not null)
+        if (phaseGuard is not null)
         {
-            window = sndContext.BeginBeforeSaveHookWindow();
+            window = phaseGuard.BeginBeforeSaveHookWindow();
             hookContext = window.Value.Context;
         }
         else
@@ -560,8 +713,8 @@ internal sealed class SessionRun : ISessionRun, IDisposable
         }
         finally
         {
-            if (window is { } activeWindow && sndContext is not null)
-                sndContext.EndBeforeSaveHookWindow(activeWindow.Id);
+            if (window is { } activeWindow && phaseGuard is not null)
+                phaseGuard.EndBeforeSaveHookWindow(activeWindow.Id);
         }
     }
 
@@ -613,7 +766,9 @@ internal sealed class SessionRun : ISessionRun, IDisposable
         TryCleanupStep("state machines", () => _sessionScope.StateMachines.Clear(), failures);
         TryCleanupStep("entities", () => ReleaseAllEntitiesAndClear(false), failures);
         TryCleanupStep("scene host", () => _sceneHost.RemoveAllEntities(), failures);
+        TryCleanupStep("state machines (post-teardown)", () => _sessionScope.StateMachines.Clear(), failures);
         TryCleanupStep("pending spawns", () => _pendingSpawns.Clear(), failures);
+        TryCleanupStep("runtime services", () => _runtimeServices.Clear(), failures);
         TryCleanupStep("blackboard", () => _sessionScope.Blackboard.Clear(), failures);
 
         if (failures.Count > 0)
@@ -662,6 +817,7 @@ internal sealed class SessionRun : ISessionRun, IDisposable
     {
         const int maxPasses = 4;
         Exception? firstHookFailure = null;
+        var topology = (_sceneHost as IObserverTopologyHost)?.ObserverTopology;
         var pass = 0;
         while (true)
         {
@@ -670,9 +826,16 @@ internal sealed class SessionRun : ISessionRun, IDisposable
                 break;
 
             if (pass >= maxPasses)
+            {
+                // Run a hookless forced release over the remaining entities
+                // before failing so strategy pool references and engine node
+                // handles are never leaked when a pathological quit hook keeps
+                // spawning entities across passes.
+                ForceReleaseWithoutHooks(entities);
                 throw new InvalidOperationException(
                     $"Entity teardown for session '{LevelId}' did not converge after {maxPasses} passes: " +
                     "a quit hook keeps spawning entities during disposal.");
+            }
 
             // When quit hooks are requested, keep the quit phase active across
             // BeforeQuit and observer teardown: an OnUnmounted hook is quit-time
@@ -680,7 +843,7 @@ internal sealed class SessionRun : ISessionRun, IDisposable
             // retained runtime view either. A load-failure rollback
             // (fireQuitHooks: false) has no quit phase and stays outside this
             // guard by design.
-            var quitGuard = fireQuitHooks ? _sndContext as SndContext : null;
+            var quitGuard = fireQuitHooks ? _sndContext as ISndHookPhaseGuard : null;
             quitGuard?.EnterBeforeQuitHookGuard();
             try
             {
@@ -688,6 +851,37 @@ internal sealed class SessionRun : ISessionRun, IDisposable
                     foreach (var entity in entities)
                         firstHookFailure = TryEntityStep(entity, firstHookFailure, "quit hook",
                             () => ((IEntityLifecycle)entity).FireBeforeQuitHooks());
+
+                // Tear down outgoing bindings on every entity in this pass, and
+                // also tear down incoming bindings from entities spawned mid-pass
+                // (outside this snapshot) targeting entities in this pass so no
+                // later-pass entity holds a subscription against a removed target.
+                if (topology is not null)
+                {
+                    var passNames = new HashSet<string>(entities.Count, StringComparer.Ordinal);
+                    foreach (var entity in entities)
+                        passNames.Add(entity.Name);
+
+                    Dictionary<string, ISndEntity>? externalByName = null;
+                    foreach (var live in _sceneHost.GetEntities())
+                    {
+                        if (!passNames.Contains(live.Name))
+                        {
+                            externalByName ??= new Dictionary<string, ISndEntity>(StringComparer.Ordinal);
+                            externalByName[live.Name] = live;
+                        }
+                    }
+
+                    if (externalByName is not null)
+                    {
+                        foreach (var entity in entities)
+                            foreach (var observerName in topology.GetObserverNamesTargeting(entity.Name))
+                                if (externalByName.TryGetValue(observerName, out var observer))
+                                    firstHookFailure = TryTeardownStep(observer.Name, firstHookFailure,
+                                        "observer teardown (incoming)",
+                                        () => topology.RemoveBindingsTargetingFor(observer, entity.Name));
+                    }
+                }
 
                 foreach (var entity in entities)
                     firstHookFailure = TryEntityStep(entity, firstHookFailure, "observer teardown",
@@ -699,13 +893,12 @@ internal sealed class SessionRun : ISessionRun, IDisposable
             }
 
             foreach (var entity in entities)
+            {
                 firstHookFailure = TryEntityStep(entity, firstHookFailure, "strategy release",
-                    () =>
-                    {
-                        var lifecycle = (IEntityLifecycle)entity;
-                        lifecycle.ReleaseStrategiesOnly();
-                        lifecycle.TeardownOnly();
-                    });
+                    () => ((IEntityLifecycle)entity).ReleaseStrategiesOnly());
+                firstHookFailure = TryEntityStep(entity, firstHookFailure, "entity teardown",
+                    () => ((IEntityLifecycle)entity).TeardownOnly());
+            }
 
             // Physical removal is a host operation independent of lifecycle
             // delegation: every harvested entity must leave the host for the
@@ -721,11 +914,52 @@ internal sealed class SessionRun : ISessionRun, IDisposable
             ExceptionDispatchInfo.Capture(firstHookFailure).Throw();
     }
 
+    private void ForceReleaseWithoutHooks(List<ISndEntity> entities)
+    {
+        foreach (var entity in entities)
+        {
+            var releaseEx = TryEntityStep(entity, firstFailure: null, "forced strategy release",
+                () => ((IEntityLifecycle)entity).ReleaseStrategiesOnly());
+            if (releaseEx is not null)
+                _logger.Log(LogLevel.Warning, _logTag,
+                    new LogMessageBuilder()
+                        .AddContext("entityName", entity.Name)
+                        .AddContext("step", "forced strategy release")
+                        .Build($"Entity teardown step failed during forced disposal: {releaseEx.Message}"));
+
+            var teardownEx = TryEntityStep(entity, firstFailure: null, "forced entity teardown",
+                () => ((IEntityLifecycle)entity).TeardownOnly());
+            if (teardownEx is not null)
+                _logger.Log(LogLevel.Warning, _logTag,
+                    new LogMessageBuilder()
+                        .AddContext("entityName", entity.Name)
+                        .AddContext("step", "forced entity teardown")
+                        .Build($"Entity teardown step failed during forced disposal: {teardownEx.Message}"));
+        }
+
+        foreach (var entity in entities)
+        {
+            var removeEx = TryTeardownStep(entity.Name, firstFailure: null, "forced entity removal",
+                () => _sceneHost.RemoveEntity(entity.Name));
+            if (removeEx is not null)
+                _logger.Log(LogLevel.Warning, _logTag,
+                    new LogMessageBuilder()
+                        .AddContext("entityName", entity.Name)
+                        .AddContext("step", "forced entity removal")
+                        .Build($"Entity teardown step failed during forced disposal: {removeEx.Message}"));
+        }
+    }
+
     private Exception? TryEntityStep(ISndEntity entity, Exception? firstFailure, string step, Action action)
     {
         if (entity is not IEntityLifecycle)
             return firstFailure;
 
+        return TryTeardownStep(entity.Name, firstFailure, step, action);
+    }
+
+    private Exception? TryTeardownStep(string entityName, Exception? firstFailure, string step, Action action)
+    {
         try
         {
             action();
@@ -737,7 +971,7 @@ internal sealed class SessionRun : ISessionRun, IDisposable
                 return ex;
             _logger.Log(LogLevel.Warning, _logTag,
                 new LogMessageBuilder()
-                    .AddContext("entityName", entity.Name)
+                    .AddContext("entityName", entityName)
                     .AddContext("step", step)
                     .Build($"Entity teardown step failed during disposal: {ex.Message}"));
             return firstFailure;

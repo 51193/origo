@@ -169,7 +169,7 @@ public static class MatchResolver
 
         var clearSet = new HashSet<CellPos>();
         var initialTriggers = new List<ClearWaveTrigger>();
-        var bonus = 0;
+        int bonus;
         switch (skillId)
         {
             case "active_pinpoint_bomb":

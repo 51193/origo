@@ -6,19 +6,6 @@
 
 The data model for SND entity metadata. These models are pure data containers with no business logic, serving solely as the standard contract for passing entity information between subsystems of the Core layer. Used for serialization/deserialization, network transmission, and save storage.
 
-## Included Files
-
-| File | Responsibility |
-|------|---------------|
-| `TypedData.cs` | Inline storage struct with type information (`readonly partial struct`); the `internal` `RegisterKind()` method is called by generated module initializers |
-| `SndMetaFluentBuilder.cs` | SND entity metadata fluent builder; new builders emit recoverable Node/Strategy/Data sections by default and provide a fluent observer-binding API |
-| `SndInlineTypesAttribute.cs` | Assembly-level attribute declaring which types are stored inline in TypedData + optional `StartKind` offset |
-| `TypedDataLayeredRegistry.cs` | Multi-layer adapter extension points: KindResolver / FromObject / ToObject delegate chain registration |
-| `DataMetaData.cs` | Entity data dictionary container |
-| `NodeMetaData.cs` | Node metadata (logical name → resource ID mapping) |
-| `StrategyMetaData.cs` | Strategy index lists |
-| `SndMetaData.cs` | Entity metadata aggregate: Name + Node + Strategy + Data |
-
 ## Model Details
 
 ### TypedData
@@ -71,7 +58,7 @@ Aggregates all entity metadata:
 | `StrategyMetaData` | `StrategyMetaData?` | Strategy index list |
 | `DataMetaData` | `DataMetaData?` | Data dictionary; defaults to empty container |
 
-Provides a `DeepClone()` method: shallow copy of value references (no recursive object graph copy), but new dictionary/list containers are created.
+Provides a `DeepClone()` method: creates new metadata dictionary/list containers and recursively clones arrays (any rank, cycle-safe) and string dictionaries (`Dictionary<string, string>`, `SortedDictionary<string, string>`, `ConcurrentDictionary<string, string>`) stored inside `TypedData`, preventing template cloning from aliasing those mutable collections across spawned entities while leaving opaque/immutable references untouched.
 
 ### DataMetaData
 
@@ -143,9 +130,9 @@ Each BC primitive type needs consistent constructor, accessor, factory method, a
 
 `System.Type` enables direct runtime type checking and conversion (e.g., `ConverterRegistry.Read(type, node)` during serialization). The cost of recovering a `Type` from a `string` is paid only once at deserialization. For registered types, `DataType` reads from a compile-time-generated static lookup table (zero reflection); for unregistered types, the runtime type is obtained via `_ref?.GetType()`.
 
-### Why DeepClone does not recursively copy the object graph
+### Why DeepClone clones arrays and string dictionaries rather than arbitrary object graphs
 
-Entity Data values may be complex reference types (strings, arrays, nested objects). Full recursive deep copy is expensive and may incorrectly copy engine-internal references (via `INodeHandle.Native`, etc.). The current shallow copy semantics are consistent with JSON round-trip serialization behavior — if JSON serialization would not copy, DeepClone also does not copy.
+Entity templates commonly store primitive/nested arrays and string maps in `TypedData`; aliasing those collections across entities spawned from the same template causes silent cross-entity state corruption. `DeepClone()` therefore recursively clones arrays and built-in string dictionaries (with reference-cycle protection), while avoiding reflection-based copying of arbitrary user/engine reference types that cannot safely be cloned generically.
 
 ### Why TypedData uses ModuleInitializer + RegisterKind
 

@@ -1,37 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-    <PropertyGroup>
-        <OutputType>Exe</OutputType>
-        <RollForward>LatestMajor</RollForward>
-        <IsPackable>false</IsPackable>
-        <IsTestProject>true</IsTestProject>
-        <UseAppHost>true</UseAppHost>
-        <!-- Test methods use underscore naming convention by design. -->
-        <!-- CA1707: test method underscores; CA1861: inline arrays in assertions. -->
-        <NoWarn>$(NoWarn);CA1707;CA1861</NoWarn>
-    </PropertyGroup>
+    <Import Project="..\Directory.Test.props"/>
 
     <PropertyGroup>
-        <!-- Coverlet: enforce Origo.SourceGeneration line coverage in CI and local test runs. -->
-        <CollectCoverage>true</CollectCoverage>
-        <CoverletOutputFormat>cobertura</CoverletOutputFormat>
+        <!-- CA1861: inline arrays in assertions. -->
+        <NoWarn>$(NoWarn);CA1861</NoWarn>
         <Include>[Origo.SourceGeneration]*</Include>
-        <Threshold>90</Threshold>
-        <ThresholdType>line</ThresholdType>
-        <ThresholdStat>total</ThresholdStat>
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="coverlet.msbuild">
-            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-            <PrivateAssets>all</PrivateAssets>
-        </PackageReference>
-        <PackageReference Include="Microsoft.NET.Test.Sdk"/>
-        <PackageReference Include="xunit.v3"/>
-        <PackageReference Include="xunit.runner.visualstudio">
-            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-            <PrivateAssets>all</PrivateAssets>
-        </PackageReference>
         <PackageReference Include="Microsoft.CodeAnalysis.CSharp"/>
     </ItemGroup>
 
@@ -39,9 +16,6 @@
         <!-- Referenced as a plain library (not an analyzer) so tests can drive TypedDataGenerator directly. -->
         <ProjectReference Include="..\Origo.SourceGeneration\Origo.SourceGeneration.csproj"
                           ReferenceOutputAssembly="true"/>
-        <!-- Referenced for the generated-product performance benchmark; the benchmark reaches
-             the generated internal fast paths (KindMap, internal constructor, IsString) via
-             Origo.Core's InternalsVisibleTo grant to this project. -->
         <ProjectReference Include="..\Origo.Core\Origo.Core.csproj"/>
         <ProjectReference Include="..\Origo.TestSupport\Origo.TestSupport.csproj"/>
     </ItemGroup>

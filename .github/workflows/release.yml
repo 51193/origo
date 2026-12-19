@@ -25,43 +25,87 @@ permissions:
   contents: read
 
 jobs:
+  verify-tag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Verify tag format, script layout, and main provenance
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+          REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            if [[ "$REF" != "refs/heads/main" ]]; then
+              echo "ERROR: dispatch release.yml from refs/heads/main (got '${REF}')." >&2
+              exit 1
+            fi
+            TAG="$INPUT_TAG"
+          else
+            TAG="$REF_NAME"
+          fi
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "ERROR: release tag '${TAG}' must be v<major>.<minor>.<patch> or v<major>.<minor>.<patch>-<suffix>." >&2
+            exit 1
+          fi
+          if ! git ls-remote --exit-code --refs origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+            echo "ERROR: tag '${TAG}' does not exist on origin." >&2
+            exit 1
+          fi
+          git fetch --force origin "refs/tags/${TAG}:refs/tags/${TAG}"
+          TAG_COMMIT_SHA="$(git rev-parse "refs/tags/${TAG}^{commit}")"
+          if [[ "$TAG_COMMIT_SHA" != "$(git rev-parse HEAD)" ]]; then
+            git checkout --force "$TAG_COMMIT_SHA"
+          fi
+          for path in scripts/bash/godot-test.sh scripts/python/write-version-stamp.py; do
+            if [[ ! -e "$path" ]]; then
+              echo "ERROR: tag predates the current script layout (missing $path)." >&2
+              echo "Release tags must use the scripts/bash and scripts/python layout." >&2
+              exit 1
+            fi
+          done
+          git fetch --force origin "refs/heads/main:refs/remotes/origin/main"
+          rm -rf .release-validators
+          mkdir -p .release-validators
+          git show refs/remotes/origin/main:scripts/bash/python-env.sh > .release-validators/python-env.sh
+          git show refs/remotes/origin/main:scripts/bash/verify-release-provenance.sh > .release-validators/verify-release-provenance.sh
+          bash .release-validators/verify-release-provenance.sh "$TAG" "$TAG_COMMIT_SHA"
+
   godot-integration-tests:
+    needs: verify-tag
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # A dispatched run is based on main; the gate must still test the tag.
           ref: ${{ inputs.tag || github.ref }}
 
-      - name: Verify tag uses the current script layout
-        run: |
-          set -euo pipefail
-          for path in scripts/bash/godot-test.sh scripts/python/write-version-stamp.py; do
-            if [[ ! -e "$path" ]]; then
-              echo "ERROR: tag predates the current script layout (missing $path)." >&2
-              echo "Release tags must use the scripts/bash, scripts/powershell, scripts/python layout." >&2
-              exit 1
-            fi
-          done
-
       - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           global-json-file: global.json
 
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.Build.props', 'Directory.Packages.props', 'global.json') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.Build.props', 'Directory.Test.props', 'Directory.Packages.props', 'global.json') }}
           restore-keys: nuget-${{ runner.os }}-
 
       - name: Cache Godot binary
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: .godot_binary
-          key: godot-${{ runner.os }}-${{ hashFiles('Origo.GodotAdapter/Origo.GodotAdapter.csproj') }}
+          key: godot-${{ runner.os }}-${{ hashFiles('Origo.GodotAdapter/Origo.GodotAdapter.csproj', 'scripts/bash/godot-binaries.sha512') }}
 
       - name: Install Godot headless dependencies
         run: |
@@ -79,7 +123,7 @@ jobs:
       contents: write
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # Explicit ref keeps actions/checkout from rejecting a re-run after
           # this workflow moved the tag: it would otherwise compare the tag's
@@ -87,19 +131,8 @@ jobs:
           ref: ${{ inputs.tag || github.ref }}
           fetch-depth: 0
 
-      - name: Verify tag uses the current script layout
-        run: |
-          set -euo pipefail
-          for path in scripts/bash/godot-test.sh scripts/python/write-version-stamp.py; do
-            if [[ ! -e "$path" ]]; then
-              echo "ERROR: tag predates the current script layout (missing $path)." >&2
-              echo "Release tags must use the scripts/bash, scripts/powershell, scripts/python layout." >&2
-              exit 1
-            fi
-          done
-
       - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           global-json-file: global.json
 
@@ -170,7 +203,10 @@ jobs:
           # its own location, so it must be staged exactly at
           # <repo>/.release-validators/scripts/verify-release.sh. Staging it one
           # level deeper makes it look for CHANGELOG.md under .release-validators.
+          rm -rf .release-validators
           mkdir -p .release-validators/scripts
+          git show refs/remotes/origin/main:scripts/bash/python-env.sh > .release-validators/python-env.sh
+          cp .release-validators/python-env.sh .release-validators/scripts/python-env.sh
           git show refs/remotes/origin/main:scripts/bash/verify-release-provenance.sh > .release-validators/verify-release-provenance.sh
           git show refs/remotes/origin/main:scripts/bash/validate-release-source.sh > .release-validators/validate-release-source.sh
           git show refs/remotes/origin/main:scripts/bash/verify-release.sh > .release-validators/scripts/verify-release.sh
@@ -224,18 +260,6 @@ jobs:
           echo "changed=${changed}" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-      - name: Validate tag matches version
-        env:
-          TAG: ${{ steps.resolve-tag.outputs.tag }}
-        run: |
-          TAG_VERSION="${TAG#v}"
-          PROPS_VERSION=$(grep -oP '<Version>\K[^<]+' Directory.Build.props | head -1)
-          if [[ "$TAG_VERSION" != "$PROPS_VERSION" ]]; then
-            echo "ERROR: version sync failed: tag 'v$TAG_VERSION' != Directory.Build.props version '$PROPS_VERSION'."
-            exit 1
-          fi
-          echo "Tag version v$TAG_VERSION matches Directory.Build.props version $PROPS_VERSION."
-
       - name: Verify release metadata
         env:
           TAG: ${{ steps.resolve-tag.outputs.tag }}
@@ -245,34 +269,33 @@ jobs:
           export TAG_VERSION="${TAG#v}"
           bash .release-validators/scripts/verify-release.sh
 
-      - name: Install script lint dependencies
+      - name: Install script lint and Godot headless dependencies
         run: |
           timeout 300 sudo apt-get -o Acquire::Retries=3 update -qq
-          timeout 300 sudo apt-get -o Acquire::Retries=3 install -y -qq shellcheck python3-yaml
+          timeout 300 sudo apt-get -o Acquire::Retries=3 install -y -qq shellcheck python3-yaml libxcursor1 libxinerama1 libxrandr2 libasound2t64 libpulse0 libgl1 libfontconfig1
 
       - name: Lint scripts and workflows
         env:
           ORIGO_BRANCH_NAME: refs/tags/${{ steps.resolve-tag.outputs.tag }}
         run: bash scripts/bash/lint-scripts.sh
 
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.Build.props', 'Directory.Packages.props', 'global.json') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.Build.props', 'Directory.Test.props', 'Directory.Packages.props', 'global.json') }}
           restore-keys: nuget-${{ runner.os }}-
 
       - name: Cache Godot binary
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: .godot_binary
-          key: godot-${{ runner.os }}-${{ hashFiles('Origo.GodotAdapter/Origo.GodotAdapter.csproj') }}
+          key: godot-${{ runner.os }}-${{ hashFiles('Origo.GodotAdapter/Origo.GodotAdapter.csproj', 'scripts/bash/godot-binaries.sha512') }}
 
       - name: Cache Godot export templates
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.local/share/godot/export_templates
-          key: godot-export-templates-${{ runner.os }}-${{ hashFiles('Origo.GodotAdapter/Origo.GodotAdapter.csproj') }}
-          restore-keys: godot-export-templates-${{ runner.os }}-
+          key: godot-export-templates-${{ runner.os }}-${{ hashFiles('Origo.GodotAdapter/Origo.GodotAdapter.csproj', 'samples/EvolutionDemo/Origo.EvolutionDemo/export-templates.sha512') }}
 
       - name: Install Godot mono export templates
         run: bash samples/EvolutionDemo/Origo.EvolutionDemo/install-export-templates.sh
@@ -281,8 +304,6 @@ jobs:
         run: bash scripts/bash/format.sh
 
       - name: Shell API baseline gate
-        env:
-          ORIGO_CURRENT_RELEASE_TAG: ${{ steps.resolve-tag.outputs.tag }}
         run: bash scripts/bash/api-inventory.sh
 
       - name: CI — build, tests, line coverage gates (>= 90%)
@@ -298,34 +319,34 @@ jobs:
         run: bash scripts/bash/package-consumer-smoke.sh
 
       - name: Pack Origo.Core.Contracts
-        run: dotnet pack Origo.Core.Contracts/Origo.Core.Contracts.csproj --no-build --configuration Release --output ./artifacts
+        run: dotnet pack Origo.Core.Contracts/Origo.Core.Contracts.csproj --no-build --configuration Release --output ./packages-staging
 
       - name: Pack Origo.Core
-        run: dotnet pack Origo.Core/Origo.Core.csproj --no-build --configuration Release --output ./artifacts
+        run: dotnet pack Origo.Core/Origo.Core.csproj --no-build --configuration Release --output ./packages-staging
 
       - name: Pack Origo.GodotAdapter
-        run: dotnet pack Origo.GodotAdapter/Origo.GodotAdapter.csproj --no-build --configuration Release --output ./artifacts
+        run: dotnet pack Origo.GodotAdapter/Origo.GodotAdapter.csproj --no-build --configuration Release --output ./packages-staging
 
       - name: Pack Origo.ConsoleBridge
-        run: dotnet pack Origo.ConsoleBridge/Origo.ConsoleBridge.csproj --no-build --configuration Release --output ./artifacts
+        run: dotnet pack Origo.ConsoleBridge/Origo.ConsoleBridge.csproj --no-build --configuration Release --output ./packages-staging
 
       - name: Normalize Origo package dependency ranges
         env:
           TAG: ${{ steps.resolve-tag.outputs.tag }}
-        run: python3 scripts/python/normalize_package_dependencies.py ./artifacts "${TAG#v}"
+        run: python3 scripts/python/normalize_package_dependencies.py ./packages-staging "${TAG#v}"
 
       - name: Validate release package set
         env:
           TAG: ${{ steps.resolve-tag.outputs.tag }}
-        run: bash scripts/bash/validate-release-packages.sh ./artifacts "${TAG#v}"
+        run: bash scripts/bash/validate-release-packages.sh ./packages-staging "${TAG#v}"
 
-      - name: Copy NuGet config to artifacts
-        run: cp nuget.config.example ./artifacts/nuget.config
+      - name: Copy NuGet config to package staging
+        run: cp nuget.config.example ./packages-staging/nuget.config
 
       - name: Package framework artifacts
         env:
           TAG: ${{ steps.resolve-tag.outputs.tag }}
-        run: bash scripts/bash/package-framework-artifacts.sh ./artifacts "${TAG#v}"
+        run: bash scripts/bash/package-framework-artifacts.sh ./packages-staging "${TAG#v}" ./artifacts
 
       - name: Package documentation snapshot
         env:
@@ -373,6 +394,11 @@ jobs:
           TAG: ${{ steps.resolve-tag.outputs.tag }}
         run: bash samples/EvolutionDemo/Origo.EvolutionDemo/package-release.sh "${TAG#v}" ./artifacts
 
+      - name: Package Match-3 demo artifacts
+        env:
+          TAG: ${{ steps.resolve-tag.outputs.tag }}
+        run: bash samples/Match3Demo/Origo.Match3Demo/package-release.sh "${TAG#v}" ./artifacts
+
       - name: Validate release artifact set
         env:
           TAG: ${{ steps.resolve-tag.outputs.tag }}
@@ -410,7 +436,7 @@ jobs:
           echo "tag ${TAG} now points at release commit ${RELEASE_SHA}; main is unchanged."
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
         with:
           # A workflow_dispatch run has github.ref_name=main, so use the tag
           # resolved for this run instead of the action's default ref name.
@@ -420,24 +446,5 @@ jobs:
           target_commitish: ${{ steps.release-commit.outputs.sha }}
           files: ./artifacts/*
           generate_release_notes: true
-          # Mark at creation/finalization, not only in the later edit step:
-          # a cancelled/failed edit must not leave a snapshot as the stable
-          # repository Latest release.
+          # Mark at creation/finalization so a snapshot never becomes Latest.
           prerelease: ${{ inputs.snapshot || contains(steps.resolve-tag.outputs.tag, '-') }}
-
-      - name: Mark snapshot release as pre-release
-        # A boolean workflow input is a Boolean in the inputs context;
-        # comparing it with the string 'true' is always false. Any
-        # hyphenated tag is a snapshot, including one dispatched without
-        # snapshot=true, so it must never become the repository's Latest.
-        if: ${{ inputs.snapshot || contains(steps.resolve-tag.outputs.tag, '-') }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ steps.resolve-tag.outputs.tag }}
-        run: |
-          # The snapshot input and any hyphenated tag force a pre-release, so a
-          # snapshot can never take over as the repository's Latest release. Only
-          # a formal x.y.z tag pushed or released by hand keeps the state chosen
-          # on GitHub.
-          gh release edit "${TAG}" --prerelease
-          echo "Marked ${TAG} as a pre-release."

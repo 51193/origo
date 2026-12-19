@@ -5,20 +5,6 @@
 ## Overview
 Role interface decomposition of ISndContext. The Snd role interfaces plus `IStateMachineContext` (from the StateMachine module) are decomposed by responsibility (ISP). ISndContext does not inherit any role interfaces; all capabilities are accessed through typed companion properties.
 
-## Included Files
-
-| File | Responsibility |
-|------|------|
-| `ISndBlackboardAccess.cs` | System + progress-level blackboard access |
-| `ISndDeferredActions.cs` | Deferred action queue: enqueue + pending-persistence count + persistence-idle state |
-| `ISndTemplateAccess.cs` | Template load/reload, deep clone by key, JSON entity-list resolution (including template shorthand) |
-| `ISndConsoleAccess.cs` | Console command submit/output subscribe/output unsubscribe |
-| `ISndStateMachineAccess.cs` | Progress-level state machine container. Returns `IStateMachineContainer?` |
-| `ISndSaveOperations.cs` | Save list/read/write/delete + level switch + continue + meta contributor |
-| `ISndLifecycleOperations.cs` | Bootstrap completion state + Continue/Initial/MainMenu entry points |
-| `ISndFileAccess.cs` | File access: structured + strongly-typed + exists. All via IDataSourceIoGateway boundary |
-| `ISndArchiveFileAccess.cs` | In-save file access: structured + strongly-typed + exists + delete |
-
 ## ISndContext Companion Properties
 
 ISndContext declares only the two lifecycle methods and the typed companion properties:
@@ -28,13 +14,12 @@ ISndContext declares only the two lifecycle methods and the typed companion prop
 | `Bootstrap()` | Entry point: strategy discovery → ordering validation and registration freeze → alias/template loading → entry save loading |
 | `Shutdown()` | Idempotent teardown: run progress/session quit hooks, release the active progress run, and delete the temporary `current/` working directory; later bootstrap and persistence mutations fail explicitly. Rejected while a load/save/change-level workflow is in progress, from a `BeforeSave` or `BeforeQuit` hook phase, or during level-switch teardown |
 
-
 ISndContext does not inherit any role interfaces; all capabilities are accessed through typed companion properties:
 
 | Companion Property | Type | Responsibility |
 |---------------|------|------|
-| `State` | `ISndContextState` | Blackboards, progress state machines, and the state-machine context: `State.Blackboard`, `State.StateMachines`, `State.StateMachineContext` |
-| `Runtime` | `ISndContextRuntime` | Frame-adjacent runtime facet: `Deferred` (queue + pending-persistence count + persistence-idle state) and `ConsoleAccess` (submit / output subscribe / unsubscribe) |
+| `State` | `ISndContextState` | Inherits `ISndBlackboardAccess` and exposes `ProgressStateMachines` and `StateMachineContext` directly |
+| `Runtime` | `ISndContextRuntime` | Inherits `ISndDeferredActions` and exposes `TrySubmitConsoleCommand`, `SubscribeConsoleOutput`, and `UnsubscribeConsoleOutput` directly |
 | `Persistence` | `ISndContextPersistence` | Save list/read/write/delete + level switch, save lifecycle entry points, save-internal file access, and the save root paths: `Persistence.Save`, `.Lifecycle`, `.ArchiveFileAccess`, `.SaveRootPath`, `.InitialSaveRootPath` |
 | `Content` | `ISndContextContent` | Template load/reload/cloning, static resource file access, and the entry configuration path: `Content.Template`, `.FileAccess`, `.EntryConfigPath` |
 
@@ -51,7 +36,7 @@ IStateMachineContext : ISndBlackboardAccess + ISndDeferredActions
 
 ### Why persistence completion state lives on the existing role interfaces
 
-Callers performing save/load orchestration already hold `ctx.Runtime.Deferred` and `ctx.Persistence.Lifecycle`. Placing `IsPersistenceIdle` on `ISndDeferredActions` and `IsBootstrapCompleted` on `ISndLifecycleOperations` avoids adding another companion purely for observation and exposes no waiting or flushing entry point that could bypass the frame driver.
+Callers performing save/load orchestration already hold `ctx.Runtime` and `ctx.Persistence.Lifecycle`. Placing `IsPersistenceIdle` on `ISndDeferredActions` (inherited by `ISndContextRuntime`) and `IsBootstrapCompleted` on `ISndLifecycleOperations` avoids adding another companion purely for observation and exposes no waiting or flushing entry point that could bypass the frame driver.
 
 `IsPersistenceIdle` covers every request tracked by `EnqueueTrackedSystemDeferred`: bootstrap entry loading, save, load, continue, and level switch. The count returns to zero whether a request succeeds or fails. `IsBootstrapCompleted` becomes true only after the main-menu entry enqueued by `Bootstrap()` has mounted successfully. A synchronous bootstrap failure or entry-load failure leaves it false; the failure itself remains observable as the exception propagated by the frame driver.
 
@@ -84,9 +69,9 @@ Strategies access it through `entity.OwningSession.SessionManager` — safer tha
 - Front-session detection: `IsFrontSession` is a convenience property derivable from `SessionManager.ForegroundSession`.
 - Entity destruction: always goes through `entity.OwningSession.RequestKillEntity(name)` or `ISessionRun.RequestKillEntity(name)`; no global context entry point exists.
 
-### Why GetProgressStateMachines() returns IStateMachineContainer
+### Why ProgressStateMachines returns IStateMachineContainer
 
-Abstractions-layer return values must not reference Runtime-layer concrete types. `IStateMachineContainer` lives in `Origo.Core.Abstractions.StateMachine`; returning this abstract interface instead of the concrete `StateMachineContainer` keeps `ISndStateMachineAccess` consumers free of transitive dependencies on Runtime internals (`StackStateMachine`, `SndStrategyPool`, etc.).
+Abstractions-layer return values must not reference Runtime-layer concrete types. `IStateMachineContainer` lives in `Origo.Core.Abstractions.StateMachine`; returning this abstract interface instead of the concrete `StateMachineContainer` keeps `ISndContextState` consumers free of transitive dependencies on Runtime internals (`StackStateMachine`, `SndStrategyPool`, etc.).
 
 ### Why IStateMachineContext also inherits role interfaces
 `SystemBlackboard`, `ProgressBlackboard`, `EnqueueBusinessDeferred` are semantically identical; reuse via inheritance avoids duplicate definitions.
@@ -99,11 +84,11 @@ All file operations go through three base interfaces — `IDataSourceIoGateway` 
 - `ReadObject<T>` / `WriteObject<T>` → Gateway plus `DataSourceConverterRegistry` → strongly-typed objects
 - `FileExists` → `IFileMetaAccess.FileExists`
 
-Host/UI code must not call `IFileSystem` directly (it is a host/adapter-layer extension point); strategies also cannot reach it, and instead receive the read-only `IStrategyContentReadAccess` / `IStrategyArchiveReadAccess` views (plus `IStrategyArchiveWriteAccess` only inside `BeforeSave`). Neither surface parses raw JSON/Map text — suffix routing, codec policy, and I/O error semantics are governed on the Gateway side. Path concatenation (`CombinePath`, `GetParentDirectory`) and directory checks (`DirectoryExists`) come from the framework-internal `IPathResolver` and `IFileMetaAccess`, and are not exposed through `ISndFileAccess`.
+Host/UI code must not call `IFileSystem` directly (it is a host/adapter-layer extension point); strategies also cannot reach it, and instead receive the read-only `IStrategyContentReadAccess` / `ISndArchiveReadAccess` views (plus `ISndArchiveFileAccess` only inside `BeforeSave`). Neither surface parses raw JSON/Map text — suffix routing, codec policy, and I/O error semantics are governed on the Gateway side. Path concatenation (`CombinePath`, `GetParentDirectory`) and directory checks (`DirectoryExists`) come from the framework-internal `IPathResolver` and `IFileMetaAccess`, and are not exposed through `ISndFileAccess`.
 
 ### Why WriteFile does not restrict paths
 
-`ISndFileAccess.WriteFile` is a deliberately open file-write capability for host/UI code; the framework does not adjudicate which paths business code may write. Framework save writes never go through this path (they are orchestrated by `SaveCoordinator` / `SaveStorageFacade` with write markers and atomic swapping), so the open write path cannot bypass the framework's persistence guarantees. Strategies do not receive this open write capability; scoped write access (the in-save `extra/` directory) is provided by `IStrategyArchiveWriteAccess` during `BeforeSave`, and by `ISndArchiveFileAccess` for host/UI code.
+`ISndFileAccess.WriteFile` is a deliberately open file-write capability for host/UI code; the framework does not adjudicate which paths business code may write. Framework save writes never go through this path (they are orchestrated by `SaveCoordinator` / `SaveStorageFacade` with write markers and atomic swapping), so the open write path cannot bypass the framework's persistence guarantees. Strategies do not receive this open write capability; scoped write access (the in-save `extra/` directory) is provided by `ISndArchiveFileAccess` (both during `BeforeSave` and on `ISndContext.Persistence.ArchiveFileAccess` for host/UI code).
 
 ---
 [↑ Back to Abstractions](../README.md)

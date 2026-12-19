@@ -23,7 +23,7 @@ internal sealed class GameplaySimulationHarness
         OrigoRuntime runtime,
         SndContext context,
         ISessionRun gameSession,
-        TestMemoryFileSystem fileSystem,
+        MemoryFileSystem fileSystem,
         TestLogger logger,
         ConsoleOutputChannel consoleOutput)
     {
@@ -39,7 +39,7 @@ internal sealed class GameplaySimulationHarness
     public OrigoRuntime Runtime { get; }
     public SndContext Context { get; }
     public ISessionRun GameSession { get; }
-    public TestMemoryFileSystem FileSystem { get; }
+    public MemoryFileSystem FileSystem { get; }
     public TestLogger Logger { get; }
     public IReadOnlyList<string> ConsoleOutput => _capturedConsoleOutput;
     public IBlackboard SessionBlackboard => GameSession.SessionBlackboard;
@@ -55,7 +55,7 @@ internal sealed class GameplaySimulationHarness
     }
 
     public bool SubmitConsoleCommand(string commandLine) =>
-        Context.ConsoleAccess.TrySubmitConsoleCommand(commandLine);
+        Context.RuntimeFacet.TrySubmitConsoleCommand(commandLine);
 
     public void ClearConsoleOutput() => _capturedConsoleOutput.Clear();
 
@@ -167,7 +167,7 @@ internal sealed class GameplaySimulationBuilder
     public GameplaySimulationHarness Build()
     {
         var logger = new TestLogger();
-        var fileSystem = new TestMemoryFileSystem();
+        var fileSystem = new MemoryFileSystem();
         fileSystem.SeedFile(_entryConfigPath,
             "{ \"levels\": { \"main_menu\": { \"snd_scene\": \"res://levels/main_menu.json\" } }, \"main_menu_level\": \"main_menu\" }");
         fileSystem.SeedFile("res://levels/main_menu.json", "[]");

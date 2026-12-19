@@ -71,13 +71,16 @@ internal sealed class OrigoConsole
 
     internal void ProcessPending()
     {
-        if (_input is ConsoleInputBuffer buffer
-            && buffer.DroppedCommandCount > _lastDroppedCommandCount)
+        if (_input is ConsoleInputBuffer buffer)
         {
-            _logger.Log(LogLevel.Warning, nameof(OrigoConsole),
-                new LogMessageBuilder().Build(
-                    $"Console input queue dropped {buffer.DroppedCommandCount - _lastDroppedCommandCount} command(s) at its pending bound."));
-            _lastDroppedCommandCount = buffer.DroppedCommandCount;
+            var dropped = buffer.DroppedCommandCount;
+            if (dropped > _lastDroppedCommandCount)
+            {
+                _logger.Log(LogLevel.Warning, nameof(OrigoConsole),
+                    new LogMessageBuilder().Build(
+                        $"Console input queue dropped {dropped - _lastDroppedCommandCount} command(s) at its pending bound."));
+                _lastDroppedCommandCount = dropped;
+            }
         }
 
         var processed = 0;

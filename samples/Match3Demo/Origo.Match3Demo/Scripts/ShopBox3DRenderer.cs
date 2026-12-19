@@ -860,7 +860,7 @@ public partial class ShopBox3DRenderer : Node
 
     private void SyncPlaqueContents(ISndEntity battle)
     {
-        var sysBb = _entry.Context.State.Blackboard.SystemBlackboard;
+        var sysBb = _entry.Context.State.SystemBlackboard;
         var (foundLang, savedLang) = sysBb.TryGet<string>(Match3Keys.SystemLangKey);
         var lang = foundLang && !string.IsNullOrWhiteSpace(savedLang) ? savedLang.ToLowerInvariant() : Match3Loc.LangZh;
 

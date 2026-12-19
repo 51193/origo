@@ -1,6 +1,7 @@
 using System.Threading;
 using System;
 using System.Collections.Generic;
+using System.Runtime.ExceptionServices;
 using Origo.Core.Abstractions.Console;
 using Origo.Core.Abstractions.Logging;
 using Origo.Core.Logging;
@@ -80,7 +81,7 @@ internal sealed class ConsoleOutputChannel(ILogger? logger = null) : IConsoleOut
         if (failures.Count == 0)
             return;
         if (failures.Count == 1)
-            throw failures[0];
+            ExceptionDispatchInfo.Capture(failures[0]).Throw();
         throw new AggregateException(
             $"Multiple listeners ({failures.Count}) threw exceptions during Publish.", failures);
     }

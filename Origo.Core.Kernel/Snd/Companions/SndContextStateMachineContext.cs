@@ -32,7 +32,7 @@ internal sealed class SndContextStateMachineContext(SndContext owner) : IStateMa
 
     /// <inheritdoc/>
     public void EnqueueBusinessDeferred(Action action) =>
-        owner.Runtime.EnqueueBusinessDeferred(action);
+        owner.RuntimeFacet.EnqueueBusinessDeferred(action);
 
     /// <inheritdoc/>
     public int GetPendingPersistenceRequestCount() =>
@@ -40,7 +40,7 @@ internal sealed class SndContextStateMachineContext(SndContext owner) : IStateMa
             ref owner._pendingPersistenceRequests, 0, 0);
 
     /// <inheritdoc/>
-    public bool IsPersistenceIdle => owner.Deferred.IsPersistenceIdle;
+    public bool IsPersistenceIdle => owner.RuntimeFacet.IsPersistenceIdle;
 
     /// <inheritdoc/>
     public ILogger Logger => owner.Runtime.Logger;

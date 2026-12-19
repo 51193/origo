@@ -6,19 +6,10 @@
 
 Save consumer-contract layer defining display-metadata contracts for `meta.map` — the lightweight save-selection metadata separated from gameplay payloads: the contributor interface, the read-only build context handed to contributors, the read-only blackboard wrapper, and the save-slot listing entry model. Merge orchestration and delegate adaptation live in [Origo.Core.Kernel/Save/Meta](../../Origo.Core.Kernel/Save/Meta/README.md).
 
-## Included Files (`Save/Meta/`)
-
-| File | Responsibility |
-|------|----------------|
-| `ISaveMetaContributor.cs` | Contributor contract: `Contribute(in SaveMetaBuildContext)` returns a key-value dictionary of display metadata |
-| `SaveMetaBuildContext.cs` | `readonly struct` context for one save operation: `SaveId`, `CurrentLevelId`, read-only `Progress` and `Session` blackboards, and read-only `ISndSceneReadAccess` |
-| `ReadOnlyBlackboard.cs` | `internal` read-only `IBlackboard` wrapper: reads pass through; `SetValue`, `Clear`, and `DeserializeAll` throw `InvalidOperationException` |
-| `SaveMetaDataEntry.cs` | Save-slot listing record carrying `SaveId` plus display metadata read from `meta.map` via `ISndSaveOperations.ListSavesWithMetaData()` |
-
 ## Metadata Contribution Contract
 
 1. Register contributors via `ISndSaveOperations.RegisterSaveMetaContributor()`.
-2. At save time the framework builds `SaveMetaBuildContext` (`in` parameter to avoid copying) with `Progress` and `Session` blackboards wrapped in `ReadOnlyBlackboard`.
+2. At save time the framework builds `SaveMetaBuildContext` (`in` parameter to avoid copying) with `Progress` and `Session` blackboards exposed as `IReadOnlyBlackboard` (backed by `ReadOnlyBlackboard`, which implements only `IReadOnlyBlackboard` so downcasting to `IBlackboard` to mutate state is impossible).
 3. Contributors return independent `IReadOnlyDictionary<string, string>` instances and must not mutate save state. Returning a null dictionary, blank key, or null value throws `InvalidOperationException` naming the contributor before any save file is written.
 4. Keys and values must round-trip through line-based `meta.map`: keys must be non-empty, must not start with `#`, must not contain `:` or line breaks, must have no leading/trailing whitespace, and must be well-formed UTF-16; values must contain no line breaks, no leading/trailing whitespace, and must be well-formed UTF-16.
 5. `SaveMetaMerger` merges contributor dictionaries in registration order (later keys override earlier ones) and writes `meta.map`.

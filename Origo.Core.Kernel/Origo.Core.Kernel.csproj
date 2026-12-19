@@ -2,8 +2,6 @@
 
     <PropertyGroup>
         <Description>Origo Core Kernel — runtime construction, SND internals, persistence, storage, codecs, console routing, and kernel-shell ports.</Description>
-        <PackageTags>origo;kernel;runtime;snd;persistence;dotnet</PackageTags>
-        <PackageReadmeFile>README.md</PackageReadmeFile>
         <RootNamespace>Origo.Core</RootNamespace>
         <IsPackable>false</IsPackable>
     </PropertyGroup>
@@ -20,10 +18,6 @@
         <InternalsVisibleTo Include="Origo.GodotAdapter.Integration.Tests"/>
         <InternalsVisibleTo Include="Origo.TestSupport"/>
         <InternalsVisibleTo Include="Origo.ConsoleBridge.Tests"/>
-    </ItemGroup>
-
-    <ItemGroup>
-        <None Include="..\README.md" Pack="true" PackagePath="\" />
     </ItemGroup>
 
 </Project>

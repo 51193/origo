@@ -28,6 +28,9 @@ internal sealed class JsonDataSourceCodec(bool writeIndented = true) : IDataSour
 
     private static DataSourceNode ExpandOneLevel(string rawText)
     {
+        if (rawText.Length > 0 && rawText[0] == '\uFEFF')
+            rawText = rawText[1..];
+
         using var doc = JsonDocument.Parse(rawText);
         var root = doc.RootElement;
 
@@ -47,48 +50,53 @@ internal sealed class JsonDataSourceCodec(bool writeIndented = true) : IDataSour
     private static DataSourceNode ExpandObject(JsonElement element)
     {
         var node = DataSourceNode.CreateObject();
-
-        foreach (var property in element.EnumerateObject())
+        try
         {
-            var child = property.Value.ValueKind switch
+            foreach (var property in element.EnumerateObject())
             {
-                JsonValueKind.Object or JsonValueKind.Array =>
-                    DataSourceNode.CreateLazy(property.Value.GetRawText(), ExpandOneLevel),
-                JsonValueKind.String => DataSourceNode.CreateString(property.Value.GetString()!),
-                JsonValueKind.Number => DataSourceNode.CreateNumber(property.Value.GetRawText()),
-                JsonValueKind.True => DataSourceNode.CreateBoolean(true),
-                JsonValueKind.False => DataSourceNode.CreateBoolean(false),
-                _ => DataSourceNode.CreateNull()
-            };
+                if (node.ContainsKey(property.Name))
+                    throw new FormatException(
+                        $"JSON object contains duplicate property '{property.Name}'.");
 
-            node.Add(property.Name, child);
+                node.Add(property.Name, ExpandChild(property.Value));
+            }
+
+            return node;
         }
-
-        return node;
+        catch
+        {
+            node.Dispose();
+            throw;
+        }
     }
 
     private static DataSourceNode ExpandArray(JsonElement element)
     {
         var node = DataSourceNode.CreateArray();
-
-        foreach (var item in element.EnumerateArray())
+        try
         {
-            var child = item.ValueKind switch
-            {
-                JsonValueKind.Object or JsonValueKind.Array =>
-                    DataSourceNode.CreateLazy(item.GetRawText(), ExpandOneLevel),
-                JsonValueKind.String => DataSourceNode.CreateString(item.GetString()!),
-                JsonValueKind.Number => DataSourceNode.CreateNumber(item.GetRawText()),
-                JsonValueKind.True => DataSourceNode.CreateBoolean(true),
-                JsonValueKind.False => DataSourceNode.CreateBoolean(false),
-                _ => DataSourceNode.CreateNull()
-            };
+            foreach (var item in element.EnumerateArray())
+                node.Add(ExpandChild(item));
 
-            node.Add(child);
+            return node;
         }
-
-        return node;
+        catch
+        {
+            node.Dispose();
+            throw;
+        }
     }
+
+    private static DataSourceNode ExpandChild(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.Object or JsonValueKind.Array =>
+            DataSourceNode.CreateLazy(element.GetRawText(), ExpandOneLevel),
+        JsonValueKind.String => DataSourceNode.CreateString(element.GetString()!),
+        JsonValueKind.Number => DataSourceNode.CreateNumber(element.GetRawText()),
+        JsonValueKind.True => DataSourceNode.CreateBoolean(true),
+        JsonValueKind.False => DataSourceNode.CreateBoolean(false),
+        _ => DataSourceNode.CreateNull()
+    };
 
     private static void WriteNode(
         Utf8JsonWriter writer, DataSourceNode node, HashSet<DataSourceNode> active)

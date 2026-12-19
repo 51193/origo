@@ -9,17 +9,6 @@ contract, converter base classes, and the shared converter registry. Codecs,
 the factory, and concrete converters live in
 [Origo.Core.Kernel/DataSource](../../Origo.Core.Kernel/DataSource/README.md).
 
-## Included Files
-
-| File | Responsibility |
-|------|----------------|
-| `DataSourceNode.cs` | Tree data node: Map/Array/Text/Number/Bool/Null + lazy expansion + `As<T>()` + Builder `Add` + shape-strict `Keys`/`Elements` + `ComputeSha256Hash()` |
-| `DataSourceNodeKind.cs` | Node type enum |
-| `DataSourceConverter.cs` | Converter bases: `DataSourceConverterBase` and `DataSourceConverter<T>` |
-| `IDataSourceIoGateway.cs` | I/O gateway contract: `ReadTree` / `WriteTree` |
-| `IFileMetaAccess.cs` | File-meta contract: existence, enumeration, directories, delete, copy, rename |
-| `DataSourceConverterRegistry.cs` | Shared registry for `DataSourceConverter<T>` instances, used by shell tooling and kernel services |
-
 ## Design Decisions
 
 ### Why shape access on DataSourceNode is strict

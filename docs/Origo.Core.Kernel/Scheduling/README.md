@@ -3,22 +3,9 @@
 > [↑ Back to Origo.Core.Kernel](../README.md) · [↔ Frame-driver contract: Origo.Core.Contracts/Abstractions/Runtime](../../Origo.Core.Contracts/Abstractions/Runtime/README.md)
 
 ## Overview
-Deferred scheduling implementation: an `ActionScheduler` over the thread-safe `ConcurrentActionQueue`. The host environment is responsible for calling `Tick` at the right time to execute queued actions.
-
-## Included Files
-
-| File | Responsibility |
-|------|------|
-| `ActionScheduler.cs` | Internal scheduler wrapping `ConcurrentActionQueue` (Enqueue / Tick / Clear) |
-| `ConcurrentActionQueue.cs` | Thread-safe deferred execution queue with batch drain and reentrancy protection |
+Deferred scheduling implementation backed by the thread-safe `ConcurrentActionQueue`. The host environment drains the business and system queues at the frame boundary via `IOrigoFrameDriver.DriveFrame`.
 
 ## Implementation Details
-
-### ActionScheduler
-Thin wrapper over `ConcurrentActionQueue`:
-- `Enqueue(action)` → enqueue
-- `Tick()` → `ExecuteAll()`, returns count executed this frame
-- `Clear()` → discard every queued action, running each action's `onDiscard` cleanup; used by `SndContext.Shutdown()` to cancel pending business/system deferred requests (see [Lifecycle](../Runtime/Lifecycle/README.md#shutdown))
 
 ### ConcurrentActionQueue
 Core implementation using `List<Action>` + `lock`:
@@ -32,8 +19,8 @@ Core implementation using `List<Action>` + `lock`:
 ### Why snapshot-style drain rather than drain-while-executing
 Drain-while-executing (e.g. `while(Dequeue()) invoke()`) requires holding the lock continuously and cannot enqueue new actions during execution. Snapshot-style first copies all pending actions out of the lock region, releases the lock, then invokes them one by one — reducing lock contention while allowing actions to enqueue new actions internally.
 
-### Why ActionScheduler is internal
-The scheduler is used only by runtime internals (construction, frame flushing, and shutdown cancellation). External code uses the scheduling capability indirectly through upper-level APIs (such as `SndContext`'s `EnqueueBusinessDeferred`) and does not interact with `ActionScheduler` directly.
+### Why ConcurrentActionQueue is internal
+The deferred queues are owned by `OrigoRuntime` (construction, frame flushing, and shutdown cancellation). External code uses the scheduling capability indirectly through upper-level APIs (such as `SndContext`'s `EnqueueBusinessDeferred`) and does not interact with `ConcurrentActionQueue` directly.
 
 ### Why exceptions are rethrown rather than swallowed
 Actions in the deferred queue are part of the frame model. If one action fails, the system should crash rather than silently skip, so business logic does not keep running in an unknown corrupted state. Exception details are logged, then thrown.

@@ -31,6 +31,12 @@ internal sealed class SetEntityDataCommandHandler : ConsoleCommandHandlerBase
         var key = invocation.PositionalArgs[1].Trim();
         var raw = invocation.PositionalArgs[2].Trim();
 
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            errorMessage = "Data key cannot be empty.";
+            return false;
+        }
+
         if (!ConsoleCommandHelper.TryFindEntity(_runtime, entityName, out var entity, out errorMessage))
             return false;
 

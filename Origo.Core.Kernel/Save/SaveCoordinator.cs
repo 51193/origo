@@ -44,7 +44,7 @@ internal sealed class SaveCoordinator
         _progressRuntime = progressRuntime;
     }
 
-    internal SaveMetaBuildContext BuildSaveMetaContext(string saveId)
+    private SaveMetaBuildContext BuildSaveMetaContext(string saveId)
     {
         var fgSession = RequireForegroundSession();
         return new SaveMetaBuildContext(
@@ -57,7 +57,7 @@ internal sealed class SaveCoordinator
 
     internal SaveGamePayload BuildSavePayload(
         string newSaveId,
-        IReadOnlyDictionary<string, string>? mergedMeta)
+        IReadOnlyList<ISaveMetaContributor>? contributors = null)
     {
         var fgSession = RequireForegroundSession();
         EnsureActiveLevelInvariant(fgSession, newSaveId);
@@ -117,6 +117,15 @@ internal sealed class SaveCoordinator
             // this key; its write must never reach the serialized progress
             // blackboard or override the complete session set.
             _progressBlackboard.SetValue(WellKnownKeys.SessionTopology, topologyValue);
+
+            // Run display-metadata contributors AFTER all BeforeSave hooks so
+            // meta.map reflects the flushed progress, session, and scene state.
+            IReadOnlyDictionary<string, string>? mergedMeta = null;
+            if (contributors is not null)
+            {
+                var metaContext = BuildSaveMetaContext(newSaveId);
+                mergedMeta = SaveMetaMerger.Merge(contributors, in metaContext);
+            }
 
             var saveContext = new SaveContext(
                 _progressBlackboard, fgSession.SessionBlackboard, _progressRuntime.SndWorld);

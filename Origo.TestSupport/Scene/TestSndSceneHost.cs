@@ -22,6 +22,9 @@ public sealed class TestSndSceneHost : ISndSceneHost
     /// <summary>Number of times <see cref="RemoveAllEntities" /> has been called.</summary>
     public int ClearAllCount { get; private set; }
 
+    /// <summary>Registers a pre-constructed test entity directly in this scene host.</summary>
+    public void AddEntity(ISndEntity entity) => _entities.Add(entity);
+
     /// <inheritdoc/>
     public ISndEntity CreateEntity(SndMetaData metaData)
     {
@@ -59,6 +62,21 @@ public sealed class TestSndSceneHost : ISndSceneHost
         ClearAllCount++;
         _metaList.Clear();
         _entities.Clear();
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ISndEntity> FindByData<T>(string dataKey, T expectedValue)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(dataKey);
+        var comparer = EqualityComparer<T>.Default;
+        return [.. _entities.Where(e => { var (found, actual) = e.TryGetData<T>(dataKey); return found && comparer.Equals(actual!, expectedValue); })];
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ISndEntity> FindByStrategy(string strategyIndex)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(strategyIndex);
+        return [.. _entities.Where(e => e.HasStrategy(strategyIndex))];
     }
 
     /// <inheritdoc/>
@@ -105,6 +123,7 @@ public sealed class DummySndEntity : ISndEntity
     public ISessionRun OwningSession { get; set; } = null!;
 
     private readonly Dictionary<string, object?> _data = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, object> _transients = new(StringComparer.Ordinal);
 
     /// <summary>Stable entity name used by the host and by name-based lookups.</summary>
     public readonly string EntityName;
@@ -145,19 +164,6 @@ public sealed class DummySndEntity : ISndEntity
     }
 
     /// <inheritdoc/>
-    public bool TryGetData<T>(string name, out T? value)
-    {
-        if (_data.TryGetValue(name, out var stored) && stored is T cast)
-        {
-            value = cast;
-            return true;
-        }
-
-        value = default;
-        return false;
-    }
-
-    /// <inheritdoc/>
     public bool RemoveData(string name) => _data.Remove(name);
 
     /// <inheritdoc/>
@@ -167,14 +173,30 @@ public sealed class DummySndEntity : ISndEntity
     public IReadOnlyCollection<string> GetDataKeys() => [.. _data.Keys];
 
     /// <inheritdoc/>
-    public void MountObserverStrategy(string targetName, string observerIndex) { }
+    public void SetTransient<T>(string key, T value) where T : notnull => _transients[key] = value;
 
     /// <inheritdoc/>
-    public void UnmountObserverStrategy(string targetName, string observerIndex) { }
+    public bool TryGetTransient<T>(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out T? value)
+    {
+        if (_transients.TryGetValue(key, out var stored) && stored is T typed)
+        {
+            value = typed;
+            return true;
+        }
+
+        value = default;
+        return false;
+    }
+
+    /// <inheritdoc/>
+    public bool RemoveTransient(string key) => _transients.Remove(key);
+
     /// <inheritdoc/>
     public void MountObserverStrategy(ISndEntity target, string observerIndex) { }
     /// <inheritdoc/>
     public void UnmountObserverStrategy(ISndEntity target, string observerIndex) { }
+    /// <inheritdoc/>
+    public bool HasObserverStrategy(ISndEntity target, string observerIndex) => false;
 
     /// <inheritdoc/>
     public INodeHandle GetNode(string name) => throw new InvalidOperationException($"Node '{name}' not found.");

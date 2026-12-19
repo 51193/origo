@@ -21,7 +21,7 @@ public sealed record CastSkillRequest(string SkillId, int TargetX = -1, int Targ
 ///     and super-weapon evolutions, 4 autonomous Gothic mercenaries, milestone Hextech
 ///     Augment drafts with per-slot independent rerolls, and post-stage Gold Shop economy.
 /// </summary>
-[StrategyIndex(Match3Keys.BattleControllerStrategy, After = [Match3Keys.BoardControllerStrategy])]
+[StrategyIndex(Match3Keys.BattleControllerStrategy, Phase = 10)]
 public sealed class BattleControllerStrategy : LifecycleStrategyBase
 {
     /// <inheritdoc />
@@ -716,8 +716,8 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         if (stageCleared)
         {
             var boardBusy = !string.Equals(boardPhase, Match3Keys.PhaseReady, StringComparison.Ordinal)
-                || (board?.TryGetData<bool>(Match3Keys.BoardVisualBusy).value ?? false)
-                || (board?.TryGetData<bool>(Match3Keys.BattleVisualBusy).value ?? false);
+                || (board is not null && board.TryGetTransient<bool>(Match3Keys.BoardVisualBusy, out var boardVisualBusy) && boardVisualBusy)
+                || (board is not null && board.TryGetTransient<bool>(Match3Keys.BattleVisualBusy, out var battleVisualBusy) && battleVisualBusy);
             if (boardBusy)
             {
                 entity.SetData(Match3Keys.BattleStageClearPending, true);
@@ -2104,9 +2104,11 @@ public sealed class AugmentCastSkillActiveStrategy : ActiveStrategyJsonBase<Cast
             case "active_chaos_shuffle":
                 if (board is null || !board.HasActiveStrategy(Match3Keys.BoardApplySkillActive))
                     return ActiveStrategyResults.Err("no_board");
-                board.InvokeStrategy(
+                var boardResult = board.InvokeStrategy(
                     Match3Keys.BoardApplySkillActive,
-                    JsonSerializer.Serialize(new BoardSkillRequest(slot.SkillId, input.TargetX, input.TargetY)));
+                    new BoardSkillRequest(slot.SkillId, input.TargetX, input.TargetY));
+                if (ActiveStrategyResults.TryGetError(boardResult, out var error))
+                    return ActiveStrategyResults.Err(error);
                 break;
 
             default:

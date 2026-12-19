@@ -116,19 +116,6 @@ internal sealed class SndDataManager
         return (false, default);
     }
 
-    public bool TryGetData<T>(string name, out T? value)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        if (_data.TryGetValue(name, out var td) && TypedDataFactory<T>.TryExtract(td, out var extracted))
-        {
-            value = extracted;
-            return true;
-        }
-
-        value = default;
-        return false;
-    }
-
     public T GetData<T>(string name) where T : notnull => GetRequiredData<T>(name);
 
     public bool RemoveData(string name)
@@ -160,7 +147,20 @@ internal sealed class SndDataManager
 
     public void Recover(DataMetaData meta)
     {
-        _data = new Dictionary<string, TypedData>(meta.Pairs);
+        ArgumentNullException.ThrowIfNull(meta);
+        var recovered = new Dictionary<string, TypedData>(meta.Pairs.Count, StringComparer.Ordinal);
+        foreach (var (key, value) in meta.Pairs)
+        {
+            if (string.IsNullOrWhiteSpace(key))
+                throw new InvalidOperationException(
+                    "Entity data metadata contains a null or whitespace key.");
+            if (value.IsNull || (value._ref is null && !value.DataType.IsValueType))
+                throw new InvalidOperationException(
+                    $"Entity data entry '{key}' contains a null value; entity data values must be non-null.");
+            recovered[key] = value;
+        }
+
+        _data = recovered;
 
         // Recovery runs once per spawned entity, so its summary stays at Debug:
         // at Info a large pond wrote tens of thousands of lines per minute.

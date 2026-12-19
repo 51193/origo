@@ -23,22 +23,26 @@ level switch/swap, console submission, static resource writes) stays on
 | Hook(s) | Context | Save-file writes | Save request | Progress state machines |
 |---|---|---|---|---|
 | `Process`, `AfterSpawn`, `AfterLoad`, `AfterAdd`, `BeforeRemove`, `BeforeDead`, observer hooks, active `Invoke` | `IStrategyContext` | no | no | yes |
-| `BeforeSave` | `IBeforeSaveContext` | yes (`IStrategyArchiveWriteAccess`, save-scoped `extra/`) | no | no |
+| `BeforeSave` | `IBeforeSaveContext` | yes (`ISndArchiveFileAccess`, save-scoped `extra/`) | no | no |
 | `BeforeQuit` | `IBeforeQuitContext` | no (read-only) | no | no |
 
-All three expose `SystemBlackboard`/`ProgressBlackboard`,
-`EnqueueBusinessDeferred`, `IsPersistenceIdle`, and `Content`
-(read-only files, `CloneTemplate`, and template/entity-list resolution);
-`ArchiveFiles` is `IStrategyArchiveReadAccess` except in `BeforeSave`, where it
-is the writable `IStrategyArchiveWriteAccess` derived from it. A save is
-written as one consistent snapshot: `BeforeSave` is the only write window, and
-the save workflow installs the snapshot. Writes are accepted only during the
-save window that created the `IBeforeSaveContext`; a view retained from an
-earlier save is rejected, so it can neither mutate `current/` after its
-snapshot nor write into a later save. Reads stay available. Queue business work
-for other side effects, but perform archive writes synchronously inside
-`BeforeSave`. Save/load/switch/delete/continue are never exposed by a hook
-view; gameplay signals the host, which owns the orchestration.
+All three extend `IStrategyHookContext`, exposing
+`SystemBlackboard`/`ProgressBlackboard` and `Content` (read-only files,
+`HasTemplate`, `CloneTemplate`/`TryCloneTemplate`, and template/entity-list
+resolution); `IStrategyContext` and `IBeforeSaveContext` additionally inherit
+`ISndDeferredActions` (`EnqueueBusinessDeferred`, `IsPersistenceIdle`), while
+`IBeforeQuitContext` intentionally omits deferred scheduling. `ArchiveFiles` is
+`ISndArchiveReadAccess` except in `BeforeSave`, where it is the writable
+`ISndArchiveFileAccess` derived from it. A save is written as one consistent
+snapshot: `BeforeSave` is the only write window, and the save workflow installs
+the snapshot (rolling back `extra/` mutations automatically if a later hook or
+pre-commit write fails). Writes are accepted only during the save window that
+created the `IBeforeSaveContext`; a view retained from an earlier save is
+rejected, so it can neither mutate `current/` after its snapshot nor write into
+a later save. Reads stay available. Queue business work for other side effects,
+but perform archive writes synchronously inside `BeforeSave`.
+Save/load/switch/delete/continue are never exposed by a hook view; gameplay
+signals the host, which owns the orchestration.
 
 The hook parameter is phase-scoped, and the runtime view is also phase-checked:
 while a `BeforeSave` or `BeforeQuit` phase is active, mutating a progress or
@@ -243,7 +247,7 @@ public sealed class CharacterCoreStrategy : LifecycleStrategyBase
         entity.OwningSession.FindByName("CharacterManager")?.InvokeStrategy("character.register", entity.Name);
 
         // Observation loop: mount hp observer strategy (bindings persist with saves, auto-restore on load, auto-unmount on death)
-        entity.MountObserverStrategy(entity.Name, "game.character.hp_death");
+        entity.MountObserverStrategy(entity, "game.character.hp_death");
     }
 
     public override void BeforeDead(ISndEntity entity, IStrategyContext ctx)

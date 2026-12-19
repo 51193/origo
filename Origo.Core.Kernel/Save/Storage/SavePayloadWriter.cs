@@ -1,6 +1,7 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
@@ -39,8 +40,38 @@ internal static class SavePayloadWriter
         var markerAbs = WriteCheckpointMarker(handle, currentRel);
         // If the write throws, the marker is intentionally left on disk so
         // that readers reject the partially written checkpoint.
+        InvalidateCurrentPayloadSha(handle, currentRel);
         WriteProgressFilesToCurrent(handle, progressNode, progressStateMachinesNode, overwrite);
         handle.MetaAccess.Delete(markerAbs);
+    }
+
+    internal static void InvalidateCurrentPayloadSha(SaveFileHandle handle, string currentRel)
+    {
+        var shaAbs = handle.GetAbsolutePath(handle.PathPolicy.GetPayloadShaFile(currentRel));
+        if (handle.MetaAccess.FileExists(shaAbs))
+            handle.MetaAccess.Delete(shaAbs);
+    }
+
+    internal static void ValidatePayload(SaveGamePayload payload)
+    {
+        ArgumentNullException.ThrowIfNull(payload);
+        ValidateStrictProgressPayload(payload.ProgressNode, payload.ProgressStateMachinesNode);
+        if (payload.Levels is null
+            || string.IsNullOrWhiteSpace(payload.ActiveLevelId)
+            || !payload.Levels.TryGetValue(payload.ActiveLevelId, out _))
+            throw new InvalidOperationException(
+                $"Active level '{payload.ActiveLevelId}' not found in SaveGamePayload.");
+
+        foreach (var level in payload.Levels)
+        {
+            if (level.Value is null)
+                throw new InvalidOperationException($"Level payload '{level.Key}' cannot be null.");
+            if (!string.Equals(level.Key, level.Value.LevelId, StringComparison.Ordinal))
+                throw new InvalidOperationException(
+                    $"Level payload dictionary key '{level.Key}' does not match LevelId '{level.Value.LevelId}'.");
+            SavePathLayout.ValidateLevelId(level.Key, nameof(payload));
+            ValidateLevelPayloadNodes(level.Value);
+        }
     }
 
     private static void WriteProgressFilesToCurrent(
@@ -91,17 +122,24 @@ internal static class SavePayloadWriter
 
     public static void WriteToCurrent(
         SaveFileHandle handle,
-        SaveGamePayload payload)
+        SaveGamePayload payload,
+        bool keepTransactionMarker = false) =>
+        WriteToCurrent(handle, payload, keepTransactionMarker, out _);
+
+    internal static string WriteToCurrent(
+        SaveFileHandle handle,
+        SaveGamePayload payload,
+        bool keepTransactionMarker,
+        out bool wroteMarker,
+        Action? onWriteStarted = null)
     {
+        wroteMarker = false;
         ArgumentNullException.ThrowIfNull(handle);
         ArgumentNullException.ThrowIfNull(payload);
 
         SaveFileHandle.ValidateRootPath(handle.SaveRootPath, nameof(handle.SaveRootPath),
             "Save root path cannot be null or whitespace.");
-        ValidateStrictProgressPayload(payload.ProgressNode, payload.ProgressStateMachinesNode);
-        if (!payload.Levels.TryGetValue(payload.ActiveLevelId, out _))
-            throw new InvalidOperationException(
-                $"Active level '{payload.ActiveLevelId}' not found in SaveGamePayload.");
+        ValidatePayload(payload);
 
         var currentRel = handle.PathPolicy.GetCurrentDirectory();
         var currentAbs = handle.GetAbsolutePath(currentRel);
@@ -109,6 +147,9 @@ internal static class SavePayloadWriter
         EnsureNoCaseVariantLevelDirectories(handle, currentRel, payload.Levels.Keys);
 
         var markerAbs = WriteCheckpointMarker(handle, currentRel);
+        wroteMarker = true;
+        onWriteStarted?.Invoke();
+        InvalidateCurrentPayloadSha(handle, currentRel);
 
         WriteProgressFilesToCurrent(
             handle,
@@ -119,15 +160,7 @@ internal static class SavePayloadWriter
         WriteCustomMetaToCurrent(handle, currentRel, payload.CustomMeta);
 
         foreach (var level in payload.Levels)
-        {
-            // The dictionary key is the level id used for the on-disk path;
-            // a mismatch between key and LevelId would write to the wrong
-            // directory while readers index by directory name.
-            if (!string.Equals(level.Key, level.Value.LevelId, StringComparison.Ordinal))
-                throw new InvalidOperationException(
-                    $"Level payload dictionary key '{level.Key}' does not match LevelId '{level.Value.LevelId}'.");
             WriteLevelPayload(handle, currentRel, level.Value, true);
-        }
 
         // Prune level directories whose sessions no longer exist (e.g. a
         // background session was destroyed): stale data must not accumulate in
@@ -137,7 +170,10 @@ internal static class SavePayloadWriter
         // the rejected state.
         PruneStaleLevelDirectories(handle, currentRel, payload.Levels);
 
-        handle.MetaAccess.Delete(markerAbs);
+        if (!keepTransactionMarker)
+            handle.MetaAccess.Delete(markerAbs);
+
+        return markerAbs;
     }
 
     internal static void EnsureNoCaseVariantLevelDirectory(
@@ -210,6 +246,19 @@ internal static class SavePayloadWriter
         LevelPayload level,
         bool overwrite = true) => WriteLevelPayload(handle, baseDirectoryRel, level, overwrite);
 
+    internal static void ValidateLevelPayloadNodes(LevelPayload level)
+    {
+        if (level.SndSceneNode is null || level.SndSceneNode.IsNull)
+            throw new InvalidOperationException(
+                $"Level payload '{level.LevelId}' missing required SndSceneNode (strict mode).");
+        if (level.SessionNode is null || level.SessionNode.IsNull)
+            throw new InvalidOperationException(
+                $"Level payload '{level.LevelId}' missing required SessionNode (strict mode).");
+        if (level.SessionStateMachinesNode is null || level.SessionStateMachinesNode.IsNull)
+            throw new InvalidOperationException(
+                $"Level payload '{level.LevelId}' missing required SessionStateMachinesNode (strict mode).");
+    }
+
     private static void WriteLevelPayload(
         SaveFileHandle handle,
         string baseDirectoryRel,
@@ -219,15 +268,7 @@ internal static class SavePayloadWriter
         // All required nodes are validated before anything is written: a
         // partial three-file write without the marker protection would leave
         // a half level behind (ISaveStorageService exposes a bare write path).
-        if (level.SndSceneNode.IsNull)
-            throw new InvalidOperationException(
-                $"Level payload '{level.LevelId}' missing required SndSceneNode (strict mode).");
-        if (level.SessionNode.IsNull)
-            throw new InvalidOperationException(
-                $"Level payload '{level.LevelId}' missing required SessionNode (strict mode).");
-        if (level.SessionStateMachinesNode.IsNull)
-            throw new InvalidOperationException(
-                $"Level payload '{level.LevelId}' missing required SessionStateMachinesNode (strict mode).");
+        ValidateLevelPayloadNodes(level);
 
         var levelDirRel = handle.PathPolicy.GetLevelDirectory(baseDirectoryRel, level.LevelId);
         var levelDirAbs = handle.GetAbsolutePath(levelDirRel);
@@ -326,6 +367,11 @@ internal static class SavePayloadWriter
             sha.AppendData(bytes);
         }
 
+        FeedString("V");
+        FeedString(SaveGamePayload.CurrentFormatVersion.ToString(CultureInfo.InvariantCulture));
+        FeedString("A");
+        FeedString(payload.ActiveLevelId ?? string.Empty);
+
         Feed(payload.ProgressNode);
         Feed(payload.ProgressStateMachinesNode);
 
@@ -341,6 +387,7 @@ internal static class SavePayloadWriter
         {
             FeedString("L");
             FeedString(kv.Key);
+            FeedString(kv.Value.LevelId ?? string.Empty);
             Feed(kv.Value.SndSceneNode);
             Feed(kv.Value.SessionNode);
             Feed(kv.Value.SessionStateMachinesNode);

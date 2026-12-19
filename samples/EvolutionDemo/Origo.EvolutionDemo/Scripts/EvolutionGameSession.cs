@@ -2,7 +2,6 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using Origo.Core.Abstractions.Lifecycle;
 using Origo.EvolutionDemo.Logic.Gameplay;
 
@@ -12,11 +11,11 @@ namespace Origo.EvolutionDemo;
 public sealed class EvolutionGameSession
 {
     private const int MaxQueuedEvents = 16;
-    private static readonly ConditionalWeakTable<ISessionRun, EvolutionGameSession> RunSessions = [];
     private readonly ConcurrentQueue<string> _events = new();
     private readonly Func<ISessionManager> _sessionsProvider;
     private readonly BoxUnlockProfile _defaultProfile;
     private readonly List<EcologyBox> _boxes = [];
+    private IReadOnlyList<string>? _externalPackTexts;
     private EcologyBox? _foreground;
     private int _nextRootBase = 1_000_000;
 
@@ -40,6 +39,13 @@ public sealed class EvolutionGameSession
     /// <summary>Foreground box runtime used by the visible UI.</summary>
     public GameplayRuntime Runtime => _foreground?.Runtime
         ?? throw new InvalidOperationException("No foreground ecology box is registered.");
+
+    /// <summary>Returns the foreground box runtime when a foreground box is registered.</summary>
+    public bool TryGetRuntime([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out GameplayRuntime? runtime)
+    {
+        runtime = _foreground?.Runtime;
+        return runtime is not null;
+    }
     public double WallSeconds { get; set; }
     public bool EnrichmentSuppressed { get; set; }
     internal SimulationProfiler Profiler { get; } = SimulationProfiler.CreateFromEnvironment();
@@ -58,7 +64,7 @@ public sealed class EvolutionGameSession
     public static bool TryForSession(ISessionRun session, out EvolutionGameSession? value)
     {
         ArgumentNullException.ThrowIfNull(session);
-        return RunSessions.TryGetValue(session, out value);
+        return session.TryGetRuntimeService(out value);
     }
 
     /// <summary>Binds a session to its owning box host.</summary>
@@ -68,7 +74,7 @@ public sealed class EvolutionGameSession
     {
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(session);
-        RunSessions.AddOrUpdate(run, session);
+        run.SetRuntimeService(session);
     }
 
     /// <summary>Resolves the host registered for a session.</summary>
@@ -76,7 +82,7 @@ public sealed class EvolutionGameSession
     public static EvolutionGameSession ForSession(ISessionRun session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        return RunSessions.TryGetValue(session, out var value)
+        return session.TryGetRuntimeService<EvolutionGameSession>(out var value)
             ? value
             : throw new InvalidOperationException($"No evolution gameplay session is registered for level '{session.LevelId}'.");
     }
@@ -89,12 +95,13 @@ public sealed class EvolutionGameSession
     {
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(session);
-        var runtime = GameplayRuntime.CreateForBox(profile, [new CoreEvolutionModule()]);
+        var runtime = CreateBoxRuntime(profile);
         var box = new EcologyBox("pond", session.LevelId, profile, runtime, session, seed, NextRootBase());
         RegisterBox(box, foreground: true);
         if (box.Controller is { } controller)
         {
-            GameplayStateSync.Save(controller, runtime);
+            if (!GameplayStateSync.Load(controller, runtime))
+                GameplayStateSync.Save(controller, runtime);
             BoxProfileCodec.Save(session, box);
         }
     }
@@ -119,12 +126,13 @@ public sealed class EvolutionGameSession
             rootBase = UseRootBase(rootBase);
         }
 
-        var runtime = GameplayRuntime.CreateForBox(profile, [new CoreEvolutionModule()]);
+        var runtime = CreateBoxRuntime(profile);
         var box = new EcologyBox(id, session.LevelId, profile, runtime, session, seed, rootBase);
         RegisterBox(box, foreground: session.IsFrontSession);
         if (box.Controller is { } controller)
         {
-            GameplayStateSync.Save(controller, runtime);
+            if (!GameplayStateSync.Load(controller, runtime))
+                GameplayStateSync.Save(controller, runtime);
             BoxProfileCodec.Save(session, box);
         }
 
@@ -147,16 +155,25 @@ public sealed class EvolutionGameSession
         var levelId = "box_" + id.ToLowerInvariant();
         if (LiveSessions.TryGet(levelId) is not null)
             throw new InvalidOperationException($"Box session '{levelId}' already exists.");
+        var runtime = CreateBoxRuntime(profile);
         var session = LiveSessions.CreateBackgroundSession(levelId, levelId, syncProcess: true);
-        var runtime = GameplayRuntime.CreateForBox(profile, [new CoreEvolutionModule()]);
-        var box = new EcologyBox(id, levelId, profile, runtime, session, seed, NextRootBase());
-        RegisterBox(box, foreground: false);
-        var controller = session.Spawn(EvolutionEntityFactory.Controller(seed));
-        GameplayStateSync.Save(controller, runtime);
-        if (manualInitialPopulation)
-            controller.SetData(DemoKeys.BoxManualStart, true);
-        BoxProfileCodec.Save(session, box);
-        return box;
+        try
+        {
+            var box = new EcologyBox(id, levelId, profile, runtime, session, seed, NextRootBase());
+            RegisterBox(box, foreground: false);
+            var controller = session.Spawn(EvolutionEntityFactory.Controller(seed));
+            GameplayStateSync.Save(controller, runtime);
+            if (manualInitialPopulation)
+                controller.SetData(DemoKeys.BoxManualStart, true);
+            BoxProfileCodec.Save(session, box);
+            return box;
+        }
+        catch
+        {
+            _boxes.RemoveAll(existing => string.Equals(existing.LevelId, levelId, StringComparison.Ordinal));
+            LiveSessions.DestroySession(levelId);
+            throw;
+        }
     }
 
     /// <summary>Attaches live box sessions and optionally restores the default background box.</summary>
@@ -189,10 +206,17 @@ public sealed class EvolutionGameSession
         var box = _boxes.FirstOrDefault(item => string.Equals(item.Id, id, StringComparison.Ordinal));
         if (box is null)
             return;
-        _boxes.Remove(box);
         if (box.IsForeground)
             throw new InvalidOperationException("The foreground box cannot be removed.");
-        LiveSessions.DestroySession(box.Session.LevelId);
+        try
+        {
+            LiveSessions.DestroySession(box.Session.LevelId);
+        }
+        finally
+        {
+            if (!ReferenceEquals(LiveSessions.TryGet(box.Session.LevelId), box.Session))
+                _boxes.Remove(box);
+        }
     }
 
     /// <summary>Finds a box by stable id.</summary>
@@ -213,6 +237,8 @@ public sealed class EvolutionGameSession
                 || ReferenceEquals(LiveSessions.TryGet(box.LevelId), box.Session);
             if (live)
                 continue;
+            if (ReferenceEquals(box, _foreground))
+                _foreground = null;
             _boxes.RemoveAt(index);
         }
     }
@@ -255,6 +281,26 @@ public sealed class EvolutionGameSession
             return NextRootBase();
         _nextRootBase = Math.Max(_nextRootBase, rootBase + 1_000_000);
         return rootBase;
+    }
+
+    /// <summary>Applies external content packs to all live boxes and caches them for future boxes.</summary>
+    /// <param name="packTexts">Raw JSON content pack texts.</param>
+    public void SetExternalPacks(IReadOnlyList<string> packTexts)
+    {
+        ArgumentNullException.ThrowIfNull(packTexts);
+        var snapshot = packTexts.ToArray();
+        foreach (var box in _boxes)
+            box.Runtime.ApplyExternalPacks(snapshot, DemoMechanicHandlers.Validate);
+        _externalPackTexts = snapshot;
+    }
+
+    private GameplayRuntime CreateBoxRuntime(BoxUnlockProfile profile)
+    {
+        var runtime = GameplayRuntime.CreateDefault([new CoreEvolutionModule()], GameplayMode.Profile);
+        if (_externalPackTexts is not null)
+            runtime.ApplyExternalPacks(_externalPackTexts, DemoMechanicHandlers.Validate);
+        runtime.ApplyBoxProfile(profile);
+        return runtime;
     }
 
     private void RegisterBox(EcologyBox box, bool foreground)

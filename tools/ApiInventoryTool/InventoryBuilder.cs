@@ -101,6 +101,8 @@ internal static class InventoryBuilder
     {
         "System.Diagnostics.CodeAnalysis.AllowNullAttribute",
         "System.Diagnostics.CodeAnalysis.DisallowNullAttribute",
+        "System.Diagnostics.CodeAnalysis.DoesNotReturnAttribute",
+        "System.Diagnostics.CodeAnalysis.DoesNotReturnIfAttribute",
         "System.Diagnostics.CodeAnalysis.MaybeNullAttribute",
         "System.Diagnostics.CodeAnalysis.MaybeNullWhenAttribute",
         "System.Diagnostics.CodeAnalysis.MemberNotNullAttribute",
@@ -108,6 +110,7 @@ internal static class InventoryBuilder
         "System.Diagnostics.CodeAnalysis.NotNullAttribute",
         "System.Diagnostics.CodeAnalysis.NotNullIfNotNullAttribute",
         "System.Diagnostics.CodeAnalysis.NotNullWhenAttribute",
+        "System.Diagnostics.CodeAnalysis.SetsRequiredMembersAttribute",
     };
 
     public static InventoryBuildResult Build(
@@ -145,7 +148,8 @@ internal static class InventoryBuilder
             }
 
             foreach (var path in Directory.EnumerateFiles(directory, "*.dll", SearchOption.TopDirectoryOnly))
-                referencePaths.TryAdd(Path.GetFileNameWithoutExtension(path), path);
+                if (HasManagedMetadata(path))
+                    referencePaths.TryAdd(Path.GetFileNameWithoutExtension(path), path);
         }
 
         foreach (var input in inputs)
@@ -211,15 +215,24 @@ internal static class InventoryBuilder
                 yield return type;
     }
 
-    private static IEnumerable<INamedTypeSymbol> EnumerateTypeAndNested(INamedTypeSymbol type)
+    private static IEnumerable<INamedTypeSymbol> EnumerateTypeAndNested(
+        INamedTypeSymbol type,
+        bool isNested = false,
+        bool parentIsSealed = false)
     {
-        if (type.DeclaredAccessibility != Accessibility.Public)
+        var accessible = isNested
+            ? (parentIsSealed
+                ? type.DeclaredAccessibility == Accessibility.Public
+                : IsShellAccessibility(type.DeclaredAccessibility))
+            : type.DeclaredAccessibility == Accessibility.Public;
+        if (!accessible)
             yield break;
 
         yield return type;
 
+        var sealedHere = type.IsSealed || type.TypeKind is TypeKind.Struct or TypeKind.Enum or TypeKind.Delegate;
         foreach (var nested in type.GetTypeMembers().OrderBy(t => t.MetadataName, StringComparer.Ordinal))
-            foreach (var exported in EnumerateTypeAndNested(nested))
+            foreach (var exported in EnumerateTypeAndNested(nested, isNested: true, parentIsSealed: sealedHere))
                 yield return exported;
     }
 
@@ -247,7 +260,7 @@ internal static class InventoryBuilder
         var modifiers = GetTypeModifiers(type);
         var modifierPrefix = modifiers.Count == 0 ? string.Empty : string.Join(" ", modifiers) + " ";
         var line = $"T:{GetAccessibility(type.DeclaredAccessibility)} {modifierPrefix}{kind} {type.ToDisplayString(_declarationTypeFormat)}";
-        if (GetBaseTypeLine(type) is { } baseLine)
+        if (GetBaseTypeLine(type) is { Length: > 0 } baseLine)
             line += $" : {baseLine}";
         foreach (var constraint in GetTypeParameterConstraints(type))
             line += $"; {constraint}";
@@ -378,7 +391,7 @@ internal static class InventoryBuilder
         // parameter list in order and searching after the previous parameter's end
         // keeps every parameter distinct.
         var insertions = new List<(int Index, string Annotation)>();
-        var searchStart = 0;
+        var searchStart = FindParameterListStart(memberLine);
         foreach (var parameter in parameters)
         {
             var parameterDisplay = parameter.ToDisplayString(_parameterFormat);
@@ -393,9 +406,17 @@ internal static class InventoryBuilder
             }
 
             searchStart = index + parameterDisplay.Length;
-            var attributes = RenderFlowAttributes(parameter.GetAttributes());
-            if (attributes.Count > 0)
-                insertions.Add((index, string.Join(" ", attributes) + " "));
+            var parts = new List<string>();
+            parts.AddRange(RenderFlowAttributes(parameter.GetAttributes()));
+            // Roslyn marks every `out` parameter as ScopedRef implicitly; only record
+            // explicit `scoped` modifiers (scoped values, or scoped ref/in/ref readonly).
+            if (parameter.ScopedKind == ScopedKind.ScopedValue
+                || (parameter.ScopedKind == ScopedKind.ScopedRef && parameter.RefKind != RefKind.Out))
+            {
+                parts.Add("scoped");
+            }
+            if (parts.Count > 0)
+                insertions.Add((index, string.Join(" ", parts) + " "));
         }
 
         // Apply from last to first so earlier insertion indexes stay valid.
@@ -406,6 +427,72 @@ internal static class InventoryBuilder
         }
 
         return memberLine;
+    }
+
+    private static int FindParameterListStart(string memberLine)
+    {
+        // Walk forward outside string/char literals up to the first unquoted ';'
+        // (start of "; where ..." constraints) and remember the opening index of
+        // the last top-level balanced '(...)' or '[...]' group, skipping any
+        // return-type tuples and ignoring delimiters inside default literals.
+        var stack = new Stack<(char Open, int Index)>();
+        var lastGroupStart = 0;
+        var inString = false;
+        var inChar = false;
+
+        for (var i = 0; i < memberLine.Length; i++)
+        {
+            var ch = memberLine[i];
+            if (inString)
+            {
+                if (ch == '\\' && i + 1 < memberLine.Length)
+                    i++;
+                else if (ch == '"')
+                    inString = false;
+                continue;
+            }
+
+            if (inChar)
+            {
+                if (ch == '\\' && i + 1 < memberLine.Length)
+                    i++;
+                else if (ch == '\'')
+                    inChar = false;
+                continue;
+            }
+
+            if (ch == '"')
+            {
+                inString = true;
+                continue;
+            }
+
+            if (ch == '\'')
+            {
+                inChar = true;
+                continue;
+            }
+
+            if (ch == ';')
+                break;
+
+            if (ch is '(' or '[')
+            {
+                stack.Push((ch, i));
+            }
+            else if (ch is ')' or ']')
+            {
+                var expectedOpen = ch == ')' ? '(' : '[';
+                if (stack.Count > 0 && stack.Peek().Open == expectedOpen)
+                {
+                    var (_, openIdx) = stack.Pop();
+                    if (stack.Count == 0)
+                        lastGroupStart = openIdx + 1;
+                }
+            }
+        }
+
+        return lastGroupStart;
     }
 
     /// <summary>
@@ -557,8 +644,15 @@ internal static class InventoryBuilder
         }
     }
 
-    private static string GetBaseTypeLine(INamedTypeSymbol type)
+    private static string? GetBaseTypeLine(INamedTypeSymbol type)
     {
+        if (type.TypeKind == TypeKind.Enum)
+        {
+            if (type.EnumUnderlyingType is { } underlying && underlying.SpecialType != SpecialType.System_Int32)
+                return underlying.ToDisplayString(_typeFormat);
+            return null;
+        }
+
         var parts = new List<string>();
         if (type.BaseType is { } baseType)
         {
@@ -573,7 +667,7 @@ internal static class InventoryBuilder
         parts.AddRange(type.Interfaces
             .Select(i => i.ToDisplayString(_typeFormat))
             .OrderBy(s => s, StringComparer.Ordinal));
-        return parts.Count == 0 ? string.Empty : string.Join(", ", parts);
+        return parts.Count == 0 ? null : string.Join(", ", parts);
     }
 
     private static IEnumerable<string> GetTypeParameterConstraints(INamedTypeSymbol type)
@@ -590,7 +684,7 @@ internal static class InventoryBuilder
     {
         var parts = new List<string>();
         if (parameter.HasReferenceTypeConstraint)
-            parts.Add("class");
+            parts.Add(parameter.ReferenceTypeConstraintNullableAnnotation == NullableAnnotation.Annotated ? "class?" : "class");
         if (parameter.HasValueTypeConstraint)
             parts.Add("struct");
         if (parameter.HasNotNullConstraint)
@@ -602,6 +696,8 @@ internal static class InventoryBuilder
             .OrderBy(s => s, StringComparer.Ordinal));
         if (parameter.HasConstructorConstraint)
             parts.Add("new()");
+        if (parameter.AllowsRefLikeType)
+            parts.Add("allows ref struct");
         return parts;
     }
 
@@ -653,9 +749,14 @@ internal static class InventoryBuilder
                     out unresolvedReference))
                 return true;
 
-            if (type is INamedTypeSymbol named
-                && FindUnresolvedInTypes(named.TypeArguments.Cast<ITypeSymbol?>(), visited, out unresolvedReference))
-                return true;
+            if (type is INamedTypeSymbol named)
+            {
+                if (named.ContainingType is not null
+                    && FindUnresolvedInTypes([named.ContainingType], visited, out unresolvedReference))
+                    return true;
+                if (FindUnresolvedInTypes(named.TypeArguments.Cast<ITypeSymbol?>(), visited, out unresolvedReference))
+                    return true;
+            }
         }
 
         unresolvedReference = string.Empty;
@@ -696,9 +797,14 @@ internal static class InventoryBuilder
                     out forbiddenReference))
                 return true;
 
-            if (type is INamedTypeSymbol named
-                && FindForbiddenInTypes(named.TypeArguments.Cast<ITypeSymbol?>(), forbidden, visited, out forbiddenReference))
-                return true;
+            if (type is INamedTypeSymbol named)
+            {
+                if (named.ContainingType is not null
+                    && FindForbiddenInTypes([named.ContainingType], forbidden, visited, out forbiddenReference))
+                    return true;
+                if (FindForbiddenInTypes(named.TypeArguments.Cast<ITypeSymbol?>(), forbidden, visited, out forbiddenReference))
+                    return true;
+            }
         }
 
         forbiddenReference = string.Empty;

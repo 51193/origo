@@ -355,6 +355,8 @@ public class DisposeSemanticsTestsSessionRun
         public IReadOnlyCollection<ISndEntity> GetEntities() => _inner.GetEntities();
 
         public ISndEntity? FindByName(string name) => _inner.FindByName(name);
+        public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByData<T>(string dataKey, T expectedValue) => [];
+        public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByStrategy(string strategyIndex) => [];
 
         public IReadOnlyList<SndMetaData> BuildMetaList() => _inner.BuildMetaList();
 
@@ -380,7 +382,7 @@ public class DisposeSemanticsTestsSessionRun
     {
         var logger = new TestLogger();
         var host = new TestSndSceneHost();
-        var fs = new TestMemoryFileSystem();
+        var fs = new MemoryFileSystem();
         fs.SeedFile("res://entry/entry.json",
             "{ \"levels\": { \"main_menu\": { \"snd_scene\": \"res://levels/main_menu.json\" } }, \"main_menu_level\": \"main_menu\" }");
         fs.SeedFile("res://levels/main_menu.json", "[]");

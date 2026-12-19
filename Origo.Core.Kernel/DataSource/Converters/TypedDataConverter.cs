@@ -23,10 +23,23 @@ internal sealed class TypedDataConverter : DataSourceConverter<TypedData>
 
     public override TypedData Read(DataSourceNode node)
     {
-        var typeName = node["type"].AsString();
+        ArgumentNullException.ThrowIfNull(node);
+        if (node.Kind != DataSourceNodeKind.Map)
+            throw new InvalidOperationException(
+                $"TypedData node must be a JSON object ({{ \"type\": ..., \"data\": ... }}), but found {node.Kind}.");
+
+        if (!node.TryGetValue("type", out var typeNode) || typeNode is null || typeNode.IsNull)
+            throw new InvalidOperationException(
+                "TypedData node is missing the required 'type' property.");
+
+        var typeName = typeNode.AsString();
         var type = _typeMapping.GetTypeByName(typeName);
 
-        if (!node.TryGetValue("data", out var dataNode) || dataNode is null || dataNode.IsNull)
+        if (!node.TryGetValue("data", out var dataNode) || dataNode is null)
+            throw new InvalidOperationException(
+                $"TypedData node for type '{typeName}' is missing the required 'data' property.");
+
+        if (dataNode.IsNull)
             return CreateNullData(typeName, type);
 
         var data = _registry.Read(type, dataNode);
@@ -42,24 +55,24 @@ internal sealed class TypedDataConverter : DataSourceConverter<TypedData>
     }
 
     /// <summary>
-    ///     Builds the null-data TypedData for a registered or unregistered
-    ///     type. A null value is representable only for reference types
-    ///     (stored through the <c>_ref</c> slot); for registered value types
-    ///     null cannot be expressed and is rejected as corrupted data
-    ///     (fail-fast), because the framework never writes such entries and
-    ///     silently coercing null to <c>default</c> would lose data.
+    ///     Builds the null-data TypedData for a registered reference type.
+    ///     Value types and unregistered reference types are rejected as
+    ///     corrupted data (fail-fast), because value types cannot represent
+    ///     null and unregistered null references lose CLR type identity.
     /// </summary>
     private static TypedData CreateNullData(string typeName, Type type)
     {
-        var nullKind = TypedDataTypeMap.GetKindForType(type);
-        if (nullKind != 0 && type.IsValueType)
+        if (type.IsValueType)
             throw new InvalidOperationException(
                 $"Cannot deserialize a null 'data' value for value type '{typeName}': " +
                 "value types cannot represent null in TypedData storage. " +
                 "The save data is corrupted or was written by an incompatible version.");
-        return nullKind != 0
-            ? new TypedData(nullKind, 0, null)
-            : new TypedData(TypedData.UnregisteredKind, 0, null);
+        var nullKind = TypedDataTypeMap.GetKindForType(type);
+        if (nullKind == 0)
+            throw new InvalidOperationException(
+                $"Cannot deserialize a null 'data' value for unregistered reference type '{typeName}': " +
+                "TypedData cannot retain CLR type identity for an unregistered null reference.");
+        return new TypedData(nullKind, 0, null);
     }
 
     public override DataSourceNode Write(TypedData value)

@@ -37,9 +37,9 @@ public abstract class BaseStrategyTestHarness
 
     public ISndEntity Entity { get; }
 
-    public IBlackboard SystemBlackboard => Context.Blackboard.SystemBlackboard;
+    public IBlackboard SystemBlackboard => Context.State.SystemBlackboard;
 
-    public IBlackboard ProgressBlackboard => Context.Blackboard.ProgressBlackboard!;
+    public IBlackboard ProgressBlackboard => Context.State.ProgressBlackboard!;
 
     public IBlackboard SessionBlackboard => Context.SessionManager.ForegroundSession!.SessionBlackboard;
 
