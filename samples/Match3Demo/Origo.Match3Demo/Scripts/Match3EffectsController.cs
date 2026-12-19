@@ -90,6 +90,7 @@ public partial class Match3EffectsController : Node
     private OmniLight3D? _boxLeftWingLight;
     private OmniLight3D? _boxRightWingLight;
     private OmniLight3D? _deskCandleLight;
+    private OmniLight3D? _boardSparkleLight;
     private DirectionalLight3D? _keyLight;
     private GothicCharacterFactory.MoonlightAtmosphereRig? _moonRig;
     private GothicCharacterFactory.CenterLockRig? _centerLockRig;
@@ -365,6 +366,24 @@ public partial class Match3EffectsController : Node
 
         if (_keyLight is null || !GodotObject.IsInstanceValid(_keyLight))
             _keyLight = stage.GetNodeOrNull<DirectionalLight3D>("KeyLight");
+
+        if (_boardSparkleLight is null || !GodotObject.IsInstanceValid(_boardSparkleLight))
+        {
+            _boardSparkleLight = stage.GetNodeOrNull<OmniLight3D>("BoardSparkleLight");
+            if (_boardSparkleLight is null)
+            {
+                _boardSparkleLight = new OmniLight3D
+                {
+                    Name = "BoardSparkleLight",
+                    Position = new Vector3(0f, 0f, 2.5f),
+                    LightColor = new Color(0.90f, 0.94f, 1.0f),
+                    LightEnergy = 0f,
+                    OmniRange = 5.6f,
+                    OmniAttenuation = 1.75f
+                };
+                stage.AddChild(_boardSparkleLight);
+            }
+        }
     }
 
     private void UpdateMenuTransitionAndShroud(Node3D stage, bool started, float dt)
@@ -689,6 +708,23 @@ public partial class Match3EffectsController : Node
             var candleFlicker = 0.90f + 0.10f * MathF.Sin(_elapsed * 8.9f + 0.7f) * MathF.Cos(_elapsed * 5.3f);
             _deskCandleLight.LightEnergy = 4.65f * candleFlicker;
         }
+
+        // Organic wandering moonlight glint drifting across the Match-3 gem board (unified with Moonlight/Blood-Moon palette; smoothly fades to 0 under velvet shroud or open shop!)
+        var boardVisibleFactor = Mathf.Clamp((1f - MenuPoseAmount * 1.25f) * (1f - GameBoxOpenAmount * 1.25f), 0f, 1f);
+        var wanderX = MathF.Sin(_elapsed * 0.62f) * 2.75f + MathF.Sin(_elapsed * 0.27f + 1.35f) * 1.15f;
+        var wanderY = MathF.Cos(_elapsed * 0.47f + 0.40f) * 2.50f + MathF.Cos(_elapsed * 0.21f + 2.25f) * 1.05f;
+        var wanderZ = 2.45f + 0.35f * MathF.Sin(_elapsed * 0.71f);
+        var wanderPos = new Vector3(wanderX, wanderY, wanderZ);
+        var wanderPulse = 0.88f + 0.12f * MathF.Sin(_elapsed * 1.35f);
+        var wanderCol = new Color(0.90f, 0.94f, 1.0f).Lerp(new Color(0.98f, 0.80f, 0.84f), _bloodMoonBlend);
+        if (_boardSparkleLight is not null && GodotObject.IsInstanceValid(_boardSparkleLight))
+        {
+            _boardSparkleLight.Position = wanderPos;
+            _boardSparkleLight.LightColor = wanderCol;
+            _boardSparkleLight.LightEnergy = 0.86f * wanderPulse * boardVisibleFactor;
+        }
+
+        TileVfxLibrary.UpdateBoardWanderLight(wanderPos, boardVisibleFactor * wanderPulse, wanderCol);
 
         for (var i = 0; i < _moonRig.BeamMaterials.Count; i++)
         {
@@ -1718,6 +1754,7 @@ public partial class Match3EffectsController : Node
             _keyLight = null;
             _boxInteriorLight = null;
             _deskCandleLight = null;
+            _boardSparkleLight = null;
         }
         if (_calloutLabel is not null && GodotObject.IsInstanceValid(_calloutLabel))
             _calloutLabel.Visible = false;

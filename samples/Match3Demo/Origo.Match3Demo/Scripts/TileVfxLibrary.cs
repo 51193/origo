@@ -20,6 +20,9 @@ public static class TileVfxLibrary
     private static Shader? _cursedLockShader;
 
     private static readonly Dictionary<string, ShaderMaterial> _materialCache = new(StringComparer.Ordinal);
+    private static Vector3 _wanderLightPos = new(0f, 0f, 2.5f);
+    private static float _wanderLightStrength;
+    private static Vector3 _wanderLightColor = new(0.90f, 0.94f, 1.0f);
     private static QuadMesh? _sparkMeshH;
     private static QuadMesh? _sparkMeshV;
     private static QuadMesh? _emberMesh;
@@ -58,8 +61,33 @@ public static class TileVfxLibrary
             mat.SetShaderParameter("gem_tint", tint);
         }
 
+        mat.SetShaderParameter("u_wander_pos", _wanderLightPos);
+        mat.SetShaderParameter("u_wander_strength", _wanderLightStrength);
+        mat.SetShaderParameter("u_wander_color", _wanderLightColor);
+
         _materialCache[key] = mat;
         return mat;
+    }
+
+    /// <summary>
+    ///     Updates the world-space wandering board glint light parameters shared across all
+    ///     base gem and Color Bomb shader materials so facets catch a subtle moving reflection.
+    /// </summary>
+    public static void UpdateBoardWanderLight(Vector3 worldPos, float strength, Color color)
+    {
+        _wanderLightPos = worldPos;
+        _wanderLightStrength = strength;
+        _wanderLightColor = new Vector3(color.R, color.G, color.B);
+
+        foreach (var (key, mat) in _materialCache)
+        {
+            if (!key.StartsWith("gem_", StringComparison.Ordinal) || !GodotObject.IsInstanceValid(mat))
+                continue;
+
+            mat.SetShaderParameter("u_wander_pos", _wanderLightPos);
+            mat.SetShaderParameter("u_wander_strength", _wanderLightStrength);
+            mat.SetShaderParameter("u_wander_color", _wanderLightColor);
+        }
     }
 
     /// <summary>
@@ -289,11 +317,20 @@ render_mode blend_mix, depth_draw_opaque, cull_disabled;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 gem_tint = vec3(1.0);
+uniform vec3 u_wander_pos = vec3(0.0, 0.0, 2.5);
+uniform float u_wander_strength = 0.0;
+uniform vec3 u_wander_color = vec3(0.90, 0.94, 1.0);
 
 instance uniform float tile_seed = 0.0;
 instance uniform float select_boost = 0.0;
 instance uniform float clear_flash = 0.0;
 instance uniform float lock_darken = 0.0;
+
+varying vec3 v_world_pos;
+
+void vertex() {
+    v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
 
 void fragment() {
     vec4 tex = texture(albedo_tex, UV);
@@ -317,13 +354,41 @@ void fragment() {
     float facet_mask = smoothstep(0.18, 0.54, luma);
     float glint = band * facet_mask * (1.0 - lock_darken * 0.7) * 0.22;
 
+    // Subtle wandering moonlight reflection rolling across individual crystal facets & antique-gold bezel ridges!
+    vec3 wander_emit = vec3(0.0);
+    if (u_wander_strength > 0.005) {
+        vec3 to_light = u_wander_pos - v_world_pos;
+        float dist2 = dot(to_light.xy, to_light.xy);
+        float wander_pool = exp(-dist2 * 0.22);
+        if (wander_pool > 0.01) {
+            vec3 l_dir = normalize(to_light);
+            vec3 half_v = normalize(l_dir + vec3(0.0, 0.0, 1.0));
+            float eps = 0.014;
+            float lum_r = dot(texture(albedo_tex, clamp(UV + vec2(eps, 0.0), vec2(0.002), vec2(0.998))).rgb, vec3(0.299, 0.587, 0.114));
+            float lum_l = dot(texture(albedo_tex, clamp(UV - vec2(eps, 0.0), vec2(0.002), vec2(0.998))).rgb, vec3(0.299, 0.587, 0.114));
+            float lum_d = dot(texture(albedo_tex, clamp(UV + vec2(0.0, eps), vec2(0.002), vec2(0.998))).rgb, vec3(0.299, 0.587, 0.114));
+            float lum_u = dot(texture(albedo_tex, clamp(UV - vec2(0.0, eps), vec2(0.002), vec2(0.998))).rgb, vec3(0.299, 0.587, 0.114));
+            vec3 facet_n = normalize(vec3(
+                (lum_l - lum_r) * 3.1 + (UV.x - 0.5) * 0.90,
+                (lum_d - lum_u) * 3.1 - (UV.y - 0.5) * 0.90,
+                0.80));
+            float ndh = max(dot(facet_n, half_v), 0.0);
+            float spec_core = pow(ndh, 22.0);
+            float spec_broad = pow(ndh, 5.5);
+            float wander_w = wander_pool * u_wander_strength * (1.0 - lock_darken * 0.72);
+            float ridge_mask = smoothstep(0.14, 0.50, luma);
+            col *= 1.0 + wander_w * (0.15 + spec_broad * 0.18);
+            wander_emit = u_wander_color * wander_w * (spec_core * 0.74 * (0.42 + 0.58 * ridge_mask) + spec_broad * 0.15 * ridge_mask);
+        }
+    }
+
     // Subtle cool desaturation when cursed-locked.
     vec3 locked_col = mix(col, vec3(luma * 0.78) * vec3(0.86, 0.78, 1.05), lock_darken * 0.58);
     col = locked_col;
 
     // Crisp selection highlight (no rubber scaling needed).
     col *= 1.0 + select_boost * 0.20;
-    vec3 emit = vec3(0.95, 0.88, 0.76) * glint + col * (0.04 + select_boost * 0.18);
+    vec3 emit = vec3(0.95, 0.88, 0.76) * glint + wander_emit + col * (0.04 + select_boost * 0.18);
 
     // Clear pop flash.
     col = mix(col, vec3(1.0, 0.96, 0.88), clear_flash * 0.55);
@@ -492,10 +557,19 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
+uniform vec3 u_wander_pos = vec3(0.0, 0.0, 2.5);
+uniform float u_wander_strength = 0.0;
+uniform vec3 u_wander_color = vec3(0.90, 0.94, 1.0);
 
 instance uniform float tile_seed = 0.0;
 instance uniform float select_boost = 0.0;
 instance uniform float clear_flash = 0.0;
+
+varying vec3 v_world_pos;
+
+void vertex() {
+    v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
 
 vec2 rot2(vec2 p, float a) {
     float s = sin(a);
@@ -543,6 +617,13 @@ void fragment() {
     vec3 core_dark = tex.rgb * vec3(0.76, 0.72, 0.86) + crystal_disp * (facet_glint * 0.42 + star_glint * 0.34);
     vec3 ring_gold = tex.rgb * 1.04 + vec3(1.0, 0.86, 0.52) * sheen * 1.15;
     vec3 col = mix(core_dark, ring_gold, outer_mask) * (1.02 + select_boost * 0.16);
+    if (u_wander_strength > 0.005) {
+        vec3 to_light = u_wander_pos - v_world_pos;
+        float wander_pool = exp(-dot(to_light.xy, to_light.xy) * 0.17) * u_wander_strength;
+        vec3 dome_n = normalize(vec3(p.x * 1.2, -p.y * 1.2, 0.85));
+        float spec = pow(max(dot(dome_n, normalize(normalize(to_light) + vec3(0.0, 0.0, 1.0))), 0.0), 12.0);
+        col += u_wander_color * wander_pool * (0.10 + spec * 0.36);
+    }
     col += vec3(0.96, 0.84, 0.54) * (inner_ring_glow * 0.38);
     col = min(col, vec3(0.96, 0.94, 0.98));
     col += vec3(1.0, 0.96, 0.88) * (clear_flash * 0.85);

@@ -45,8 +45,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (bestiary chart with forged silver dagger and brass loupe, upright-flame
   chamberstick with bolts, moonlit silver-bound field ledger, smoked-garnet
   elixir phial, brass compass and coins), rotating cast-brass compass-rose lock
-  clasp, mipmapped PBR/GI lighting with Gothic window mullions and billowing
-  curtain shadows, a diegetic 4x3 (12-bay) fixed-slot 3D Black Market Shop with
+  clasp, mipmapped PBR/GI lighting with Gothic window mullions, billowing
+  curtain shadows, and an organic wandering moonlight board glint light with
+  real-time faceted gem reflections, a diegetic 4x3 (12-bay) fixed-slot 3D
+  Black Market Shop with
   carved rosewood shelf plaques, engraved brass category headers, recessed
   collector alcoves, bespoke painterly circular relic/mercenary medallions,
   randomized row stock, lock persistence, Sanctum Elixir Max-HP reinforcement,
