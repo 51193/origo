@@ -84,6 +84,12 @@ public static class Match3Balance
     /// <summary>Global enemy movement speed multiplier applied while Blood-Moon Eclipse Watch is equipped (-18% slow).</summary>
     public const float EclipseWatchSlowMultiplier = 0.82f;
 
+    /// <summary>Global battlefield tempo factor moderating enemy movement speed (~-32%) for deeper Match-3 reaction space.</summary>
+    public const float BattlefieldTempoScale = 0.68f;
+
+    /// <summary>Base per-cast weapon damage multiplier paired with <see cref="BattlefieldTempoScale" /> so tactical difficulty stays constant.</summary>
+    public const float WeaponBaseDamageFactor = 0.46f;
+
     /// <summary>Base knockback effectiveness multiplier for Elite enemies at Ascension 0..5 (62% resistance).</summary>
     public const float EliteKnockbackResistanceFactor = 0.38f;
 
@@ -192,7 +198,7 @@ public static class Match3Balance
             adaptFactor = MathF.Max(0.10f, 1f / (1f + fatigue * 0.52f));
         }
 
-        var effective = rawAmount * classFactor * adaptFactor;
+        var effective = rawAmount * 0.84f * classFactor * adaptFactor;
         if (isBoss)
             effective = MathF.Min(BossMaxKnockbackPerHit, effective);
 

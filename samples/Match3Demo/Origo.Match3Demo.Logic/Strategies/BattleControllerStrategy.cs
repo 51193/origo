@@ -181,7 +181,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             if (isFirstWaveInLayer && stats.GreenDyeResonance && colorCounts[2] > 0 && board is not null)
                 ApplyGreenDyeResonance(board);
 
-            var damage = Math.Max(12, (int)MathF.Round(rawDamage * mult));
+            var damage = Math.Max(9, (int)MathF.Round(rawDamage * mult));
             var newKills = 0;
             var weaponsFiredCount = 0;
             var mercsFiredCount = 0;
@@ -204,8 +204,8 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                     var hasColorAffinity = (def.AffinityColor >= 0 && def.AffinityColor < colorCounts.Length && colorCounts[def.AffinityColor] > 0)
                         || (def.AffinityColor >= boardColors && fourColorSynergy);
                     var affinityBonus = hasColorAffinity ? 1.35f : 1.0f;
-                    var wDmg = Math.Max(8, (int)MathF.Round((def.BaseDamage + (ownedW.Level - 1) * def.DamagePerLevel)
-                        * (ownedW.Evolved ? 1.65f : 1.0f) * mult * affinityBonus * 0.62f * layerWeight));
+                    var wDmg = Math.Max(6, (int)MathF.Round((def.BaseDamage + (ownedW.Level - 1) * def.DamagePerLevel)
+                        * (ownedW.Evolved ? 1.65f : 1.0f) * mult * affinityBonus * Match3Balance.WeaponBaseDamageFactor * layerWeight));
                     var radius = def.AoeRadius * accAoeMult * (ownedW.Evolved ? 1.45f : 1f);
                     var kb = def.Knockback * accKnockbackMult * (ownedW.Evolved ? 1.4f : 1f);
 
@@ -237,7 +237,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
 
                     layerMask |= mercBit;
                     mercsFiredCount++;
-                    var synergyMult = (amethystBurst ? 1.35f : 1.25f) * layerWeight;
+                    var synergyMult = (amethystBurst ? 1.05f : 0.96f) * layerWeight;
                     var triggerColor = amethystBurst ? 4 : def.AffinityColor;
                     newKills += FireMercenaryAttack(
                         board, enemies, merc, def, mIdx, mercs.Count, stats, accAoeMult, accKnockbackMult,
@@ -255,7 +255,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                 {
                     longinusCnt = 0;
                     var (cx, cy) = BattleRules.FindDensestCluster(enemies, 2.2f);
-                    var spearDmg = Math.Max(30, (int)MathF.Round(135 * mult * layerWeight));
+                    var spearDmg = Math.Max(24, (int)MathF.Round(102 * mult * layerWeight));
                     newKills += BattleRules.Apply2DPierceRay(
                         enemies, cx, cy, 1.35f, spearDmg, 1.1f * accKnockbackMult,
                         ascension: ascension, attackColor: dominantColor, evolvedExecute: ascProfile.EvolvedExecuteBonus);
@@ -282,7 +282,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                 while (meteorAcc >= 900)
                 {
                     meteorAcc -= 900;
-                    newKills += BattleRules.ApplyAoeDamage(enemies, 180);
+                    newKills += BattleRules.ApplyAoeDamage(enemies, 140);
                     entity.SetData(Match3Keys.BattleMeteorSeq, entity.TryGetData<int>(Match3Keys.BattleMeteorSeq).value + 1);
                 }
 
@@ -362,7 +362,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             if (def is null)
                 continue;
 
-            merc.AttackTimer -= dt * stats.MercSpeedMultiplier * accSpeedMult;
+            merc.AttackTimer -= dt * 0.78f * stats.MercSpeedMultiplier * accSpeedMult;
             if (merc.AttackTimer <= 0f && enemies.Count > 0)
             {
                 merc.AttackTimer = def.AttackInterval;
@@ -516,7 +516,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                     enemy.CurseTimer -= dt * dilationMult;
                     if (enemy.CurseTimer <= 0f)
                     {
-                        enemy.CurseTimer = (enemy.IsBoss ? 5.2f : 6.0f) * ascProfile.CurseIntervalMultiplier;
+                        enemy.CurseTimer = (enemy.IsBoss ? 6.6f : 7.6f) * ascProfile.CurseIntervalMultiplier;
                         if (ApplyCurseLockToRandomTile(board, maxLocked, ascProfile.CurseSealLayers))
                             curseCast = true;
                     }

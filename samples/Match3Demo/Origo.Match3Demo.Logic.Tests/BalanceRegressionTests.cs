@@ -456,6 +456,23 @@ public sealed class BalanceRegressionTests
     }
 
     [Fact]
+    public void BattlefieldTempoCalibration_ProvidesGenerousReactionWindowAndScaledDamage()
+    {
+        // Calm battlefield tempo: even fastest Bat-Fiend swarmers give generous reaction time across the arena
+        // so Match-3 cascades never starve the player of tactical space, while Hero/weapon damage scales in lockstep.
+        var a0Bat = BattleRules.CreateEnemy(id: 1, stage: 1, ascension: 0, kindOverride: BattleEnemyKind.Goblin);
+        var a15Bat = BattleRules.CreateEnemy(id: 1, stage: 8, ascension: 15, kindOverride: BattleEnemyKind.Goblin);
+        var a15Boss = BattleRules.CreateBoss(id: 2, stage: 9, ascension: 15);
+
+        Assert.True(a0Bat.Speed <= 0.45f, $"A0 Stage 1 Bat-Fiend speed {a0Bat.Speed:F3} exceeded 0.45.");
+        Assert.True(a15Bat.Speed <= 0.65f, $"A15 Stage 8 Bat-Fiend speed {a15Bat.Speed:F3} exceeded 0.65.");
+        Assert.True(a15Boss.Speed <= 0.30f, $"A15 Stage 9 Boss speed {a15Boss.Speed:F3} exceeded 0.30.");
+        Assert.True(BattleRules.SpawnIntervalForWave(1, ascension: 0) >= 3.2f);
+        Assert.True(BattleRules.SpawnIntervalForWave(8, ascension: 15) >= 1.1f);
+        Assert.Equal(24, BattleRules.ScoreDeltaToDamage(100));
+    }
+
+    [Fact]
     public void AutoCastActiveSkills_TriggersSmartlyAndRespectsToggle()
     {
         using var host = CreateBattleHost("autocast-test-seed");

@@ -94,13 +94,13 @@ public static class BattleRules
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     };
 
-    /// <summary>Converts a Match-3 score increment into base attack damage.</summary>
+    /// <summary>Converts a Match-3 score increment into base Hero attack damage (calibrated to <see cref="Match3Balance.BattlefieldTempoScale" />).</summary>
     public static int ScoreDeltaToDamage(int deltaScore)
     {
         if (deltaScore <= 0)
             return 0;
 
-        return Math.Max(14, deltaScore / 3);
+        return Math.Max(10, (int)MathF.Round(deltaScore / 4.2f));
     }
 
     /// <summary>
@@ -171,13 +171,15 @@ public static class BattleRules
         var profile = Match3Balance.GetProfile(ascension);
         var kind = kindOverride ?? SelectEnemyKind(id, stage, profile.EarlyDenseElites);
         var stageScale = Match3Balance.StageHpScale(stage, ascension);
-        var speedScale = (1f + Math.Min(8, Math.Max(0, stage - 1)) * 0.035f) * profile.EnemySpeedMultiplier;
+        var speedScale = (1f + Math.Min(8, Math.Max(0, stage - 1)) * 0.035f)
+            * profile.EnemySpeedMultiplier
+            * Match3Balance.BattlefieldTempoScale;
 
         // Crisp fragile swarm packs mixed with sturdy Nobles and towering Elites (Golem / Banshee)
         var (baseHp, baseSpeed, curseInterval, isElite) = kind switch
         {
             BattleEnemyKind.Orc => (34, 0.42f, 0f, false),
-            BattleEnemyKind.Banshee => (104, 0.36f, 6.2f, true),
+            BattleEnemyKind.Banshee => (104, 0.36f, 7.8f, true),
             BattleEnemyKind.Golem => (178, 0.29f, 0f, true),
             _ => (13, 0.56f, 0f, false) // Swarm Bat-Fiend: surges in dense tides and pops cleanly!
         };
@@ -235,7 +237,7 @@ public static class BattleRules
         };
         var encoreScale = isEncore ? 0.62f : 1.0f;
         var maxHp = Math.Max(500, (int)MathF.Round(baseHp * profile.BossHpMultiplier * encoreScale));
-        var speed = Math.Min(0.42f, (0.20f + (tier - 1) * 0.025f) * profile.EnemySpeedMultiplier);
+        var speed = Math.Min(0.30f, (0.20f + (tier - 1) * 0.025f) * profile.EnemySpeedMultiplier * Match3Balance.BattlefieldTempoScale);
         var boss = new BattleEnemyState
         {
             Id = id,
@@ -249,7 +251,7 @@ public static class BattleRules
             IsBoss = true,
             BossVariant = variant,
             IsEncoreBoss = isEncore,
-            CurseTimer = tier >= 2 ? 5.2f : 0f,
+            CurseTimer = tier >= 2 ? 6.6f : 0f,
             DpsWindowRatio = profile.BossDpsWindowRatio
         };
         boss.SyncDistance();
@@ -330,8 +332,8 @@ public static class BattleRules
     /// <summary>Returns the horde pack spawn interval in seconds for <paramref name="stage" /> and <paramref name="ascension" />.</summary>
     public static float SpawnIntervalForWave(int stage, int ascension = 0)
     {
-        var baseInterval = Math.Max(1.05f, 2.60f - Math.Max(0, stage - 1) * 0.18f);
-        return Math.Max(0.82f, baseInterval * Match3Balance.GetProfile(ascension).SpawnIntervalMultiplier);
+        var baseInterval = Math.Max(1.45f, 3.55f - Math.Max(0, stage - 1) * 0.24f);
+        return Math.Max(1.12f, baseInterval * Match3Balance.GetProfile(ascension).SpawnIntervalMultiplier);
     }
 
     /// <summary>

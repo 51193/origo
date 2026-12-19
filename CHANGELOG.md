@@ -36,7 +36,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and bilingual ZH/EN localization persisted via `SystemBlackboard`, a top-down
   2D Blood Moon Gothic Sanctum Plaza arena with a central circular Sanctum
   Bastion, 360-degree converging late-game Vampire-Survivors-style undead
-  monster tides (up to 72 concurrent foes) mixed with knockback-resistant
+  monster tides (up to 72 concurrent foes, tempo-calibrated at 0.68x movement
+  speed with proportionally scaled hero/arsenal damage and measured visual
+  gait/projectile pacing for generous Match-3 reaction space) mixed with
+  knockback-resistant
   Elites, knockback-adapting swarms, and 3 in-arena-clamped Chapter Bosses
   (9-stage campaign + Endless Mode), 6 base weapons with
   Vampire-Survivors-style Blood-Moon Forge super-weapon evolutions and 2

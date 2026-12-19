@@ -186,9 +186,9 @@ public sealed class BalancePersonaGateTests
             if (w.IsPrismaticExclusive)
                 continue;
             var factor = lv1TargetFactors[w.Id];
-            var epg = (w.BaseDamage * 0.62 * factor) / w.BaseCost;
+            var epg = (w.BaseDamage * Match3Balance.WeaponBaseDamageFactor * factor) / w.BaseCost;
             epgs.Add(epg);
-            Assert.True(epg >= 1.65, $"Gate G7 failed: Weapon '{w.Id}' Lv1 EPG={epg:F2} is too weak (< 1.65).");
+            Assert.True(epg >= 1.20, $"Gate G7 failed: Weapon '{w.Id}' Lv1 EPG={epg:F2} is too weak (< 1.20).");
         }
 
         var mean = epgs.Average();

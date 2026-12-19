@@ -70,6 +70,12 @@ by `Origo.Match3Demo.Logic` (`Match3Balance.cs`) and continuously verified by
        `2.0x` matching break damage + slow), `A14` Cataclysmic Lords (Boss
        Phase-2 mechanics below 55% HP), `A15` Final Blood Eclipse (Stage 9
        Double-Lord Encore Trial, no free stage-clear heal).
+   - `Match3Balance.BattlefieldTempoScale` (`0.68f`) moderates enemy movement
+     speed across all tiers (paired with wider wave spawn and curse intervals
+     and calmer visual gait/projectile cadences) so Match-3 cascades leave
+     generous tactical reaction space, while Hero (`ScoreDeltaToDamage`),
+     weapon (`WeaponBaseDamageFactor = 0.46f`), and mercenary damage scale
+     proportionally to preserve tactical difficulty across A0–A15.
    - Late-game waves ramp into Vampire-Survivors-style 360-degree monster tides
      (`BattleMaxConcurrentEnemies = 72`, Stage 7–9 quotas `108`–`132`, pack
      sizes up to `13+` / `18` in Endless) with crisp fragile Bat-Fiend swarmers
@@ -105,7 +111,7 @@ Personas, the test suite drives the real `OrigoHost` runtime without mocks:
   9-stage victory), and `StressExploit` (bounded gold `<= 1250g` + Dracula TTK
   `>= 2.0s`).
 - **G7**: Lv1 weapon Expected Power per Gold (EPG) stays fair across all 6
-  weapons ($\text{CV} \le 0.22$, every weapon $\ge 1.65$).
+  weapons ($\text{CV} \le 0.22$, every weapon $\ge 1.20$).
 
 ## Behavioral Telemetry & Funnel Analytics
 

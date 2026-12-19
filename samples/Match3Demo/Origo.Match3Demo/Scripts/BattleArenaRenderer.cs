@@ -412,7 +412,7 @@ public partial class BattleArenaRenderer : Node
                 hpGroup.Visible = showHpBar;
             vis.Rig.HpFill.Visible = showHpBar;
 
-            // Per-species animated walk/flap/float motion (zero cheap rubber stretching!)
+            // Per-species animated walk/flap/float motion (paced to match the calmer battlefield tempo!)
             float bobY = 0f;
             float gaitTiltDeg = 0f;
             if (!frozen)
@@ -421,35 +421,35 @@ public partial class BattleArenaRenderer : Node
                 switch (state.Kind)
                 {
                     case BattleEnemyKind.Goblin:
-                        // Rapid Bat-Fiend wing-flap swoop & banking tilt
-                        bobY = 0.08f + MathF.Sin(phase * 10.5f) * 0.055f;
-                        gaitTiltDeg = MathF.Sin(phase * 5.2f) * 8.5f;
+                        // Deliberate Bat-Fiend wing-flap swoop & banking tilt
+                        bobY = 0.08f + MathF.Sin(phase * 7.8f) * 0.050f;
+                        gaitTiltDeg = MathF.Sin(phase * 3.9f) * 7.5f;
                         break;
 
                     case BattleEnemyKind.Orc:
-                        // Crisp two-beat Vampire Noble stride bounce + shoulder sway
-                        var stride = MathF.Sin(phase * 6.4f);
-                        bobY = MathF.Abs(stride) * 0.045f;
-                        gaitTiltDeg = stride * 5.5f;
+                        // Measured two-beat Vampire Noble stride bounce + shoulder sway
+                        var stride = MathF.Sin(phase * 4.8f);
+                        bobY = MathF.Abs(stride) * 0.042f;
+                        gaitTiltDeg = stride * 4.8f;
                         break;
 
                     case BattleEnemyKind.Golem:
                         // Heavy Blood Gargoyle lumbering stomp
-                        var stomp = MathF.Sin(phase * 3.8f);
-                        bobY = MathF.Pow(MathF.Abs(stomp), 0.65f) * 0.04f;
-                        gaitTiltDeg = stomp * 3.2f;
+                        var stomp = MathF.Sin(phase * 2.9f);
+                        bobY = MathF.Pow(MathF.Abs(stomp), 0.65f) * 0.038f;
+                        gaitTiltDeg = stomp * 2.8f;
                         break;
 
                     case BattleEnemyKind.Banshee:
                         // Eerie ghostly levitation + smooth spectral drift
-                        bobY = 0.11f + MathF.Sin(phase * 3.6f) * 0.05f;
-                        gaitTiltDeg = MathF.Sin(phase * 2.4f) * 4.5f;
+                        bobY = 0.11f + MathF.Sin(phase * 2.8f) * 0.048f;
+                        gaitTiltDeg = MathF.Sin(phase * 1.9f) * 4.0f;
                         break;
 
                     case BattleEnemyKind.Boss:
                         // Imposing dark levitation
-                        bobY = 0.07f + MathF.Sin(phase * 2.6f) * 0.045f;
-                        gaitTiltDeg = MathF.Sin(phase * 1.8f) * 2.5f;
+                        bobY = 0.07f + MathF.Sin(phase * 2.0f) * 0.042f;
+                        gaitTiltDeg = MathF.Sin(phase * 1.4f) * 2.2f;
                         break;
                 }
             }
@@ -759,7 +759,7 @@ public partial class BattleArenaRenderer : Node
             ImpactColor = new Color(0.76f, 0.28f, 1.0f),
             ImpactRing = true,
             Age = 0f,
-            Lifetime = 0.38f
+            Lifetime = 0.48f
         });
     }
 
@@ -777,7 +777,7 @@ public partial class BattleArenaRenderer : Node
 
         var diff = targetWorldPos - startPos;
         var travelDist = startPos.DistanceTo(targetWorldPos);
-        var travelTime = Mathf.Clamp(travelDist / 24f, 0.07f, 0.24f);
+        var travelTime = Mathf.Clamp(travelDist / 18f, 0.10f, 0.32f);
 
         SpawnTimedParticleBurst(startPos, coreColor, edgeColor, amount: isHeavy ? 8 : 5, speed: isHeavy ? 1.9f : 1.3f);
         if (_muzzleFlashLight is not null && GodotObject.IsInstanceValid(_muzzleFlashLight))
@@ -891,9 +891,9 @@ public partial class BattleArenaRenderer : Node
             ImpactColor = waterColor,
             ImpactRing = true,
             ImpactRingScale = evolved ? 3.4f : 2.3f,
-            ImpactRingLifetime = 0.75f,
+            ImpactRingLifetime = 0.78f,
             Age = 0f,
-            Lifetime = 0.28f
+            Lifetime = 0.36f
         });
     }
 
@@ -1057,9 +1057,9 @@ public partial class BattleArenaRenderer : Node
                 Node = blade,
                 Angle = angle,
                 Radius = radius,
-                AngularSpeed = evolved ? 11.5f : 9.0f,
+                AngularSpeed = evolved ? 8.8f : 7.0f,
                 Age = 0f,
-                Lifetime = 0.44f
+                Lifetime = 0.56f
             });
         }
     }
