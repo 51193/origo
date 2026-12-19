@@ -133,25 +133,26 @@ public sealed class BalancePersonaGateTests
     [Fact]
     public void GateG3_G5_G6_ProceduralPersonas_ValidateFlowCorridorBossTtkAndEconomy()
     {
-        // 1. Casual Persona on Normal: must clear Stage 1-3 cleanly (no S1->S2 cliff!) and stay viable.
-        var casual = RunHeadlessCampaign(PersonaKind.Casual, BattleDifficulty.Normal, seed: 101, maxStages: 4);
+        // 1. Casual Persona on A0: must clear Stage 1-3 cleanly (no S1->S2 cliff!) and stay viable.
+        var casual = RunHeadlessCampaign(PersonaKind.Casual, ascension: 0, seed: 101, maxStages: 4);
         Assert.True(casual.FinalStage >= 4,
-            $"Gate G3 failed: Casual persona stalled at Stage {casual.FinalStage} on Normal (expected >= 4, proving S1->S2 cliff is gone).");
+            $"Gate G3 failed: Casual persona stalled at Stage {casual.FinalStage} on A0 (expected >= 4, proving S1->S2 cliff is gone).");
 
-        // 2. Baseline Persona on Normal: must clear the full 9-stage campaign with healthy gold economy and Boss TTKs.
-        var baseline = RunHeadlessCampaign(PersonaKind.Baseline, BattleDifficulty.Normal, seed: 202, maxStages: 9);
+        // 2. Baseline Persona on A0: must clear the full 9-stage campaign with healthy gold economy and Boss TTKs.
+        var baseline = RunHeadlessCampaign(PersonaKind.Baseline, ascension: 0, seed: 202, maxStages: 9);
         Assert.True(baseline.Victory,
-            $"Gate G3 failed: Baseline persona failed to clear Normal 9-stage campaign (reached Stage {baseline.FinalStage}).");
+            $"Gate G3 failed: Baseline persona failed to clear A0 9-stage campaign (reached Stage {baseline.FinalStage}).");
         Assert.InRange(baseline.TotalGoldEarned, 420, 950);
 
-        // 3. Synergized Persona on Blood Moon: tactical build must conquer Blood Moon ascension!
-        var bloodMoonSyn = RunHeadlessCampaign(PersonaKind.Synergized, BattleDifficulty.BloodMoon, seed: 303, maxStages: 9);
+        // 3. Synergized Persona on Blood Moon Ascension A10 (curses + bloodstones + 4-shield + iron poise + horde):
+        //    tactical build must conquer high Blood Moon ascension!
+        var bloodMoonSyn = RunHeadlessCampaign(PersonaKind.Synergized, ascension: 10, seed: 303, maxStages: 9);
         Assert.True(bloodMoonSyn.Victory,
-            $"Gate G3 failed: Synergized persona failed to clear Blood Moon 9-stage campaign (reached Stage {bloodMoonSyn.FinalStage}).");
+            $"Gate G3 failed: Synergized persona failed to clear A10 Blood Moon 9-stage campaign (reached Stage {bloodMoonSyn.FinalStage}).");
 
-        // 4. Stress-Exploit Persona on Normal (topaz_gold + 4-color + 2x2 + cross + overkill + time dilation):
+        // 4. Stress-Exploit Persona on A0 (topaz_gold + 4-color + 2x2 + cross + overkill + time dilation):
         //    must win WITHOUT breaking the economy (<= 1,250g vs old 53,058g) and WITHOUT 0.1s Boss deletion!
-        var stress = RunHeadlessCampaign(PersonaKind.StressExploit, BattleDifficulty.Normal, seed: 404, maxStages: 9);
+        var stress = RunHeadlessCampaign(PersonaKind.StressExploit, ascension: 0, seed: 404, maxStages: 9);
         Assert.True(stress.Victory,
             $"Gate G3 failed: StressExploit persona failed to clear Normal campaign (reached Stage {stress.FinalStage}).");
         Assert.True(stress.TotalGoldEarned <= 1250,
@@ -198,12 +199,12 @@ public sealed class BalancePersonaGateTests
 
     private static CampaignTelemetry RunHeadlessCampaign(
         PersonaKind persona,
-        BattleDifficulty difficulty,
+        int ascension,
         int seed,
         int maxStages)
     {
-        using var host = BalanceRegressionTests.CreateBattleHost($"persona-{persona}-{difficulty}-{seed}");
-        host.Context.State.Blackboard.SystemBlackboard.SetValue(Match3Keys.SystemDifficultyKey, (int)difficulty);
+        using var host = BalanceRegressionTests.CreateBattleHost($"persona-{persona}-a{ascension}-{seed}");
+        host.Context.State.Blackboard.SystemBlackboard.SetValue(Match3Keys.SystemAscensionKey, ascension);
         var session = host.Runtime.SessionManager.ForegroundSession!;
         var board = session.FindByName(Match3Keys.BoardEntityName)!;
         var battle = session.FindByName(Match3Keys.BattleEntityName)!;
@@ -384,7 +385,8 @@ public sealed class BalancePersonaGateTests
                 for (var i = 0; i < offers.Count; i++)
                 {
                     var o = offers[i];
-                    if (o.Purchased || o.Cost > gold)
+                    var effectiveCost = o.Cost + (o.WaxSealed ? Match3Balance.WaxSealBreakFee : 0);
+                    if (o.Purchased || effectiveCost > gold)
                         continue;
 
                     var priority = ScoreShopOffer(persona, o, hp, maxHp);
@@ -419,7 +421,11 @@ public sealed class BalancePersonaGateTests
     private static int ScoreShopOffer(PersonaKind persona, ShopOfferState offer, int hp, int maxHp)
     {
         if (offer.Kind == ShopOfferKind.SanctumHeal)
-            return hp < maxHp - 1 ? 100 : (persona == PersonaKind.Casual && hp < maxHp ? 70 : 0);
+        {
+            if (hp < maxHp - 1 || (maxHp <= 4 && hp < maxHp))
+                return 100;
+            return persona == PersonaKind.Casual && hp < maxHp ? 70 : 0;
+        }
 
         if (persona == PersonaKind.Casual)
         {
@@ -431,6 +437,9 @@ public sealed class BalancePersonaGateTests
                 _ => 0
             };
         }
+
+        if (persona == PersonaKind.Synergized && offer.Kind == ShopOfferKind.Mercenary && offer.ItemId == "merc_nun")
+            return 90;
 
         return offer.Kind switch
         {
@@ -447,9 +456,11 @@ public sealed class BalancePersonaGateTests
         var weapons = ArsenalCatalog.DeserializeWeapons(battle.GetData<string>(Match3Keys.BattleWeaponsJson));
         var accessories = AugmentCatalog.DeserializeStringList(battle.GetData<string>(Match3Keys.BattleAccessoriesJson));
         var stats = BoardStateHelper.GetAugmentStats(battle);
+        var ascProfile = Match3Balance.GetProfile(battle.TryGetData<int>(Match3Keys.BattleAscension).value);
+        var reqEvolve = stats.WeaponEvolveLevel + ascProfile.WeaponEvolveLevelBonus;
         foreach (var w in weapons)
         {
-            if (ArsenalCatalog.CanEvolve(w, accessories, stats.WeaponEvolveLevel))
+            if (ArsenalCatalog.CanEvolve(w, accessories, reqEvolve))
                 battle.InvokeStrategy(Match3Keys.ShopEvolveActive, JsonSerializer.Serialize(new ShopEvolveRequest(w.Id)));
         }
     }
@@ -467,7 +478,9 @@ public sealed class BalancePersonaGateTests
             for (var y = 0; y < h; y++)
             {
                 var posA = new CellPos(x, y);
-                if (!entityMap.TryGetValue(posA, out var entA) || entA.TryGetData<bool>(Match3Keys.TileLocked).value)
+                if (!entityMap.TryGetValue(posA, out var entA) ||
+                    entA.TryGetData<bool>(Match3Keys.TileLocked).value ||
+                    entA.TryGetData<bool>(Match3Keys.TileBloodstone).value)
                     continue;
                 if (grid[x, y] is not { } tileA)
                     continue;
@@ -502,7 +515,9 @@ public sealed class BalancePersonaGateTests
         PersonaKind persona,
         List<(CellPos A, CellPos B, int Priority)> candidates)
     {
-        if (!entityMap.TryGetValue(posB, out var entB) || entB.TryGetData<bool>(Match3Keys.TileLocked).value)
+        if (!entityMap.TryGetValue(posB, out var entB) ||
+            entB.TryGetData<bool>(Match3Keys.TileLocked).value ||
+            entB.TryGetData<bool>(Match3Keys.TileBloodstone).value)
             return;
         if (grid[posB.X, posB.Y] is not { } tileB)
             return;

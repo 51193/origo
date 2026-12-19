@@ -731,8 +731,11 @@ public partial class ShopBox3DRenderer : Node
         var gold = battle.TryGetData<int>(Match3Keys.BattleGold).value;
         var sanctumHp = battle.TryGetData<int>(Match3Keys.BattleSanctumHp).value;
         var sanctumMaxHp = Math.Max(Match3Keys.BattleDefaultSanctumHp, battle.TryGetData<int>(Match3Keys.BattleSanctumMaxHp).value);
+        var ascension = Match3Balance.ClampAscension(battle.TryGetData<int>(Match3Keys.BattleAscension).value);
+        var ascProfile = Match3Balance.GetProfile(ascension);
+        var maxWeaponLevel = ArsenalCatalog.DefaultEvolveLevel + ascProfile.WeaponEvolveLevelBonus;
 
-        var key = $"{lang}|{gold}|{sanctumHp}/{sanctumMaxHp}|{offersJson}|{weaponsJson}|{accJson}|{mercsJson}|{ownedAugsJson}";
+        var key = $"{lang}|{ascension}|{gold}|{sanctumHp}/{sanctumMaxHp}|{offersJson}|{weaponsJson}|{accJson}|{mercsJson}|{ownedAugsJson}";
         if (string.Equals(key, _renderedKey, StringComparison.Ordinal))
             return;
         _renderedKey = key;
@@ -800,7 +803,7 @@ public partial class ShopBox3DRenderer : Node
             var offer = offers[offerIdx];
             var (title, desc, _, isPair) = DescribeOffer(lang, offer, weapons, accessories, mercs);
             var (canBuy, blockReason) = EvaluateBuyState(
-                isEn, offer, gold, sanctumHp, sanctumMaxHp, weapons, accessories, mercs, maxMercs);
+                isEn, offer, gold, sanctumHp, sanctumMaxHp, weapons, accessories, mercs, maxMercs, maxWeaponLevel);
 
             slot.Purchased = offer.Purchased;
             slot.CanAfford = canBuy;
@@ -824,33 +827,47 @@ public partial class ShopBox3DRenderer : Node
             slot.DescLabel.Text = desc;
             slot.DescLabel.Modulate = offer.Purchased ? new Color(0.36f, 0.35f, 0.40f) : new Color(0.97f, 0.94f, 0.86f);
 
-            slot.PriceLabel.Text = offer.Purchased ? Match3Loc.Tr(lang, "shop.sold") : $"⚜{offer.Cost}g";
+            var effectiveCost = offer.Cost + (offer.WaxSealed ? Match3Balance.WaxSealBreakFee : 0);
+            slot.PriceLabel.Text = offer.Purchased
+                ? Match3Loc.Tr(lang, "shop.sold")
+                : (offer.WaxSealed ? $"⚜{effectiveCost}g" : $"⚜{offer.Cost}g");
             slot.PriceLabel.Modulate = offer.Purchased
                 ? new Color(0.48f, 0.46f, 0.50f)
-                : (canBuy ? new Color(1.0f, 0.86f, 0.34f) : new Color(0.95f, 0.38f, 0.38f));
+                : (canBuy
+                    ? (offer.WaxSealed ? new Color(1.0f, 0.58f, 0.42f) : new Color(1.0f, 0.86f, 0.34f))
+                    : new Color(0.95f, 0.38f, 0.38f));
 
-            // Crisp status tag ONLY when relevant (Pair Hint / Locked / Blocked) — clean 2D legend in top header!
+            // Crisp status tag ONLY when relevant (A12 Wax-Seal / Pair Hint / Locked / Blocked) — clean 2D legend in top header!
+            var waxTag = offer.WaxSealed
+                ? string.Format(System.Globalization.CultureInfo.InvariantCulture, Match3Loc.Tr(lang, "shop.wax_sealed"), Match3Balance.WaxSealBreakFee)
+                : null;
             slot.StatusLabel.Text = offer.Purchased
                 ? string.Empty
-                : (offer.Locked
-                    ? $"❖ {Match3Loc.Tr(lang, "shop.locked")}"
-                    : (blockReason is not null
-                        ? blockReason
-                        : (isPair ? Match3Loc.Tr(lang, "shop.pair_hint") : string.Empty)));
-            slot.StatusLabel.Modulate = offer.Locked || isPair
-                ? new Color(1.0f, 0.95f, 0.56f)
-                : new Color(0.98f, 0.56f, 0.52f);
+                : (waxTag is not null
+                    ? (blockReason is not null ? $"{waxTag} · {blockReason}" : waxTag)
+                    : (offer.Locked
+                        ? $"❖ {Match3Loc.Tr(lang, "shop.locked")}"
+                        : (blockReason is not null
+                            ? blockReason
+                            : (isPair ? Match3Loc.Tr(lang, "shop.pair_hint") : string.Empty))));
+            slot.StatusLabel.Modulate = waxTag is not null
+                ? new Color(1.0f, 0.44f, 0.48f)
+                : (offer.Locked || isPair
+                    ? new Color(1.0f, 0.95f, 0.56f)
+                    : new Color(0.98f, 0.56f, 0.52f));
             slot.StatusPill.Visible = !string.IsNullOrEmpty(slot.StatusLabel.Text);
 
-            // Uniform crisp antique-gold border across ALL stocked cards (strictly identical visual card height on every shelf; Pair Hint gently brighter gold!)
+            // Uniform crisp antique-gold border across ALL stocked cards (A12 Wax-Sealed bay glows deep blood-crimson!)
             var activeRim = offer.Purchased
                 ? new Color(0.28f, 0.24f, 0.26f)
-                : (isPair ? new Color(1.0f, 0.86f, 0.36f) : new Color(0.84f, 0.68f, 0.38f));
+                : (offer.WaxSealed
+                    ? new Color(0.92f, 0.16f, 0.22f)
+                    : (isPair ? new Color(1.0f, 0.86f, 0.36f) : new Color(0.84f, 0.68f, 0.38f)));
             slot.RimMaterial.AlbedoColor = activeRim;
             slot.RimMaterial.Emission = activeRim;
             slot.BodyMaterial.AlbedoColor = offer.Purchased
                 ? new Color(0.22f, 0.12f, 0.10f)
-                : new Color(0.54f, 0.29f, 0.19f);
+                : (offer.WaxSealed ? new Color(0.46f, 0.14f, 0.16f) : new Color(0.54f, 0.29f, 0.19f));
         }
     }
 
@@ -904,7 +921,8 @@ public partial class ShopBox3DRenderer : Node
         List<OwnedWeaponState> weapons,
         List<string> accessories,
         List<OwnedMercenaryState> mercs,
-        int maxMercs)
+        int maxMercs,
+        int maxWeaponLevel)
     {
         if (offer.Purchased)
             return (false, null);
@@ -915,7 +933,7 @@ public partial class ShopBox3DRenderer : Node
                 var ownedW = weapons.Find(w => string.Equals(w.Id, offer.ItemId, StringComparison.Ordinal));
                 if (ownedW is not null)
                 {
-                    if (ownedW.Level >= ArsenalCatalog.DefaultEvolveLevel || ownedW.Evolved)
+                    if (ownedW.Level >= maxWeaponLevel || ownedW.Evolved)
                         return (false, isEn ? "Max Level" : "已满级");
                 }
                 else if (weapons.Count >= ArsenalCatalog.MaxWeaponSlots)
@@ -950,7 +968,8 @@ public partial class ShopBox3DRenderer : Node
                 break;
         }
 
-        if (gold < offer.Cost)
+        var totalCost = offer.Cost + (offer.WaxSealed ? Match3Balance.WaxSealBreakFee : 0);
+        if (gold < totalCost)
             return (false, isEn ? "Low Gold" : "金币不足");
 
         return (true, null);

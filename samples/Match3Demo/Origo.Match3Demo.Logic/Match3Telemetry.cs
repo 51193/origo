@@ -39,7 +39,7 @@ public static class Match3Telemetry
     private static string _runId = "run-init";
     private static double _elapsedSeconds;
     private static int _currentStage = 1;
-    private static BattleDifficulty _currentDifficulty = BattleDifficulty.Normal;
+    private static int _currentAscension;
 
     // Observational board-move accumulators (never affect deterministic SND gameplay)
     private static float _readyIdleSeconds;
@@ -71,7 +71,7 @@ public static class Match3Telemetry
     public static double ElapsedSeconds => _elapsedSeconds;
 
     /// <summary>Begins a fresh telemetry run context, resetting all sequence and observational counters.</summary>
-    public static void BeginRun(string? runId, BattleDifficulty difficulty, int stage = 1, int startMoves = 0)
+    public static void BeginRun(string? runId, int ascension, int stage = 1, int startMoves = 0)
     {
         _seq = 0;
         _runId = string.IsNullOrWhiteSpace(runId)
@@ -79,7 +79,7 @@ public static class Match3Telemetry
             : runId;
         _elapsedSeconds = 0.0;
         _currentStage = Math.Max(1, stage);
-        _currentDifficulty = difficulty;
+        _currentAscension = Match3Balance.ClampAscension(ascension);
 
         _readyIdleSeconds = 0f;
         _moveAnimSeconds = 0f;
@@ -98,7 +98,7 @@ public static class Match3Telemetry
     }
 
     /// <summary>Advances the active run clock and returns true when a 1.0s combat heartbeat should be emitted.</summary>
-    public static bool TickBattleClock(float dt, int stage, BattleDifficulty difficulty, out float stageElapsed)
+    public static bool TickBattleClock(float dt, int stage, int ascension, out float stageElapsed)
     {
         if (dt > 0f)
         {
@@ -108,7 +108,7 @@ public static class Match3Telemetry
         }
 
         _currentStage = Math.Max(1, stage);
-        _currentDifficulty = difficulty;
+        _currentAscension = Match3Balance.ClampAscension(ascension);
         stageElapsed = _stageElapsed;
         if (_heartbeatAccum >= 1.0f)
         {
@@ -254,7 +254,7 @@ public static class Match3Telemetry
             RunId = _runId,
             ElapsedSeconds = Math.Round(_elapsedSeconds, 3),
             Stage = stageOverride ?? _currentStage,
-            Difficulty = _currentDifficulty == BattleDifficulty.BloodMoon ? "BloodMoon" : "Normal",
+            Difficulty = _currentAscension == 0 ? "A0" : $"A{_currentAscension}",
             Event = eventName,
             Data = data ?? []
         };

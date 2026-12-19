@@ -42,6 +42,20 @@ public sealed class BattleEnemyState
     public float DpsWindowRatio { get; set; } = 0.14f;
     /// <summary>Accumulated knockback adaptation fatigue driving diminishing returns on repeated knockbacks.</summary>
     public float KnockbackFatigue { get; set; }
+    /// <summary>Remaining Iron Poise armor duration (-40% damage taken) granted after Elite knockback at A6+.</summary>
+    public float PoiseArmorTimer { get; set; }
+    /// <summary>A13 Chromatic Gem Ward color (0..3) on Elites, or -1 if none.</summary>
+    public int WardColor { get; set; } = -1;
+    /// <summary>Remaining Chromatic Gem Ward shield HP on Elites at A13+.</summary>
+    public int WardHp { get; set; }
+    /// <summary>Maximum Chromatic Gem Ward shield HP on Elites at A13+.</summary>
+    public int WardMaxHp { get; set; }
+    /// <summary>True once a Chapter Boss has triggered its A14 Phase-2 signature mechanic below 55% HP.</summary>
+    public bool Phase2Triggered { get; set; }
+    /// <summary>True for the A15 Stage 9 Double-Lord Endgame Trial Progenitor Echo bosses.</summary>
+    public bool IsEncoreBoss { get; set; }
+    /// <summary>True while sprinting inside the A11 Scarlet Frenzy inner ring around the Sanctum.</summary>
+    public bool InFrenzy { get; set; }
 
     public void SyncDistance() => Distance = MathF.Sqrt(PosX * PosX + PosY * PosY);
 }
@@ -107,8 +121,8 @@ public static class BattleRules
         _ => Math.Min(320, 140 + (stage - 9) * 26)
     };
 
-    /// <summary>Returns how many swarm foes spawn per wave pulse for <paramref name="stage" /> and <paramref name="difficulty" />.</summary>
-    public static int PackSizeForStage(int stage, BattleDifficulty difficulty = BattleDifficulty.Normal)
+    /// <summary>Returns how many swarm foes spawn per wave pulse for <paramref name="stage" /> and <paramref name="ascension" />.</summary>
+    public static int PackSizeForStage(int stage, int ascension = 0)
     {
         var basePack = stage switch
         {
@@ -123,9 +137,10 @@ public static class BattleRules
             9 => 13,
             _ => Math.Min(18, 13 + (stage - 9))
         };
-        if (difficulty != BattleDifficulty.BloodMoon)
+        var bonus = Match3Balance.GetProfile(ascension).PackSizeBonus;
+        if (bonus <= 0)
             return basePack;
-        return stage >= 4 ? basePack + 2 : (stage >= 2 ? basePack + 1 : basePack);
+        return stage >= 4 ? basePack + bonus : (stage >= 2 ? basePack + Math.Min(1, bonus) : basePack);
     }
 
     /// <summary>Returns true if <paramref name="stage" /> culminates in a Chapter Boss (Stages 3, 6, 9...).</summary>
@@ -150,11 +165,12 @@ public static class BattleRules
         int stage,
         float? overrideX = null,
         float? overrideY = null,
-        BattleDifficulty difficulty = BattleDifficulty.Normal)
+        int ascension = 0,
+        BattleEnemyKind? kindOverride = null)
     {
-        var kind = SelectEnemyKind(id, stage);
-        var profile = Match3Balance.GetProfile(difficulty);
-        var stageScale = Match3Balance.StageHpScale(stage, difficulty);
+        var profile = Match3Balance.GetProfile(ascension);
+        var kind = kindOverride ?? SelectEnemyKind(id, stage, profile.EarlyDenseElites);
+        var stageScale = Match3Balance.StageHpScale(stage, ascension);
         var speedScale = (1f + Math.Min(8, Math.Max(0, stage - 1)) * 0.035f) * profile.EnemySpeedMultiplier;
 
         // Crisp fragile swarm packs mixed with sturdy Nobles and towering Elites (Golem / Banshee)
@@ -175,6 +191,8 @@ public static class BattleRules
         var py = overrideY ?? MathF.Sin(angle) * spawnRadius;
 
         var maxHp = Math.Max(12, (int)MathF.Round(baseHp * stageScale));
+        var wardColor = isElite && profile.ChromaticWardElites ? (Math.Abs(id) % 4) : -1;
+        var wardHp = wardColor >= 0 ? Math.Max(45, (int)MathF.Round(maxHp * 0.36f)) : 0;
         var enemy = new BattleEnemyState
         {
             Id = id,
@@ -186,18 +204,28 @@ public static class BattleRules
             Speed = baseSpeed * speedScale,
             IsElite = isElite,
             IsBoss = false,
-            CurseTimer = curseInterval
+            CurseTimer = curseInterval,
+            WardColor = wardColor,
+            WardHp = wardHp,
+            WardMaxHp = wardHp
         };
         enemy.SyncDistance();
         return enemy;
     }
 
     /// <summary>Creates a Chapter Boss on the outer edge of the 2D plaza.</summary>
-    public static BattleEnemyState CreateBoss(int id, int stage, BattleDifficulty difficulty = BattleDifficulty.Normal)
+    public static BattleEnemyState CreateBoss(
+        int id,
+        int stage,
+        int ascension = 0,
+        int? variantOverride = null,
+        bool isEncore = false,
+        float? overrideX = null,
+        float? overrideY = null)
     {
         var tier = Math.Max(1, (stage + 2) / 3);
-        var variant = ((tier - 1) % 3) + 1;
-        var profile = Match3Balance.GetProfile(difficulty);
+        var variant = variantOverride ?? (((tier - 1) % 3) + 1);
+        var profile = Match3Balance.GetProfile(ascension);
         var baseHp = tier switch
         {
             1 => 750,
@@ -205,7 +233,8 @@ public static class BattleRules
             3 => 5200,
             _ => 5200 + (tier - 3) * 2600
         };
-        var maxHp = Math.Max(500, (int)MathF.Round(baseHp * profile.BossHpMultiplier));
+        var encoreScale = isEncore ? 0.62f : 1.0f;
+        var maxHp = Math.Max(500, (int)MathF.Round(baseHp * profile.BossHpMultiplier * encoreScale));
         var speed = Math.Min(0.42f, (0.20f + (tier - 1) * 0.025f) * profile.EnemySpeedMultiplier);
         var boss = new BattleEnemyState
         {
@@ -213,12 +242,13 @@ public static class BattleRules
             Kind = BattleEnemyKind.Boss,
             Hp = maxHp,
             MaxHp = maxHp,
-            PosX = SpawnRingRadius,
-            PosY = 0f,
+            PosX = overrideX ?? SpawnRingRadius,
+            PosY = overrideY ?? 0f,
             Speed = speed,
             IsElite = true,
             IsBoss = true,
             BossVariant = variant,
+            IsEncoreBoss = isEncore,
             CurseTimer = tier >= 2 ? 5.2f : 0f,
             DpsWindowRatio = profile.BossDpsWindowRatio
         };
@@ -242,17 +272,53 @@ public static class BattleRules
         }
     }
 
-    /// <summary>Applies damage to a single enemy, enforcing Boss burst compression when applicable.</summary>
-    private static int DealDamageToEnemy(BattleEnemyState enemy, int rawDamage)
+    /// <summary>Applies damage to a single enemy, enforcing A6 poise armor, A9 execute, A13 chromatic ward, and Boss burst cap.</summary>
+    private static int DealDamageToEnemy(
+        BattleEnemyState enemy,
+        int rawDamage,
+        int? attackColor = null,
+        bool evolvedExecute = false)
     {
         if (rawDamage <= 0 || enemy.Hp <= 0)
             return 0;
 
-        var effective = rawDamage;
+        float scaled = rawDamage;
+        if (enemy.PoiseArmorTimer > 0f)
+            scaled *= 0.60f;
+        if (evolvedExecute && enemy.Hp * 10 <= enemy.MaxHp * 3)
+            scaled *= 1.15f;
+
+        // A13: Chromatic Gem Ward on Elites (matching gem/mercenary deals 2.0x Ward-Break + shatter stun!)
+        if (enemy.WardHp > 0 && enemy.WardColor >= 0)
+        {
+            var matched = attackColor is { } ac && ac == enemy.WardColor;
+            if (matched)
+            {
+                var wardHit = Math.Max(1, (int)MathF.Round(scaled * 2.0f));
+                var absorbed = Math.Min(enemy.WardHp, wardHit);
+                enemy.WardHp -= absorbed;
+                scaled = MathF.Max(0f, (wardHit - absorbed) * 0.5f);
+                if (enemy.WardHp <= 0)
+                {
+                    enemy.WardHp = 0;
+                    enemy.SlowTimer = Math.Max(enemy.SlowTimer, 1.5f);
+                    scaled += MathF.Max(15f, enemy.WardMaxHp * 0.35f);
+                }
+            }
+            else
+            {
+                var reduced = Math.Max(1, (int)MathF.Round(scaled * 0.65f));
+                var chip = Math.Max(1, reduced / 2);
+                enemy.WardHp = Math.Max(0, enemy.WardHp - chip);
+                scaled = reduced;
+            }
+        }
+
+        var effective = Math.Max(1, (int)MathF.Round(scaled));
         if (enemy.IsBoss)
         {
             effective = Match3Balance.CompressBossBurstDamage(
-                rawDamage, enemy.MaxHp, enemy.DpsWindowDamage, enemy.DpsWindowRatio, out var updatedWindow);
+                effective, enemy.MaxHp, enemy.DpsWindowDamage, enemy.DpsWindowRatio, out var updatedWindow);
             enemy.DpsWindowDamage = updatedWindow;
         }
 
@@ -261,11 +327,11 @@ public static class BattleRules
         return dealt;
     }
 
-    /// <summary>Returns the horde pack spawn interval in seconds for <paramref name="stage" /> and <paramref name="difficulty" />.</summary>
-    public static float SpawnIntervalForWave(int stage, BattleDifficulty difficulty = BattleDifficulty.Normal)
+    /// <summary>Returns the horde pack spawn interval in seconds for <paramref name="stage" /> and <paramref name="ascension" />.</summary>
+    public static float SpawnIntervalForWave(int stage, int ascension = 0)
     {
         var baseInterval = Math.Max(1.05f, 2.60f - Math.Max(0, stage - 1) * 0.18f);
-        return Math.Max(0.82f, baseInterval * Match3Balance.GetProfile(difficulty).SpawnIntervalMultiplier);
+        return Math.Max(0.82f, baseInterval * Match3Balance.GetProfile(ascension).SpawnIntervalMultiplier);
     }
 
     /// <summary>
@@ -291,7 +357,9 @@ public static class BattleRules
         out int firstTargetId,
         float overflowMultiplier = 1f,
         float? matchNormX = null,
-        float? matchNormY = null)
+        float? matchNormY = null,
+        int? attackColor = null,
+        bool evolvedExecute = false)
     {
         ArgumentNullException.ThrowIfNull(enemies);
         firstTargetId = -1;
@@ -311,15 +379,22 @@ public static class BattleRules
 
             var zoneMult = ComputeZoneVulnerabilityMultiplier(enemy.PosX, enemy.PosY, matchNormX, matchNormY);
             var effectiveBudget = (int)MathF.Round(remaining * zoneMult);
-            if (enemy.IsBoss)
+            if (enemy.IsBoss || enemy.WardHp > 0 || enemy.PoiseArmorTimer > 0f)
             {
-                _ = DealDamageToEnemy(enemy, effectiveBudget);
-                remaining = 0;
+                var dealt = DealDamageToEnemy(enemy, effectiveBudget, attackColor, evolvedExecute);
+                if (enemy.IsBoss)
+                {
+                    remaining = 0;
+                }
+                else
+                {
+                    var rawSpent = (int)MathF.Ceiling(dealt / zoneMult);
+                    remaining = Math.Max(0, remaining - Math.Max(1, rawSpent));
+                }
             }
             else
             {
-                var dealt = Math.Min(enemy.Hp, effectiveBudget);
-                enemy.Hp -= dealt;
+                var dealt = DealDamageToEnemy(enemy, effectiveBudget, attackColor, evolvedExecute);
                 var rawSpent = (int)MathF.Ceiling(dealt / zoneMult);
                 remaining = Math.Max(0, remaining - rawSpent);
             }
@@ -418,7 +493,10 @@ public static class BattleRules
         float knockback = 0f,
         float slowSeconds = 0f,
         float burnDps = 0f,
-        float burnSeconds = 0f)
+        float burnSeconds = 0f,
+        int ascension = 0,
+        int? attackColor = null,
+        bool evolvedExecute = false)
     {
         ArgumentNullException.ThrowIfNull(enemies);
         if (enemies.Count == 0)
@@ -433,9 +511,9 @@ public static class BattleRules
             if (dx * dx + dy * dy > r2)
                 continue;
 
-            _ = DealDamageToEnemy(enemy, damage);
+            _ = DealDamageToEnemy(enemy, damage, attackColor, evolvedExecute);
             if (knockback > 0f)
-                PushRadiallyOutward(enemy, knockback);
+                PushRadiallyOutward(enemy, knockback, ascension: ascension);
             if (slowSeconds > 0f)
                 enemy.SlowTimer = Math.Max(enemy.SlowTimer, slowSeconds);
             if (burnDps > 0f && burnSeconds > 0f)
@@ -462,7 +540,10 @@ public static class BattleRules
         float dirY,
         float halfWidth,
         int damage,
-        float knockback = 0f)
+        float knockback = 0f,
+        int ascension = 0,
+        int? attackColor = null,
+        bool evolvedExecute = false)
     {
         ArgumentNullException.ThrowIfNull(enemies);
         if (enemies.Count == 0 || damage <= 0)
@@ -482,9 +563,9 @@ public static class BattleRules
             if (perp > halfWidth)
                 continue;
 
-            _ = DealDamageToEnemy(enemy, damage);
+            _ = DealDamageToEnemy(enemy, damage, attackColor, evolvedExecute);
             if (knockback > 0f)
-                PushRadiallyOutward(enemy, knockback);
+                PushRadiallyOutward(enemy, knockback, ascension: ascension);
             if (enemy.Hp <= 0)
                 kills++;
         }
@@ -498,7 +579,9 @@ public static class BattleRules
         List<BattleEnemyState> enemies,
         int maxTargets,
         int damage,
-        out List<(float X, float Y)> hitPoints)
+        out List<(float X, float Y)> hitPoints,
+        int? attackColor = null,
+        bool evolvedExecute = false)
     {
         ArgumentNullException.ThrowIfNull(enemies);
         hitPoints = [];
@@ -514,7 +597,7 @@ public static class BattleRules
         {
             visited.Add(current.Id);
             hitPoints.Add((current.PosX, current.PosY));
-            _ = DealDamageToEnemy(current, damage);
+            _ = DealDamageToEnemy(current, damage, attackColor, evolvedExecute);
             if (current.Hp <= 0)
                 kills++;
 
@@ -542,14 +625,14 @@ public static class BattleRules
     }
 
     /// <summary>Knocks the closest enemy radially outward from the central Sanctum.</summary>
-    public static void KnockbackClosest(List<BattleEnemyState> enemies, float amount)
+    public static void KnockbackClosest(List<BattleEnemyState> enemies, float amount, int ascension = 0)
     {
         ArgumentNullException.ThrowIfNull(enemies);
         if (enemies.Count == 0 || amount <= 0f)
             return;
 
         enemies.Sort(static (a, b) => a.Distance.CompareTo(b.Distance));
-        PushRadiallyOutward(enemies[0], amount);
+        PushRadiallyOutward(enemies[0], amount, ascension: ascension);
     }
 
     /// <summary>
@@ -558,12 +641,12 @@ public static class BattleRules
     ///     blasts (<paramref name="isSanctumWard" /> = true) guarantee <paramref name="minDistance" />
     ///     breathing room while still clamping strictly inside the visible arena.
     /// </summary>
-    public static void KnockbackAll(List<BattleEnemyState> enemies, float amount, float minDistance = 0f, bool isSanctumWard = false)
+    public static void KnockbackAll(List<BattleEnemyState> enemies, float amount, float minDistance = 0f, bool isSanctumWard = false, int ascension = 0)
     {
         ArgumentNullException.ThrowIfNull(enemies);
         foreach (var enemy in enemies)
         {
-            PushRadiallyOutward(enemy, amount, ignoreResistance: isSanctumWard);
+            PushRadiallyOutward(enemy, amount, ignoreResistance: isSanctumWard, ascension: ascension);
             if (minDistance > 0f && enemy.Distance < minDistance)
             {
                 var maxRadius = enemy.IsBoss ? BossMaxKnockbackRadius : MaxKnockbackRadius;
@@ -603,7 +686,8 @@ public static class BattleRules
         List<BattleEnemyState> enemies,
         float deltaSeconds,
         float speedMultiplier = 1f,
-        float bossSpeedMultiplier = -1f)
+        float bossSpeedMultiplier = -1f,
+        bool scarletFrenzy = false)
     {
         ArgumentNullException.ThrowIfNull(enemies);
         var reachedSanctum = false;
@@ -619,6 +703,9 @@ public static class BattleRules
             if (enemy.KnockbackFatigue > 0f)
                 enemy.KnockbackFatigue = Math.Max(0f, enemy.KnockbackFatigue - deltaSeconds * Match3Balance.KnockbackFatigueDecayPerSecond);
 
+            if (enemy.PoiseArmorTimer > 0f)
+                enemy.PoiseArmorTimer = Math.Max(0f, enemy.PoiseArmorTimer - deltaSeconds);
+
             if (enemy.BurnTimer > 0f)
             {
                 enemy.BurnTimer = Math.Max(0f, enemy.BurnTimer - deltaSeconds);
@@ -626,7 +713,9 @@ public static class BattleRules
             }
 
             enemy.SyncDistance();
-            var step = enemy.Speed * effectiveSpeedMult * slowMult * deltaSeconds;
+            enemy.InFrenzy = scarletFrenzy && enemy.Distance <= Match3Balance.ScarletFrenzyRadius && effectiveSpeedMult > 0f;
+            var frenzyMult = enemy.InFrenzy ? 1.45f : 1.0f;
+            var step = enemy.Speed * effectiveSpeedMult * slowMult * frenzyMult * deltaSeconds;
             if (enemy.Distance > 0.001f)
             {
                 var newDist = Math.Max(0f, enemy.Distance - step);
@@ -653,7 +742,7 @@ public static class BattleRules
         return (MathF.Cos(baseAngle) * radius, MathF.Sin(baseAngle) * radius);
     }
 
-    private static void PushRadiallyOutward(BattleEnemyState enemy, float amount, bool ignoreResistance = false)
+    private static void PushRadiallyOutward(BattleEnemyState enemy, float amount, bool ignoreResistance = false, int ascension = 0)
     {
         if (amount <= 0f)
             return;
@@ -662,9 +751,13 @@ public static class BattleRules
         var effective = amount;
         if (!ignoreResistance)
         {
+            var profile = Match3Balance.GetProfile(ascension);
             effective = Match3Balance.ComputeEffectiveKnockback(
-                amount, enemy.IsBoss, enemy.IsElite, enemy.KnockbackFatigue, out var nextFatigue);
+                amount, enemy.IsBoss, enemy.IsElite, enemy.KnockbackFatigue, out var nextFatigue, ascension);
             enemy.KnockbackFatigue = nextFatigue;
+            // A6: Elites gain temporary Iron Poise (-40% damage taken) whenever struck by knockback!
+            if (enemy.IsElite && !enemy.IsBoss && profile.EliteKnockbackPoiseArmor)
+                enemy.PoiseArmorTimer = Math.Max(enemy.PoiseArmorTimer, Match3Balance.EliteKnockbackPoiseDurationSeconds);
             if (effective <= 0.0001f)
                 return;
         }
@@ -694,12 +787,17 @@ public static class BattleRules
     public static List<BattleVfxCue> DeserializeVfxCues(string? json) =>
         string.IsNullOrWhiteSpace(json) ? [] : (JsonSerializer.Deserialize<List<BattleVfxCue>>(json, _jsonOptions) ?? []);
 
-    private static BattleEnemyKind SelectEnemyKind(int id, int stage)
+    private static BattleEnemyKind SelectEnemyKind(int id, int stage, bool earlyDenseElites)
     {
-        // Dense Vampire-Survivors Bat-Fiend & Noble tides punctuated by imposing Elites!
-        if (stage >= 3 && id % 12 == 0)
+        // A1 mixes Golems & Banshees earlier and denser into the Vampire-Survivors tide!
+        var golemMinStage = earlyDenseElites ? 2 : 3;
+        var golemMod = earlyDenseElites ? 9 : 12;
+        var bansheeMinStage = earlyDenseElites ? 1 : 2;
+        var bansheeMod = earlyDenseElites ? 10 : 11;
+
+        if (stage >= golemMinStage && id % golemMod == 0)
             return BattleEnemyKind.Golem;
-        if (stage >= 2 && id % 11 == 0)
+        if (stage >= bansheeMinStage && id % bansheeMod == 0)
             return BattleEnemyKind.Banshee;
         if (stage >= 5 ? (id % 5 == 0) : (id % 4 == 0))
             return BattleEnemyKind.Orc;

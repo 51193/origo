@@ -60,80 +60,69 @@ public partial class Match3VisualAuditRunner : Node
         switch (_step)
         {
             case 0:
-                // Shot 1: Seated First-Person Main Menu (Normal Silver Moonlight, resting flat shroud — ZERO false hover!)
-                _entry.Context.State.Blackboard.SystemBlackboard.SetValue(Match3Keys.SystemDifficultyKey, (int)BattleDifficulty.Normal);
-                battle.SetData(Match3Keys.BattleDifficulty, (int)BattleDifficulty.Normal);
+                // Shot 1: Seated Main Menu at A0 Silver Moon Vigil (0 Orrery pips, silver moon, golden candles)
+                _entry.Context.State.Blackboard.SystemBlackboard.SetValue(Match3Keys.SystemAscensionKey, 0);
+                _entry.Context.State.Blackboard.SystemBlackboard.SetValue(Match3Keys.SystemHighestClearedAscensionKey, 8);
+                battle.SetData(Match3Keys.BattleAscension, 0);
                 Match3EffectsController.AuditTransitionOverride = 0f;
                 Match3EffectsController.AuditShroudHoverOverride = 0f;
-                Match3EffectsController.BloodMoonMood = false;
+                Match3EffectsController.AuditDangerOverride = null;
+                Match3EffectsController.AuditHitFlashOverride = null;
+                Match3EffectsController.AuditDispenserColumnsMask = null;
+                Match3EffectsController.TargetAscension = 0;
                 DiegeticMainMenuController.AuditForceScrollsExpanded = false;
+                DiegeticMainMenuController.AuditForceCodexOpen = false;
                 DiegeticMainMenuController.HasActiveRun = false;
                 _step = 1;
                 _waitFrames = 16;
                 break;
 
             case 1:
-                SaveShot("01_menu_normal.png");
-                // Shot 2: Seated Main Menu with active shroud hover (front-center arch peel + golden banner glow!)
-                Match3EffectsController.AuditShroudHoverOverride = 1.0f;
+                SaveShot("01_menu_a0.png");
+                // Shot 2: Seated Main Menu at A6 Iron Poise (partial eclipse shadow + bats + 6 lit Orrery pips + amber-crimson candles)
+                _entry.Context.State.Blackboard.SystemBlackboard.SetValue(Match3Keys.SystemAscensionKey, 6);
+                Match3EffectsController.TargetAscension = 6;
                 _step = 2;
                 _waitFrames = 16;
                 break;
 
             case 2:
-                SaveShot("02_menu_shroud_hover.png");
-                // Shot 3: Seated Main Menu in Blood Moon Eclipse + Hanging 3D Save Scrolls + Museum Crossbow Case (flat resting shroud!)
-                Match3EffectsController.AuditShroudHoverOverride = 0f;
-                _entry.Context.State.Blackboard.SystemBlackboard.SetValue(Match3Keys.SystemDifficultyKey, (int)BattleDifficulty.BloodMoon);
-                Match3EffectsController.BloodMoonMood = true;
-                DiegeticMainMenuController.AuditForceScrollsExpanded = true;
-                DiegeticMainMenuController.HasActiveRun = true;
+                SaveShot("02_menu_a6_eclipse.png");
+                // Shot 3: Seated Main Menu at A15 Final Blood Eclipse (Black-Core Eclipse Corona + lightning + red candles + all 15 lit Orrery pips)
+                _entry.Context.State.Blackboard.SystemBlackboard.SetValue(Match3Keys.SystemAscensionKey, 15);
+                Match3EffectsController.TargetAscension = 15;
                 _step = 3;
                 _waitFrames = 16;
                 break;
 
             case 3:
-                SaveShot("03_menu_bloodmoon_scrolls.png");
-                // Shot 4: Early Cloth-Lift Transition (t = 0.18) — verifies clean corner clearance, lit wood drawers & smooth prop slide!
-                _entry.Context.State.Blackboard.SystemBlackboard.SetValue(Match3Keys.SystemDifficultyKey, (int)BattleDifficulty.Normal);
-                battle.SetData(Match3Keys.BattleDifficulty, (int)BattleDifficulty.Normal);
-                Match3EffectsController.BloodMoonMood = false;
-                DiegeticMainMenuController.AuditForceScrollsExpanded = false;
+                SaveShot("03_menu_a15_blood_eclipse.png");
+                // Shot 3b: Open 15-Tier Blood Pact Codex over A15 study
+                DiegeticMainMenuController.AuditForceCodexOpen = true;
+                _step = 31;
+                _waitFrames = 10;
+                break;
+
+            case 31:
+                SaveShot("03b_menu_a15_codex.png");
+                DiegeticMainMenuController.AuditForceCodexOpen = false;
+                // Restore A0 for gameplay action & per-column chute glow verification
+                _entry.Context.State.Blackboard.SystemBlackboard.SetValue(Match3Keys.SystemAscensionKey, 0);
+                battle.SetData(Match3Keys.BattleAscension, 0);
+                Match3EffectsController.TargetAscension = 0;
                 DiegeticMainMenuController.HasActiveRun = false;
                 battle.InvokeStrategy(Match3Keys.BattleStartActive);
                 PickFirstPendingAugment(battle);
-                Match3EffectsController.AuditTransitionOverride = 0.18f;
-                _step = 4;
-                _waitFrames = 14;
-                break;
-
-            case 4:
-                SaveShot("04_transition_early_018.png");
-                // Shot 5: Mid Cloth-Lift Transition (t = 0.40) — cloth gliding backward unveiling glittering 3D gems & clean plaza!
-                var midEnemies = new System.Collections.Generic.List<BattleEnemyState>
-                {
-                    BattleRules.CreateEnemy(91, 2, overrideX: 3.1f, overrideY: 1.9f),
-                    BattleRules.CreateEnemy(92, 2, overrideX: -2.8f, overrideY: 2.1f),
-                    BattleRules.CreateEnemy(93, 2, overrideX: 1.8f, overrideY: -3.2f)
-                };
-                battle.SetData(Match3Keys.BattleEnemiesJson, BattleRules.SerializeEnemies(midEnemies));
-                Match3EffectsController.AuditTransitionOverride = 0.40f;
-                _step = 5;
-                _waitFrames = 14;
-                break;
-
-            case 5:
-                SaveShot("05_transition_mid_040.png");
-                // Shot 6: Settled Overhead Gameplay POV with live enemies, mercenaries, special gems & active combat volley!
                 Match3EffectsController.AuditTransitionOverride = 1.0f;
                 session.FindByName(Match3Keys.HudEntityName)?.SetData(Match3Keys.HudObservedScore, 1280);
                 SeedLiveActionBoardAndArena(board, battle);
+                // Force ONLY columns 1 & 5 to glow in antique gold so per-column emergence light is unmistakably verified!
+                Match3EffectsController.AuditDispenserColumnsMask = (1 << 1) | (1 << 5);
                 _step = 6;
                 _waitFrames = 20;
                 break;
 
             case 6:
-                // Fire a genuine live combat volley (Hunter Silver Bolt + Merc Crossbow + Holy Water) 2 frames before capture so bolts are mid-flight!
                 TriggerLiveCombatVolley(battle);
                 _step = 61;
                 _waitFrames = 2;
@@ -141,28 +130,46 @@ public partial class Match3VisualAuditRunner : Node
 
             case 61:
                 SaveShot("06_gameplay_action.png");
-                // Shot 6b: Blood Moon Late-Game Monster Sea + Cold-Silver Contrast Glint + 3D Gem Dispenser Chute
-                _entry.Context.State.Blackboard.SystemBlackboard.SetValue(Match3Keys.SystemDifficultyKey, (int)BattleDifficulty.BloodMoon);
-                battle.SetData(Match3Keys.BattleDifficulty, (int)BattleDifficulty.BloodMoon);
+                // Shot 6b: A15 Blood Moon Late-Game Horde + Bloodstones + A8 2-Layer Locks + A13 Chromatic Ward Elites
+                //          + Per-column crimson chute glow (cols 2 & 6) + Proximity Heavy Eyelids Danger Cue!
+                _entry.Context.State.Blackboard.SystemBlackboard.SetValue(Match3Keys.SystemAscensionKey, 15);
+                battle.SetData(Match3Keys.BattleAscension, 15);
                 battle.SetData(Match3Keys.BattleStage, 8);
                 battle.SetData(Match3Keys.BattleStageQuota, BattleRules.EnemyQuotaForStage(8));
                 battle.SetData(Match3Keys.BattleStageKills, 54);
-                Match3EffectsController.BloodMoonMood = true;
+                battle.SetData(Match3Keys.BattleSanctumMaxHp, 4);
+                battle.SetData(Match3Keys.BattleSanctumHp, 3);
+                Match3EffectsController.TargetAscension = 15;
+                Match3EffectsController.AuditDispenserColumnsMask = (1 << 2) | (1 << 6);
+                Match3EffectsController.AuditDangerOverride = 0.88f;
+                Match3EffectsController.AuditHitFlashOverride = 0f;
+                SeedA15BoardObstacles(session);
                 SeedLateGameBloodMoonHorde(battle);
                 _step = 62;
                 _waitFrames = 14;
                 break;
 
             case 62:
-                SaveShot("06b_gameplay_bloodmoon_horde.png");
-                // Restore Normal mode for Augment Draft & Shop showcase
-                _entry.Context.State.Blackboard.SystemBlackboard.SetValue(Match3Keys.SystemDifficultyKey, (int)BattleDifficulty.Normal);
-                battle.SetData(Match3Keys.BattleDifficulty, (int)BattleDifficulty.Normal);
-                battle.SetData(Match3Keys.BattleStage, 1);
-                Match3EffectsController.BloodMoonMood = false;
-                // Shot 7: Hextech Augment 3-Choose-1 Draft overlay over live 3D board (Silver + Gold + Prismatic showcase)
+                SaveShot("06b_gameplay_a15_danger_eyelids.png");
+                // Shot 6c: A15 Blood Moon Dual-Contrast Sanctum Hit Flash (Stage 1->2 shock + arterial ward cracks!)
+                Match3EffectsController.AuditDangerOverride = 0.72f;
+                Match3EffectsController.AuditHitFlashOverride = 0.86f;
+                _step = 63;
+                _waitFrames = 8;
+                break;
+
+            case 63:
+                SaveShot("06c_gameplay_a15_damage_flash.png");
+                // Shot 7: A15 Augment Draft (shows A7 shared reroll pool label!)
+                Match3EffectsController.AuditDangerOverride = null;
+                Match3EffectsController.AuditHitFlashOverride = null;
+                Match3EffectsController.AuditDispenserColumnsMask = null;
+                battle.SetData(Match3Keys.BattleGameOver, false);
+                battle.SetData(Match3Keys.BattleSanctumHp, 4);
+                battle.SetData(Match3Keys.BattleEnemiesJson, "[]");
                 battle.SetData(Match3Keys.AugmentsPendingChoicesJson, AugmentCatalog.SerializeStringList(["sharp_blade", "combo_frost_nova", "god_longinus"]));
                 battle.SetData(Match3Keys.AugmentsSlotRerollsJson, AugmentCatalog.SerializeIntList([1, 1, 1]));
+                battle.SetData(Match3Keys.AugmentsRerollsLeft, 1);
                 _step = 7;
                 _waitFrames = 14;
                 break;
@@ -170,10 +177,10 @@ public partial class Match3VisualAuditRunner : Node
             case 7:
                 SaveShot("07_augment_draft.png");
                 PickFirstPendingAugment(battle);
-                // Shot 8: Fully Opened 3D Collector's Box Black Market Shop (with stocked plaques & ready evolution)
+                // Shot 8: Opened 3D Collector's Box Black Market Shop at A15 (showcases A12 Blood-Wax Sealed bay + Lv.5 Forge!)
                 battle.SetData(Match3Keys.BattleGold, 85);
                 battle.SetData(Match3Keys.BattleWeaponsJson, ArsenalCatalog.SerializeWeapons([
-                    new OwnedWeaponState { Id = "silver_crossbow", Level = 4, Evolved = false },
+                    new OwnedWeaponState { Id = "silver_crossbow", Level = 5, Evolved = false },
                     new OwnedWeaponState { Id = "blood_scythe", Level = 2, Evolved = false }
                 ]));
                 battle.SetData(Match3Keys.BattleAccessoriesJson, AugmentCatalog.SerializeStringList(["silver_quiver"]));
@@ -188,7 +195,11 @@ public partial class Match3VisualAuditRunner : Node
                 SaveShot("08_shop_open.png");
                 Match3EffectsController.AuditTransitionOverride = null;
                 Match3EffectsController.AuditShroudHoverOverride = null;
+                Match3EffectsController.AuditDangerOverride = null;
+                Match3EffectsController.AuditHitFlashOverride = null;
+                Match3EffectsController.AuditDispenserColumnsMask = null;
                 DiegeticMainMenuController.AuditForceScrollsExpanded = false;
+                DiegeticMainMenuController.AuditForceCodexOpen = false;
                 GD.Print($"MATCH3_VISUAL_AUDIT_OK dir={_outDir}");
                 GetTree().Quit(0);
                 _step = 99;
@@ -233,10 +244,34 @@ public partial class Match3VisualAuditRunner : Node
         return e;
     }
 
+    private static void SeedA15BoardObstacles(Origo.Core.Abstractions.Lifecycle.ISessionRun session)
+    {
+        foreach (var e in session.GetEntities())
+        {
+            if (e.IsPendingKill || !e.Name.StartsWith(Match3Keys.TileNamePrefix, StringComparison.Ordinal))
+                continue;
+            var gx = e.GetData<int>(Match3Keys.TileGridX);
+            var gy = e.GetData<int>(Match3Keys.TileGridY);
+            if ((gx == 1 && gy == 6) || (gx == 6 && gy == 2))
+            {
+                e.SetData(Match3Keys.TileColor, Match3Keys.BloodstoneColor);
+                e.SetData(Match3Keys.TileSpecial, (int)SpecialKind.None);
+                e.SetData(Match3Keys.TileBloodstone, true);
+                e.SetData(Match3Keys.TileLocked, false);
+                e.SetData(Match3Keys.TileLockLayers, 0);
+            }
+            else if (gx == 4 && gy == 6)
+            {
+                e.SetData(Match3Keys.TileLocked, true);
+                e.SetData(Match3Keys.TileLockLayers, 2);
+            }
+        }
+    }
+
     private static void SeedLateGameBloodMoonHorde(Origo.Core.Abstractions.Entity.ISndEntity battle)
     {
         var horde = new System.Collections.Generic.List<BattleEnemyState>(38);
-        var boss = BattleRules.CreateBoss(500, 9, BattleDifficulty.BloodMoon);
+        var boss = BattleRules.CreateBoss(500, 9, ascension: 15);
         boss.PosX = 4.6f;
         boss.PosY = 0.25f;
         boss.Hp = (int)(boss.MaxHp * 0.72f);
@@ -246,10 +281,10 @@ public partial class Match3VisualAuditRunner : Node
         for (var i = 0; i < 36; i++)
         {
             var angle = i * 2.3999632f;
-            var ring = 2.45f + (i % 5) * 0.72f;
+            var ring = 2.05f + (i % 5) * 0.72f;
             var x = MathF.Cos(angle) * ring;
             var y = MathF.Sin(angle) * ring;
-            var e = BattleRules.CreateEnemy(600 + i, 8, overrideX: x, overrideY: y, difficulty: BattleDifficulty.BloodMoon);
+            var e = BattleRules.CreateEnemy(600 + i, 8, overrideX: x, overrideY: y, ascension: 15);
             if (i % 4 == 0)
                 e.Hp = Math.Max(1, (int)(e.MaxHp * 0.58f));
             horde.Add(e);

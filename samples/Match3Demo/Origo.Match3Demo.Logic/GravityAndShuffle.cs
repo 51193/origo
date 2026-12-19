@@ -182,12 +182,16 @@ public static class GravityAndShuffle
             for (var y = 0; y < height; y++)
                 if (grid[x, y] is { Special: SpecialKind.ColorBomb })
                     fresh[x, y] = -1;
+                else if (grid[x, y] is { Color: Match3Keys.BloodstoneColor })
+                    fresh[x, y] = Match3Keys.BloodstoneColor;
 
         return fresh;
     }
 
     private static bool IsSwapValid(TileCell?[,] grid, CellPos posA, TileCell tileA, CellPos posB, TileCell tileB)
     {
+        if (tileA.Color == Match3Keys.BloodstoneColor || tileB.Color == Match3Keys.BloodstoneColor)
+            return false;
         if (tileA.Special == SpecialKind.ColorBomb || tileB.Special == SpecialKind.ColorBomb)
             return true;
         if (tileA.Special != SpecialKind.None && tileB.Special != SpecialKind.None)

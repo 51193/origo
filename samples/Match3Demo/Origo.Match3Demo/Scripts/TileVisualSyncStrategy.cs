@@ -79,6 +79,65 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
     }
 
     /// <summary>
+    ///     Evaluates per-column gem-dispenser chute emergence intensity in [0, 1].
+    ///     Only columns with a newly refilled tile (<c>TileFromY &gt;= height</c>) actively passing
+    ///     downward through the top chute mouth light up — never during mid-board falling or bounce.
+    /// </summary>
+    public static void GetColumnEmergenceIntensities(
+        Origo.Core.Abstractions.Lifecycle.ISessionRun session,
+        ISndEntity board,
+        float[] columnIntensities)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(board);
+        ArgumentNullException.ThrowIfNull(columnIntensities);
+
+        Array.Clear(columnIntensities);
+        var width = board.GetData<int>(Match3Keys.BoardWidth);
+        var height = board.GetData<int>(Match3Keys.BoardHeight);
+        var cellSize = board.GetData<float>(Match3Keys.BoardCellSize);
+        var phase = board.GetData<string>(Match3Keys.BoardPhase);
+        if (!string.Equals(phase, Match3Keys.PhaseFalling, StringComparison.Ordinal))
+            return;
+
+        var chuteMouthY = height * cellSize * 0.5f + 0.20f;
+        var mouthCenterY = chuteMouthY - 0.10f * cellSize;
+        var halfWindow = 0.56f * cellSize;
+
+        foreach (var entity in session.GetEntities())
+        {
+            if (entity.IsPendingKill || !entity.Name.StartsWith(Match3Keys.TileNamePrefix, StringComparison.Ordinal))
+                continue;
+
+            var fy = entity.GetData<int>(Match3Keys.TileFromY);
+            if (fy < height)
+                continue;
+
+            var gx = entity.GetData<int>(Match3Keys.TileGridX);
+            if (gx < 0 || gx >= width || gx >= columnIntensities.Length)
+                continue;
+
+            var root = entity.GetNodeFromSnd<Node3D>("main");
+            if (root is null || !GodotObject.IsInstanceValid(root) || !root.HasMeta(_physPosMeta))
+                continue;
+
+            var physPos = (Vector3)root.GetMeta(_physPosMeta);
+            var physVel = root.HasMeta(_physVelMeta) ? (Vector3)root.GetMeta(_physVelMeta) : Vector3.Zero;
+            if (physVel.Y >= -0.05f)
+                continue;
+
+            var dist = MathF.Abs(physPos.Y - mouthCenterY);
+            if (dist >= halfWindow)
+                continue;
+
+            var t = 1f - dist / halfWindow;
+            var intensity = t * t * (3f - 2f * t);
+            if (intensity > columnIntensities[gx])
+                columnIntensities[gx] = intensity;
+        }
+    }
+
+    /// <summary>
     ///     Triggers a crisp damped metallic chain-clank rattle and violet keyhole flare
     ///     on a cursed-locked tile when the player attempts to select or drag it.
     /// </summary>
@@ -156,6 +215,8 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
         var clearing = entity.TryGetData<bool>(Match3Keys.TileClearing).value;
         var cleared = entity.TryGetData<bool>(Match3Keys.TileCleared).value;
         var locked = entity.TryGetData<bool>(Match3Keys.TileLocked).value;
+        var lockLayers = entity.TryGetData<int>(Match3Keys.TileLockLayers).value;
+        var bloodstone = entity.TryGetData<bool>(Match3Keys.TileBloodstone).value || color == Match3Keys.BloodstoneColor;
 
         // Tiles already shattered in an earlier wave of a sequential chain stay hidden until killed.
         if (cleared)
@@ -475,7 +536,7 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
             root.SetMeta(_appliedCellSizeMeta, cellSize);
         }
 
-        SyncMicroParticles(root, special, locked, clearing, cellSize);
+        SyncMicroParticles(root, special, locked, bloodstone, clearing, cellSize);
         var shadowNode = root.GetNodeOrNull<MeshInstance3D>(_gemPlinthNodeName);
         if (shadowNode is not null)
             shadowNode.Visible = physPos.Y <= chuteMouthY - cellSize * 0.08f;
@@ -495,7 +556,7 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
         }
         AnimateMedallion(
             gemSprite, specialSprite, statusSprite, selectionRing,
-            special, selected || isDragged, clearing, locked,
+            special, selected || isDragged, clearing, locked, Math.Max(1, lockLayers), bloodstone,
             isDragged ? 1f : selectProgress, clankTimer, physVel, animPhase, dt);
     }
 
@@ -561,7 +622,7 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
 
         crystal.Mesh = special == SpecialKind.ColorBomb
             ? GemMeshLibrary.GetColorBombCoreMesh()
-            : GemMeshLibrary.GetGemMesh(color);
+            : GemMeshLibrary.GetGemMesh(color == Match3Keys.BloodstoneColor ? 0 : color);
         // Volumetric 3D crystal prism strictly BELOW GemSprite (top peak Z <= 0.175 < GemSprite Z=0.205 -> 3D sidewalls in 05 + 100% crisp Style-B medallions in 05 & 06!)
         crystal.Position = new Vector3(0f, 0f, -0.025f);
         crystal.MaterialOverride = GetCrystalSideMaterial(color, special);
@@ -577,7 +638,19 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
             return cached;
 
         StandardMaterial3D mat;
-        if (special == SpecialKind.ColorBomb)
+        if (colorIndex == Match3Keys.BloodstoneColor)
+        {
+            mat = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(0.10f, 0.05f, 0.07f),
+                Metallic = 0.28f,
+                Roughness = 0.58f,
+                EmissionEnabled = true,
+                Emission = new Color(0.58f, 0.04f, 0.08f),
+                EmissionEnergyMultiplier = 0.34f
+            };
+        }
+        else if (special == SpecialKind.ColorBomb)
         {
             mat = new StandardMaterial3D
             {
@@ -634,12 +707,15 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
 
         if (gemSprite is not null)
         {
-            var gemTex = GemMeshLibrary.GetRelicGemTexture(color, special);
+            var isBloodstone = color == Match3Keys.BloodstoneColor;
+            var gemTex = GemMeshLibrary.GetRelicGemTexture(isBloodstone ? 0 : color, isBloodstone ? SpecialKind.None : special);
             gemSprite.Texture = gemTex;
             gemSprite.PixelSize = pixelSize;
             gemSprite.Position = new Vector3(0f, 0f, 0.210f);
             gemSprite.RenderPriority = 0;
-            gemSprite.MaterialOverride = TileVfxLibrary.GetGemShaderMaterial(color, special, gemTex);
+            gemSprite.MaterialOverride = isBloodstone
+                ? TileVfxLibrary.GetBloodstoneShaderMaterial(gemTex)
+                : TileVfxLibrary.GetGemShaderMaterial(color, special, gemTex);
             gemSprite.SetInstanceShaderParameter("tile_seed", tileSeed);
         }
 
@@ -686,21 +762,24 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
         Node3D root,
         SpecialKind special,
         bool locked,
+        bool bloodstone,
         bool clearing,
         float cellSize)
     {
         var preset = clearing
             ? "none"
-            : locked
-                ? "cursed_lock"
-                : special switch
-                {
-                    SpecialKind.LineH => "line_h",
-                    SpecialKind.LineV => "line_v",
-                    SpecialKind.Bomb3x3 => "bomb",
-                    SpecialKind.ColorBomb => "color_bomb",
-                    _ => "none"
-                };
+            : bloodstone
+                ? "bloodstone"
+                : locked
+                    ? "cursed_lock"
+                    : special switch
+                    {
+                        SpecialKind.LineH => "line_h",
+                        SpecialKind.LineV => "line_v",
+                        SpecialKind.Bomb3x3 => "bomb",
+                        SpecialKind.ColorBomb => "color_bomb",
+                        _ => "none"
+                    };
 
         var applied = root.HasMeta(_appliedVfxPresetMeta) ? (string)root.GetMeta(_appliedVfxPresetMeta) : "none";
         if (string.Equals(applied, preset, StringComparison.Ordinal))
@@ -738,6 +817,8 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
         bool selected,
         bool clearing,
         bool locked,
+        int lockLayers,
+        bool bloodstone,
         float selectProgress,
         float clankTimer,
         Vector3 physVel,
@@ -746,7 +827,7 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
     {
         if (selectionRing is not null)
         {
-            selectionRing.Visible = selected && !clearing;
+            selectionRing.Visible = selected && !clearing && !bloodstone;
             if (selectionRing.Visible)
                 selectionRing.RotateZ(dt * 1.4f);
         }
@@ -769,7 +850,7 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
                 // Counter-rotation is handled inside ColorBombAstrolabeShader; keep node upright.
                 gemSprite.Rotation = Vector3.Zero;
             }
-            else if (locked)
+            else if (locked || bloodstone)
             {
                 gemSprite.Rotation = gemSprite.Rotation.Lerp(Vector3.Zero, Mathf.Min(1f, dt * 10f));
                 var gemShake = clankTimer > 0f ? Mathf.Sin(clankTimer * 56f) * clankTimer * 0.10f : 0f;
@@ -807,6 +888,7 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
                 statusSprite.Position = new Vector3(rattleX, 0f, 0.194f);
                 statusSprite.Rotation = new Vector3(0f, 0f, rattleRot);
                 statusSprite.SetInstanceShaderParameter("clank_glow", clankNorm);
+                statusSprite.SetInstanceShaderParameter("seal_layers", (float)lockLayers);
             }
         }
     }

@@ -46,8 +46,8 @@ public partial class Match3EffectsController : Node
     /// <summary>Target hover highlight intensity in [0, 1] for the embroidered velvet shroud.</summary>
     public static float ShroudHoverTarget { get; set; }
 
-    /// <summary>True when Blood Moon difficulty atmosphere is active (menu preview or active run).</summary>
-    public static bool BloodMoonMood { get; set; }
+    /// <summary>Target Blood-Moon Ascension tier in [0, 15] driving progressive crimson atmosphere.</summary>
+    public static int TargetAscension { get; set; }
 
     /// <summary>Optional deterministic scrub override in [0, 1] used exclusively by automated visual audits.</summary>
     public static float? AuditTransitionOverride { get; set; }
@@ -55,8 +55,17 @@ public partial class Match3EffectsController : Node
     /// <summary>Optional deterministic shroud hover override in [0, 1] used exclusively by automated visual audits.</summary>
     public static float? AuditShroudHoverOverride { get; set; }
 
-    /// <summary>Current live smooth Blood-Moon atmosphere blend in [0, 1].</summary>
-    public static float BloodMoonBlend { get; private set; }
+    /// <summary>Optional deterministic proximity eyelid danger override in [0, 1] for visual audits.</summary>
+    public static float? AuditDangerOverride { get; set; }
+
+    /// <summary>Optional deterministic Sanctum hit-flash progress override in [0, 1] for visual audits.</summary>
+    public static float? AuditHitFlashOverride { get; set; }
+
+    /// <summary>Optional bitmask of dispenser chute columns forced to glow during visual audits.</summary>
+    public static int? AuditDispenserColumnsMask { get; set; }
+
+    /// <summary>Current live smooth Blood-Moon Eclipse intensity in [0, 1] across A0..A15.</summary>
+    public static float EclipseIntensity { get; private set; }
 
     /// <summary>Seated first-person hunter camera eye position facing the shrouded box &amp; arched window.</summary>
     public static readonly Vector3 SeatedCameraOrigin = new(5.55f, -23.0f, 7.1f);
@@ -95,7 +104,10 @@ public partial class Match3EffectsController : Node
     private StandardMaterial3D? _deskFlameHaloMat;
     private StandardMaterial3D? _deskCandlePoolMat;
     private StandardMaterial3D? _deskWaxMat;
-    private StandardMaterial3D? _dispenserSlotGlowMat;
+    private readonly List<StandardMaterial3D> _dispenserColGlowMats = [];
+    private float[] _dispenserColTargets = new float[10];
+    private float[] _dispenserColSmooth = new float[10];
+    private int _dispenserTrackedWidth = -1;
     private OmniLight3D? _boardSparkleLight;
     private DirectionalLight3D? _keyLight;
     private GothicCharacterFactory.MoonlightAtmosphereRig? _moonRig;
@@ -110,8 +122,19 @@ public partial class Match3EffectsController : Node
     private float _menuTransitionProgress;
     private bool _playedClothLiftSfx;
     private float _shroudHoverSmooth;
-    private float _bloodMoonBlend;
+    private float _eclipseBlend;
     private bool _isHeadlessSmoke;
+
+    // Proximity Heavy-Eyelids Danger Cue & High-Visibility Sanctum Hit Flash overlay
+    private CanvasLayer? _dangerOverlayLayer;
+    private ColorRect? _dangerOverlayRect;
+    private ShaderMaterial? _dangerOverlayShader;
+    private float _dangerSmooth;
+    private float _eyelidCycleTime;
+    private float _eyelidDroopSmooth;
+    private int _lastSanctumHitSeq;
+    private float _sanctumHitFlashTimer;
+    private const float _sanctumHitFlashDuration = 0.48f;
 
     // Floating combo callout UI
     private CanvasLayer? _calloutLayer;
@@ -158,6 +181,8 @@ public partial class Match3EffectsController : Node
         _calloutLabel.AddThemeConstantOverride("outline_size", 8);
         _calloutLabel.AddThemeColorOverride("font_outline_color", new Color(0.04f, 0.05f, 0.12f, 0.92f));
         root.AddChild(_calloutLabel);
+
+        BuildDangerAndHitOverlay();
     }
 
     /// <inheritdoc />
@@ -214,10 +239,7 @@ public partial class Match3EffectsController : Node
         var battle = session.FindByName(Match3Keys.BattleEntityName);
         var started = battle?.TryGetData<bool>(Match3Keys.BattleStarted).value ?? true;
         if (started && battle is not null)
-        {
-            var runDiff = Match3Balance.ParseDifficulty(battle.TryGetData<int>(Match3Keys.BattleDifficulty).value);
-            BloodMoonMood = runDiff == BattleDifficulty.BloodMoon;
-        }
+            TargetAscension = Match3Balance.ClampAscension(battle.TryGetData<int>(Match3Keys.BattleAscension).value);
 
         UpdateMenuTransitionAndShroud(stage, started, dt);
 
@@ -268,6 +290,8 @@ public partial class Match3EffectsController : Node
 
         UpdateTabletopGameBox(stage, dt);
         UpdateMoonlightAtmosphere(dt);
+        UpdatePerColumnDispenserLights(session, board, stage, dt);
+        UpdateDangerEyelidsAndHitFlash(battle, started, dt);
         UpdateCameraShake(dt);
         UpdateColorBombSequences(board, stage, dt);
         UpdateVfx(dt);
@@ -336,9 +360,6 @@ public partial class Match3EffectsController : Node
                 _deskFlameHaloMat = candleRoot.GetNodeOrNull<MeshInstance3D>("CandleFlameNode_0/FlameHalo")?.MaterialOverride as StandardMaterial3D;
             }
         }
-
-        if (_dispenserSlotGlowMat is null || !GodotObject.IsInstanceValid(_dispenserSlotGlowMat))
-            _dispenserSlotGlowMat = stage.GetNodeOrNull<MeshInstance3D>("BoardDecor/GemDispenserChute/DispenserSlotGlow")?.MaterialOverride as StandardMaterial3D;
 
         if (_moonRig is null || !GodotObject.IsInstanceValid(_moonRig.WindowCaster))
         {
@@ -465,7 +486,7 @@ public partial class Match3EffectsController : Node
                 _shroudRig.ClothShader.SetShaderParameter("u_lift", ClothLiftAmount);
                 _shroudRig.ClothShader.SetShaderParameter("u_hover", _shroudHoverSmooth);
                 _shroudRig.ClothShader.SetShaderParameter("u_time", _elapsed);
-                _shroudRig.ClothShader.SetShaderParameter("u_blood_moon", _bloodMoonBlend);
+                _shroudRig.ClothShader.SetShaderParameter("u_blood_moon", _eclipseBlend);
 
                 var showTassels = ClothLiftAmount < 0.05f;
                 for (var i = 0; i < _shroudRig.CornerTassels.Count; i++)
@@ -563,12 +584,12 @@ public partial class Match3EffectsController : Node
 
     private void UpdateMoonlightAtmosphere(float dt)
     {
-        // Smoothly interpolate Blood Moon eclipse lighting atmosphere across study & desk
-        var targetMood = BloodMoonMood ? 1f : 0f;
-        _bloodMoonBlend = AuditTransitionOverride.HasValue
-            ? targetMood
-            : Mathf.Lerp(_bloodMoonBlend, targetMood, MathF.Min(1f, dt * 3.4f));
-        BloodMoonBlend = _bloodMoonBlend;
+        // Smoothly interpolate continuous Blood-Moon Eclipse intensity [0..1] across Ascension A0..A15
+        var targetEclipse = Match3Balance.ComputeEclipseIntensity(TargetAscension);
+        _eclipseBlend = AuditTransitionOverride.HasValue
+            ? targetEclipse
+            : Mathf.Lerp(_eclipseBlend, targetEclipse, MathF.Min(1f, dt * 3.8f));
+        EclipseIntensity = _eclipseBlend;
 
         // Occasional gentle night-breeze gusts sweeping the curtains every ~8-12s
         var gustEnvelope = MathF.Max(0f, MathF.Sin(_elapsed * 0.31f) * MathF.Sin(_elapsed * 0.17f + 0.9f));
@@ -576,28 +597,27 @@ public partial class Match3EffectsController : Node
 
         if (_keyLight is not null && GodotObject.IsInstanceValid(_keyLight))
         {
-            // Clean neutral-silver moonlight in Normal mode; restrained rose-crimson rim tint in Blood Moon (NO muddy red wash!)
-            var menuCrimson = new Color(0.96f, 0.66f, 0.70f);
-            var gameCrimson = new Color(0.86f, 0.76f, 0.82f);
+            // Clean neutral-silver moonlight at A0 -> progressive rose-crimson eclipse rim tint up to A15 (NO muddy red wash!)
+            var menuCrimson = new Color(0.96f, 0.62f, 0.66f);
+            var gameCrimson = new Color(0.86f, 0.74f, 0.80f);
             var silverMoon = new Color(0.84f, 0.89f, 0.98f);
             var bloodTarget = gameCrimson.Lerp(menuCrimson, MenuPoseAmount);
-            _keyLight.LightColor = silverMoon.Lerp(bloodTarget, _bloodMoonBlend);
+            _keyLight.LightColor = silverMoon.Lerp(bloodTarget, _eclipseBlend);
             var midArcGlareDip = 4f * MenuPoseAmount * (1f - MenuPoseAmount);
             _keyLight.LightEnergy = Mathf.Lerp(1.24f, 1.32f, MenuPoseAmount) - 0.18f * midArcGlareDip;
         }
 
         if (_studyRig is not null && GodotObject.IsInstanceValid(_studyRig.Root))
         {
-            var silverSky = new Color(0.76f, 0.88f, 1.05f);
-            var crimsonSky = new Color(1.00f, 0.24f, 0.28f);
-            _studyRig.WindowSkyMaterial.Emission = silverSky.Lerp(crimsonSky, _bloodMoonBlend);
-            _studyRig.WindowSkyMaterial.AlbedoColor = new Color(0.95f, 0.98f, 1.04f).Lerp(new Color(1.0f, 0.44f, 0.44f), _bloodMoonBlend);
-            _studyRig.WindowSkyMaterial.EmissionEnergyMultiplier = Mathf.Lerp(0.88f, 1.24f, _bloodMoonBlend);
+            _studyRig.WindowVistaShader.SetShaderParameter("u_eclipse", _eclipseBlend);
+            _studyRig.WindowVistaShader.SetShaderParameter("u_time", _elapsed);
 
-            var haloCol = new Color(0.72f, 0.86f, 1.0f, 0.42f).Lerp(new Color(1.0f, 0.20f, 0.24f, 0.58f), _bloodMoonBlend);
+            // Fade out the additive red moon halo once the A12..A15 Black-Core Total Eclipse forms so the dark obsidian core pops!
+            var haloFade = 1.0f - Mathf.Clamp((_eclipseBlend - 0.62f) / 0.36f, 0f, 0.88f);
+            var haloCol = new Color(0.72f, 0.86f, 1.0f, 0.42f * haloFade).Lerp(new Color(1.0f, 0.16f, 0.22f, 0.56f * haloFade), _eclipseBlend);
             _studyRig.WindowHaloMaterial.AlbedoColor = haloCol;
 
-            var shaftBaseCol = new Color(0.68f, 0.84f, 1.0f).Lerp(new Color(0.98f, 0.28f, 0.34f), _bloodMoonBlend);
+            var shaftBaseCol = new Color(0.68f, 0.84f, 1.0f).Lerp(new Color(0.98f, 0.24f, 0.30f), _eclipseBlend);
             for (var i = 0; i < _studyRig.VolumetricBeamMaterials.Count; i++)
             {
                 var mat = _studyRig.VolumetricBeamMaterials[i];
@@ -606,7 +626,7 @@ public partial class Match3EffectsController : Node
             }
 
             // Drive dynamic moonlight / Blood-Moon Fresnel rim lighting on the midnight-indigo study curtains!
-            _studyRig.CurtainShader.SetShaderParameter("u_blood_moon", _bloodMoonBlend);
+            _studyRig.CurtainShader.SetShaderParameter("u_blood_moon", _eclipseBlend);
 
             // Gentle breeze sway on the fluted interior study curtains
             for (var i = 0; i < _studyRig.WindowCurtains.Count; i++)
@@ -618,9 +638,9 @@ public partial class Match3EffectsController : Node
                 c.RotationDegrees = new Vector3(90f, sway * (i < 4 ? 1f : -1f), 0f);
             }
 
-            // Flickering cathedral wall sconces: warm golden fire in Normal -> eerie crimson ritual flames under Blood Moon!
-            var sconceLightCol = new Color(1.0f, 0.68f, 0.34f).Lerp(new Color(1.0f, 0.12f, 0.16f), _bloodMoonBlend);
-            var sconceBaseEnergy = Mathf.Lerp(4.15f, 5.10f, _bloodMoonBlend);
+            // Flickering cathedral wall sconces: warm golden fire at A0 -> eerie crimson ritual flames as Ascension climbs to A15!
+            var sconceLightCol = new Color(1.0f, 0.68f, 0.34f).Lerp(new Color(1.0f, 0.10f, 0.14f), _eclipseBlend);
+            var sconceBaseEnergy = Mathf.Lerp(4.15f, 5.20f, _eclipseBlend);
             for (var i = 0; i < _studyRig.SconceLights.Count; i++)
             {
                 var l = _studyRig.SconceLights[i];
@@ -633,27 +653,27 @@ public partial class Match3EffectsController : Node
 
             if (GodotObject.IsInstanceValid(_studyRig.SconceFlameCoreMaterial))
             {
-                _studyRig.SconceFlameCoreMaterial.AlbedoColor = new Color(1.0f, 0.95f, 0.72f).Lerp(new Color(1.0f, 0.36f, 0.32f), _bloodMoonBlend);
-                _studyRig.SconceFlameCoreMaterial.Emission = new Color(1.0f, 0.82f, 0.36f).Lerp(new Color(1.0f, 0.06f, 0.10f), _bloodMoonBlend);
-                _studyRig.SconceFlameCoreMaterial.EmissionEnergyMultiplier = Mathf.Lerp(3.8f, 4.75f, _bloodMoonBlend);
+                _studyRig.SconceFlameCoreMaterial.AlbedoColor = new Color(1.0f, 0.95f, 0.72f).Lerp(new Color(1.0f, 0.34f, 0.30f), _eclipseBlend);
+                _studyRig.SconceFlameCoreMaterial.Emission = new Color(1.0f, 0.82f, 0.36f).Lerp(new Color(1.0f, 0.05f, 0.09f), _eclipseBlend);
+                _studyRig.SconceFlameCoreMaterial.EmissionEnergyMultiplier = Mathf.Lerp(3.8f, 4.85f, _eclipseBlend);
             }
 
             if (GodotObject.IsInstanceValid(_studyRig.SconceFlameHaloMaterial))
             {
                 _studyRig.SconceFlameHaloMaterial.AlbedoColor = new Color(1.0f, 0.56f, 0.16f, 0.48f)
-                    .Lerp(new Color(1.0f, 0.08f, 0.12f, 0.70f), _bloodMoonBlend);
+                    .Lerp(new Color(1.0f, 0.08f, 0.12f, 0.72f), _eclipseBlend);
             }
 
             if (GodotObject.IsInstanceValid(_studyRig.SconceWaxMaterial))
             {
-                _studyRig.SconceWaxMaterial.Emission = new Color(0.32f, 0.18f, 0.06f).Lerp(new Color(0.72f, 0.06f, 0.10f), _bloodMoonBlend);
-                _studyRig.SconceWaxMaterial.EmissionEnergyMultiplier = Mathf.Lerp(0.10f, 0.40f, _bloodMoonBlend);
+                _studyRig.SconceWaxMaterial.Emission = new Color(0.32f, 0.18f, 0.06f).Lerp(new Color(0.74f, 0.05f, 0.09f), _eclipseBlend);
+                _studyRig.SconceWaxMaterial.EmissionEnergyMultiplier = Mathf.Lerp(0.10f, 0.42f, _eclipseBlend);
             }
 
             if (GodotObject.IsInstanceValid(_studyRig.SeatedFillLight))
             {
                 // Preserve rich warm-gold candlelight pools in Blood Moon so gold trim stays truly GOLD against crimson moonlight!
-                var fillWarm = new Color(1.0f, 0.82f, 0.56f).Lerp(new Color(1.0f, 0.68f, 0.48f), _bloodMoonBlend * 0.45f);
+                var fillWarm = new Color(1.0f, 0.82f, 0.56f).Lerp(new Color(1.0f, 0.66f, 0.46f), _eclipseBlend * 0.48f);
                 _studyRig.SeatedFillLight.LightColor = fillWarm;
                 var fillFactor = Mathf.Clamp(MenuPoseAmount * 1.05f + (1f - MenuPoseAmount) * 0.35f, 0f, 1.12f);
                 _studyRig.SeatedFillLight.LightEnergy = 3.05f * fillFactor;
@@ -661,20 +681,19 @@ public partial class Match3EffectsController : Node
 
             if (GodotObject.IsInstanceValid(_studyRig.ChamberBounceLight))
             {
-                // Preserve crisp cool midnight-indigo architectural shadows even during Blood Moon (prevents red-on-red flattening in 03!)
+                // Preserve crisp cool midnight-indigo architectural shadows even during Blood Moon (prevents red-on-red flattening!)
                 var coolBounce = new Color(0.76f, 0.80f, 0.92f);
                 var bloodBounce = new Color(0.42f, 0.48f, 0.84f);
-                _studyRig.ChamberBounceLight.LightColor = coolBounce.Lerp(bloodBounce, _bloodMoonBlend * 0.88f);
-                _studyRig.ChamberBounceLight.LightEnergy = Mathf.Lerp(2.95f, 3.15f, _bloodMoonBlend) * (0.35f + 0.65f * MenuPoseAmount);
+                _studyRig.ChamberBounceLight.LightColor = coolBounce.Lerp(bloodBounce, _eclipseBlend * 0.88f);
+                _studyRig.ChamberBounceLight.LightEnergy = Mathf.Lerp(2.95f, 3.15f, _eclipseBlend) * (0.35f + 0.65f * MenuPoseAmount);
             }
 
             if (GodotObject.IsInstanceValid(_studyRig.LeftWallWarmFill))
             {
-                // Symmetric architectural cool-indigo fill separating dark curtains & bookshelves cleanly in Blood Moon!
                 var coolWall = new Color(0.76f, 0.82f, 0.96f);
                 var bloodWall = new Color(0.56f, 0.50f, 0.82f);
-                _studyRig.LeftWallWarmFill.LightColor = coolWall.Lerp(bloodWall, _bloodMoonBlend * 0.82f);
-                _studyRig.LeftWallWarmFill.LightEnergy = Mathf.Lerp(3.25f, 3.85f, _bloodMoonBlend) * (0.35f + 0.65f * MenuPoseAmount);
+                _studyRig.LeftWallWarmFill.LightColor = coolWall.Lerp(bloodWall, _eclipseBlend * 0.82f);
+                _studyRig.LeftWallWarmFill.LightEnergy = Mathf.Lerp(3.25f, 3.85f, _eclipseBlend) * (0.35f + 0.65f * MenuPoseAmount);
             }
 
             foreach (var bLight in _studyRig.BookshelfLights)
@@ -682,15 +701,14 @@ public partial class Match3EffectsController : Node
                 if (!GodotObject.IsInstanceValid(bLight))
                     continue;
                 var warmBook = new Color(1.0f, 0.78f, 0.48f);
-                var crimsonBook = new Color(1.0f, 0.30f, 0.28f);
-                bLight.LightColor = warmBook.Lerp(crimsonBook, _bloodMoonBlend * 0.78f);
-                bLight.LightEnergy = Mathf.Lerp(4.05f, 4.75f, _bloodMoonBlend) * (0.30f + 0.70f * MenuPoseAmount);
+                var crimsonBook = new Color(1.0f, 0.28f, 0.26f);
+                bLight.LightColor = warmBook.Lerp(crimsonBook, _eclipseBlend * 0.80f);
+                bLight.LightEnergy = Mathf.Lerp(4.05f, 4.85f, _eclipseBlend) * (0.30f + 0.70f * MenuPoseAmount);
             }
 
             if (GodotObject.IsInstanceValid(_studyRig.BoxFrontShowcaseLight))
             {
-                // Warm showcase fill illuminating carved walnut front drawer panels & brass diamond pull clearly during early peel (04/05)!
-                var frontCol = new Color(1.0f, 0.80f, 0.52f).Lerp(new Color(1.0f, 0.66f, 0.46f), _bloodMoonBlend * 0.40f);
+                var frontCol = new Color(1.0f, 0.80f, 0.52f).Lerp(new Color(1.0f, 0.64f, 0.44f), _eclipseBlend * 0.42f);
                 _studyRig.BoxFrontShowcaseLight.LightColor = frontCol;
                 var peelLift = MathF.Sin(Mathf.Clamp(ClothLiftAmount * 2.2f, 0f, 1f) * MathF.PI) * 1.15f;
                 var showFactor = Mathf.Clamp(MenuPoseAmount * 1.15f + (1f - MenuPoseAmount) * 0.25f, 0f, 1.25f);
@@ -715,7 +733,6 @@ public partial class Match3EffectsController : Node
             var strip = _moonRig.LeftCurtains[i];
             if (!GodotObject.IsInstanceValid(strip))
                 continue;
-            // Lower strips billow further inward with natural phase lag
             var weight = 0.25f + i * 0.30f;
             var phase = _elapsed * 1.45f - i * 0.65f;
             var idleSway = MathF.Sin(phase) * 0.22f * weight;
@@ -737,7 +754,6 @@ public partial class Match3EffectsController : Node
             strip.RotationDegrees = new Vector3(0f, 0f, 2.2f * idleSway + 5.8f * gust * weight);
         }
 
-        // Animate warm indirect Sanctum brazier firelight bounce (dims smoothly as the shop box opens)
         if (GodotObject.IsInstanceValid(_moonRig.TorchBounceLight))
         {
             var closedFactor = 1f - GameBoxOpenAmount;
@@ -748,66 +764,56 @@ public partial class Match3EffectsController : Node
         if (_deskCandleLight is not null && GodotObject.IsInstanceValid(_deskCandleLight))
         {
             var candleFlicker = 0.90f + 0.10f * MathF.Sin(_elapsed * 8.9f + 0.7f) * MathF.Cos(_elapsed * 5.3f);
-            _deskCandleLight.LightColor = new Color(1.0f, 0.58f, 0.20f).Lerp(new Color(1.0f, 0.12f, 0.16f), _bloodMoonBlend);
-            _deskCandleLight.LightEnergy = Mathf.Lerp(4.65f, 5.45f, _bloodMoonBlend) * candleFlicker;
+            _deskCandleLight.LightColor = new Color(1.0f, 0.58f, 0.20f).Lerp(new Color(1.0f, 0.10f, 0.14f), _eclipseBlend);
+            _deskCandleLight.LightEnergy = Mathf.Lerp(4.65f, 5.55f, _eclipseBlend) * candleFlicker;
         }
 
         if (_deskFlameCoreMat is not null && GodotObject.IsInstanceValid(_deskFlameCoreMat))
         {
-            _deskFlameCoreMat.AlbedoColor = new Color(1.0f, 0.94f, 0.64f).Lerp(new Color(1.0f, 0.32f, 0.28f), _bloodMoonBlend);
-            _deskFlameCoreMat.Emission = new Color(1.0f, 0.84f, 0.36f).Lerp(new Color(1.0f, 0.05f, 0.09f), _bloodMoonBlend);
-            _deskFlameCoreMat.EmissionEnergyMultiplier = Mathf.Lerp(2.65f, 3.60f, _bloodMoonBlend);
+            _deskFlameCoreMat.AlbedoColor = new Color(1.0f, 0.94f, 0.64f).Lerp(new Color(1.0f, 0.30f, 0.26f), _eclipseBlend);
+            _deskFlameCoreMat.Emission = new Color(1.0f, 0.84f, 0.36f).Lerp(new Color(1.0f, 0.05f, 0.09f), _eclipseBlend);
+            _deskFlameCoreMat.EmissionEnergyMultiplier = Mathf.Lerp(2.65f, 3.65f, _eclipseBlend);
         }
 
         if (_deskFlameOuterMat is not null && GodotObject.IsInstanceValid(_deskFlameOuterMat))
         {
             _deskFlameOuterMat.AlbedoColor = new Color(1.0f, 0.50f, 0.10f, 0.62f)
-                .Lerp(new Color(1.0f, 0.08f, 0.14f, 0.78f), _bloodMoonBlend);
+                .Lerp(new Color(1.0f, 0.08f, 0.14f, 0.80f), _eclipseBlend);
         }
 
         if (_deskFlameHaloMat is not null && GodotObject.IsInstanceValid(_deskFlameHaloMat))
         {
             _deskFlameHaloMat.AlbedoColor = new Color(1.0f, 0.56f, 0.14f, 0.36f)
-                .Lerp(new Color(1.0f, 0.08f, 0.14f, 0.60f), _bloodMoonBlend);
+                .Lerp(new Color(1.0f, 0.08f, 0.14f, 0.62f), _eclipseBlend);
         }
 
         if (_deskCandlePoolMat is not null && GodotObject.IsInstanceValid(_deskCandlePoolMat))
         {
             _deskCandlePoolMat.AlbedoColor = new Color(1.0f, 0.46f, 0.12f, 0.18f)
-                .Lerp(new Color(1.0f, 0.08f, 0.12f, 0.34f), _bloodMoonBlend);
+                .Lerp(new Color(1.0f, 0.08f, 0.12f, 0.36f), _eclipseBlend);
         }
 
         if (_deskWaxMat is not null && GodotObject.IsInstanceValid(_deskWaxMat))
         {
-            _deskWaxMat.Emission = new Color(0.52f, 0.30f, 0.10f).Lerp(new Color(0.70f, 0.06f, 0.10f), _bloodMoonBlend);
-            _deskWaxMat.EmissionEnergyMultiplier = Mathf.Lerp(0.22f, 0.44f, _bloodMoonBlend);
-        }
-
-        if (_dispenserSlotGlowMat is not null && GodotObject.IsInstanceValid(_dispenserSlotGlowMat))
-        {
-            var isFalling = string.Equals(_lastBoardPhase, Match3Keys.PhaseFalling, StringComparison.Ordinal);
-            var dispenseBoost = isFalling ? 1.85f : 1.0f;
-            var slitCol = new Color(0.92f, 0.74f, 0.36f).Lerp(new Color(0.72f, 0.92f, 1.0f), _bloodMoonBlend * 0.55f);
-            _dispenserSlotGlowMat.Emission = slitCol;
-            _dispenserSlotGlowMat.EmissionEnergyMultiplier = 0.34f * dispenseBoost;
-            _dispenserSlotGlowMat.AlbedoColor = new Color(slitCol.R, slitCol.G, slitCol.B, isFalling ? 0.42f : 0.20f);
+            _deskWaxMat.Emission = new Color(0.52f, 0.30f, 0.10f).Lerp(new Color(0.72f, 0.05f, 0.09f), _eclipseBlend);
+            _deskWaxMat.EmissionEnergyMultiplier = Mathf.Lerp(0.22f, 0.46f, _eclipseBlend);
         }
 
         // Organic wandering moonlight glint drifting across the Match-3 gem board.
         // Color-contrast calibrated via side-by-side Blood Moon visual study:
-        // - Normal (cool moonlight): warm-pearl silver contrast keeps gems jewel-bright without glare.
-        // - Blood Moon (crimson wash): cold lunar silver-cyan contrast cuts cleanly through the red mood (~2.3x photopic luminance vs monochrome red).
+        // - A0 Silver Moon: warm-pearl silver contrast keeps gems jewel-bright without glare.
+        // - High Ascension Blood Moon: cold lunar silver-cyan contrast cuts cleanly through the red mood (~2.3x photopic luminance vs monochrome red).
         var boardVisibleFactor = Mathf.Clamp((1f - MenuPoseAmount * 1.25f) * (1f - GameBoxOpenAmount * 1.25f), 0f, 1f);
         var wanderX = MathF.Sin(_elapsed * 0.62f) * 2.75f + MathF.Sin(_elapsed * 0.27f + 1.35f) * 1.15f;
         var wanderY = MathF.Cos(_elapsed * 0.47f + 0.40f) * 2.50f + MathF.Cos(_elapsed * 0.21f + 2.25f) * 1.05f;
         var wanderZ = 2.45f + 0.35f * MathF.Sin(_elapsed * 0.71f);
         var wanderPos = new Vector3(wanderX, wanderY, wanderZ);
         var wanderPulse = 0.88f + 0.12f * MathF.Sin(_elapsed * 1.35f);
-        var omniCol = new Color(0.92f, 0.95f, 1.0f).Lerp(new Color(0.70f, 0.93f, 1.0f), _bloodMoonBlend);
-        var diffuseCol = new Color(0.92f, 0.95f, 1.0f).Lerp(new Color(0.74f, 0.95f, 1.0f), _bloodMoonBlend);
-        var specCol = new Color(1.0f, 0.97f, 0.90f).Lerp(new Color(0.90f, 0.98f, 1.0f), _bloodMoonBlend);
-        var omniEnergy = Mathf.Lerp(0.96f, 1.38f, _bloodMoonBlend);
-        var shaderBoost = Mathf.Lerp(1.05f, 1.34f, _bloodMoonBlend);
+        var omniCol = new Color(0.92f, 0.95f, 1.0f).Lerp(new Color(0.70f, 0.93f, 1.0f), _eclipseBlend);
+        var diffuseCol = new Color(0.92f, 0.95f, 1.0f).Lerp(new Color(0.74f, 0.95f, 1.0f), _eclipseBlend);
+        var specCol = new Color(1.0f, 0.97f, 0.90f).Lerp(new Color(0.90f, 0.98f, 1.0f), _eclipseBlend);
+        var omniEnergy = Mathf.Lerp(0.96f, 1.38f, _eclipseBlend);
+        var shaderBoost = Mathf.Lerp(1.05f, 1.34f, _eclipseBlend);
         if (_boardSparkleLight is not null && GodotObject.IsInstanceValid(_boardSparkleLight))
         {
             _boardSparkleLight.Position = wanderPos;
@@ -1200,6 +1206,34 @@ public partial class Match3EffectsController : Node
                     SpawnShards(vfxRoot, pos, Colors.White, 7, 2);
                     SpawnFlashLight(vfxRoot, pos + new Vector3(0f, 0f, 1.2f), new Color(0.65f, 1.0f, 0.88f), 2.6f, 0.30f);
                     Match3AudioManager.Play(Match3Sfx.PurifyLock);
+                    break;
+
+                case "crack_lock":
+                    // A8 Double-Sealed Curse cracked 2 -> 1: sharp silver-violet fracture sparks!
+                    SpawnShockwaveRing(vfxRoot, pos, new Color(0.88f, 0.56f, 1.0f), targetScale: 1.55f, duration: 0.28f);
+                    SpawnShards(vfxRoot, pos, new Color(0.74f, 0.36f, 0.96f), 5, 2);
+                    SpawnFlashLight(vfxRoot, pos + new Vector3(0f, 0f, 1.1f), new Color(0.90f, 0.72f, 1.0f), 2.2f, 0.24f);
+                    Match3AudioManager.Play(Match3Sfx.TileDrop, 1.35f);
+                    break;
+
+                case "spawn_bloodstone":
+                    // A10 Bloodstone Corruption arrival: heavy obsidian-crimson impact slam!
+                    SpawnBlastSphere(vfxRoot, pos, new Color(0.62f, 0.04f, 0.08f), targetScale: 1.45f, duration: 0.34f);
+                    SpawnShockwaveRing(vfxRoot, pos, new Color(1.0f, 0.14f, 0.18f), targetScale: 1.95f, duration: 0.36f);
+                    SpawnShards(vfxRoot, pos, new Color(0.75f, 0.08f, 0.12f), 8, 2);
+                    SpawnFlashLight(vfxRoot, pos + new Vector3(0f, 0f, 1.3f), new Color(1.0f, 0.16f, 0.20f), 3.0f, 0.34f);
+                    _shakeTrauma = Mathf.Min(1.0f, _shakeTrauma + 0.18f);
+                    Match3AudioManager.Play(Match3Sfx.CurseLock, 0.82f);
+                    break;
+
+                case "shatter_bloodstone":
+                    // A10 Bloodstone shattered (+3g & -1.5s active CD): volcanic obsidian + molten gold burst!
+                    SpawnBlastSphere(vfxRoot, pos, new Color(1.0f, 0.52f, 0.18f), targetScale: 1.75f, duration: 0.34f);
+                    SpawnShockwaveRing(vfxRoot, pos, new Color(1.0f, 0.84f, 0.30f), targetScale: 2.35f, duration: 0.38f);
+                    SpawnShards(vfxRoot, pos, new Color(1.0f, 0.78f, 0.26f), 9, 3);
+                    SpawnShards(vfxRoot, pos, new Color(0.32f, 0.06f, 0.09f), 5, 2);
+                    SpawnFlashLight(vfxRoot, pos + new Vector3(0f, 0f, 1.4f), new Color(1.0f, 0.82f, 0.34f), 3.2f, 0.32f);
+                    Match3AudioManager.Play(Match3Sfx.PurifyLock, 1.10f);
                     break;
             }
         }
@@ -1851,11 +1885,348 @@ public partial class Match3EffectsController : Node
             _deskFlameHaloMat = null;
             _deskCandlePoolMat = null;
             _deskWaxMat = null;
-            _dispenserSlotGlowMat = null;
+            _dispenserColGlowMats.Clear();
+            _dispenserTrackedWidth = -1;
+            Array.Clear(_dispenserColSmooth);
             _boardSparkleLight = null;
         }
+        _dangerSmooth = 0f;
+        _sanctumHitFlashTimer = 0f;
+        _lastSanctumHitSeq = 0;
         if (_calloutLabel is not null && GodotObject.IsInstanceValid(_calloutLabel))
             _calloutLabel.Visible = false;
+    }
+
+    private void UpdatePerColumnDispenserLights(ISessionRun session, ISndEntity board, Node3D stage, float dt)
+    {
+        var width = board.GetData<int>(Match3Keys.BoardWidth);
+        if (_dispenserTrackedWidth != width || _dispenserColGlowMats.Count != width)
+        {
+            _dispenserColGlowMats.Clear();
+            _dispenserTrackedWidth = width;
+            if (_dispenserColTargets.Length < width)
+            {
+                _dispenserColTargets = new float[width];
+                _dispenserColSmooth = new float[width];
+            }
+
+            var chuteRoot = stage.GetNodeOrNull<Node3D>("BoardDecor/GemDispenserChute");
+            if (chuteRoot is not null && GodotObject.IsInstanceValid(chuteRoot))
+            {
+                for (var c = 0; c < width; c++)
+                {
+                    var mat = chuteRoot.GetNodeOrNull<MeshInstance3D>($"DispenserColGlow_{c}")?.MaterialOverride as StandardMaterial3D;
+                    if (mat is not null)
+                        _dispenserColGlowMats.Add(mat);
+                }
+            }
+        }
+
+        if (_dispenserColGlowMats.Count != width)
+            return;
+
+        if (AuditDispenserColumnsMask.HasValue)
+        {
+            var mask = AuditDispenserColumnsMask.Value;
+            for (var c = 0; c < width; c++)
+                _dispenserColTargets[c] = (mask & (1 << c)) != 0 ? 1.0f : 0.0f;
+        }
+        else
+        {
+            TileVisualSyncStrategy.GetColumnEmergenceIntensities(session, board, _dispenserColTargets);
+        }
+
+        // Synchronize chute emergence light tint continuously with Blood-Moon Eclipse intensity:
+        // A0 warm antique gold -> A7 glowing ember-vermilion -> A15 vivid arterial blood crimson!
+        var goldCol = new Color(1.00f, 0.80f, 0.34f);
+        var emberCol = new Color(1.00f, 0.36f, 0.14f);
+        var crimsonCol = new Color(1.00f, 0.10f, 0.16f);
+        var activeCol = _eclipseBlend < 0.5f
+            ? goldCol.Lerp(emberCol, _eclipseBlend * 2f)
+            : emberCol.Lerp(crimsonCol, (_eclipseBlend - 0.5f) * 2f);
+        var boardVisible = Mathf.Clamp((1f - MenuPoseAmount * 1.2f) * (1f - GameBoxOpenAmount * 1.2f), 0f, 1f);
+
+        for (var c = 0; c < width; c++)
+        {
+            var mat = _dispenserColGlowMats[c];
+            if (!GodotObject.IsInstanceValid(mat))
+                continue;
+
+            var target = _dispenserColTargets[c] * boardVisible;
+            if (AuditDispenserColumnsMask.HasValue)
+            {
+                _dispenserColSmooth[c] = target;
+            }
+            else
+            {
+                // Snappy attack when a gem slips out of the chute mouth, rapid clean fade as it falls clear!
+                var rate = target > _dispenserColSmooth[c] ? 32f : 14f;
+                _dispenserColSmooth[c] = Mathf.Lerp(_dispenserColSmooth[c], target, MathF.Min(1f, dt * rate));
+            }
+
+            var lvl = _dispenserColSmooth[c];
+            mat.Emission = activeCol;
+            mat.EmissionEnergyMultiplier = Mathf.Lerp(0.05f, 2.75f, lvl);
+            mat.AlbedoColor = new Color(activeCol.R, activeCol.G, activeCol.B, Mathf.Lerp(0.04f, 0.86f, lvl));
+        }
+    }
+
+    private void BuildDangerAndHitOverlay()
+    {
+        // Layer 0 renders directly over the 3D world & tabletop while keeping Match3Hud (Layer 1) 100% crisp and readable!
+        _dangerOverlayLayer = new CanvasLayer
+        {
+            Name = "ProximityEyelidsAndHitFlashLayer",
+            Layer = 0
+        };
+        AddChild(_dangerOverlayLayer);
+
+        var shader = new Shader
+        {
+            Code = """
+            shader_type canvas_item;
+
+            uniform float u_danger : hint_range(0.0, 1.0) = 0.0;
+            uniform float u_droop : hint_range(0.0, 1.0) = 0.0;
+            uniform float u_hit_flash : hint_range(0.0, 1.0) = 0.0;
+            uniform float u_eclipse : hint_range(0.0, 1.0) = 0.0;
+            uniform float u_time = 0.0;
+
+            float hash11(float p) {
+                p = fract(p * 0.1031);
+                p *= p + 33.33;
+                p *= p + p;
+                return fract(p);
+            }
+
+            float noise1(float x) {
+                float i = floor(x);
+                float f = fract(x);
+                f = f * f * (3.0 - 2.0 * f);
+                return mix(hash11(i), hash11(i + 1.0), f);
+            }
+
+            void fragment() {
+                vec2 uv = UV;
+                vec4 out_col = vec4(0.0);
+
+                // =========================================================================
+                // 1. CINEMATIC HEAVY-EYELIDS PROXIMITY DANGER CUE (ZERO Match-3 occlusion!)
+                //    Match-3 board sits in uv.x in [0.145, 0.480], uv.y in [0.215, 0.805].
+                //    Natural anatomical almond upper & lower lids with wide optical Gaussian
+                //    defocus feathering & organic drowsy droop-and-snap rhythm.
+                // =========================================================================
+                float hit_wince = smoothstep(0.40, 1.0, u_hit_flash) * 0.18;
+                float eff_danger = clamp(u_danger + hit_wince, 0.0, 1.0);
+
+                if (eff_danger > 0.004) {
+                    // Smooth horizontal eye aperture arched widest around x = 0.34 (protecting every Match-3 column!)
+                    float dx_eye = (uv.x - 0.34) / 0.66;
+                    float arch = clamp(dx_eye * dx_eye, 0.0, 1.0);
+
+                    // Upper eyelid is anatomically heavier & droops further than the lower eyelid
+                    float droop_push = u_droop * eff_danger * 0.068;
+                    float upper_base = mix(0.008, 0.125, pow(eff_danger, 0.88)) + droop_push;
+                    float lower_base = mix(0.006, 0.102, pow(eff_danger, 0.92)) + droop_push * 0.58;
+
+                    // Almond corner curvature curves naturally downward at left/right edges while staying open over the gems
+                    float upper_edge = upper_base + arch * mix(0.020, 0.185, eff_danger);
+                    float lower_edge = lower_base + arch * mix(0.016, 0.155, eff_danger);
+
+                    // Subtle organic soft eyelash micro-modulation along the defocused lid edge
+                    float lash = (noise1(uv.x * 46.0 + u_time * 0.25) - 0.5) * 0.007 * smoothstep(0.25, 0.95, eff_danger);
+
+                    // Wide silky optical defocus feathering (genuine camera/eye out-of-focus eyelid gradient!)
+                    float feather_u = mix(0.070, 0.145, eff_danger);
+                    float feather_l = mix(0.062, 0.128, eff_danger);
+
+                    float d_top = uv.y - (upper_edge + lash);
+                    float d_bot = (1.0 - uv.y) - (lower_edge - lash * 0.8);
+
+                    // Optical multi-stage falloff: wide soft Gaussian penumbra + smooth dark eyelid body
+                    float soft_u = exp(-pow(max(0.0, d_top) / max(0.001, feather_u * 0.68), 1.85));
+                    float soft_l = exp(-pow(max(0.0, d_bot) / max(0.001, feather_l * 0.68), 1.85));
+                    float soft_mask = clamp(max(soft_u, soft_l), 0.0, 1.0);
+
+                    float core_u = 1.0 - smoothstep(-0.032, 0.038, d_top);
+                    float core_l = 1.0 - smoothstep(-0.028, 0.034, d_bot);
+                    float core_mask = clamp(max(core_u, core_l), 0.0, 1.0);
+
+                    // Gentle outer side drowsiness tunneling (slightly deeper on right side where enemies approach Sanctum)
+                    float side_l = 1.0 - smoothstep(0.0, 0.10, uv.x);
+                    float side_r = 1.0 - smoothstep(0.86, 1.0, uv.x);
+                    float side_tunnel = max(side_l * 0.55, side_r * 0.85) * smoothstep(0.20, 0.95, eff_danger);
+
+                    // Authentic natural dark-velvet shadow lid with restrained bloodshot inner edge warmth (NO muddy red smoke!)
+                    vec3 lid_shadow = mix(vec3(0.010, 0.006, 0.014), vec3(0.024, 0.004, 0.009), u_eclipse);
+                    float penumbra = clamp(soft_mask - core_mask * 0.88, 0.0, 1.0);
+                    float heartbeat = 0.72 + 0.28 * sin(u_time * mix(3.0, 6.2, eff_danger));
+                    vec3 bloodshot_rim = vec3(0.42, 0.025, 0.055) * (0.75 + 0.45 * heartbeat);
+
+                    float lid_alpha = clamp(
+                        core_mask * mix(0.22, 0.94, eff_danger)
+                        + penumbra * mix(0.08, 0.58, eff_danger)
+                        + side_tunnel * 0.36,
+                        0.0, 0.96);
+                    vec3 lid_col = mix(lid_shadow, bloodshot_rim, penumbra * smoothstep(0.28, 0.95, eff_danger) * 0.58);
+                    out_col = vec4(lid_col, lid_alpha);
+                }
+
+                // =========================================================================
+                // 2. HIGH-VISIBILITY DUAL-CONTRAST SANCTUM HIT FLASH (Cuts through A15 red!)
+                //    Phase 1 (u_hit_flash in [0.78..1.00]): Clean high-luminance silver-ivory shock spike!
+                //    Phase 2 (u_hit_flash in [0.00..0.78]): Organic pulsing arterial crimson border surge
+                //            + radial impact vignette (ZERO artificial spiral curves!)
+                // =========================================================================
+                if (u_hit_flash > 0.004) {
+                    vec2 centered = (uv - vec2(0.5)) * 2.0;
+                    float edge_r = length(centered * vec2(0.90, 1.04));
+                    float ang = atan(centered.y, centered.x);
+
+                    // Organic jagged radial impact vignette around outer 28% screen perimeter
+                    float ray_n = noise1((ang + 3.14159) * 5.2 + 2.1) * 0.65
+                                + noise1((ang + 3.14159) * 14.0 + 7.4) * 0.35;
+                    float radial_border = smoothstep(0.58 - ray_n * 0.14, 1.24, edge_r);
+                    float tight_frame = smoothstep(0.84, 1.18, max(abs(centered.x), abs(centered.y)));
+
+                    // Phase 1: Crisp photopic silver-ivory shock flash (high luminance contrast even in deep A15 Blood Moon!)
+                    float spike = smoothstep(0.74, 0.96, u_hit_flash);
+                    vec3 spike_col = vec3(1.0, 0.97, 0.94);
+                    float spike_alpha = spike * (0.26 + 0.52 * radial_border + 0.20 * tight_frame);
+
+                    // Phase 2: Vivid arterial crimson border impact surge & warm center impact veil
+                    float surge_env = smoothstep(0.0, 0.84, u_hit_flash);
+                    vec3 arterial_col = mix(vec3(0.92, 0.04, 0.08), vec3(1.0, 0.32, 0.24), tight_frame * 0.65);
+                    float surge_alpha = clamp(surge_env * (0.10 + 0.68 * radial_border + 0.22 * tight_frame), 0.0, 0.86);
+
+                    // Bright crisp silver-gold impact rim highlight right along the outer screen edge during peak hit!
+                    vec3 impact_col = mix(arterial_col, spike_col, clamp(spike * 0.85 + tight_frame * spike * 0.45, 0.0, 1.0));
+                    float impact_alpha = clamp(max(surge_alpha, spike_alpha), 0.0, 0.92);
+
+                    out_col.rgb = mix(out_col.rgb, impact_col, impact_alpha);
+                    out_col.a = clamp(out_col.a + impact_alpha * (1.0 - out_col.a), 0.0, 0.96);
+                }
+
+                COLOR = out_col;
+            }
+            """
+        };
+
+        _dangerOverlayShader = new ShaderMaterial { Shader = shader };
+        _dangerOverlayRect = new ColorRect
+        {
+            Name = "ProximityEyelidsRect",
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            Material = _dangerOverlayShader,
+            Color = Colors.White,
+            Visible = false
+        };
+        _dangerOverlayRect.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _dangerOverlayLayer.AddChild(_dangerOverlayRect);
+    }
+
+    private void UpdateDangerEyelidsAndHitFlash(ISndEntity? battle, bool started, float dt)
+    {
+        if (_dangerOverlayShader is null || _dangerOverlayRect is null || !GodotObject.IsInstanceValid(_dangerOverlayRect))
+            return;
+
+        // 1. Detect fresh Sanctum damage hits via BattleSanctumHitSeq
+        if (battle is not null)
+        {
+            var hitSeq = battle.TryGetData<int>(Match3Keys.BattleSanctumHitSeq).value;
+            if (hitSeq > _lastSanctumHitSeq && _lastSanctumHitSeq >= 0)
+            {
+                if (started && MenuPoseAmount < 0.25f)
+                {
+                    _sanctumHitFlashTimer = _sanctumHitFlashDuration;
+                    _shakeTrauma = Mathf.Min(1.0f, _shakeTrauma + 0.55f);
+                }
+            }
+
+            _lastSanctumHitSeq = hitSeq;
+        }
+
+        if (_sanctumHitFlashTimer > 0f)
+            _sanctumHitFlashTimer = MathF.Max(0f, _sanctumHitFlashTimer - dt);
+
+        var hitFlashNorm = AuditHitFlashOverride.HasValue
+            ? Mathf.Clamp(AuditHitFlashOverride.Value, 0f, 1f)
+            : Mathf.Clamp(_sanctumHitFlashTimer / _sanctumHitFlashDuration, 0f, 1f);
+
+        // 2. Evaluate closest enemy distance to Sanctum during active tabletop combat
+        var targetDanger = 0f;
+        if (AuditDangerOverride.HasValue)
+        {
+            targetDanger = Mathf.Clamp(AuditDangerOverride.Value, 0f, 1f);
+            _dangerSmooth = targetDanger;
+        }
+        else if (started && battle is not null && MenuPoseAmount < 0.25f && GameBoxOpenAmount < 0.15f)
+        {
+            var shopOpen = battle.TryGetData<bool>(Match3Keys.BattleShopOpen).value;
+            var gameOver = battle.TryGetData<bool>(Match3Keys.BattleGameOver).value;
+            var victory = battle.TryGetData<bool>(Match3Keys.BattleVictory).value;
+            var pendingDraft = battle.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson).value;
+            var draftOpen = !string.IsNullOrEmpty(pendingDraft) && pendingDraft.Length > 2;
+
+            if (!shopOpen && !gameOver && !victory && !draftOpen)
+            {
+                var enemies = BattleRules.DeserializeEnemies(battle.TryGetData<string>(Match3Keys.BattleEnemiesJson).value);
+                var minDist = float.MaxValue;
+                foreach (var e in enemies)
+                {
+                    if (e.Hp > 0 && e.Distance < minDist)
+                        minDist = e.Distance;
+                }
+
+                // Safe zone (>= 4.65): 0. Mild outer-edge hint (3.5..4.65). Heavy closing eyelids (<= 3.5 -> 1.0 at <= 1.55).
+                if (minDist < 4.65f)
+                {
+                    var norm = Mathf.Clamp((4.65f - minDist) / (4.65f - 1.55f), 0f, 1f);
+                    targetDanger = norm * norm * (0.35f + 0.65f * norm);
+                }
+            }
+
+            var rate = targetDanger > _dangerSmooth ? 4.2f : 2.6f;
+            _dangerSmooth = Mathf.Lerp(_dangerSmooth, targetDanger, MathF.Min(1f, dt * rate));
+        }
+        else
+        {
+            _dangerSmooth = Mathf.Lerp(_dangerSmooth, 0f, MathF.Min(1f, dt * 6.0f));
+        }
+
+        // 3. Natural asymmetric drowsy heavy-eyelid rhythm: slowly sags heavy over 78% of cycle, then snaps awake!
+        var cycleSpeed = Mathf.Lerp(0.55f, 1.15f, _dangerSmooth);
+        _eyelidCycleTime += dt * cycleSpeed;
+        var phase = _eyelidCycleTime - MathF.Floor(_eyelidCycleTime);
+        float rawDroop;
+        if (phase < 0.78f)
+        {
+            var s = phase / 0.78f;
+            rawDroop = s * s * (3f - 2f * s);
+        }
+        else
+        {
+            // Quick startled snap back open
+            var s = (phase - 0.78f) / 0.22f;
+            rawDroop = 1f - s * s;
+        }
+
+        // Deterministic peak-droop showcase during visual audit so heavy eyelids read crisply in screenshots!
+        var targetDroop = AuditDangerOverride.HasValue ? 0.82f : rawDroop;
+        _eyelidDroopSmooth = AuditDangerOverride.HasValue
+            ? targetDroop
+            : Mathf.Lerp(_eyelidDroopSmooth, targetDroop, MathF.Min(1f, dt * 10f));
+
+        var active = _dangerSmooth > 0.004f || hitFlashNorm > 0.004f;
+        _dangerOverlayRect.Visible = active;
+        if (active)
+        {
+            _dangerOverlayShader.SetShaderParameter("u_danger", _dangerSmooth);
+            _dangerOverlayShader.SetShaderParameter("u_droop", _eyelidDroopSmooth);
+            _dangerOverlayShader.SetShaderParameter("u_hit_flash", hitFlashNorm);
+            _dangerOverlayShader.SetShaderParameter("u_eclipse", _eclipseBlend);
+            _dangerOverlayShader.SetShaderParameter("u_time", _elapsed);
+        }
     }
 
     private sealed class ColorBombBeamLink

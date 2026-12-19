@@ -80,7 +80,10 @@ public static class BoardStateHelper
             .SetInt(Match3Keys.TileSpecial, (int)special)
             .SetBool(Match3Keys.TileSelected, false)
             .SetBool(Match3Keys.TileClearing, false)
-            .SetBool(Match3Keys.TileCleared, false);
+            .SetBool(Match3Keys.TileCleared, false)
+            .SetBool(Match3Keys.TileLocked, false)
+            .SetInt(Match3Keys.TileLockLayers, 0)
+            .SetBool(Match3Keys.TileBloodstone, false);
 
         var specialStrategy = Match3Keys.SpecialStrategyFor(special);
         if (specialStrategy is not null)

@@ -329,17 +329,6 @@ public static class GemMeshLibrary
             uvScale: 0.55f,
             specular: 0.28f);
 
-        var slotGlowMat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.95f, 0.78f, 0.42f, 0.22f),
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            EmissionEnabled = true,
-            Emission = new Color(0.92f, 0.74f, 0.36f),
-            EmissionEnergyMultiplier = 0.36f,
-            DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
-        };
-
         // 1. Deep recessed obsidian feeder mouth spanning the full top row of columns
         chuteRoot.AddChild(new MeshInstance3D
         {
@@ -349,15 +338,40 @@ public static class GemMeshLibrary
             Position = new Vector3(0f, topY - 0.02f, -0.35f)
         });
 
-        // Subtle warm arcane slit recess glow deep inside the chute mouth (pulses slightly during refills)
-        chuteRoot.AddChild(new MeshInstance3D
+        // Per-column recessed slit glow & visor bevel indicator (each column owns its own material so ONLY actively
+        // emerging columns illuminate during the brief chute-mouth emergence window, synchronized with eclipse red!)
+        var colSlotMesh = new QuadMesh { Size = new Vector2(cellSize * 0.84f, 0.16f) };
+        var colBeaconMesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(cellSize * 0.56f, 0.048f, 0.040f), 0.010f);
+        for (var c = 0; c < width; c++)
         {
-            Name = "DispenserSlotGlow",
-            Mesh = new QuadMesh { Size = new Vector2(slotSpanW - 0.12f, 0.14f) },
-            MaterialOverride = slotGlowMat,
-            Position = new Vector3(0f, topY - 0.01f, -0.21f),
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
-        });
+            var cx = (c - (width - 1) * 0.5f) * cellSize;
+            var colGlowMat = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(0.92f, 0.74f, 0.36f, 0.04f),
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                EmissionEnabled = true,
+                Emission = new Color(0.92f, 0.74f, 0.36f),
+                EmissionEnergyMultiplier = 0.06f,
+                DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
+            };
+            chuteRoot.AddChild(new MeshInstance3D
+            {
+                Name = $"DispenserColGlow_{c}",
+                Mesh = colSlotMesh,
+                MaterialOverride = colGlowMat,
+                Position = new Vector3(cx, topY - 0.01f, -0.20f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            });
+            chuteRoot.AddChild(new MeshInstance3D
+            {
+                Name = $"DispenserColBeacon_{c}",
+                Mesh = colBeaconMesh,
+                MaterialOverride = colGlowMat,
+                Position = new Vector3(cx, topY + 0.08f, 0.115f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            });
+        }
 
         // 2. Sculpted beveled walnut dispenser hood seated flush over the top box rail (Z <= +0.16f, well below velvet shroud!)
         chuteRoot.AddChild(new MeshInstance3D

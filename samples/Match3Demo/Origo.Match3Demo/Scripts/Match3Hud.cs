@@ -868,9 +868,9 @@ public partial class Match3Hud : CanvasLayer
         var comboText = combo >= 2
             ? $"  [color=#6e5838]|[/color]  [color=#ffb84d][b]{Match3Loc.Tr(_lang, "hud.combo")} x{combo}[/b][/color]"
             : string.Empty;
-        var runDifficulty = Match3Balance.ParseDifficulty(battle?.TryGetData<int>(Match3Keys.BattleDifficulty).value ?? 0);
-        var diffTag = runDifficulty == BattleDifficulty.BloodMoon
-            ? $" [color=#e84a5f][b]{Match3Loc.Tr(_lang, "hud.bloodmoon")}[/b][/color]"
+        var runAscension = Match3Balance.ClampAscension(battle?.TryGetData<int>(Match3Keys.BattleAscension).value ?? 0);
+        var diffTag = runAscension > 0
+            ? $" [color=#e84a5f][b]{string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "hud.ascension"), runAscension)}[/b][/color]"
             : string.Empty;
         var bossTag = hasBoss ? $" [color=#ff4d5a][b]{Match3Loc.Tr(_lang, "hud.boss")}[/b][/color]" : string.Empty;
         var shieldColor = sanctumHp <= 2 ? "#ff4d5a" : "#7ce4ff";
@@ -951,16 +951,18 @@ public partial class Match3Hud : CanvasLayer
         // Hextech Augment Draft (deferred until the zero-black-screen cloth-lift & camera-rise settles!)
         var pendingJson = battle?.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson).value ?? "[]";
         var slotRerollsJson = battle?.TryGetData<string>(Match3Keys.AugmentsSlotRerollsJson).value ?? "[]";
+        var sharedRerollsLeft = battle?.TryGetData<int>(Match3Keys.AugmentsRerollsLeft).value ?? 0;
+        var isSharedRerollMode = Match3Balance.GetProfile(runAscension).SharedDraftReroll;
         var pendingList = AugmentCatalog.DeserializeStringList(pendingJson);
         var slotRerolls = AugmentCatalog.DeserializeIntList(slotRerollsJson);
         _draftOverlay.Visible = !gameOver && !victory && pendingList.Count > 0 && menuPose < 0.08f;
         if (_draftOverlay.Visible)
         {
-            var draftKey = $"{_lang}|{pendingJson}|{slotRerollsJson}";
+            var draftKey = $"{_lang}|{pendingJson}|{slotRerollsJson}|{sharedRerollsLeft}|{isSharedRerollMode}";
             if (!string.Equals(draftKey, _renderedDraftKey, StringComparison.Ordinal))
             {
                 _renderedDraftKey = draftKey;
-                RebuildDraftCards(pendingList, slotRerolls);
+                RebuildDraftCards(pendingList, slotRerolls, isSharedRerollMode, sharedRerollsLeft);
             }
         }
         else
@@ -1050,7 +1052,7 @@ public partial class Match3Hud : CanvasLayer
         _pauseOverlay.Visible = paused && canPause;
     }
 
-    private void RebuildDraftCards(List<string> choiceIds, List<int> slotRerolls)
+    private void RebuildDraftCards(List<string> choiceIds, List<int> slotRerolls, bool isSharedRerollMode, int sharedRerollsLeft)
     {
         foreach (var child in _draftCardsBox.GetChildren())
             child.QueueFree();
@@ -1065,7 +1067,9 @@ public partial class Match3Hud : CanvasLayer
             if (def is null)
                 continue;
 
-            var rerollsForSlot = i < slotRerolls.Count ? slotRerolls[i] : 0;
+            var rerollsForSlot = isSharedRerollMode
+                ? sharedRerollsLeft
+                : (i < slotRerolls.Count ? slotRerolls[i] : 0);
             var (locName, locDesc, locBadge) = Match3Loc.TrAugment(_lang, def);
             var rarityText = Match3Loc.TrRarity(_lang, def.Rarity);
             var (borderColor, bgColor, _, accentHex, cardFrameFile) = def.Rarity switch
@@ -1215,7 +1219,10 @@ public partial class Match3Hud : CanvasLayer
             var slotRerollBtn = new Button
             {
                 Text = rerollsForSlot > 0
-                    ? string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "draft.slot_reroll"), rerollsForSlot)
+                    ? string.Format(
+                        CultureInfo.InvariantCulture,
+                        Match3Loc.Tr(_lang, isSharedRerollMode ? "draft.shared_reroll" : "draft.slot_reroll"),
+                        rerollsForSlot)
                     : Match3Loc.Tr(_lang, "draft.slot_used"),
                 Disabled = rerollsForSlot <= 0,
                 CustomMinimumSize = new Vector2(182, 32),
@@ -1290,13 +1297,15 @@ public partial class Match3Hud : CanvasLayer
         var accessories = AugmentCatalog.DeserializeStringList(accJson);
         var mercs = ArsenalCatalog.DeserializeMercenaries(mercsJson);
         var stats = BoardStateHelper.GetAugmentStats(battle);
+        var ascProfile = Match3Balance.GetProfile(battle.TryGetData<int>(Match3Keys.BattleAscension).value);
+        var requiredEvolveLevel = stats.WeaponEvolveLevel + ascProfile.WeaponEvolveLevelBonus;
 
         // 1. Blood-Moon Forge Evolution Bar (highlights any weapon ready for Vampire-Survivors evolution!)
         foreach (var child in _shopEvolveBox.GetChildren())
             child.QueueFree();
         foreach (var w in weapons)
         {
-            if (!ArsenalCatalog.CanEvolve(w, accessories, stats.WeaponEvolveLevel))
+            if (!ArsenalCatalog.CanEvolve(w, accessories, requiredEvolveLevel))
                 continue;
             var wDef = ArsenalCatalog.FindWeapon(w.Id);
             if (wDef is null)

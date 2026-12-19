@@ -27,6 +27,9 @@ public partial class DiegeticMainMenuController : Node
     /// <summary>Optional hook for automated visual audits to force the 3D save scrolls unfurled.</summary>
     public static bool AuditForceScrollsExpanded { get; set; }
 
+    /// <summary>Optional hook for automated visual audits to display the 15-tier Blood Pact Codex.</summary>
+    public static bool AuditForceCodexOpen { get; set; }
+
     /// <summary>Tracks whether a live run has been started in this session (enables Resume silver bolt).</summary>
     public static bool HasActiveRun { get; set; }
 
@@ -37,16 +40,30 @@ public partial class DiegeticMainMenuController : Node
     private GothicStudySceneBuilder.DiegeticDeskMenuRig? _rig;
     private Font? _cjkFont;
 
-    // Minimal floating atmospheric title crest + subtle bottom hover whisper (zero opaque box!)
+    // Minimal floating atmospheric title crest + subtle bottom hover whisper + compact Ascension Dock & 15-Tier Codex
     private CanvasLayer _overlayLayer = null!;
     private Control _overlayRoot = null!;
     private Label _titleLabel = null!;
     private Label _subtitleLabel = null!;
     private PanelContainer _whisperPanel = null!;
     private Label _whisperLabel = null!;
+    private PanelContainer _ascDockPanel = null!;
+    private Button _ascPrevBtn = null!;
+    private Button _ascCodexBtn = null!;
+    private Button _ascNextBtn = null!;
+    private Control _codexBackdrop = null!;
+    private Label _codexTitleLabel = null!;
+    private Label _codexSubLabel = null!;
+    private Label _codexHighestLabel = null!;
+    private ScrollContainer _codexScroll = null!;
+    private VBoxContainer _codexRowsBox = null!;
+    private Button _codexCloseBtn = null!;
+    private bool _codexOpen;
+    private string _renderedCodexKey = string.Empty;
 
     private string _lang = Match3Loc.LangZh;
-    private BattleDifficulty _difficulty = BattleDifficulty.Normal;
+    private int _ascension;
+    private int _highestClearedAscension = -1;
     private bool _scrollsExpanded;
     private float _scrollsOpenBlend;
     private string? _hoveredActionId;
@@ -134,10 +151,10 @@ public partial class DiegeticMainMenuController : Node
         var menuPose = Match3EffectsController.MenuPoseAmount;
         if (started && menuPose < 0.25f)
             HasActiveRun = true;
-        var interactive = !started && menuPose > 0.72f && _quitSnuffTimer < 0f;
+        var interactive = !started && menuPose > 0.72f && _quitSnuffTimer < 0f && !_codexOpen && !AuditForceCodexOpen;
 
         if (!started)
-            Match3EffectsController.BloodMoonMood = _difficulty == BattleDifficulty.BloodMoon;
+            Match3EffectsController.TargetAscension = _ascension;
 
         _saveRefreshTimer += dt;
         if (_saveRefreshTimer >= 0.65 && menuPose > 0.10f)
@@ -174,7 +191,10 @@ public partial class DiegeticMainMenuController : Node
             _hoveredScrollSlot = null;
             Match3EffectsController.ShroudHoverTarget = 0f;
             if (started)
+            {
                 _scrollsExpanded = false;
+                _codexOpen = false;
+            }
         }
 
         Update3DMenuArtifacts(menuPose, !gameOver && !victory, dt);
@@ -193,27 +213,57 @@ public partial class DiegeticMainMenuController : Node
         if (started || Match3EffectsController.MenuPoseAmount <= 0.72f)
             return;
 
-        if (@event is InputEventKey key && key.Pressed && !key.Echo && key.Keycode == Key.Escape && _scrollsExpanded)
+        if (@event is InputEventKey key && key.Pressed && !key.Echo && key.Keycode == Key.Escape)
         {
-            _scrollsExpanded = false;
-            Match3AudioManager.Play(Match3Sfx.PaperRustle, 0.90f);
-            GetViewport().SetInputAsHandled();
-            return;
+            if (_codexOpen)
+            {
+                _codexOpen = false;
+                Match3AudioManager.Play(Match3Sfx.PaperRustle, 0.90f);
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+
+            if (_scrollsExpanded)
+            {
+                _scrollsExpanded = false;
+                Match3AudioManager.Play(Match3Sfx.PaperRustle, 0.90f);
+                GetViewport().SetInputAsHandled();
+                return;
+            }
         }
 
-        if (@event is not InputEventMouseButton mb || !mb.Pressed)
+        if (_codexOpen || AuditForceCodexOpen)
             return;
 
-        if (mb.ButtonIndex != MouseButton.Left && mb.ButtonIndex != MouseButton.Right)
+        if (@event is not InputEventMouseButton mb || !mb.Pressed)
             return;
 
         var gameOver = battle?.TryGetData<bool>(Match3Keys.BattleGameOver).value ?? false;
         var victory = battle?.TryGetData<bool>(Match3Keys.BattleVictory).value ?? false;
         UpdateHoverFromMouse(mb.Position, !gameOver && !victory);
 
+        // Mouse wheel over the 3D Eclipse Orrery dial smoothly increments / decrements Ascension A0..A15!
+        if ((mb.ButtonIndex == MouseButton.WheelUp || mb.ButtonIndex == MouseButton.WheelDown) &&
+            string.Equals(_hoveredActionId, "difficulty", StringComparison.Ordinal))
+        {
+            StepAscension(mb.ButtonIndex == MouseButton.WheelUp ? 1 : -1, wrap: false);
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (mb.ButtonIndex != MouseButton.Left && mb.ButtonIndex != MouseButton.Right)
+            return;
+
         if (_hoveredScrollSlot is { } slotId)
         {
             HandleScrollClick(slotId, mb.ButtonIndex == MouseButton.Right);
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (mb.ButtonIndex == MouseButton.Right && string.Equals(_hoveredActionId, "difficulty", StringComparison.Ordinal))
+        {
+            StepAscension(-1, wrap: true);
             GetViewport().SetInputAsHandled();
             return;
         }
@@ -260,13 +310,17 @@ public partial class DiegeticMainMenuController : Node
             ? savedLang.ToLowerInvariant()
             : Match3Loc.LangZh;
 
-        var (foundDiff, savedDiff) = sysBb.TryGet<int>(Match3Keys.SystemDifficultyKey);
-        var nextDiff = foundDiff ? Match3Balance.ParseDifficulty(savedDiff) : BattleDifficulty.Normal;
+        var (foundAsc, savedAsc) = sysBb.TryGet<int>(Match3Keys.SystemAscensionKey);
+        var nextAsc = foundAsc ? Match3Balance.ClampAscension(savedAsc) : 0;
 
-        if (!string.Equals(nextLang, _lang, StringComparison.Ordinal) || nextDiff != _difficulty)
+        var (foundCleared, savedCleared) = sysBb.TryGet<int>(Match3Keys.SystemHighestClearedAscensionKey);
+        var nextCleared = foundCleared ? Match3Balance.ClampAscension(savedCleared) : -1;
+
+        if (!string.Equals(nextLang, _lang, StringComparison.Ordinal) || nextAsc != _ascension || nextCleared != _highestClearedAscension)
         {
             _lang = nextLang;
-            _difficulty = nextDiff;
+            _ascension = nextAsc;
+            _highestClearedAscension = nextCleared;
             RefreshLocalizedLabels();
         }
     }
@@ -383,7 +437,274 @@ public partial class DiegeticMainMenuController : Node
         _whisperLabel.AddThemeColorOverride("font_color", GothicUiTheme.ParchmentIvory);
         margin.AddChild(_whisperLabel);
 
+        // Compact Gothic Eclipse Ascension Quick-Control Dock tucked cleanly in the bottom-right dark floor corner!
+        _ascDockPanel = new PanelContainer
+        {
+            MouseFilter = Control.MouseFilterEnum.Stop
+        };
+        _ascDockPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomRight);
+        _ascDockPanel.OffsetLeft = -318;
+        _ascDockPanel.OffsetRight = -16;
+        _ascDockPanel.OffsetTop = -44;
+        _ascDockPanel.OffsetBottom = -6;
+        _ascDockPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.042f, 0.022f, 0.046f, 0.94f),
+            new Color(0.84f, 0.64f, 0.34f, 0.90f),
+            borderWidth: 1,
+            cornerRadius: 6,
+            shadowSize: 10,
+            shadowColor: new Color(0.0f, 0.0f, 0.0f, 0.65f)));
+        _overlayRoot.AddChild(_ascDockPanel);
+
+        var dockMargin = new MarginContainer();
+        dockMargin.AddThemeConstantOverride("margin_left", 6);
+        dockMargin.AddThemeConstantOverride("margin_right", 6);
+        dockMargin.AddThemeConstantOverride("margin_top", 4);
+        dockMargin.AddThemeConstantOverride("margin_bottom", 4);
+        _ascDockPanel.AddChild(dockMargin);
+
+        var dockRow = new HBoxContainer();
+        dockRow.AddThemeConstantOverride("separation", 6);
+        dockMargin.AddChild(dockRow);
+
+        _ascPrevBtn = new Button { Text = "◀", CustomMinimumSize = new Vector2(32, 26) };
+        GothicUiTheme.ApplyGhostSecondaryButton(_ascPrevBtn, new Color(0.92f, 0.78f, 0.46f));
+        _ascPrevBtn.Pressed += () => StepAscension(-1, wrap: true);
+        dockRow.AddChild(_ascPrevBtn);
+
+        _ascCodexBtn = new Button
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(0, 26)
+        };
+        GothicUiTheme.ApplyGhostSecondaryButton(_ascCodexBtn, new Color(1.0f, 0.56f, 0.58f));
+        _ascCodexBtn.Pressed += () =>
+        {
+            _scrollsExpanded = false;
+            _codexOpen = !_codexOpen;
+            Match3AudioManager.Play(Match3Sfx.PaperRustle, _codexOpen ? 1.06f : 0.90f);
+            RebuildCodexRows();
+        };
+        dockRow.AddChild(_ascCodexBtn);
+
+        _ascNextBtn = new Button { Text = "▶", CustomMinimumSize = new Vector2(32, 26) };
+        GothicUiTheme.ApplyGhostSecondaryButton(_ascNextBtn, new Color(0.92f, 0.78f, 0.46f));
+        _ascNextBtn.Pressed += () => StepAscension(1, wrap: true);
+        dockRow.AddChild(_ascNextBtn);
+
+        BuildBloodPactCodexOverlay();
         RefreshLocalizedLabels();
+    }
+
+    private void BuildBloodPactCodexOverlay()
+    {
+        _codexBackdrop = new ColorRect
+        {
+            Name = "BloodPactCodexBackdrop",
+            Color = new Color(0.015f, 0.008f, 0.020f, 0.78f),
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            Visible = false
+        };
+        _codexBackdrop.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _overlayRoot.AddChild(_codexBackdrop);
+
+        var center = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _codexBackdrop.AddChild(center);
+
+        var bookPanel = new PanelContainer
+        {
+            CustomMinimumSize = new Vector2(860, 680)
+        };
+        bookPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.055f, 0.026f, 0.044f, 0.98f),
+            new Color(0.86f, 0.64f, 0.34f, 0.95f),
+            borderWidth: 2,
+            cornerRadius: 8,
+            shadowSize: 28,
+            shadowColor: new Color(0.0f, 0.0f, 0.0f, 0.85f)));
+        center.AddChild(bookPanel);
+
+        var margin = new MarginContainer();
+        margin.AddThemeConstantOverride("margin_left", 24);
+        margin.AddThemeConstantOverride("margin_right", 24);
+        margin.AddThemeConstantOverride("margin_top", 18);
+        margin.AddThemeConstantOverride("margin_bottom", 18);
+        bookPanel.AddChild(margin);
+
+        var vbox = new VBoxContainer();
+        vbox.AddThemeConstantOverride("separation", 10);
+        margin.AddChild(vbox);
+
+        _codexTitleLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
+        GothicUiTheme.StyleGildedTitle(_codexTitleLabel, 24, GothicUiTheme.BrightGold);
+        vbox.AddChild(_codexTitleLabel);
+
+        _codexSubLabel = new Label
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart
+        };
+        _codexSubLabel.AddThemeFontSizeOverride("font_size", 13);
+        _codexSubLabel.AddThemeColorOverride("font_color", new Color(0.90f, 0.84f, 0.74f));
+        vbox.AddChild(_codexSubLabel);
+
+        _codexHighestLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
+        _codexHighestLabel.AddThemeFontSizeOverride("font_size", 13);
+        _codexHighestLabel.AddThemeColorOverride("font_color", new Color(1.0f, 0.52f, 0.56f));
+        vbox.AddChild(_codexHighestLabel);
+
+        _codexScroll = new ScrollContainer
+        {
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
+        };
+        vbox.AddChild(_codexScroll);
+
+        _codexRowsBox = new VBoxContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+        };
+        _codexRowsBox.AddThemeConstantOverride("separation", 4);
+        _codexScroll.AddChild(_codexRowsBox);
+
+        var footer = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        footer.AddThemeConstantOverride("separation", 16);
+        vbox.AddChild(footer);
+
+        var prevBtn = new Button { Text = "◀ -1", CustomMinimumSize = new Vector2(96, 34) };
+        GothicUiTheme.ApplyGhostSecondaryButton(prevBtn, new Color(0.92f, 0.78f, 0.46f));
+        prevBtn.Pressed += () => StepAscension(-1, wrap: true);
+        footer.AddChild(prevBtn);
+
+        _codexCloseBtn = new Button { CustomMinimumSize = new Vector2(210, 36) };
+        GothicUiTheme.ApplyTierPrimaryButton(_codexCloseBtn, AugmentRarity.Gold);
+        _codexCloseBtn.Pressed += () =>
+        {
+            _codexOpen = false;
+            Match3AudioManager.Play(Match3Sfx.PaperRustle, 0.90f);
+        };
+        footer.AddChild(_codexCloseBtn);
+
+        var nextBtn = new Button { Text = "+1 ▶", CustomMinimumSize = new Vector2(96, 34) };
+        GothicUiTheme.ApplyGhostSecondaryButton(nextBtn, new Color(0.92f, 0.78f, 0.46f));
+        nextBtn.Pressed += () => StepAscension(1, wrap: true);
+        footer.AddChild(nextBtn);
+    }
+
+    private void RebuildCodexRows()
+    {
+        if (_codexRowsBox is null || !GodotObject.IsInstanceValid(_codexRowsBox))
+            return;
+
+        var key = $"{_lang}|{_ascension}|{_highestClearedAscension}";
+        if (string.Equals(key, _renderedCodexKey, StringComparison.Ordinal))
+            return;
+        _renderedCodexKey = key;
+
+        _codexTitleLabel.Text = Match3Loc.Tr(_lang, "menu.codex.title");
+        _codexSubLabel.Text = Match3Loc.Tr(_lang, "menu.codex.sub");
+        _codexHighestLabel.Text = _highestClearedAscension >= 0
+            ? string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "menu.codex.highest"), _highestClearedAscension)
+            : Match3Loc.Tr(_lang, "menu.codex.none_cleared");
+        _codexCloseBtn.Text = Match3Loc.Tr(_lang, "menu.codex.close");
+
+        foreach (var child in _codexRowsBox.GetChildren())
+            child.QueueFree();
+
+        for (var level = 0; level <= Match3Keys.MaxAscensionLevel; level++)
+        {
+            var capturedLevel = level;
+            var (tierName, tierDesc) = Match3Loc.TrAscension(_lang, level);
+            var isSelected = level == _ascension;
+            var isCumulativeActive = level > 0 && level <= _ascension;
+            var isConquered = _highestClearedAscension >= 0 && level <= _highestClearedAscension;
+
+            var rowBtn = new Button
+            {
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                CustomMinimumSize = new Vector2(0, 34),
+                Alignment = HorizontalAlignment.Left
+            };
+
+            var bgCol = isSelected
+                ? new Color(0.32f, 0.08f, 0.12f, 0.96f)
+                : isCumulativeActive
+                    ? new Color(0.14f, 0.055f, 0.082f, 0.90f)
+                    : new Color(0.068f, 0.052f, 0.082f, 0.82f);
+            var borderCol = isSelected
+                ? new Color(1.0f, 0.84f, 0.36f, 1.0f)
+                : isCumulativeActive
+                    ? new Color(0.76f, 0.24f, 0.30f, 0.88f)
+                    : new Color(0.36f, 0.30f, 0.26f, 0.65f);
+            var normBox = GothicUiTheme.CreatePanelBox(bgCol, borderCol, borderWidth: isSelected ? 2 : 1, cornerRadius: 5);
+            normBox.ContentMarginLeft = 12;
+            normBox.ContentMarginRight = 12;
+            normBox.ContentMarginTop = 6;
+            normBox.ContentMarginBottom = 6;
+            var hovBox = (StyleBoxFlat)normBox.Duplicate();
+            hovBox.BgColor = bgCol.Lightened(0.12f);
+            hovBox.BorderColor = new Color(1.0f, 0.86f, 0.44f);
+            rowBtn.AddThemeStyleboxOverride("normal", normBox);
+            rowBtn.AddThemeStyleboxOverride("hover", hovBox);
+            rowBtn.AddThemeStyleboxOverride("pressed", normBox);
+
+            var statusBadge = isSelected
+                ? Match3Loc.Tr(_lang, "menu.codex.selected")
+                : isCumulativeActive
+                    ? Match3Loc.Tr(_lang, "menu.codex.active")
+                    : string.Empty;
+            var conqueredBadge = isConquered ? $"  {Match3Loc.Tr(_lang, "menu.codex.cleared")}" : string.Empty;
+            var rightTag = string.IsNullOrEmpty(statusBadge) && string.IsNullOrEmpty(conqueredBadge)
+                ? string.Empty
+                : $"   [{statusBadge}{conqueredBadge}]";
+
+            rowBtn.Text = $"A{level:00} · {tierName}  —  {tierDesc}{rightTag}";
+            rowBtn.AddThemeFontSizeOverride("font_size", 13);
+            rowBtn.AddThemeColorOverride("font_color", isSelected
+                ? new Color(1.0f, 0.96f, 0.82f)
+                : isCumulativeActive
+                    ? new Color(0.96f, 0.86f, 0.82f)
+                    : new Color(0.76f, 0.72f, 0.68f));
+            rowBtn.AddThemeColorOverride("font_hover_color", Colors.White);
+            rowBtn.Pressed += () => SelectAscension(capturedLevel);
+            _codexRowsBox.AddChild(rowBtn);
+        }
+
+        // Auto-scroll smoothly so the currently selected Ascension tier is immediately visible!
+        if (_codexScroll is not null && GodotObject.IsInstanceValid(_codexScroll))
+            _codexScroll.ScrollVertical = Math.Max(0, (_ascension - 4) * 38);
+    }
+
+    private void StepAscension(int delta, bool wrap)
+    {
+        var next = _ascension + delta;
+        if (wrap)
+        {
+            if (next > Match3Keys.MaxAscensionLevel)
+                next = 0;
+            else if (next < 0)
+                next = Match3Keys.MaxAscensionLevel;
+        }
+        else
+        {
+            next = Match3Balance.ClampAscension(next);
+        }
+
+        if (next != _ascension)
+            SelectAscension(next);
+    }
+
+    private void SelectAscension(int level)
+    {
+        _ascension = Match3Balance.ClampAscension(level);
+        _entry.Context.State.Blackboard.SystemBlackboard.SetValue(Match3Keys.SystemAscensionKey, _ascension);
+        Match3EffectsController.TargetAscension = _ascension;
+        _astrolabeSpinBoost = 1.0f;
+        var pitch = 0.84f + 0.30f * (_ascension / (float)Match3Keys.MaxAscensionLevel);
+        Match3AudioManager.Play(Match3Sfx.AstrolabeTurn, pitch);
+        RefreshLocalizedLabels();
+        RebuildCodexRows();
     }
 
     private void UpdateHoverFromMouse(Vector2 mousePos, bool canResume)
@@ -503,7 +824,7 @@ public partial class DiegeticMainMenuController : Node
             Match3Telemetry.Emit("menu_object_clicked", new Dictionary<string, object?>
             {
                 ["action"] = actionId,
-                ["difficulty"] = _difficulty.ToString(),
+                ["ascension"] = _ascension,
                 ["lang"] = _lang
             });
         }
@@ -539,14 +860,7 @@ public partial class DiegeticMainMenuController : Node
                 break;
 
             case "difficulty":
-                _difficulty = _difficulty == BattleDifficulty.Normal
-                    ? BattleDifficulty.BloodMoon
-                    : BattleDifficulty.Normal;
-                _entry.Context.State.Blackboard.SystemBlackboard.SetValue(Match3Keys.SystemDifficultyKey, (int)_difficulty);
-                Match3EffectsController.BloodMoonMood = _difficulty == BattleDifficulty.BloodMoon;
-                _astrolabeSpinBoost = 1.0f;
-                Match3AudioManager.Play(Match3Sfx.AstrolabeTurn, _difficulty == BattleDifficulty.BloodMoon ? 0.92f : 1.08f);
-                RefreshLocalizedLabels();
+                StepAscension(1, wrap: true);
                 break;
 
             case "language":
@@ -641,9 +955,56 @@ public partial class DiegeticMainMenuController : Node
         _astrolabeSpinBoost = MathF.Max(0f, _astrolabeSpinBoost - dt * 1.45f);
         _quillDipTimer = MathF.Max(0f, _quillDipTimer - dt);
 
-        var bloodBlend = Match3EffectsController.BloodMoonBlend;
+        var bloodBlend = Match3EffectsController.EclipseIntensity;
         if (GodotObject.IsInstanceValid(_rig.BloodMoonRimLight))
-            _rig.BloodMoonRimLight.LightEnergy = bloodBlend * 3.40f * menuPose;
+            _rig.BloodMoonRimLight.LightEnergy = bloodBlend * 3.55f * menuPose;
+
+        // Drive all 15 perimeter jewel notch pips + central Black-Core Eclipse Orb on the 3D Orrery Dial!
+        for (var p = 0; p < _rig.OrreryPipMaterials.Count; p++)
+        {
+            var pipMat = _rig.OrreryPipMaterials[p];
+            if (!GodotObject.IsInstanceValid(pipMat))
+                continue;
+            var lit = p < _ascension;
+            if (!lit)
+            {
+                pipMat.AlbedoColor = new Color(0.14f, 0.14f, 0.20f);
+                pipMat.Emission = new Color(0.14f, 0.16f, 0.24f);
+                pipMat.EmissionEnergyMultiplier = 0.04f;
+            }
+            else
+            {
+                // Sequential tier chroma: Pips 1-4 pale silver-gold -> Pips 5-9 ember vermilion -> Pips 10-15 blood crimson!
+                Color pipCol;
+                if (p < 4)
+                    pipCol = new Color(0.84f, 0.90f, 1.0f).Lerp(new Color(1.0f, 0.78f, 0.36f), p / 4f);
+                else if (p < 9)
+                    pipCol = new Color(1.0f, 0.72f, 0.28f).Lerp(new Color(1.0f, 0.28f, 0.16f), (p - 4) / 5f);
+                else
+                    pipCol = new Color(1.0f, 0.22f, 0.18f).Lerp(new Color(1.0f, 0.06f, 0.14f), (p - 9) / 6f);
+                var pulse = 0.86f + 0.14f * MathF.Sin(_elapsed * 3.4f - p * 0.45f);
+                pipMat.AlbedoColor = pipCol;
+                pipMat.Emission = pipCol;
+                pipMat.EmissionEnergyMultiplier = (p == _ascension - 1 ? 2.45f : 1.55f) * pulse;
+            }
+        }
+
+        if (GodotObject.IsInstanceValid(_rig.OrreryEclipseCore))
+        {
+            var coreT = Mathf.Clamp((bloodBlend - 0.50f) / 0.50f, 0f, 1f);
+            _rig.OrreryEclipseCore.Visible = coreT > 0.04f;
+            if (_rig.OrreryEclipseCore.Visible)
+                _rig.OrreryEclipseCore.Scale = Vector3.One * Mathf.Lerp(0.28f, 1.04f, coreT);
+        }
+
+        if (GodotObject.IsInstanceValid(_rig.OrreryCoronaRingMat))
+        {
+            var coronaT = Mathf.Clamp((bloodBlend - 0.45f) / 0.55f, 0f, 1f);
+            var pulse = 0.85f + 0.15f * MathF.Sin(_elapsed * 4.2f);
+            _rig.OrreryCoronaRingMat.AlbedoColor = new Color(1.0f, 0.16f, 0.18f, coronaT * 0.85f);
+            _rig.OrreryCoronaRingMat.Emission = new Color(1.0f, 0.12f, 0.18f);
+            _rig.OrreryCoronaRingMat.EmissionEnergyMultiplier = coronaT * 3.1f * pulse;
+        }
 
         // Physically grounded unified desk: ALL 5 foreground relics stay 100% stationary at Y=-8.74 across 01->04->05
         // (ZERO teleportation, ZERO fake sliding, ZERO mid-transition vanishing — the forward-leaning camera naturally clears them!).
@@ -850,11 +1211,19 @@ public partial class DiegeticMainMenuController : Node
 
     private void UpdateAtmosphericOverlay(float menuPose)
     {
-        // Vanish title crest & whisper bar completely before t = 0.14 cloth lift so transitions are 100% pure cinema!
+        // Vanish title crest, whisper bar & codex cleanly before t = 0.14 cloth lift so transitions are 100% pure cinema!
         var clothFade = Mathf.Clamp(1f - Match3EffectsController.ClothLiftAmount * 11.5f, 0f, 1f);
         var alpha = Mathf.Clamp((menuPose - 0.25f) / 0.65f, 0f, 1f) * clothFade;
         _overlayRoot.Visible = alpha > 0.01f;
         _overlayRoot.Modulate = new Color(1f, 1f, 1f, alpha);
+
+        if (_codexBackdrop is not null && GodotObject.IsInstanceValid(_codexBackdrop))
+        {
+            var wantCodex = (_codexOpen || AuditForceCodexOpen) && alpha > 0.5f;
+            _codexBackdrop.Visible = wantCodex;
+            if (wantCodex)
+                RebuildCodexRows();
+        }
     }
 
     private static ImageTexture CreateTopVignetteTexture()
@@ -897,6 +1266,14 @@ public partial class DiegeticMainMenuController : Node
         if (_subtitleLabel is not null && GodotObject.IsInstanceValid(_subtitleLabel))
             _subtitleLabel.Text = Match3Loc.Tr(_lang, "subtitle");
 
+        if (_ascCodexBtn is not null && GodotObject.IsInstanceValid(_ascCodexBtn))
+        {
+            _ascCodexBtn.Text = string.Format(
+                CultureInfo.InvariantCulture,
+                Match3Loc.Tr(_lang, "menu.codex.btn"),
+                _ascension);
+        }
+
         if (_rig is not null)
         {
             foreach (var art in _rig.Artifacts)
@@ -909,9 +1286,9 @@ public partial class DiegeticMainMenuController : Node
                     "resume" => Match3Loc.Tr(_lang, "menu.prop.resume"),
                     "continue" => Match3Loc.Tr(_lang, "menu.prop.continue"),
                     "load_toggle" => Match3Loc.Tr(_lang, "menu.prop.load"),
-                    "difficulty" => Match3Loc.Tr(
-                        _lang,
-                        _difficulty == BattleDifficulty.BloodMoon ? "menu.prop.diff.bloodmoon" : "menu.prop.diff.normal"),
+                    "difficulty" => _ascension == 0
+                        ? Match3Loc.Tr(_lang, "menu.prop.asc_silver")
+                        : string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "menu.prop.asc_blood"), _ascension),
                     "language" => Match3Loc.Tr(_lang, "menu.prop.lang"),
                     "quit" => Match3Loc.Tr(_lang, "menu.prop.quit"),
                     _ => art.ActionId
@@ -921,6 +1298,8 @@ public partial class DiegeticMainMenuController : Node
 
         RefreshScrollLabels();
         UpdateWhisperText();
+        if (_codexOpen || AuditForceCodexOpen)
+            RebuildCodexRows();
     }
 
     private void RefreshScrollLabels()
@@ -986,12 +1365,21 @@ public partial class DiegeticMainMenuController : Node
             "resume" => Match3Loc.Tr(_lang, "menu.whisper.resume"),
             "continue" => Match3Loc.Tr(_lang, _hasAnySave ? "menu.whisper.continue" : "menu.whisper.continue_empty"),
             "load_toggle" => Match3Loc.Tr(_lang, "menu.whisper.load"),
-            "difficulty" => Match3Loc.Tr(
-                _lang,
-                _difficulty == BattleDifficulty.BloodMoon ? "menu.whisper.diff.bloodmoon" : "menu.whisper.diff.normal"),
+            "difficulty" => FormatAscensionWhisper(),
             "language" => Match3Loc.Tr(_lang, "menu.whisper.lang"),
             "quit" => Match3Loc.Tr(_lang, "menu.whisper.quit"),
             _ => Match3Loc.Tr(_lang, "menu.whisper.idle")
         };
+    }
+
+    private string FormatAscensionWhisper()
+    {
+        var (name, summary) = Match3Loc.TrAscension(_lang, _ascension);
+        return string.Format(
+            CultureInfo.InvariantCulture,
+            Match3Loc.Tr(_lang, "menu.whisper.asc"),
+            _ascension,
+            name,
+            summary);
     }
 }

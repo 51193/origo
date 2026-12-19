@@ -81,6 +81,8 @@ public sealed class ShopOfferState
     public int Cost { get; set; }
     public bool Purchased { get; set; }
     public bool Locked { get; set; }
+    /// <summary>A12 Blood-Wax sealed bay requiring an extra fee (<see cref="Match3Balance.WaxSealBreakFee" />) to break.</summary>
+    public bool WaxSealed { get; set; }
 }
 
 /// <summary>Serializable breakdown of gold earned at the end of a cleared stage.</summary>
@@ -286,7 +288,9 @@ public static class ArsenalCatalog
         float priceMultiplier,
         Func<int, int> nextInt,
         int scrollsBought = 0,
-        bool stageScrollBought = false)
+        bool stageScrollBought = false,
+        int maxWeaponLevel = DefaultEvolveLevel,
+        bool sealOneBay = false)
     {
         ArgumentNullException.ThrowIfNull(previousOffers);
         ArgumentNullException.ThrowIfNull(ownedWeapons);
@@ -347,7 +351,7 @@ public static class ArsenalCatalog
             var owned = ownedWeapons.Find(o => string.Equals(o.Id, w.Id, StringComparison.Ordinal));
             if (owned is not null)
             {
-                if (owned.Level < DefaultEvolveLevel && !owned.Evolved)
+                if (owned.Level < maxWeaponLevel && !owned.Evolved)
                 {
                     var offer = new ShopOfferState { Kind = ShopOfferKind.Weapon, ItemId = w.Id, Cost = ScalePrice(w.BaseCost + owned.Level * 3, priceMultiplier) };
                     weaponPool.Add(offer);
@@ -423,6 +427,14 @@ public static class ArsenalCatalog
         {
             if (grid[i] is { } offer)
                 result.Add(offer);
+        }
+
+        // A12: Blood-wax seal one random unlocked shelf bay (+4g fee to unseal).
+        if (sealOneBay && result.Count > 0)
+        {
+            var sealCandidates = result.FindAll(static o => !o.Locked && !o.Purchased);
+            if (sealCandidates.Count > 0)
+                sealCandidates[nextInt(sealCandidates.Count)].WaxSealed = true;
         }
 
         return result;

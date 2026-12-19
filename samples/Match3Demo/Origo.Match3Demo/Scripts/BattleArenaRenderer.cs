@@ -470,8 +470,56 @@ public partial class BattleArenaRenderer : Node
             var isSlowedOrFrozen = frozen || state.SlowTimer > 0.05f;
             vis.Rig.Sprite.SetInstanceShaderParameter("hit_flash", vis.HitFlash);
             vis.Rig.Sprite.SetInstanceShaderParameter("frost_amount", frozen ? 1.0f : (isSlowedOrFrozen ? 0.55f : 0.0f));
-            vis.Rig.Sprite.SetInstanceShaderParameter("danger_rim", !frozen && state.Distance < 2.2f ? 1.0f : 0.0f);
+            vis.Rig.Sprite.SetInstanceShaderParameter("danger_rim", !frozen && (state.Distance < 2.2f || state.InFrenzy) ? 1.0f : 0.0f);
             vis.Rig.Sprite.SetInstanceShaderParameter("sway_strength", frozen ? 0.0f : vis.Rig.SwayStrength);
+
+            // A6 Iron Poise armor shimmer when Elite gains post-knockback damage reduction
+            if (state.PoiseArmorTimer > 0.05f)
+            {
+                var poisePulse = 0.88f + 0.12f * MathF.Sin(_elapsed * 16f);
+                vis.Rig.Sprite.Modulate = new Color(enterShade * 1.18f * poisePulse, enterShade * 1.24f * poisePulse, enterShade * 1.38f * poisePulse, enterAlpha);
+            }
+
+            // A13 Chromatic Ward Elite gem shield halo (Ruby / Sapphire / Emerald / Topaz ring hovering around the Elite!)
+            if (state.WardColor is >= 0 and <= 3 && state.WardHp > 0)
+            {
+                if (vis.WardRing is null || !GodotObject.IsInstanceValid(vis.WardRing))
+                {
+                    var wardCol = GemMeshLibrary.GetGemColor(state.WardColor);
+                    var wardMat = new StandardMaterial3D
+                    {
+                        AlbedoColor = new Color(wardCol.R, wardCol.G, wardCol.B, 0.88f),
+                        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                        EmissionEnabled = true,
+                        Emission = wardCol,
+                        EmissionEnergyMultiplier = 1.65f,
+                        DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
+                    };
+                    var ring = new MeshInstance3D
+                    {
+                        Name = "ChromaticWardRing",
+                        Mesh = new TorusMesh { InnerRadius = 0.44f, OuterRadius = 0.51f, Rings = 28, RingSegments = 8 },
+                        MaterialOverride = wardMat,
+                        Position = new Vector3(0f, 0.24f, 0.12f),
+                        RotationDegrees = new Vector3(90f, 0f, 0f),
+                        CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+                    };
+                    vis.Rig.Root.AddChild(ring);
+                    vis.WardRing = ring;
+                    vis.WardRingMat = wardMat;
+                }
+
+                vis.WardRing.Visible = true;
+                var wardFrac = state.WardMaxHp > 0 ? Mathf.Clamp((float)state.WardHp / state.WardMaxHp, 0.25f, 1f) : 1f;
+                var wardPulse = 0.94f + 0.06f * MathF.Sin(_elapsed * 5.5f + state.Id);
+                vis.WardRing.Scale = Vector3.One * (0.85f + 0.20f * wardFrac) * wardPulse;
+                vis.WardRing.RotateZ(dt * 1.8f);
+            }
+            else if (vis.WardRing is not null && GodotObject.IsInstanceValid(vis.WardRing))
+            {
+                vis.WardRing.Visible = false;
+            }
 
             var ratio = vis.MaxHp > 0 ? Mathf.Clamp((float)vis.DisplayedHp / vis.MaxHp, 0.01f, 1f) : 0.01f;
             vis.Rig.HpFill.Scale = new Vector3(ratio, 1f, 1f);
@@ -967,6 +1015,13 @@ public partial class BattleArenaRenderer : Node
                 SpawnTimedParticleBurst(plazaCenter, new Color(0.95f, 0.88f, 1.0f), new Color(0.55f, 0.28f, 0.96f), amount: 18, speed: 3.2f);
                 break;
 
+            case "boss_phase2":
+                SpawnShockRing(to, new Color(1.0f, 0.14f, 0.20f), maxScale: 4.8f, lifetime: 0.46f);
+                SpawnShockRing(to, new Color(0.65f, 0.08f, 0.92f), maxScale: 3.4f, lifetime: 0.38f);
+                SpawnTimedParticleBurst(to, new Color(1.0f, 0.78f, 0.72f), new Color(1.0f, 0.12f, 0.18f), amount: 26, speed: 4.2f);
+                Match3AudioManager.Play(Match3Sfx.BombBlast, 0.78f);
+                break;
+
             default:
                 SpawnSilverBolt(from, to, cue.Evolved ? 150 : 60, hitRealEnemy: true);
                 break;
@@ -1432,6 +1487,8 @@ public partial class BattleArenaRenderer : Node
         public float VisualZ { get; set; }
         public float VisualVelX { get; set; }
         public float VisualVelY { get; set; }
+        public MeshInstance3D? WardRing { get; set; }
+        public StandardMaterial3D? WardRingMat { get; set; }
     }
 
     private sealed class ActiveProjectile

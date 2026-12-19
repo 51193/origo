@@ -217,8 +217,8 @@ public sealed class BattleLogicTests
         Assert.True(Match3Keys.BattleMaxConcurrentEnemies >= 60);
         Assert.True(BattleRules.EnemyQuotaForStage(7) >= 100);
         Assert.True(BattleRules.EnemyQuotaForStage(8) >= 120);
-        Assert.True(BattleRules.PackSizeForStage(8, BattleDifficulty.Normal) >= 10);
-        Assert.True(BattleRules.PackSizeForStage(8, BattleDifficulty.BloodMoon) > BattleRules.PackSizeForStage(8, BattleDifficulty.Normal));
-        Assert.True(BattleRules.SpawnIntervalForWave(8, BattleDifficulty.Normal) < BattleRules.SpawnIntervalForWave(1, BattleDifficulty.Normal));
+        Assert.True(BattleRules.PackSizeForStage(8, ascension: 0) >= 10);
+        Assert.True(BattleRules.PackSizeForStage(8, ascension: 10) > BattleRules.PackSizeForStage(8, ascension: 0));
+        Assert.True(BattleRules.SpawnIntervalForWave(8, ascension: 0) < BattleRules.SpawnIntervalForWave(1, ascension: 0));
     }
 }

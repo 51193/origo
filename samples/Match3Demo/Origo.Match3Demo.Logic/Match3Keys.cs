@@ -8,6 +8,8 @@ public static class Match3Keys
     public const int DefaultHeight = 8;
     public const int DefaultColorCount = 5;
     public const float DefaultCellSize = 1.15f;
+    public const int BloodstoneColor = -2;
+    public const int MaxAscensionLevel = 15;
 
     // Entity names
     public const string BoardEntityName = "board";
@@ -118,6 +120,8 @@ public static class Match3Keys
     public const string TileClearing = "tile.clearing";
     public const string TileCleared = "tile.cleared";
     public const string TileLocked = "tile.locked";
+    public const string TileLockLayers = "tile.lock_layers";
+    public const string TileBloodstone = "tile.bloodstone";
 
     // HUD observer entity data keys
     public const string HudObservedScore = "hud.score";
@@ -172,7 +176,10 @@ public static class Match3Keys
     public const string BattleVfxSeq = "battle.vfx_seq";
     public const string BattleLonginusCounter = "battle.longinus_counter";
     public const string BattleEclipseTimer = "battle.eclipse_timer";
-    public const string BattleDifficulty = "battle.difficulty";
+    public const string BattleAscension = "battle.ascension";
+    public const string BattleStageBloodstonesSpawned = "battle.stage_bloodstones_spawned";
+    public const string BattleStageEncoreSpawned = "battle.stage_encore_spawned";
+    public const string BattleBossPhase2Seq = "battle.boss_phase2_seq";
     public const string BattleStageTopazGoldEarned = "battle.stage_topaz_gold";
     public const string BattleStageScytheHeals = "battle.stage_scythe_heals";
     public const string BattleScrollsBought = "battle.scrolls_bought";
@@ -210,7 +217,8 @@ public static class Match3Keys
 
     // System blackboard keys (persisted across all saves)
     public const string SystemLangKey = "match3.lang";
-    public const string SystemDifficultyKey = "match3.difficulty";
+    public const string SystemAscensionKey = "match3.ascension";
+    public const string SystemHighestClearedAscensionKey = "match3.highest_cleared_ascension";
 
     // Animation durations (seconds)
     public const float SwapDuration = 0.16f;

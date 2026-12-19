@@ -14,7 +14,7 @@ public static class GothicStudySceneBuilder
     /// <summary>Live handles for the Gothic study chamber backdrop, dynamic moonlight tint, and sconces.</summary>
     public sealed record StudyChamberRig(
         Node3D Root,
-        StandardMaterial3D WindowSkyMaterial,
+        ShaderMaterial WindowVistaShader,
         StandardMaterial3D WindowHaloMaterial,
         List<StandardMaterial3D> VolumetricBeamMaterials,
         List<MeshInstance3D> WindowCurtains,
@@ -83,7 +83,10 @@ public static class GothicStudySceneBuilder
         List<DeskSaveScroll> SaveScrolls,
         Node3D SaveScrollRail,
         Node3D CenterSignetDecor,
-        OmniLight3D BloodMoonRimLight);
+        OmniLight3D BloodMoonRimLight,
+        List<StandardMaterial3D> OrreryPipMaterials,
+        MeshInstance3D OrreryEclipseCore,
+        StandardMaterial3D OrreryCoronaRingMat);
 
     /// <summary>
     ///     Builds the Gothic cathedral study chamber rising along +Z behind the far edge of the
@@ -208,24 +211,14 @@ public static class GothicStudySceneBuilder
         AddWallBlock("WindowJambR", new Vector3(1.05f, 2.1f, 12.6f), new Vector3(14.75f, wallY - 0.10f, 5.95f), stoneTrimMat);
         AddWallBlock("WindowLintel", new Vector3(19.8f, 2.1f, 1.05f), new Vector3(centerX, wallY - 0.10f, 11.95f), stoneTrimMat);
 
-        // 2. Luminous Moonlit Cathedral Window Exterior View (env_moon_window.png) recessed behind the stone mullions!
+        // 2. Evolving Gothic Cathedral Window Exterior View (env_moon_window.png + progressive A0..A15 eclipse vista shader!)
         var moonTex = LoadSpriteTexture("env_moon_window.png");
-        var windowSkyMat = new StandardMaterial3D
-        {
-            AlbedoTexture = moonTex,
-            AlbedoColor = new Color(0.95f, 0.98f, 1.04f),
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            EmissionEnabled = true,
-            EmissionTexture = moonTex,
-            Emission = new Color(0.76f, 0.88f, 1.05f),
-            EmissionEnergyMultiplier = 0.88f,
-            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic
-        };
+        var windowVistaShader = CreateGothicWindowVistaMaterial(moonTex);
         var windowBackdrop = new MeshInstance3D
         {
             Name = "MoonlitWindowBackdrop",
             Mesh = new QuadMesh { Size = new Vector2(18.2f, 12.6f) },
-            MaterialOverride = windowSkyMat,
+            MaterialOverride = windowVistaShader,
             Position = new Vector3(centerX, wallY + 0.95f, 4.15f),
             RotationDegrees = new Vector3(90f, 0f, 0f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
@@ -556,8 +549,163 @@ public static class GothicStudySceneBuilder
         }
 
         return new StudyChamberRig(
-            root, windowSkyMat, haloMat, beamMats, windowCurtains, curtainShader, sconceLights, sconceFlames,
+            root, windowVistaShader, haloMat, beamMats, windowCurtains, curtainShader, sconceLights, sconceFlames,
             flameCoreMat, flameHaloMat, waxMat, seatedFillLight, chamberBounceLight, leftWallWarmFill, bookshelfLights, boxFrontShowcaseLight);
+    }
+
+    private static ShaderMaterial CreateGothicWindowVistaMaterial(Texture2D? moonTex)
+    {
+        var shader = new Shader
+        {
+            Code = """
+            shader_type spatial;
+            render_mode unshaded;
+
+            uniform sampler2D u_window_tex : source_color, filter_linear_mipmap_anisotropic;
+            uniform float u_eclipse : hint_range(0.0, 1.0) = 0.0;
+            uniform float u_time = 0.0;
+
+            float hash12(vec2 p) {
+                vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+                p3 += dot(p3, p3.yzx + 33.33);
+                return fract((p3.x + p3.y) * p3.z);
+            }
+
+            // Crisp flapping Gothic bat silhouette mask in window UV space
+            float bat_silhouette(vec2 uv, vec2 center, float scale, float flap_phase) {
+                vec2 d = (uv - center) / scale;
+                d.x *= 1.44;
+                float ax = abs(d.x);
+                if (ax > 1.25 || abs(d.y) > 0.85) return 0.0;
+                float flap = sin(flap_phase) * 0.34;
+                float wing_y = flap * smoothstep(0.10, 0.95, ax) - 0.18 * ax * ax;
+                float top_edge = wing_y + 0.24 * (1.0 - ax * 0.62);
+                float scallop = 0.07 * abs(sin(ax * 9.5));
+                float bot_edge = wing_y - 0.14 * (1.0 - ax * 0.45) + scallop;
+                float body = step(length(d * vec2(2.6, 1.8)), 0.36);
+                float wing = step(ax, 1.08) * step(bot_edge, d.y) * step(d.y, top_edge);
+                return clamp(max(body, wing), 0.0, 1.0);
+            }
+
+            void fragment() {
+                vec3 tex = texture(u_window_tex, UV).rgb;
+                float luma = dot(tex, vec3(0.299, 0.587, 0.114));
+
+                // Stage 1: Progressive sky palette shift (A0 cool silver-indigo -> A7 ember-crimson -> A15 apocalyptic blood sky)
+                vec3 silver_grade = tex * vec3(0.96, 1.00, 1.08);
+                vec3 copper_grade = vec3(
+                    pow(tex.r, 0.82) * 1.38 + luma * 0.18,
+                    tex.g * 0.44 + luma * 0.08,
+                    tex.b * 0.36 + luma * 0.06
+                );
+                vec3 crimson_grade = vec3(
+                    pow(luma, 0.72) * 1.42 + tex.r * 0.28,
+                    tex.g * 0.15 + pow(luma, 1.7) * 0.10,
+                    tex.b * 0.17 + pow(luma, 1.8) * 0.12
+                );
+                vec3 col = mix(silver_grade, copper_grade, smoothstep(0.0, 0.52, u_eclipse));
+                col = mix(col, crimson_grade, smoothstep(0.45, 1.0, u_eclipse));
+
+                // Moon coordinates aligned precisely to env_moon_window.png's glowing lunar disc
+                vec2 moon_uv = vec2(0.456, 0.338);
+                vec2 rel = UV - moon_uv;
+                rel.x *= 1.444;
+                float dist = length(rel);
+                float moon_rad = 0.118;
+
+                // Stage 2 (A4..A11): Encroaching lunar umbra shadow gliding across the moon face + copper crescent rim
+                float eclipse_t = smoothstep(0.20, 0.86, u_eclipse);
+                vec2 shadow_off = vec2(mix(0.28, 0.008, eclipse_t), mix(-0.06, 0.0, eclipse_t));
+                float s_dist = length(rel - shadow_off);
+                float umbra_mask = 1.0 - smoothstep(moon_rad * 0.82, moon_rad * 1.04, s_dist);
+                float moon_disc = 1.0 - smoothstep(moon_rad * 0.90, moon_rad * 1.15, dist);
+
+                // Darken the eclipsed lunar interior progressively into a pitch-black core by A12..A15
+                float core_dark = umbra_mask * moon_disc * smoothstep(0.22, 0.88, u_eclipse);
+                col = mix(col, vec3(0.025, 0.004, 0.009), core_dark * mix(0.68, 0.97, smoothstep(0.65, 1.0, u_eclipse)));
+
+                // Fiery blood-eclipse corona & rotating wisps surging brightly at A12..A15!
+                float corona_phase = smoothstep(0.60, 1.0, u_eclipse);
+                float ang = atan(rel.y, rel.x);
+                float wisp = 0.78 + 0.22 * sin(ang * 7.0 + u_time * 1.25) * cos(ang * 4.0 - u_time * 0.85);
+                float ring_core = exp(-pow((dist - moon_rad * 0.96) / 0.024, 2.0));
+                float ring_halo = exp(-pow((dist - moon_rad * 1.12) / 0.115, 2.0));
+                vec3 corona_col = mix(vec3(1.0, 0.30, 0.14), vec3(1.0, 0.12, 0.18), corona_phase);
+                col += corona_col * (ring_core * 1.55 + ring_halo * 0.42) * wisp * corona_phase;
+                // Subtle crimson crescent glow during mid-eclipse A4..A10
+                float crescent_glow = (1.0 - umbra_mask) * moon_disc * smoothstep(0.18, 0.55, u_eclipse) * (1.0 - 0.55 * corona_phase);
+                col += vec3(0.95, 0.20, 0.16) * crescent_glow * 0.48;
+
+                // Stage 2+ (A4..A15): Flapping bat silhouettes wheeling across the moonlit window sky
+                float bat_vis = smoothstep(0.24, 0.42, u_eclipse);
+                if (bat_vis > 0.01) {
+                    float bats = 0.0;
+                    for (int i = 0; i < 4; i++) {
+                        float fi = float(i);
+                        float speed = 0.048 + fi * 0.012;
+                        float bx = fract(0.18 + fi * 0.23 + u_time * speed * (i % 2 == 0 ? 1.0 : -1.0));
+                        float by = 0.22 + fi * 0.068 + 0.025 * sin(u_time * 1.4 + fi * 2.1);
+                        float bscale = 0.016 + mod(fi, 2.0) * 0.007;
+                        bats = max(bats, bat_silhouette(UV, vec2(bx, by), bscale, u_time * 9.5 + fi * 1.9));
+                    }
+                    col = mix(col, vec3(0.02, 0.005, 0.01), bats * bat_vis * 0.88);
+                }
+
+                // Stage 3+ (A8..A15): Flickering distant crimson cathedral spire watchfire beacons along lower horizon
+                float spire_vis = smoothstep(0.48, 0.68, u_eclipse);
+                if (spire_vis > 0.01) {
+                    vec2 b1 = vec2(0.305, 0.725);
+                    vec2 b2 = vec2(0.615, 0.675);
+                    vec2 b3 = vec2(0.735, 0.735);
+                    float f1 = 0.78 + 0.22 * sin(u_time * 6.4 + 0.5);
+                    float f2 = 0.78 + 0.22 * sin(u_time * 7.8 + 2.1);
+                    float f3 = 0.78 + 0.22 * sin(u_time * 5.6 + 4.0);
+                    float beacons = exp(-length((UV - b1) * vec2(1.44, 1.0)) * 52.0) * f1
+                                  + exp(-length((UV - b2) * vec2(1.44, 1.0)) * 46.0) * f2
+                                  + exp(-length((UV - b3) * vec2(1.44, 1.0)) * 56.0) * f3;
+                    col += vec3(1.0, 0.20, 0.14) * beacons * spire_vis * 1.35;
+
+                    // Diagonal drifting scarlet ash & blood-rain streaks across the cold night glass
+                    vec2 ash_uv = vec2(UV.x * 26.0 + UV.y * 5.0, UV.y * 18.0 - u_time * 2.2);
+                    vec2 cell = floor(ash_uv);
+                    vec2 loc = fract(ash_uv) - 0.5;
+                    float rnd = hash12(cell);
+                    float streak = smoothstep(0.11, 0.0, abs(loc.x - (rnd - 0.5) * 0.45))
+                                 * smoothstep(0.32, 0.0, abs(loc.y))
+                                 * step(0.84, rnd);
+                    col += vec3(1.0, 0.24, 0.18) * streak * spire_vis * 0.42;
+                }
+
+                // Stage 4 (A12..A15): Periodic forked crimson cloud lightning & faint arcane border seal runes
+                float storm_vis = smoothstep(0.74, 0.96, u_eclipse);
+                if (storm_vis > 0.01) {
+                    float cycle = fract(u_time * 0.23);
+                    float bolt_flash = (smoothstep(0.0, 0.015, cycle) * (1.0 - smoothstep(0.015, 0.09, cycle)))
+                                     + 0.65 * (smoothstep(0.11, 0.125, cycle) * (1.0 - smoothstep(0.125, 0.19, cycle)));
+                    float bolt_x = 0.68 + 0.028 * sin(UV.y * 28.0 + floor(u_time * 0.23) * 7.0) + 0.014 * cos(UV.y * 62.0);
+                    float bolt = exp(-abs(UV.x - bolt_x) * 165.0) * smoothstep(0.56, 0.14, UV.y);
+                    float cloud_glow = exp(-length((UV - vec2(0.68, 0.26)) * vec2(1.44, 1.0)) * 4.2);
+                    col += vec3(1.0, 0.42, 0.46) * (bolt * 2.1 + cloud_glow * 0.45) * (0.28 + 0.95 * bolt_flash) * storm_vis;
+
+                    // Subtle glowing arcane seal rune filigree hugging the left/right stone jamb borders
+                    float edge_band = smoothstep(0.12, 0.02, min(UV.x, 1.0 - UV.x)) * smoothstep(0.15, 0.35, UV.y) * smoothstep(0.88, 0.72, UV.y);
+                    float rune_pat = smoothstep(0.76, 0.95, abs(sin(UV.y * 44.0) * cos(UV.x * 90.0)));
+                    float rune_pulse = 0.65 + 0.35 * sin(u_time * 2.4 + UV.y * 8.0);
+                    col += vec3(1.0, 0.16, 0.20) * edge_band * rune_pat * rune_pulse * storm_vis * 0.55;
+                }
+
+                ALBEDO = col;
+                EMISSION = col * mix(0.86, 1.18, u_eclipse);
+            }
+            """
+        };
+
+        var mat = new ShaderMaterial { Shader = shader };
+        if (moonTex is not null)
+            mat.SetShaderParameter("u_window_tex", moonTex);
+        mat.SetShaderParameter("u_eclipse", 0.0f);
+        mat.SetShaderParameter("u_time", 0.0f);
+        return mat;
     }
 
     private static ShaderMaterial CreateGothicCurtainMaterial()
@@ -1636,7 +1784,7 @@ public static class GothicStudySceneBuilder
             BaseEmission = 0.18f
         });
 
-        // 5. DIFFICULTY TOGGLE (Normal <-> Blood Moon) -> Cast-Brass Armillary Astrolabe (unified Y = -8.74, ZERO cloth hem clipping!)
+        // 5. BLOOD-MOON ASCENSION ORRERY DIAL (A0..A15) -> Cast-Brass Armillary Astrolabe with 15 Perimeter Jewel Notch Pips!
         var diffPos = new Vector3(10.35f, -8.74f, deskTopZ + 0.18f);
         var diffNode = new Node3D { Name = "MenuArtifact_Difficulty", Position = diffPos };
         root.AddChild(diffNode);
@@ -1675,13 +1823,13 @@ public static class GothicStudySceneBuilder
         };
         diffNode.AddChild(new MeshInstance3D
         {
-            Mesh = new CylinderMesh { TopRadius = 1.15f, BottomRadius = 1.30f, Height = 0.24f, RadialSegments = 32 },
+            Mesh = new CylinderMesh { TopRadius = 1.18f, BottomRadius = 1.32f, Height = 0.24f, RadialSegments = 32 },
             MaterialOverride = astrolabePlinthMat,
             RotationDegrees = new Vector3(90f, 0f, 0f)
         });
         diffNode.AddChild(new MeshInstance3D
         {
-            Mesh = new TorusMesh { InnerRadius = 1.08f, OuterRadius = 1.18f, Rings = 32, RingSegments = 10 },
+            Mesh = new TorusMesh { InnerRadius = 1.08f, OuterRadius = 1.20f, Rings = 32, RingSegments = 10 },
             MaterialOverride = bronzeMat,
             Position = new Vector3(0f, 0f, 0.11f),
             RotationDegrees = new Vector3(90f, 0f, 0f)
@@ -1693,6 +1841,46 @@ public static class GothicStudySceneBuilder
             Position = new Vector3(0f, 0f, 0.13f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
+
+        // 15 sculpted perimeter jewel notch pips arranged clockwise around the brass bezel (A1..A15 ignite sequentially!)
+        var orreryPipMaterials = new List<StandardMaterial3D>(15);
+        var pipBezelMesh = new CylinderMesh { TopRadius = 0.068f, BottomRadius = 0.082f, Height = 0.06f, RadialSegments = 8 };
+        var pipGemMesh = new SphereMesh { Radius = 0.052f, Height = 0.104f, RadialSegments = 8, Rings = 6 };
+        for (var p = 0; p < 15; p++)
+        {
+            var angle = Mathf.DegToRad(90f - p * (360f / 15f));
+            var px = MathF.Cos(angle) * 1.13f;
+            var py = MathF.Sin(angle) * 1.13f;
+            diffNode.AddChild(new MeshInstance3D
+            {
+                Name = $"OrreryPipBezel_{p + 1}",
+                Mesh = pipBezelMesh,
+                MaterialOverride = astrolabePlinthMat,
+                Position = new Vector3(px, py, 0.145f),
+                RotationDegrees = new Vector3(90f, 0f, 0f)
+            });
+
+            var pipMat = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(0.16f, 0.16f, 0.22f),
+                Metallic = 0.25f,
+                Roughness = 0.16f,
+                ClearcoatEnabled = true,
+                Clearcoat = 0.90f,
+                EmissionEnabled = true,
+                Emission = new Color(0.18f, 0.20f, 0.26f),
+                EmissionEnergyMultiplier = 0.05f
+            };
+            orreryPipMaterials.Add(pipMat);
+            diffNode.AddChild(new MeshInstance3D
+            {
+                Name = $"OrreryPipGem_{p + 1}",
+                Mesh = pipGemMesh,
+                MaterialOverride = pipMat,
+                Position = new Vector3(px, py, 0.19f)
+            });
+        }
+
         var outerRingPivot = new Node3D { Name = "AstrolabeOuterRing", Position = new Vector3(0f, 0f, 0.52f) };
         diffNode.AddChild(outerRingPivot);
         outerRingPivot.AddChild(new MeshInstance3D
@@ -1710,12 +1898,45 @@ public static class GothicStudySceneBuilder
             MaterialOverride = bronzeMat,
             RotationDegrees = new Vector3(26f, 35f, 0f)
         });
-        // Translucent faceted crystal moon-sphere enclosing an inner glowing core
+        // Luminous eclipse corona halo ring around the orb (ignites at A10..A15)
+        var orreryCoronaRingMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(1.0f, 0.16f, 0.18f, 0.0f),
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            EmissionEnabled = true,
+            Emission = new Color(1.0f, 0.14f, 0.18f),
+            EmissionEnergyMultiplier = 0.0f
+        };
         innerOrbPivot.AddChild(new MeshInstance3D
         {
-            Mesh = new SphereMesh { Radius = 0.26f, Height = 0.52f, RadialSegments = 12, Rings = 8 },
+            Name = "OrreryCoronaRing",
+            Mesh = new TorusMesh { InnerRadius = 0.27f, OuterRadius = 0.34f, Rings = 28, RingSegments = 8 },
+            MaterialOverride = orreryCoronaRingMat,
+            RotationDegrees = new Vector3(72f, 0f, 0f)
+        });
+        // Translucent faceted crystal moon-sphere enclosing a pitch-obsidian eclipse core (grows at A10..A15!)
+        innerOrbPivot.AddChild(new MeshInstance3D
+        {
+            Mesh = new SphereMesh { Radius = 0.26f, Height = 0.52f, RadialSegments = 16, Rings = 10 },
             MaterialOverride = diffAccent
         });
+        var orreryEclipseCore = new MeshInstance3D
+        {
+            Name = "OrreryEclipseCore",
+            Mesh = new SphereMesh { Radius = 0.22f, Height = 0.44f, RadialSegments = 14, Rings = 8 },
+            MaterialOverride = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(0.02f, 0.006f, 0.012f),
+                Metallic = 0.15f,
+                Roughness = 0.22f,
+                ClearcoatEnabled = true,
+                Clearcoat = 0.85f
+            },
+            Scale = Vector3.One * 0.01f,
+            Visible = false
+        };
+        innerOrbPivot.AddChild(orreryEclipseCore);
         var diffLight = new OmniLight3D
         {
             Position = new Vector3(0f, 0f, 1.85f),
@@ -2396,7 +2617,9 @@ public static class GothicStudySceneBuilder
         };
         root.AddChild(bloodMoonLight);
 
-        return new DiegeticDeskMenuRig(root, artifacts, saveScrolls, scrollRail, centerSignet, bloodMoonLight);
+        return new DiegeticDeskMenuRig(
+            root, artifacts, saveScrolls, scrollRail, centerSignet, bloodMoonLight,
+            orreryPipMaterials, orreryEclipseCore, orreryCoronaRingMat);
     }
 
     private static void BuildBookshelfAlcove(Node3D parent, Vector3 basePos, Material oakMat, Material bronzeMat, int seed)

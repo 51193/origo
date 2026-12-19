@@ -49,11 +49,27 @@ by `Origo.Match3Demo.Logic` (`Match3Balance.cs`) and continuously verified by
      tiers, including Boss poise immunity under spam), and strict in-arena
      knockback clamping (`BossMaxKnockbackRadius` / `MaxKnockbackRadius`).
 
-4. **I4 — Smooth Threat Curves, Weapon/Mercenary Parity & Difficulty Tiers**:
-   - `BattleDifficulty` offers **Normal** (accessible casual Match-3 pacing) and
-     **BloodMoon** (+65% enemy HP, +34% speed, +70% Boss HP, 0.78x spawn
-     interval, 0.75x curse interval, board-size-scaled curse lock caps, and
-     +1/+2 mobs per pack), persisted in `SystemBlackboard`.
+4. **I4 — Smooth Threat Curves, Weapon/Mercenary Parity & Blood-Moon Ascension (A0–A15)**:
+   - Cumulative 16-tier Blood-Moon Ascension (`AscensionProfile`, `A0`–`A15`,
+     persisted via `SystemAscensionKey` with highest-conquered seal tracking in
+     `SystemHighestClearedAscensionKey`) layers Slay-the-Spire-style mechanic
+     modifiers on top of gentle numerical scaling (`A0` baseline → `A15` +48%
+     enemy HP / +53% Boss HP):
+     - `A1` Rising Horde (earlier/denser Elites), `A2` Dimmed Sanctum (Max HP
+       5 → 4), `A3` Spreading Curses (Max Locks +2, 2 pre-locked tiles from
+       Stage 2+), `A4` Greedy Black Market (+15% shop prices, 8g base reroll),
+       `A5` Crimson Tide (faster/larger packs), `A6` Iron Poise (78% Elite KB
+       resistance + 1.6s `-40%` post-knockback armor), `A7` Eclipse Tithe
+       (halved No-Hit gold, 1 shared draft reroll pool), `A8` Double-Sealed
+       Curses (2 seal layers requiring crack → purify), `A9` Blood-Pact
+       Evolution (Lv.5 evolve / Lv.4 w/ Smith + 15% execute below 30% HP),
+       `A10` Bloodstone Corruption (unswappable Bloodstone obstacles shattering
+       for `+3g` & `-1.5s` active skill CD), `A11` Scarlet Frenzy (+45% inner
+       ring sprint + `0.11` Boss DPS cap), `A12` Wax-Sealed Shelf (`+4g` bay
+       unseal fee), `A13` Chromatic Ward Elites (4-color gem shields taking
+       `2.0x` matching break damage + slow), `A14` Cataclysmic Lords (Boss
+       Phase-2 mechanics below 55% HP), `A15` Final Blood Eclipse (Stage 9
+       Double-Lord Encore Trial, no free stage-clear heal).
    - Late-game waves ramp into Vampire-Survivors-style 360-degree monster tides
      (`BattleMaxConcurrentEnemies = 72`, Stage 7–9 quotas `108`–`132`, pack
      sizes up to `13+` / `18` in Endless) with crisp fragile Bat-Fiend swarmers
@@ -84,8 +100,8 @@ Personas, the test suite drives the real `OrigoHost` runtime without mocks:
 - **G1**: Stress build (10x10, 4-color, 12 cascade augments) keeps
   $m_{\text{eff}} \le 0.85$ and $P(D \ge 15) < 5\%$.
 - **G2**: Deadlock shuffle rate under 6 active curse locks stays `< 5%`.
-- **G3 / G5 / G6**: Full-campaign simulations of `Casual` (Normal S1–S4+),
-  `Baseline` (Normal 9-stage victory + bounded gold), `Synergized` (Blood Moon
+- **G3 / G5 / G6**: Full-campaign simulations of `Casual` (A0 S1–S4+),
+  `Baseline` (A0 9-stage victory + bounded gold), `Synergized` (Blood Moon A10
   9-stage victory), and `StressExploit` (bounded gold `<= 1250g` + Dracula TTK
   `>= 2.0s`).
 - **G7**: Lv1 weapon Expected Power per Gold (EPG) stays fair across all 6

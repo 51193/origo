@@ -1,28 +1,50 @@
 using System;
+using System.Collections.Generic;
 
 namespace Origo.Match3Demo.Logic;
 
-/// <summary>Campaign difficulty tier controlling enemy scaling, curse cap, and Boss CC resilience.</summary>
-public enum BattleDifficulty
-{
-    /// <summary>Accessible roguelike mode where casual Match-3 play can clear the 9-stage campaign.</summary>
-    Normal = 0,
+/// <summary>Metadata descriptor for one Blood-Moon Ascension tier (0..15).</summary>
+public sealed record AscensionTierDefinition(
+    int Level,
+    string Code,
+    string NameEn,
+    string SummaryEn);
 
-    /// <summary>Tactical ascension mode requiring weapon evolutions, mercenary synergy, and augment chains.</summary>
-    BloodMoon = 1
-}
-
-/// <summary>Immutable difficulty scaling parameters applied across the 9-stage campaign and Endless mode.</summary>
-public sealed record DifficultyProfile(
-    BattleDifficulty Difficulty,
+/// <summary>
+///     Immutable cumulative scaling and mechanic-modifier profile evaluated for a chosen
+///     Blood-Moon Ascension tier (0..15) across the 9-stage campaign and Endless mode.
+/// </summary>
+public sealed record AscensionProfile(
+    int Ascension,
+    float EclipseIntensity,
     float EnemyHpMultiplier,
     float EnemySpeedMultiplier,
     float BossHpMultiplier,
+    int StartingSanctumHp,
     int MaxLockedTiles,
+    int OpeningLockedTilesPerStage,
+    float ShopPriceMultiplier,
+    int ShopBaseRerollCost,
     float BossFreezeSpeedFactor,
     float BossDpsWindowRatio,
     float SpawnIntervalMultiplier,
-    float CurseIntervalMultiplier);
+    int PackSizeBonus,
+    float CurseIntervalMultiplier,
+    bool EarlyDenseElites,
+    float EliteKnockbackFactor,
+    bool EliteKnockbackPoiseArmor,
+    float NoHitBonusMultiplier,
+    bool SharedDraftReroll,
+    int CurseSealLayers,
+    int WeaponEvolveLevelBonus,
+    bool EvolvedExecuteBonus,
+    bool BloodstoneCorruption,
+    bool ScarletFrenzyNearSanctum,
+    bool WaxSealedShopBay,
+    bool ChromaticWardElites,
+    bool BossPhase2Abilities,
+    bool FinalDoubleLordTrial,
+    bool DisableStageAutoHeal);
 
 /// <summary>
 ///     Authoritative mathematical balance kernel enforcing the five Match3Demo invariants:
@@ -62,8 +84,26 @@ public static class Match3Balance
     /// <summary>Global enemy movement speed multiplier applied while Blood-Moon Eclipse Watch is equipped (-18% slow).</summary>
     public const float EclipseWatchSlowMultiplier = 0.82f;
 
-    /// <summary>Base knockback effectiveness multiplier for Elite enemies (62% knockback resistance).</summary>
+    /// <summary>Base knockback effectiveness multiplier for Elite enemies at Ascension 0..5 (62% resistance).</summary>
     public const float EliteKnockbackResistanceFactor = 0.38f;
+
+    /// <summary>Tightened Elite knockback effectiveness at Ascension 6+ (78% resistance).</summary>
+    public const float Ascension6EliteKnockbackFactor = 0.22f;
+
+    /// <summary>Duration in seconds of Elite Iron Poise damage reduction after taking knockback at Ascension 6+.</summary>
+    public const float EliteKnockbackPoiseDurationSeconds = 1.6f;
+
+    /// <summary>Extra gold fee required to break a blood-wax sealed Black Market shelf bay at Ascension 12+.</summary>
+    public const int WaxSealBreakFee = 4;
+
+    /// <summary>Gold awarded for shattering a Bloodstone obstacle at Ascension 10+.</summary>
+    public const int BloodstoneShatterGold = 3;
+
+    /// <summary>Active skill cooldown reduction in seconds awarded for shattering a Bloodstone at Ascension 10+.</summary>
+    public const float BloodstoneShatterCooldownReduce = 1.5f;
+
+    /// <summary>Inner arena radius below which enemies enter Scarlet Frenzy (+45% speed) at Ascension 11+.</summary>
+    public const float ScarletFrenzyRadius = 2.65f;
 
     /// <summary>Base knockback effectiveness multiplier for Chapter Bosses (88% knockback resistance).</summary>
     public const float BossKnockbackResistanceFactor = 0.12f;
@@ -73,6 +113,41 @@ public static class Match3Balance
 
     /// <summary>Passive per-second decay rate of accumulated knockback adaptation fatigue.</summary>
     public const float KnockbackFatigueDecayPerSecond = 0.14f;
+
+    private static readonly AscensionTierDefinition[] _ascensionTiers =
+    [
+        new(0, "asc_0", "Silver Moon Vigil", "Baseline 9-stage campaign under cold moonlight."),
+        new(1, "asc_1", "Rising Horde", "Elites mix earlier & denser into waves (+6% foe HP)."),
+        new(2, "asc_2", "Dimmed Sanctum", "Starting Sanctum Shield Max HP reduced from 5 to 4."),
+        new(3, "asc_3", "Spreading Curses", "Max Cursed Locks +2; Stages 2+ open with 2 pre-locked tiles."),
+        new(4, "asc_4", "Greedy Black Market", "Black Market prices +15%; reroll starting cost raised to 8g."),
+        new(5, "asc_5", "Crimson Tide", "Faster wave surges, larger packs, and swifter approaching hordes."),
+        new(6, "asc_6", "Iron Poise", "Elites gain 78% knockback resistance & 1.6s -40% armor when knocked back."),
+        new(7, "asc_7", "Eclipse Tithe", "No-Hit gold bonus halved; Augment Draft shares 1 free reroll pool."),
+        new(8, "asc_8", "Double-Sealed Curses", "Enemy Cursed Locks gain 2 seal layers (crack once, purify twice)."),
+        new(9, "asc_9", "Blood-Pact Evolution", "Weapon evolution requires Lv.5 (Lv.4 w/ Smith); evolved hits gain +15% execute."),
+        new(10, "asc_10", "Bloodstone Corruption", "Unswappable Bloodstones spawn mid-stage; shatter nearby for +3g & -1.5s CD."),
+        new(11, "asc_11", "Scarlet Frenzy", "Foes sprint +45% faster near the Sanctum; tighter Boss DPS cap."),
+        new(12, "asc_12", "Wax-Sealed Shelf", "One random Black Market bay is blood-wax sealed (+4g to unseal)."),
+        new(13, "asc_13", "Chromatic Ward Elites", "Elites spawn with colored gem shields (2x break w/ matching gem/merc)."),
+        new(14, "asc_14", "Cataclysmic Lords", "All 3 Chapter Bosses trigger signature Phase-2 mechanics below 55% HP."),
+        new(15, "asc_15", "Final Blood Eclipse", "Stage 9 Double-Lord Endgame Trial after Dracula; no free stage-clear heal.")
+    ];
+
+    private static readonly AscensionProfile[] _profiles = BuildAscensionProfiles();
+
+    /// <summary>Ordered metadata catalog for all 16 Blood-Moon Ascension levels (0..15).</summary>
+    public static IReadOnlyList<AscensionTierDefinition> AllAscensionTiers => _ascensionTiers;
+
+    /// <summary>Clamps any raw persisted integer into the valid Ascension range [0, 15].</summary>
+    public static int ClampAscension(int raw) => Math.Clamp(raw, 0, Match3Keys.MaxAscensionLevel);
+
+    /// <summary>Returns the normalized eclipse intensity in [0, 1] driving progressive crimson visuals.</summary>
+    public static float ComputeEclipseIntensity(int ascension) =>
+        ClampAscension(ascension) / (float)Match3Keys.MaxAscensionLevel;
+
+    /// <summary>Returns the immutable <see cref="AscensionProfile" /> for <paramref name="ascension" /> (0..15).</summary>
+    public static AscensionProfile GetProfile(int ascension) => _profiles[ClampAscension(ascension)];
 
     /// <summary>
     ///     I3: Computes effective knockback distance after applying class resistance (Boss/Elite poise)
@@ -84,7 +159,8 @@ public static class Match3Balance
         bool isBoss,
         bool isElite,
         float currentFatigue,
-        out float updatedFatigue)
+        out float updatedFatigue,
+        int ascension = 0)
     {
         if (rawAmount <= 0f)
         {
@@ -92,11 +168,12 @@ public static class Match3Balance
             return 0f;
         }
 
+        var profile = GetProfile(ascension);
         var fatigue = MathF.Max(0f, currentFatigue);
         var classFactor = isBoss
             ? BossKnockbackResistanceFactor
             : isElite
-                ? EliteKnockbackResistanceFactor
+                ? profile.EliteKnockbackFactor
                 : 1.0f;
 
         float adaptFactor;
@@ -124,42 +201,61 @@ public static class Match3Balance
         return effective;
     }
 
-    private static readonly DifficultyProfile _normalProfile = new(
-        BattleDifficulty.Normal,
-        EnemyHpMultiplier: 1.0f,
-        EnemySpeedMultiplier: 1.05f,
-        BossHpMultiplier: 1.0f,
-        MaxLockedTiles: 6,
-        BossFreezeSpeedFactor: 0.30f,
-        BossDpsWindowRatio: 0.14f,
-        SpawnIntervalMultiplier: 1.0f,
-        CurseIntervalMultiplier: 1.0f);
+    private static AscensionProfile[] BuildAscensionProfiles()
+    {
+        var list = new AscensionProfile[Match3Keys.MaxAscensionLevel + 1];
+        for (var a = 0; a <= Match3Keys.MaxAscensionLevel; a++)
+        {
+            var e = a / (float)Match3Keys.MaxAscensionLevel;
+            var enemyHp = a == 0 ? 1.0f : (1.03f + a * 0.030f);
+            var enemySpeed = a == 0 ? 1.05f : (1.05f + (a >= 5 ? 0.04f : 0f) + a * 0.009f);
+            var bossHp = a == 0 ? 1.0f : (1.035f + a * 0.033f);
+            var spawnMult = a < 5 ? MathF.Max(0.94f, 1.0f - a * 0.015f) : MathF.Max(0.82f, 0.92f - (a - 5) * 0.010f);
+            var curseMult = a >= 8 ? 0.78f : (a >= 3 ? 0.88f : 1.0f);
+            var dpsCap = a >= 11 ? 0.11f : (a >= 5 ? 0.125f : 0.14f);
 
-    private static readonly DifficultyProfile _bloodMoonProfile = new(
-        BattleDifficulty.BloodMoon,
-        EnemyHpMultiplier: 1.65f,
-        EnemySpeedMultiplier: 1.34f,
-        BossHpMultiplier: 1.70f,
-        MaxLockedTiles: 8,
-        BossFreezeSpeedFactor: 0.48f,
-        BossDpsWindowRatio: 0.12f,
-        SpawnIntervalMultiplier: 0.78f,
-        CurseIntervalMultiplier: 0.75f);
+            list[a] = new AscensionProfile(
+                Ascension: a,
+                EclipseIntensity: e,
+                EnemyHpMultiplier: enemyHp,
+                EnemySpeedMultiplier: enemySpeed,
+                BossHpMultiplier: bossHp,
+                StartingSanctumHp: a >= 2 ? 4 : Match3Keys.BattleDefaultSanctumHp,
+                MaxLockedTiles: a >= 3 ? 8 : 6,
+                OpeningLockedTilesPerStage: a >= 3 ? 2 : 0,
+                ShopPriceMultiplier: a >= 4 ? 1.15f : 1.0f,
+                ShopBaseRerollCost: a >= 4 ? 8 : 4,
+                BossFreezeSpeedFactor: Math.Clamp(0.30f + a * 0.014f, 0.30f, 0.51f),
+                BossDpsWindowRatio: dpsCap,
+                SpawnIntervalMultiplier: spawnMult,
+                PackSizeBonus: a >= 12 ? 2 : (a >= 5 ? 1 : 0),
+                CurseIntervalMultiplier: curseMult,
+                EarlyDenseElites: a >= 1,
+                EliteKnockbackFactor: a >= 6 ? Ascension6EliteKnockbackFactor : EliteKnockbackResistanceFactor,
+                EliteKnockbackPoiseArmor: a >= 6,
+                NoHitBonusMultiplier: a >= 7 ? 0.5f : 1.0f,
+                SharedDraftReroll: a >= 7,
+                CurseSealLayers: a >= 8 ? 2 : 1,
+                WeaponEvolveLevelBonus: a >= 9 ? 1 : 0,
+                EvolvedExecuteBonus: a >= 9,
+                BloodstoneCorruption: a >= 10,
+                ScarletFrenzyNearSanctum: a >= 11,
+                WaxSealedShopBay: a >= 12,
+                ChromaticWardElites: a >= 13,
+                BossPhase2Abilities: a >= 14,
+                FinalDoubleLordTrial: a >= 15,
+                DisableStageAutoHeal: a >= 15);
+        }
 
-    /// <summary>Returns the immutable <see cref="DifficultyProfile" /> for <paramref name="difficulty" />.</summary>
-    public static DifficultyProfile GetProfile(BattleDifficulty difficulty) =>
-        difficulty == BattleDifficulty.BloodMoon ? _bloodMoonProfile : _normalProfile;
+        return list;
+    }
 
     /// <summary>
     ///     Computes the maximum simultaneous Cursed Locks permitted on a board of size
     ///     <paramref name="boardSize" />, scaling proportionally when expanded to 9x9 or 10x10.
     /// </summary>
-    public static int ComputeMaxLockedTiles(BattleDifficulty difficulty, int boardSize) =>
-        GetProfile(difficulty).MaxLockedTiles + Math.Max(0, boardSize - Match3Keys.DefaultWidth) * 2;
-
-    /// <summary>Converts a persisted integer difficulty code into a valid <see cref="BattleDifficulty" />.</summary>
-    public static BattleDifficulty ParseDifficulty(int raw) =>
-        raw == (int)BattleDifficulty.BloodMoon ? BattleDifficulty.BloodMoon : BattleDifficulty.Normal;
+    public static int ComputeMaxLockedTiles(int ascension, int boardSize) =>
+        GetProfile(ascension).MaxLockedTiles + Math.Max(0, boardSize - Match3Keys.DefaultWidth) * 2;
 
     /// <summary>
     ///     I1: Exponential fatigue damping for natural special-tile spawns during deep cascades,
@@ -278,11 +374,11 @@ public static class Match3Balance
         return effective;
     }
 
-    /// <summary>I4: Smooth hybrid-exponential stage enemy HP multiplier for <paramref name="stage" />.</summary>
-    public static float StageHpScale(int stage, BattleDifficulty difficulty = BattleDifficulty.Normal)
+    /// <summary>I4: Smooth hybrid-exponential stage enemy HP multiplier for <paramref name="stage" /> and <paramref name="ascension" />.</summary>
+    public static float StageHpScale(int stage, int ascension = 0)
     {
         var exponent = Math.Max(0, stage - 1);
-        return MathF.Pow(1.15f, exponent) * GetProfile(difficulty).EnemyHpMultiplier;
+        return MathF.Pow(1.15f, exponent) * GetProfile(ascension).EnemyHpMultiplier;
     }
 
     /// <summary>I5: Bounded post-stage Match-3 score gold bonus.</summary>

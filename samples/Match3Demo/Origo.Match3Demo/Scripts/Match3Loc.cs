@@ -31,28 +31,38 @@ public static class Match3Loc
         ["menu.prop.resume"] = ("银弩 · 返回当前战局", "RESUME HUNT"),
         ["menu.prop.continue"] = ("猎魔编年史 · 读档", "LOAD CHRONICLE"),
         ["menu.prop.load"] = ("封蜡存档卷轴", "LOAD SAVES"),
-        ["menu.prop.diff.normal"] = ("银月星盘 · 普通", "SILVER MOON · NORMAL"),
-        ["menu.prop.diff.bloodmoon"] = ("血月星盘 · 血月", "BLOOD MOON · TACTICAL"),
+        ["menu.prop.asc_silver"] = ("星盘 · 银月 A0", "ORRERY · A0 SILVER"),
+        ["menu.prop.asc_blood"] = ("血蚀星盘 · A{0}", "ECLIPSE DIAL · A{0}"),
         ["menu.prop.lang"] = ("羊皮手札 · 中文", "FOLIO · ENGLISH"),
         ["menu.prop.quit"] = ("熄灭烛火", "QUIT"),
         ["menu.scroll.1"] = ("封蜡卷轴 · 壹", "ARCHIVE I"),
         ["menu.scroll.2"] = ("封蜡卷轴 · 贰", "ARCHIVE II"),
         ["menu.scroll.3"] = ("封蜡卷轴 · 叁", "ARCHIVE III"),
         ["menu.scroll.unsealed"] = ("空白卷轴", "Unsealed"),
-        ["menu.whisper.idle"] = ("点击书桌上的圣器互动 — 掀开猩红天鹅绒桌布以开启猎魔棋盘", "Click any heirloom on the study desk — lift the crimson velvet shroud to unveil the game box"),
-        ["menu.whisper.start"] = ("【开启新局】掀开绣金猩红桌布，在月光下开启一局全新猎魔征程", "[NEW RUN] Peel back the gold-embroidered velvet shroud and begin a fresh hunt"),
+        ["menu.whisper.idle"] = ("点击书桌上的圣器互动 — 拨动星盘调节 A0–A15 血月蚀度，掀开天鹅绒开启猎魔", "Click any heirloom on the desk — turn the Eclipse Orrery (A0–A15) or lift the shroud to hunt"),
+        ["menu.whisper.start"] = ("【开启新局】掀开绣金猩红桌布，在当前血月蚀度下开启猎魔征程", "[NEW RUN] Peel back the gold-embroidered velvet shroud under the current eclipse tier"),
         ["menu.whisper.resume"] = ("【返回战局】拾起银弩箭矢，无缝回到正在进行的猎魔对局", "[RESUME] Take up the silver bolt and seamlessly return to your active run"),
         ["menu.whisper.continue"] = ("【继续上次进度】翻开皮革编年史，读取最近一次自动/手动存档", "[CONTINUE] Open the leather Chronicle Grimoire to resume your most recent save"),
         ["menu.whisper.continue_empty"] = ("【编年史空白】尚无可用存档记录，请先掀开桌布开始新冒险", "[CHRONICLE EMPTY] No saved hunt recorded yet — lift the shroud to start a new run"),
         ["menu.whisper.load"] = ("【封蜡存档卷轴】展开或收起 3 份封蜡存档卷轴（左键读档 · 右键删除）", "[ARCHIVE SCROLLS] Unfurl the 3 wax-sealed save scrolls (Left-Click Load · Right-Click Delete)"),
-        ["menu.whisper.diff.normal"] = ("【星盘 · 普通模式】当前沐浴在宁静银月之下 — 点击拨动星盘切换至【血月高难】", "[ASTROLABE · NORMAL] Calm silver moonlight — click to turn the astrolabe to Blood Moon"),
-        ["menu.whisper.diff.bloodmoon"] = ("【星盘 · 血月模式】血月当空，诅咒与精英潮水更具挑战 — 点击切换回【普通模式】", "[ASTROLABE · BLOOD MOON] Crimson eclipse rises — fierce curses & elites — click for Normal"),
+        ["menu.whisper.asc"] = ("【血蚀 A{0} · {1}】{2}（左键/滚轮 +1 · 右键 -1）", "[A{0} · {1}] {2} (L-Click/Wheel +1 · R-Click -1)"),
+        ["menu.codex.btn"] = ("❖ 血契总览 (A{0}/15)", "❖ Blood Codex (A{0}/15)"),
+        ["menu.codex.title"] = ("血月蚀度 · 十五重血契典籍", "BLOOD MOON ASCENSION · 15-TIER CODEX"),
+        ["menu.codex.sub"] = ("机制逐级叠加 · 蚀度越高血月越赤红，窗外星象与魔物军团随之异变", "All unlocked tiers stack cumulatively · Deeper eclipses crimson the chamber & evolve foes"),
+        ["menu.codex.cleared"] = ("✦ 已征服", "✦ CONQUERED"),
+        ["menu.codex.active"] = ("◆ 已激活", "◆ ACTIVE"),
+        ["menu.codex.selected"] = ("★ 当前选中", "★ SELECTED"),
+        ["menu.codex.close"] = ("合上血契典籍", "Close Codex"),
+        ["menu.codex.highest"] = ("最高征服记录：A{0}", "Highest Conquered: A{0}"),
+        ["menu.codex.none_cleared"] = ("尚未留下征服印记", "No Conquered Seal Yet"),
         ["menu.whisper.lang"] = ("【羽毛笔手札】点击蘸墨切换界面语言（简体中文 ⇄ English）", "[ILLUMINATED FOLIO] Dip the quill to toggle interface language (English ⇄ 简体中文)"),
         ["menu.whisper.quit"] = ("【熄灭烛火】扣上黄铜熄烛器，合上今夜的猎魔书房", "[SNUFF CANDLE] Lower the brass snuffer to extinguish the study candle and exit"),
         ["menu.whisper.scroll_load"] = ("【左键读取】解开「{0}」封蜡立即继续征程（右键点击可销毁该卷轴）", "[LEFT-CLICK LOAD] Break the wax seal on {0} to resume seamlessly (Right-Click to delete)"),
         ["menu.whisper.scroll_empty"] = ("【空白羊皮卷】{0} 尚无封存记录", "[BLANK PARCHMENT] {0} holds no sealed record yet"),
         ["menu.whisper.scrolls_open"] = ("点击展开的封蜡卷轴载入猎魔存档 — 再次点击左侧卷轴匣收起", "Click an unfurled wax-sealed scroll to load a save — click the scroll rack to close"),
-        ["hud.bloodmoon"] = ("【血月】", "[BLOOD MOON]"),
+        ["hud.ascension"] = ("【血蚀 A{0}】", "[A{0}]"),
+        ["shop.wax_sealed"] = ("◆ 血蜡封印 +{0}g", "◆ Wax Seal +{0}g"),
+        ["draft.shared_reroll"] = ("↻ 共享刷新 ({0})", "↻ Shared ({0})"),
         ["menu.back"] = ("返回主菜单", "Back"),
         ["hud.score"] = ("得分", "SCORE"),
         ["hud.combo"] = ("连击", "COMBO"),
@@ -214,6 +224,36 @@ public static class Match3Loc
         ["merc_nun"] = ("驱魔修女", "翡翠联动 • 圣水减速净化"),
         ["merc_whip"] = ("狂热鞭手", "红宝联动 • 血银长鞭割草")
     };
+
+    private static readonly (string NameZh, string DescZh)[] _ascensionZh =
+    [
+        ("银月守望", "标准 9 关银月巡猎体验，无额外血契惩罚。"),
+        ("躁动兽潮", "精英魔物更早且更密集混入波次（魔物基础生命小幅提升）。"),
+        ("残损圣坛", "开局圣坛护盾上限由 5 降至 4。"),
+        ("蔓延咒锁", "棋盘诅咒锁块上限 +2；自第 2 关起开局预锁 2 格宝石。"),
+        ("贪婪黑市", "黑市商品涨价 15%；商店刷新起始费用由 4g 升至 8g。"),
+        ("绯红狂潮", "波次间隔缩短、怪群数量 +1、全体魔物移速加快。"),
+        ("铁壁霸体", "精英击退抗性提升至 78%，受击退后获得 1.6 秒 -40% 霸体减伤。"),
+        ("血月什一税", "无伤通关金币奖励减半；海克斯三选一改为全局共享 1 次免费刷新。"),
+        ("双重咒印", "女妖与首领施加的诅咒锁块升级为 2 层封印（首消裂解、次消净化）。"),
+        ("血契铸兵", "武器进化门槛提升至 Lv.5（铁匠 Lv.4），但超武对 30% 血以下敌人 +15% 处决伤害。"),
+        ("血石侵蚀", "关卡中途降下不可交换的【血石】障碍；邻消或爆破击碎可获 +3g 与 -1.5 秒技能冷却！"),
+        ("猩红狂怒", "敌人闯入圣坛内圈 1/3 区域时移速飙升 +45%；首领单次爆发承伤上限收紧。"),
+        ("封蜡黑市", "黑市货架每轮随机 1 格被血蜡封印，需额外支付 +4g 启封方可购买。"),
+        ("色盾精英", "精英魔物生成时携带 4 色宝石结界护盾；对应颜色宝石/佣兵造成 2.0× 破盾伤害并减速！"),
+        ("灾厄大领主", "三章大首领血量跌破 55% 时触发专属二阶段机制（蝠群护卫/双层咒印/血月狂涌）。"),
+        ("终末血蚀", "第 9 关击败德古拉后触发【双领主终末试炼】；通关后不再自动免费回血。")
+    ];
+
+    /// <summary>Gets localized (Name, Summary) for Blood-Moon Ascension tier <paramref name="level" /> (0..15).</summary>
+    public static (string Name, string Summary) TrAscension(string lang, int level)
+    {
+        var idx = Match3Balance.ClampAscension(level);
+        var def = Match3Balance.AllAscensionTiers[idx];
+        if (string.Equals(lang, LangEn, StringComparison.OrdinalIgnoreCase))
+            return (def.NameEn, def.SummaryEn);
+        return _ascensionZh[idx];
+    }
 
     /// <summary>Gets localized (Name, Description) for a weapon, accessory, or mercenary.</summary>
     public static (string Name, string Description) TrArsenal(string lang, string id, string fallbackName, string fallbackDesc, bool evolved = false)

@@ -18,14 +18,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `Origo.Match3Demo.Logic.Tests`) showcasing faceted 3D crystal gemstone
   entities with filigree bezels and custom shaders, mouse-follow drag physics,
   score/combo-scaled camera shake and burst VFX, a narrative first-person 3D
-  diegetic Gothic study Main Menu (moonlit cathedral arched window, bookshelves,
-  warm flickering wall sconces (shifting along with the desk chamberstick to
-  crimson ritual flames under Blood Moon), fold-proof double-sided gold-embroidered
-  crimson damask velvet table shroud with hover-arch keyhole reveal, and
-  interactive desk heirlooms for New Run, Resume sculpted mahogany silver
-  crossbow case, Continue Chronicle Grimoire, Load Save unfurling tabletop
-  lectern scrolls, Normal/Blood Moon room-lighting Astrolabe, ZH/EN Illuminated
-  Folio & Quill, and Quit brass candle snuffer) with zero-black-screen velvet
+  diegetic Gothic study Main Menu (moonlit cathedral arched window with a
+  progressive A0–A15 Blood-Eclipse exterior vista shader transitioning from
+  silver moonlight through encroaching lunar eclipse & flapping bats, spire
+  watchfires & scarlet ash rain, to a black-core blood eclipse corona with
+  crimson cloud lightning and arcane border runes, bookshelves, warm flickering
+  wall sconces shifting continuously along with the desk chamberstick to
+  crimson ritual flames as Ascension climbs, fold-proof double-sided
+  gold-embroidered crimson damask velvet table shroud with hover-arch keyhole
+  reveal, and interactive desk heirlooms for New Run, Resume sculpted mahogany
+  silver crossbow case, Continue Chronicle Grimoire, Load Save unfurling
+  tabletop lectern scrolls, a 15-pip 3D Blood-Moon Eclipse Orrery dial with
+  mouse-wheel/click stepping and a scrollable 15-tier Blood Pact Codex showing
+  conquered seals, ZH/EN Illuminated Folio & Quill, and Quit brass candle
+  snuffer) with zero-black-screen velvet
   cloth-peel and forward-leaning Bezier camera-arc transitions into gameplay
   and bilingual ZH/EN localization persisted via `SystemBlackboard`, a top-down
   2D Blood Moon Gothic Sanctum Plaza arena with a central circular Sanctum
@@ -50,8 +56,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   elixir phial, brass compass and coins), rotating cast-brass compass-rose lock
   clasp, mipmapped PBR/GI lighting with Gothic window mullions, billowing
   curtain shadows, a sculpted 3D Gothic mechanical gem dispenser chute along
-  the top board rim with per-column guide teeth and shader slot-emergence
-  clipping, and an organic wandering moonlight board glint light with
+  the top board rim with per-column guide teeth, shader slot-emergence
+  clipping, and per-column emergence-only eclipse-tinted slot lights (lighting
+  strictly the active dispensing columns while passing through the chute lip,
+  shifting smoothly from warm gold at A0 to blood crimson at A15), a
+  non-blocking proximity heavy-eyelids danger cue with natural drooping blur
+  and zero Match-3 board occlusion paired with a dual-contrast silver-shock &
+  arterial-crimson Sanctum hit flash, cumulative 16-tier Blood-Moon Ascension
+  (`A0`–`A15`) with Slay-the-Spire-style mechanic modifiers (A2 4-shield
+  Sanctum, A3 opening pre-locks, A4 +15% shop/8g reroll, A6 Elite Iron Poise,
+  A7 shared draft reroll, A8 2-layer curses, A9 Lv.5 evolve + execute, A10
+  obsidian-crimson Bloodstone obstacles rewarding +3g & -1.5s CD on shatter,
+  A11 inner-ring Scarlet Frenzy, A12 blood-wax sealed shop bay, A13 Chromatic
+  Ward Elites, A14 Boss Phase-2 abilities, and A15 Stage 9 Double-Lord Encore),
+  and an organic wandering moonlight board glint light with
   real-time faceted gem reflections (color-contrast calibrated to cold lunar
   silver-cyan in Blood Moon), a diegetic 4x3 (12-bay) fixed-slot 3D
   Black Market Shop with

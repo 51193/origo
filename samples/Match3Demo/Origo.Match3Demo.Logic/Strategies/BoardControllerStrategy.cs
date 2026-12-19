@@ -290,11 +290,38 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
             spawnMap[sp.Position] = sp;
 
         var grid = BoardStateHelper.BuildGrid(board, out var entityMap);
+        var width = grid.GetLength(0);
+        var height = grid.GetLength(1);
+        var clearSet = new HashSet<CellPos>(clearCells);
+        var shatteredBloodstones = 0;
 
         foreach (var pos in clearCells)
         {
             if (!entityMap.TryGetValue(pos, out var tile))
                 continue;
+
+            if (tile.TryGetData<bool>(Match3Keys.TileBloodstone).value)
+            {
+                shatteredBloodstones++;
+                BoardStateHelper.EmitGemEvent(board, pos.X, pos.Y, "shatter_bloodstone", -1);
+                session.RequestKillEntity(tile.Name);
+                grid[pos.X, pos.Y] = null;
+                continue;
+            }
+
+            if (tile.TryGetData<bool>(Match3Keys.TileLocked).value)
+            {
+                var layers = Math.Max(1, tile.TryGetData<int>(Match3Keys.TileLockLayers).value);
+                if (layers >= 2 && !spawnMap.ContainsKey(pos))
+                {
+                    // A8: Outer curse seal cracks first (2 -> 1); tile stays locked until struck/adjacent-matched again!
+                    tile.SetData(Match3Keys.TileLockLayers, layers - 1);
+                    tile.SetData(Match3Keys.TileClearing, false);
+                    tile.SetData(Match3Keys.TileCleared, false);
+                    BoardStateHelper.EmitGemEvent(board, pos.X, pos.Y, "crack_lock", tile.GetData<int>(Match3Keys.TileColor));
+                    continue;
+                }
+            }
 
             if (spawnMap.TryGetValue(pos, out var specialSpawn))
             {
@@ -304,6 +331,8 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
                 tile.SetData(Match3Keys.TileClearing, false);
                 tile.SetData(Match3Keys.TileCleared, false);
                 tile.SetData(Match3Keys.TileLocked, false);
+                tile.SetData(Match3Keys.TileLockLayers, 0);
+                tile.SetData(Match3Keys.TileBloodstone, false);
                 tile.SetData(Match3Keys.TileFromX, pos.X);
                 tile.SetData(Match3Keys.TileFromY, pos.Y);
                 BoardStateHelper.SyncSpecialStrategy(tile, specialSpawn.Kind);
@@ -314,6 +343,65 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
             {
                 session.RequestKillEntity(tile.Name);
                 grid[pos.X, pos.Y] = null;
+            }
+        }
+
+        // Adjacent-match splash cracks/purifies neighboring Cursed Locks (A8) and shatters neighboring Bloodstones (A10)!
+        var touchedNeighbors = new HashSet<CellPos>();
+        (int Dx, int Dy)[] dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+        foreach (var pos in clearCells)
+        {
+            foreach (var (dx, dy) in dirs)
+            {
+                var nPos = new CellPos(pos.X + dx, pos.Y + dy);
+                if (nPos.X < 0 || nPos.X >= width || nPos.Y < 0 || nPos.Y >= height)
+                    continue;
+                if (clearSet.Contains(nPos) || !touchedNeighbors.Add(nPos))
+                    continue;
+                if (!entityMap.TryGetValue(nPos, out var neighbor) || neighbor.IsPendingKill)
+                    continue;
+
+                if (neighbor.TryGetData<bool>(Match3Keys.TileBloodstone).value)
+                {
+                    shatteredBloodstones++;
+                    BoardStateHelper.EmitGemEvent(board, nPos.X, nPos.Y, "shatter_bloodstone", -1);
+                    session.RequestKillEntity(neighbor.Name);
+                    grid[nPos.X, nPos.Y] = null;
+                }
+                else if (neighbor.TryGetData<bool>(Match3Keys.TileLocked).value)
+                {
+                    var layers = Math.Max(1, neighbor.TryGetData<int>(Match3Keys.TileLockLayers).value);
+                    if (layers >= 2)
+                    {
+                        neighbor.SetData(Match3Keys.TileLockLayers, layers - 1);
+                        BoardStateHelper.EmitGemEvent(board, nPos.X, nPos.Y, "crack_lock", neighbor.GetData<int>(Match3Keys.TileColor));
+                    }
+                    else
+                    {
+                        neighbor.SetData(Match3Keys.TileLocked, false);
+                        neighbor.SetData(Match3Keys.TileLockLayers, 0);
+                        BoardStateHelper.EmitGemEvent(board, nPos.X, nPos.Y, "purify_lock", neighbor.GetData<int>(Match3Keys.TileColor));
+                    }
+                }
+            }
+        }
+
+        if (shatteredBloodstones > 0)
+        {
+            var battle = session.FindByName(Match3Keys.BattleEntityName);
+            if (battle is not null)
+            {
+                battle.SetData(Match3Keys.BattleGold,
+                    battle.TryGetData<int>(Match3Keys.BattleGold).value + shatteredBloodstones * Match3Balance.BloodstoneShatterGold);
+                var skills = AugmentCatalog.DeserializeActiveSkills(
+                    battle.TryGetData<string>(Match3Keys.AugmentsActiveSkillsJson).value);
+                if (skills.Count > 0)
+                {
+                    var cdReduce = shatteredBloodstones * Match3Balance.BloodstoneShatterCooldownReduce;
+                    foreach (var s in skills)
+                        s.CooldownRemaining = Math.Max(0f, s.CooldownRemaining - cdReduce);
+                    battle.SetData(Match3Keys.AugmentsActiveSkillsJson, AugmentCatalog.SerializeActiveSkills(skills));
+                }
             }
         }
 
@@ -412,7 +500,8 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
 
             for (var x = 0; x < width; x++)
                 for (var y = 0; y < height; y++)
-                    if (entityMap.TryGetValue(new CellPos(x, y), out var tile))
+                    if (entityMap.TryGetValue(new CellPos(x, y), out var tile) &&
+                        !tile.TryGetData<bool>(Match3Keys.TileBloodstone).value)
                         tile.SetData(Match3Keys.TileColor, shuffled[x, y]);
 
             board.SetData(Match3Keys.BoardShuffles, board.GetData<int>(Match3Keys.BoardShuffles) + 1);

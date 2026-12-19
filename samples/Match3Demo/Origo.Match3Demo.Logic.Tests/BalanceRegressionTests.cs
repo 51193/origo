@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using Origo.Core;
 using Origo.Core.Abstractions.Entity;
@@ -180,7 +181,7 @@ public sealed class BalanceRegressionTests
         Assert.InRange(mult, 6.0f, 13.0f);
 
         // Leaky-bucket Boss DPS cap prevents single-frame deletion of Dracula (5,200 HP).
-        var dracula = BattleRules.CreateBoss(id: 99, stage: 9, BattleDifficulty.Normal);
+        var dracula = BattleRules.CreateBoss(id: 99, stage: 9, ascension: 0);
         var enemies = new List<BattleEnemyState> { dracula };
         var kills = BattleRules.ApplyDamage(enemies, damage: 10000, out _);
         Assert.Equal(0, kills);
@@ -266,7 +267,7 @@ public sealed class BalanceRegressionTests
         var battle = session.FindByName(Match3Keys.BattleEntityName)!;
         StartBattleWithAugments(battle, ["combo_mastery_1", "combo_frost_nova", "combo_time_dilation"]);
 
-        var boss = BattleRules.CreateBoss(id: 50, stage: 3, BattleDifficulty.Normal);
+        var boss = BattleRules.CreateBoss(id: 50, stage: 3, ascension: 0);
         var startDist = boss.Distance;
         battle.SetData(Match3Keys.BattleEnemiesJson, BattleRules.SerializeEnemies([boss]));
         battle.SetData(Match3Keys.AugmentsFreezeTimer, 3.0f);
@@ -282,27 +283,28 @@ public sealed class BalanceRegressionTests
     }
 
     [Fact]
-    public void EscalatingScrollPricingAndBloodMoonDifficulty_WorkCorrectly()
+    public void EscalatingScrollPricingAndAscensionScaling_WorkCorrectly()
     {
         Assert.Equal(34, Match3Balance.ComputeScrollBaseCost(0));
         Assert.Equal(56, Match3Balance.ComputeScrollBaseCost(1));
         Assert.Equal(78, Match3Balance.ComputeScrollBaseCost(2));
         Assert.Equal(4, ArsenalCatalog.DefaultEvolveLevel);
-        Assert.Equal(10, Match3Balance.ComputeMaxLockedTiles(BattleDifficulty.BloodMoon, 9));
-        Assert.Equal(12, Match3Balance.ComputeMaxLockedTiles(BattleDifficulty.BloodMoon, 10));
+        Assert.Equal(16, Match3Balance.AllAscensionTiers.Count);
+        Assert.Equal(10, Match3Balance.ComputeMaxLockedTiles(ascension: 10, 9));
+        Assert.Equal(12, Match3Balance.ComputeMaxLockedTiles(ascension: 10, 10));
 
         Assert.Equal(1.0f, ArsenalCatalog.DamageMultiplierForCopies(1));
         Assert.Equal(1.70f, ArsenalCatalog.DamageMultiplierForCopies(2));
         Assert.Equal(2.15f, ArsenalCatalog.DamageMultiplierForCopies(3));
         Assert.Equal(2.75f, ArsenalCatalog.DamageMultiplierForCopies(4));
 
-        var normalMob = BattleRules.CreateEnemy(id: 4, stage: 5, difficulty: BattleDifficulty.Normal);
-        var bloodMoonMob = BattleRules.CreateEnemy(id: 4, stage: 5, difficulty: BattleDifficulty.BloodMoon);
-        Assert.True(bloodMoonMob.MaxHp > normalMob.MaxHp * 1.35f);
+        var a0Mob = BattleRules.CreateEnemy(id: 4, stage: 5, ascension: 0);
+        var a15Mob = BattleRules.CreateEnemy(id: 4, stage: 5, ascension: 15);
+        Assert.True(a15Mob.MaxHp > a0Mob.MaxHp * 1.45f);
 
-        var normalBoss = BattleRules.CreateBoss(id: 99, stage: 9, BattleDifficulty.Normal);
-        var bloodMoonBoss = BattleRules.CreateBoss(id: 99, stage: 9, BattleDifficulty.BloodMoon);
-        Assert.True(bloodMoonBoss.MaxHp > normalBoss.MaxHp * 1.45f);
+        var a0Boss = BattleRules.CreateBoss(id: 99, stage: 9, ascension: 0);
+        var a15Boss = BattleRules.CreateBoss(id: 99, stage: 9, ascension: 15);
+        Assert.True(a15Boss.MaxHp > a0Boss.MaxHp * 1.50f);
 
         // Once stageScrollBought == true, RollShopOffers must not offer another hextech_scroll during that shop visit.
         var rng = new Random(7);
@@ -311,6 +313,146 @@ public sealed class BalanceRegressionTests
             var offers = ArsenalCatalog.RollShopOffers([], [], [], [], 3, 5, 5, 1f, max => rng.Next(max), scrollsBought: 1, stageScrollBought: true);
             Assert.DoesNotContain(offers, static o => o.Kind == ShopOfferKind.AugmentScroll);
         }
+    }
+
+    [Fact]
+    public void AscensionTiers_EnforceCoreMechanicRulesAcrossA2ToA15()
+    {
+        // A2: Starting Sanctum HP = 4; A4: Reroll cost = 8, Price x1.15; A9: Evolve bonus +1; A15: Double-Lord & no auto-heal.
+        Assert.Equal(5, Match3Balance.GetProfile(0).StartingSanctumHp);
+        Assert.Equal(4, Match3Balance.GetProfile(2).StartingSanctumHp);
+        Assert.Equal(8, Match3Balance.GetProfile(4).ShopBaseRerollCost);
+        Assert.Equal(2, Match3Balance.GetProfile(8).CurseSealLayers);
+        Assert.Equal(1, Match3Balance.GetProfile(9).WeaponEvolveLevelBonus);
+        Assert.True(Match3Balance.GetProfile(15).FinalDoubleLordTrial);
+        Assert.True(Match3Balance.GetProfile(15).DisableStageAutoHeal);
+
+        // A6: Elite knockback triggers temporary Iron Poise armor (-40% damage taken) and tighter knockback factor.
+        var elite = new BattleEnemyState { Id = 80, Kind = BattleEnemyKind.Golem, Hp = 500, MaxHp = 500, PosX = 3.0f, PosY = 0f, IsElite = true };
+        elite.SyncDistance();
+        BattleRules.KnockbackAll([elite], 1.0f, ascension: 6);
+        Assert.True(elite.PoiseArmorTimer > 1.0f, "A6 Elite must gain Iron Poise armor when knocked back.");
+
+        // A11: Scarlet Frenzy accelerates foes within inner Sanctum ring.
+        var near = new BattleEnemyState { Id = 81, Kind = BattleEnemyKind.Goblin, Hp = 40, MaxHp = 40, PosX = 2.0f, PosY = 0f, Speed = 0.5f };
+        var far = new BattleEnemyState { Id = 82, Kind = BattleEnemyKind.Goblin, Hp = 40, MaxHp = 40, PosX = 5.0f, PosY = 0f, Speed = 0.5f };
+        BattleRules.AdvanceEnemies([near, far], 0.5f, scarletFrenzy: true);
+        Assert.True(near.InFrenzy);
+        Assert.False(far.InFrenzy);
+        Assert.True((2.0f - near.Distance) > (5.0f - far.Distance) * 1.35f);
+
+        // A12: Wax-sealed bay generated when sealOneBay=true.
+        var rng = new Random(19);
+        var sealedOffers = ArsenalCatalog.RollShopOffers([], [], [], [], 3, 4, 4, 1.15f, max => rng.Next(max), sealOneBay: true);
+        Assert.Equal(1, sealedOffers.Count(static o => o.WaxSealed));
+
+        // A13: Chromatic Ward Elite takes 2.0x break damage from matching color vs 0.65x from mismatched color.
+        var wardEliteA = BattleRules.CreateEnemy(id: 12, stage: 5, overrideX: 3.0f, overrideY: 0f, ascension: 13, kindOverride: BattleEnemyKind.Golem);
+        var wardEliteB = BattleRules.CreateEnemy(id: 12, stage: 5, overrideX: 3.0f, overrideY: 0f, ascension: 13, kindOverride: BattleEnemyKind.Golem);
+        Assert.True(wardEliteA.WardColor is >= 0 and <= 3 && wardEliteA.WardHp > 0);
+        var matchColor = wardEliteA.WardColor;
+        var wrongColor = (matchColor + 1) % 4;
+        BattleRules.ApplyDamage([wardEliteA], 60, out _, attackColor: matchColor);
+        BattleRules.ApplyDamage([wardEliteB], 60, out _, attackColor: wrongColor);
+        Assert.True(wardEliteA.WardHp < wardEliteB.WardHp, "Matching gem color must shred Chromatic Ward faster.");
+
+        // A7: Shared draft reroll pool + A10 Bloodstone unswappable + A14 Boss Phase-2 mechanic via live OrigoHost.
+        using var host = CreateBattleHost("ascension-mechanics-e2e");
+        host.Context.State.Blackboard.SystemBlackboard.SetValue(Match3Keys.SystemAscensionKey, 14);
+        var session = host.Runtime.SessionManager.ForegroundSession!;
+        var board = session.FindByName(Match3Keys.BoardEntityName)!;
+        var battle = session.FindByName(Match3Keys.BattleEntityName)!;
+        battle.InvokeStrategy(Match3Keys.BattleResetActive);
+        Assert.Equal(14, battle.GetData<int>(Match3Keys.BattleAscension));
+        Assert.Equal(4, battle.GetData<int>(Match3Keys.BattleSanctumMaxHp));
+        Assert.Equal(1, battle.GetData<int>(Match3Keys.AugmentsRerollsLeft)); // A7 shared 1-reroll pool
+
+        // Pick first augment, then verify A14 Boss Phase-2 spawns Bloodstones/escorts below 55% HP.
+        var choices = AugmentCatalog.DeserializeStringList(battle.GetData<string>(Match3Keys.AugmentsPendingChoicesJson));
+        battle.InvokeStrategy(Match3Keys.AugmentPickActive, JsonSerializer.Serialize(new AugmentPickRequest(choices[0])));
+        var boss = BattleRules.CreateBoss(id: 700, stage: 3, ascension: 14);
+        boss.Hp = (int)(boss.MaxHp * 0.45f);
+        battle.SetData(Match3Keys.BattleEnemiesJson, BattleRules.SerializeEnemies([boss]));
+        host.DriveFrame(0.05);
+
+        Assert.Equal(1, battle.GetData<int>(Match3Keys.BattleBossPhase2Seq));
+        var enemiesAfterPhase2 = BattleRules.DeserializeEnemies(battle.GetData<string>(Match3Keys.BattleEnemiesJson));
+        Assert.True(enemiesAfterPhase2.Count >= 5, "A14 Gargoyle King Phase-2 must summon Bat-Fiend escorts.");
+        var hasBloodstone = session.GetEntities().Any(static e => !e.IsPendingKill && e.TryGetData<bool>(Match3Keys.TileBloodstone).value);
+        Assert.True(hasBloodstone, "A14 Gargoyle King Phase-2 must drop Bloodstone obstacles onto the board.");
+    }
+
+    [Fact]
+    public void Ascension8And10_DoubleLayerCurseCracksAndBloodstoneShattersForGoldAndCd()
+    {
+        using var host = CreateBattleHost("a8-a10-board-test");
+        host.Context.State.Blackboard.SystemBlackboard.SetValue(Match3Keys.SystemAscensionKey, 10);
+        var session = host.Runtime.SessionManager.ForegroundSession!;
+        var board = session.FindByName(Match3Keys.BoardEntityName)!;
+        var battle = session.FindByName(Match3Keys.BattleEntityName)!;
+        StartBattleWithAugments(battle, ["active_shockwave"]);
+        battle.SetData(Match3Keys.BattleGold, 10);
+        battle.SetData(Match3Keys.AugmentsActiveSkillsJson,
+            AugmentCatalog.SerializeActiveSkills([new ActiveSkillSlotState { SkillId = "active_shockwave", CooldownRemaining = 10f, MaxCooldown = 12f }]));
+
+        // Construct a deterministic horizontal 3-match at (0,0)-(2,0) via swapping (2,0) with (2,1),
+        // with an A8 2-layer locked tile adjacent at (1,1) and an A10 Bloodstone adjacent at (0,1)!
+        var tiles = new Dictionary<CellPos, ISndEntity>();
+        foreach (var e in session.GetEntities())
+        {
+            if (e.IsPendingKill || e.TryGetData<string>(Match3Keys.TileKind).value != "tile")
+                continue;
+            tiles[new CellPos(e.GetData<int>(Match3Keys.TileGridX), e.GetData<int>(Match3Keys.TileGridY))] = e;
+            e.SetData(Match3Keys.TileSpecial, (int)SpecialKind.None);
+            e.SetData(Match3Keys.TileLocked, false);
+            e.SetData(Match3Keys.TileLockLayers, 0);
+            e.SetData(Match3Keys.TileBloodstone, false);
+        }
+
+        // Fill checkerboard with colors 2/3 so only our scripted color-0 match fires.
+        for (var x = 0; x < 8; x++)
+        {
+            for (var y = 0; y < 8; y++)
+                tiles[new CellPos(x, y)].SetData(Match3Keys.TileColor, 2 + ((x + y) % 2));
+        }
+
+        tiles[new CellPos(0, 0)].SetData(Match3Keys.TileColor, 0);
+        tiles[new CellPos(1, 0)].SetData(Match3Keys.TileColor, 0);
+        tiles[new CellPos(2, 0)].SetData(Match3Keys.TileColor, 1);
+        tiles[new CellPos(2, 1)].SetData(Match3Keys.TileColor, 0);
+
+        // Place an A10 Bloodstone at (0,1) — verify direct swap with it is rejected!
+        var bloodstoneTile = tiles[new CellPos(0, 1)];
+        bloodstoneTile.SetData(Match3Keys.TileColor, Match3Keys.BloodstoneColor);
+        bloodstoneTile.SetData(Match3Keys.TileBloodstone, true);
+        var blockedSwap = board.InvokeStrategy(Match3Keys.BoardTrySwapActive, JsonSerializer.Serialize(new SwapRequest(0, 1, 0, 0)));
+        Assert.Contains("Bloodstone", blockedSwap?.ToString() ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+
+        // Place an A8 2-layer Cursed Lock at (1,1) adjacent to our match.
+        var doubleLockedTile = tiles[new CellPos(1, 1)];
+        doubleLockedTile.SetData(Match3Keys.TileLocked, true);
+        doubleLockedTile.SetData(Match3Keys.TileLockLayers, 2);
+
+        // Execute the match at (0,0)-(2,0): adjacent (1,1) should crack 2->1 and (0,1) Bloodstone should shatter!
+        var okSwap = board.InvokeStrategy(Match3Keys.BoardTrySwapActive, JsonSerializer.Serialize(new SwapRequest(2, 0, 2, 1)));
+        Assert.Equal("\"ok\"", okSwap?.ToString());
+
+        for (var i = 0; i < 60; i++)
+        {
+            host.DriveFrame(0.05);
+            if (string.Equals(board.GetData<string>(Match3Keys.BoardPhase), Match3Keys.PhaseReady, StringComparison.Ordinal))
+                break;
+        }
+
+        // After 1 adjacent clear, double-locked tile cracked from 2 -> 1 (still locked!).
+        Assert.True(doubleLockedTile.TryGetData<bool>(Match3Keys.TileLocked).value, "A8 2-layer curse should still remain locked after 1 crack.");
+        Assert.Equal(1, doubleLockedTile.TryGetData<int>(Match3Keys.TileLockLayers).value);
+
+        // Bloodstone at (0,1) shattered and awarded +3g and -1.5s active skill cooldown!
+        Assert.True(bloodstoneTile.IsPendingKill || !bloodstoneTile.TryGetData<bool>(Match3Keys.TileBloodstone).value);
+        Assert.True(battle.GetData<int>(Match3Keys.BattleGold) >= 13, "Shattering A10 Bloodstone must award +3 gold.");
+        var skills = AugmentCatalog.DeserializeActiveSkills(battle.TryGetData<string>(Match3Keys.AugmentsActiveSkillsJson).value);
+        Assert.True(skills[0].CooldownRemaining <= 8.51f, $"Shattering A10 Bloodstone must reduce active skill cooldown by 1.5s (actual={skills[0].CooldownRemaining:F2}).");
     }
 
     [Fact]

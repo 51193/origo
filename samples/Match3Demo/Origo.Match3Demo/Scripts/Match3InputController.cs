@@ -262,8 +262,9 @@ public partial class Match3InputController : Node
             return;
         }
 
-        // Clicking a cursed-locked tile triggers tactile iron-chain clank feedback instead of selecting it.
-        if (hitEntity.TryGetData<bool>(Match3Keys.TileLocked).value)
+        // Clicking a cursed-locked tile or A10 Bloodstone obstacle triggers tactile clank feedback instead of selecting it.
+        if (hitEntity.TryGetData<bool>(Match3Keys.TileLocked).value ||
+            hitEntity.TryGetData<bool>(Match3Keys.TileBloodstone).value)
         {
             TileVisualSyncStrategy.TriggerLockClank(hitEntity);
             Match3AudioManager.Play(Match3Sfx.CurseLock, 1.35f);
@@ -388,7 +389,8 @@ public partial class Match3InputController : Node
         {
             BoardStateHelper.BuildGrid(board, out var entityMap);
             if (entityMap.TryGetValue(to, out neighbor))
-                neighborLocked = neighbor.TryGetData<bool>(Match3Keys.TileLocked).value;
+                neighborLocked = neighbor.TryGetData<bool>(Match3Keys.TileLocked).value
+                    || neighbor.TryGetData<bool>(Match3Keys.TileBloodstone).value;
         }
 
         // Clamp drag range: full 1-cell slide toward an unlocked neighbor; stiff resistance against edge/locked tile.

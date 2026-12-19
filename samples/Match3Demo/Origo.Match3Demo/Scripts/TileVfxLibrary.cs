@@ -18,6 +18,7 @@ public static class TileVfxLibrary
     private static Shader? _bombMoltenShader;
     private static Shader? _colorBombShader;
     private static Shader? _cursedLockShader;
+    private static Shader? _bloodstoneShader;
 
     private static readonly Dictionary<string, ShaderMaterial> _materialCache = new(StringComparer.Ordinal);
     private static Vector3 _wanderLightPos = new(0f, 0f, 2.5f);
@@ -164,6 +165,29 @@ public static class TileVfxLibrary
         return mat;
     }
 
+    /// <summary>Returns the cached procedural obsidian-and-blood-vein <see cref="ShaderMaterial" /> for A10 Bloodstones.</summary>
+    public static ShaderMaterial GetBloodstoneShaderMaterial(Texture2D? fallbackTex)
+    {
+        const string key = "gem_bloodstone";
+        if (_materialCache.TryGetValue(key, out var cached))
+            return cached;
+
+        var mat = new ShaderMaterial
+        {
+            Shader = GetBloodstoneShader()
+        };
+        if (fallbackTex is not null)
+            mat.SetShaderParameter("albedo_tex", fallbackTex);
+        mat.SetShaderParameter("u_board_clip_top", _boardClipTop);
+        mat.SetShaderParameter("u_wander_pos", _wanderLightPos);
+        mat.SetShaderParameter("u_wander_strength", _wanderLightStrength);
+        mat.SetShaderParameter("u_wander_color", _wanderLightColor);
+        mat.SetShaderParameter("u_wander_spec_color", _wanderSpecColor);
+
+        _materialCache[key] = mat;
+        return mat;
+    }
+
     /// <summary>
     ///     Configures a lightweight <see cref="CpuParticles3D" /> emitter for the given
     ///     special or locked preset. Passing <c>preset == "none"</c> disables emission.
@@ -274,6 +298,22 @@ public static class TileVfxLibrary
                     new Color(0.68f, 0.28f, 0.98f, 0.0f),
                     new Color(0.56f, 0.18f, 0.88f, 0.72f),
                     new Color(0.24f, 0.06f, 0.42f, 0.0f));
+                break;
+
+            case "bloodstone":
+                particles.Amount = 6;
+                particles.Lifetime = 1.05f;
+                particles.Mesh = GetEmberMesh();
+                particles.EmissionBoxExtents = new Vector3(0.28f * scale, 0.24f * scale, 0.02f);
+                particles.Direction = new Vector3(0f, 1f, 0.10f);
+                particles.Spread = 36f;
+                particles.Gravity = new Vector3(0f, 0.14f * scale, 0f);
+                particles.InitialVelocityMin = 0.06f * scale;
+                particles.InitialVelocityMax = 0.18f * scale;
+                particles.ColorRamp = BuildColorRamp(
+                    new Color(1.0f, 0.22f, 0.18f, 0.0f),
+                    new Color(0.95f, 0.08f, 0.14f, 0.88f),
+                    new Color(0.26f, 0.02f, 0.04f, 0.0f));
                 break;
         }
 
@@ -707,6 +747,7 @@ uniform float u_board_clip_top = 4.82;
 
 instance uniform float tile_seed = 0.0;
 instance uniform float clank_glow = 0.0;
+instance uniform float seal_layers = 1.0;
 
 varying vec3 v_world_pos;
 
@@ -757,8 +798,92 @@ void fragment() {
                   + vec3(0.66, 0.24, 1.0) * (mist * 0.28 * lock_region + clank_glow * 0.35);
 
     vec3 final_col = mix(iron_col, rune_col, clamp(is_rune + lock_region * mist * 0.14, 0.0, 1.0));
+
+    // A8 Double-Sealed Curse reinforcement: blazing blood-crimson twin border frame & fierce scarlet-violet core!
+    if (seal_layers > 1.5) {
+        vec2 p = abs(UV - vec2(0.5));
+        float box_d = max(p.x, p.y);
+        float double_rim = smoothstep(0.36, 0.44, box_d) * (1.0 - smoothstep(0.45, 0.495, box_d));
+        float pulse = 0.78 + 0.22 * sin(TIME * 4.5 + tile_seed * 6.0);
+        final_col = mix(final_col, vec3(1.0, 0.16, 0.30) * (1.15 * pulse), clamp(double_rim * 0.85 + is_rune * 0.42, 0.0, 1.0));
+    }
+
     ALBEDO = final_col;
     ALPHA = tex.a;
+}
+"""
+    };
+
+    private static Shader GetBloodstoneShader() => _bloodstoneShader ??= new Shader
+    {
+        Code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_disabled;
+
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
+uniform vec3 u_wander_pos = vec3(0.0, 0.0, 2.5);
+uniform float u_wander_strength = 0.0;
+uniform vec3 u_wander_color = vec3(0.90, 0.94, 1.0);
+uniform vec3 u_wander_spec_color = vec3(0.94, 0.97, 1.0);
+uniform float u_board_clip_top = 4.82;
+
+instance uniform float tile_seed = 0.0;
+instance uniform float select_boost = 0.0;
+instance uniform float clear_flash = 0.0;
+instance uniform float lock_darken = 0.0;
+
+varying vec3 v_world_pos;
+
+void vertex() {
+    v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+float hash21(vec2 p) {
+    p = fract(p * vec2(127.1, 311.7));
+    p += dot(p, p + 34.23);
+    return fract(p.x * p.y);
+}
+
+void fragment() {
+    if (v_world_pos.y > u_board_clip_top) {
+        discard;
+    }
+
+    // Sculpted jagged octagonal obsidian monolith silhouette (distinct from every rounded/faceted gem!)
+    vec2 p = UV - vec2(0.5);
+    vec2 ap = abs(p);
+    float oct_d = max(max(ap.x, ap.y), (ap.x + ap.y) * 0.72);
+    float jag = 0.022 * sin(atan(p.y, p.x) * 7.0 + tile_seed * 12.0);
+    if (oct_d > 0.455 + jag) {
+        discard;
+    }
+
+    // Faceted volcanic basalt / dark obsidian stone shading
+    float rim = smoothstep(0.32, 0.45, oct_d);
+    float bevel_light = dot(normalize(p + vec2(0.0001)), normalize(vec2(-0.6, -0.7))) * 0.5 + 0.5;
+    float grain = hash21(floor(UV * 36.0)) * 0.08;
+    vec3 stone = mix(vec3(0.08, 0.06, 0.09), vec3(0.22, 0.16, 0.20), bevel_light * (1.0 - rim * 0.65)) + grain;
+
+    // Glowing arterial-crimson magma fissure veins crisscrossing the obsidian rock + cracked heart core!
+    float crack1 = exp(-abs(p.x * 1.4 + p.y * 0.9 + 0.08 * sin(p.y * 18.0 + tile_seed * 8.0)) * 34.0);
+    float crack2 = exp(-abs(p.x * 0.7 - p.y * 1.5 + 0.07 * cos(p.x * 16.0 - tile_seed * 5.0)) * 32.0);
+    float core = exp(-length(p) * 9.5);
+    float veins = clamp(max(crack1, crack2) + core * 0.85, 0.0, 1.0) * (1.0 - smoothstep(0.37, 0.45, oct_d));
+    float pulse = 0.78 + 0.22 * sin(TIME * 3.8 + tile_seed * 9.0);
+
+    // Antique cracked iron rim clamp framing the unswappable obstacle
+    float clamp_rim = smoothstep(0.38, 0.43, oct_d) * (1.0 - smoothstep(0.44, 0.46, oct_d));
+    vec3 col = mix(stone, vec3(0.32, 0.24, 0.22), clamp_rim * 0.85);
+    vec3 vein_col = mix(vec3(0.88, 0.06, 0.10), vec3(1.0, 0.54, 0.22), core * 0.72) * pulse;
+    col = mix(col, vein_col, veins * 0.85);
+
+    float chute_ao = smoothstep(u_board_clip_top, u_board_clip_top - 0.34, v_world_pos.y);
+    vec3 emit = vein_col * (veins * 1.15) + vec3(1.0, 0.84, 0.42) * (clear_flash * 1.2);
+    ALBEDO = col * mix(0.32, 1.0, chute_ao);
+    EMISSION = emit * mix(0.28, 1.0, chute_ao);
+    ROUGHNESS = 0.68;
+    METALLIC = 0.22;
+    SPECULAR = 0.28;
 }
 """
     };
