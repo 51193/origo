@@ -449,88 +449,23 @@ public partial class BattleArenaRenderer : Node
             }
         }
 
-        var bossWorldPos = activeBoss is not null
-            ? KeepClearOfCornerBraziers(ArenaToWorld(activeBoss.PosX, activeBoss.PosY))
-            : Vector3.Zero;
-
-        // Six lightweight cosmetic crowd-separation passes (presentation-only!) so:
-        //  - A13 Shielded Elites NEVER stack/interpenetrate into a tangled pile
-        //  - Deployed Mercenaries & Stage Boss ALWAYS have crisp breathing room
-        //  - Upper enemies & bats stay cleanly clear below the dedicated Top-of-Plaza Boss Bar
+        // Zero inter-enemy crowd collision: monsters stream smoothly inward as a genuine horde without
+        // squeezing or flinging each other across the arena when crowds swell or neighbors die.
+        // Apply only a tiny static per-enemy micro-offset (prevents exact pixel overlap on identical spawns)
+        // plus gentle corner-brazier and arena-margin clearance.
         var bossExtraHeadroom = hasBossAlive ? 0.66f : 0f;
-        for (var pass = 0; pass < 6; pass++)
+        for (var i = 0; i < enemies.Count; i++)
         {
-            for (var i = 0; i < enemies.Count; i++)
+            var st = enemies[i];
+            var p = targetPositions[i];
+            if (!st.IsBoss)
             {
-                var st = enemies[i];
-                if (st.IsBoss)
-                    continue;
-
-                var p = targetPositions[i];
-
-                // Keep non-boss undead visually clear of the Stage Boss silhouette so the Boss commands focal authority!
-                if (hasBossAlive)
-                {
-                    var bx = p.X - bossWorldPos.X;
-                    var by = p.Y - bossWorldPos.Y;
-                    var bd = MathF.Sqrt(bx * bx + by * by);
-                    var bossClear = st.IsElite ? 1.48f : 1.24f;
-                    if (bd < bossClear)
-                    {
-                        var inv = bd > 0.001f ? 1f / bd : 1f;
-                        var nx = bd > 0.001f ? bx * inv : MathF.Cos(st.Id * 1.7f);
-                        var ny = bd > 0.001f ? by * inv : MathF.Sin(st.Id * 1.7f);
-                        p = new Vector3(bossWorldPos.X + nx * bossClear, bossWorldPos.Y + ny * bossClear, p.Z);
-                    }
-                }
-
-                // Give deployed Mercenaries generous breathing room so their painted figurines (especially Blue Crossbowman!) NEVER get crowded by gargoyles!
-                if (st.Distance > 1.25f)
-                {
-                    var mercClear = st.IsElite ? 1.38f : 1.02f;
-                    foreach (var mv in _mercVisuals)
-                    {
-                        var mx = p.X - mv.BasePosition.X;
-                        var my = p.Y - mv.BasePosition.Y;
-                        var md = MathF.Sqrt(mx * mx + my * my);
-                        if (md < mercClear)
-                        {
-                            var inv = md > 0.001f ? 1f / md : 1f;
-                            var nx = md > 0.001f ? mx * inv : MathF.Cos(st.Id * 2.1f);
-                            var ny = md > 0.001f ? my * inv : MathF.Sin(st.Id * 2.1f);
-                            p = new Vector3(mv.BasePosition.X + nx * mercClear, mv.BasePosition.Y + ny * mercClear, p.Z);
-                        }
-                    }
-                }
-
-                // Strong Elite-vs-Elite separation guarantees EVERY A13 Chromatic Ward Shield reads as a distinct, isolated silhouette!
-                for (var j = i + 1; j < enemies.Count; j++)
-                {
-                    var other = enemies[j];
-                    if (other.IsBoss)
-                        continue;
-
-                    var minSep = (st.IsElite && other.IsElite)
-                        ? 1.54f
-                        : (st.IsElite || other.IsElite ? 0.86f : 0.48f);
-                    var dx = p.X - targetPositions[j].X;
-                    var dy = p.Y - targetPositions[j].Y;
-                    var distSq = dx * dx + dy * dy;
-                    if (distSq < minSep * minSep)
-                    {
-                        var dist = MathF.Sqrt(distSq);
-                        var nx = dist > 0.001f ? dx / dist : MathF.Cos((st.Id + other.Id) * 1.3f);
-                        var ny = dist > 0.001f ? dy / dist : MathF.Sin((st.Id + other.Id) * 1.3f);
-                        var push = (minSep - dist) * 0.56f;
-                        p = new Vector3(p.X + nx * push, p.Y + ny * push, p.Z);
-                        targetPositions[j] = KeepClearOfCornerBraziers(
-                            new Vector3(targetPositions[j].X - nx * push, targetPositions[j].Y - ny * push, targetPositions[j].Z),
-                            extraNorthHeadroom: bossExtraHeadroom);
-                    }
-                }
-
-                targetPositions[i] = KeepClearOfCornerBraziers(p, extraNorthHeadroom: bossExtraHeadroom);
+                var ang = st.Id * 2.399963f; // Golden-angle deterministic spread
+                var r = 0.045f + (st.Id % 5) * 0.012f;
+                p = new Vector3(p.X + MathF.Cos(ang) * r, p.Y + MathF.Sin(ang) * r, p.Z);
             }
+
+            targetPositions[i] = KeepClearOfCornerBraziers(p, extraNorthHeadroom: st.IsBoss ? 0f : bossExtraHeadroom);
         }
 
         // Update dedicated Top-of-Plaza Boss Health Bar cleanly
@@ -586,15 +521,15 @@ public partial class BattleArenaRenderer : Node
 
             vis.HitFlash = MathF.Max(0f, vis.HitFlash - dt * 5.8f);
 
-            // Sub-stepped damped spring (unconditionally stable even across >80ms frame hitches or disk saves!)
+            // Sub-stepped critically damped spring (smooth, zero overshoot or bouncy flinging across dense hordes!)
             var remDt = dt;
             while (remDt > 0.0001f)
             {
                 var stepDt = MathF.Min(remDt, 0.016f);
-                var accX = (targetPos.X - vis.VisualX) * 115f - vis.VisualVelX * 16f;
-                var accY = (targetPos.Y - vis.VisualY) * 115f - vis.VisualVelY * 16f;
-                vis.VisualVelX = Mathf.Clamp(vis.VisualVelX + accX * stepDt, -18f, 18f);
-                vis.VisualVelY = Mathf.Clamp(vis.VisualVelY + accY * stepDt, -18f, 18f);
+                var accX = (targetPos.X - vis.VisualX) * 72f - vis.VisualVelX * 17.0f;
+                var accY = (targetPos.Y - vis.VisualY) * 72f - vis.VisualVelY * 17.0f;
+                vis.VisualVelX = Mathf.Clamp(vis.VisualVelX + accX * stepDt, -10f, 10f);
+                vis.VisualVelY = Mathf.Clamp(vis.VisualVelY + accY * stepDt, -10f, 10f);
                 vis.VisualX += vis.VisualVelX * stepDt;
                 vis.VisualY += vis.VisualVelY * stepDt;
                 remDt -= stepDt;
@@ -673,7 +608,7 @@ public partial class BattleArenaRenderer : Node
                 }
             }
 
-            var enemyZOffset = state.IsBoss ? 0.16f : (state.IsElite ? 0.05f : -0.02f);
+            var enemyZOffset = (state.IsBoss ? 0.16f : (state.IsElite ? 0.05f : -0.02f)) + (state.Id % 9) * 0.0022f;
             vis.Rig.Root.Position = new Vector3(vis.VisualX, vis.VisualY + bobY, vis.VisualZ + enemyZOffset);
             vis.Rig.Sprite.Scale = Vector3.One;
             // Enemy sprites are authored facing LEFT; flip when on the left side so all enemies face inward toward (0,0).
@@ -1779,9 +1714,9 @@ public partial class BattleArenaRenderer : Node
 
     private static Vector3 KeepClearOfCornerBraziers(Vector3 worldPos, float extraNorthHeadroom = 0f)
     {
-        // Generous exclusion zone around all 4 lit corner braziers so even large Elite Gargoyles & HP bars never touch the fire bowls!
+        // Tight physical fire-bowl clearance around the 4 corner braziers with smooth radial slide (never teleports mobs to one point!)
         var cornerOffset = _plazaSize * 0.381f;
-        const float safeRadius = 1.54f;
+        const float safeRadius = 0.80f;
         float[] sx = [-1f, 1f];
         float[] sy = [-1f, 1f];
         foreach (var xSign in sx)
@@ -1795,11 +1730,24 @@ public partial class BattleArenaRenderer : Node
                 var distSq = dx * dx + dy * dy;
                 if (distSq < safeRadius * safeRadius)
                 {
-                    // Push cleanly inward toward the plaza center along the diagonal away from the brazier flame
-                    var toCenterX = _plazaCenterX - bx;
-                    var toCenterY = _plazaCenterY - by;
-                    var len = MathF.Max(0.01f, MathF.Sqrt(toCenterX * toCenterX + toCenterY * toCenterY));
-                    worldPos = new Vector3(bx + (toCenterX / len) * safeRadius, by + (toCenterY / len) * safeRadius, worldPos.Z);
+                    var dist = MathF.Sqrt(distSq);
+                    float nx;
+                    float ny;
+                    if (dist > 0.001f)
+                    {
+                        nx = dx / dist;
+                        ny = dy / dist;
+                    }
+                    else
+                    {
+                        var toCenterX = _plazaCenterX - bx;
+                        var toCenterY = _plazaCenterY - by;
+                        var len = MathF.Max(0.01f, MathF.Sqrt(toCenterX * toCenterX + toCenterY * toCenterY));
+                        nx = toCenterX / len;
+                        ny = toCenterY / len;
+                    }
+
+                    worldPos = new Vector3(bx + nx * safeRadius, by + ny * safeRadius, worldPos.Z);
                 }
             }
         }

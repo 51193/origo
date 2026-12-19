@@ -50,7 +50,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   late-game Vampire-Survivors-style undead monster tides (up to 72 concurrent
   foes, tempo-calibrated at 0.68x movement speed with proportionally scaled
   hero/arsenal damage and measured visual gait/projectile pacing for generous
-  Match-3 reaction space, cosmetic crowd-separation and greedy HP-bar de-overlap
+  Match-3 reaction space, zero-collision smooth horde flow with golden-angle
+  micro-spread, critically damped springs, and greedy HP-bar de-overlap
   keeping mercenaries, bosses, and shields cleanly legible) mixed with
   knockback-resistant Elites, knockback-adapting swarms, and 3 in-arena-clamped
   Chapter Bosses featuring rotating imperial blood-gold occult floor sigils and
@@ -83,9 +84,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   clipping, and per-column emergence-only eclipse-tinted slot lights (lighting
   strictly the active dispensing columns while passing through the chute lip,
   shifting smoothly from warm gold at A0 to blood crimson at A15), a
-  non-blocking proximity heavy-eyelids danger cue with natural drooping blur
-  and zero Match-3 board occlusion paired with a saturated radial arterial-
-  crimson Sanctum hit flash, cumulative 16-tier Blood-Moon Ascension
+  non-blocking proximity heavy-eyelids danger cue featuring curved optically
+  defocused upper/lower eyelash shadows sweeping inward toward screen center
+  plus drowsy double-vision and trailing afterimage ghosting paired with a
+  saturated radial arterial-crimson Sanctum hit flash, cumulative 16-tier
+  Blood-Moon Ascension
   (`A0`–`A15`) with Slay-the-Spire-style mechanic modifiers (A2 4-shield
   Sanctum, A3 opening pre-locks, A4 +15% shop/8g reroll, A6 Elite Iron Poise,
   A7 shared draft reroll, A8 2-layer wrought-iron & amethyst curses, A9 Lv.5
