@@ -17,6 +17,12 @@ namespace Origo.Core.Abstractions.Entity;
 internal interface IEntityLifecycle
 {
     /// <summary>
+    ///     Whether this entity has completed teardown (or been released by its
+    ///     adapter manager) and must no longer accept observer bindings.
+    /// </summary>
+    bool IsTornDown { get; }
+
+    /// <summary>
     ///     Phase 1: Recover entity data, nodes, and all strategies
     ///     (EntityStrategy + ActiveStrategy) from metadata without firing hooks.
     /// </summary>

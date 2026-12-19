@@ -122,9 +122,8 @@ public class GodotDirectoryOperationsIntegrationTests
 
         GodotDirectoryOperations.DeleteRecursive(dir);
 
-        // The container itself is removed whenever the engine does not hold an
-        // open handle (headless / exported game); only an fd-holding process
-        // (e.g. the editor) leaves an empty container behind.
+        // DeleteRecursive removes both directory contents and the container itself
+        // (throwing IOException fail-fast if the container cannot be removed).
         IntegrationTestRunner.Assert(
             !GodotDirectoryOperations.Exists(dir),
             "Directory container should be removed after DeleteRecursive.");
@@ -191,5 +190,26 @@ public class GodotDirectoryOperationsIntegrationTests
         GodotDirectoryOperations.DeleteRecursive(dir);
         using var da = DirAccess.Open("user://");
         da!.Remove("test_dir_hidden_enum");
+    }
+
+    [IntegrationTest(Description = "DeleteRecursive removes a single-segment relative directory and its contents")]
+    public void DeleteRecursive_SingleSegmentRelativePath_RemovesDirectory()
+    {
+        var dir = $"origo_single_seg_del_{System.Guid.NewGuid():N}";
+        GodotDirectoryOperations.Create(dir);
+        try
+        {
+            GodotFileOperations.WriteAllText($"{dir}/probe.txt", "ok", overwrite: true);
+            GodotDirectoryOperations.DeleteRecursive(dir);
+
+            IntegrationTestRunner.Assert(
+                !GodotDirectoryOperations.Exists(dir),
+                "Single-segment relative directory container should be removed after DeleteRecursive.");
+        }
+        finally
+        {
+            if (System.IO.Directory.Exists(dir))
+                System.IO.Directory.Delete(dir, recursive: true);
+        }
     }
 }

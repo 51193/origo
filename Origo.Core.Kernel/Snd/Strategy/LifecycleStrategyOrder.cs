@@ -11,7 +11,12 @@ namespace Origo.Core.Snd.Strategy;
 /// </summary>
 internal static class LifecycleStrategyOrder
 {
-    internal sealed record Declaration(bool IsLifecycle, string[] Before, string[] After);
+    internal sealed record Declaration(bool IsLifecycle, int Phase, string[] Before, string[] After);
+
+    internal readonly record struct CompiledOrder(
+        Dictionary<string, int> Order,
+        Dictionary<string, int> Phases,
+        int[] DistinctPhases);
 
     internal static Declaration ReadDeclaration(Type type, StrategyIndexAttribute attribute, string index)
     {
@@ -20,9 +25,10 @@ internal static class LifecycleStrategyOrder
         var before = ValidateIndices(attribute.Before, index, nameof(attribute.Before));
         var after = ValidateIndices(attribute.After, index, nameof(attribute.After));
         var isLifecycle = typeof(LifecycleStrategyBase).IsAssignableFrom(type);
-        if (!isLifecycle && (before.Length > 0 || after.Length > 0))
-            throw new InvalidOperationException($"Strategy '{index}' is not a lifecycle strategy and cannot declare ordering constraints.");
-        return new Declaration(isLifecycle, before, after);
+        if (!isLifecycle && (before.Length > 0 || after.Length > 0 || attribute.Phase != 0))
+            throw new InvalidOperationException(
+                $"Strategy '{index}' is not a lifecycle strategy and cannot declare ordering constraints or a non-zero Phase.");
+        return new Declaration(isLifecycle, attribute.Phase, before, after);
     }
 
     private static string[] ValidateIndices(string[] indices, string owner, string relation)
@@ -39,26 +45,37 @@ internal static class LifecycleStrategyOrder
         return [.. indices.Distinct(StringComparer.Ordinal)];
     }
 
-    internal static Dictionary<string, int> Build(IReadOnlyDictionary<string, Declaration> declarations)
+    internal static CompiledOrder Build(IReadOnlyDictionary<string, Declaration> declarations)
     {
         var edges = new Dictionary<string, SortedSet<string>>(StringComparer.Ordinal);
         var incoming = new Dictionary<string, int>(StringComparer.Ordinal);
+        var phases = new Dictionary<string, int>(StringComparer.Ordinal);
+        var distinctPhases = new SortedSet<int>();
         foreach (var (index, declaration) in declarations)
             if (declaration.IsLifecycle)
             {
                 edges.Add(index, new SortedSet<string>(StringComparer.Ordinal));
                 incoming.Add(index, 0);
+                phases.Add(index, declaration.Phase);
+                distinctPhases.Add(declaration.Phase);
             }
 
         foreach (var (index, declaration) in declarations.OrderBy(pair => pair.Key, StringComparer.Ordinal))
         {
             foreach (var target in declaration.Before)
-                AddEdge(index, target, index, target);
+                AddEdge(index, target, index, target, declaration.Phase);
             foreach (var target in declaration.After)
-                AddEdge(target, index, index, target);
+                AddEdge(target, index, index, target, declaration.Phase);
         }
 
-        var ready = new SortedSet<string>(incoming.Where(pair => pair.Value == 0).Select(pair => pair.Key), StringComparer.Ordinal);
+        var comparer = Comparer<string>.Create((a, b) =>
+        {
+            var phaseCmp = phases[a].CompareTo(phases[b]);
+            return phaseCmp != 0 ? phaseCmp : StringComparer.Ordinal.Compare(a, b);
+        });
+        var ready = new SortedSet<string>(
+            incoming.Where(pair => pair.Value == 0).Select(pair => pair.Key),
+            comparer);
         var order = new Dictionary<string, int>(StringComparer.Ordinal);
         while (ready.Count > 0)
         {
@@ -71,14 +88,18 @@ internal static class LifecycleStrategyOrder
         }
         if (order.Count != edges.Count)
             throw new InvalidOperationException($"Lifecycle strategy ordering cycle: {FindCycle(edges)}.");
-        return order;
+        return new CompiledOrder(order, phases, [.. distinctPhases]);
 
-        void AddEdge(string from, string to, string owner, string target)
+        void AddEdge(string from, string to, string owner, string target, int ownerPhase)
         {
             if (!declarations.TryGetValue(target, out var referenced))
                 throw new InvalidOperationException($"Lifecycle strategy '{owner}' references unregistered ordering target '{target}'.");
             if (!referenced.IsLifecycle)
                 throw new InvalidOperationException($"Lifecycle strategy '{owner}' references non-lifecycle ordering target '{target}'.");
+            if (referenced.Phase != ownerPhase)
+                throw new InvalidOperationException(
+                    $"Lifecycle strategy '{owner}' (Phase={ownerPhase}) cannot declare Before/After ordering against " +
+                    $"'{target}' (Phase={referenced.Phase}). Use Phase for cross-phase ordering and Before/After only within the same phase.");
             if (edges[from].Add(to))
                 incoming[to]++;
         }

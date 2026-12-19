@@ -1,8 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.ExceptionServices;
 using System.Threading;
+using Origo.Core.Abstractions.Logging;
 using Origo.Core.Abstractions.Snd;
+using Origo.Core.DataSource;
+using Origo.Core.Logging;
 using Origo.Core.Save;
 using Origo.Core.Save.Meta;
 using Origo.Core.Save.Storage;
@@ -17,6 +21,66 @@ namespace Origo.Core.Snd.Companions;
 internal sealed class SndContextSaveOperations(SndContext owner) : ISndSaveOperations
 {
     private long _lastAutoSaveId;
+
+    /// <inheritdoc/>
+    public event Action<string>? SaveCompleted;
+
+    /// <inheritdoc/>
+    public event Action<string>? LoadCompleted;
+
+    internal void NotifySaveCompleted(string saveId)
+    {
+        List<Exception>? failures = null;
+        owner.BeginCompletionNotification();
+        try
+        {
+            CollectCompletionHandlers(SaveCompleted, nameof(SaveCompleted), saveId, ref failures);
+        }
+        finally
+        {
+            owner.EndCompletionNotification();
+        }
+        ThrowCollectedFailures(nameof(SaveCompleted), failures);
+    }
+
+    internal void CollectLoadCompleted(string saveId, ref List<Exception>? failures) =>
+        CollectCompletionHandlers(LoadCompleted, nameof(LoadCompleted), saveId, ref failures);
+
+    private void CollectCompletionHandlers(
+        Action<string>? handlers, string eventName, string saveId, ref List<Exception>? failures)
+    {
+        if (handlers is null)
+            return;
+
+        foreach (var entry in handlers.GetInvocationList())
+        {
+            try
+            {
+                ((Action<string>)entry)(saveId);
+            }
+            catch (Exception ex)
+            {
+                failures ??= [];
+                failures.Add(ex);
+                owner.Runtime.Logger.Log(LogLevel.Warning, nameof(SndContextSaveOperations),
+                    new LogMessageBuilder()
+                        .AddContext("event", eventName)
+                        .AddContext("saveId", saveId)
+                        .Build($"{eventName} subscriber failed: {ex.Message}"));
+            }
+        }
+    }
+
+    private static void ThrowCollectedFailures(string eventName, List<Exception>? failures)
+    {
+        if (failures is null || failures.Count == 0)
+            return;
+        if (failures.Count == 1)
+            ExceptionDispatchInfo.Capture(failures[0]).Throw();
+        throw new AggregateException(
+            $"Multiple subscribers ({failures.Count}) threw exceptions during {eventName}.",
+            failures);
+    }
 
     private void EnsureNoCaseVariantSlot(string saveId)
     {
@@ -82,8 +146,9 @@ internal sealed class SndContextSaveOperations(SndContext owner) : ISndSaveOpera
         SavePathLayout.ValidateSaveId(saveId, nameof(saveId));
         EnsureNoCaseVariantSlot(saveId);
 
-        owner.EnqueueTrackedSystemDeferred(() =>
-            owner.SetProgressRun(owner.LoadOrContinueStrict(saveId)));
+        owner.EnqueueTrackedSystemDeferred(
+            () => owner.LoadOrContinueStrict(saveId),
+            () => owner.NotifyLoadSucceeded(saveId));
     }
 
     /// <inheritdoc/>
@@ -97,25 +162,57 @@ internal sealed class SndContextSaveOperations(SndContext owner) : ISndSaveOpera
         {
             owner.BeginWorkflow();
             SaveGamePayload? payload = null;
+            ExtraDirectoryTransaction? extraTx = null;
+            var wroteToCurrent = false;
+            var committed = false;
             try
             {
                 var progressRun = owner.EnsureProgressRun();
-                var metaContext = progressRun.BuildSaveMetaContext(newSaveId);
-                var mergedMeta = SaveMetaMerger.Merge(
-                    owner._saveMetaContributors, in metaContext);
-                payload = progressRun.BuildSavePayload(newSaveId, mergedMeta);
-                owner.StorageService.WriteSavePayloadToCurrentThenSnapshot(
-                    payload, newSaveId, owner.Runtime.Logger);
+                extraTx = ExtraDirectoryTransaction.Begin(
+                    owner.StorageService, owner.ArchiveFileAccess, owner.Runtime.Logger);
+                payload = progressRun.BuildSavePayload(newSaveId, owner._saveMetaContributors);
+                if (owner.StorageService is DefaultSaveStorageService defaultStorage)
+                {
+                    defaultStorage.WriteSavePayloadToCurrentThenSnapshot(
+                        payload,
+                        newSaveId,
+                        owner.Runtime.Logger,
+                        out wroteToCurrent,
+                        skipPendingExtraRecovery: extraTx is not null,
+                        onWriteStarted: extraTx is not null ? extraTx.DisarmRollbackMarker : null);
+                }
+                else
+                {
+                    owner.StorageService.WriteSavePayloadToCurrentThenSnapshot(
+                        payload, newSaveId, owner.Runtime.Logger);
+                }
+
+                // Disarm the extra-directory rollback marker BEFORE marking the
+                // save committed. On non-skip saves WriteToCurrent already
+                // disarmed it; on idempotent-skip saves WriteToCurrent never ran,
+                // so a delete failure here must fail fast rather than firing
+                // SaveCompleted while an armed rollback marker remains on disk.
+                extraTx?.DisarmRollbackMarker();
+
+                // Mark committed immediately once the snapshot/skip succeeded
+                // and the rollback marker is gone: any later failure in backup
+                // cleanup or SetActiveSaveSlot must never roll back current/extra/.
+                committed = true;
+                extraTx?.Commit(owner.Runtime.Logger);
+
                 progressRun.SetSaveId(newSaveId);
                 owner._systemRun.SetActiveSaveSlot(newSaveId);
             }
             finally
             {
+                if (!committed)
+                    extraTx?.Rollback(wroteToCurrent, owner.Runtime.Logger);
+                extraTx?.EndScope();
                 if (payload is not null)
                     SavePayloadDisposal.Dispose(payload);
                 owner.EndWorkflow();
             }
-        });
+        }, () => NotifySaveCompleted(newSaveId));
     }
 
     /// <inheritdoc/>
@@ -191,6 +288,294 @@ internal sealed class SndContextSaveOperations(SndContext owner) : ISndSaveOpera
             {
                 owner.EndWorkflow();
             }
-        });
+        }, owner.NotifyForegroundTransitionCompleted);
+    }
+
+    /// <summary>
+    ///     Snapshots <c>current/extra/</c> and journals rollback intent before
+    ///     <c>BeforeSave</c> hooks mutate archive files, so a throwing hook,
+    ///     invalid display-metadata contributor, pre-write validation error,
+    ///     disk-full error during rollback, or process crash cannot leave
+    ///     partially mutated archive files exposed.
+    /// </summary>
+    private sealed class ExtraDirectoryTransaction
+    {
+        private readonly SaveFileHandle _handle;
+        private readonly SndContextArchiveFileAccess _archiveAccess;
+        private readonly ILogger _logger;
+        private readonly string _extraAbs;
+        private readonly string _backupAbs;
+        private readonly string _rollbackMarkerAbs;
+        private readonly bool _hadExtraDirectory;
+        private bool _markerWritten;
+        private bool _scopeActive;
+
+        private ExtraDirectoryTransaction(
+            SaveFileHandle handle,
+            SndContextArchiveFileAccess archiveAccess,
+            ILogger logger,
+            string extraAbs,
+            string backupAbs,
+            string rollbackMarkerAbs,
+            bool hadExtraDirectory,
+            bool markerWritten)
+        {
+            _handle = handle;
+            _archiveAccess = archiveAccess;
+            _logger = logger;
+            _extraAbs = extraAbs;
+            _backupAbs = backupAbs;
+            _rollbackMarkerAbs = rollbackMarkerAbs;
+            _hadExtraDirectory = hadExtraDirectory;
+            _markerWritten = markerWritten;
+            _scopeActive = true;
+            _archiveAccess.EnterExtraTransaction(hadExtraDirectory ? null : EnsureDeleteMarkerWritten);
+        }
+
+        public static ExtraDirectoryTransaction? Begin(
+            ISaveStorageService storageService,
+            SndContextArchiveFileAccess archiveAccess,
+            ILogger logger)
+        {
+            if (storageService is not DefaultSaveStorageService defaultStorage)
+                return null;
+
+            var handle = defaultStorage.Handle;
+            var currentRel = handle.PathPolicy.GetCurrentDirectory();
+            var extraRel = handle.PathPolicy.GetExtraDirectory(currentRel);
+            var extraAbs = handle.GetAbsolutePath(extraRel);
+            var backupAbs = handle.GetAbsolutePath(DefaultSaveStorageService.ExtraSaveTxBackupDirName);
+            var rollbackMarkerAbs = handle.GetAbsolutePath(DefaultSaveStorageService.ExtraSaveTxRollbackMarkerName);
+
+            // First finish any rollback interrupted during an earlier failed save
+            // so torn current/extra/ mutations are replaced by the preserved
+            // pre-save copy before starting a fresh transaction.
+            DefaultSaveStorageService.RecoverPendingExtraRollback(handle);
+
+            // Any backup remaining without a rollback marker is a leftover from
+            // a committed save's cleanup failure or an aborted Begin copy and
+            // must be discarded unconditionally rather than injected into extra/.
+            if (handle.MetaAccess.DirectoryExists(backupAbs))
+                handle.MetaAccess.DeleteDirectory(backupAbs);
+
+            var hadExtra = handle.MetaAccess.DirectoryExists(extraAbs);
+            var markerWritten = false;
+            if (hadExtra)
+            {
+                try
+                {
+                    handle.MetaAccess.CreateDirectory(backupAbs);
+                    foreach (var srcFileAbs in handle.MetaAccess.EnumerateFiles(extraAbs, "*", true))
+                    {
+                        var relFromRoot = handle.GetRelativePath(srcFileAbs);
+                        var relFromExtra = SavePathLayout.StripPathPrefix(relFromRoot, extraRel);
+                        var dstRel = SavePathLayout.Combine(
+                            DefaultSaveStorageService.ExtraSaveTxBackupDirName, relFromExtra);
+                        var dstAbs = handle.GetAbsolutePath(dstRel);
+                        handle.EnsureParentDirectory(dstRel);
+                        handle.MetaAccess.Copy(srcFileAbs, dstAbs, true);
+                    }
+
+                    // Journal rollback intent BEFORE BeforeSave can mutate current/extra/
+                    // so a crash or disk-full error during Rollback() still leaves the
+                    // recovery marker durably paired with the intact backup.
+                    handle.EnsureParentDirectory(DefaultSaveStorageService.ExtraSaveTxRollbackMarkerName);
+                    handle.IoGateway.WriteTree(
+                        rollbackMarkerAbs,
+                        DataSourceNode.CreateString("restore"),
+                        overwrite: true);
+                    markerWritten = true;
+                }
+                catch
+                {
+                    // current/extra/ has not been modified yet; delete marker first
+                    // (if written), then delete partial backup only when marker is gone.
+                    try
+                    {
+                        if (handle.MetaAccess.FileExists(rollbackMarkerAbs))
+                            handle.MetaAccess.Delete(rollbackMarkerAbs);
+                    }
+                    catch (Exception cleanupEx)
+                    {
+                        logger.Log(LogLevel.Warning, nameof(SndContextSaveOperations),
+                            new LogMessageBuilder()
+                                .AddContext("markerPath", rollbackMarkerAbs)
+                                .Build($"Failed to clean up extra-directory rollback marker: {cleanupEx.Message}"));
+                    }
+
+                    try
+                    {
+                        if (!handle.MetaAccess.FileExists(rollbackMarkerAbs)
+                            && handle.MetaAccess.DirectoryExists(backupAbs))
+                            handle.MetaAccess.DeleteDirectory(backupAbs);
+                    }
+                    catch (Exception cleanupEx)
+                    {
+                        logger.Log(LogLevel.Warning, nameof(SndContextSaveOperations),
+                            new LogMessageBuilder()
+                                .AddContext("backupPath", backupAbs)
+                                .Build($"Failed to clean up partial extra-directory backup: {cleanupEx.Message}"));
+                    }
+
+                    throw;
+                }
+            }
+
+            return new ExtraDirectoryTransaction(
+                handle, archiveAccess, logger, extraAbs, backupAbs, rollbackMarkerAbs, hadExtra, markerWritten);
+        }
+
+        private void EnsureDeleteMarkerWritten()
+        {
+            if (_markerWritten)
+                return;
+
+            try
+            {
+                _handle.EnsureParentDirectory(DefaultSaveStorageService.ExtraSaveTxRollbackMarkerName);
+                _handle.IoGateway.WriteTree(
+                    _rollbackMarkerAbs,
+                    DataSourceNode.CreateString("delete"),
+                    overwrite: true);
+                _markerWritten = true;
+            }
+            catch
+            {
+                // current/extra/ has not been created yet; remove any truncated
+                // 0-byte marker left by a failed write/flush so subsequent reads
+                // do not trip on a corrupt empty rollback marker.
+                try
+                {
+                    if (_handle.MetaAccess.FileExists(_rollbackMarkerAbs))
+                        _handle.MetaAccess.Delete(_rollbackMarkerAbs);
+                }
+                catch (Exception cleanupEx)
+                {
+                    _logger.Log(LogLevel.Warning, nameof(SndContextSaveOperations),
+                        new LogMessageBuilder()
+                            .AddContext("markerPath", _rollbackMarkerAbs)
+                            .Build($"Failed to clean up partial extra-directory rollback marker: {cleanupEx.Message}"));
+                }
+
+                throw;
+            }
+        }
+
+        public void DisarmRollbackMarker()
+        {
+            if (!_markerWritten)
+                return;
+
+            if (_handle.MetaAccess.FileExists(_rollbackMarkerAbs))
+                _handle.MetaAccess.Delete(_rollbackMarkerAbs);
+            _markerWritten = false;
+        }
+
+        public void Commit(ILogger logger)
+        {
+            TryDeleteRollbackMarkerThenBackup(logger);
+            EndScope();
+        }
+
+        public void Rollback(bool wroteToCurrent, ILogger logger)
+        {
+            try
+            {
+                // Only skip rollback when THIS save actually wrote into current/
+                // and left an active write-in-progress marker there; a stale marker
+                // from an earlier interrupted save must never block rolling back
+                // BeforeSave archive mutations when pre-write validation or hashing failed.
+                if (wroteToCurrent)
+                {
+                    var currentRel = _handle.PathPolicy.GetCurrentDirectory();
+                    var markerAbs = _handle.GetAbsolutePath(_handle.PathPolicy.GetWriteInProgressMarker(currentRel));
+                    if (_handle.MetaAccess.FileExists(markerAbs))
+                    {
+                        TryDeleteRollbackMarkerThenBackup(logger);
+                        return;
+                    }
+                }
+
+                if (!_hadExtraDirectory
+                    && !_markerWritten
+                    && !_handle.MetaAccess.DirectoryExists(_extraAbs)
+                    && !_handle.MetaAccess.DirectoryExists(_backupAbs))
+                    return;
+
+                try
+                {
+                    // Marker is normally written before BeforeSave touches current/extra/;
+                    // ensure it exists as defense-in-depth if extra/ was created out-of-band.
+                    if (!_handle.MetaAccess.FileExists(_rollbackMarkerAbs))
+                    {
+                        _handle.EnsureParentDirectory(DefaultSaveStorageService.ExtraSaveTxRollbackMarkerName);
+                        _handle.IoGateway.WriteTree(
+                            _rollbackMarkerAbs,
+                            DataSourceNode.CreateString(_hadExtraDirectory ? "restore" : "delete"),
+                            overwrite: true);
+                    }
+
+                    DefaultSaveStorageService.RecoverPendingExtraRollback(_handle);
+                    _markerWritten = false;
+                }
+                catch (Exception ex)
+                {
+                    // Preserve _backupAbs and _rollbackMarkerAbs when rollback fails:
+                    // they are the authoritative pre-save recovery record until the
+                    // next ArchiveFileAccess call, save, or DeleteCurrentDirectory.
+                    logger.Log(LogLevel.Warning, nameof(SndContextSaveOperations),
+                        new LogMessageBuilder()
+                            .AddContext("extraPath", _extraAbs)
+                            .AddContext("backupPath", _backupAbs)
+                            .Build($"Failed to roll back current/extra/ after failed save; backup preserved: {ex.Message}"));
+                }
+            }
+            finally
+            {
+                EndScope();
+            }
+        }
+
+        public void EndScope()
+        {
+            if (!_scopeActive)
+                return;
+            _scopeActive = false;
+            _archiveAccess.ExitExtraTransaction();
+        }
+
+        private void TryDeleteRollbackMarkerThenBackup(ILogger logger)
+        {
+            // Always delete the rollback marker BEFORE deleting the backup
+            // directory so a transient delete failure never leaves a "restore"
+            // marker pointing at a deleted backup.
+            try
+            {
+                if (_handle.MetaAccess.FileExists(_rollbackMarkerAbs))
+                    _handle.MetaAccess.Delete(_rollbackMarkerAbs);
+                _markerWritten = false;
+            }
+            catch (Exception ex)
+            {
+                logger.Log(LogLevel.Warning, nameof(SndContextSaveOperations),
+                    new LogMessageBuilder()
+                        .AddContext("markerPath", _rollbackMarkerAbs)
+                        .Build($"Failed to clean up extra-directory rollback marker: {ex.Message}"));
+                return;
+            }
+
+            try
+            {
+                if (_handle.MetaAccess.DirectoryExists(_backupAbs))
+                    _handle.MetaAccess.DeleteDirectory(_backupAbs);
+            }
+            catch (Exception ex)
+            {
+                logger.Log(LogLevel.Warning, nameof(SndContextSaveOperations),
+                    new LogMessageBuilder()
+                        .AddContext("backupPath", _backupAbs)
+                        .Build($"Failed to clean up extra-directory backup: {ex.Message}"));
+            }
+        }
     }
 }

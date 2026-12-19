@@ -24,7 +24,7 @@ Syntax and type-inference rules: [Usage: Console Commands — bb_set](../../../.
 spawn <name> <template>
 spawn name=<name> template=<template>
 ```
-Spawns an entity from a template. Mixing positional and named arguments is not supported. Templates resolve via `SndWorld.ResolveTemplate`; an **unknown template alias** (or templates not yet loaded) and a **duplicate entity name** are treated as user input errors and return an error message (consistent with `bb_get`'s unknown-layer handling), never breaking out of the command loop. An unregistered strategy index or a throwing `AfterSpawn` hook still propagates as a real configuration/strategy failure.
+Spawns an entity from a template (`AllowNamedArgs => true`, rejecting unknown keys). Mixing positional and named arguments is not supported. Templates resolve via `SndTemplateManager`; an **unknown template alias** (or templates not yet loaded) and a **duplicate entity name** are treated as user input errors and return an error message (consistent with `bb_get`'s unknown-layer handling), never breaking out of the command loop. An unregistered strategy index or a throwing `AfterSpawn` hook still propagates as a real configuration/strategy failure.
 
 ### invoke_strategy
 
@@ -56,8 +56,8 @@ Early runtime phase; progress/session blackboards are null before flow/session s
 ### Why bb_set auto-infers types
 Manual type specification would reduce debug efficiency. Auto-inference covers 95% of needs.
 
-### Why spawn supports named args
-Named args are more readable with long template names and reserve space for future extension.
+### Why named args are opt-in on `ConsoleCommandHandlerBase`
+`ConsoleCommandHandlerBase.AllowNamedArgs` defaults to `false` so positional commands (such as `bb_set` or `invoke_strategy`) can safely accept payload tokens containing `=` without being misclassified as named arguments. `spawn` opts in (`AllowNamedArgs => true`) because named arguments are clearer with long template names and reject unexpected keys explicitly.
 
 ---
 [↑ Back to Console](../README.md)

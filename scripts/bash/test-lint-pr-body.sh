@@ -2,6 +2,7 @@
 # Regression tests for scripts/python/lint-pr-body.py.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+source "$ROOT/scripts/bash/python-env.sh"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/origo-pr-body.XXXXXX")"
 cleanup() {
     rm -rf "$TMP"
@@ -12,7 +13,7 @@ write_event() {
     local body="$1"
     local author="${2:-human}"
     local title="${3:-fix: test change}"
-    python3 - "$TMP/event.json" "$body" "$author" "$title" <<'PY'
+    origo_python - "$TMP/event.json" "$body" "$author" "$title" <<'PY'
 import json
 import sys
 path, body, author, title = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
@@ -29,11 +30,11 @@ PY
 }
 
 expect_pass() {
-    GITHUB_EVENT_PATH="$TMP/event.json" python3 "$ROOT/scripts/python/lint-pr-body.py" >/dev/null
+    GITHUB_EVENT_PATH="$TMP/event.json" origo_python "$ROOT/scripts/python/lint-pr-body.py" >/dev/null
 }
 
 expect_fail() {
-    if GITHUB_EVENT_PATH="$TMP/event.json" python3 "$ROOT/scripts/python/lint-pr-body.py" >/dev/null 2>&1; then
+    if GITHUB_EVENT_PATH="$TMP/event.json" origo_python "$ROOT/scripts/python/lint-pr-body.py" >/dev/null 2>&1; then
         echo "ERROR: $1 was accepted." >&2
         exit 1
     fi
@@ -42,13 +43,13 @@ expect_fail() {
 write_event "short body"$'\n'"another short line"
 expect_pass
 
-write_event "$(python3 -c 'print("x" * 73)')"
+write_event "$(origo_python -c 'print("x" * 73)')"
 expect_fail "overlong PR body line"
 
 write_event "short" "human" "Add an untyped title"
 expect_fail "non-conventional PR title"
 
-write_event "short" "human" "fix: $(python3 -c 'print("x" * 70)')"
+write_event "short" "human" "fix: $(origo_python -c 'print("x" * 70)')"
 expect_fail "overlong PR title"
 
 write_event "short" "human" "fix: trailing period."
@@ -58,13 +59,13 @@ expect_fail "PR title ending with a period"
 write_event "$(cat "$ROOT/PULL_REQUEST_TEMPLATE.md")"
 expect_pass
 
-write_event "short"$'\n''```'$'\n'"$(python3 -c 'print("x" * 100)')"$'\n''```'
+write_event "short"$'\n''```'$'\n'"$(origo_python -c 'print("x" * 100)')"$'\n''```'
 expect_pass
 
-write_event "short"$'\n'"| $(python3 -c 'print("x" * 100)') |"
+write_event "short"$'\n'"| $(origo_python -c 'print("x" * 100)') |"
 expect_pass
 
-write_event "$(python3 -c 'print("x" * 100)')" "dependabot[bot]"
+write_event "$(origo_python -c 'print("x" * 100)')" "dependabot[bot]"
 expect_pass
 
 echo "PR title/body lint: OK"

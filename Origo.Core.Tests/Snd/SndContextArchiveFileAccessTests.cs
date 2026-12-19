@@ -9,7 +9,7 @@ using Xunit;
 namespace Origo.Core.Tests;
 
 /// <summary>
-///     IStrategyArchiveWriteAccess behavior tests on SndContext: correct / error / boundary paths.
+///     ISndArchiveFileAccess behavior tests on SndContext: correct / error / boundary paths.
 ///     All file I/O uses MemoryFileSystem (in-memory), no real disk operations.
 /// </summary>
 public class SndContextArchiveFileAccessTests
@@ -30,7 +30,7 @@ public class SndContextArchiveFileAccessTests
         return new SndContext(new SndContextParameters(runtime, io, metaAccess, pathResolver, "root", "res://initial", "entry.json"));
     }
 
-    private static IStrategyArchiveWriteAccess AsFileAccess(SndContext ctx) => ((ISndContext)ctx).Persistence.ArchiveFileAccess;
+    private static ISndArchiveFileAccess AsFileAccess(SndContext ctx) => ((ISndContext)ctx).Persistence.ArchiveFileAccess;
 
     // ── Correct path: ReadFile ──
 

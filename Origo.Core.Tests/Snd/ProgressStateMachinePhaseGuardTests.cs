@@ -448,7 +448,7 @@ public class ProgressStateMachinePhaseGuardTests
         }
 
         public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx) =>
-            entity.OwningSession.GetSessionStateMachines().CreateOrGet(_machineKey, _pushIndex, _popIndex);
+            entity.OwningSession.SessionStateMachines.CreateOrGet(_machineKey, _pushIndex, _popIndex);
     }
 
     [StrategyIndex(_sessionReadIndex)]
@@ -459,11 +459,11 @@ public class ProgressStateMachinePhaseGuardTests
         }
 
         public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) =>
-            entity.OwningSession.GetSessionStateMachines().CreateOrGet(_machineKey, _pushIndex, _popIndex);
+            entity.OwningSession.SessionStateMachines.CreateOrGet(_machineKey, _pushIndex, _popIndex);
 
         public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx)
         {
-            var found = entity.OwningSession.GetSessionStateMachines().TryGet(_machineKey, out var machine);
+            var found = entity.OwningSession.SessionStateMachines.TryGet(_machineKey, out var machine);
             entity.SetData("session_read_result", found && machine is not null ? "found" : "missing");
         }
     }
@@ -481,7 +481,7 @@ public class ProgressStateMachinePhaseGuardTests
         {
             try
             {
-                entity.OwningSession.GetSessionStateMachines().CreateOrGet(_machineKey, _pushIndex, _popIndex);
+                entity.OwningSession.SessionStateMachines.CreateOrGet(_machineKey, _pushIndex, _popIndex);
                 _result.Value = "allowed";
             }
             catch (InvalidOperationException ex)
@@ -576,7 +576,7 @@ public class ProgressStateMachinePhaseGuardTests
         public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
             _session.Value = entity.OwningSession;
-            var machine = entity.OwningSession.GetSessionStateMachines().CreateOrGet(
+            var machine = entity.OwningSession.SessionStateMachines.CreateOrGet(
                 "phase_guard.quit_session_state_machine", _pushIndex, _quitSessionStateMachinePopIndex);
             if (machine.Snapshot().Count == 0)
                 machine.Push("top");
@@ -597,7 +597,7 @@ public class ProgressStateMachinePhaseGuardTests
         {
             try
             {
-                QuitSessionStateMachineSeedStrategy.Session!.GetSessionStateMachines().CreateOrGet(
+                QuitSessionStateMachineSeedStrategy.Session!.SessionStateMachines.CreateOrGet(
                     "phase_guard.quit_session_state_machine.second",
                     _pushIndex, _quitSessionStateMachinePopIndex);
                 _result.Value = "allowed";

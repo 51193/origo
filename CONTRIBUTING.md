@@ -9,9 +9,9 @@ each workflow policy has a single authoritative file:
   mandatory entry point for all repository changes (fail-fast, no compatibility
   shims, full-chain collaborator reading, single access path, test gates, and
   ordered verification).
-- **Scripts & OS entry points**: [`scripts/README.md`](scripts/README.md) maps
-  every `bash/`, `powershell/`, and `python/` gate (`ci.sh` / `ci.ps1`,
-  `check.sh` / `check.ps1`, `test.sh`, `docs.sh`, `lint-commits.sh`).
+- **Scripts & entry points**: [`scripts/README.md`](scripts/README.md) maps
+  every `bash/` and `python/` gate (`ci.sh`, `check.sh`, `test.sh`, `docs.sh`,
+  `lint-commits.sh`).
 - **Local Git hooks**: enable once per clone with
   `git config core.hooksPath .githooks` (`.githooks/pre-commit` validates
   generated docs and Markdown links; `.githooks/pre-push` enforces Conventional

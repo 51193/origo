@@ -8,6 +8,6 @@ namespace Origo.Core.Snd;
 ///     drain future frames. The state-machine mutation ban is phase-wide:
 ///     runtime hooks invoked from this quit phase are also rejected.
 /// </summary>
-public interface IBeforeQuitContext : IStrategyReadContext
+public interface IBeforeQuitContext : IStrategyHookContext
 {
 }

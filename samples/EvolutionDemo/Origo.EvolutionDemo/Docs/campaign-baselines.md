@@ -86,9 +86,9 @@ spent on side grades before capacity.
 - Economy and ecology read from the final save plus 600/1500/1800/3600
   checkpoints; the last two checkpoints are analyzed together to obtain the
   3300→3600 kill/death interval.
-- Full artifacts live in the ignored `.scratch/` run directory; the compact
-  committed record is
-  [`baselines/campaign-2026-11-25.json`](baselines/campaign-2026-11-25.json).
+- Full artifacts live in the ignored `.scratch/` run directory; historical
+  raw JSON dumps and follow-up dated logs live in git history rather than in
+  the active working tree.
 
 ## Result
 
@@ -212,13 +212,12 @@ They should be compared as envelopes, not exact golden numbers.
 
 ## Follow-up: six-seed strategy matrix
 
-The [six-seed matrix](campaign-matrix-2026-11-25.md) extends the planned
+A six-seed follow-up matrix (archived in git history) extended the planned
 envelope to nine runs. Only one of nine planned runs held the high-density
-state; the matrix clarifies that the 1,663 case is a rare survivor, not the
-expected planned outcome. Use the matrix path envelope for planned and retain
-this page as the first-baseline record. The
-[controls follow-up](campaign-controls-2026-11-26.md) shows that enrichment
-and predation are jointly necessary for the planned collapse.
+state, clarifying that the 1,663 case is a rare survivor rather than the
+expected planned outcome; controls follow-up runs also showed that enrichment
+and predation are jointly necessary for the planned collapse. Retain this page
+as the first-baseline summary.
 
 ## How to use and refresh the baseline
 
@@ -245,7 +244,7 @@ ORIGO_DEMO_CAMPAIGN_STRATEGY=$STRATEGY \
 ORIGO_DEMO_CAMPAIGN_FRESH=1 \
 ORIGO_DEMO_CAMPAIGN_PURCHASE_INTERVAL=$INTERVAL \
 ORIGO_DEMO_CAMPAIGN_PURCHASE_LOG=/tmp/campaign-$STRATEGY-$SEED-purchases.csv \
-  bash "$ROOT/samples/Origo.EvolutionDemo/run-demo.sh" --no-build --headless \
+  bash "$ROOT/samples/EvolutionDemo/Origo.EvolutionDemo/run-demo.sh" --no-build --headless \
   --seconds 2 --fast-forward 3600 --checkpoint-interval 300 --save-slot final
 ```
 
@@ -254,7 +253,7 @@ The `iterate_*` saves are under
 on Linux. Analyze the last interval with:
 
 ```bash
-dotnet run --project samples/Origo.EvolutionDemo.Analysis -c Release -- \
+dotnet run --project samples/EvolutionDemo/Origo.EvolutionDemo.Analysis -c Release -- \
   genome \
   --save <saves>/save_iterate_3300 \
   --save <saves>/save_final \

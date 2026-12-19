@@ -169,6 +169,50 @@ public class GodotSndEntityIntegrationTests
             entity.Free();
         }
     }
+
+    [IntegrationTest(Description = "Strategy hook entity parameter is ReferenceEquals to the outer GodotSndEntity facade")]
+    public void StrategyHook_ReceivesOuterGodotSndEntityFacadeIdentity()
+    {
+        using var harness = new IntegrationTestHarness();
+        harness.BindRuntimeDependencies();
+        harness.BindContext();
+
+        Origo.Core.Abstractions.Entity.ISndEntity? observed = null;
+        IdentityProbeStrategy.OnAfterSpawnCallback = e => observed = e;
+        try
+        {
+            harness.SndWorld.RegisterStrategy(() => new IdentityProbeStrategy());
+            var entity = GodotSndEntity.Create(
+                harness.SndWorld,
+                SndHookContextSource.Require(harness.SndManager.Context!),
+                harness.Logger,
+                harness.SndManager.GetObserverTopology(),
+                _ => new StubNodeFactory());
+            entity.RecoverForLifecycle(new Origo.Core.Snd.Metadata.SndMetaFluentBuilder("facade_id")
+                .AddLifecycleStrategy(IdentityProbeStrategy.Index)
+                .Build());
+            ((Origo.Core.Abstractions.Entity.IEntityLifecycle)entity).FireAfterSpawnHooks();
+
+            IntegrationTestRunner.Assert(
+                ReferenceEquals(entity, observed),
+                "Strategy hooks must receive the outer GodotSndEntity facade, not a distinct inner SndEntity.");
+            entity.Free();
+        }
+        finally
+        {
+            IdentityProbeStrategy.OnAfterSpawnCallback = null;
+        }
+    }
+
+    [StrategyIndex("integration.facade_identity_probe")]
+    private sealed class IdentityProbeStrategy : LifecycleStrategyBase
+    {
+        public const string Index = "integration.facade_identity_probe";
+        public static Action<Origo.Core.Abstractions.Entity.ISndEntity>? OnAfterSpawnCallback { get; set; }
+
+        public override void AfterSpawn(Origo.Core.Abstractions.Entity.ISndEntity entity, IStrategyContext ctx) =>
+            OnAfterSpawnCallback?.Invoke(entity);
+    }
 }
 
 internal static class GodotSndManagerExtensions

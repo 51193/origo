@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using System.Text;
 
 namespace Origo.Core.Logging;
@@ -60,7 +59,20 @@ public sealed class LogMessageBuilder
         builder.Append(message);
 
         if (_context.Count > 0)
-            builder.Append(" | ").Append(string.Join(", ", _context.Select(kv => $"{kv.Key}={kv.Value}")));
+        {
+            builder.Append(" | ");
+            for (var i = 0; i < _context.Count; i++)
+            {
+                if (i > 0)
+                    builder.Append(", ");
+                var kv = _context[i];
+                builder.Append(kv.Key).Append('=');
+                if (kv.Value is IFormattable formattable)
+                    builder.Append(formattable.ToString(null, CultureInfo.InvariantCulture));
+                else if (kv.Value is not null)
+                    builder.Append(kv.Value);
+            }
+        }
 
         return builder.ToString();
     }

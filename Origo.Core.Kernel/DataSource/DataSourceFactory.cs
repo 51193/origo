@@ -4,6 +4,7 @@ using Origo.Core.Abstractions.FileSystem;
 using Origo.Core.Abstractions.Logging;
 using Origo.Core.DataSource.Converters;
 using Origo.Core.DataSource.Codec;
+using Origo.Core.Save.Storage;
 using Origo.Core.Serialization;
 
 namespace Origo.Core.DataSource;
@@ -90,7 +91,8 @@ internal static class DataSourceFactory
             .RegisterSuffix(".json", DataSourceCodecKind.Json)
             .RegisterSuffix(".map", DataSourceCodecKind.Map)
             .RegisterSuffix(".sha", DataSourceCodecKind.RawString)
-            .RegisterSuffix(".write_in_progress", DataSourceCodecKind.RawString);
+            .RegisterSuffix(".write_in_progress", DataSourceCodecKind.RawString)
+            .RegisterSuffix(DefaultSaveStorageService.ExtraSaveTxRollbackMarkerName, DataSourceCodecKind.RawString);
     }
 
     internal static IReadOnlyDictionary<DataSourceCodecKind, IDataSourceCodec> BuildDefaultCodecs(

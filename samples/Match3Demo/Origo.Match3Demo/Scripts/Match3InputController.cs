@@ -2,6 +2,7 @@ using System;
 using System.Text.Json;
 using Godot;
 using Origo.Core.Abstractions.Entity;
+using Origo.Core.Abstractions.Lifecycle;
 using Origo.Match3Demo.Logic;
 using Origo.Match3Demo.Logic.Strategies;
 
@@ -34,6 +35,26 @@ public partial class Match3InputController : Node
     {
         ArgumentNullException.ThrowIfNull(entry);
         _entry = entry;
+    }
+
+    /// <inheritdoc />
+    public override void _Ready() =>
+        _entry.Runtime.SessionManager.ForegroundSessionChanged += OnForegroundSessionChanged;
+
+    /// <inheritdoc />
+    public override void _ExitTree() =>
+        _entry.Runtime.SessionManager.ForegroundSessionChanged -= OnForegroundSessionChanged;
+
+    private void OnForegroundSessionChanged(ISessionRun? _)
+    {
+        _selectedTileName = null;
+        _dragTileName = null;
+        _dragStartWorld = Vector2.Zero;
+        _dragCurrentOffset = Vector2.Zero;
+        _dragMoved = false;
+        _dragTriggered = false;
+        _clankedNeighborName = null;
+        PendingTargetSkillId = null;
     }
 
     /// <summary>Triggers an equipped active skill by slot index (0=Q, 1=W, 2=E).</summary>
@@ -206,7 +227,7 @@ public partial class Match3InputController : Node
                 {
                     ClearSelection(session);
                     _dragTriggered = true;
-                    TileVisualSyncStrategy.ClearActiveDrag();
+                    TileVisualSyncStrategy.ClearActiveDrag(session);
                     TrySwap(board, posA, posB);
                     return;
                 }
@@ -228,13 +249,13 @@ public partial class Match3InputController : Node
         var dragEntity = _dragTileName is not null ? session?.FindByName(_dragTileName) : null;
         if (session is null || board is null || dragEntity is null || dragEntity.IsPendingKill)
         {
-            TileVisualSyncStrategy.ClearActiveDrag();
+            TileVisualSyncStrategy.ClearActiveDrag(session);
             return;
         }
 
         if (!string.Equals(board.GetData<string>(Match3Keys.BoardPhase), Match3Keys.PhaseReady, StringComparison.Ordinal))
         {
-            TileVisualSyncStrategy.ClearActiveDrag();
+            TileVisualSyncStrategy.ClearActiveDrag(session);
             return;
         }
 
@@ -304,7 +325,7 @@ public partial class Match3InputController : Node
             neighborOffset = horizontal ? new Vector2(yieldDist, 0f) : new Vector2(0f, yieldDist);
         }
 
-        TileVisualSyncStrategy.SetActiveDrag(dragEntity.Name, clampedOffset, neighborName, neighborOffset);
+        TileVisualSyncStrategy.SetActiveDrag(session, dragEntity.Name, clampedOffset, neighborName, neighborOffset);
     }
 
     private void HandleLeftRelease()
@@ -319,12 +340,12 @@ public partial class Match3InputController : Node
         _dragTriggered = false;
         _dragCurrentOffset = Vector2.Zero;
         _clankedNeighborName = null;
-        TileVisualSyncStrategy.ClearActiveDrag();
+        var session = _entry.Runtime.SessionManager.ForegroundSession;
+        TileVisualSyncStrategy.ClearActiveDrag(session);
 
         if (!moved || triggered || draggedName is null)
             return;
 
-        var session = _entry.Runtime.SessionManager.ForegroundSession;
         var board = session?.FindByName(Match3Keys.BoardEntityName);
         var dragEntity = session?.FindByName(draggedName);
         if (session is null || board is null || dragEntity is null || dragEntity.IsPendingKill)

@@ -65,10 +65,12 @@ internal static class HostConstruction
         if (persistenceFileSystem is null)
             return new Origo.Core.Blackboard.Blackboard();
 
+        ArgumentException.ThrowIfNullOrWhiteSpace(systemBlackboardPath);
+
         var persistentBlackboard = new PersistentBlackboard(
             services.MetaAccess,
             services.PathResolver,
-            systemBlackboardPath!,
+            systemBlackboardPath,
             services.DataSourceIo,
             services.ConverterRegistry,
             new Origo.Core.Blackboard.Blackboard());
@@ -103,11 +105,8 @@ internal static class HostConstruction
     }
 
     /// <summary>Creates the SND context over services constructed by this helper.</summary>
-    internal static SndContext CreateContext(
-        OrigoRuntime runtime,
-        SndContextParameters parameters)
+    internal static SndContext CreateContext(SndContextParameters parameters)
     {
-        ArgumentNullException.ThrowIfNull(runtime);
         ArgumentNullException.ThrowIfNull(parameters);
         return new SndContext(parameters);
     }

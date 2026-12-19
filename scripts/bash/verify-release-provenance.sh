@@ -7,6 +7,12 @@
 # main commit. This keeps tag creation from bypassing the pull-request-only
 # main branch while still allowing weekly snapshots that are not on main.
 set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+if [[ -f "$SCRIPT_DIR/python-env.sh" ]]; then
+    source "$SCRIPT_DIR/python-env.sh"
+else
+    origo_python() { python3 "$@"; }
+fi
 
 TAG="${1:-}"
 COMMIT="${2:-}"
@@ -26,7 +32,7 @@ MAIN_REF="refs/remotes/origin/main"
 
 props_are_version_only() {
     local commit="$1"
-    python3 - "$commit" <<'PY'
+    origo_python -I -X utf8 - "$commit" <<'PY'
 import re
 import subprocess
 import sys

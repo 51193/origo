@@ -14,8 +14,11 @@ namespace Origo.Core.Snd;
 /// </summary>
 internal sealed class SndShutdownState
 {
+    private volatile bool _isTerminal;
+    private volatile bool _isCleanupPending;
+
     /// <summary>True once shutdown has completed and no lifecycle operation may start.</summary>
-    internal bool IsTerminal { get; private set; }
+    internal bool IsTerminal => _isTerminal;
 
     /// <summary>True while a shutdown attempt owns progress/scene teardown.</summary>
     internal bool IsAttemptInProgress { get; private set; }
@@ -24,7 +27,7 @@ internal sealed class SndShutdownState
     ///     True when a previous shutdown attempt failed after progress teardown;
     ///     only the idempotent cleanup steps remain retryable.
     /// </summary>
-    internal bool IsCleanupPending { get; private set; }
+    internal bool IsCleanupPending => _isCleanupPending;
 
     /// <summary>Whether the pending cleanup retry must still delete <c>current/</c>.</summary>
     internal bool RetryCurrentDelete { get; private set; }
@@ -65,9 +68,9 @@ internal sealed class SndShutdownState
     /// </summary>
     internal void CommitTerminalState()
     {
-        IsCleanupPending = false;
+        _isCleanupPending = false;
         RetryCurrentDelete = false;
-        IsTerminal = true;
+        _isTerminal = true;
     }
 
     /// <summary>
@@ -81,7 +84,7 @@ internal sealed class SndShutdownState
     /// </param>
     internal void ScheduleCleanupRetry(bool retryCurrentDelete)
     {
-        IsCleanupPending = true;
+        _isCleanupPending = true;
         RetryCurrentDelete = retryCurrentDelete;
         _nestedShutdownRequested = false;
     }

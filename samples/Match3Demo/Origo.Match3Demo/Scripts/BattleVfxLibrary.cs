@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using static Origo.Match3Demo.GodotResourceCache;
 
 namespace Origo.Match3Demo;
 
@@ -25,6 +26,23 @@ public static class BattleVfxLibrary
     private static QuadMesh? _mistQuad;
     private static QuadMesh? _flameQuad;
 
+    /// <summary>Releases all statically cached battle shaders, materials, and particle quads.</summary>
+    public static void ClearCache()
+    {
+        ClearDictionary(_materialCache);
+
+        Release(ref _sparkQuad);
+        Release(ref _emberQuad);
+        Release(ref _mistQuad);
+        Release(ref _flameQuad);
+        Release(ref _characterShader);
+        Release(ref _backdropShader);
+        Release(ref _cryptPortalShader);
+        Release(ref _holyPillarShader);
+        Release(ref _energyBoltShader);
+        Release(ref _curseOrbShader);
+    }
+
     /// <summary>
     ///     Returns a cached <see cref="ShaderMaterial" /> for an HD-2D character sprite.
     ///     Supports per-instance hit flash, frost sheen, danger rim, and subtle cape/cloth sway
@@ -33,7 +51,7 @@ public static class BattleVfxLibrary
     public static ShaderMaterial GetCharacterShaderMaterial(string cacheKey, Texture2D? tex)
     {
         var key = $"char_{cacheKey}";
-        if (_materialCache.TryGetValue(key, out var cached))
+        if (_materialCache.TryGetValue(key, out var cached) && GodotObject.IsInstanceValid(cached))
             return cached;
 
         var mat = new ShaderMaterial { Shader = GetCharacterShader() };
@@ -228,31 +246,31 @@ public static class BattleVfxLibrary
         CullMode = BaseMaterial3D.CullModeEnum.Disabled
     };
 
-    private static QuadMesh GetSparkQuad() => _sparkQuad ??= new QuadMesh
+    private static QuadMesh GetSparkQuad() => GetOrCreate(ref _sparkQuad, static () => new QuadMesh
     {
         Size = new Vector2(0.065f, 0.065f),
         Material = CreateAdditiveQuadMat()
-    };
+    });
 
-    private static QuadMesh GetEmberQuad() => _emberQuad ??= new QuadMesh
+    private static QuadMesh GetEmberQuad() => GetOrCreate(ref _emberQuad, static () => new QuadMesh
     {
         Size = new Vector2(0.042f, 0.042f),
         Material = CreateAdditiveQuadMat()
-    };
+    });
 
-    private static QuadMesh GetFlameQuad() => _flameQuad ??= new QuadMesh
+    private static QuadMesh GetFlameQuad() => GetOrCreate(ref _flameQuad, static () => new QuadMesh
     {
         Size = new Vector2(0.11f, 0.15f),
         Material = CreateAdditiveQuadMat()
-    };
+    });
 
-    private static QuadMesh GetMistQuad() => _mistQuad ??= new QuadMesh
+    private static QuadMesh GetMistQuad() => GetOrCreate(ref _mistQuad, static () => new QuadMesh
     {
         Size = new Vector2(0.14f, 0.14f),
         Material = CreateAdditiveQuadMat()
-    };
+    });
 
-    private static Shader GetCharacterShader() => _characterShader ??= new Shader
+    private static Shader GetCharacterShader() => GetOrCreate(ref _characterShader, static () => new Shader
     {
         Code = """
 shader_type spatial;
@@ -329,9 +347,9 @@ void fragment() {
     ROUGHNESS = 0.65;
 }
 """
-    };
+    });
 
-    private static Shader GetBackdropShader() => _backdropShader ??= new Shader
+    private static Shader GetBackdropShader() => GetOrCreate(ref _backdropShader, static () => new Shader
     {
         Code = """
 shader_type spatial;
@@ -372,9 +390,9 @@ void fragment() {
     ALBEDO = col;
 }
 """
-    };
+    });
 
-    private static Shader GetCryptPortalShader() => _cryptPortalShader ??= new Shader
+    private static Shader GetCryptPortalShader() => GetOrCreate(ref _cryptPortalShader, static () => new Shader
     {
         Code = """
 shader_type spatial;
@@ -397,9 +415,9 @@ void fragment() {
     ALPHA = clamp((0.35 + swirl * 0.45 + core * 0.35) * edge_fade, 0.0, 0.88);
 }
 """
-    };
+    });
 
-    private static Shader GetHolyPillarShader() => _holyPillarShader ??= new Shader
+    private static Shader GetHolyPillarShader() => GetOrCreate(ref _holyPillarShader, static () => new Shader
     {
         Code = """
 shader_type spatial;
@@ -421,9 +439,9 @@ void fragment() {
     ALPHA = clamp(intensity, 0.0, 0.92);
 }
 """
-    };
+    });
 
-    private static Shader GetEnergyBoltShader() => _energyBoltShader ??= new Shader
+    private static Shader GetEnergyBoltShader() => GetOrCreate(ref _energyBoltShader, static () => new Shader
     {
         Code = """
 shader_type spatial;
@@ -442,9 +460,9 @@ void fragment() {
     ALPHA = clamp(0.45 + core * 0.55, 0.0, 1.0);
 }
 """
-    };
+    });
 
-    private static Shader GetCurseOrbShader() => _curseOrbShader ??= new Shader
+    private static Shader GetCurseOrbShader() => GetOrCreate(ref _curseOrbShader, static () => new Shader
     {
         Code = """
 shader_type spatial;
@@ -457,5 +475,5 @@ void fragment() {
     ALPHA = 0.92;
 }
 """
-    };
+    });
 }

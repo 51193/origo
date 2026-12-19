@@ -272,7 +272,7 @@ Value type writes achieve **12–13x throughput** with **zero byte allocation**.
 
 ```csharp
 // Caller:
-entity.TryGetData<int>("hp", out int hp);
+var (found, hp) = entity.TryGetData<int>("hp");
 // → SndDataManager.TryGetData<int>
 // → _data.TryGetValue("hp", out TypedData td)
 // → TypedDataFactory<int>.TryExtract(td, out hp)
@@ -442,18 +442,19 @@ Program start
             └─ RegisterToObjectFallback(switch for Godot types)
 ```
 
-#### Adapter Layer Read Resolution Flow
+#### Adapter Layer Read/Write Resolution Flow
 
 ```csharp
-// When calling TypedDataFactory<Vector3>.TryExtract(td, out v3)
-// 1. All 13 typeof(T)==... branches miss (T is Vector3, not in Core's registration list)
-// 2. Fall into fallback: TypedDataObjectConverter.ToObject(td)
-// 3. switch(td._kind): cases 0-13 miss (kind is not 130)
-// 4. TypedDataLayeredRegistry.ResolveToObject(td)
-//    → iterate delegate chain
-//    → Adapter's ToObject callback hits case 130 → return td._ref
-//    → Vector3 extracted from _ref
-// 5. obj is T t1 → true → return
+// Read fast path: TypedDataFactory<Vector3>.TryExtract(td, out v3)
+// 1. All Home typeof(T)==... branches are eliminated by the JIT for T = Vector3
+// 2. Direct fast path checks source._ref is T (with null handling for reference types)
+//    — no delegate-chain walk needed when the value is already boxed/stored in _ref
+//
+// Write fast path: TypedDataFactory<Vector3>.Create(v3)
+// 1. Home branches are eliminated by the JIT for T = Vector3
+// 2. Per-type volatile AdapterKindCache caches (KindResolverHandlers snapshot, resolved kind)
+//    so repeat calls resolve kind=130 in O(1) without re-walking TypedDataLayeredRegistry
+//    while still invalidating safely if another adapter layer registers later
 ```
 
 #### TypedDataLayeredRegistry

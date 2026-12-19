@@ -5,6 +5,7 @@ using Origo.Core.Abstractions.Entity;
 using Origo.Core.Abstractions.Logging;
 using Origo.Core.Abstractions.Scene;
 using Origo.Core.Abstractions.Lifecycle;
+using Origo.Core.Logging;
 using Origo.Core.Snd.Entity;
 using Origo.Core.Snd.Metadata;
 using Origo.Core.Snd.Strategy;
@@ -53,6 +54,13 @@ internal sealed class FullMemorySndSceneHost
     {
         ArgumentNullException.ThrowIfNull(session);
         _owningSession = session;
+    }
+
+    public void ClearOwningSession(ISessionRun session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (ReferenceEquals(_owningSession, session))
+            _owningSession = null;
     }
 
     public ISndEntity CreateEntity(SndMetaData metaData)
@@ -127,11 +135,31 @@ internal sealed class FullMemorySndSceneHost
         {
             foreach (var entity in staged)
             {
-                if (_entriesByName.Remove(entity.Name, out var removedEntry))
+                if (_entriesByName.TryGetValue(entity.Name, out var removedEntry)
+                    && ReferenceEquals(removedEntry.Entity, entity))
+                {
+                    _entriesByName.Remove(entity.Name);
                     _entries.Remove(removedEntry);
-                _mutationVersion++;
-                ((IEntityLifecycle)entity).ReleaseStrategiesOnly();
-                ((IEntityLifecycle)entity).TeardownOnly();
+                    _mutationVersion++;
+                }
+
+                try
+                {
+                    ((IEntityLifecycle)entity).ReleaseStrategiesOnly();
+                }
+                catch
+                {
+                    // Isolate rollback cleanup per entity so earlier failure propagates.
+                }
+
+                try
+                {
+                    ((IEntityLifecycle)entity).TeardownOnly();
+                }
+                catch
+                {
+                    // Isolate rollback cleanup per entity so earlier failure propagates.
+                }
             }
 
             throw;
@@ -172,11 +200,30 @@ internal sealed class FullMemorySndSceneHost
         // would otherwise silently skip entities. Detect the violation
         // instead of failing silently.
         var initialCount = _entries.Count;
+        if (initialCount == 0)
+            return;
+
         var mutationVersion = _mutationVersion;
-        for (var i = 0; i < initialCount; i++)
+        var phases = _world?.StrategyPool.GetLifecyclePhases();
+        if (phases is null || phases.Count <= 1)
         {
-            ThrowIfMutatedDuringProcess(mutationVersion);
-            _entries[i].Entity.Process(delta);
+            for (var i = 0; i < initialCount; i++)
+            {
+                ThrowIfMutatedDuringProcess(mutationVersion);
+                _entries[i].Entity.Process(delta);
+            }
+        }
+        else
+        {
+            for (var p = 0; p < phases.Count; p++)
+            {
+                var phase = phases[p];
+                for (var i = 0; i < initialCount; i++)
+                {
+                    ThrowIfMutatedDuringProcess(mutationVersion);
+                    _entries[i].Entity.ProcessPhase(delta, phase);
+                }
+            }
         }
 
         ThrowIfMutatedDuringProcess(mutationVersion);
@@ -203,11 +250,18 @@ internal sealed class FullMemorySndSceneHost
 
     private SndEntity CreateAndRecover(SndMetaData metaData)
     {
+        ArgumentNullException.ThrowIfNull(metaData);
+        if (string.IsNullOrWhiteSpace(metaData.Name))
+            throw new ArgumentException("SndMetaData 'name' cannot be empty.", nameof(metaData));
+        if (_entriesByName.ContainsKey(metaData.Name))
+            throw new InvalidOperationException(
+                $"An entity named '{metaData.Name}' already exists in this scene host.");
+
         var entity = _world!.CreateEntity(_nodeFactory, _hookContexts!.Value, _logger, _observerTopology!);
         entity.Name = metaData.Name;
         var entry = new MemoryEntityEntry(entity);
+        _entriesByName.Add(entity.Name, entry);
         _entries.Add(entry);
-        _entriesByName[entity.Name] = entry;
         _mutationVersion++;
         try
         {
@@ -218,11 +272,34 @@ internal sealed class FullMemorySndSceneHost
             // Fail-fast is not enough: a failed recovery must not leave a
             // half-initialized entity behind (FindByName would surface it and
             // its strategy references would leak). Roll back before rethrowing.
-            _entries.RemoveAt(_entries.Count - 1);
-            _entriesByName.Remove(entity.Name);
+            _entries.Remove(entry);
+            if (_entriesByName.TryGetValue(entity.Name, out var current) && ReferenceEquals(current, entry))
+                _entriesByName.Remove(entity.Name);
             _mutationVersion++;
-            ((IEntityLifecycle)entity).ReleaseStrategiesOnly();
-            ((IEntityLifecycle)entity).TeardownOnly();
+            try
+            {
+                ((IEntityLifecycle)entity).ReleaseStrategiesOnly();
+            }
+            catch (Exception releaseEx)
+            {
+                _logger.Log(LogLevel.Warning, nameof(FullMemorySndSceneHost),
+                    new LogMessageBuilder()
+                        .AddContext("entityName", entity.Name)
+                        .Build($"Failed to release strategies while rolling back entity recovery: {releaseEx.Message}"));
+            }
+
+            try
+            {
+                ((IEntityLifecycle)entity).TeardownOnly();
+            }
+            catch (Exception teardownEx)
+            {
+                _logger.Log(LogLevel.Warning, nameof(FullMemorySndSceneHost),
+                    new LogMessageBuilder()
+                        .AddContext("entityName", entity.Name)
+                        .Build($"Failed to tear down entity while rolling back entity recovery: {teardownEx.Message}"));
+            }
+
             throw;
         }
 

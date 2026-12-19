@@ -77,20 +77,20 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         if (timer < duration)
             return;
 
-        // Animation Barrier: when Godot presentation layer registers the barrier, wait for physics bounce / VFX to finish
-        // (with a hard safety cap so a barrier can never deadlock).
-        var barrierEnabled = entity.TryGetData<bool>(Match3Keys.BoardVisualBarrierEnabled).value;
+        // Animation Barrier: when Godot presentation layer registers the transient barrier,
+        // wait for physics bounce / VFX to finish (with a hard safety cap so a barrier can never deadlock).
+        var barrierEnabled = entity.TryGetTransient<bool>(Match3Keys.BoardVisualBarrierEnabled, out var enabled) && enabled;
         if (barrierEnabled)
         {
             if (string.Equals(phase, Match3Keys.PhaseFalling, StringComparison.Ordinal))
             {
-                var settled = entity.TryGetData<bool>(Match3Keys.BoardFallSettled).value;
+                var settled = entity.TryGetTransient<bool>(Match3Keys.BoardFallSettled, out var fallSettled) && fallSettled;
                 if (!settled && timer < duration + 0.55f)
                     return;
             }
             else if (string.Equals(phase, Match3Keys.PhaseClearing, StringComparison.Ordinal))
             {
-                var busy = entity.TryGetData<bool>(Match3Keys.BoardVisualBusy).value;
+                var busy = entity.TryGetTransient<bool>(Match3Keys.BoardVisualBusy, out var visualBusy) && visualBusy;
                 if (busy && timer < duration + 0.45f)
                     return;
             }

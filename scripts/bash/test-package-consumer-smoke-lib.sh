@@ -26,7 +26,7 @@ RESOLVED=$(canonicalize_directory "$WORK/cache-link/sub")
 [[ "$RESOLVED" == "$WORK_REAL/cache-real/sub" ]] \
     || FAIL "canonicalize_directory did not resolve a symlinked path: $RESOLVED"
 
-# File-presence checks use find's own -quit instead of piping into grep -q.
+# File-presence checks drain find output in bash rather than using GNU -quit or piping into grep -q.
 mkdir -p "$WORK/tree/nested"
 printf 'x' > "$WORK/tree/nested/found.dll"
 FOUND=$(find_first_file "$WORK/tree" -type f -name "found.dll")

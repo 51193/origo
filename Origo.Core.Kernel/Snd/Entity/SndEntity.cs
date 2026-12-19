@@ -1,6 +1,7 @@
 using Origo.Core.Abstractions.Lifecycle;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using Origo.Core.Abstractions.Entity;
 using Origo.Core.Abstractions.Logging;
 using Origo.Core.Abstractions.Node;
@@ -33,8 +34,11 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
     private readonly ILogger _logger;
     private readonly SndNodeManager _nodeHost;
     private readonly ObserverTopology _observerTopology;
+    private readonly ISndEntity _self;
     private ISessionRun? _owningSession;
     private readonly SndStrategyManager _strategyManager;
+    private Dictionary<string, object>? _transients;
+    private bool _tornDown;
 
     /// <summary>Bind the owning session after entity creation.</summary>
     internal void BindSession(ISessionRun session)
@@ -46,7 +50,10 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
     /// <summary>
     ///     Constructs the entity and creates all four internal managers.
     ///     The <paramref name="observerTopology" /> is injected by the scene
-    ///     host and shared across entities within the same scene.
+    ///     host and shared across entities within the same scene. When hosted
+    ///     behind an engine adapter facade (such as <c>GodotSndEntity</c>),
+    ///     <paramref name="selfFacade" /> ensures every hook, data callback,
+    ///     and observer binding sees the single facade identity.
     /// </summary>
     internal SndEntity(
         INodeFactory nodeFactory,
@@ -54,7 +61,8 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
         Func<string, string> sceneAliasResolver,
         SndHookContexts contexts,
         ILogger logger,
-        ObserverTopology observerTopology)
+        ObserverTopology observerTopology,
+        ISndEntity? selfFacade = null)
     {
         ArgumentNullException.ThrowIfNull(nodeFactory);
         ArgumentNullException.ThrowIfNull(strategyPool);
@@ -65,8 +73,9 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
         _contexts = contexts;
         _logger = logger;
         _observerTopology = observerTopology;
+        _self = selfFacade ?? this;
 
-        _dataManager = new SndDataManager(this, logger);
+        _dataManager = new SndDataManager(_self, logger);
         var nodeHost = new SndNodeManager(nodeFactory, logger);
         nodeHost.SetSceneAliasResolver(sceneAliasResolver);
         _nodeHost = nodeHost;
@@ -78,7 +87,11 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
     public string Name { get; internal set; } = string.Empty;
 
     /// <inheritdoc cref="ISndDataAccess.SetData{T}"/>
-    public void SetData<T>(string name, T value) => _dataManager.SetData(name, value);
+    public void SetData<T>(string name, T value)
+    {
+        ThrowIfTornDown();
+        _dataManager.SetData(name, value);
+    }
 
     /// <inheritdoc cref="ISndDataAccess.GetData{T}"/>
     public T GetData<T>(string name) where T : notnull => _dataManager.GetData<T>(name);
@@ -87,7 +100,11 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
     public (bool found, T? value) TryGetData<T>(string name) => _dataManager.TryGetData<T>(name);
 
     /// <inheritdoc cref="ISndDataAccess.RemoveData"/>
-    public bool RemoveData(string name) => _dataManager.RemoveData(name);
+    public bool RemoveData(string name)
+    {
+        ThrowIfTornDown();
+        return _dataManager.RemoveData(name);
+    }
 
     /// <inheritdoc cref="ISndDataAccess.ContainsData"/>
     public bool ContainsData(string name) => _dataManager.ContainsData(name);
@@ -95,54 +112,36 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
     /// <inheritdoc cref="ISndDataAccess.GetDataKeys"/>
     public IReadOnlyCollection<string> GetDataKeys() => _dataManager.GetDataKeys();
 
-    /// <inheritdoc cref="ISndObserverStrategyAccess.MountObserverStrategy(string, string)"/>
-    public void MountObserverStrategy(string targetName, string observerIndex)
-    {
-        ArgumentNullException.ThrowIfNullOrWhiteSpace(targetName);
-        ArgumentNullException.ThrowIfNullOrWhiteSpace(observerIndex);
-        var self = (ISndEntity)this;
-        var target = ResolveTargetForMount(self, targetName);
-        _observerTopology.Mount(self, target, observerIndex);
-    }
-
-    /// <inheritdoc cref="ISndObserverStrategyAccess.UnmountObserverStrategy(string, string)"/>
-    public void UnmountObserverStrategy(string targetName, string observerIndex)
-    {
-        ArgumentNullException.ThrowIfNullOrWhiteSpace(targetName);
-        ArgumentNullException.ThrowIfNullOrWhiteSpace(observerIndex);
-        var self = (ISndEntity)this;
-        var target = ResolveTargetForMount(self, targetName);
-        _observerTopology.Unmount(self, target, observerIndex);
-    }
-
     /// <inheritdoc cref="ISndObserverStrategyAccess.MountObserverStrategy(ISndEntity, string)"/>
     public void MountObserverStrategy(ISndEntity target, string observerIndex)
     {
+        ThrowIfTornDown();
         ArgumentNullException.ThrowIfNull(target);
-        _observerTopology.Mount((ISndEntity)this, target, observerIndex);
+        ArgumentException.ThrowIfNullOrWhiteSpace(observerIndex);
+        _observerTopology.Mount(_self, target, observerIndex);
     }
 
     /// <inheritdoc cref="ISndObserverStrategyAccess.UnmountObserverStrategy(ISndEntity, string)"/>
     public void UnmountObserverStrategy(ISndEntity target, string observerIndex)
     {
+        ThrowIfTornDown();
         ArgumentNullException.ThrowIfNull(target);
         ArgumentException.ThrowIfNullOrWhiteSpace(observerIndex);
-        _observerTopology.Unmount((ISndEntity)this, target, observerIndex);
+        _observerTopology.Unmount(_self, target, observerIndex);
     }
 
-    private static ISndEntity ResolveTargetForMount(ISndEntity self, string targetName)
+    /// <inheritdoc cref="ISndObserverStrategyAccess.HasObserverStrategy(ISndEntity, string)"/>
+    public bool HasObserverStrategy(ISndEntity target, string observerIndex)
     {
-        if (self.Name == targetName) return self;
-        throw new InvalidOperationException(
-            $"Cross-entity observer resolution requires a scene host. " +
-            $"Target '{targetName}' differs from self '{self.Name}'. " +
-            $"Resolve the target via entity.OwningSession.FindByName(targetName), then use MountObserverStrategy(ISndEntity target, string observerIndex).");
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentException.ThrowIfNullOrWhiteSpace(observerIndex);
+        return _observerTopology.HasBinding(_self, target, observerIndex);
     }
 
     /// <inheritdoc cref="ISndNodeAccess.GetNode"/>
     public INodeHandle GetNode(string name)
     {
-        ArgumentNullException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
         return _nodeHost.GetNode(name);
     }
 
@@ -152,15 +151,17 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
     /// <inheritdoc cref="ISndStrategyAccess.AddStrategy"/>
     public void AddStrategy(string index)
     {
-        ArgumentNullException.ThrowIfNullOrWhiteSpace(index);
-        _strategyManager.Add(this, index, _contexts.Strategy);
+        ThrowIfTornDown();
+        ArgumentException.ThrowIfNullOrWhiteSpace(index);
+        _strategyManager.Add(_self, index, _contexts.Strategy);
     }
 
     /// <inheritdoc cref="ISndStrategyAccess.RemoveStrategy"/>
     public void RemoveStrategy(string index)
     {
-        ArgumentNullException.ThrowIfNullOrWhiteSpace(index);
-        _strategyManager.Remove(this, index, _contexts.Strategy);
+        ThrowIfTornDown();
+        ArgumentException.ThrowIfNullOrWhiteSpace(index);
+        _strategyManager.Remove(_self, index, _contexts.Strategy);
     }
 
     /// <inheritdoc cref="ISndStrategyAccess.HasStrategy"/>
@@ -173,14 +174,16 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
     /// <inheritdoc cref="ISndActiveStrategyAccess.AddActiveStrategy"/>
     public void AddActiveStrategy(string index)
     {
-        ArgumentNullException.ThrowIfNullOrWhiteSpace(index);
+        ThrowIfTornDown();
+        ArgumentException.ThrowIfNullOrWhiteSpace(index);
         _activeStrategyManager.Add(index);
     }
 
     /// <inheritdoc cref="ISndActiveStrategyAccess.RemoveActiveStrategy"/>
     public void RemoveActiveStrategy(string index)
     {
-        ArgumentNullException.ThrowIfNullOrWhiteSpace(index);
+        ThrowIfTornDown();
+        ArgumentException.ThrowIfNullOrWhiteSpace(index);
         _activeStrategyManager.Remove(index);
     }
 
@@ -194,8 +197,40 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
     /// <inheritdoc cref="ISndActiveStrategyAccess.InvokeStrategy"/>
     public object? InvokeStrategy(string strategyIndex, object? input = null)
     {
-        ArgumentNullException.ThrowIfNullOrWhiteSpace(strategyIndex);
-        return _activeStrategyManager.Invoke(this, _contexts.Strategy, strategyIndex, input);
+        ThrowIfTornDown();
+        ArgumentException.ThrowIfNullOrWhiteSpace(strategyIndex);
+        return _activeStrategyManager.Invoke(_self, _contexts.Strategy, strategyIndex, input);
+    }
+
+    /// <inheritdoc/>
+    public void SetTransient<T>(string key, T value) where T : notnull
+    {
+        ThrowIfTornDown();
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        ArgumentNullException.ThrowIfNull(value);
+        (_transients ??= new Dictionary<string, object>(StringComparer.Ordinal))[key] = value;
+    }
+
+    /// <inheritdoc/>
+    public bool TryGetTransient<T>(string key, [NotNullWhen(true)] out T? value)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        if (_transients is not null && _transients.TryGetValue(key, out var stored) && stored is T typed)
+        {
+            value = typed;
+            return true;
+        }
+
+        value = default;
+        return false;
+    }
+
+    /// <inheritdoc/>
+    public bool RemoveTransient(string key)
+    {
+        ThrowIfTornDown();
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        return _transients is not null && _transients.Remove(key);
     }
 
     /// <summary>
@@ -209,12 +244,16 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
     /// </summary>
     public ISessionRun OwningSession => _owningSession ?? throw new InvalidOperationException("Entity is not bound to a session. OwningSession must be set before the entity is used.");
 
-    internal void Process(double delta) => _strategyManager.Process(this, delta, _contexts.Strategy);
+    internal void Process(double delta) => _strategyManager.Process(_self, delta, _contexts.Strategy);
 
-    internal bool HasStrategyMounted(string index) => _strategyManager.HasMounted(index);
+    internal void ProcessPhase(double delta, int phase) => _strategyManager.ProcessPhase(_self, delta, _contexts.Strategy, phase);
 
     void ISndEntityRawSubscription.SubscribeDataRaw(string name, Action<ISndEntity, TypedData, TypedData> callback,
-        Func<ISndEntity, TypedData, TypedData, bool>? filter) => _dataManager.Subscribe(name, callback, filter);
+        Func<ISndEntity, TypedData, TypedData, bool>? filter)
+    {
+        ThrowIfTornDown();
+        _dataManager.Subscribe(name, callback, filter);
+    }
 
     void ISndEntityRawSubscription.UnsubscribeDataRaw(string name, Action<ISndEntity, TypedData, TypedData> callback) => _dataManager.Unsubscribe(name, callback);
 
@@ -259,20 +298,21 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
             }
 
             _dataManager.Release();
+            _transients?.Clear();
             throw;
         }
     }
 
     void IEntityLifecycle.FireAfterSpawnHooks()
     {
-        _strategyManager.TriggerAfterSpawn(this, _contexts.Strategy);
+        _strategyManager.TriggerAfterSpawn(_self, _contexts.Strategy);
         _logger.Log(LogLevel.Debug, _logTag,
             new LogMessageBuilder().AddContext("entityName", Name).Build("Entity spawned (hooks)."));
     }
 
     void IEntityLifecycle.FireAfterLoadHooks()
     {
-        _strategyManager.TriggerAfterLoad(this, _contexts.Strategy);
+        _strategyManager.TriggerAfterLoad(_self, _contexts.Strategy);
         _logger.Log(LogLevel.Debug, _logTag,
             new LogMessageBuilder().AddContext("entityName", Name).Build("Entity loaded (hooks)."));
     }
@@ -280,18 +320,18 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
     void IEntityLifecycle.FireBeforeSaveHooks(IBeforeSaveContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        _strategyManager.TriggerBeforeSave(this, context);
+        _strategyManager.TriggerBeforeSave(_self, context);
     }
 
-    void IEntityLifecycle.FireBeforeQuitHooks() => _strategyManager.TriggerBeforeQuit(this, _contexts.BeforeQuit);
+    void IEntityLifecycle.FireBeforeQuitHooks() => _strategyManager.TriggerBeforeQuit(_self, _contexts.BeforeQuit);
 
-    void IEntityLifecycle.FireBeforeDeadHooks() => _strategyManager.TriggerBeforeDead(this, _contexts.Strategy);
+    void IEntityLifecycle.FireBeforeDeadHooks() => _strategyManager.TriggerBeforeDead(_self, _contexts.Strategy);
 
     void IEntityLifecycle.ReleaseStrategiesOnly()
     {
         _activeStrategyManager.ReleaseAll();
         _strategyManager.ReleaseStrategiesOnly();
-        _observerTopology.ReleaseStrategiesFor((ISndEntity)this);
+        _observerTopology.ReleaseStrategiesFor(_self);
     }
 
     void IEntityLifecycle.TeardownOnly()
@@ -302,12 +342,24 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
         }
         finally
         {
+            _tornDown = true;
             _dataManager.Release();
+            _transients?.Clear();
         }
     }
 
+    /// <inheritdoc/>
+    public bool IsTornDown => _tornDown;
+
+    private void ThrowIfTornDown()
+    {
+        if (_tornDown)
+            throw new InvalidOperationException(
+                $"Entity '{Name}' has been torn down and can no longer be mutated.");
+    }
+
     void IEntityLifecycle.TeardownObserverBindings() =>
-        _observerTopology.TeardownAllBindingsFor((ISndEntity)this);
+        _observerTopology.TeardownAllBindingsFor(_self);
 
     SndMetaData IEntityLifecycle.BuildMetaData()
     {

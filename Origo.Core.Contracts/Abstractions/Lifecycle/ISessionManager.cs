@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Origo.Core.Abstractions.Lifecycle;
@@ -10,6 +11,12 @@ public interface ISessionManager
 {
     /// <summary>Reserved key for the foreground session.</summary>
     const string ForegroundKey = "__foreground__";
+
+    /// <summary>
+    ///     Raised after the active foreground session changes (mounted, switched,
+    ///     swapped, or cleared to <c>null</c> on teardown).
+    /// </summary>
+    event Action<ISessionRun?>? ForegroundSessionChanged;
 
     /// <summary>Whether sessions can currently be created. Returns false for the Empty Session Manager.</summary>
     bool CanCreateSessions { get; }
@@ -49,8 +56,8 @@ public interface ISessionManager
     /// </summary>
     /// <exception cref="System.InvalidOperationException">
     ///     Thrown when session-set mutation is forbidden because <c>BeforeSave</c>
-    ///     hooks are running; in that window even a blank or unmounted key is
-    ///     rejected so the save topology cannot change while serialization runs.
+    ///     hooks are running, or when the target session is currently executing an
+    ///     in-flight operation (process, spawn, kill, or load).
     /// </exception>
     void DestroySession(string key);
 }

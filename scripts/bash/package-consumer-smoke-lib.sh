@@ -12,6 +12,14 @@ canonicalize_directory() {
 find_first_file() {
     local root="$1"
     shift
+    local first="" line=""
 
-    find "$root" "$@" -print -quit
+    # Drain find output in pure bash: avoids GNU-only `-quit`, `| head -1`
+    # SIGPIPE under pipefail, and extra external-tool dependencies.
+    while IFS= read -r line; do
+        if [[ -z "$first" ]]; then
+            first="$line"
+        fi
+    done < <(find "$root" "$@" -print)
+    printf '%s' "$first"
 }

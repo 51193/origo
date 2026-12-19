@@ -30,11 +30,11 @@ public class SaveLegacyLevelMigrationTests
         Assert.Contains("level_MainMenu", ex.Message, StringComparison.Ordinal);
         Assert.Contains("lowercase", ex.Message, StringComparison.Ordinal);
 
-        // The real load workflow tears down the active progress run (and its
-        // current/) before it reads the slot; the migration failure happens
-        // before the restore write, so no payload or marker appears afterwards.
-        Assert.False(fs.DirectoryExists("root/current"));
-        Assert.False(fs.Exists("root/current/progress.json"));
+        // Pre-validation rejects the legacy save BEFORE tearing down the active
+        // progress run or touching current/: the currently running session and
+        // its current/ directory stay intact with no partial restore or marker.
+        Assert.NotNull(ctx.Runtime.SessionManager.ForegroundSession);
+        Assert.True(fs.DirectoryExists("root/current"));
         Assert.False(fs.Exists("root/current/.write_in_progress"));
 
         // Documented migration: rename the directory to the lowercase id and
@@ -65,11 +65,12 @@ public class SaveLegacyLevelMigrationTests
         Assert.Contains("save_legacy_slot.bak", ex.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("Missing required progress.json", ex.Message, StringComparison.Ordinal);
 
-        // Reporting the failure must not mutate the only remaining copy: no
-        // promotion, no deletion, and no partial current/ restore.
+        // Reporting the failure must not mutate the only remaining copy and
+        // must leave the active progress run and current/ intact.
         Assert.True(fs.DirectoryExists("root/save_legacy_slot.bak"));
         Assert.False(fs.DirectoryExists("root/save_legacy_slot"));
-        Assert.False(fs.DirectoryExists("root/current"));
+        Assert.NotNull(ctx.Runtime.SessionManager.ForegroundSession);
+        Assert.True(fs.DirectoryExists("root/current"));
 
         // A retry while the backup is still legacy must report the same
         // actionable failure; a failed load must not poison later attempts.

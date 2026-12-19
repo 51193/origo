@@ -541,10 +541,9 @@ public class SndEntityFactoryRollbackTests
         public bool RemoveData(string name) => throw new NotSupportedException();
         public bool ContainsData(string name) => throw new NotSupportedException();
         public IReadOnlyCollection<string> GetDataKeys() => [];
-        public void MountObserverStrategy(string targetName, string observerIndex) => throw new NotSupportedException();
-        public void UnmountObserverStrategy(string targetName, string observerIndex) => throw new NotSupportedException();
         public void MountObserverStrategy(ISndEntity target, string observerIndex) => throw new NotSupportedException();
         public void UnmountObserverStrategy(ISndEntity target, string observerIndex) => throw new NotSupportedException();
+        public bool HasObserverStrategy(ISndEntity target, string observerIndex) => false;
         public INodeHandle GetNode(string name) => throw new NotSupportedException();
         public IReadOnlyCollection<string> GetNodeNames() => [];
         public void AddStrategy(string index) => throw new NotSupportedException();
@@ -554,7 +553,11 @@ public class SndEntityFactoryRollbackTests
         public void RemoveActiveStrategy(string index) => throw new NotSupportedException();
         public bool HasActiveStrategy(string index) => false;
         public object? InvokeStrategy(string strategyIndex, object? input = null) => throw new NotSupportedException();
+        public void SetTransient<T>(string key, T value) where T : notnull => throw new NotSupportedException();
+        public bool TryGetTransient<T>(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out T? value) { value = default; return false; }
+        public bool RemoveTransient(string key) => false;
 
+        public bool IsTornDown => _detached;
         public void RecoverForLifecycle(SndMetaData metaData) => throw new NotSupportedException();
         public void FireAfterSpawnHooks() => throw new InvalidOperationException("Intentional AfterSpawn failure.");
         public void FireAfterLoadHooks() => ThrowIfDetached();
@@ -691,10 +694,9 @@ public class SndEntityFactoryRollbackTests
         public bool RemoveData(string name) => throw new NotSupportedException();
         public bool ContainsData(string name) => throw new NotSupportedException();
         public IReadOnlyCollection<string> GetDataKeys() => [];
-        public void MountObserverStrategy(string targetName, string observerIndex) => throw new NotSupportedException();
-        public void UnmountObserverStrategy(string targetName, string observerIndex) => throw new NotSupportedException();
         public void MountObserverStrategy(ISndEntity target, string observerIndex) => throw new NotSupportedException();
         public void UnmountObserverStrategy(ISndEntity target, string observerIndex) => throw new NotSupportedException();
+        public bool HasObserverStrategy(ISndEntity target, string observerIndex) => false;
         public INodeHandle GetNode(string name) => throw new NotSupportedException();
         public IReadOnlyCollection<string> GetNodeNames() => [];
         public void AddStrategy(string index) => throw new NotSupportedException();
@@ -704,7 +706,11 @@ public class SndEntityFactoryRollbackTests
         public void RemoveActiveStrategy(string index) => throw new NotSupportedException();
         public bool HasActiveStrategy(string index) => false;
         public object? InvokeStrategy(string strategyIndex, object? input = null) => throw new NotSupportedException();
+        public void SetTransient<T>(string key, T value) where T : notnull => throw new NotSupportedException();
+        public bool TryGetTransient<T>(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out T? value) { value = default; return false; }
+        public bool RemoveTransient(string key) => false;
 
+        public bool IsTornDown => false;
         public void RecoverForLifecycle(SndMetaData metaData) => throw new NotSupportedException();
         public void FireAfterSpawnHooks() => throw new InvalidOperationException("Intentional AfterSpawn failure.");
         public void FireAfterLoadHooks() => throw new NotSupportedException();
@@ -751,6 +757,9 @@ public class SndEntityFactoryRollbackTests
         var survivorMeta = ((IEntityLifecycle)survivor!).BuildMetaData();
         Assert.NotNull(survivorMeta.StrategyMetaData);
         Assert.NotEmpty(survivorMeta.StrategyMetaData!.ObserverIndices);
+        // Stop further remounts before SaveAndReload tears down E1: E2 is now
+        // torn down, and ObserverTopology.Mount rejects mounting onto a torn-down target.
+        RemountOnUnmountObserver.RemountLimit = RemountOnUnmountObserver.RemountCount;
         var reloadFailure = Assert.Throws<InvalidOperationException>(
             () => { _ = harness.SaveAndReload("remount_giveup_slot"); });
         Assert.Contains("no entity with that name exists", reloadFailure.Message, StringComparison.Ordinal);

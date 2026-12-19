@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Regression tests for samples/EvolutionDemo/Origo.EvolutionDemo/package-release.sh.
+# Regression tests for the EvolutionDemo and Match3Demo release packagers
+# (samples/<Demo>/Origo.<Demo>/package-release.sh).
 #
-# The Release workflow invokes the demo packager from the repository root with a
-# relative "./artifacts" path, while the platform archives are exported and
+# The Release workflow invokes each demo packager from the repository root with
+# a relative "./artifacts" path, while the platform archives are exported and
 # zipped from temporary directories. The real packaging, archive layout, path
 # handling, and .NET payload assertions run here; the .NET build and the Godot
-# engine, which the release job supplies through the pinned SDK and the cached
-# engine, are replaced with stubs so the regression stays inside the Bash lint
+# engine are replaced with stubs so the regression stays inside the Bash lint
 # gate.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -24,29 +24,8 @@ FAIL() {
     exit 1
 }
 
-# Export prerequisites: Godot publishes C# assemblies only for a solution that
-# contains the project, and its macOS universal preset requires the ETC2/ASTC
-# import flag. Both are plain project files, so pin them here instead of
-# waiting for the Release job to fail.
-DEMO_PROJECT="$ROOT/samples/EvolutionDemo/Origo.EvolutionDemo"
-[[ -f "$DEMO_PROJECT/Origo.EvolutionDemo.sln" ]] \
-    || FAIL "demo project is missing the solution file Godot exports from"
-grep -qF '"Origo.EvolutionDemo.csproj"' "$DEMO_PROJECT/Origo.EvolutionDemo.sln" \
-    || FAIL "demo solution does not reference the demo project"
-grep -qxF 'textures/vram_compression/import_etc2_astc=true' \
-    "$DEMO_PROJECT/project.godot" \
-    || FAIL "demo project does not enable the ETC2/ASTC import flag required by the macOS universal export"
-
-# Under `set -o pipefail`, piping an archive listing into `grep -q` closes the
-# pipe on the first match while tar/unzip is still writing and can fail a
-# passing check with a spurious write error.
-if grep -nE '\|[[:space:]]*grep[[:space:]]+-q' \
-    "$DEMO_PROJECT/package-release.sh" >/dev/null; then
-    FAIL "package-release.sh pipes an archive listing into grep -q"
-fi
-
-# A curated PATH: the tools the packager needs, without a real .NET SDK or Godot
-# engine, so this test controls both external boundaries.
+# A curated PATH: the tools the packagers need, without a real .NET SDK or
+# Godot engine, so this test controls both external boundaries.
 BIN="$FIXTURE/bin"
 mkdir -p "$BIN"
 for tool in bash cat chmod cp dirname find grep gzip head ls mktemp mkdir rm sed tar unzip zip; do
@@ -57,21 +36,38 @@ done
 printf '#!/bin/sh\nexit 0\n' > "$BIN/dotnet"
 chmod +x "$BIN/dotnet"
 
-# Build a throwaway repository root carrying the packager, the Godot resolver,
-# and an export stub. `omit_payload_platform` names one preset whose export
-# omits the .NET publish payload; `omit_macos_executable` leaves the macOS app
-# without its executable. Together they mirror the release failures this
-# self-test pins.
-write_fake_root() {
+assert_project_prerequisites() {
+    local rel_dir="$1"
+    local asm_prefix="$2"
+    local project_dir="$ROOT/$rel_dir"
+
+    [[ -f "$project_dir/${asm_prefix}.sln" ]] \
+        || FAIL "${asm_prefix} is missing the solution file Godot exports from"
+    grep -qF "\"${asm_prefix}.csproj\"" "$project_dir/${asm_prefix}.sln" \
+        || FAIL "${asm_prefix} solution does not reference the demo project"
+    grep -qxF 'textures/vram_compression/import_etc2_astc=true' \
+        "$project_dir/project.godot" \
+        || FAIL "${asm_prefix} does not enable the ETC2/ASTC import flag required by the macOS universal export"
+
+    # Under `set -o pipefail`, piping an archive listing into `grep -q` closes
+    # the pipe on the first match while tar/unzip is still writing and can fail
+    # a passing check with a spurious write error.
+    if grep -nE '\|[[:space:]]*grep[[:space:]]+-q' \
+        "$project_dir/$PACKAGER_NAME" >/dev/null; then
+        FAIL "${asm_prefix} package-release.sh pipes an archive listing into grep -q"
+    fi
+}
+
+write_fake_demo_root() {
     local fake_root="$1"
-    local omit_payload_platform="$2"
-    local omit_macos_executable="$3"
-    mkdir -p "$fake_root/samples/EvolutionDemo/Origo.EvolutionDemo" "$fake_root/scripts/bash"
-    cp "$ROOT/samples/EvolutionDemo/Origo.EvolutionDemo/$PACKAGER_NAME" \
-        "$fake_root/samples/EvolutionDemo/Origo.EvolutionDemo/$PACKAGER_NAME"
-    # The packager sources the repository SDK bootstrap. This fixture only
-    # exercises packaging with the PATH `dotnet` stub above, so keep that
-    # bootstrap an empty no-op here.
+    local rel_dir="$2"
+    local asm_prefix="$3"
+    local macos_bin="$4"
+    local omit_payload_platform="$5"
+    local omit_macos_executable="$6"
+
+    mkdir -p "$fake_root/$rel_dir" "$fake_root/scripts/bash"
+    cp "$ROOT/$rel_dir/$PACKAGER_NAME" "$fake_root/$rel_dir/$PACKAGER_NAME"
     printf '#!/usr/bin/env bash\n' > "$fake_root/scripts/bash/dotnet-env.sh"
     cat > "$fake_root/scripts/bash/download-godot.sh" <<EOF
 #!/usr/bin/env bash
@@ -80,8 +76,9 @@ EOF
     chmod +x "$fake_root/scripts/bash/download-godot.sh"
     cat > "$fake_root/godot" <<EOF
 #!/usr/bin/env bash
-# Export stub: create the tree the packager asserts after each export.
 set -euo pipefail
+asm_prefix='$asm_prefix'
+macos_bin='$macos_bin'
 omit_payload_platform='$omit_payload_platform'
 omit_macos_executable=$omit_macos_executable
 preset=""
@@ -102,26 +99,26 @@ done
 add_payload() {
     local directory="\$1"
     mkdir -p "\$directory"
-    printf 'fixture assembly %s\n' "\$preset" > "\$directory/Origo.EvolutionDemo.dll"
-    printf 'fixture logic assembly\n' > "\$directory/Origo.EvolutionDemo.Logic.dll"
+    printf 'fixture assembly %s\n' "\$preset" > "\$directory/\${asm_prefix}.dll"
+    printf 'fixture logic assembly\n' > "\$directory/\${asm_prefix}.Logic.dll"
 }
 if [[ "\$preset" == "macOS" ]]; then
     mkdir -p "\$output/Contents/MacOS"
     if [[ "\$omit_macos_executable" != true ]]; then
-        printf 'fixture macOS\n' > "\$output/Contents/MacOS/Origo Evolution Demo"
-        chmod +x "\$output/Contents/MacOS/Origo Evolution Demo"
+        printf 'fixture macOS\n' > "\$output/Contents/MacOS/\${macos_bin}"
+        chmod +x "\$output/Contents/MacOS/\${macos_bin}"
     fi
     if [[ "\$omit_payload_platform" != macOS ]]; then
-        add_payload "\$output/Contents/Resources/data_Origo.EvolutionDemo_macos_arm64"
-        add_payload "\$output/Contents/Resources/data_Origo.EvolutionDemo_macos_x86_64"
+        add_payload "\$output/Contents/Resources/data_\${asm_prefix}_macos_arm64"
+        add_payload "\$output/Contents/Resources/data_\${asm_prefix}_macos_x86_64"
     fi
 else
     mkdir -p "\$(dirname "\$output")"
     printf 'fixture %s\n' "\$preset" > "\$output"
     chmod +x "\$output"
     case "\$preset" in
-        Linux) data_dir="\$(dirname "\$output")/data_Origo.EvolutionDemo_linuxbsd_x86_64" ;;
-        Windows) data_dir="\$(dirname "\$output")/data_Origo.EvolutionDemo_windows_x86_64" ;;
+        Linux) data_dir="\$(dirname "\$output")/data_\${asm_prefix}_linuxbsd_x86_64" ;;
+        Windows) data_dir="\$(dirname "\$output")/data_\${asm_prefix}_windows_x86_64" ;;
         *) echo "unexpected preset: \$preset" >&2; exit 1 ;;
     esac
     if [[ "\$omit_payload_platform" != "\$preset" ]]; then
@@ -135,12 +132,13 @@ EOF
 run_packager() {
     local label="$1"
     local fake_root="$2"
-    local directory="$3"
-    shift 3
+    local rel_dir="$3"
+    local directory="$4"
+    shift 4
     local output code
     set +e
     output="$( cd "$directory" \
-        && PATH="$BIN" bash "$fake_root/samples/EvolutionDemo/Origo.EvolutionDemo/$PACKAGER_NAME" "$@" 2>&1 )"
+        && PATH="$BIN" bash "$fake_root/$rel_dir/$PACKAGER_NAME" "$@" 2>&1 )"
     code=$?
     set -e
     if [[ $code -ne 0 ]]; then
@@ -152,7 +150,7 @@ $output"
 assert_no_archives() {
     local label="$1"
     local artifacts="$2"
-    [[ -z "$(find "$artifacts" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null)" ]] \
+    [[ -z "$(find "$artifacts" -mindepth 1 -maxdepth 1 -print 2>/dev/null)" ]] \
         || FAIL "$label: broken demo package was archived:
 $(find "$artifacts" -mindepth 1 -maxdepth 1 -print | sort)"
 }
@@ -160,11 +158,12 @@ $(find "$artifacts" -mindepth 1 -maxdepth 1 -print | sort)"
 expect_export_failure() {
     local label="$1"
     local fake_root="$2"
-    local diagnostic="$3"
+    local rel_dir="$3"
+    local diagnostic="$4"
     local output code
     set +e
     output="$( cd "$fake_root" \
-        && PATH="$BIN" bash "$fake_root/samples/EvolutionDemo/Origo.EvolutionDemo/$PACKAGER_NAME" \
+        && PATH="$BIN" bash "$fake_root/$rel_dir/$PACKAGER_NAME" \
             "$VERSION" ./artifacts 2>&1 )"
     code=$?
     set -e
@@ -179,9 +178,12 @@ $output"
 assert_demo_archives() {
     local label="$1"
     local artifacts="$2"
-    local linux_archive="$artifacts/origo-evolution-demo-${VERSION}-linux-x86_64.tar.gz"
-    local windows_archive="$artifacts/origo-evolution-demo-${VERSION}-windows-x86_64.zip"
-    local macos_archive="$artifacts/origo-evolution-demo-${VERSION}-macos-universal.zip"
+    local archive_prefix="$3"
+    local exe_prefix="$4"
+    local asm_regex="$5"
+    local linux_archive="$artifacts/${archive_prefix}-${VERSION}-linux-x86_64.tar.gz"
+    local windows_archive="$artifacts/${archive_prefix}-${VERSION}-windows-x86_64.zip"
+    local macos_archive="$artifacts/${archive_prefix}-${VERSION}-macos-universal.zip"
     local archive
 
     for archive in "$linux_archive" "$windows_archive" "$macos_archive"; do
@@ -191,12 +193,12 @@ assert_demo_archives() {
         || FAIL "$label: expected exactly three demo archives in ${artifacts}:
 $(find "$artifacts" -mindepth 1 -maxdepth 1 -type f | sort)"
 
-    tar -tzf "$linux_archive" | grep -E '(^|/)OrigoEvolutionDemo\.x86_64$' >/dev/null \
-        || FAIL "$label: Linux archive does not carry the exported executable"
-    unzip -Z1 "$windows_archive" | grep -E '(^|/)OrigoEvolutionDemo\.exe$' >/dev/null \
-        || FAIL "$label: Windows archive does not carry the exported executable"
+    tar -tzf "$linux_archive" | grep -E "(^|/)${exe_prefix}\\.x86_64\$" >/dev/null \
+        || FAIL "$label: Linux archive does not carry ${exe_prefix}.x86_64"
+    unzip -Z1 "$windows_archive" | grep -E "(^|/)${exe_prefix}\\.exe\$" >/dev/null \
+        || FAIL "$label: Windows archive does not carry ${exe_prefix}.exe"
     unzip -Z1 "$macos_archive" \
-        | grep -E 'OrigoEvolutionDemo\.app/Contents/MacOS/[^/]+$' >/dev/null \
+        | grep -E "${exe_prefix}\\.app/Contents/MacOS/[^/]+\$" >/dev/null \
         || FAIL "$label: macOS archive does not carry the app executable"
     tar -tzf "$linux_archive" | grep -E '(^|/)README\.txt$' >/dev/null \
         || FAIL "$label: Linux archive is missing README.txt"
@@ -206,66 +208,95 @@ $(find "$artifacts" -mindepth 1 -maxdepth 1 -type f | sort)"
         || FAIL "$label: macOS archive is missing README.txt"
 
     tar -tzf "$linux_archive" \
-        | grep -E '(^|/)data_Origo\.EvolutionDemo_.*/Origo\.EvolutionDemo\.dll$' >/dev/null \
+        | grep -E "(^|/)data_${asm_regex}_.*/${asm_regex}\\.dll\$" >/dev/null \
         || FAIL "$label: Linux archive is missing the .NET publish payload"
     unzip -Z1 "$windows_archive" \
-        | grep -E '(^|/)data_Origo\.EvolutionDemo_.*/Origo\.EvolutionDemo\.dll$' >/dev/null \
+        | grep -E "(^|/)data_${asm_regex}_.*/${asm_regex}\\.dll\$" >/dev/null \
         || FAIL "$label: Windows archive is missing the .NET publish payload"
     unzip -Z1 "$macos_archive" \
-        | grep -E 'data_Origo\.EvolutionDemo_.*/Origo\.EvolutionDemo\.dll$' >/dev/null \
+        | grep -E "data_${asm_regex}_.*/${asm_regex}\\.dll\$" >/dev/null \
         || FAIL "$label: macOS archive is missing the .NET publish payload"
 }
 
-# The Release workflow invocation shape: relative directory, caller cwd is the
-# artifacts directory's parent (the repository root in CI).
-FAKE_ROOT="$FIXTURE/repo"
-write_fake_root "$FAKE_ROOT" "" false
-run_packager "relative artifacts path" "$FAKE_ROOT" "$FAKE_ROOT" "$VERSION" ./artifacts
-assert_demo_archives "relative artifacts path" "$FAKE_ROOT/artifacts"
+verify_demo_packager() {
+    local slug="$1"
+    local rel_dir="$2"
+    local asm_prefix="$3"
+    local asm_regex="$4"
+    local archive_prefix="$5"
+    local exe_prefix="$6"
+    local macos_bin="$7"
+    local msg_prefix="$8"
 
-# The documented usage accepts an absolute directory from any cwd.
-mkdir -p "$FIXTURE/elsewhere"
-run_packager "absolute artifacts path" "$FAKE_ROOT" "$FIXTURE/elsewhere" \
-    "$VERSION" "$FIXTURE/absolute-artifacts"
-assert_demo_archives "absolute artifacts path" "$FIXTURE/absolute-artifacts"
+    assert_project_prerequisites "$rel_dir" "$asm_prefix"
 
-# A platform export without the published .NET payload is not a playable
-# package; the packager must fail for every platform instead of archiving it.
-while read -r platform preset; do
-    broken_root="$FIXTURE/broken-${platform}"
-    write_fake_root "$broken_root" "$preset" false
-    expect_export_failure "missing ${platform} .NET payload" "$broken_root" \
-        "ERROR: ${platform} demo package is missing Origo.EvolutionDemo.dll."
-done <<'PLATFORMS'
+    local fake_root="$FIXTURE/${slug}-repo"
+    write_fake_demo_root "$fake_root" "$rel_dir" "$asm_prefix" "$macos_bin" "" false
+    run_packager "${slug} relative artifacts path" "$fake_root" "$rel_dir" "$fake_root" \
+        "$VERSION" ./artifacts
+    assert_demo_archives "${slug} relative artifacts path" "$fake_root/artifacts" \
+        "$archive_prefix" "$exe_prefix" "$asm_regex"
+
+    mkdir -p "$FIXTURE/${slug}-elsewhere"
+    run_packager "${slug} absolute artifacts path" "$fake_root" "$rel_dir" \
+        "$FIXTURE/${slug}-elsewhere" "$VERSION" "$FIXTURE/${slug}-absolute-artifacts"
+    assert_demo_archives "${slug} absolute artifacts path" "$FIXTURE/${slug}-absolute-artifacts" \
+        "$archive_prefix" "$exe_prefix" "$asm_regex"
+
+    while read -r platform preset; do
+        local broken_root="$FIXTURE/${slug}-broken-${platform}"
+        write_fake_demo_root "$broken_root" "$rel_dir" "$asm_prefix" "$macos_bin" "$preset" false
+        expect_export_failure "${slug} missing ${platform} .NET payload" "$broken_root" "$rel_dir" \
+            "ERROR: ${platform} ${msg_prefix}demo package is missing ${asm_prefix}.dll."
+    done <<'PLATFORMS'
 linux Linux
 windows Windows
 macos macOS
 PLATFORMS
 
-# A macOS app without its executable is not playable either.
-NO_EXEC_ROOT="$FIXTURE/broken-macos-executable"
-write_fake_root "$NO_EXEC_ROOT" "" true
-expect_export_failure "missing macOS app executable" "$NO_EXEC_ROOT" \
-    "ERROR: macOS demo export does not contain the app executable."
+    local no_exec_root="$FIXTURE/${slug}-broken-macos-exec"
+    write_fake_demo_root "$no_exec_root" "$rel_dir" "$asm_prefix" "$macos_bin" "" true
+    expect_export_failure "${slug} missing macOS app executable" "$no_exec_root" "$rel_dir" \
+        "ERROR: macOS ${msg_prefix}demo export does not contain the app executable."
 
-# Both arguments are required.
-set +e
-output="$( cd "$FAKE_ROOT" && PATH="$BIN" bash "$FAKE_ROOT/samples/EvolutionDemo/Origo.EvolutionDemo/$PACKAGER_NAME" 2>&1 )"
-code=$?
-set -e
-[[ $code -ne 0 ]] || FAIL "missing arguments must fail"
-grep -qF "version required" <<<"$output" \
-    || FAIL "missing arguments: missing version diagnostic:
-$output"
-set +e
-output="$( cd "$FAKE_ROOT" \
-    && PATH="$BIN" bash "$FAKE_ROOT/samples/EvolutionDemo/Origo.EvolutionDemo/$PACKAGER_NAME" \
-        "$VERSION" 2>&1 )"
-code=$?
-set -e
-[[ $code -ne 0 ]] || FAIL "missing artifacts directory must fail"
-grep -qF "artifacts directory required" <<<"$output" \
-    || FAIL "missing artifacts directory: missing diagnostic:
+    set +e
+    local output code
+    output="$( cd "$fake_root" && PATH="$BIN" bash "$fake_root/$rel_dir/$PACKAGER_NAME" 2>&1 )"
+    code=$?
+    set -e
+    [[ $code -ne 0 ]] || FAIL "${slug}: missing arguments must fail"
+    grep -qF "version required" <<<"$output" \
+        || FAIL "${slug}: missing version diagnostic:
 $output"
 
-echo "Demo release packager: OK"
+    set +e
+    output="$( cd "$fake_root" && PATH="$BIN" bash "$fake_root/$rel_dir/$PACKAGER_NAME" "$VERSION" 2>&1 )"
+    code=$?
+    set -e
+    [[ $code -ne 0 ]] || FAIL "${slug}: missing artifacts directory must fail"
+    grep -qF "artifacts directory required" <<<"$output" \
+        || FAIL "${slug}: missing artifacts directory diagnostic:
+$output"
+}
+
+verify_demo_packager \
+    "evolution" \
+    "samples/EvolutionDemo/Origo.EvolutionDemo" \
+    "Origo.EvolutionDemo" \
+    'Origo\.EvolutionDemo' \
+    "origo-evolution-demo" \
+    "OrigoEvolutionDemo" \
+    "Origo Evolution Demo" \
+    ""
+
+verify_demo_packager \
+    "match3" \
+    "samples/Match3Demo/Origo.Match3Demo" \
+    "Origo.Match3Demo" \
+    'Origo\.Match3Demo' \
+    "origo-match3-demo" \
+    "OrigoMatch3Demo" \
+    "OrigoMatch3Demo" \
+    "Match-3 "
+
+echo "Demo release packagers (EvolutionDemo + Match3Demo): OK"

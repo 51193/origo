@@ -21,12 +21,7 @@ packaging/consumer-adoption failure, while a failure there is a behavior
 failure. Keep the two boundaries separate; do not grow this smoke into a
 behavior suite and do not use the integration suite to validate packaging.
 
-`scripts/bash/package-consumer-smoke.sh` is the Linux/CI implementation.
-`scripts/powershell/package-consumer-smoke.ps1` mirrors the same three
-consumers (Core-only, Core+Adapter/Godot, ConsoleBridge) for Windows. Both
-paths run `scripts/python/normalize_package_dependencies.py` after packing and
-before validation/restore, so the Windows gate also exercises exact Origo
-dependency ranges.
+`scripts/bash/package-consumer-smoke.sh` runs across Linux and Windows (via Git Bash) and calls `scripts/python/normalize_package_dependencies.py` after packing and before validation/restore, exercising exact Origo dependency ranges on every supported host.
 
 ## Version Pins
 
@@ -53,11 +48,12 @@ The consumer fixtures are not part of `Origo.sln` and contain no `ProjectReferen
 6. Copies `KernelLeakProbe.cs.template` to `KernelLeakProbe.cs` and builds again; the build must fail with CS0122 because `Origo.Core.Runtime.OrigoRuntime` is internal and unreachable for an ordinary shell-only consumer (the kernel assembly ships inside the `Origo.Core` package).
 7. Copies `tools/CorePackageConsumer` to a separate temporary directory, restores only the `Origo.Core` package through the same isolated cache, and verifies that `project.assets.json` resolves `Origo.Core` and `Origo.Core.Contracts` but not `Origo.GodotAdapter`, `Origo.ConsoleBridge`, or `GodotSharp`, and that the restored `Origo.Core` package contains the kernel implementation assembly; the fixture source must contain no `<ProjectReference>`.
 8. Builds the Core-only consumer with `-warnaserror` and runs it with `dotnet run`; the console process must print `CORE_CONSUMER_STARTUP_OK` without a Godot engine.
-9. Copies `tools/CorePackageConsumer/KernelLeakProbe.cs.template` and builds the Core-only consumer again; the build must fail with CS0122 because the kernel type is internal to the assembly embedded in the `Origo.Core` package.
-10. Copies `tools/ConsoleBridgePackageConsumer` to a separate temporary directory, references only the `Origo.ConsoleBridge` package, and restores/builds it with `-warnaserror`; `project.assets.json` must resolve `Origo.ConsoleBridge` and `Origo.Core.Contracts`, must not resolve `Origo.Core`, and the sources must contain no `<ProjectReference>`. The build output must not contain Core shell or kernel runtime assemblies.
-11. Runs the ConsoleBridge consumer: it connects a real `TcpClient` over loopback, verifies that commands reach `IConsoleInputSource` and that `IConsoleOutputChannel` output arrives back at the client, and prints `CONSOLE_BRIDGE_PACKAGE_CONSUMER_OK`.
-12. Copies `tools/ConsoleBridgePackageConsumer/KernelLeakProbe.cs.template` and builds the ConsoleBridge consumer again; the build must fail with CS0246 because the ConsoleBridge package does not carry the kernel assembly at all.
-13. Uses `scripts/bash/download-godot.sh` to obtain the Godot engine pinned by `Origo.GodotAdapter.csproj` and runs the Core/Adapter fixture headlessly. The fixture boots through `OrigoDefaultEntry`, discovers its consumer-authored `DemoStrategy`, resolves the authored entity/node from the strategy-facing entity, verifies the authored `hp` and hook data, saves/loads the slot, calls `Context.Shutdown()`, and prints `DEMO_CONSUMER_OK` plus `SHELL_CONSUMER_STARTUP_OK kernel=True foreground=True`; the process must exit 0.
+9. Copies `tools/CorePackageConsumer/AnalyzerDeliveryProbe.cs.template` and builds the Core-only consumer again; the build must fail with `ORIGOSG007`, proving that `Origo.SourceGeneration` flows transitively through `Origo.Core` → `Origo.Core.Contracts` (`PrivateAssets="none"`), then removes the probe.
+10. Copies `tools/CorePackageConsumer/KernelLeakProbe.cs.template` and builds the Core-only consumer again; the build must fail with CS0122 because the kernel type is internal to the assembly embedded in the `Origo.Core` package.
+11. Copies `tools/ConsoleBridgePackageConsumer` to a separate temporary directory, references only the `Origo.ConsoleBridge` package, and restores/builds it with `-warnaserror`; `project.assets.json` must resolve `Origo.ConsoleBridge` and `Origo.Core.Contracts`, must not resolve `Origo.Core`, and the sources must contain no `<ProjectReference>`. The build output must not contain Core shell or kernel runtime assemblies.
+12. Runs the ConsoleBridge consumer: it connects a real `TcpClient` over loopback, verifies that commands reach `IConsoleInputSource` and that `IConsoleOutputChannel` output arrives back at the client, and prints `CONSOLE_BRIDGE_PACKAGE_CONSUMER_OK`.
+13. Copies `tools/ConsoleBridgePackageConsumer/KernelLeakProbe.cs.template` and builds the ConsoleBridge consumer again; the build must fail with CS0246 because the ConsoleBridge package does not carry the kernel assembly at all.
+14. Uses `scripts/bash/download-godot.sh` to obtain the Godot engine pinned by `Origo.GodotAdapter.csproj` and runs the Core/Adapter fixture headlessly. The fixture boots through `OrigoDefaultEntry`, discovers its consumer-authored `DemoStrategy`, resolves the authored entity/node from the strategy-facing entity, verifies the authored `hp` and hook data, saves/loads the slot, calls `Context.Shutdown()`, and prints `DEMO_CONSUMER_OK` plus `SHELL_CONSUMER_STARTUP_OK kernel=True foreground=True`; the process must exit 0.
 
 ## Consumer Entry
 
@@ -68,7 +64,7 @@ The consumer fixtures are not part of `Origo.sln` and contain no `ProjectReferen
 - Sets entry config, maps, initial save root, and save root before `base._Ready()`;
 - Calls `default(TypedData).TryGetString(...)` to prove the Contracts package carries generated members;
 - Lets the default auto-discovery register the consumer-authored `DemoStrategy`, drives the public startup pipeline through `Runtime.DriveFrame`, and verifies the configured non-default `main_menu_level` session, the authored entity/node, and the demo strategy data;
-- Resolves the authored node inside `DemoStrategy` through `entity.GetNodeFromSnd<Node2D>("main")` from `Origo.GodotAdapter`, proving the strategy-facing inner entity path;
+- Resolves the authored node inside `DemoStrategy` through `entity.GetNodeFromSnd<Node2D>("main")` from `Origo.GodotAdapter`, proving the strategy-facing `GodotSndEntity` node-lookup path;
 - Saves the state through `Context.Persistence.Save.RequestSaveGame`, mutates data, loads it back through `RequestLoadGame`, and verifies the restored entity and hook data;
 - Calls `Context.Shutdown()`, prints `DEMO_CONSUMER_OK` and the startup marker, and exits.
 
@@ -76,10 +72,10 @@ The consumer fixtures are not part of `Origo.sln` and contain no `ProjectReferen
 
 ## CI and Failure Semantics
 
-- The normal CI `godot-integration-tests` job runs this script after the Godot integration tests; local `scripts/bash/ci.sh` runs it last as well. The Windows PowerShell mirror is `scripts/powershell/package-consumer-smoke.ps1`.
+- The normal CI `godot-integration-tests` job runs this script after the Godot integration tests; local `scripts/bash/ci.sh` runs it last as well.
 - Consumer restore/build uses a run-owned temporary NuGet package cache, and the script asserts that `project.assets.json` points at it; an ambient global package with the same Origo id/version cannot bypass the local feed and make the smoke validate stale artifacts.
 - A missing package, a release package validator failure, a missing analyzer asset, a `ProjectReference` in any consumer, unexpected adapter, ConsoleBridge, or GodotSharp resolution in the Core-only consumer, NuGet or compiler warnings, compilable kernel types, a missing Core-consumer kernel runtime assembly, a failed Core-only host startup, deferred frame flush, or missing `CORE_CONSUMER_STARTUP_OK`, unexpected Core/Kernel resolution or assemblies in the ConsoleBridge consumer, a failed ConsoleBridge round-trip or missing `CONSOLE_BRIDGE_PACKAGE_CONSUMER_OK`, a missing `unzip` while the engine cache is cold, or a failed Godot startup, missing `DEMO_CONSUMER_OK` (authored level/strategy/node/save/load scenario), or missing `SHELL_CONSUMER_STARTUP_OK` all fail the job.
-- The Godot SDK pin is parsed by `scripts/bash/download-godot.sh` alone, with the adapter csproj as the authority; the smoke and the integration tests compare their pins against it, so a Godot SDK upgrade must update the adapter and the consumer fixtures in the same change.
+- The Godot SDK pin is parsed by `scripts/bash/download-godot.sh` alone, with the adapter csproj as the authority and `scripts/bash/godot-binaries.sha512` pinning the archive digests; the smoke and the integration tests compare their pins against it, so a Godot SDK upgrade must update the adapter, `scripts/bash/godot-binaries.sha512`, and the consumer fixtures in the same change.
 
 ## Minimal Demo Capability Path
 
@@ -100,13 +96,13 @@ The Core/Adapter fixture is the reference for a package-only demo:
    `entity.GetNodeFromSnd<Node2D>("main")` (namespace `Origo.GodotAdapter`);
    null-check because background sessions have no Godot handle.
 5. **Save/load** — `Context.Persistence.Save.RequestSaveGame(id)`, pump frames until
-   `Context.Runtime.Deferred.IsPersistenceIdle`, `Context.Persistence.Save.ListSaves()`, mutate
+   `Context.Runtime.IsPersistenceIdle`, `Context.Persistence.Save.ListSaves()`, mutate
    data, then `Context.Persistence.Save.RequestLoadGame(id)` and pump again. Restored
    entities re-run `AfterLoad`; the foreground session may be replaced.
 
 The fixture keeps these checks minimal: it verifies adoption and the public
 surface, while full behavior coverage stays in the integration and unit suites.
-A complete runnable game demo is still tracked separately (#33).
+Complete runnable consumer demos live under `samples/` (`EvolutionDemo` and `Match3Demo`).
 
 ### Secondary Levels and New Games
 
@@ -119,17 +115,19 @@ through `Context.Content.Template.LoadMetaListFromFile(path)` and spawn it throu
 normal save slot (`RequestSaveGame`) rather than the packaged initial-save path,
 which expects the repository's `save_000` / `default` layout. These are the
 supported public composition points while first-class data-driven level loading
-remains a tracked capability (#44/#33).
+remains tracked follow-up work (#44).
 
 ## Consuming a release from a consumer project
 
-A formal release attaches the four shell packages plus `nuget.config`
-(see [release pipeline artifacts](../release-process.md#3-release-artifacts-12-archives)).
-Download the `.nupkg` files for the release tag you use into a local folder,
-then make that folder the package source for your project:
+A formal release attaches the framework package bundle archive
+(`origo-framework-<ver>.zip` and `origo-framework-<ver>.tar.gz`, containing all
+four shell `.nupkg` files, `nuget.config`, `README.txt`, and `SHA256SUMS`; see
+[release pipeline artifacts](../release-process.md#3-release-artifacts-12-archives)).
+Download and extract one framework archive into a local folder (verify
+`SHA256SUMS`), then make that folder the package source for your project:
 
-- copy the attached `nuget.config` next to your project and point its
-  `origo-local` source at the folder (the tracked
+- copy the bundled `nuget.config` next to your project and point its
+  `origo-local` source at the extracted folder (the tracked
   [`nuget.config.example`](../../nuget.config.example) is the template), or
 - add the feed to an existing `packageSources` entry, for example
   `<add key="origo-local" value="./packages/origo/" />`.

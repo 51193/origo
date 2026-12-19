@@ -12,7 +12,7 @@ namespace Origo.Core.Snd;
 ///     bootstrap, shutdown, console submission, and static resource writes) is
 ///     deliberately host/UI-only and absent here.
 /// </summary>
-public interface IStrategyContext : IStrategyReadContext, ISndDeferredActions
+public interface IStrategyContext : IStrategyHookContext, ISndDeferredActions
 {
     /// <summary>
     ///     Progress-level string-stack state machine container; null when no

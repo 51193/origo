@@ -18,13 +18,13 @@ The **constructor** requires injection of `INodeFactory`, `SndStrategyPool`, `Fu
 
 **Observer wiring**:
 
-Observation is implemented via observer strategies, with the mount entry points being the four methods of `ISndObserverStrategyAccess`, all delegated to the injected per-scene-host `ObserverTopology`:
+Observation is implemented via observer strategies, with the entry points being the three methods of `ISndObserverStrategyAccess`, all delegated to the injected per-scene-host `ObserverTopology`:
 
 | Public Method | Behavior |
 |---------------|----------|
-| `MountObserverStrategy(targetName, observerIndex)` | Resolve target by name (own Name = self-observation; cross-entity names require the scene host), delegate to `ObserverTopology.Mount` |
-| `MountObserverStrategy(target, observerIndex)` | Mount with an already-resolved target entity (preferred for cross-entity) |
-| `UnmountObserverStrategy(...)` | Corresponding unmount, triggers observer strategy `OnUnmounted` |
+| `MountObserverStrategy(target, observerIndex)` | Mount observer binding onto target entity (`entity` for self-observation, or a resolved entity in the same session), delegating to `ObserverTopology.Mount` |
+| `UnmountObserverStrategy(target, observerIndex)` | Corresponding unmount, triggering observer strategy `OnUnmounted` |
+| `HasObserverStrategy(target, observerIndex)` | Query whether the observer strategy is currently mounted on the given target |
 
 `ObserverTopology` maintains the observer binding topology for all entities within this host. During mounting, it wires into the target entity's data changes via `ISndEntityRawSubscription.SubscribeDataRaw` (using keys declared by `[ObserveData]`), and serializes this entity's outgoing edges via `BuildBindingsFor(Name)` into `StrategyMetaData.ObserverIndices`. On load, `SessionRun` restores them through the host topology's `RecoverBindingsFor()`.
 

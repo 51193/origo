@@ -69,8 +69,9 @@ verify_bundles() {
     local label="$1"
     local version="$2"
     local output="$3"
-    local zip_path="$FIXTURE/artifacts/origo-framework-${version}.zip"
-    local tar_path="$FIXTURE/artifacts/origo-framework-${version}.tar.gz"
+    local bundle_dir="${4:-$FIXTURE/artifacts}"
+    local zip_path="${bundle_dir}/origo-framework-${version}.zip"
+    local tar_path="${bundle_dir}/origo-framework-${version}.tar.gz"
     local zip_dir="$FIXTURE/zip-bundle"
     local tar_dir="$FIXTURE/tar-bundle"
     local expected_member_list actual_member_list
@@ -162,6 +163,30 @@ expect_absolute_path_pass "absolute artifacts path" "$VERSION"
 # Snapshot tags carry a suffix; the bundle names must follow the tag version.
 reset_artifacts "$SNAPSHOT_VERSION"
 expect_relative_path_pass "suffixed snapshot version" "$SNAPSHOT_VERSION"
+
+# The 3-argument invocation writes bundles to a separate output directory and
+# leaves the staging directory free of archives (matching release.yml).
+reset_artifacts "$VERSION"
+rm -rf "$FIXTURE/release-out"
+if ! output="$( cd "$FIXTURE" && bash "$BUNDLER" ./artifacts "$VERSION" ./release-out 2>&1 )"; then
+    FAIL "separate output dir: bundler failed:
+$output"
+fi
+verify_bundles "separate output dir" "$VERSION" "$output" "$FIXTURE/release-out"
+[[ ! -e "$FIXTURE/artifacts/origo-framework-${VERSION}.zip" ]] \
+    || FAIL "separate output dir: bundler wrote zip into staging dir"
+[[ ! -e "$FIXTURE/artifacts/origo-framework-${VERSION}.tar.gz" ]] \
+    || FAIL "separate output dir: bundler wrote tar.gz into staging dir"
+
+# Rerunning into the same output directory must replace existing zip archives
+# instead of appending to them and preserving stale entries.
+printf 'stale entry\n' > "$FIXTURE/stale.txt"
+( cd "$FIXTURE" && zip -q "$FIXTURE/release-out/origo-framework-${VERSION}.zip" stale.txt )
+if ! output="$( cd "$FIXTURE" && bash "$BUNDLER" ./artifacts "$VERSION" ./release-out 2>&1 )"; then
+    FAIL "rerun overwrite: bundler failed:
+$output"
+fi
+verify_bundles "rerun overwrite" "$VERSION" "$output" "$FIXTURE/release-out"
 
 # macOS provides shasum instead of GNU sha256sum; the bundler must still build
 # a verifiable manifest. Exercise that branch on a host that has sha256sum.

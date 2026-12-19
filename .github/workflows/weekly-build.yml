@@ -163,11 +163,19 @@ jobs:
             local orphan="$1"
             grep -qxF "$orphan" "$ORPHAN_TAGS_FILE" || printf '%s\n' "$orphan" >> "$ORPHAN_TAGS_FILE"
           }
+          CUTOFF_DATE="$(python3 -c 'from datetime import datetime, timedelta, timezone; print((datetime.now(timezone.utc) - timedelta(days=14)).strftime("%Y%m%d"))')"
           while IFS= read -r CANDIDATE; do
             [[ -n "$CANDIDATE" ]] || continue
-            if ! release_is_complete "$CANDIDATE"; then
-              record_orphan "$CANDIDATE"
+            CANDIDATE_DATE="${CANDIDATE##*.}"
+            if [[ "$CANDIDATE_DATE" =~ ^[0-9]{8}$ && "$CANDIDATE_DATE" < "$CUTOFF_DATE" ]]; then
+              echo "Stopping orphan scan at ${CANDIDATE} (older than 14-day recovery window)."
+              break
             fi
+            if release_is_complete "$CANDIDATE"; then
+              echo "Found complete nightly release ${CANDIDATE}; stopping orphan scan for superseded tags."
+              break
+            fi
+            record_orphan "$CANDIDATE"
           done < <(git tag --list "v${BASE_VERSION}-nightly.*" --sort=-version:refname)
           if [[ -s "$ORPHAN_TAGS_FILE" ]]; then
             echo "Recovering orphaned snapshot tags: $(paste -sd, "$ORPHAN_TAGS_FILE")"
@@ -197,17 +205,20 @@ jobs:
       - name: Bump version, commit, and tag
         if: steps.check.outputs.new_version != ''
         shell: bash
+        env:
+          SNAPSHOT_SHA: ${{ steps.check.outputs.snapshot_sha }}
+          NEW_VERSION: ${{ steps.check.outputs.new_version }}
+          TAG: ${{ steps.check.outputs.tag }}
         run: |
-          git checkout --detach "${{ steps.check.outputs.snapshot_sha }}"
-          python3 scripts/python/write-version-stamp.py "${{ steps.check.outputs.new_version }}"
+          git checkout --detach "$SNAPSHOT_SHA"
+          python3 scripts/python/write-version-stamp.py "$NEW_VERSION"
 
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add Directory.Build.props
-          git commit -m "chore: bump version to ${{ steps.check.outputs.new_version }} for weekly build"
+          git commit -m "chore: bump version to ${NEW_VERSION} for weekly build"
 
-          TAG="${{ steps.check.outputs.tag }}"
-          git tag -a "$TAG" -m "Weekly snapshot ${{ steps.check.outputs.new_version }}"
+          git tag -a "$TAG" -m "Weekly snapshot ${NEW_VERSION}"
 
           # Only the tag is pushed. The commit already carries the version
           # stamps of the tag, so the release pipeline finds nothing to rewrite

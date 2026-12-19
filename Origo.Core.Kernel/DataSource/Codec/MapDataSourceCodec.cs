@@ -56,7 +56,8 @@ internal sealed class MapDataSourceCodec(ILogger? logger = null) : IDataSourceCo
 
             sb.Append(key);
             sb.Append(": ");
-            sb.AppendLine(value);
+            sb.Append(value);
+            sb.Append('\n');
         }
 
         return sb.ToString();

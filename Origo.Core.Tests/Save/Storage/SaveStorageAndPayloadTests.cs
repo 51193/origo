@@ -747,7 +747,7 @@ public class SaveStorageAndPayloadTests
     }
 
     [Fact]
-    public void SaveStorageFacade_SnapshotCurrentToSave_PreservesRootMarkerButCopiesArchiveMarker()
+    public void SaveStorageFacade_SnapshotCurrentToSave_RejectsRootWriteInProgressMarker()
     {
         var fs = new MemoryFileSystem();
         var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
@@ -755,9 +755,23 @@ public class SaveStorageAndPayloadTests
         fs.SeedFile("root/current/progress.json", "{}");
         fs.SeedFile("root/current/progress_state_machines.json", """{"machines":[]}""");
         fs.SeedFile("root/current/.write_in_progress", "");
+
+        var ex = Assert.Throws<InvalidOperationException>(
+            () => SaveStorageFacade.SnapshotCurrentToSave(handle, "001"));
+        Assert.Contains("write-in-progress", ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.False(fs.DirectoryExists("root/save_001"));
+    }
+
+    [Fact]
+    public void SaveStorageFacade_WriteSavePayloadToCurrentThenSnapshot_SkipsRootMarkerButCopiesArchiveMarker()
+    {
+        var fs = new MemoryFileSystem();
+        var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
+        var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
         fs.SeedFile("root/current/extra/.write_in_progress", "user data");
 
-        SaveStorageFacade.SnapshotCurrentToSave(handle, "001");
+        SaveStorageFacade.WriteSavePayloadToCurrentThenSnapshot(
+            handle, TestFactory.CreateMinimalPayload("001", "default"), "001", new TestLogger());
 
         Assert.False(fs.Exists("root/save_001/.write_in_progress"));
         Assert.True(fs.Exists("root/save_001/extra/.write_in_progress"));

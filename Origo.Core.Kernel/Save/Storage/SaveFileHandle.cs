@@ -129,13 +129,11 @@ internal sealed class SaveFileHandle
             return;
 
         var normalized = pathSegment.Replace('\\', '/');
-        if (normalized.Contains("../", StringComparison.Ordinal)
-            || normalized.EndsWith("..", StringComparison.Ordinal)
-            || normalized.StartsWith("../", StringComparison.Ordinal)
-            || normalized == "..")
-            throw new ArgumentException(
-                $"Path must not contain path traversal sequences: '{pathSegment}'",
-                nameof(pathSegment));
+        foreach (var segment in normalized.Split('/'))
+            if (segment == "..")
+                throw new ArgumentException(
+                    $"Path must not contain path traversal sequences: '{pathSegment}'",
+                    nameof(pathSegment));
     }
 
     internal static void ValidateRootPath(string path, string paramName, string message)

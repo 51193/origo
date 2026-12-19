@@ -271,20 +271,32 @@ internal static class SavePathLayout
 
     /// <summary>
     ///     Removes a path prefix (plus the trailing separator) from a full
-    ///     path when it matches; returns the full path unchanged otherwise.
+    ///     path; fails fast if the path is not under the expected prefix.
     /// </summary>
     internal static string StripPathPrefix(string fullPath, string prefix)
     {
+        ArgumentNullException.ThrowIfNull(fullPath);
+        ArgumentNullException.ThrowIfNull(prefix);
+
         var normalizedFull = NormalizeSeparatorsAndScheme(fullPath);
         var normalizedPrefix = NormalizeSeparatorsAndScheme(prefix);
         var prefixToStrip = normalizedPrefix.EndsWith("://", StringComparison.Ordinal)
             ? normalizedPrefix
             : $"{normalizedPrefix.TrimEnd('/')}/";
+        var comparison = IsDriveOrUncRoot(normalizedPrefix)
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
 
-        return normalizedFull.StartsWith(prefixToStrip, StringComparison.Ordinal)
-            ? normalizedFull[prefixToStrip.Length..]
-            : normalizedFull;
+        if (normalizedFull.StartsWith(prefixToStrip, comparison))
+            return normalizedFull[prefixToStrip.Length..];
+
+        throw new InvalidOperationException(
+            $"Path '{fullPath}' does not start with expected prefix '{prefix}'.");
     }
+
+    private static bool IsDriveOrUncRoot(string path) =>
+        path.StartsWith("//", StringComparison.Ordinal)
+        || (path.Length >= 2 && char.IsAsciiLetter(path[0]) && path[1] == ':');
 
     private static string NormalizeSeparatorsAndScheme(string path)
     {

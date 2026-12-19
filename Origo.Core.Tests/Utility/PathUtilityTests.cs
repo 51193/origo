@@ -89,8 +89,20 @@ public class PathUtilityTests
     [Theory]
     [InlineData("/")]
     [InlineData("C:")]
-    [InlineData("/root")]
+    [InlineData("C:\\")]
+    [InlineData("C:/")]
     public void GetParentDirectory_AtRoot_Throws(string path) => Assert.Throws<InvalidOperationException>(() => PathUtility.GetParentDirectory(path));
+
+    [Theory]
+    [InlineData("/root", "/")]
+    [InlineData("/root/", "/")]
+    [InlineData("C:\\foo", "C:\\")]
+    [InlineData("C:/foo", "C:/")]
+    [InlineData("C://foo", "C:/")]
+    [InlineData("user:////a", "user://")]
+    [InlineData("user:////a/b", "user://a")]
+    public void GetParentDirectory_DirectChildOfRoot_ReturnsRoot(string path, string expected) =>
+        Assert.Equal(expected, PathUtility.GetParentDirectory(path));
 
     [Fact]
     public void GetParentDirectory_SingleSegment_ReturnsEmpty() => Assert.Equal(string.Empty, PathUtility.GetParentDirectory("file.txt"));

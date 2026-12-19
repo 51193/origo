@@ -45,6 +45,38 @@ jobs:
             self.assertTrue(any("40-hex commit SHA" in e for e in errors))
             self.assertTrue(any("bash-build-and-test" in e for e in errors))
 
+    def test_rejects_pull_request_target_job_escalation_run_interpolation_and_continue_on_error(self) -> None:
+        bad_yaml = """
+name: CI
+on:
+  pull_request_target:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci
+  cancel-in-progress: true
+jobs:
+  bash-lint:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@0123456789abcdef0123456789abcdef01234567
+      - name: Unsafe echo
+        continue-on-error: true
+        run: echo "${{ github.head_ref }}" && bash scripts/bash/lint-scripts.sh
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            p = pathlib.Path(tmp) / "ci.yml"
+            p.write_text(bad_yaml, encoding="utf-8")
+            errors = MOD.verify_ci_workflow(p)
+            self.assertTrue(any("pull_request_target" in e for e in errors))
+            self.assertTrue(any("permissions escalation" in e for e in errors))
+            self.assertTrue(any("env:" in e for e in errors))
+            self.assertTrue(any("continue-on-error" in e for e in errors))
+
 
 if __name__ == "__main__":
     unittest.main()

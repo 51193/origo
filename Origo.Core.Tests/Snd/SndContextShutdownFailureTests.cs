@@ -55,7 +55,7 @@ public class SndContextShutdownFailureTests
 
         var foreground = ctx.Runtime.SessionManager.ForegroundSession
             ?? throw new InvalidOperationException("Test setup failed: no foreground session after entry load.");
-        var machine = foreground.GetSessionStateMachines().CreateOrGet("boom", NoopPushIndex, ThrowOnQuitPopIndex);
+        var machine = foreground.SessionStateMachines.CreateOrGet("boom", NoopPushIndex, ThrowOnQuitPopIndex);
         machine.Push("armed");
 
         // A second entry workflow disposes the old ProgressRun. The session
@@ -103,11 +103,11 @@ public class SndContextShutdownFailureTests
         Assert.Throws<IOException>(() => host.DriveFrame(0.016));
         Assert.True(fs.DirectoryExists("root/current"));
 
-        // A workflow must not consume a stale nested-shutdown request and
-        // commit terminal state; the failed cleanup remains retryable only
+        // A workflow request must fail fast while cleanup is pending rather
+        // than queueing stale work; the failed cleanup remains retryable only
         // through Shutdown/Dispose.
-        host.Context.Persistence.Lifecycle.RequestLoadMainMenuEntrySave();
-        var pending = Assert.Throws<InvalidOperationException>(() => host.DriveFrame(0.016));
+        var pending = Assert.Throws<InvalidOperationException>(() =>
+            host.Context.Persistence.Lifecycle.RequestLoadMainMenuEntrySave());
         Assert.Contains("cleanup is pending", pending.Message, StringComparison.Ordinal);
         Assert.True(fs.DirectoryExists("root/current"));
 
@@ -296,7 +296,7 @@ public class SndContextShutdownFailureTests
         ctx.FlushFrame();
         var foreground = ctx.Runtime.SessionManager.ForegroundSession
             ?? throw new InvalidOperationException("Test setup failed: no foreground session after entry load.");
-        var machine = foreground.GetSessionStateMachines().CreateOrGet(
+        var machine = foreground.SessionStateMachines.CreateOrGet(
             "reentrant", NoopPushIndex, ShutdownPopIndex);
         machine.Push("armed");
         fs.SeedFile("root/current/reentrant_probe.txt", "probe");

@@ -9,6 +9,40 @@ public sealed partial class TypedDataGenerator
     {
         sb.AppendLine("internal static class TypedDataFactory<T>");
         sb.AppendLine("{");
+        sb.AppendLine("    private sealed class AdapterKindCache(Func<Type, byte>[] handlers, byte kind)");
+        sb.AppendLine("    {");
+        sb.AppendLine("        public readonly Func<Type, byte>[] Handlers = handlers;");
+        sb.AppendLine("        public readonly byte Kind = kind;");
+        sb.AppendLine("    }");
+        sb.AppendLine();
+        sb.AppendLine("    private static AdapterKindCache? _adapterKindCache;");
+        sb.AppendLine();
+        sb.AppendLine("    [MethodImpl(MethodImplOptions.AggressiveInlining)]");
+        sb.AppendLine("    private static byte GetCachedAdapterKind()");
+        sb.AppendLine("    {");
+        sb.AppendLine("        var handlers = TypedDataLayeredRegistry.KindResolverHandlers;");
+        sb.AppendLine("        if (handlers is null) return 0;");
+        sb.AppendLine("        var cache = System.Threading.Volatile.Read(ref _adapterKindCache);");
+        sb.AppendLine("        if (cache is not null && ReferenceEquals(cache.Handlers, handlers)) return cache.Kind;");
+        sb.AppendLine("        return RefreshAdapterKindCache(handlers);");
+        sb.AppendLine("    }");
+        sb.AppendLine();
+        sb.AppendLine("    private static byte RefreshAdapterKindCache(Func<Type, byte>[] handlers)");
+        sb.AppendLine("    {");
+        sb.AppendLine("        byte resolved = 0;");
+        sb.AppendLine("        for (var i = 0; i < handlers.Length; i++)");
+        sb.AppendLine("        {");
+        sb.AppendLine("            var kind = handlers[i](typeof(T));");
+        sb.AppendLine("            if (kind != 0)");
+        sb.AppendLine("            {");
+        sb.AppendLine("                resolved = kind;");
+        sb.AppendLine("                break;");
+        sb.AppendLine("            }");
+        sb.AppendLine("        }");
+        sb.AppendLine("        System.Threading.Volatile.Write(ref _adapterKindCache, new AdapterKindCache(handlers, resolved));");
+        sb.AppendLine("        return resolved;");
+        sb.AppendLine("    }");
+        sb.AppendLine();
 
         sb.AppendLine("    [MethodImpl(MethodImplOptions.AggressiveInlining)]");
         sb.AppendLine("    public static TypedData Create(T value)");
@@ -36,7 +70,7 @@ public sealed partial class TypedDataGenerator
             sb.AppendLine("        }");
         }
 
-        sb.AppendLine("        var kind = TypedDataTypeMap.GetKindForType(typeof(T));");
+        sb.AppendLine("        var kind = GetCachedAdapterKind();");
         sb.AppendLine("        if (kind != 0)");
         sb.AppendLine("        {");
         sb.AppendLine("            var result = TypedDataObjectConverter.FromObject(kind, value!);");
@@ -100,9 +134,10 @@ public sealed partial class TypedDataGenerator
             sb.AppendLine("        }");
         }
 
+        sb.AppendLine("        if (source._ref is T directRef) { value = directRef; return true; }");
         sb.AppendLine("        if (source._kind != 0 && source._kind != TypedData.UnregisteredKind)");
         sb.AppendLine("        {");
-        sb.AppendLine("            if (source._ref is null && TypedData.KindTypeMap[source._kind] is { IsValueType: false } refType && typeof(T).IsAssignableFrom(refType))");
+        sb.AppendLine("            if (source._ref is null && System.Threading.Volatile.Read(ref TypedData.KindTypeMap[source._kind]) is { IsValueType: false } refType && typeof(T).IsAssignableFrom(refType))");
         sb.AppendLine("            {");
         sb.AppendLine("                value = default!;");
         sb.AppendLine("                return true;");
@@ -110,7 +145,6 @@ public sealed partial class TypedDataGenerator
         sb.AppendLine("            var obj = TypedDataObjectConverter.ToObject(source);");
         sb.AppendLine("            if (obj is T t1) { value = t1; return true; }");
         sb.AppendLine("        }");
-        sb.AppendLine("        if (source._ref is T t2) { value = t2; return true; }");
         sb.AppendLine("        value = default!;");
         sb.AppendLine("        return false;");
         sb.AppendLine("    }");

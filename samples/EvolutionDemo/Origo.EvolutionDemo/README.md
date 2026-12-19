@@ -49,7 +49,7 @@ Its runtime needs map to the [capability list](../../../docs/usage/capabilities.
 | Strategy discovery and hooks | `[StrategyIndex]` lifecycle strategies, `AfterSpawn`/`AfterLoad`/`Process` |
 | Simulation state | `ISndEntity` data (`SetData`/`TryGetData`) |
 | Sessions, boxes, spawning | `ISessionRun`, `ISessionManager` (`CreateBackgroundSession`/`DestroySession`), `RequestSwapForegroundLevel`, `SpawnMany`, `RequestKillEntity` |
-| Frame-ordered deferred work | `ctx.Runtime.Deferred.EnqueueBusinessDeferred` |
+| Frame-ordered deferred work | `ctx.Runtime.EnqueueBusinessDeferred` |
 | Save, load, continue, metadata | `ISndSaveOperations` (`ListSavesWithMetaData`/`SetContinueTarget`), `ISndLifecycleOperations` (`RequestContinueGame`), `ISaveMetaContributor` |
 | Per-box profiles | each box persists its own progression mirror in its save; no process-wide profile |
 | Lifecycle entry points | `IsBootstrapCompleted`, `RequestContinueGame`, main-menu entry reload |

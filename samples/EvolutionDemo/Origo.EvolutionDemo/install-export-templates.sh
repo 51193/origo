@@ -21,10 +21,14 @@ if [[ ! -f "$CHECKSUMS" ]]; then
     echo "ERROR: missing pinned export-template checksums: $CHECKSUMS" >&2
     exit 1
 fi
-EXPECTED_SHA512="$(awk -v archive="$ARCHIVE" '$2 == archive { print $1; exit }' "$CHECKSUMS")"
+EXPECTED_SHA512="$(awk -v archive="$ARCHIVE" '{ sub(/\r$/, "") } !/^[[:space:]]*#/ && NF == 2 && length($1) == 128 && $1 ~ /^[0-9a-fA-F]+$/ && $2 == archive { print tolower($1); exit }' "$CHECKSUMS")"
 if [[ -z "$EXPECTED_SHA512" ]]; then
     echo "ERROR: no pinned SHA-512 for $ARCHIVE in $CHECKSUMS" >&2
     echo "Update export-templates.sha512 with the Godot.NET.Sdk pin." >&2
+    exit 1
+fi
+if ! command -v sha512sum >/dev/null 2>&1 && ! command -v shasum >/dev/null 2>&1; then
+    echo "ERROR: sha512sum or shasum is required to verify export templates." >&2
     exit 1
 fi
 URL="https://github.com/godotengine/godot-builds/releases/download/${VERSION}-stable/${ARCHIVE}"
@@ -39,18 +43,19 @@ else
     echo "ERROR: curl or wget is required." >&2
     exit 1
 fi
-if command -v sha512sum >/dev/null 2>&1; then
-    if ! printf '%s  %s\n' "$EXPECTED_SHA512" "${WORK}/${ARCHIVE}" | sha512sum -c -; then
-        echo "ERROR: export-template SHA-512 mismatch for ${ARCHIVE}" >&2
-        exit 1
+verify_sha512() {
+    local expected="$1"
+    local file="$2"
+    local actual=""
+    if command -v sha512sum >/dev/null 2>&1; then
+        actual="$(sha512sum -b "$file" | awk '{ gsub(/^\\/, "", $1); print tolower($1); exit }')"
+    else
+        actual="$(shasum -b -a 512 "$file" | awk '{ gsub(/^\\/, "", $1); print tolower($1); exit }')"
     fi
-elif command -v shasum >/dev/null 2>&1; then
-    if ! printf '%s  %s\n' "$EXPECTED_SHA512" "${WORK}/${ARCHIVE}" | shasum -a 512 -c -; then
-        echo "ERROR: export-template SHA-512 mismatch for ${ARCHIVE}" >&2
-        exit 1
-    fi
-else
-    echo "ERROR: sha512sum or shasum is required to verify export templates." >&2
+    [[ -n "$actual" && "$actual" == "$expected" ]]
+}
+if ! verify_sha512 "$EXPECTED_SHA512" "${WORK}/${ARCHIVE}"; then
+    echo "ERROR: export-template SHA-512 mismatch for ${ARCHIVE}" >&2
     exit 1
 fi
 unzip -q "${WORK}/${ARCHIVE}" -d "${WORK}/extract"

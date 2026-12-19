@@ -58,7 +58,7 @@ public partial class OrigoDefaultEntry : OrigoAutoHost
     }
 
     /// <summary>
-    ///     Called after <see cref="SndContext" /> is created and bound to <see cref="GodotSndManager" />;
+    ///     Called after <see cref="ISndContext" /> is created and bound to <c>GodotSndManager</c>;
     ///     subclasses can override and register display <c>meta.map</c> contributors via
     ///     <c>context.Persistence.Save.RegisterSaveMetaContributor(ISaveMetaContributor)</c> or
     ///     <c>context.Persistence.Save.RegisterSaveMetaContributor(Func&lt;SaveMetaBuildContext, IReadOnlyDictionary&lt;string, string&gt;&gt;)</c>.
@@ -68,10 +68,34 @@ public partial class OrigoDefaultEntry : OrigoAutoHost
     }
 
     /// <summary>
+    ///     Handles window-close notifications while the scene tree is still
+    ///     live so entity <c>BeforeQuit</c> hooks observe valid in-tree Godot
+    ///     nodes before bottom-up <c>_ExitTree</c> tears down child nodes.
+    ///     Skipped when <see cref="SceneTree.AutoAcceptQuit" /> is <c>false</c>
+    ///     so games implementing a cancelable confirmation dialog retain control
+    ///     of when to invoke <see cref="ISndContext.Shutdown" />.
+    /// </summary>
+    public override void _Notification(int what)
+    {
+        if (what == NotificationWMCloseRequest && IsInsideTree() && GetTree().AutoAcceptQuit)
+        {
+            try
+            {
+                Context?.Shutdown();
+            }
+            catch (Exception ex)
+            {
+                GD.PushError($"Origo context shutdown during WM close request failed: {ex.Message}");
+            }
+        }
+
+        base._Notification(what);
+    }
+
+    /// <summary>
     ///     Idempotent scene-tree-exit backstop: stop the framework progress run
-    ///     if the child GodotSndManager's _ExitTree did not already do so.
-    ///     Godot calls the manager first, while the entity collection is still
-    ///     populated, so normal exit runs entity BeforeQuit hooks there.
+    ///     if neither <see cref="_Notification" /> nor the child GodotSndManager's
+    ///     <c>_ExitTree</c> already did so.
     /// </summary>
     public override void _ExitTree()
     {

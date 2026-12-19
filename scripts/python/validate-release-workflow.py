@@ -11,7 +11,12 @@ from typing import Any
 import yaml
 
 SHA_USES_RE = re.compile(r"^[^@]+@[0-9a-f]{40}$")
+UNSAFE_RUN_EXPR_RE = re.compile(
+    r"\$\{\{[^}]*\b(github\.event\.|github\.head_ref\b|inputs\.|steps\.)"
+)
 REQUIRED_RELEASE_SCRIPTS = (
+    "verify-release-provenance.sh",
+    "verify-release.sh",
     "validate-release-source.sh",
     "validate-release-artifacts.sh",
     "validate-release-packages.sh",
@@ -19,12 +24,23 @@ REQUIRED_RELEASE_SCRIPTS = (
 
 
 def _check_pinned_steps(steps: list[Any], label: str, errors: list[str]) -> None:
-    for step in steps or []:
-        uses = step.get("uses") if isinstance(step, dict) else None
-        if not uses or uses.startswith("./"):
+    for idx, step in enumerate(steps or []):
+        if not isinstance(step, dict):
             continue
-        if not SHA_USES_RE.match(uses):
+        uses = step.get("uses")
+        if uses and not uses.startswith("./") and not SHA_USES_RE.match(uses):
             errors.append(f"{label}: action '{uses}' must be pinned to a 40-hex commit SHA.")
+        run_text = step.get("run")
+        if isinstance(run_text, str) and UNSAFE_RUN_EXPR_RE.search(run_text):
+            step_label = step.get("name") or f"step #{idx + 1}"
+            errors.append(
+                f"{label} ({step_label}): pass dynamic ${{{{ ... }}}} values via env: instead of interpolating directly in run:."
+            )
+
+
+def _needs_contains(job: dict[str, Any], target: str) -> bool:
+    needs = job.get("needs")
+    return needs == target or (isinstance(needs, list) and target in needs)
 
 
 def _combined_runs(job: dict[str, Any]) -> str:
@@ -59,11 +75,47 @@ def validate_workflows(repo_root: pathlib.Path) -> list[str]:
     else:
         rel = yaml.safe_load(release_path.read_text(encoding="utf-8"))
         jobs = (rel or {}).get("jobs") or {}
+        verify_job = jobs.get("verify-tag")
+        if not isinstance(verify_job, dict):
+            errors.append("release.yml: missing 'verify-tag' pre-flight job.")
+        else:
+            verify_runs = _combined_runs(verify_job)
+            if ("verify-release-provenance.sh" not in verify_runs
+                    or "refs/remotes/origin/main:scripts/bash/verify-release-provenance.sh" not in verify_runs
+                    or "refs/remotes/origin/main:scripts/bash/python-env.sh" not in verify_runs
+                    or "rm -rf .release-validators" not in verify_runs
+                    or ".release-validators/" not in verify_runs):
+                errors.append(
+                    "release.yml: verify-tag job must clean and stage trusted verify-release-provenance.sh and python-env.sh from origin/main into .release-validators/."
+                )
+
+        godot_job = jobs.get("godot-integration-tests")
+        if not isinstance(godot_job, dict):
+            errors.append("release.yml: missing 'godot-integration-tests' job.")
+        elif not _needs_contains(godot_job, "verify-tag"):
+            errors.append("release.yml: godot-integration-tests must depend on verify-tag.")
+
         rel_job = jobs.get("release")
         if not isinstance(rel_job, dict):
             errors.append("release.yml: missing 'release' job.")
         else:
+            if not _needs_contains(rel_job, "godot-integration-tests"):
+                errors.append("release.yml: release job must depend on godot-integration-tests.")
             runs = _combined_runs(rel_job)
+            required_staged = (
+                "rm -rf .release-validators",
+                "refs/remotes/origin/main:scripts/bash/verify-release-provenance.sh",
+                "refs/remotes/origin/main:scripts/bash/python-env.sh",
+                "refs/remotes/origin/main:scripts/bash/verify-release.sh",
+                "refs/remotes/origin/main:scripts/bash/validate-release-source.sh",
+                "refs/remotes/origin/main:scripts/bash/validate-release-artifacts.sh",
+                ".release-validators/scripts/python-env.sh",
+                ".release-validators/",
+            )
+            if any(token not in runs for token in required_staged):
+                errors.append(
+                    "release.yml: release job must clean and stage all trusted validators and python-env.sh from origin/main into .release-validators/ and .release-validators/scripts/."
+                )
             for script in REQUIRED_RELEASE_SCRIPTS:
                 if script not in runs:
                     errors.append(f"release.yml: release job must invoke {script}.")

@@ -2,10 +2,8 @@
 
 > [↑ Back to architecture](README.md)
 
-This document defines Origo's stable shell, kernel, and consumer compatibility
-boundary for 0.1.0 and records the implementation, verification, and release
-plan. It corresponds to
-[issue #34](https://github.com/51193/origo/issues/34).
+This document defines Origo's shell, kernel, and consumer isolation boundary.
+It originated in [issue #34](https://github.com/51193/origo/issues/34).
 
 ## Purpose and scope
 
@@ -68,7 +66,7 @@ pulls no Core shell or kernel runtime assets.
 Adapter is a relatively fixed capability provider: Godot file system, logging,
 serialization, node factory, and `Node`-derived entries. Its implementation
 combines stable shell types with Core kernel ports and does not carry
-independently evolving orchestration logic. 0.1.0 therefore keeps a single
+independently evolving orchestration logic. Origo therefore keeps a single
 `Origo.GodotAdapter` shell package and does not create
 `Origo.GodotAdapter.Kernel`.
 
@@ -93,15 +91,16 @@ capability groups:
   `ISndSceneReadAccess`;
 - SND entities and strategies: `ISndEntity` and narrow interfaces, lifecycle,
   active, observer, and state-machine strategy base classes,
-  `StrategyIndexAttribute`, `ObserveDataAttribute`, `IStrategyContext`,
-  `IBeforeSaveContext`, `IBeforeQuitContext`,
-  `IStrategyContentReadAccess`, `IStrategyArchiveReadAccess`,
-  `IStrategyArchiveWriteAccess`, and strategy extensions;
+  `StrategyIndexAttribute`, `ObserveDataAttribute`, `IStrategyHookContext`,
+  `IStrategyContext`, `IBeforeSaveContext`, `IBeforeQuitContext`,
+  `IStrategyContentReadAccess`, `ISndArchiveReadAccess`,
+  `ISndArchiveFileAccess`, `ActiveStrategyResult`, `ActiveStrategyResults`,
+  `ActiveStrategyResultJsonConverter`, and strategy extensions;
 - data and metadata: `TypedData`, `SndMetaData`, node/strategy/data metadata,
   `SndMetaFluentBuilder`, `DataSourceNode`, and data-source contracts;
 - persistence and files: `ISndSaveOperations`, `ISndLifecycleOperations`,
-  `ISaveMetaContributor`, `ISndFileAccess`, `ISndArchiveFileAccess`,
-  `ISndTemplateAccess`;
+  `ISaveMetaContributor`, `ISndFileAccess`, `ISndArchiveReadAccess`,
+  `ISndArchiveFileAccess`, `ISndTemplateAccess`;
 - blackboard, state machine, console, and logging abstractions;
 - Godot entries: `OrigoAutoHost`, `OrigoDefaultEntry`, `SndEntityNodeExtensions`,
   `CommandHandlerBase`, `GodotFileSystem`, `GodotLogger`,
@@ -109,19 +108,19 @@ capability groups:
 - ConsoleBridge: `ConsoleBridgeServer`, `ConsoleBridgeOptions`.
 
 Concrete value types and interface members follow the public surface of
-`Origo.Core.Contracts` and the shell assemblies. Every public type and member is
-classified as a shell contract, tooling extension, kernel implementation, or
-test-only before the contract is frozen. The current exports are listed in
-[shell-api-classification](shell-api-baseline.md); kernel
-implementation and test-only types do not enter the shell compilation surface.
+`Origo.Core.Contracts` and the shell assemblies. The tracked public surface is
+governed by the Roslyn metadata inventory in
+`tools/ApiInventoryTool/shell-api-baseline.json` (documented in
+[shell-api-baseline](shell-api-baseline.md) and rendered to
+[contract-api.md](../generated/contract-api.md)); kernel implementation and
+test-only types do not enter the shell compilation surface.
 
 ### TypedData registration scope
 
-`TypedData` in 0.1.0 supports first-party Origo type registration only. Its
+`TypedData` currently supports first-party Origo type registration only. Its
 public surface provides typed reads and writes plus JSON round-tripping; internal
 storage, Kind registration, and layered bridges remain inside the implementation
-boundary. The third-party adapter registration contract is provided by separate
-follow-up design and is not opened in the 0.1.0 shell.
+boundary. Third-party adapter registration is separate follow-up design work.
 
 ### Persistence and storage scope
 
@@ -132,55 +131,30 @@ The shell exposes save operations and display metadata only: `ISndSaveOperations
 types; consumers do not depend on concrete storage layout or payload structure.
 Custom storage and path policies are designed separately in a later version.
 
-## Compatibility promise
+## Pre-1.0 Compatibility Policy
 
-0.1.0 is the first formal shell release. Within 0.1.x:
+While Origo is pre-1.0, no external consumer base is promised and no
+backward-compatibility shims or deprecation layers are maintained:
 
-- **Source compatibility**: consumer code continues to compile against stable
-  shell APIs after recompilation.
-- **Behavior compatibility**: lifecycle ordering, observer binding recovery,
-  save/load semantics, persistence completion signals, and fail-fast errors
-  remain unchanged.
-- **Persistence compatibility**: save format is identified by
-  `origo.format_version`; format-version-1 reads, reads without the version
-  key, and corrupted-data failure semantics are explicitly tested.
-- **Generated-code compatibility**: `TryGetXxx`, nullable annotations, Kind
-  allocation, and ORIGOSG diagnostics are recorded by the baseline gate; a
-  reviewed annotation correction is handled through the approved-break process
-  below instead of drifting silently.
-- **SDK pairing**: 0.1.x supports .NET 10 and Godot.NET.Sdk 4.7.2; a wider range
-  is opened after later verification.
-
-0.1.x does not promise binary compatibility: consumers recompile after updating
-shell packages. Backward-compatible additions to the consumer API are allowed
-within 0.1.x, but must pass API baseline review and preserve source/behavior
-compatibility.
-
-Before 1.0 no external consumer base is promised, so the maintainer may approve a
-breaking shell change when it materially improves the contract. An approved
-break is handled end to end in one reviewed change: regenerate the shell API
-baseline, list the removed/changed previous line with a reason and a `migration`
-object in `tools/ApiInventoryTool/shell-api-approved-breaks.json` (a `replacement`
-or a `none` family waiver id, plus the release that carries the break); a `none`
-record must link to a family waiver in `tools/ApiInventoryTool/shell-api-waivers.json`
-with the owner, approver, date, merge tip, release, no-consumer evidence, exact
-lines, and revisit point; and record the change in the Changelog as `BREAKING:`
-with a migration note. The approved-break file
-is a review record, not a blanket compatibility waiver: an undeclared, malformed,
-duplicate, dormant, or wrong-assembly entry fails the gate; an obsolete entry
-whose line a newer release has already absorbed is reported for cleanup instead
-of failing so the first post-release push stays green; missing-assembly failures
-can never be approved. Once a consumer base is promised (1.0+), breaking changes follow
-the normal major/minor policy instead.
-
-The kernel implementation assembly makes no consumer compatibility promise, but kernel-shell port
-contracts are governed by this document. Shell and kernel use exact version
-pairing within 0.1.x so
-restore cannot silently combine untested versions.
-
-Godot-generated nested signal types are generated public surface and are
-included automatically in the API baseline; they are produced by the Godot
-source generator and are not maintained item by item in human documentation.
+- **Clean breaking changes**: when a shell contract must change, update code
+  and tests cleanly, regenerate `tools/ApiInventoryTool/shell-api-baseline.json`
+  (`bash scripts/bash/api-inventory.sh generate`) and
+  `docs/generated/contract-api.md` (`bash scripts/bash/docs.sh generate`), and
+  record the change under `CHANGELOG.md` `[Unreleased]` prefixed with
+  `BREAKING:` plus the migration path. Once a consumer base is promised (1.0+),
+  breaking changes follow standard SemVer policy.
+- **Behavior & persistence invariants**: lifecycle ordering, observer binding
+  recovery, save/load integrity (`origo.format_version`, golden v1 snapshots,
+  and corruption failure semantics), persistence completion signals, and
+  fail-fast errors are pinned by contract and golden tests.
+- **Generated-code baseline**: `TryGetXxx`, nullable annotations, Kind
+  allocation, and `ORIGOSG` diagnostics are recorded by the baseline gate;
+  Godot-generated nested signal types enter the baseline automatically.
+- **Exact package pairing**: shell packages pin exact matching `Origo.*`
+  versions so restore cannot silently combine mismatched packages, and the
+  kernel implementation assembly inside `Origo.Core` exports no public types.
+- **SDK pairing**: Origo targets .NET 10 (pinned by `global.json`) and
+  `Godot.NET.Sdk` 4.7.2.
 
 ## Kernel-shell port rules
 
@@ -207,19 +181,6 @@ Adapter initialization, scene-host binding, observer topology, and lifecycle
 calls use these ports. `Origo.GodotAdapter` does not create a second
 orchestration path.
 
-## Meta-instruction exception
-
-The stable boundary needs one bounded exception: `Origo.Core`,
-`Origo.Core.Contracts`, `Origo.GodotAdapter`, and `Origo.ConsoleBridge` promise
-shell contract and behavior compatibility within 0.1.x; the implementation
-kernel implementation assembly inside `Origo.Core` keeps the early-development rule of no compatibility
-burden. The exception covers shell contracts, port
-contracts, and compatibility tests only. It does not relax single access paths,
-fail-fast behavior, or architectural isolation.
-
-Source and documentation describe current state and do not use
-version-evolution markers.
-
 ## Verification and gates
 
 | Verification | Pass condition |
@@ -241,14 +202,14 @@ version-evolution markers.
 | Contracts grows and freezes implementation | Freeze only consumer paths; keep implementation detail in kernel |
 | Adapter public surface expands | Maintain the internal boundary and API baseline with the single shell package |
 | Source Generator host identity drifts | Fix the host assembly in the build and maintain diagnostic/generated snapshots |
-| Shell and kernel versions drift | Use exact pairing in 0.1.x and run the compatibility matrix in CI |
+| Shell and kernel versions drift | Use exact package pairing and run the consumer smoke in CI |
 | Godot entry discovery regresses | Run headless and editor entry tests on every Adapter change |
 
 ## Follow-up scope
 
 Third-party TypedData adapter registration, analyzer-based API gates, binary
 compatibility, custom storage and path extensions, and Adapter kernel
-re-evaluation are separate work after 0.1.0. Their detailed context, acceptance
+re-evaluation are separate follow-up work. Their detailed context, acceptance
 criteria, and implementation notes enter tracked design documents when that
 work starts.
 

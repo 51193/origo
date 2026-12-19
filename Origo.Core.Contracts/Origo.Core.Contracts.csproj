@@ -6,6 +6,7 @@
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <RootNamespace>Origo.Core</RootNamespace>
         <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
     </PropertyGroup>
 
     <ItemGroup>

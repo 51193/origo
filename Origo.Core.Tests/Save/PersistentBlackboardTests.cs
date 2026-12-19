@@ -1,6 +1,10 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
 using Origo.Core.Abstractions.FileSystem;
 using Origo.Core.DataSource;
 using Origo.Core.Save;
+using Origo.Core.Snd.Metadata;
 using Xunit;
 
 namespace Origo.Core.Tests;
@@ -150,5 +154,74 @@ public class PersistentBlackboardTests
         var (found, note) = board.TryGet<string>("note");
         Assert.True(found);
         Assert.Null(note);
+    }
+
+    [Fact]
+    public void PersistentBlackboard_BackupDeleteFailureAfterCommitRename_KeepsMemoryAlignedWithDisk()
+    {
+        var inner = new MemoryFileSystem();
+        var failBakDelete = false;
+        var fs = new HookFileSystem(inner, onDelete: path =>
+        {
+            if (failBakDelete && path.EndsWith(".bak.json", StringComparison.Ordinal))
+                throw new IOException("simulated post-commit .bak.json lock");
+        });
+        var (metaAccess, pathResolver, dataSourceIo, registry) = CreateDeps(fs);
+        var filePath = "user://origo/system.json";
+        var board = new PersistentBlackboard(metaAccess, pathResolver, filePath, dataSourceIo, registry, new Blackboard.Blackboard());
+
+        board.SetValue("score", 10);
+        failBakDelete = true;
+
+        // Post-commit .bak.json delete failure throws, but disk already committed score=20,
+        // so memory must NOT be reverted back to 10.
+        Assert.Throws<IOException>(() => board.SetValue("score", 20));
+        Assert.Equal((true, 20), board.TryGet<int>("score"));
+
+        failBakDelete = false;
+        var reloaded = new PersistentBlackboard(metaAccess, pathResolver, filePath, dataSourceIo, registry, new Blackboard.Blackboard());
+        reloaded.LoadFromDisk();
+        Assert.Equal((true, 20), reloaded.TryGet<int>("score"));
+
+        // Same contract for Remove after commit rename.
+        failBakDelete = true;
+        Assert.Throws<IOException>(() => board.Remove("score"));
+        Assert.False(board.ContainsKey("score"));
+        failBakDelete = false;
+        reloaded.LoadFromDisk();
+        Assert.False(reloaded.ContainsKey("score"));
+    }
+
+    [Fact]
+    public void PersistentBlackboard_PersistFailure_RollsBackInMemoryState()
+    {
+        var innerFs = new MemoryFileSystem();
+        var failWrites = false;
+        var fs = new HookFileSystem(innerFs, onWriteAllText: _ =>
+        {
+            if (failWrites)
+                throw new IOException("disk full");
+        });
+        var (metaAccess, pathResolver, dataSourceIo, registry) = CreateDeps(fs);
+        var bb = new PersistentBlackboard(metaAccess, pathResolver, "root", dataSourceIo, registry, new Blackboard.Blackboard());
+        bb.SetValue("initial", 10);
+
+        failWrites = true;
+
+        Assert.Throws<IOException>(() => bb.SetValue("initial", 99));
+        Assert.Equal((true, 10), bb.TryGet<int>("initial"));
+
+        Assert.Throws<IOException>(() => bb.Remove("initial"));
+        Assert.Equal((true, 10), bb.TryGet<int>("initial"));
+
+        Assert.Throws<IOException>(() => bb.Clear());
+        Assert.Equal((true, 10), bb.TryGet<int>("initial"));
+
+        Assert.Throws<IOException>(() => bb.DeserializeAll(new Dictionary<string, TypedData>
+        {
+            ["other"] = TypedData.From(5),
+        }));
+        Assert.Equal((true, 10), bb.TryGet<int>("initial"));
+        Assert.False(bb.ContainsKey("other"));
     }
 }

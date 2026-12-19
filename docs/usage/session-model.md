@@ -90,20 +90,7 @@ On load recovery, `SessionTopologyCodec` parses this string and rebuilds all bac
 
 ## State Machine Context
 
-State machine strategy hooks access the blackboard via `IStateMachineContext`:
-
-```csharp
-public interface IStateMachineContext : ISndBlackboardAccess, ISndDeferredActions
-{
-    IBlackboard SystemBlackboard { get; }     // System level (inherits ISndBlackboardAccess)
-    IBlackboard? ProgressBlackboard { get; }  // Progress level (inherits ISndBlackboardAccess)
-    IBlackboard? SessionBlackboard { get; }   // Current session level
-    ISndSceneReadAccess SceneAccess { get; }      // Current session scene
-    void EnqueueBusinessDeferred(Action action);           // Inherits ISndDeferredActions
-    int GetPendingPersistenceRequestCount();               // Inherits ISndDeferredActions
-    bool IsPersistenceIdle { get; }                        // Inherits ISndDeferredActions
-}
-```
+State machine strategy hooks access blackboards, read-only scene state, logging, and deferred actions via `IStateMachineContext` (full signature in [contract-api.md](../generated/contract-api.md)).
 
 `SessionStateMachineContext` is a session-level adapter that ensures foreground/background session state machine hooks receive their respective `SessionBlackboard` and `SceneAccess` — no semantic divergence between foreground and background.
 

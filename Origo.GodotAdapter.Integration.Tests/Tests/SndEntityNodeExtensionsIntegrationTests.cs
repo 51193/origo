@@ -65,10 +65,12 @@ public class SndEntityNodeExtensionsIntegrationTests
         public void RemoveActiveStrategy(string index) { }
         public bool HasActiveStrategy(string index) => false;
         public object? InvokeStrategy(string strategyIndex, object? input = null) => null;
-        public void MountObserverStrategy(string targetName, string observerIndex) { }
-        public void UnmountObserverStrategy(string targetName, string observerIndex) { }
+        public void SetTransient<T>(string key, T value) where T : notnull { }
+        public bool TryGetTransient<T>(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out T? value) { value = default; return false; }
+        public bool RemoveTransient(string key) => false;
         public void MountObserverStrategy(ISndEntity target, string observerIndex) { }
         public void UnmountObserverStrategy(ISndEntity target, string observerIndex) { }
+        public bool HasObserverStrategy(ISndEntity target, string observerIndex) => false;
         public string Name => name;
         public bool IsPendingKill => false;
         public Origo.Core.Abstractions.Lifecycle.ISessionRun OwningSession => null!;

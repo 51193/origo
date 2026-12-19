@@ -1,0 +1,5 @@
+// Transitive analyzer delivery probe: copied into the Core-only consumer
+// project by the smoke script. The project references only Origo.Core (not
+// Origo.Core.Contracts directly), so this must fail with ORIGOSG007 only when
+// Origo.SourceGeneration flows transitively from Origo.Core.Contracts.
+[assembly: Origo.Core.Snd.Metadata.SndInlineTypes(200, typeof(string))]

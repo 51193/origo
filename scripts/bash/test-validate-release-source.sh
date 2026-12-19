@@ -2,6 +2,7 @@
 # Regression tests for scripts/bash/validate-release-source.sh.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+source "$ROOT/scripts/bash/python-env.sh"
 FIXTURE="$(mktemp -d "${TMPDIR:-/tmp}/origo-release-source.XXXXXX")"
 cleanup() {
     rm -rf "$FIXTURE"
@@ -23,6 +24,7 @@ write_tree() {
     rm -rf "$tree"
     mkdir -p "$root/scripts/bash" "$root/Origo.SourceGeneration"
     cp "$ROOT/scripts/bash/verify-release.sh" "$root/scripts/bash/verify-release.sh"
+    cp "$ROOT/scripts/bash/python-env.sh" "$root/scripts/bash/python-env.sh"
     cat > "$root/Directory.Build.props" <<PROPS_EOF
 <Project>
     <PropertyGroup>
@@ -114,7 +116,7 @@ write_tree "0.1.1" "9.9.9.0" "true"
 expect_failure "stale AssemblyVersion" "0.1.1" "source archive <AssemblyVersion> is '9.9.9.0', expected '0.1.1.0'"
 
 write_tree "0.1.1" "0.1.1.0" "true"
-python3 - "$FIXTURE/tree/origo-0.1.1/Directory.Build.props" <<'PY'
+origo_python - "$FIXTURE/tree/origo-0.1.1/Directory.Build.props" <<'PY'
 import sys
 from pathlib import Path
 path = Path(sys.argv[1])
@@ -141,13 +143,20 @@ expect_failure "missing formal metadata" "0.1.1" "CHANGELOG.md has no version bl
 
 write_tree "0.1.1" "0.1.1.0" "true"
 printf '#!/usr/bin/env bash\nexit 1\n' > "$FIXTURE/tree/origo-0.1.1/scripts/bash/verify-release.sh"
+printf 'echo HOSTILE_ARCHIVE_PYTHON_ENV >&2\nexit 99\n' > "$FIXTURE/tree/origo-0.1.1/scripts/bash/python-env.sh"
+printf 'raise SystemExit("HOSTILE_ARCHIVE_CWD_IMPORT")\n' > "$FIXTURE/tree/origo-0.1.1/datetime.py"
+CANARY="$FIXTURE/host-canary.txt"
+printf 'ORIGINAL_CANARY\n' > "$CANARY"
+ln -sf "$CANARY" "$FIXTURE/tree/origo-0.1.1/scripts/bash/python-env.sh"
 repack "0.1.1"
 set +e
 bash "$ROOT/scripts/bash/validate-release-source.sh" "$FIXTURE/source.tar.gz" "0.1.1" >/dev/null 2>&1
 EXIT_CODE=$?
 set -e
 [[ $EXIT_CODE -eq 1 ]] || FAIL "broken archive verifier expected exit 1, got $EXIT_CODE"
-expect_pass "trusted verifier overrides archive verifier" "0.1.1" "$ROOT/scripts/bash/verify-release.sh"
+expect_pass "trusted verifier overrides archive verifier, python-env, CWD imports, and symlinks" "0.1.1" "$ROOT/scripts/bash/verify-release.sh"
+[[ "$(cat "$CANARY")" == "ORIGINAL_CANARY" ]] \
+    || FAIL "validate-release-source.sh followed an archive symlink and modified a host file"
 
 write_tree "0.1.1-nightly.20261021" "0.1.1.0" "false"
 expect_pass "snapshot archive" "0.1.1-nightly.20261021"

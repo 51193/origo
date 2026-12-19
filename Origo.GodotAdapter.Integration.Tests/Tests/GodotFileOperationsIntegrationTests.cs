@@ -108,4 +108,118 @@ public class GodotFileOperationsIntegrationTests
         GodotFileOperations.Delete(src);
         GodotFileOperations.Delete(dst);
     }
+
+    [IntegrationTest(Description = "Copy with identical source and destination preserves content instead of self-truncating")]
+    public void Copy_SamePathOverwrite_PreservesContent()
+    {
+        var path = "user://test_copy_same_path.txt";
+        var content = "preserve me verbatim";
+        GodotFileOperations.WriteAllText(path, content, overwrite: true);
+
+        try
+        {
+            GodotFileOperations.Copy(path, path, overwrite: true);
+            IntegrationTestRunner.AssertEqual(content, GodotFileOperations.ReadAllText(path), "same-path copy content");
+        }
+        finally
+        {
+            if (GodotFileOperations.Exists(path))
+                GodotFileOperations.Delete(path);
+        }
+    }
+
+    [IntegrationTest(Description = "Copy across normalized ./ and symlinked-ancestor relative symlink aliases preserves content")]
+    public void Copy_AliasedNormalizedAndSymlinkPaths_PreservesContent()
+    {
+        var baseRes = "user://test_copy_alias_probe";
+        var baseGlobal = ProjectSettings.GlobalizePath(baseRes);
+        var targetRes = $"{baseRes}/a/c/target.txt";
+        var dotAliasRes = $"{baseRes}/a/c/./target.txt";
+        var content = "preserve alias content verbatim";
+
+        var dirAB = Path.Combine(baseGlobal, "a", "b");
+        var aliasDir = Path.Combine(baseGlobal, "alias");
+        var leafLink = Path.Combine(dirAB, "link.txt");
+
+        GodotFileOperations.WriteAllText(targetRes, content, overwrite: true);
+        try
+        {
+            // 1. Different literal string resolving to the same normalized file (bypasses ordinal fast path).
+            GodotFileOperations.Copy(targetRes, dotAliasRes, overwrite: true);
+            IntegrationTestRunner.AssertEqual(content, GodotFileOperations.ReadAllText(targetRes), "dot-alias copy content");
+
+            // 2. Symlinked ancestor directory + relative '..' leaf symlink pointing at the same target.
+            Directory.CreateDirectory(dirAB);
+            var createdSymlinks = false;
+            try
+            {
+                Directory.CreateSymbolicLink(aliasDir, dirAB);
+                File.CreateSymbolicLink(leafLink, Path.Combine("..", "c", "target.txt"));
+                createdSymlinks = true;
+            }
+            catch (System.Exception ex) when (System.OperatingSystem.IsWindows()
+                                              && ex is System.UnauthorizedAccessException or IOException)
+            {
+                // Symlink creation may require Developer Mode on Windows; normalized path check above still ran.
+            }
+
+            if (createdSymlinks)
+            {
+                GodotFileOperations.Copy($"{baseRes}/alias/link.txt", targetRes, overwrite: true);
+                IntegrationTestRunner.AssertEqual(
+                    content, GodotFileOperations.ReadAllText(targetRes), "symlink-alias copy content");
+
+                GodotFileOperations.Copy($"{baseRes}/alias/../c/target.txt", targetRes, overwrite: true);
+                IntegrationTestRunner.AssertEqual(
+                    content, GodotFileOperations.ReadAllText(targetRes), "symlink-dotdot copy content");
+            }
+        }
+        finally
+        {
+            if (File.Exists(leafLink) || new FileInfo(leafLink).LinkTarget is not null)
+                File.Delete(leafLink);
+            if (Directory.Exists(aliasDir) || new DirectoryInfo(aliasDir).LinkTarget is not null)
+                Directory.Delete(aliasDir);
+            if (GodotDirectoryOperations.Exists(baseRes))
+                GodotDirectoryOperations.DeleteRecursive(baseRes);
+        }
+    }
+
+    [IntegrationTest(Description = "Copy across case-variant ancestor and filename preserves content on case-insensitive FS and copies distinctly on case-sensitive FS")]
+    public void Copy_CaseVariantAncestorPath_PreservesOrCopiesWithoutTruncation()
+    {
+        var baseRes = "user://test_copy_case_probe";
+        var upperRes = $"{baseRes}/Sub/Data.txt";
+        var lowerRes = $"{baseRes}/sub/data.txt";
+        var upperContent = "upper case payload";
+
+        GodotFileOperations.WriteAllText(upperRes, upperContent, overwrite: true);
+        try
+        {
+            if (GodotFileOperations.Exists(lowerRes))
+            {
+                // Case-insensitive volume (macOS APFS / Windows NTFS): must not self-truncate.
+                GodotFileOperations.Copy(upperRes, lowerRes, overwrite: true);
+                IntegrationTestRunner.AssertEqual(
+                    upperContent, GodotFileOperations.ReadAllText(upperRes), "case-alias preserved content");
+            }
+            else
+            {
+                // Case-sensitive volume (Linux / case-sensitive APFS): distinct sibling directories copy normally.
+                GodotFileOperations.Copy(upperRes, lowerRes, overwrite: true);
+                IntegrationTestRunner.AssertEqual(
+                    upperContent, GodotFileOperations.ReadAllText(lowerRes), "case-sensitive copied content");
+
+                GodotFileOperations.WriteAllText(lowerRes, "different lower", overwrite: true);
+                GodotFileOperations.Copy(upperRes, lowerRes, overwrite: true);
+                IntegrationTestRunner.AssertEqual(
+                    upperContent, GodotFileOperations.ReadAllText(lowerRes), "case-sensitive overwrite content");
+            }
+        }
+        finally
+        {
+            if (GodotDirectoryOperations.Exists(baseRes))
+                GodotDirectoryOperations.DeleteRecursive(baseRes);
+        }
+    }
 }

@@ -27,6 +27,13 @@ internal sealed class StubSndSceneHost : ISndSceneHost, IOwningSessionBindable
         _owningSession = session;
     }
 
+    public void ClearOwningSession(ISessionRun session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (ReferenceEquals(_owningSession, session))
+            _owningSession = null;
+    }
+
     public ISndEntity CreateEntity(SndMetaData metaData)
     {
         ArgumentNullException.ThrowIfNull(metaData);
@@ -112,6 +119,7 @@ internal sealed class StubSndSceneHost : ISndSceneHost, IOwningSessionBindable
 internal sealed class StubSndEntity : ISndEntity, ISndEntityRawSubscription
 {
     private readonly Dictionary<string, object?> _data = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, object> _transients = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<(Action<ISndEntity, TypedData, TypedData> Original, Action<TypedData, TypedData> Wrapped)>> _subscriptions = new(StringComparer.Ordinal);
 
     public StubSndEntity(string name)
@@ -166,14 +174,30 @@ internal sealed class StubSndEntity : ISndEntity, ISndEntityRawSubscription
     public IReadOnlyCollection<string> GetDataKeys() => [.. _data.Keys];
 
     /// <inheritdoc/>
-    public void MountObserverStrategy(string targetName, string observerIndex) { }
+    public void SetTransient<T>(string key, T value) where T : notnull => _transients[key] = value;
 
     /// <inheritdoc/>
-    public void UnmountObserverStrategy(string targetName, string observerIndex) { }
+    public bool TryGetTransient<T>(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out T? value)
+    {
+        if (_transients.TryGetValue(key, out var stored) && stored is T typed)
+        {
+            value = typed;
+            return true;
+        }
+
+        value = default;
+        return false;
+    }
+
+    /// <inheritdoc/>
+    public bool RemoveTransient(string key) => _transients.Remove(key);
+
     /// <inheritdoc/>
     public void MountObserverStrategy(Origo.Core.Abstractions.Entity.ISndEntity target, string observerIndex) { }
     /// <inheritdoc/>
     public void UnmountObserverStrategy(Origo.Core.Abstractions.Entity.ISndEntity target, string observerIndex) { }
+    /// <inheritdoc/>
+    public bool HasObserverStrategy(Origo.Core.Abstractions.Entity.ISndEntity target, string observerIndex) => false;
 
     /// <inheritdoc/>
     public INodeHandle GetNode(string name)

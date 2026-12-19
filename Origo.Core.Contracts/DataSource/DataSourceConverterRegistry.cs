@@ -36,6 +36,7 @@ public sealed class DataSourceConverterRegistry
     /// </exception>
     public T Read<T>(DataSourceNode node)
     {
+        ArgumentNullException.ThrowIfNull(node);
         if (_converters.TryGetValue(typeof(T), out var converter))
             return ((DataSourceConverter<T>)converter).Read(node);
 
@@ -78,9 +79,19 @@ public sealed class DataSourceConverterRegistry
     public object? Read(Type type, DataSourceNode node)
     {
         ArgumentNullException.ThrowIfNull(type);
+        ArgumentNullException.ThrowIfNull(node);
         var converter = FindConverter(type);
         var value = converter.ReadObject(node);
-        if (value is not null && !type.IsInstanceOfType(value))
+        if (value is null)
+        {
+            if (type.IsValueType && Nullable.GetUnderlyingType(type) is null)
+                throw new InvalidOperationException(
+                    $"Converter '{converter.GetType().Name}' returned 'null', which is not assignable to " +
+                    $"the non-nullable value type '{type.FullName}'.");
+            return null;
+        }
+
+        if (!type.IsInstanceOfType(value))
             throw new InvalidOperationException(
                 $"Converter '{converter.GetType().Name}' returned '{value.GetType().Name}', " +
                 $"which is not assignable to the requested type '{type.FullName}'. Register a converter " +
@@ -96,6 +107,11 @@ public sealed class DataSourceConverterRegistry
         if (value is null)
             return DataSourceNode.CreateNull();
 
+        if (!type.IsInstanceOfType(value))
+            throw new ArgumentException(
+                $"Value of type '{value.GetType().FullName}' is not assignable to requested type '{type.FullName}'.",
+                nameof(value));
+
         return FindConverter(type).WriteObject(value);
     }
 
@@ -108,9 +124,27 @@ public sealed class DataSourceConverterRegistry
             if (_converters.TryGetValue(t, out converter))
                 return converter;
 
-        foreach (var iface in type.GetInterfaces())
-            if (_converters.TryGetValue(iface, out converter))
-                return converter;
+        DataSourceConverterBase? matchedConverter = null;
+        Type? matchedInterface = null;
+        var interfaces = type.GetInterfaces();
+        Array.Sort(interfaces, static (a, b) => string.CompareOrdinal(a.FullName, b.FullName));
+        foreach (var iface in interfaces)
+        {
+            if (!_converters.TryGetValue(iface, out var candidate))
+                continue;
+
+            if (matchedConverter is not null)
+                throw new InvalidOperationException(
+                    $"Ambiguous DataSourceConverter resolution for type '{type.FullName}': " +
+                    $"both '{matchedInterface!.FullName}' and '{iface.FullName}' have registered converters. " +
+                    "Register a converter for the concrete type directly.");
+
+            matchedConverter = candidate;
+            matchedInterface = iface;
+        }
+
+        if (matchedConverter is not null)
+            return matchedConverter;
 
         throw new InvalidOperationException(
             $"No DataSourceConverter registered for type '{type.FullName}'.");

@@ -74,7 +74,7 @@ public class ObserverStrategyTests : IDisposable
         MemoryObserver.MountedCalls.Clear();
         MemoryObserver.UnmountedCalls.Clear();
 
-        entity.MountObserverStrategy(entity.Name, _memoryObservedIdx);
+        entity.MountObserverStrategy(entity, _memoryObservedIdx);
 
         Assert.Single(MemoryObserver.MountedCalls);
         var call = MemoryObserver.MountedCalls[0];
@@ -90,8 +90,8 @@ public class ObserverStrategyTests : IDisposable
         MemoryObserver.MountedCalls.Clear();
         MemoryObserver.UnmountedCalls.Clear();
 
-        entity.MountObserverStrategy(entity.Name, _memoryObservedIdx);
-        entity.UnmountObserverStrategy(entity.Name, _memoryObservedIdx);
+        entity.MountObserverStrategy(entity, _memoryObservedIdx);
+        entity.UnmountObserverStrategy(entity, _memoryObservedIdx);
 
         Assert.Single(MemoryObserver.UnmountedCalls);
     }
@@ -102,13 +102,13 @@ public class ObserverStrategyTests : IDisposable
         var (entity, _) = Setup();
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta()); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
 
-        entity.MountObserverStrategy(entity.Name, _memoryObservedIdx);
+        entity.MountObserverStrategy(entity, _memoryObservedIdx);
 
         // Mounting the same (observer, target, index) twice would double the
         // subscription and the pool reference; it is rejected like duplicate
         // strategy mounts.
         Assert.Throws<InvalidOperationException>(() =>
-            entity.MountObserverStrategy(entity.Name, _memoryObservedIdx));
+            entity.MountObserverStrategy(entity, _memoryObservedIdx));
     }
 
     [Fact]
@@ -117,13 +117,13 @@ public class ObserverStrategyTests : IDisposable
         var (entity, _) = Setup();
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta()); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
 
-        entity.MountObserverStrategy(entity.Name, _memoryObservedIdx);
-        entity.UnmountObserverStrategy(entity.Name, _memoryObservedIdx);
+        entity.MountObserverStrategy(entity, _memoryObservedIdx);
+        entity.UnmountObserverStrategy(entity, _memoryObservedIdx);
 
         // Unmounting a pair that is no longer mounted fails fast (consistent
         // with RemoveStrategy on a non-mounted strategy index).
         Assert.Throws<InvalidOperationException>(() =>
-            entity.UnmountObserverStrategy(entity.Name, _memoryObservedIdx));
+            entity.UnmountObserverStrategy(entity, _memoryObservedIdx));
     }
 
     // ── Mount failure cleanup ──────────────────────────────────────────
@@ -136,7 +136,7 @@ public class ObserverStrategyTests : IDisposable
         ThrowOnMountObserver.DataChangedCalls.Clear();
 
         var ex = Assert.Throws<InvalidOperationException>(() =>
-            entity.MountObserverStrategy(entity.Name, _throwOnMountIdx));
+            entity.MountObserverStrategy(entity, _throwOnMountIdx));
         Assert.Contains("OnMounted boom", ex.Message);
 
         // After failure, data subscription must be rolled back
@@ -151,7 +151,7 @@ public class ObserverStrategyTests : IDisposable
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta()); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
 
         var ex = Assert.Throws<InvalidOperationException>(() =>
-            entity.MountObserverStrategy(entity.Name, "observer.nonexistent"));
+            entity.MountObserverStrategy(entity, "observer.nonexistent"));
 
         Assert.Contains("observer.nonexistent", ex.Message);
     }
@@ -172,10 +172,10 @@ public class ObserverStrategyTests : IDisposable
         var entity = runtime.SndWorld.CreateEntity(new TestNodeFactory(), ctx.Hooks(), logger, topology);
 
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta()); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
-        entity.MountObserverStrategy(entity.Name, _throwOnUnmountIdx);
+        entity.MountObserverStrategy(entity, _throwOnUnmountIdx);
 
         var ex = Assert.Throws<InvalidOperationException>(() =>
-            entity.UnmountObserverStrategy(entity.Name, _throwOnUnmountIdx));
+            entity.UnmountObserverStrategy(entity, _throwOnUnmountIdx));
         Assert.Contains("OnUnmounted boom", ex.Message);
 
         // The failed Unmount must still return the strategy to the pool;
@@ -312,7 +312,7 @@ public class ObserverStrategyTests : IDisposable
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta()); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
         SelfWatchObserver.DataChangedCalls.Clear();
 
-        entity.MountObserverStrategy(entity.Name, _selfWatchIdx);
+        entity.MountObserverStrategy(entity, _selfWatchIdx);
         entity.SetData("character.hp", 50);
 
         Assert.Single(SelfWatchObserver.DataChangedCalls);
@@ -326,7 +326,7 @@ public class ObserverStrategyTests : IDisposable
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta()); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
         SelfWatchObserver.DataChangedCalls.Clear();
 
-        entity.MountObserverStrategy(entity.Name, _selfWatchIdx);
+        entity.MountObserverStrategy(entity, _selfWatchIdx);
         entity.SetData("character.mp", 20);
 
         Assert.Empty(SelfWatchObserver.DataChangedCalls);
@@ -339,8 +339,8 @@ public class ObserverStrategyTests : IDisposable
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta()); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
         SelfWatchObserver.DataChangedCalls.Clear();
 
-        entity.MountObserverStrategy(entity.Name, _selfWatchIdx);
-        entity.UnmountObserverStrategy(entity.Name, _selfWatchIdx);
+        entity.MountObserverStrategy(entity, _selfWatchIdx);
+        entity.UnmountObserverStrategy(entity, _selfWatchIdx);
         entity.SetData("character.hp", 50);
 
         Assert.Empty(SelfWatchObserver.DataChangedCalls);
@@ -354,7 +354,7 @@ public class ObserverStrategyTests : IDisposable
         MultiKeyObserver.HpChangedCalls.Clear();
         MultiKeyObserver.MpChangedCalls.Clear();
 
-        entity.MountObserverStrategy(entity.Name, _multiKeyIdx);
+        entity.MountObserverStrategy(entity, _multiKeyIdx);
         entity.SetData("character.hp", 30);
         entity.SetData("character.mp", 10);
 
@@ -370,7 +370,7 @@ public class ObserverStrategyTests : IDisposable
         SelfWatchObserver.DataChangedCalls.Clear();
 
         entity.SetData("character.hp", 100);
-        entity.MountObserverStrategy(entity.Name, _selfWatchIdx);
+        entity.MountObserverStrategy(entity, _selfWatchIdx);
         entity.SetData("character.hp", 50);
 
         Assert.Single(SelfWatchObserver.DataChangedCalls);
@@ -388,11 +388,11 @@ public class ObserverStrategyTests : IDisposable
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta()); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
 
         var ex1 = Record.Exception(() =>
-            entity.MountObserverStrategy(entity.Name, _noDataKeyIdx));
+            entity.MountObserverStrategy(entity, _noDataKeyIdx));
         Assert.Null(ex1);
 
         var ex2 = Record.Exception(() =>
-            entity.UnmountObserverStrategy(entity.Name, _noDataKeyIdx));
+            entity.UnmountObserverStrategy(entity, _noDataKeyIdx));
         Assert.Null(ex2);
     }
 
@@ -403,7 +403,7 @@ public class ObserverStrategyTests : IDisposable
     {
         var (entity, ctx) = Setup();
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta()); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
-        entity.MountObserverStrategy(entity.Name, _selfWatchIdx);
+        entity.MountObserverStrategy(entity, _selfWatchIdx);
 
         ((IEntityLifecycle)entity).FireBeforeSaveHooks(ctx.BeforeSave());
         var meta = ((IEntityLifecycle)entity).BuildMetaData();
@@ -432,8 +432,8 @@ public class ObserverStrategyTests : IDisposable
     {
         var (entity, ctx) = Setup();
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta()); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
-        entity.MountObserverStrategy(entity.Name, _selfWatchIdx);
-        entity.MountObserverStrategy(entity.Name, _multiKeyIdx);
+        entity.MountObserverStrategy(entity, _selfWatchIdx);
+        entity.MountObserverStrategy(entity, _multiKeyIdx);
 
         ((IEntityLifecycle)entity).FireBeforeSaveHooks(ctx.BeforeSave());
         var meta = ((IEntityLifecycle)entity).BuildMetaData();
@@ -449,7 +449,7 @@ public class ObserverStrategyTests : IDisposable
     {
         var (entity, _, topology) = SetupWithTopology();
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta()); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
-        entity.MountObserverStrategy(entity.Name, _selfWatchIdx);
+        entity.MountObserverStrategy(entity, _selfWatchIdx);
         SelfWatchObserver.DataChangedCalls.Clear();
 
         DestroySingleEntity(entity, topology, quit: false);
@@ -467,7 +467,7 @@ public class ObserverStrategyTests : IDisposable
         MemoryObserver.MountedCalls.Clear();
         MemoryObserver.UnmountedCalls.Clear();
 
-        entity.MountObserverStrategy(entity.Name, _memoryObservedIdx);
+        entity.MountObserverStrategy(entity, _memoryObservedIdx);
         DestroySingleEntity(entity, topology, quit: false);
 
         Assert.Single(MemoryObserver.UnmountedCalls);
@@ -502,29 +502,22 @@ public class ObserverStrategyTests : IDisposable
         Assert.Empty(keys);
     }
 
-    // ── Named target mounting ──────────────────────────────────────────
+    // ── Self-target & HasObserverStrategy ─────────────────────────────
 
     [Fact]
-    public void MountObserverStrategy_WithSelfTargetName_Succeeds()
+    public void MountObserverStrategy_WithSelfEntity_Succeeds_AndHasObserverStrategyReflectsState()
     {
         var (entity, _) = Setup();
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta("test_hero")); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
         MemoryObserver.MountedCalls.Clear();
 
-        entity.MountObserverStrategy("test_hero", _memoryObservedIdx);
+        Assert.False(entity.HasObserverStrategy(entity, _memoryObservedIdx));
+        entity.MountObserverStrategy(entity, _memoryObservedIdx);
 
         Assert.Single(MemoryObserver.MountedCalls);
-    }
-
-    [Fact]
-    public void MountObserverStrategy_WithDifferentTargetName_Throws()
-    {
-        var (entity, _) = Setup();
-        ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta("observer")); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
-
-        var ex = Assert.Throws<InvalidOperationException>(() =>
-            entity.MountObserverStrategy("other_entity", _memoryObservedIdx));
-        Assert.Contains("Cross-entity", ex.Message, StringComparison.Ordinal);
+        Assert.True(entity.HasObserverStrategy(entity, _memoryObservedIdx));
+        entity.UnmountObserverStrategy(entity, _memoryObservedIdx);
+        Assert.False(entity.HasObserverStrategy(entity, _memoryObservedIdx));
     }
 
     // ── Quit lifecycle ───────────────────────────────────────────────
@@ -537,7 +530,7 @@ public class ObserverStrategyTests : IDisposable
         MemoryObserver.MountedCalls.Clear();
         MemoryObserver.UnmountedCalls.Clear();
 
-        entity.MountObserverStrategy(entity.Name, _memoryObservedIdx);
+        entity.MountObserverStrategy(entity, _memoryObservedIdx);
         DestroySingleEntity(entity, topology, quit: true);
 
         Assert.Single(MemoryObserver.UnmountedCalls);
@@ -550,7 +543,7 @@ public class ObserverStrategyTests : IDisposable
     {
         var (entity, ctx) = Setup();
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta()); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
-        entity.MountObserverStrategy(entity.Name, _selfWatchIdx);
+        entity.MountObserverStrategy(entity, _selfWatchIdx);
 
         ((IEntityLifecycle)entity).FireBeforeSaveHooks(ctx.BeforeSave());
         var meta = ((IEntityLifecycle)entity).BuildMetaData();
@@ -568,7 +561,7 @@ public class ObserverStrategyTests : IDisposable
     {
         var (entity, ctx) = Setup();
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta()); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
-        entity.MountObserverStrategy(entity.Name, _selfWatchIdx);
+        entity.MountObserverStrategy(entity, _selfWatchIdx);
 
         ((IEntityLifecycle)entity).FireBeforeSaveHooks(ctx.BeforeSave());
         var meta = ((IEntityLifecycle)entity).BuildMetaData();
@@ -586,13 +579,13 @@ public class ObserverStrategyTests : IDisposable
     // ── Mount with null/empty arguments ───────────────────────────────
 
     [Fact]
-    public void Mount_NullTargetName_Throws()
+    public void Mount_NullTargetEntity_Throws()
     {
         var (entity, _) = Setup();
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta()); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
 
         Assert.Throws<ArgumentNullException>(
-            () => entity.MountObserverStrategy((string)null!, _memoryObservedIdx));
+            () => entity.MountObserverStrategy((ISndEntity)null!, _memoryObservedIdx));
     }
 
     [Fact]
@@ -602,7 +595,7 @@ public class ObserverStrategyTests : IDisposable
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta()); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
 
         Assert.Throws<ArgumentException>(
-            () => entity.MountObserverStrategy(entity.Name, ""));
+            () => entity.MountObserverStrategy(entity, ""));
     }
 
     [Fact]
@@ -612,7 +605,7 @@ public class ObserverStrategyTests : IDisposable
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta()); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
 
         Assert.Throws<InvalidOperationException>(
-            () => entity.MountObserverStrategy(entity.Name, "nonexistent"));
+            () => entity.MountObserverStrategy(entity, "nonexistent"));
     }
 
     // ── RecoverBindings edge cases ───────────────────────────────────
@@ -656,7 +649,7 @@ public class ObserverStrategyTests : IDisposable
     {
         var (entity, _, topology) = SetupWithTopology();
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta()); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
-        entity.MountObserverStrategy(entity.Name, _memoryObservedIdx);
+        entity.MountObserverStrategy(entity, _memoryObservedIdx);
 
         Assert.Contains(entity.Name, topology.GetObserverNamesTargeting(entity.Name));
     }
@@ -675,8 +668,8 @@ public class ObserverStrategyTests : IDisposable
     {
         var (entity, _, topology) = SetupWithTopology();
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta()); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
-        entity.MountObserverStrategy(entity.Name, _memoryObservedIdx);
-        entity.MountObserverStrategy(entity.Name, _selfWatchIdx);
+        entity.MountObserverStrategy(entity, _memoryObservedIdx);
+        entity.MountObserverStrategy(entity, _selfWatchIdx);
 
         topology.RemoveBindingsTargetingFor(entity, entity.Name);
 
@@ -690,7 +683,7 @@ public class ObserverStrategyTests : IDisposable
     {
         var (entity, _, topology) = SetupWithTopology();
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta()); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
-        entity.MountObserverStrategy(entity.Name, _memoryObservedIdx);
+        entity.MountObserverStrategy(entity, _memoryObservedIdx);
 
         Assert.Equal([entity.Name], topology.GetObserverNamesTargeting(entity.Name));
     }
@@ -710,9 +703,9 @@ public class ObserverStrategyTests : IDisposable
     {
         var (entity, _, topology) = SetupWithTopology();
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta()); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
-        entity.MountObserverStrategy(entity.Name, _memoryObservedIdx);
+        entity.MountObserverStrategy(entity, _memoryObservedIdx);
 
-        entity.UnmountObserverStrategy(entity.Name, _memoryObservedIdx);
+        entity.UnmountObserverStrategy(entity, _memoryObservedIdx);
 
         Assert.Empty(topology.GetObserverNamesTargeting(entity.Name));
     }
@@ -726,8 +719,8 @@ public class ObserverStrategyTests : IDisposable
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta()); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
         MemoryObserver.UnmountedCalls.Clear();
 
-        entity.MountObserverStrategy(entity.Name, _memoryObservedIdx);
-        topology.TeardownOutgoingFor(entity, n => n == entity.Name ? entity : null);
+        entity.MountObserverStrategy(entity, _memoryObservedIdx);
+        topology.TeardownAllBindingsFor(entity);
 
         Assert.Single(MemoryObserver.UnmountedCalls);
     }
@@ -807,7 +800,7 @@ public class ObserverStrategyTests : IDisposable
     {
         var (entity, _) = Setup();
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta("alice")); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
-        entity.MountObserverStrategy("alice", _selfWatchIdx);
+        entity.MountObserverStrategy(entity, _selfWatchIdx);
         SelfWatchObserver.DataChangedCalls.Clear();
 
         entity.SetData("character.hp", 10);
@@ -822,8 +815,8 @@ public class ObserverStrategyTests : IDisposable
     {
         var (entity, ctx) = Setup();
         ((IEntityLifecycle)entity).RecoverForLifecycle(CreateMeta("self")); ((IEntityLifecycle)entity).FireAfterSpawnHooks();
-        entity.MountObserverStrategy("self", _selfWatchIdx);
-        entity.MountObserverStrategy("self", _multiKeyIdx);
+        entity.MountObserverStrategy(entity, _selfWatchIdx);
+        entity.MountObserverStrategy(entity, _multiKeyIdx);
 
         ((IEntityLifecycle)entity).FireBeforeSaveHooks(ctx.BeforeSave());
         var meta = ((IEntityLifecycle)entity).BuildMetaData();
@@ -844,7 +837,7 @@ public class ObserverStrategyTests : IDisposable
         entity.SetData("character.hp", 100);
         SelfWatchObserver.DataChangedCalls.Clear();
 
-        entity.MountObserverStrategy(entity.Name, _selfWatchIdx);
+        entity.MountObserverStrategy(entity, _selfWatchIdx);
         entity.SetData("character.hp", 50);
 
         Assert.Single(SelfWatchObserver.DataChangedCalls);

@@ -9,6 +9,7 @@ using Origo.Core.Abstractions.StateMachine;
 using Origo.Core.Logging;
 using Origo.Core.Runtime.StateMachine;
 using Origo.Core.Save;
+using Origo.Core.Save.Meta;
 using Origo.Core.Snd;
 using Origo.Core.Abstractions.Lifecycle;
 
@@ -82,11 +83,14 @@ internal sealed partial class ProgressRun : IDisposable
     internal ISessionManagerFrameDriver SessionManagerFrameDriver => _sessionManager;
 
     /// <summary>
-    ///     True while this run's sessions are processing, spawning, killing, or
-    ///     tearing down. Shutdown must not dispose the run mid-operation.
+    ///     True while this run's sessions are processing, spawning, killing,
+    ///     tearing down, or announcing foreground changes. Shutdown must not
+    ///     dispose the run mid-operation.
     /// </summary>
     internal bool IsSessionOperationInProgress =>
-        _sessionManager.IsSessionOperationInProgress || _sessionManager.IsSessionTeardownInProgress;
+        _sessionManager.IsSessionOperationInProgress
+        || _sessionManager.IsSessionTeardownInProgress
+        || _sessionManager.IsAnnouncingForeground;
 
     public string SaveId { get; private set; }
 
@@ -138,7 +142,7 @@ internal sealed partial class ProgressRun : IDisposable
                 // under the BeforeQuit guard so a retained runtime view cannot
                 // mutate progress/session state machines while the framework is
                 // popping the stacks.
-                if (_progressRuntime.SndContext is SndContext quitGuard)
+                if (_progressRuntime.SndContext is ISndHookPhaseGuard quitGuard)
                     quitGuard.RunBeforeQuitHookPhase(ProgressScope.StateMachines.PopAllOnQuit);
                 else
                     ProgressScope.StateMachines.PopAllOnQuit();
@@ -178,6 +182,7 @@ internal sealed partial class ProgressRun : IDisposable
             }
             finally
             {
+                _sessionManager.MarkDisposed();
                 ProgressBlackboard.Clear();
                 _disposed = true;
                 _disposing = false;
@@ -213,4 +218,11 @@ internal sealed partial class ProgressRun : IDisposable
         TopologyInvariant.EnsureActiveLevel(ProgressBlackboard,
             RequireForegroundSession().LevelId, $"save id: '{SaveId}'");
     }
+
+    internal SaveGamePayload BuildSavePayload(
+        string newSaveId,
+        IReadOnlyList<ISaveMetaContributor>? contributors = null) =>
+        _saveCoordinator.BuildSavePayload(newSaveId, contributors);
+
+    internal void PersistProgress() => _saveCoordinator.PersistProgress();
 }

@@ -92,17 +92,33 @@ public static class PathUtility
     }
 
     /// <summary>
-    ///     Recognizes a scheme root: a non-empty scheme, "://", and only
+    ///     Recognizes a scheme prefix ("scheme://") where the scheme has at least
+    ///     two characters and contains no path separators.
+    /// </summary>
+    private static bool TryFindSchemeIndex(string path, out int schemeIndex)
+    {
+        schemeIndex = path.IndexOf("://", StringComparison.Ordinal);
+        // Require a multi-character scheme (e.g. "user://", "res://") with no
+        // preceding path separators so drive paths ("C:///") and POSIX paths
+        // containing "://" ("/tmp/a://") are not misclassified as schemes.
+        if (schemeIndex <= 1)
+            return false;
+        for (var i = 0; i < schemeIndex; i++)
+        {
+            if (path[i] is '/' or '\\')
+                return false;
+        }
+        return true;
+    }
+
+    /// <summary>
+    ///     Recognizes a scheme root: a valid scheme, "://", and only
     ///     separators after it. Extra separators are normalized away.
     /// </summary>
     private static bool TryGetSchemeRoot(string path, out string root)
     {
         root = string.Empty;
-        var schemeIndex = path.IndexOf("://", StringComparison.Ordinal);
-        // Require a multi-character scheme (e.g. "user://", "res://") so a
-        // single-letter Windows drive root with extra slashes ("C:///") is not
-        // misclassified as a scheme root ("C://").
-        if (schemeIndex <= 1)
+        if (!TryFindSchemeIndex(path, out var schemeIndex))
             return false;
         for (var index = schemeIndex + 3; index < path.Length; index++)
         {
@@ -121,11 +137,10 @@ public static class PathUtility
 
         // Scheme paths ("user://dir/file"): the scheme root "user://" is the
         // top of the hierarchy; splitting must not truncate its double slash.
-        var schemeIndex = path.IndexOf("://", StringComparison.Ordinal);
-        if (schemeIndex >= 0)
+        if (TryFindSchemeIndex(path, out var schemeIndex))
         {
             var schemeRoot = path[..(schemeIndex + 3)];
-            var rest = path[(schemeIndex + 3)..].TrimEnd('/', '\\');
+            var rest = path[(schemeIndex + 3)..].TrimStart('/', '\\').TrimEnd('/', '\\');
             if (rest.Length == 0)
                 throw new InvalidOperationException(
                     $"Path '{path}' is at root and has no parent directory.");
@@ -133,15 +148,22 @@ public static class PathUtility
             var lastSlash = Math.Max(rest.LastIndexOf('/'), rest.LastIndexOf('\\'));
             if (lastSlash < 0)
                 return schemeRoot;
-            var parent = rest[..lastSlash];
+            var parent = rest[..lastSlash].TrimEnd('/', '\\');
             return parent.Length == 0 ? schemeRoot : $"{schemeRoot}{parent}";
         }
 
         var trimmed = path.TrimEnd('/', '\\');
+        if (trimmed.Length == 0
+            || (trimmed.Length == 2 && trimmed[1] == ':' && char.IsLetter(trimmed[0])))
+        {
+            throw new InvalidOperationException(
+                $"Path '{path}' is at root and has no parent directory.");
+        }
+
         var lastSeparator = Math.Max(trimmed.LastIndexOf('/'), trimmed.LastIndexOf('\\'));
         if (lastSeparator < 0)
         {
-            if (trimmed.Length == 0 || trimmed.IndexOf(':') == trimmed.Length - 1)
+            if (trimmed.IndexOf(':') == trimmed.Length - 1)
                 throw new InvalidOperationException(
                     $"Path '{path}' is at root and has no parent directory.");
 
@@ -150,9 +172,11 @@ public static class PathUtility
 
         var parentDir = trimmed[..lastSeparator];
         if (parentDir.Length == 0)
-            throw new InvalidOperationException(
-                $"Path '{path}' is at root and has no parent directory.");
+            return trimmed[..1];
 
-        return parentDir;
+        if (parentDir.Length == 2 && parentDir[1] == ':' && char.IsLetter(parentDir[0]))
+            return trimmed[..(lastSeparator + 1)];
+
+        return NormalizeDirectoryPath(parentDir);
     }
 }

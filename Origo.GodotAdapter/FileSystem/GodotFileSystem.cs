@@ -6,8 +6,8 @@ using Origo.Core.Utility;
 namespace Origo.GodotAdapter.FileSystem;
 
 /// <summary>
-///     Implementation of <see cref="IFileSystem" /> based on Godot <see cref="FileAccess" />
-///     and <see cref="DirAccess" />, supporting <c>res://</c> and <c>user://</c> paths.
+///     Implementation of <see cref="IFileSystem" /> based on Godot <see cref="Godot.FileAccess" />
+///     and <see cref="Godot.DirAccess" />, supporting <c>res://</c> and <c>user://</c> paths.
 ///     Path concatenation and parent directory operations are also implemented here
 ///     to correctly handle Godot virtual paths.
 /// </summary>
@@ -17,7 +17,11 @@ public sealed class GodotFileSystem : IFileSystem
     public bool Exists(string path) => GodotFileOperations.Exists(path);
 
     /// <summary>Checks whether a directory exists at the given virtual path.</summary>
-    public bool DirectoryExists(string path) => GodotDirectoryOperations.Exists(path);
+    public bool DirectoryExists(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        return GodotDirectoryOperations.Exists(path);
+    }
 
     /// <summary>Reads all text from the file at the given virtual path.</summary>
     public string ReadAllText(string path) => GodotFileOperations.ReadAllText(path);
@@ -38,7 +42,11 @@ public sealed class GodotFileSystem : IFileSystem
     }
 
     /// <summary>Creates the directory (and parents) at the given virtual path.</summary>
-    public void CreateDirectory(string directoryPath) => GodotDirectoryOperations.Create(directoryPath);
+    public void CreateDirectory(string directoryPath)
+    {
+        ArgumentNullException.ThrowIfNull(directoryPath);
+        GodotDirectoryOperations.Create(directoryPath);
+    }
 
     /// <summary>Deletes the file at the given virtual path.</summary>
     public void Delete(string path) => GodotFileOperations.Delete(path);
@@ -58,8 +66,12 @@ public sealed class GodotFileSystem : IFileSystem
     public string GetParentDirectory(string path) => PathUtility.GetParentDirectory(path);
 
     /// <summary>Renames or moves a file/directory.</summary>
-    public void Rename(string sourcePath, string destinationPath) =>
+    public void Rename(string sourcePath, string destinationPath)
+    {
+        ArgumentNullException.ThrowIfNull(sourcePath);
+        ArgumentNullException.ThrowIfNull(destinationPath);
         GodotDirectoryOperations.Rename(sourcePath, destinationPath);
+    }
 
     /// <summary>Recursively deletes the directory at the given virtual path.</summary>
     public void DeleteDirectory(string directoryPath)

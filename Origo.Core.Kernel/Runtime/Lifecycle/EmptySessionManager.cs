@@ -18,6 +18,13 @@ internal sealed class EmptySessionManager : ISessionManagerFrameDriver
     }
 
     /// <inheritdoc/>
+    public event Action<ISessionRun?>? ForegroundSessionChanged
+    {
+        add { }
+        remove { }
+    }
+
+    /// <inheritdoc/>
     public bool CanCreateSessions => false;
 
     /// <inheritdoc/>

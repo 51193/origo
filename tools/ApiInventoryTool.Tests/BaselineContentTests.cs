@@ -19,7 +19,7 @@ public class BaselineContentTests
         Assert.True(File.Exists(baselinePath), $"Baseline not found: {baselinePath}");
 
         var document = InventoryJson.Deserialize(File.ReadAllText(baselinePath));
-        Assert.Equal(2, document.SchemaVersion);
+        Assert.Equal(InventoryDocument.CurrentSchemaVersion, document.SchemaVersion);
         Assert.Equal(4, document.Assemblies.Count);
         var contracts = Assert.Single(document.Assemblies, a => a.Name == "Origo.Core.Contracts");
         var adapter = Assert.Single(document.Assemblies, a => a.Name == "Origo.GodotAdapter");

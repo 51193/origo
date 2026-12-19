@@ -2,6 +2,7 @@
 # Regression tests for scripts/bash/verify-release-provenance.sh.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+source "$ROOT/scripts/bash/python-env.sh"
 FIXTURE="$(mktemp -d "${TMPDIR:-/tmp}/origo-release-provenance.XXXXXX")"
 cleanup() {
     rm -rf "$FIXTURE"
@@ -128,7 +129,7 @@ expect_pass "snapshot release-sync commit" "v0.1.4-nightly.20261024" "$SNAPSHOT_
 git -C "$REPO" checkout -q main
 git -C "$REPO" checkout -q --detach "$MAIN_COMMIT"
 write_props "0.1.5"
-python3 - "$REPO/Directory.Build.props" <<'PYEOF'
+origo_python - "$REPO/Directory.Build.props" <<'PYEOF'
 import sys
 from pathlib import Path
 path = Path(sys.argv[1])

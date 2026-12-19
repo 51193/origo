@@ -150,7 +150,7 @@ public sealed partial class TypedDataGenerator
             var returnType = t.ClrTypeName;
             var methodName = $"TryGet{t.KindIndex}";
 
-            sb.AppendLine($"    /// <summary>Reads the stored value as <c>{returnType}</c> when this instance uses the matching registered kind.</summary>");
+            sb.AppendLine($"    /// <summary>Reads the stored value as <c>{t.DisplayName}</c> when this instance uses the matching registered kind.</summary>");
             sb.AppendLine($"    [MethodImpl(MethodImplOptions.AggressiveInlining)]");
             sb.AppendLine($"    public readonly bool {methodName}(out {returnType} value)");
             sb.AppendLine("    {");
@@ -180,7 +180,7 @@ public sealed partial class TypedDataGenerator
         {
             var typeName = t.ClrTypeName;
 
-            sb.AppendLine($"    /// <summary>Creates a <see cref=\"TypedData\"/> instance from a <c>{typeName}</c> value.</summary>");
+            sb.AppendLine($"    /// <summary>Creates a <see cref=\"TypedData\"/> instance from a <c>{t.DisplayName}</c> value.</summary>");
             sb.AppendLine($"    [MethodImpl(MethodImplOptions.AggressiveInlining)]");
             sb.AppendLine($"    public static explicit operator TypedData({typeName} value)");
             sb.AppendLine("    {");
@@ -252,7 +252,7 @@ public sealed partial class TypedDataGenerator
         foreach (var t in types)
         {
             if (t.IsReferenceType)
-                sb.AppendLine($"            case {t.KindValue}: return (0, value);");
+                sb.AppendLine($"            case {t.KindValue}: return (0, ({t.ClrTypeName})value);");
             else
                 sb.AppendLine($"            case {t.KindValue}: return ({InlineTypeExprs.FromObject(t)}, null);");
         }

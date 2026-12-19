@@ -17,8 +17,8 @@ public readonly struct SaveMetaBuildContext
     public SaveMetaBuildContext(
         string saveId,
         string currentLevelId,
-        IBlackboard progress,
-        IBlackboard session,
+        IReadOnlyBlackboard progress,
+        IReadOnlyBlackboard session,
         ISndSceneReadAccess sceneAccess)
     {
         ArgumentNullException.ThrowIfNull(saveId);
@@ -28,9 +28,9 @@ public readonly struct SaveMetaBuildContext
         ArgumentNullException.ThrowIfNull(sceneAccess);
         SaveId = saveId;
         CurrentLevelId = currentLevelId;
-        Progress = new ReadOnlyBlackboard(progress);
-        Session = new ReadOnlyBlackboard(session);
-        SceneAccess = sceneAccess;
+        Progress = progress is ReadOnlyBlackboard ? progress : new ReadOnlyBlackboard(progress);
+        Session = session is ReadOnlyBlackboard ? session : new ReadOnlyBlackboard(session);
+        SceneAccess = sceneAccess is ReadOnlySceneAccess ? sceneAccess : new ReadOnlySceneAccess(sceneAccess);
     }
 
     /// <summary>The target slot ID of the current save operation.</summary>
@@ -39,11 +39,11 @@ public readonly struct SaveMetaBuildContext
     /// <summary>The currently active level ID.</summary>
     public string CurrentLevelId { get; }
 
-    /// <summary>The progress-level blackboard (read-only snapshot).</summary>
-    public IBlackboard Progress { get; }
+    /// <summary>The progress-level blackboard (compile-time read-only view).</summary>
+    public IReadOnlyBlackboard Progress { get; }
 
-    /// <summary>The current session-level blackboard (read-only snapshot).</summary>
-    public IBlackboard Session { get; }
+    /// <summary>The current session-level blackboard (compile-time read-only view).</summary>
+    public IReadOnlyBlackboard Session { get; }
 
     /// <summary>Read-only entity view for the current session; callers can
     /// query but not mutate or serialize the scene.</summary>

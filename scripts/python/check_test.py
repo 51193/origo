@@ -66,17 +66,157 @@ class PlannerTests(unittest.TestCase):
             self.assertEqual(plan["selectedProjects"], [])
             self.assertNotIn("docs gate", " ".join(plan["reasons"]))
 
-    def test_powershell_suite_never_dispatches_bash(self):
-        command = MODULE.godot_gate_command("powershell")
-        self.assertEqual(command[-1], "scripts/powershell/godot-test.ps1")
-        self.assertNotIn("bash", command)
-        full = MODULE.full_gate_commands("powershell")
-        self.assertTrue(all("powershell" in part[0] for part in full))
-        self.assertFalse(any("bash" in " ".join(part) for part in full))
-        self.assertEqual(MODULE.full_gate_hint("powershell"), "scripts/powershell/check.ps1 full")
+    def test_directory_test_props_requires_full(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            projects = {"A.Tests/A.Tests.csproj": root / "A.Tests.csproj"}
+            original_project_files = MODULE.project_files
+            original_evaluated = MODULE.evaluated_references
+            original_fingerprint = MODULE.fingerprint
+            try:
+                MODULE.project_files = lambda _root: projects
+                MODULE.evaluated_references = lambda _root, _projects: {name: set() for name in projects}
+                MODULE.fingerprint = lambda *_args: "test"
+                plan = MODULE.classify(root, [MODULE.Change("M", "Directory.Test.props")], "base")
+            finally:
+                MODULE.project_files = original_project_files
+                MODULE.evaluated_references = original_evaluated
+                MODULE.fingerprint = original_fingerprint
+            self.assertTrue(plan["requiresFull"])
 
-    def test_posix_suite_keeps_bash_dispatch(self):
-        self.assertEqual(MODULE.godot_gate_command("posix"), ["bash", "scripts/bash/godot-test.sh"])
+    def test_bash_dispatch_commands(self):
+        self.assertEqual(MODULE.godot_gate_command(), ["bash", "scripts/bash/godot-test.sh"])
+        self.assertEqual(
+            MODULE.full_gate_commands(),
+            [["bash", "scripts/bash/ci.sh"], ["bash", "scripts/bash/lint-commits.sh"]],
+        )
+        self.assertEqual(MODULE.full_gate_hint(), "scripts/bash/check.sh full")
+
+    def test_sample_godot_scripts_select_godot_gate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            demo = "samples/EvolutionDemo/Origo.EvolutionDemo/Origo.EvolutionDemo.csproj"
+            logic_tests = "samples/EvolutionDemo/Origo.EvolutionDemo.Logic.Tests/Origo.EvolutionDemo.Logic.Tests.csproj"
+            projects = {demo: root / "demo.csproj", logic_tests: root / "logic.tests.csproj"}
+            original_project_files = MODULE.project_files
+            original_evaluated = MODULE.evaluated_references
+            original_fingerprint = MODULE.fingerprint
+            try:
+                MODULE.project_files = lambda _root: projects
+                MODULE.evaluated_references = lambda _root, _projects: {name: set() for name in projects}
+                MODULE.fingerprint = lambda *_args: "test"
+                plan = MODULE.classify(
+                    root,
+                    [MODULE.Change("M", "samples/EvolutionDemo/Origo.EvolutionDemo/Scripts/DemoUi.cs")],
+                    "base",
+                )
+            finally:
+                MODULE.project_files = original_project_files
+                MODULE.evaluated_references = original_evaluated
+                MODULE.fingerprint = original_fingerprint
+            self.assertIn("godot", plan["additionalGates"])
+            self.assertFalse(plan["requiresFull"])
+
+    def test_match3_godot_script_selects_godot_gate_without_requiring_full(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            demo = "samples/Match3Demo/Origo.Match3Demo/Origo.Match3Demo.csproj"
+            projects = {demo: root / "match3.csproj"}
+            original_project_files = MODULE.project_files
+            original_evaluated = MODULE.evaluated_references
+            original_fingerprint = MODULE.fingerprint
+            try:
+                MODULE.project_files = lambda _root: projects
+                MODULE.evaluated_references = lambda _root, _projects: {name: set() for name in projects}
+                MODULE.fingerprint = lambda *_args: "test"
+                plan = MODULE.classify(
+                    root,
+                    [MODULE.Change("M", "samples/Match3Demo/Origo.Match3Demo/Scripts/Match3Entry.cs")],
+                    "base",
+                )
+            finally:
+                MODULE.project_files = original_project_files
+                MODULE.evaluated_references = original_evaluated
+                MODULE.fingerprint = original_fingerprint
+            self.assertEqual(plan["selectedProjects"], [])
+            self.assertEqual(plan["additionalGates"], ["godot"])
+            self.assertFalse(plan["requiresFull"])
+
+    def test_sample_shell_scripts_and_checksums_require_full(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            demo = "samples/EvolutionDemo/Origo.EvolutionDemo/Origo.EvolutionDemo.csproj"
+            projects = {demo: root / "evo.csproj"}
+            original_project_files = MODULE.project_files
+            original_evaluated = MODULE.evaluated_references
+            original_fingerprint = MODULE.fingerprint
+            try:
+                MODULE.project_files = lambda _root: projects
+                MODULE.evaluated_references = lambda _root, _projects: {name: set() for name in projects}
+                MODULE.fingerprint = lambda *_args: "test"
+                sh_plan = MODULE.classify(
+                    root,
+                    [MODULE.Change("M", "samples/EvolutionDemo/Origo.EvolutionDemo/install-export-templates.sh")],
+                    "base",
+                )
+                sha_plan = MODULE.classify(
+                    root,
+                    [MODULE.Change("M", "samples/EvolutionDemo/Origo.EvolutionDemo/export-templates.sha512")],
+                    "base",
+                )
+            finally:
+                MODULE.project_files = original_project_files
+                MODULE.evaluated_references = original_evaluated
+                MODULE.fingerprint = original_fingerprint
+            self.assertTrue(sh_plan["requiresFull"])
+            self.assertTrue(sha_plan["requiresFull"])
+
+    def test_sample_logic_changes_select_unit_tests_and_godot_gate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            match3_logic = "samples/Match3Demo/Origo.Match3Demo.Logic/Origo.Match3Demo.Logic.csproj"
+            match3_tests = "samples/Match3Demo/Origo.Match3Demo.Logic.Tests/Origo.Match3Demo.Logic.Tests.csproj"
+            evo_logic = "samples/EvolutionDemo/Origo.EvolutionDemo.Logic/Origo.EvolutionDemo.Logic.csproj"
+            evo_tests = "samples/EvolutionDemo/Origo.EvolutionDemo.Logic.Tests/Origo.EvolutionDemo.Logic.Tests.csproj"
+            projects = {
+                match3_logic: root / "m3.csproj",
+                match3_tests: root / "m3.tests.csproj",
+                evo_logic: root / "evo.csproj",
+                evo_tests: root / "evo.tests.csproj",
+            }
+            graph = {
+                match3_logic: set(),
+                match3_tests: {match3_logic},
+                evo_logic: set(),
+                evo_tests: {evo_logic},
+            }
+            original_project_files = MODULE.project_files
+            original_evaluated = MODULE.evaluated_references
+            original_fingerprint = MODULE.fingerprint
+            try:
+                MODULE.project_files = lambda _root: projects
+                MODULE.evaluated_references = lambda _root, _projects: graph
+                MODULE.fingerprint = lambda *_args: "test"
+                m3_plan = MODULE.classify(
+                    root,
+                    [MODULE.Change("M", "samples/Match3Demo/Origo.Match3Demo.Logic/Board.cs")],
+                    "base",
+                )
+                evo_plan = MODULE.classify(
+                    root,
+                    [MODULE.Change("M", "samples/EvolutionDemo/Origo.EvolutionDemo.Logic/Genome.cs")],
+                    "base",
+                )
+            finally:
+                MODULE.project_files = original_project_files
+                MODULE.evaluated_references = original_evaluated
+                MODULE.fingerprint = original_fingerprint
+            self.assertEqual(m3_plan["selectedProjects"], [match3_tests])
+            self.assertEqual(m3_plan["additionalGates"], ["godot"])
+            self.assertFalse(m3_plan["requiresFull"])
+            self.assertEqual(evo_plan["selectedProjects"], [evo_tests])
+            self.assertEqual(evo_plan["additionalGates"], ["godot"])
+            self.assertFalse(evo_plan["requiresFull"])
 
     def test_integration_project_is_run_by_godot_gate_not_vstest(self):
         self.assertFalse(MODULE.test_project("Origo.GodotAdapter.Integration.Tests/Origo.GodotAdapter.Integration.Tests.csproj"))

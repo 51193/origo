@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using static Origo.Match3Demo.GodotResourceCache;
 using Origo.Match3Demo.Logic;
 
 namespace Origo.Match3Demo;
@@ -25,6 +26,22 @@ public static class TileVfxLibrary
     private static QuadMesh? _emberMesh;
     private static QuadMesh? _wispMesh;
 
+    /// <summary>Releases all statically cached shaders, materials, and particle meshes.</summary>
+    public static void ClearCache()
+    {
+        ClearDictionary(_materialCache);
+
+        Release(ref _sparkMeshH);
+        Release(ref _sparkMeshV);
+        Release(ref _emberMesh);
+        Release(ref _wispMesh);
+        Release(ref _baseGemShader);
+        Release(ref _lineArcaneShader);
+        Release(ref _bombMoltenShader);
+        Release(ref _colorBombShader);
+        Release(ref _cursedLockShader);
+    }
+
     /// <summary>
     ///     Returns a cached <see cref="ShaderMaterial" /> for a base gem or Color Bomb.
     ///     Per-tile timing uses <c>instance uniform float tile_seed</c> so one material
@@ -35,7 +52,7 @@ public static class TileVfxLibrary
         var key = special == SpecialKind.ColorBomb
             ? "gem_colorbomb"
             : $"gem_base_{colorIndex}";
-        if (_materialCache.TryGetValue(key, out var cached))
+        if (_materialCache.TryGetValue(key, out var cached) && GodotObject.IsInstanceValid(cached))
             return cached;
 
         var mat = new ShaderMaterial
@@ -60,7 +77,7 @@ public static class TileVfxLibrary
             return null;
 
         var key = $"special_{special}";
-        if (_materialCache.TryGetValue(key, out var cached))
+        if (_materialCache.TryGetValue(key, out var cached) && GodotObject.IsInstanceValid(cached))
             return cached;
 
         var mat = new ShaderMaterial
@@ -82,7 +99,7 @@ public static class TileVfxLibrary
     public static ShaderMaterial GetCursedLockShaderMaterial(Texture2D? tex)
     {
         const string key = "status_cursed_lock";
-        if (_materialCache.TryGetValue(key, out var cached))
+        if (_materialCache.TryGetValue(key, out var cached) && GodotObject.IsInstanceValid(cached))
             return cached;
 
         var mat = new ShaderMaterial
@@ -244,31 +261,31 @@ public static class TileVfxLibrary
         CullMode = BaseMaterial3D.CullModeEnum.Disabled
     };
 
-    private static QuadMesh GetSparkMeshH() => _sparkMeshH ??= new QuadMesh
+    private static QuadMesh GetSparkMeshH() => GetOrCreate(ref _sparkMeshH, static () => new QuadMesh
     {
         Size = new Vector2(0.11f, 0.022f),
         Material = CreateParticleQuadMaterial()
-    };
+    });
 
-    private static QuadMesh GetSparkMeshV() => _sparkMeshV ??= new QuadMesh
+    private static QuadMesh GetSparkMeshV() => GetOrCreate(ref _sparkMeshV, static () => new QuadMesh
     {
         Size = new Vector2(0.022f, 0.11f),
         Material = CreateParticleQuadMaterial()
-    };
+    });
 
-    private static QuadMesh GetEmberMesh() => _emberMesh ??= new QuadMesh
+    private static QuadMesh GetEmberMesh() => GetOrCreate(ref _emberMesh, static () => new QuadMesh
     {
         Size = new Vector2(0.036f, 0.036f),
         Material = CreateParticleQuadMaterial()
-    };
+    });
 
-    private static QuadMesh GetWispMesh() => _wispMesh ??= new QuadMesh
+    private static QuadMesh GetWispMesh() => GetOrCreate(ref _wispMesh, static () => new QuadMesh
     {
         Size = new Vector2(0.055f, 0.055f),
         Material = CreateParticleQuadMaterial()
-    };
+    });
 
-    private static Shader GetBaseGemShader() => _baseGemShader ??= new Shader
+    private static Shader GetBaseGemShader() => GetOrCreate(ref _baseGemShader, static () => new Shader
     {
         Code = """
 shader_type spatial;
@@ -317,9 +334,9 @@ void fragment() {
     METALLIC = 0.12;
 }
 """
-    };
+    });
 
-    private static Shader GetLineArcaneShader() => _lineArcaneShader ??= new Shader
+    private static Shader GetLineArcaneShader() => GetOrCreate(ref _lineArcaneShader, static () => new Shader
     {
         Code = """
 shader_type spatial;
@@ -373,9 +390,9 @@ void fragment() {
     ALPHA = tex.a;
 }
 """
-    };
+    });
 
-    private static Shader GetBombMoltenShader() => _bombMoltenShader ??= new Shader
+    private static Shader GetBombMoltenShader() => GetOrCreate(ref _bombMoltenShader, static () => new Shader
     {
         Code = """
 shader_type spatial;
@@ -432,9 +449,9 @@ void fragment() {
     ALPHA = tex.a;
 }
 """
-    };
+    });
 
-    private static Shader GetColorBombShader() => _colorBombShader ??= new Shader
+    private static Shader GetColorBombShader() => GetOrCreate(ref _colorBombShader, static () => new Shader
     {
         Code = """
 shader_type spatial;
@@ -492,9 +509,9 @@ void fragment() {
     ALPHA = tex.a;
 }
 """
-    };
+    });
 
-    private static Shader GetCursedLockShader() => _cursedLockShader ??= new Shader
+    private static Shader GetCursedLockShader() => GetOrCreate(ref _cursedLockShader, static () => new Shader
     {
         Code = """
 shader_type spatial;
@@ -549,5 +566,5 @@ void fragment() {
     ALPHA = tex.a;
 }
 """
-    };
+    });
 }

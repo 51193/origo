@@ -117,7 +117,9 @@ public partial class UnlockOverlay : CanvasLayer
         var resetCampaign = new Button { Text = "Reset Campaign", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         resetCampaign.Pressed += () =>
         {
-            _entry.Session.Runtime.ResetCampaignProgression();
+            if (!_entry.Session.TryGetRuntime(out var runtime))
+                return;
+            runtime.ResetCampaignProgression();
             _entry.Session.EnrichmentSuppressed = false;
             _entry.Ui.RefreshCampaignWorld();
             _entry.Ui.PersistGameplayProgression();
@@ -130,13 +132,23 @@ public partial class UnlockOverlay : CanvasLayer
         close.Pressed += Close;
         footer.AddChild(close);
         column.AddChild(footer);
-        foreach (var milestone in _entry.Session.Runtime.Progression.CompletedMilestones)
-            _knownMilestones.Add(milestone);
+        if (_entry.Session.TryGetRuntime(out var initialRuntime))
+        {
+            foreach (var milestone in initialRuntime.Progression.CompletedMilestones)
+                _knownMilestones.Add(milestone);
+        }
     }
 
     public override void _Process(double delta)
     {
-        var runtime = _entry.Session.Runtime;
+        if (!_entry.Session.TryGetRuntime(out var runtime))
+        {
+            if (_panel.Visible)
+                Close();
+            _openButton.Visible = false;
+            return;
+        }
+
         var canShowButton = _entry.Ui.IsGameInteractive;
         if (_panel.Visible && !_entry.Ui.IsGameVisible)
             Close();
@@ -186,6 +198,8 @@ public partial class UnlockOverlay : CanvasLayer
 
     private void Open()
     {
+        if (!_entry.Session.TryGetRuntime(out _))
+            return;
         _panel.Visible = true;
         _openButton.Visible = false;
         _root.MouseFilter = Control.MouseFilterEnum.Stop;
@@ -195,13 +209,14 @@ public partial class UnlockOverlay : CanvasLayer
     private void Close()
     {
         _panel.Visible = false;
-        _openButton.Visible = _entry.Ui.IsGameInteractive;
+        _openButton.Visible = _entry.Ui.IsGameInteractive && _entry.Session.TryGetRuntime(out _);
         _root.MouseFilter = Control.MouseFilterEnum.Ignore;
     }
 
     private void Refresh()
     {
-        var runtime = _entry.Session.Runtime;
+        if (!_entry.Session.TryGetRuntime(out var runtime))
+            return;
         var next = runtime.Content.Milestones.Values
             .FirstOrDefault(milestone => !runtime.Progression.CompletedMilestones.Contains(milestone.Id));
         _pointsLabel.Text = next is null

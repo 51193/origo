@@ -26,31 +26,30 @@ FULL_PATHS = {
     ".editorconfig",
     "Directory.Build.props",
     "Directory.Packages.props",
+    "Directory.Test.props",
     "global.json",
     "Origo.sln",
     "AGENTS.md",
 }
 DOC_PREFIXES = ("docs/",)
 GODOT_MARKERS = (".godot/", "project.godot", ".tscn", ".tres", ".gd")
+GODOT_SAMPLE_PREFIXES = (
+    "samples/EvolutionDemo/Origo.EvolutionDemo/",
+    "samples/EvolutionDemo/Origo.EvolutionDemo.Logic/",
+    "samples/Match3Demo/Origo.Match3Demo/",
+    "samples/Match3Demo/Origo.Match3Demo.Logic/",
+)
 
 
-def godot_gate_command(suite: str) -> list[str]:
-    if suite == "powershell":
-        return ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
-                "-File", "scripts/powershell/godot-test.ps1"]
+def godot_gate_command() -> list[str]:
     return ["bash", "scripts/bash/godot-test.sh"]
 
 
-def full_gate_hint(suite: str) -> str:
-    if suite == "powershell":
-        return "scripts/powershell/check.ps1 full"
+def full_gate_hint() -> str:
     return "scripts/bash/check.sh full"
 
 
-def full_gate_commands(suite: str) -> list[list[str]]:
-    if suite == "powershell":
-        prefix = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File"]
-        return [prefix + ["scripts/powershell/ci.ps1"], prefix + ["scripts/powershell/lint-commits.ps1"]]
+def full_gate_commands() -> list[list[str]]:
     return [["bash", "scripts/bash/ci.sh"], ["bash", "scripts/bash/lint-commits.sh"]]
 @dataclass(frozen=True)
 class Change:
@@ -60,7 +59,13 @@ class Change:
 
 def run_git(root: Path, *args: str, check: bool = True) -> str:
     result = subprocess.run(
-        ["git", *args], cwd=root, text=True, capture_output=True, check=False
+        ["git", *args],
+        cwd=root,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        capture_output=True,
+        check=False,
     )
     if check and result.returncode:
         raise RuntimeError(result.stderr.strip() or f"git {' '.join(args)} failed")
@@ -73,6 +78,8 @@ def repository_root(repository: str | None) -> Path:
         ["git", "rev-parse", "--show-toplevel"],
         cwd=cwd,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         capture_output=True,
         check=False,
     )
@@ -132,6 +139,8 @@ def default_base(root: Path) -> str:
         ["git", "merge-base", "origin/main", "HEAD"],
         cwd=root,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         capture_output=True,
         check=False,
     )
@@ -155,19 +164,21 @@ def evaluated_references(root: Path, projects: dict[str, Path]) -> dict[str, set
             ["dotnet", "msbuild", str(path), "-getItem:ProjectReference", "-nologo", "-v:q"],
             cwd=root,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             capture_output=True,
             check=False,
         )
         if result.returncode:
             raise RuntimeError(
                 f"MSBuild project graph failed for {name}: {result.stderr.strip()}; "
-                "run scripts/bash/check.sh full or scripts/powershell/check.ps1 full explicitly"
+                "run scripts/bash/check.sh full explicitly"
             )
         try:
             payload = json.loads(result.stdout)
         except json.JSONDecodeError as exc:
             raise RuntimeError(
-                f"MSBuild returned invalid graph JSON for {name}; run scripts/bash/check.sh full or scripts/powershell/check.ps1 full explicitly"
+                f"MSBuild returned invalid graph JSON for {name}; run scripts/bash/check.sh full explicitly"
             ) from exc
         for item in payload.get("Items", {}).get("ProjectReference", []):
             identity = item.get("FullPath")
@@ -223,7 +234,11 @@ def classify(root: Path, changes: list[Change], base: str) -> dict:
 
     for path in paths:
         normalized = path.replace("\\", "/")
-        if normalized in FULL_PATHS or normalized.startswith((".github/", "scripts/")):
+        if (
+            normalized in FULL_PATHS
+            or normalized.startswith((".github/", "scripts/"))
+            or normalized.endswith((".sh", ".sha512"))
+        ):
             requires_full = True
             reasons.append(f"{normalized} changes the repository-wide contract")
         if normalized.startswith(DOC_PREFIXES):
@@ -246,8 +261,14 @@ def classify(root: Path, changes: list[Change], base: str) -> dict:
             reasons.append(
                 f"{normalized} changes generated output; generator and consumer suites are selected"
             )
-        if normalized.startswith(("Origo.GodotAdapter/", "Origo.GodotAdapter.Integration.Tests/")) or any(
-            marker in normalized for marker in GODOT_MARKERS
+        if (
+            normalized.startswith(("Origo.GodotAdapter/", "Origo.GodotAdapter.Integration.Tests/"))
+            or (
+                normalized.startswith(GODOT_SAMPLE_PREFIXES)
+                and not normalized.endswith(".md")
+                and "/Docs/" not in normalized
+            )
+            or any(marker in normalized for marker in GODOT_MARKERS)
         ):
             additional.add("godot")
         owner = project_for_path(normalized, projects)
@@ -265,10 +286,10 @@ def classify(root: Path, changes: list[Change], base: str) -> dict:
         reasons.append("TestSupport is shared by test projects")
     selected = {name for name in selected if test_project(name)}
     if not paths:
-        reasons.append("no tracked or working-tree changes; run scripts/bash/check.sh full or scripts/powershell/check.ps1 full explicitly")
+        reasons.append("no tracked or working-tree changes; run scripts/bash/check.sh full explicitly")
         requires_full = True
-    if not selected and paths:
-        reasons.append("no test project is attributable; use full for a complete answer")
+    if not selected and not additional and paths:
+        reasons.append("no test project or gate is attributable; use full for a complete answer")
         requires_full = True
     return {
         "schemaVersion": 1,
@@ -313,7 +334,14 @@ def validate_quick_project(project: str, projects: dict[str, Path]) -> None:
 
 def run_command(root: Path, command: list[str]) -> None:
     print("$ " + " ".join(command), file=sys.stderr)
-    result = subprocess.run(command, cwd=root, text=True, capture_output=True)
+    result = subprocess.run(
+        command,
+        cwd=root,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        capture_output=True,
+    )
     if result.stdout:
         print(result.stdout, file=sys.stderr, end="")
     if result.stderr:
@@ -357,13 +385,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output")
     parser.add_argument("--project", required=False)
     parser.add_argument("--filter", dest="test_filter")
-    parser.add_argument("--suite", choices=("posix", "powershell"), default="posix",
-                        help="script suite that owns the Godot/full gates")
     args = parser.parse_args(argv)
     root = repository_root(args.repository)
 
     if args.mode == "full":
-        for command in full_gate_commands(args.suite):
+        for command in full_gate_commands():
             run_command(root, command)
         return 0
 
@@ -391,13 +417,13 @@ def main(argv: list[str] | None = None) -> int:
         print("coverage: not-measured", file=sys.stderr)
         return 0
     if plan["requiresFull"]:
-        raise RuntimeError(f"plan is stale, unknown, or repository-wide; stop and run {full_gate_hint(args.suite)} explicitly")
-    if not plan["selectedProjects"]:
-        raise RuntimeError(f"affected found no test projects; run {full_gate_hint(args.suite)} explicitly")
+        raise RuntimeError(f"plan is stale, unknown, or repository-wide; stop and run {full_gate_hint()} explicitly")
+    if not plan["selectedProjects"] and not plan["additionalGates"]:
+        raise RuntimeError(f"affected found no test projects or gates; run {full_gate_hint()} explicitly")
     for project in plan["selectedProjects"]:
         run_test_project(root, project, "Category!=Benchmark", coverage=True)
     if "godot" in plan["additionalGates"]:
-        run_command(root, godot_gate_command(args.suite))
+        run_command(root, godot_gate_command())
     return 0
 
 

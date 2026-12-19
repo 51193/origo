@@ -1,6 +1,7 @@
 using Origo.Core.Abstractions.Lifecycle;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using Godot;
 using Origo.Core.Abstractions.Entity;
 using Origo.Core.Abstractions.Logging;
@@ -115,16 +116,13 @@ internal partial class GodotSndEntity : Node, ISndEntity, IEntityLifecycle, ISnd
     public IReadOnlyCollection<string> GetDataKeys() => Entity.GetDataKeys();
 
     /// <inheritdoc/>
-    public void MountObserverStrategy(string targetName, string observerIndex) => Entity.MountObserverStrategy(targetName, observerIndex);
-
-    /// <inheritdoc/>
-    public void UnmountObserverStrategy(string targetName, string observerIndex) => Entity.UnmountObserverStrategy(targetName, observerIndex);
-
-    /// <inheritdoc/>
     public void MountObserverStrategy(ISndEntity target, string observerIndex) => Entity.MountObserverStrategy(target, observerIndex);
 
     /// <inheritdoc/>
     public void UnmountObserverStrategy(ISndEntity target, string observerIndex) => Entity.UnmountObserverStrategy(target, observerIndex);
+
+    /// <inheritdoc/>
+    public bool HasObserverStrategy(ISndEntity target, string observerIndex) => Entity.HasObserverStrategy(target, observerIndex);
 
     void ISndEntityRawSubscription.SubscribeDataRaw(string name, Action<ISndEntity, TypedData, TypedData> callback,
         Func<ISndEntity, TypedData, TypedData, bool>? filter) => ((ISndEntityRawSubscription)Entity).SubscribeDataRaw(name, callback, filter);
@@ -159,6 +157,15 @@ internal partial class GodotSndEntity : Node, ISndEntity, IEntityLifecycle, ISnd
     public object? InvokeStrategy(string strategyIndex, object? input = null) => Entity.InvokeStrategy(strategyIndex, input);
 
     /// <inheritdoc/>
+    public void SetTransient<T>(string key, T value) where T : notnull => Entity.SetTransient(key, value);
+
+    /// <inheritdoc/>
+    public bool TryGetTransient<T>(string key, [NotNullWhen(true)] out T? value) => Entity.TryGetTransient(key, out value);
+
+    /// <inheritdoc/>
+    public bool RemoveTransient(string key) => Entity.RemoveTransient(key);
+
+    /// <inheritdoc/>
     public bool IsPendingKill => _entity?.IsPendingKill
         ?? throw new InvalidOperationException(
             "GodotSndEntity has been released from GodotSndManager and cannot be used.");
@@ -168,8 +175,8 @@ internal partial class GodotSndEntity : Node, ISndEntity, IEntityLifecycle, ISnd
     /// <summary>
     ///     Returns the underlying Godot node for the given logical name,
     ///     cast to <typeparamref name="TNode" />, or <c>null</c> when the
-    ///     node handle is not a <see cref="GodotNodeHandle" /> or the cast
-    ///     fails.
+    ///     node handle is not a <see cref="GodotNodeHandle" />, the underlying
+    ///     Godot node has been freed, or the cast fails.
     /// </summary>
     public TNode? GetNodeFromSnd<TNode>(string name) where TNode : Node
     {
@@ -200,6 +207,8 @@ internal partial class GodotSndEntity : Node, ISndEntity, IEntityLifecycle, ISnd
         ((IEntityLifecycle)Entity).FireBeforeSaveHooks(context);
 
     void IEntityLifecycle.FireBeforeQuitHooks() => ((IEntityLifecycle)Entity).FireBeforeQuitHooks();
+
+    bool IEntityLifecycle.IsTornDown => _releasedFromManager || (_entity?.IsTornDown ?? false);
 
     void IEntityLifecycle.FireBeforeDeadHooks() => ((IEntityLifecycle)Entity).FireBeforeDeadHooks();
 
@@ -237,6 +246,8 @@ internal partial class GodotSndEntity : Node, ISndEntity, IEntityLifecycle, ISnd
 
     void ISndEntityFacade.ProcessSnd(double delta) => ProcessSnd(delta);
 
+    void ISndEntityFacade.ProcessSndPhase(double delta, int phase) => ProcessSndPhase(delta, phase);
+
     void ISndEntityFacade.DetachFromManager() => DetachFromManager();
 
     void ISndEntityFacade.RollbackAcquiredResources()
@@ -244,8 +255,29 @@ internal partial class GodotSndEntity : Node, ISndEntity, IEntityLifecycle, ISnd
         if (_entity is null)
             return;
 
-        ((IEntityLifecycle)_entity).ReleaseStrategiesOnly();
-        ((IEntityLifecycle)_entity).TeardownOnly();
+        Exception? releaseFailure = null;
+        try
+        {
+            ((IEntityLifecycle)_entity).ReleaseStrategiesOnly();
+        }
+        catch (Exception ex)
+        {
+            releaseFailure = ex;
+        }
+
+        try
+        {
+            ((IEntityLifecycle)_entity).TeardownOnly();
+        }
+        catch (Exception teardownEx)
+        {
+            if (releaseFailure is not null)
+                throw new AggregateException(releaseFailure, teardownEx);
+            throw;
+        }
+
+        if (releaseFailure is not null)
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(releaseFailure).Throw();
     }
 
     void ISndEntityFacade.MarkPendingKill() => MarkPendingKill();
@@ -256,12 +288,18 @@ internal partial class GodotSndEntity : Node, ISndEntity, IEntityLifecycle, ISnd
         _entity!.Process(delta);
     }
 
+    internal void ProcessSndPhase(double delta, int phase)
+    {
+        ThrowIfReleasedFromManager();
+        _entity!.ProcessPhase(delta, phase);
+    }
+
     private void EnsureEntity()
     {
         ThrowIfReleasedFromManager();
         if (_entity is not null) return;
         var nodeFactory = _nodeFactoryCreator(this);
-        _entity = _world.CreateEntity(nodeFactory, _contexts, _logger, _observerTopology);
+        _entity = _world.CreateEntity(nodeFactory, _contexts, _logger, _observerTopology, selfFacade: this);
     }
 
     private void ThrowIfReleasedFromManager()

@@ -48,6 +48,7 @@ public class TypedDataGeneratorTests
 
             internal static class TypedDataLayeredRegistry
             {
+                public static Func<Type, byte>[]? KindResolverHandlers => null;
                 public static byte ResolveKind(Type type) => 0;
                 public static object? ResolveToObject(TypedData td) => null;
                 public static (long inlineBits, object? refValue)? ResolveFromObject(byte kind, object value) => null;
@@ -233,17 +234,17 @@ public class TypedDataGeneratorTests
         var text = output.AllGeneratedText;
         Assert.Contains("internal static class TypedDataLayeredExtensions", text);
         // Non-system value type: read through _ref with a type check.
-        Assert.Contains("public static StubVec3 AsStubVec3(this TypedData td)", text);
-        Assert.Contains("return (StubVec3)td._ref!;", text);
-        Assert.Contains("if (td._kind == 128 && td._ref is StubVec3 v)", text);
+        Assert.Contains("public static global::StubVec3 AsStubVec3(this TypedData td)", text);
+        Assert.Contains("return (global::StubVec3)td._ref!;", text);
+        Assert.Contains("if (td._kind == 128 && td._ref is global::StubVec3 v)", text);
         // Reference type: nullable cast of _ref.
-        Assert.Contains("public static StubRef? AsStubRef(this TypedData td)", text);
-        Assert.Contains("return (StubRef?)td._ref;", text);
+        Assert.Contains("public static global::StubRef? AsStubRef(this TypedData td)", text);
+        Assert.Contains("return (global::StubRef?)td._ref;", text);
         // Converter + kind + typemap module initializers.
-        Assert.Contains("TypedData.RegisterKind(128, typeof(StubVec3));", text);
-        Assert.Contains("case 128: return (0, value);", text);
+        Assert.Contains("TypedData.RegisterKind(128, typeof(global::StubVec3));", text);
+        Assert.Contains("case 128: return (0, EnsureType<global::StubVec3>(value));", text);
         Assert.Contains("case 128: return td._ref;", text);
-        Assert.Contains("if (type == typeof(StubVec3)) return 128;", text);
+        Assert.Contains("if (type == typeof(global::StubVec3)) return 128;", text);
     }
 
     [Fact]
@@ -289,8 +290,8 @@ public class TypedDataGeneratorTests
         Assert.Empty(output.CompileErrors);
 
         var text = output.AllGeneratedText;
-        Assert.Contains("TypedData.RegisterKind(128, typeof(StubVec3));", text);
-        Assert.Contains("TypedData.RegisterKind(129, typeof(StubRef));", text);
+        Assert.Contains("TypedData.RegisterKind(128, typeof(global::StubVec3));", text);
+        Assert.Contains("TypedData.RegisterKind(129, typeof(global::StubRef));", text);
     }
 
     // ─── Cross-cutting ─────────────────────────────────────────────
@@ -315,8 +316,8 @@ public class TypedDataGeneratorTests
     {
         var text = RunAdapter(_adapterTypes).AllGeneratedText;
 
-        Assert.Contains("TypedData.RegisterKind(128, typeof(StubVec3));", text);
-        Assert.Contains("TypedData.RegisterKind(129, typeof(StubRef));", text);
+        Assert.Contains("TypedData.RegisterKind(128, typeof(global::StubVec3));", text);
+        Assert.Contains("TypedData.RegisterKind(129, typeof(global::StubRef));", text);
     }
 
     [Fact]
@@ -544,10 +545,12 @@ public class TypedDataGeneratorTests
 
         var diagnostic = Assert.Single(output.GeneratorDiagnostics, d => d.Id == "ORIGOSG006");
         Assert.False(output.HasGeneratorDiagnostic("ORIGOSG005"));
-        Assert.True(diagnostic.Location.IsInSource, "the diagnostic must point at the registration");
-        var sourceText = diagnostic.Location.SourceTree!.GetText(TestContext.Current.CancellationToken);
-        var attributeLine = sourceText.Lines[diagnostic.Location.GetLineSpan().StartLinePosition.Line];
-        Assert.Contains("SndInlineTypes", sourceText.ToString(attributeLine.Span));
+        Assert.NotEqual(Location.None, diagnostic.Location);
+        var lineSpan = diagnostic.Location.GetLineSpan();
+        Assert.True(lineSpan.IsValid, "the diagnostic must point at a valid registration span");
+        var sourceLines = (_scaffoldHeader + "\n[assembly: Origo.Core.Snd.Metadata.SndInlineTypes(typeof(int), typeof(string[]))]\n" + _scaffoldBody)
+            .Split('\n');
+        Assert.Contains("SndInlineTypes", sourceLines[lineSpan.StartLinePosition.Line]);
         Assert.Contains("public const byte Int32 = 1;", output.AllGeneratedText);
         Assert.Contains("TypedData.RegisterKind(1, typeof(int));", output.AllGeneratedText);
         Assert.DoesNotContain("typeof(string[])", output.AllGeneratedText);
@@ -571,7 +574,7 @@ public class TypedDataGeneratorTests
         Assert.Equal(0, diagnostic.Location.GetLineSpan().StartLinePosition.Line);
         Assert.Contains("AsValidCustom", output.AllGeneratedText);
         Assert.Contains("TryGetValidCustom", output.AllGeneratedText);
-        Assert.Contains("TypedData.RegisterKind(128, typeof(ValidCustom));", output.AllGeneratedText);
+        Assert.Contains("TypedData.RegisterKind(128, typeof(global::ValidCustom));", output.AllGeneratedText);
         Assert.Empty(output.CompileErrors);
     }
 
@@ -594,19 +597,19 @@ public class TypedDataGeneratorTests
     }
 
     [Fact]
-    public void Adapter_BCLTypeItself_WithReservedKindName_IsAllowed()
+    public void Adapter_HomeOwnedStringType_ReportsORIGOSG005()
     {
-        // Registering the BCL type itself under a custom kind (e.g. string
-        // at kind 128) has identical accessor semantics to the Home member,
-        // so the reserved-name gate must not reject it.
+        // Home already owns kind String; re-registering typeof(string) under
+        // an adapter kind would split string across two runtime kinds and break
+        // TryGetString, so the reserved-name gate rejects it.
         var adapterSource = """
             [assembly: Origo.Core.Snd.Metadata.SndInlineTypes(128, typeof(string))]
             """;
         var output = RunAdapter(adapterSource);
 
-        Assert.Empty(output.GeneratorDiagnostics);
+        Assert.True(output.HasGeneratorDiagnostic("ORIGOSG005"));
+        Assert.DoesNotContain("AsString", output.AllGeneratedText);
         Assert.Empty(output.CompileErrors);
-        Assert.Contains("AsString", output.AllGeneratedText);
     }
 
     [Fact]
@@ -836,9 +839,9 @@ public class TypedDataGeneratorTests
         Assert.DoesNotContain("ReadBitsAs", text);
         Assert.DoesNotContain("BitsFrom", text);
         Assert.DoesNotContain("_inlineBits", text);
-        Assert.Contains("public static StubRefA? AsStubRefA(this TypedData td)", text);
-        Assert.Contains("TypedData.RegisterKind(128, typeof(StubRefA));", text);
-        Assert.Contains("TypedData.RegisterKind(129, typeof(StubRefB));", text);
+        Assert.Contains("public static global::StubRefA? AsStubRefA(this TypedData td)", text);
+        Assert.Contains("TypedData.RegisterKind(128, typeof(global::StubRefA));", text);
+        Assert.Contains("TypedData.RegisterKind(129, typeof(global::StubRefB));", text);
     }
 
     [Fact]
@@ -983,5 +986,107 @@ public class TypedDataGeneratorTests
         Assert.Contains(
             "/// <summary>Reads the stored value as a string when this instance uses the string kind. The result is null when a null string was stored under the string kind.</summary>",
             text);
+    }
+
+    [Fact]
+    public void Adapter_KeywordTypeName_ReportsORIGOSG006_InsteadOfUncompilableCode()
+    {
+        var adapterSource = """
+            [assembly: Origo.Core.Snd.Metadata.SndInlineTypes(128, typeof(@event))]
+            public sealed class @event { }
+            """;
+        var output = RunAdapter(adapterSource);
+
+        Assert.True(output.HasGeneratorDiagnostic("ORIGOSG006"));
+        Assert.Empty(output.GeneratedSources);
+        Assert.Empty(output.CompileErrors);
+    }
+
+    [Fact]
+    public void Adapter_ErrorTypeSymbol_SkippedWithoutCascadingORIGOSG006()
+    {
+        var adapterSource = """
+            [assembly: Origo.Core.Snd.Metadata.SndInlineTypes(128, typeof(DoesNotExist), typeof(StubRef))]
+            public sealed class StubRef { }
+            """;
+        var output = RunAdapter(adapterSource);
+
+        Assert.Empty(output.GeneratorDiagnostics);
+        Assert.Contains("TypedData.RegisterKind(129, typeof(global::StubRef));", output.AllGeneratedText);
+        Assert.DoesNotContain("DoesNotExist", output.AllGeneratedText);
+    }
+
+    [Fact]
+    public void Adapter_KeywordNamespace_EmitsEscapedFullyQualifiedNames_AndCompiles()
+    {
+        var adapterSource = """
+            [assembly: Origo.Core.Snd.Metadata.SndInlineTypes(128, typeof(@event.ValidWidget))]
+            namespace @event { public sealed class ValidWidget { public int Value; } }
+            """;
+        var output = RunAdapter(adapterSource);
+
+        Assert.Empty(output.GeneratorDiagnostics);
+        Assert.Empty(output.CompileErrors);
+        Assert.Contains("global::@event.ValidWidget", output.AllGeneratedText);
+    }
+
+    [Fact]
+    public void Incremental_UnrelatedEditBelowAttribute_CachesBothSourceAndDiagnosticOutputs()
+    {
+        var sourceA = _scaffoldHeader + "\n" + _homePrimitivesAttribute + "\n" + _scaffoldBody
+            + "\npublic sealed class Unrelated { public int A => 1; }\n";
+        var sourceB = _scaffoldHeader + "\n" + _homePrimitivesAttribute + "\n" + _scaffoldBody
+            + "\npublic sealed class Unrelated { public int A => 2; }\n";
+
+        var compilationA = GeneratorTestHarness.CreateCompilation("Origo.HomeUnderTest", sourceA);
+        var compilationB = GeneratorTestHarness.CreateCompilation("Origo.HomeUnderTest", sourceB);
+        var driver = GeneratorTestHarness.CreateTrackedDriver();
+
+        var (_, driver2) = GeneratorTestHarness.RunIncremental(driver, compilationA);
+        var (_, driver3) = GeneratorTestHarness.RunIncremental(driver2, compilationB);
+
+        var runResult = driver3.GetRunResult();
+        var sourceOutputSteps = runResult.Results[0].TrackedSteps
+            .Single(kvp => kvp.Key == "SourceOutput").Value;
+
+        Assert.All(sourceOutputSteps,
+            step => Assert.All(step.Outputs,
+                o => Assert.Equal(IncrementalStepRunReason.Cached, o.Reason)));
+    }
+
+    [Fact]
+    public void Home_ReferenceFromObject_CastsRuntimeValue()
+    {
+        var text = RunHome(
+            "[assembly: Origo.Core.Snd.Metadata.SndInlineTypes(typeof(string))]").AllGeneratedText;
+
+        Assert.Contains("case 1: return (0, (string)value);", text);
+    }
+
+    [Fact]
+    public void GeneratedCode_NullSafeEnsureType_AndVolatileAdapterKindCache()
+    {
+        var adapterText = RunAdapter(_adapterTypes).AllGeneratedText;
+        Assert.Contains("if (value is null && default(T) is null)", adapterText);
+
+        var homeText = RunHome(_homePrimitivesAttribute).AllGeneratedText;
+        Assert.Contains("System.Threading.Volatile.Read(ref _adapterKindCache)", homeText);
+        Assert.Contains("System.Threading.Volatile.Write(ref _adapterKindCache", homeText);
+        Assert.Contains("System.Threading.Volatile.Read(ref TypedData.KindTypeMap[source._kind])", homeText);
+    }
+
+    [Fact]
+    public void Adapter_NestedTypeInsideErrorOuterGeneric_SkippedWithoutCrash()
+    {
+        var adapterSource = """
+            [assembly: Origo.Core.Snd.Metadata.SndInlineTypes(128, typeof(Outer<DoesNotExist>.Inner), typeof(StubRef))]
+            public sealed class Outer<T> { public sealed class Inner { } }
+            public sealed class StubRef { }
+            """;
+        var output = RunAdapter(adapterSource);
+
+        Assert.Empty(output.GeneratorDiagnostics);
+        Assert.Contains("TypedData.RegisterKind(129, typeof(global::StubRef));", output.AllGeneratedText);
+        Assert.DoesNotContain("Inner", output.AllGeneratedText);
     }
 }

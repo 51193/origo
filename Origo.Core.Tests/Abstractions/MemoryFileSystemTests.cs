@@ -114,6 +114,14 @@ public class MemoryFileSystemTests
 
         fs.WriteAllText(@"d\sub\z.data", "z", false);
         Assert.Equal("z", fs.ReadAllText("d/sub/z.data"));
+
+        fs.WriteAllText("d/save_01.json", "{}", false);
+        fs.WriteAllText("d/save_02.json", "{}", false);
+        fs.WriteAllText("d/other_01.json", "{}", false);
+        var prefixed = new List<string>(fs.EnumerateFiles("d", "save_??.json", false));
+        Assert.Equal(2, prefixed.Count);
+        Assert.Contains("d/save_01.json", prefixed);
+        Assert.Contains("d/save_02.json", prefixed);
     }
 
     [Fact]

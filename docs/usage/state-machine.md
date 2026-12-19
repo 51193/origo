@@ -6,56 +6,16 @@
 
 Origo's state machine is a **string-stack** state machine. The stack stores only string identifiers; the specific semantics of Push/Pop are implemented by associated strategy hooks. This keeps the state machine itself lightweight, with all business logic concentrated in strategies.
 
-## Core Interface
+## Contracts & Strategy Hooks
 
-```csharp
-public interface IStateMachine
-{
-    string MachineKey { get; }           // State machine unique identifier
-    string PushStrategyIndex { get; }    // Index of the Push strategy
-    string PopStrategyIndex { get; }     // Index of the Pop strategy
+See [contract-api.md](../generated/contract-api.md) for the canonical signatures of `IStateMachine`, `IStateMachineContainer`, `StateMachineStrategyBase`, `StateMachineStrategyContext`, and `IStateMachineContext`.
 
-    void Push(string value);             // Push at runtime
-    bool TryPopRuntime(out string? popped);  // Pop at runtime
-    bool TryPopOnQuit(out string? popped);   // Pop on exit
-    (bool found, string? top) Peek();    // Peek at stack top
-    IReadOnlyList<string> Snapshot();    // Stack snapshot
-    void FlushAfterLoad();               // Replay after loading
-    // internal: RestoreStackWithoutHooks (used only by the framework's deserialization path; business code modifies the stack via Push/TryPop*)
-}
-```
-
-## Strategy Hooks
-
-### StateMachineStrategyBase
-
-```csharp
-public abstract class StateMachineStrategyBase : BaseStrategy
-{
-    // Called during a runtime Push attempt; the Push is rolled back when this hook throws
-    public virtual void OnPushRuntime(StateMachineStrategyContext context, IStateMachineContext ctx) { }
-
-    // After load recovery — called for each layer from bottom to top
-    public virtual void OnPushAfterLoad(StateMachineStrategyContext context, IStateMachineContext ctx) { }
-
-    // Called before a Pop at runtime
-    public virtual void OnPopRuntime(StateMachineStrategyContext context, IStateMachineContext ctx) { }
-
-    // Called before a Pop during the exit flow
-    public virtual void OnPopBeforeQuit(StateMachineStrategyContext context, IStateMachineContext ctx) { }
-}
-```
-
-### Hook Context
-
-```csharp
-public readonly struct StateMachineStrategyContext
-{
-    public string MachineKey { get; }   // State machine identifier
-    public string? BeforeTop { get; }   // Stack top before the operation
-    public string? AfterTop { get; }    // Stack top after the operation
-}
-```
+- **`IStateMachine`** exposes runtime operations (`Push`, `TryPopRuntime`, `Peek`, `Snapshot`); load replay (`FlushAfterLoad`), deserialization (`RestoreStackWithoutHooks`), and quit teardown (`TryPopOnQuit`) are framework-internal.
+- **`StateMachineStrategyBase`** provides four virtual hooks receiving `(StateMachineStrategyContext context, IStateMachineContext ctx)` where `context` carries `MachineKey`, `BeforeTop`, and `AfterTop`:
+  - `OnPushRuntime` — runs during a runtime `Push` (rolled back if the hook throws).
+  - `OnPushAfterLoad` — replays each loaded stack layer from bottom to top after restore.
+  - `OnPopRuntime` — runs when popping at runtime.
+  - `OnPopBeforeQuit` — runs when popping during session/progress teardown.
 
 ## Usage Examples
 
@@ -91,7 +51,7 @@ public sealed class MenuPopStrategy : StateMachineStrategyBase
 
 ```csharp
 // Get the state machine container in ProgressRun or SessionRun
-var container = sessionRun.GetSessionStateMachines();
+var container = sessionRun.SessionStateMachines;
 
 // Create a state machine (returns existing instance if already present)
 var sm = container.CreateOrGet(

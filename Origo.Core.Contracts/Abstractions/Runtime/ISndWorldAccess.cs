@@ -44,12 +44,6 @@ public interface ISndWorldAccess
     /// <summary>Registers additional stable type-name mappings.</summary>
     void RegisterTypeMappings(Action<TypeStringMapping> registerMappings);
 
-    /// <summary>Creates a deep clone of entity metadata.</summary>
-    SndMetaData CloneMetaData(SndMetaData meta);
-
-    /// <summary>Resolves a registered template alias into metadata.</summary>
-    SndMetaData ResolveTemplate(string templateAlias);
-
     /// <summary>Reads a single entity metadata node.</summary>
     SndMetaData ReadMetaNode(DataSourceNode node);
 

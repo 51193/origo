@@ -91,11 +91,29 @@ if ! command -v curl >/dev/null 2>&1; then
     exit 1
 fi
 
-INSTALLER="$ROOT/.dotnet-install.sh"
-curl -fSL --retry 3 -o "$INSTALLER" https://dot.net/v1/dotnet-install.sh
-trap 'rm -f "$INSTALLER"' EXIT
+case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*)
+        INSTALLER="$ROOT/.dotnet-install.ps1"
+        curl -fSL --retry 3 -o "$INSTALLER" https://dot.net/v1/dotnet-install.ps1
+        trap 'rm -f "$INSTALLER"' EXIT
 
-bash "$INSTALLER" --version "$REQUIRED_SDK" --install-dir "$TARGET_DIR" --no-path
+        WIN_INSTALLER="$INSTALLER"
+        WIN_TARGET_DIR="$TARGET_DIR"
+        if command -v cygpath >/dev/null 2>&1; then
+            WIN_INSTALLER="$(cygpath -w "$INSTALLER")"
+            WIN_TARGET_DIR="$(cygpath -w "$TARGET_DIR")"
+        fi
+        powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$WIN_INSTALLER" \
+            -Version "$REQUIRED_SDK" -InstallDir "$WIN_TARGET_DIR" -NoPath
+        ;;
+    *)
+        INSTALLER="$ROOT/.dotnet-install.sh"
+        curl -fSL --retry 3 -o "$INSTALLER" https://dot.net/v1/dotnet-install.sh
+        trap 'rm -f "$INSTALLER"' EXIT
+
+        bash "$INSTALLER" --version "$REQUIRED_SDK" --install-dir "$TARGET_DIR" --no-path
+        ;;
+esac
 
 if ! (
     export DOTNET_ROOT="$TARGET_DIR"

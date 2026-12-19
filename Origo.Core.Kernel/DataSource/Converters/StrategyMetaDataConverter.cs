@@ -16,13 +16,13 @@ internal sealed class StrategyMetaDataConverter : DataSourceConverter<StrategyMe
 
         var meta = new StrategyMetaData();
 
-        if (node.TryGetValue("lifecycle_indices", out var lifecycleNode) && lifecycleNode is not null && !lifecycleNode.IsNull)
+        if (node.TryGetValue("lifecycle_indices", out var lifecycleNode))
             meta.LifecycleIndices.AddRange(ReadIndexArray(lifecycleNode, "lifecycle_indices"));
 
-        if (node.TryGetValue("active_indices", out var activeNode) && activeNode is not null && !activeNode.IsNull)
+        if (node.TryGetValue("active_indices", out var activeNode))
             meta.ActiveIndices.AddRange(ReadIndexArray(activeNode, "active_indices"));
 
-        if (node.TryGetValue("observer_indices", out var observerIndicesNode) && observerIndicesNode is not null && !observerIndicesNode.IsNull)
+        if (node.TryGetValue("observer_indices", out var observerIndicesNode))
         {
             if (observerIndicesNode.Kind != DataSourceNodeKind.Array)
                 throw new InvalidOperationException(
@@ -53,16 +53,13 @@ internal sealed class StrategyMetaDataConverter : DataSourceConverter<StrategyMe
                         "The save data is corrupt and cannot be recovered.");
 
                 var indicesNode = element[binding.Target];
-                if (indicesNode is not null && !indicesNode.IsNull)
-                {
-                    if (indicesNode.Kind != DataSourceNodeKind.Array)
-                        throw new InvalidOperationException(
-                            $"Observer binding target '{binding.Target}' must map to a JSON array of strategy indices, " +
-                            $"but found {indicesNode.Kind}. The save data is corrupt and cannot be recovered.");
+                if (indicesNode.Kind != DataSourceNodeKind.Array)
+                    throw new InvalidOperationException(
+                        $"Observer binding target '{binding.Target}' must map to a JSON array of strategy indices, " +
+                        $"but found {indicesNode.Kind}. The save data is corrupt and cannot be recovered.");
 
-                    foreach (var indexElement in indicesNode.Elements)
-                        binding.ObserverIndices.Add(StringDataSourceConverter.ReadElement(indexElement));
-                }
+                foreach (var indexElement in indicesNode.Elements)
+                    binding.ObserverIndices.Add(StringDataSourceConverter.ReadElement(indexElement));
 
                 meta.ObserverIndices.Add(binding);
             }

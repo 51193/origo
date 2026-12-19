@@ -43,27 +43,28 @@ internal static class SndEntityFactory
         ArgumentNullException.ThrowIfNull(meta);
         SndEntityNamePolicy.EnsureAvailable(host, meta);
         var entity = host.CreateEntity(meta);
-        if (entity is IEntityLifecycle lifecycle)
+        try
         {
-            try
-            {
+            MountDeclaredObservers(host, entity, meta);
+            if (entity is IEntityLifecycle lifecycle)
                 lifecycle.FireAfterSpawnHooks();
-            }
-            catch
-            {
-                Rollback(host, entity, lifecycle);
-                throw;
-            }
+        }
+        catch
+        {
+            RollbackEntity(host, entity);
+            throw;
         }
 
         return entity;
     }
 
     /// <summary>
-    ///     Stages all entities on the host first, then fires AfterSpawn hooks in a
-    ///     second pass so hooks can assume a fully-constructed scene graph. If the
-    ///     staging itself fails (a host rejects a meta), every entity staged so far
-    ///     is rolled back — none of them fired AfterSpawn, so none may remain as
+    ///     Stages all entities on the host first, mounts declared observer
+    ///     bindings (failing fast and rolling back the batch if any target is
+    ///     missing or mount fails), then fires AfterSpawn hooks in a second pass
+    ///     so hooks can assume a fully-constructed scene graph. If the staging
+    ///     itself fails (a host rejects a meta), every entity staged so far is
+    ///     rolled back — none of them fired AfterSpawn, so none may remain as
     ///     half-staged entities that are registered on the host but never spawned.
     ///     If a hook throws, every entity that was created but did not complete its
     ///     AfterSpawn hook (the failing one and all not-yet-fired ones) is rolled
@@ -74,26 +75,29 @@ internal static class SndEntityFactory
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(metaList);
         SndEntityNamePolicy.EnsureUniqueBatch(host, metaList);
-        var staged = new List<ISndEntity>();
+        var staged = new List<(ISndEntity Entity, SndMetaData Meta)>(metaList.Length);
         try
         {
             foreach (var meta in metaList)
-                staged.Add(host.CreateEntity(meta));
+                staged.Add((host.CreateEntity(meta), meta));
+
+            foreach (var (entity, meta) in staged)
+                MountDeclaredObservers(host, entity, meta);
         }
         catch
         {
-            // The failing entity is rolled back by the host itself; the
-            // already-staged ones never fired AfterSpawn and must not stay
-            // registered on the host.
-            foreach (var entity in staged)
-                if (entity is IEntityLifecycle rollback)
-                    Rollback(host, entity, rollback);
+            // The failing entity (if staging failed) is rolled back by the host
+            // itself; every staged entity that never fired AfterSpawn must be
+            // torn down and removed from the host.
+            foreach (var (entity, _) in staged)
+                RollbackEntity(host, entity);
             throw;
         }
 
         for (var i = 0; i < staged.Count; i++)
         {
-            if (staged[i] is not IEntityLifecycle lifecycle)
+            var entity = staged[i].Entity;
+            if (entity is not IEntityLifecycle lifecycle)
                 continue;
             try
             {
@@ -102,10 +106,54 @@ internal static class SndEntityFactory
             catch
             {
                 for (var j = i; j < staged.Count; j++)
-                    if (staged[j] is IEntityLifecycle rollback)
-                        Rollback(host, staged[j], rollback);
+                    RollbackEntity(host, staged[j].Entity);
                 throw;
             }
+        }
+    }
+
+    private static void MountDeclaredObservers(ISndSceneHost host, ISndEntity entity, SndMetaData meta)
+    {
+        var observerBindings = meta.StrategyMetaData?.ObserverIndices;
+        if (observerBindings is null || observerBindings.Count == 0)
+            return;
+
+        var topology = (host as IObserverTopologyHost)?.ObserverTopology
+            ?? throw new InvalidOperationException(
+                $"Cannot mount declared observer bindings on entity '{entity.Name}': " +
+                "the scene host does not expose an ObserverTopology.");
+        topology.RecoverBindingsFor(entity, observerBindings, targetName => host.FindByName(targetName));
+    }
+
+    private static void RollbackEntity(ISndSceneHost host, ISndEntity entity)
+    {
+        if (entity is IEntityLifecycle lifecycle)
+        {
+            Rollback(host, entity, lifecycle);
+            return;
+        }
+
+        TryRemoveIncomingObserverBindings(host, entity);
+
+        if (host is IObserverTopologyHost topologyHost)
+        {
+            try
+            {
+                topologyHost.ObserverTopology.ReleaseStrategiesFor(entity);
+            }
+            catch (Exception)
+            {
+                // Best-effort observer cleanup matching Rollback.
+            }
+        }
+
+        try
+        {
+            host.RemoveEntity(entity.Name);
+        }
+        catch (Exception)
+        {
+            // Best-effort removal matching Rollback.
         }
     }
 

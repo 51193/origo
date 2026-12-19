@@ -25,6 +25,7 @@ namespace Origo.Core.Tests;
 public class ProgressRunLoadRollbackMaskingTests
 {
     private const string QuitThrowIdx = "rollback.quit_throw";
+    private const string LoadThrowIdx = "rollback.load_throw";
 
     [Fact]
     public void LoadFromPayload_WhenBackgroundMountFails_OriginalExceptionSurvivesCleanupFailure()
@@ -60,7 +61,17 @@ public class ProgressRunLoadRollbackMaskingTests
                 ["bg"] = new()
                 {
                     LevelId = "bg",
-                    SndSceneNode = TestFactory.NodeFromJson("{}"),
+                    SndSceneNode = TestFactory.NodeFromJson(
+                        """
+                        [
+                          {
+                            "name": "BG_FAIL",
+                            "node": { "pairs": {} },
+                            "strategy": { "lifecycle_indices": ["rollback.load_throw"], "active_indices": [] },
+                            "data": { "pairs": {} }
+                          }
+                        ]
+                        """),
                     SessionNode = TestFactory.NodeFromJson("{}"),
                     SessionStateMachinesNode = TestFactory.NodeFromJson("{\"machines\":[]}")
                 }
@@ -70,10 +81,10 @@ public class ProgressRunLoadRollbackMaskingTests
         ctx.StorageService.WriteSavePayloadToCurrentThenSnapshot(payload, "003", ctx.Runtime.Logger);
         ctx.Save.RequestLoadGame("003");
 
-        // The background mount fails (its snd_scene payload is not a scene
-        // array). The rollback then destroys the already-mounted foreground
-        // session, whose BeforeQuit hook throws. The cleanup failure must not
-        // mask the original load failure.
+        // The background mount fails at runtime (unregistered strategy after
+        // foreground already mounted). The rollback then destroys the already-
+        // mounted foreground session, whose BeforeQuit hook throws. The cleanup
+        // failure must not mask the original load failure.
         var ex = Assert.ThrowsAny<Exception>(() => ctx.FlushFrame());
         Assert.DoesNotContain("QUIT_BOOM", ex.Message, StringComparison.Ordinal);
 
@@ -98,6 +109,7 @@ public class ProgressRunLoadRollbackMaskingTests
         var pathResolver = DataSourceFactory.CreatePathResolver(fs);
         var runtime = TestFactory.CreateRuntime(logger, host, new TypeStringMapping(), new Blackboard.Blackboard(), dataSourceIo);
         runtime.SndWorld.RegisterStrategy(() => new QuitThrowStrategy());
+        runtime.SndWorld.RegisterStrategy(() => new LoadThrowStrategy());
         var ctx = new SndContext(new SndContextParameters(runtime, dataSourceIo, metaAccess, pathResolver,
             "root", "initial", "entry.json"));
         host.BindWorld(runtime.SndWorld);
@@ -110,5 +122,12 @@ public class ProgressRunLoadRollbackMaskingTests
     {
         public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) =>
             throw new InvalidOperationException("QUIT_BOOM");
+    }
+
+    [StrategyIndex(LoadThrowIdx)]
+    private sealed class LoadThrowStrategy : LifecycleStrategyBase
+    {
+        public override void AfterLoad(ISndEntity entity, IStrategyContext ctx) =>
+            throw new InvalidOperationException("BG_AFTER_LOAD_BOOM");
     }
 }

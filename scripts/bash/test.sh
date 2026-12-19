@@ -97,7 +97,14 @@ verify_coverage_configuration() {
       continue
     fi
 
-    require_coverage_setting "$project" "Directory.Test.props"
+    if ! grep -Eq '<Import[[:space:]]+Project="[^"]*Directory\.Test\.props"[[:space:]]*/?>' "$project"; then
+      coverage_config_fail "explicit <Import Project=\"...Directory.Test.props\" /> is missing from $project"
+    fi
+    for forbidden_override in CollectCoverage CoverletOutputFormat ThresholdType ThresholdStat; do
+      if grep -Eq "<${forbidden_override}[[:space:]>]" "$project"; then
+        coverage_config_fail "$project must not override <${forbidden_override}> (centralized in Directory.Test.props)"
+      fi
+    done
     require_coverage_setting "$project" "$include_filter"
     if [[ -n "$exclude_by_file" ]]; then
       require_coverage_setting "$project" "$exclude_by_file"
@@ -111,10 +118,12 @@ verify_coverage_configuration() {
       coverage_config_fail "measured test project is not listed in Origo.sln: $project"
     fi
 
-    local threshold
-    threshold="$(sed -n -E 's:.*<Threshold>([0-9]+)</Threshold>.*:\1:p' "$project")"
-    if [[ -n "$threshold" && ( ! "$threshold" =~ ^[0-9]+$ || "$threshold" -lt 90 ) ]]; then
-      coverage_config_fail "coverage threshold $threshold in $project is below the documented 90% line gate"
+    if grep -Eq '<Threshold[[:space:]>]' "$project"; then
+      local threshold
+      threshold="$(sed -n -E 's:.*<Threshold>([^<]*)</Threshold>.*:\1:p' "$project" | head -1 | tr -d '[:space:]')"
+      if [[ ! "$threshold" =~ ^[0-9]+$ || "$threshold" -lt 90 ]]; then
+        coverage_config_fail "invalid or below-90 <Threshold> '$threshold' in $project"
+      fi
     fi
   done
 

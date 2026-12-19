@@ -31,6 +31,7 @@ if [[ -z "$BASE_SHA" ]]; then
 fi
 
 COMMITS="$(mktemp)"
+trap 'rm -f "$COMMITS"' EXIT
 git rev-list --no-merges "$BASE_SHA..$HEAD_SHA" > "$COMMITS"
 
 FAILED=0
@@ -72,8 +73,6 @@ while IFS= read -r sha; do
     fi
   done <<< "$body"
 done < "$COMMITS"
-
-rm -f "$COMMITS"
 
 if [[ $FAILED -ne 0 ]]; then
   echo ""

@@ -324,12 +324,15 @@ public class SndContextWorkflowTests
         var first = Assert.Throws<InvalidOperationException>(() => ctx.Shutdown());
         Assert.Contains("console clear failed", first.Message, StringComparison.OrdinalIgnoreCase);
 
-        // The retry's console clear enqueues a persistence request; the retry
-        // must cancel it before committing terminal state.
+        // The retry's console clear verifies public persistence requests fail fast
+        // while cleanup is pending, and enqueues tracked deferred work that the
+        // retry must cancel before committing terminal state.
         input.ThrowOnClear = false;
         input.QueueSaveOnClear = true;
         ctx.Shutdown();
 
+        Assert.True(input.PublicSaveRejectedWhileCleanupPending);
+        Assert.False(input.QueuedDeferredActionRan);
         Assert.Equal(0, ctx.RuntimeFacet.GetPendingPersistenceRequestCount());
         Assert.True(ctx.RuntimeFacet.IsPersistenceIdle);
         Assert.False(fs.DirectoryExists("root/save_queued_by_console_clear"));
@@ -362,6 +365,8 @@ public class SndContextWorkflowTests
     {
         public bool ThrowOnClear { get; set; } = true;
         public bool QueueSaveOnClear { get; set; }
+        public bool PublicSaveRejectedWhileCleanupPending { get; private set; }
+        public bool QueuedDeferredActionRan { get; private set; }
         public SndContext? Context { get; set; }
 
         public bool TryDequeueCommand([NotNullWhen(true)] out string? line)
@@ -379,7 +384,18 @@ public class SndContextWorkflowTests
             if (ThrowOnClear)
                 throw new InvalidOperationException("console clear failed");
             if (QueueSaveOnClear)
-                Context!.Save.RequestSaveGame("queued_by_console_clear");
+            {
+                try
+                {
+                    Context!.Save.RequestSaveGame("queued_by_console_clear");
+                }
+                catch (InvalidOperationException ex) when (ex.Message.Contains("cleanup is pending", StringComparison.Ordinal))
+                {
+                    PublicSaveRejectedWhileCleanupPending = true;
+                }
+
+                Context!.Runtime.EnqueueSystemDeferred(() => QueuedDeferredActionRan = true);
+            }
         }
     }
 
@@ -911,7 +927,7 @@ public class SndContextWorkflowTests
     }
 
     [Fact]
-    public void Constructor_ThrowsOnMemoryFileSystem()
+    public void Constructor_ThrowsOnNullDataSourceIo()
     {
         var runtime = TestFactory.CreateRuntime();
         var fs = new MemoryFileSystem();
