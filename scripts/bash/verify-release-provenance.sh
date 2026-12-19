@@ -32,7 +32,7 @@ MAIN_REF="refs/remotes/origin/main"
 
 props_are_version_only() {
     local commit="$1"
-    origo_python - "$commit" <<'PY'
+    origo_python -I -X utf8 - "$commit" <<'PY'
 import re
 import subprocess
 import sys

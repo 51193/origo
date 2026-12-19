@@ -145,7 +145,7 @@ set -e
 [[ $STATUS -ne 0 ]] || FAIL "tampered download must fail SHA-512 verification: $OUTPUT"
 grep -q "SHA-512 checksum mismatch" <<<"$OUTPUT" \
     || FAIL "missing SHA-512 mismatch error message: $OUTPUT"
-if find "$WORK/root/.godot_binary/4.7.2" -name '*.zip' | grep -q .; then
+if [[ -n "$(find "$WORK/root/.godot_binary/4.7.2" -name '*.zip' -print)" ]]; then
     FAIL "tampered zip archive was not removed after SHA-512 failure"
 fi
 

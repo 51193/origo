@@ -177,7 +177,7 @@ export NUGET_PACKAGES
 
 ASSETS=$(find_first_file "$CONSUMER_DIR" -path "*/obj/project.assets.json")
 [[ -n "$ASSETS" ]] || FAIL "package restore did not produce project.assets.json."
-assert_assets_use_isolated_cache "$ASSETS" "$ISOLATED_PACKAGES" "package restore"
+assert_assets_use_isolated_cache "$ASSETS" "$NUGET_PACKAGES" "package restore"
 for package in Origo.Core Origo.GodotAdapter Origo.Core.Contracts; do
     grep -q "\"$package/" "$ASSETS" || FAIL "package restore did not resolve $package."
 done
@@ -194,7 +194,7 @@ done
 
 CONSOLE_ASSETS=$(find_first_file "$CONSOLE_CONSUMER_DIR" -path "*/obj/project.assets.json")
 [[ -n "$CONSOLE_ASSETS" ]] || FAIL "ConsoleBridge consumer restore did not produce project.assets.json."
-assert_assets_use_isolated_cache "$CONSOLE_ASSETS" "$ISOLATED_PACKAGES" "ConsoleBridge consumer restore"
+assert_assets_use_isolated_cache "$CONSOLE_ASSETS" "$NUGET_PACKAGES" "ConsoleBridge consumer restore"
 for package in Origo.ConsoleBridge Origo.Core.Contracts; do
     grep -Fq "\"$package/" "$CONSOLE_ASSETS" \
         || FAIL "ConsoleBridge consumer restore did not resolve $package."
@@ -268,7 +268,7 @@ fi
 
 CORE_ASSETS=$(find_first_file "$CORE_CONSUMER_DIR" -path "*/obj/project.assets.json")
 [[ -n "$CORE_ASSETS" ]] || FAIL "Core-only consumer restore did not produce project.assets.json."
-assert_assets_use_isolated_cache "$CORE_ASSETS" "$ISOLATED_PACKAGES" "Core-only consumer restore"
+assert_assets_use_isolated_cache "$CORE_ASSETS" "$NUGET_PACKAGES" "Core-only consumer restore"
 for package in Origo.Core Origo.Core.Contracts; do
     grep -Fq "\"$package/" "$CORE_ASSETS" \
         || FAIL "Core-only consumer restore did not resolve $package."

@@ -32,7 +32,7 @@ export_platform "macOS" "${WORK}/macos/OrigoMatch3Demo.app"
 test -x "${WORK}/linux/OrigoMatch3Demo.x86_64"
 test -f "${WORK}/windows/OrigoMatch3Demo.exe"
 macos_executable="$(find "${WORK}/macos/OrigoMatch3Demo.app/Contents/MacOS" \
-    -maxdepth 1 -type f -perm -111 -print -quit)"
+    -maxdepth 1 -type f -perm -111 -print)"
 if [[ -z "$macos_executable" ]]; then
     echo "ERROR: macOS Match-3 demo export does not contain the app executable." >&2
     exit 1
@@ -41,7 +41,7 @@ fi
 for demo_platform in linux windows macos; do
     for demo_assembly in Origo.Match3Demo.dll Origo.Match3Demo.Logic.dll; do
         if [[ -z "$(find "${WORK}/${demo_platform}" -type f \
-            -name "${demo_assembly}" -print -quit)" ]]; then
+            -name "${demo_assembly}" -print)" ]]; then
             echo "ERROR: ${demo_platform} Match-3 demo package is missing ${demo_assembly}." >&2
             exit 1
         fi

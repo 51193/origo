@@ -221,6 +221,9 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
             if (namedType.IsUnboundGenericType)
                 return false;
 
+            if (namedType.ContainingType is not null && ContainsErrorType(namedType.ContainingType))
+                return true;
+
             foreach (var arg in namedType.TypeArguments)
                 if (ContainsErrorType(arg))
                     return true;

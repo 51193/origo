@@ -12,10 +12,12 @@ using Xunit;
 
 namespace Origo.GodotAdapter.Tests;
 
-internal sealed class FakeSndEntity : ISndEntityFacade
+internal sealed class FakeSndEntity(List<string>? phaseLog = null) : ISndEntityFacade
 {
     private readonly List<SndMetaData> _recovered = [];
 
+    public Dictionary<string, object?> Data { get; } = new(StringComparer.Ordinal);
+    public HashSet<string> Strategies { get; } = new(StringComparer.Ordinal);
     public string Name { get; private set; } = "";
     public string StableName { get; private set; } = "";
     public bool IsPendingKill { get; private set; }
@@ -47,7 +49,11 @@ internal sealed class FakeSndEntity : ISndEntityFacade
         OnProcess?.Invoke();
     }
 
-    public void ProcessSndPhase(double delta, int phase) => ProcessSnd(delta);
+    public void ProcessSndPhase(double delta, int phase)
+    {
+        phaseLog?.Add($"{Name}:{phase}");
+        ProcessSnd(delta);
+    }
 
     public void DetachFromManager() => DetachCount++;
 
@@ -62,20 +68,21 @@ internal sealed class FakeSndEntity : ISndEntityFacade
 
     public SndMetaData BuildSndMetaData() => new() { Name = StableName };
 
-    public void SetData<T>(string name, T value) => throw new NotSupportedException();
+    public void SetData<T>(string name, T value) => Data[name] = value;
     public T GetData<T>(string name) where T : notnull => throw new NotSupportedException();
-    public (bool found, T? value) TryGetData<T>(string name) => throw new NotSupportedException();
-    public bool RemoveData(string name) => throw new NotSupportedException();
-    public bool ContainsData(string name) => throw new NotSupportedException();
-    public IReadOnlyCollection<string> GetDataKeys() => [];
+    public (bool found, T? value) TryGetData<T>(string name) =>
+        Data.TryGetValue(name, out var raw) && raw is T typed ? (true, typed) : (false, default);
+    public bool RemoveData(string name) => Data.Remove(name);
+    public bool ContainsData(string name) => Data.ContainsKey(name);
+    public IReadOnlyCollection<string> GetDataKeys() => Data.Keys;
     public void MountObserverStrategy(ISndEntity target, string observerIndex) => throw new NotSupportedException();
     public void UnmountObserverStrategy(ISndEntity target, string observerIndex) => throw new NotSupportedException();
     public bool HasObserverStrategy(ISndEntity target, string observerIndex) => false;
     public INodeHandle GetNode(string name) => throw new NotSupportedException();
     public IReadOnlyCollection<string> GetNodeNames() => [];
-    public void AddStrategy(string index) => throw new NotSupportedException();
-    public void RemoveStrategy(string index) => throw new NotSupportedException();
-    public bool HasStrategy(string index) => false;
+    public void AddStrategy(string index) => Strategies.Add(index);
+    public void RemoveStrategy(string index) => Strategies.Remove(index);
+    public bool HasStrategy(string index) => Strategies.Contains(index);
     public void AddActiveStrategy(string index) => throw new NotSupportedException();
     public void RemoveActiveStrategy(string index) => throw new NotSupportedException();
     public bool HasActiveStrategy(string index) => false;

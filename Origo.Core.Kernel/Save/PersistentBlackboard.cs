@@ -97,22 +97,10 @@ internal sealed class PersistentBlackboard : IBlackboard
     {
         lock (_lock)
         {
-            var snapshot = _inner.SerializeAll();
-            var removed = _inner.Remove(key);
-            if (!removed)
+            if (!_inner.ContainsKey(key))
                 return false;
-            var committed = false;
-            try
-            {
-                Persist(out committed);
-                return true;
-            }
-            catch
-            {
-                if (!committed)
-                    _inner.DeserializeAll(snapshot);
-                throw;
-            }
+            MutateAndPersist(() => _inner.Remove(key));
+            return true;
         }
     }
 

@@ -275,10 +275,11 @@ public sealed class RuntimeLifecycleHardeningTests
         {
             AutoDiscoverStrategies = false
         });
-        var directManager = directCtx.CreateProgressRun("000", isSyntheticSave: true).SessionManager;
-        ((SessionManager)directManager).MarkDisposed();
+        var directManager = (SessionManager)directCtx.CreateProgressRun("000", isSyntheticSave: true).SessionManager;
+        directManager.MarkDisposed();
         Assert.False(directManager.CanCreateSessions);
         Assert.Throws<ObjectDisposedException>(() => directManager.CreateBackgroundSession("ghost", "lvl_ghost"));
+        Assert.Throws<ObjectDisposedException>(() => directManager.CreateForegroundSession("lvl_ghost"));
         Assert.Throws<ObjectDisposedException>(() => directManager.DestroySession("ghost"));
     }
 

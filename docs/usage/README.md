@@ -6,11 +6,13 @@ Task-oriented documentation for developers and agents building games with
 Origo. The framework goal is to let game code describe content, scenes, and
 strategies while Origo owns runtime orchestration and persistence.
 
-The runnable [Evolution Demo](../../samples/README.md) is the consumer-facing
-example built on the local framework projects, with a headless smoke path and
-local analysis tools. Its design/playtest documentation lives separately under
-[demo Docs](../../samples/EvolutionDemo/Origo.EvolutionDemo/Docs/README.md); it is not
-framework API guidance. The [package-consumer fixture](shell-package-consumer.md)
+The runnable [Evolution Demo and Match-3 Demo](../../samples/README.md) are the
+consumer-facing examples built on the local framework projects, with headless
+smoke paths and local analysis tools. Their design/playtest documentation lives
+separately under `samples/<Demo>/Origo.<Demo>/Docs/` (for example
+[Evolution Demo Docs](../../samples/EvolutionDemo/Origo.EvolutionDemo/Docs/README.md)
+and [Match-3 Demo Docs](../../samples/Match3Demo/Origo.Match3Demo/Docs/README.md));
+it is not framework API guidance. The [package-consumer fixture](shell-package-consumer.md)
 remains the package-adoption reference. Use the capability map and task
 documents below for the framework API.
 

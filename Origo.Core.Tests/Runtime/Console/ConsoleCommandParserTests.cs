@@ -80,6 +80,23 @@ public class ConsoleCommandParserTests
         Assert.False(ok);
         Assert.Contains("name", err, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void ConsoleCommandParser_TryParse_HandlesCrLfAndTabWhitespaceAfterQuotes()
+    {
+        Assert.True(ConsoleCommandParser.TryParse("spawn name=\"hero 1\"\r\n", out var crlfNamed, out var err));
+        Assert.Null(err);
+        Assert.Equal("hero 1", crlfNamed!.NamedArgs["name"]);
+
+        Assert.True(ConsoleCommandParser.TryParse("bb_set system key \"val\"\n", out var lfPositional, out err));
+        Assert.Null(err);
+        Assert.Equal(["system", "key", "val"], lfPositional!.PositionalArgs);
+
+        Assert.True(ConsoleCommandParser.TryParse("spawn\tname=\"hero\"\r\ntemplate=orc\r\n", out var mixedWs, out err));
+        Assert.Null(err);
+        Assert.Equal("hero", mixedWs!.NamedArgs["name"]);
+        Assert.Equal("orc", mixedWs.NamedArgs["template"]);
+    }
 }
 
 // ── ConsoleCommandRouter ───────────────────────────────────────────────

@@ -137,7 +137,7 @@ public sealed partial class TypedDataGenerator
         sb.AppendLine("        if (source._ref is T directRef) { value = directRef; return true; }");
         sb.AppendLine("        if (source._kind != 0 && source._kind != TypedData.UnregisteredKind)");
         sb.AppendLine("        {");
-        sb.AppendLine("            if (source._ref is null && TypedData.KindTypeMap[source._kind] is { IsValueType: false } refType && typeof(T).IsAssignableFrom(refType))");
+        sb.AppendLine("            if (source._ref is null && System.Threading.Volatile.Read(ref TypedData.KindTypeMap[source._kind]) is { IsValueType: false } refType && typeof(T).IsAssignableFrom(refType))");
         sb.AppendLine("            {");
         sb.AppendLine("                value = default!;");
         sb.AppendLine("                return true;");

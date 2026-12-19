@@ -44,7 +44,7 @@ internal sealed class SaveCoordinator
         _progressRuntime = progressRuntime;
     }
 
-    internal SaveMetaBuildContext BuildSaveMetaContext(string saveId)
+    private SaveMetaBuildContext BuildSaveMetaContext(string saveId)
     {
         var fgSession = RequireForegroundSession();
         return new SaveMetaBuildContext(
@@ -57,21 +57,7 @@ internal sealed class SaveCoordinator
 
     internal SaveGamePayload BuildSavePayload(
         string newSaveId,
-        IReadOnlyDictionary<string, string>? mergedMeta) =>
-        BuildSavePayloadCore(newSaveId, mergedMeta, contributors: null);
-
-    internal SaveGamePayload BuildSavePayload(
-        string newSaveId,
-        IReadOnlyList<ISaveMetaContributor> contributors)
-    {
-        ArgumentNullException.ThrowIfNull(contributors);
-        return BuildSavePayloadCore(newSaveId, preMergedMeta: null, contributors);
-    }
-
-    private SaveGamePayload BuildSavePayloadCore(
-        string newSaveId,
-        IReadOnlyDictionary<string, string>? preMergedMeta,
-        IReadOnlyList<ISaveMetaContributor>? contributors)
+        IReadOnlyList<ISaveMetaContributor>? contributors = null)
     {
         var fgSession = RequireForegroundSession();
         EnsureActiveLevelInvariant(fgSession, newSaveId);
@@ -134,7 +120,7 @@ internal sealed class SaveCoordinator
 
             // Run display-metadata contributors AFTER all BeforeSave hooks so
             // meta.map reflects the flushed progress, session, and scene state.
-            var mergedMeta = preMergedMeta;
+            IReadOnlyDictionary<string, string>? mergedMeta = null;
             if (contributors is not null)
             {
                 var metaContext = BuildSaveMetaContext(newSaveId);

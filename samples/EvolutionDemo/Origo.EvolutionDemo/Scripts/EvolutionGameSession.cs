@@ -39,6 +39,13 @@ public sealed class EvolutionGameSession
     /// <summary>Foreground box runtime used by the visible UI.</summary>
     public GameplayRuntime Runtime => _foreground?.Runtime
         ?? throw new InvalidOperationException("No foreground ecology box is registered.");
+
+    /// <summary>Returns the foreground box runtime when a foreground box is registered.</summary>
+    public bool TryGetRuntime([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out GameplayRuntime? runtime)
+    {
+        runtime = _foreground?.Runtime;
+        return runtime is not null;
+    }
     public double WallSeconds { get; set; }
     public bool EnrichmentSuppressed { get; set; }
     internal SimulationProfiler Profiler { get; } = SimulationProfiler.CreateFromEnvironment();
@@ -230,6 +237,8 @@ public sealed class EvolutionGameSession
                 || ReferenceEquals(LiveSessions.TryGet(box.LevelId), box.Session);
             if (live)
                 continue;
+            if (ReferenceEquals(box, _foreground))
+                _foreground = null;
             _boxes.RemoveAt(index);
         }
     }

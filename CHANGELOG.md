@@ -21,11 +21,13 @@ history. Sample gameplay/balance notes live under `samples/<Demo>/Docs/`.
     `IStrategyContentReadAccess`, `ISndFileAccess`, and `ISndTemplateAccess`,
     with `HasTemplate` and `TryCloneTemplate` overloads.
   - `IReadOnlyBlackboard` read-only blackboard contract implemented by
-    `IBlackboard` and `ReadOnlyBlackboard` (used in `SaveMetaBuildContext`).
+    `IBlackboard` and used by `SaveMetaBuildContext` so save-metadata
+    contributors cannot downcast and mutate blackboards.
   - `ISndEntity` in-memory transient scratchpad (`SetTransient<T>`,
     `TryGetTransient<T>`, `RemoveTransient`), excluded from persistence and
     cleared on entity teardown.
-  - `ISessionRun` non-serialized runtime service store (`SetRuntimeService`,
+  - `ISessionRun` deferred spawn queueing (`RequestSpawn`, `RequestSpawnMany`),
+    non-serialized runtime service store (`SetRuntimeService`,
     `TryGetRuntimeService`, `RemoveRuntimeService`), scene queries
     (`FindByData<T>`, `FindByStrategy` on both `ISessionRun` and
     `ISndSceneReadAccess`), and `ISndObserverStrategyAccess.HasObserverStrategy`.
@@ -43,175 +45,171 @@ history. Sample gameplay/balance notes live under `samples/<Demo>/Docs/`.
     invariant validation, public `ActiveStrategyResultJsonConverter`, and
     `ActiveStrategyResults.IsOk` / `TryGetError`) and direct `TInput`
     invocation support on `ActiveStrategyJsonBase<TInput>`.
-  - `ConsoleCommandHandlerBase.AllowNamedArgs` opt-in property (default `false`)
-    so positional commands can accept `key=value` payloads cleanly while opt-in
-    commands (such as `spawn`) enforce strict named-argument validation.
+  - `ConsoleCommandHandlerBase.AllowNamedArgs` opt-in property (default `false`,
+    rejecting unexpected named-argument invocations while opt-in commands such
+    as `spawn` accept validated `key=value` arguments).
   - NuGet shell packages (`Origo.Core.Contracts`, `Origo.Core`,
-    `Origo.ConsoleBridge`, `Origo.GodotAdapter`) now ship XML documentation
-    files and expose transitive shell dependencies (`PrivateAssets="none"`).
+    `Origo.ConsoleBridge`, `Origo.GodotAdapter`) ship XML documentation files
+    and expose transitive shell dependencies (`PrivateAssets="none"`).
 - **Samples**:
   - Added playable **Match-3 Demo** (`samples/Match3Demo/`, 3D tabletop
     roguelike showcase built on Origo Shell + GodotAdapter) integrated into
     solution builds, tests, headless Godot smoke, and release archives.
   - Expanded **Evolution Demo** (`samples/EvolutionDemo/`) with Genome v4
-    ecosystem simulation, HUD/console overlay, analysis tooling, and migration
-    to 0.2.0 session runtime services, transient cache, and `FindByData` queries.
+    ecosystem simulation, HUD/console overlay, analysis tooling, and adoption of
+    0.2.0 session runtime services, transient cache, and `FindByData` queries.
 
 ### Changed
 
-- **BREAKING: Flattened `ISndContext.Runtime` and `ISndContext.State` facets**:
-  - `ISndContextRuntime` now inherits `ISndDeferredActions` and exposes
-    `TrySubmitConsoleCommand`, `SubscribeConsoleOutput`, and
-    `UnsubscribeConsoleOutput` directly; `ISndContextRuntime.Deferred`,
-    `ISndContextRuntime.ConsoleAccess`, and `ISndConsoleAccess` are removed.
-    Migrate `ctx.Runtime.Deferred.*` / `ctx.Runtime.ConsoleAccess.*` to
-    `ctx.Runtime.*`.
-  - `ISndContextState` now inherits `ISndBlackboardAccess` and exposes
-    `ProgressStateMachines` directly; `ISndContextState.Blackboard`,
-    `ISndContextState.StateMachines`, and `ISndStateMachineAccess` are removed.
-    Migrate `ctx.State.Blackboard.*` to `ctx.State.*` and
-    `ctx.State.StateMachines.GetProgressStateMachines()` to
-    `ctx.State.ProgressStateMachines`.
-- **BREAKING: Unified session, world, observer, and read-only contracts**:
+- **BREAKING: Reorganized `ISndContext` into four typed facets**:
+  - Replaced flat properties on `ISndContext` with `Runtime`, `State`,
+    `Persistence`, and `Content`, and removed `ISndConsoleAccess` and
+    `ISndStateMachineAccess`. Migrate `ctx.Deferred.*` / `ctx.ConsoleAccess.*`
+    to `ctx.Runtime.*`, `ctx.Blackboard.*` to `ctx.State.*`,
+    `ctx.StateMachines.GetProgressStateMachines()` to
+    `ctx.State.ProgressStateMachines`, `ctx.StateMachineContext` to
+    `ctx.State.StateMachineContext`, `ctx.Save` / `ctx.Lifecycle` /
+    `ctx.ArchiveFileAccess` / `ctx.SaveRootPath` / `ctx.InitialSaveRootPath` to
+    `ctx.Persistence.*`, and `ctx.Template` / `ctx.FileAccess` /
+    `ctx.EntryConfigPath` to `ctx.Content.*`.
+- **BREAKING: Capability-scoped strategy hook contexts**:
+  - `LifecycleStrategyBase`, `ActiveStrategyBase`,
+    `ActiveStrategyJsonBase<TInput>`, and `ObserverStrategyBase` hooks now
+    receive `IStrategyContext` (runtime), `IBeforeSaveContext` (save), or
+    `IBeforeQuitContext` (teardown, omitting deferred scheduling) instead of the
+    host/UI `ISndContext`. Migrate shared cross-phase helpers to accept
+    `IStrategyHookContext`.
+- **BREAKING: Unified session, world, observer, data, and read-only contracts**:
   - `ISndArchiveFileAccess` now inherits `ISndArchiveReadAccess` instead of
-    re-declaring read members; `IStrategyContentReadAccess` similarly inherits
-    `ISndFileReadAccess` and `ISndTemplateReadAccess`.
+    re-declaring read members.
   - Removed redundant `ISndWorldAccess.CloneMetaData` and `ResolveTemplate`
     (use `meta.DeepClone()` and `ISndContext.Content.Template`).
   - Removed string-target overloads from `ISndObserverStrategyAccess`
     (`MountObserverStrategy(ISndEntity, string)` and
     `UnmountObserverStrategy(ISndEntity, string)` are the sole overloads,
     paired with `HasObserverStrategy(ISndEntity, string)`).
-  - `ISessionRun` now inherits `ISndSceneReadAccess` and replaces
-    `GetSessionStateMachines()` with the `SessionStateMachines` property.
+  - `ISessionRun` inherits `ISndSceneReadAccess` and replaces
+    `GetSessionStateMachines()` with `SessionStateMachines`.
   - Moved framework-only `IStateMachine.TryPopOnQuit` and `FlushAfterLoad` to
-    `internal` and added `[NotNullWhen(true)]` to `DataSourceNode.TryGetValue`,
-    `IStateMachine.TryPopRuntime`, and `IStateMachineContainer.TryGet`.
-  - `ReadOnlyBlackboard` now implements only `IReadOnlyBlackboard` (not
-    `IBlackboard`), and `SaveMetaBuildContext` exposes `Progress` / `Session` as
-    `IReadOnlyBlackboard`, preventing runtime downcast mutation.
-- **BREAKING: `IBeforeQuitContext` no longer inherits `ISndDeferredActions`**:
-  - Teardown hooks cannot schedule deferred business work; migrate shared
-    cross-phase helpers to accept `IStrategyHookContext`.
-- **BREAKING: `ISndDataAccess.TryGetData<T>` unified on tuple form**:
-  - Removed redundant `bool TryGetData<T>(string name, out T? value)` overload
-    to match `IBlackboard.TryGet<T>`. Migrate to
-    `var (found, value) = entity.TryGetData<T>(key)`.
-- **Performance**: `FullMemorySndSceneHost` and `SndEntityCollection<T>` use O(1)
-  name indices, `DataSourceNode.Add` uses O(1) duplicate-key checks,
-  `GodotSndManager` caches loaded `PackedScene` resources across spawns,
-  `DataObserverManager` adds a single-subscriber fast path, and generated
-  `TypedDataFactory<T>` uses direct `_ref` extraction and per-type volatile
-  adapter kind caches.
+    `internal`, updated `IBlackboard.TryGet<T>` return type to
+    `(bool found, T? value)`, and added `[NotNullWhen(true)]` to
+    `DataSourceNode.TryGetValue`, `IStateMachine.TryPopRuntime`, and
+    `IStateMachineContainer.TryGet`.
+  - `SaveMetaBuildContext` exposes `Progress` and `Session` as
+    `IReadOnlyBlackboard`, preventing runtime downcast mutation to
+    `IBlackboard`.
+  - `ISndDataAccess.TryGetData<T>` unified on tuple form; removed redundant
+    `bool TryGetData<T>(string name, out T? value)` overload to match
+    `IBlackboard.TryGet<T>` (`var (found, value) = entity.TryGetData<T>(key)`).
+- **BREAKING: Strict lowercase, path-safe save and level IDs**:
+  - Save IDs and level IDs must use lowercase ASCII letters, digits, `.`, `_`,
+    and `-`, must not be dot-only or end with `.`, and must not end with
+    reserved `.tmp` / `.bak` suffixes; legacy mixed-case or trailing-period
+    directories fail fast on load with actionable rename instructions.
+- **Performance**: Added O(1) entity name indices across memory and Godot scene
+  hosts, O(1) duplicate-key checks in `DataSourceNode.Add`, `PackedScene`
+  caching across spawns in `Origo.GodotAdapter`, a single-subscriber fast path
+  for entity data observers, and direct reference extraction with volatile
+  per-type adapter kind caches in generated `TypedData` factories.
 
 ### Removed
 
-- **BREAKING**: Removed dead `ISndEntityStrategyQuery` interface and unused
-  vendored internal `FastNoiseLite` source.
+- **BREAKING: Consolidated standalone `Origo.Core.Kernel` package into `Origo.Core`**:
+  - `Origo.Core.Kernel` is no longer published as a separate NuGet package; its
+    implementation assembly is embedded inside `Origo.Core` and exports no
+    public types. Consumers reference `Origo.Core` (and optionally
+    `Origo.GodotAdapter` / `Origo.ConsoleBridge`).
+- **BREAKING: Removed non-core domain helpers, planning base, and duplicate extension wrappers**:
+  - Removed `Origo.Core.Planning.PlanExecutionStrategyBase` (migrate to
+    `LifecycleStrategyBase`), `Origo.Core.Grid` (`GridPos`, `Astar`,
+    `GridCoordinateSystem`, `GridParser`), `Origo.Core.Random`
+    (`RandomNumberGenerator`, `NoiseMapGenerator`, `PersistentRandom`),
+    `Origo.Core.Snd.Archetype.SndArchetypeLoader`, and redundant extension
+    classes (`ActiveStrategyExtensions`, `EntityExtensions`,
+    `EntityStrategyExtensions`, `TryGetNumericExtensions`).
+- **BREAKING: Sealed session frame-driving hooks on `ISessionManager`**:
+  - Removed `ISessionManager.ProcessAllSessions` and `KillPendingAllSessions`
+    from the public contract; drive frames through `IOrigoFrameDriver.DriveFrame`.
 
 ### Fixed
 
-- **Core SND & Runtime/Save**:
-  - Isolated per-observer incoming teardown in `SessionRun.KillPending`,
-    blocked `DestroySession` during active session operations, mounted
-    template/meta `observer_indices` during `SndEntityFactory.Spawn`/`SpawnMany`
-    with full rollback, blocked `OrigoRuntime.DriveFrame` reentrancy, marked
-    removed strategies and cleared `_processBuffer` during `ReleaseStrategiesOnly`
-    / `Process`, forced hookless release with warning logging on non-converging
-    `ReleaseAllEntitiesAndClear` teardown passes, cleared session state
-    machines after entity/scene teardown and detached scene-host/event
-    references on `SessionRun.Dispose` and load-failure reset, unified
-    `SessionRun.SessionManager` with the runtime-lifetime facade, guarded
-    `SessionManager` after disposal, blocked mounting observers (including
+- **Core SND, Runtime, and Persistence**:
+  - Isolated per-observer incoming teardown during pending-kill sweeps, blocked
+    `DestroySession` during active session operations, mounted declared
+    `observer_indices` during `Spawn`/`SpawnMany` with full rollback, blocked
+    `DriveFrame` reentrancy, released strategies and tore down entities
+    independently during pending-kill sweeps, session disposal, and recovery
+    rollback (including forced hookless release on non-converging quit hooks),
+    cleared session state machines after entity teardown, unified
+    `ISessionRun.SessionManager` with the runtime-lifetime facade, guarded
+    disposed session managers, and rejected mounting observers (including
     zero-key observers) on non-subscribable, torn-down, or pending-kill
-    entities (checking `IsTornDown` before `IsPendingKill`), and isolated
-    observer-topology unsubscribe keys.
-  - Made `SndContext` workflow/shutdown state (`IsPersistenceIdle`, terminal
-    and cleanup-pending flags) thread-safe, blocked reentrant `Shutdown()`
-    during `SaveCompleted` / `LoadCompleted` callbacks, rejected persistence
-    requests immediately while shutdown cleanup is pending, phase-guarded
-    `ISndContext.State.ProgressStateMachines`, routed
-    `StateMachineContext.EnqueueBusinessDeferred` through the shutdown-guarded
-    runtime facet, prevented failed bootstrap + manual entry load from marking
-    `IsBootstrapCompleted`, and eliminated context downcasts via
-    `ISndHookPhaseGuard`.
+    entities.
+  - Made `ISndContext` workflow and shutdown state thread-safe, blocked
+    reentrant `Shutdown()` inside `SaveCompleted`/`LoadCompleted` callbacks,
+    rejected persistence requests while shutdown cleanup is pending,
+    phase-guarded `ProgressStateMachines`, routed state-machine deferred actions
+    through the shutdown-guarded runtime facet, and prevented failed bootstrap
+    followed by manual entry load from marking `IsBootstrapCompleted`.
   - Hardened save/load orchestration and storage: pre-validated save payloads
-    (including entity `NodeMetaData`/`StrategyMetaData`/`DataMetaData` presence,
-    scene aliases, registered strategy/observer/state-machine indices, observer
-    target names, background session topology tokens, blank keys, and null
+    (metadata presence, scene aliases, registered strategy/observer/state-machine
+    indices, observer target names, topology tokens, blank keys, and null
     registered references) and main-menu entry configs before tearing down the
-    active run, ran `SaveMetaMerger` contributors after `BeforeSave` hooks,
-    journaled `ExtraDirectoryTransaction` rollback intent with
-    `.extra_save_tx_rollback` before `BeforeSave` mutates `current/extra/`
-    (recovering before archive access or subsequent saves and cleaning up on
-    `current/` deletion and extra-file snapshot restore), kept `.write_in_progress`
-    strictly scoped to actual `current/` mutations (after pre-write payload,
-    level-id, and case-variant validation) with best-effort post-commit `.bak`
-    cleanup during snapshot swaps, enforced exact `..` path-segment traversal
-    validation, pre-skip payload validation, dual `current/` + snapshot
-    `.payload.sha` idempotency check with invalidation on partial checkpoints, case-isolated `.bak`/`.tmp`
-    recovery and deletion, dirty `current/` cleanup and stale `extra/` pruning
-    on snapshot restore, post-commit-aware `PersistentBlackboard` rollback on
-    `Persist()` failure, duplicate/blank name checks in
-    `FullMemorySndSceneHost`, and deterministic ordinal sorting of background
-    sessions.
-  - Hardened codecs and converters: stripped UTF-8 BOM and emitted
-    deterministic LF endings in JSON/Map/Raw codecs, rejected duplicate JSON
-    object keys fail-fast in `JsonDataSourceCodec`, reported 1-based line
-    numbers in `KeyValueFileParser`, rejected explicit `null` for collection/map
-    fields in metadata/node/strategy converters, preserved whitespace in
-    `DataSourceIoOptions` suffixes, and skipped OS metadata / unmigrated legacy
-    level directories during snapshot copies.
-  - Hardened console parsing and built-in handlers: supported quoted arguments
-    and quoted named values (`key="a b"`), rejected empty/whitespace quoted
-    command tokens and blank blackboard/entity/strategy keys cleanly, preserved
-    unquoted positional payloads containing `=` / `="` (such as JSON),
-    rejected malformed trailing characters after closing quotes, and rejected
-    unknown named keys in `SpawnTemplateCommandHandler`.
-  - Guarded observer mount rollback reentrancy, enforced deep `readonly`
-    strategy pool immutability (rejecting `Immutable*.Builder` while permitting
-    `init`-only properties and deeply immutable value types), fixed
-    state-machine reentrancy (`PopAllRuntime` cap, reentrant pop, atomic
-    restore, post-load dispose), validated old payload before teardown and
-    resynchronized foreground topology on `SwapForeground` background-remount
-    failure, rejected `origo.*` keys in `SaveMetaMerger`, and kept
-    `.write_in_progress` continuous across `WritePayloadSha`.
+    active run; ran `ISaveMetaContributor` instances after `BeforeSave` hooks;
+    journaled `extra/` archive-file rollback across `BeforeSave` failures and
+    cleaned up transaction artifacts on `current/` reset or snapshot restore;
+    kept `.write_in_progress` continuous across `current/` payload writes,
+    `.payload.sha` updates, and snapshot swaps (after pre-write validation) with
+    best-effort post-commit `.bak` cleanup; verified both `current/` and
+    snapshot `.payload.sha` before idempotent skip (invalidated on partial
+    checkpoints); enforced exact `..` path-segment checks, case-isolated
+    `.bak`/`.tmp` recovery/deletion, stale `extra/` pruning on restore,
+    post-commit-aware system-blackboard rollback on write failures, duplicate/blank
+    entity-name rejection in memory scene hosts, and deterministic ordinal
+    background-session ordering.
+  - Hardened codecs, converters, state machines, and console parsing: stripped
+    UTF-8 BOM and emitted deterministic LF endings, rejected duplicate JSON
+    object keys and explicit `null` collection/map fields, reported 1-based line
+    numbers in `.map` parsing, preserved whitespace in data-source I/O suffix
+    options, skipped OS metadata and unmigrated legacy level directories during
+    snapshot copies, rejected `origo.*` keys in save metadata contributors,
+    enforced deep `readonly` strategy immutability (allowing `init`-only
+    properties and immutable value types while rejecting mutable builders),
+    fixed state-machine reentrancy and `RequestSwapForegroundLevel` rollback
+    topology sync, and supported quoted arguments, CRLF/whitespace delimiters,
+    unquoted positional `=` payloads (such as JSON), and strict named-argument
+    validation in console commands.
 - **Contracts & SourceGeneration**:
-  - Fixed `PathUtility.GetParentDirectory` for direct children of `/` and `C:\`
-    and unified scheme parsing; made `TypedData.RegisterKind` thread-safe via
-    CAS + `Volatile.Read` and canonicalized NaN / `-0.0` equality and hashing;
-    hardened `Blackboard.DeserializeAll`, `TypedDataConverter.CreateNullData`,
-    `DataSourceNode` (strict-shape accessors, null/disposed guards,
-    `NumberStyles.Float`, nested lazy expansion), `DataSourceConverterRegistry`,
-    `LogMessageBuilder` invariant-culture formatting, `ReadOnlySceneAccess`
-    symmetric value equality / double-wrap avoidance, `SndMetaData.DeepClone`
-    cycle-safe recursive array/dictionary and boxed `TypedData` cloning, and
-    `SndMeta*` ordinal comparers / duplicate-index validation.
-  - Fixed `TypedDataGenerator` incremental caching (value-equatable locations
-    without `SyntaxTree` retention), eliminated double extraction, threaded
-    `CancellationToken`, emitted `global::`-qualified type names, recursively
-    skipped `TypeKind.Error`, rejected C# keyword and reserved Home BCL kind
-    names, and made generated adapter type checks null-safe for reference types.
+  - Fixed `PathUtility.GetParentDirectory` for direct children of `/` and `C:\`;
+    made `TypedData` kind registration thread-safe with canonical NaN / `-0.0`
+    equality and hashing; hardened `Blackboard.DeserializeAll`, `DataSourceNode`
+    strict-shape/disposed/scientific-notation/nested-lazy handling,
+    `DataSourceConverterRegistry` null/type/interface checks, invariant-culture
+    `LogMessageBuilder` formatting, symmetric read-only scene entity equality,
+    and cycle-safe recursive `SndMetaData.DeepClone`.
+  - Fixed `TypedDataGenerator` incremental caching without `SyntaxTree`
+    retention, threaded `CancellationToken`, emitted `global::`-qualified type
+    names, recursively skipped `TypeKind.Error` (including nested types inside
+    error-bearing generic outer types), rejected C# keyword and reserved BCL
+    kind names, and made generated adapter checks null-safe for reference types.
 - **ConsoleBridge & GodotAdapter**:
-  - Eliminated `ConsoleBridgeServer` disconnect/write disposal races and
-    `Start()`/`Dispose()` races, disabled `ReuseAddress` on Windows, bounded
-    wake-connect timeout, used UTF-8 without BOM, replayed backlog outside
-    `_writerLock` without blocking publishers (re-queuing unsent lines in FIFO
-    order on abort/disconnect and checking cancellation per line), reset
-    `ActualPort` on rollback/dispose, moved detach logging outside
-    `_writerLock`, and disconnected slow clients on replay budget abort.
-  - Fixed `GodotSndEntity` dual-identity bug by registering the adapter facade
-    in `SndWorld.CreateEntity`, handled `NotificationWMCloseRequest` in
+  - Eliminated `ConsoleBridgeServer` disconnect/write and `Start()`/`Dispose()`
+    races, disabled `ReuseAddress` on Windows, bounded wake-connect timeouts,
+    used UTF-8 without BOM, replayed backlog without blocking publishers
+    (re-queuing unsent lines in FIFO order, checking cancellation per line, and
+    disconnecting slow clients on replay-budget abort), and reset `ActualPort`
+    on rollback/dispose.
+  - Fixed Godot entity dual-identity so strategies and scene hosts share the
+    same entity identity, isolated strategy release from entity teardown during
+    partial load rollback, handled `NotificationWMCloseRequest` in
     `OrigoDefaultEntry` (respecting `AutoAcceptQuit`), guarded `OrigoAutoHost`
-    double-ready, validated `GodotNodeHandle` non-null construction and
+    double-ready, validated Godot node handles on construction and
     `IsInstanceValid` on access, guarded freed manager/host node creation and
-    cleanup, cleared `GodotSndManager` `PackedScene` cache on
-    `RemoveAllEntities` and avoided sealing `StrategyPool` on empty
-    `ProcessAll`, added symlink safety, single-segment relative deletion, and
-    fail-fast container deletion in `GodotDirectoryOperations`, switched
-    `GodotFileOperations.Copy` to streaming 64 KB byte copies with same-path
-    and explicit error/flush checks, and filtered non-finite coordinates in
-    `ProjectionHelper`.
+    cleanup, cleared `PackedScene` cache on scene reset without prematurely
+    sealing the strategy pool on empty frames, added symlink safety and
+    fail-fast directory deletion in `GodotFileSystem`, switched file copies to
+    streaming 64 KB byte copies with same-path and flush/error checks, and
+    filtered non-finite coordinates in `camera_view` projection.
 
 ## [0.1.0] - 2026-10-19
 

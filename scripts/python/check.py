@@ -59,7 +59,13 @@ class Change:
 
 def run_git(root: Path, *args: str, check: bool = True) -> str:
     result = subprocess.run(
-        ["git", *args], cwd=root, text=True, capture_output=True, check=False
+        ["git", *args],
+        cwd=root,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        capture_output=True,
+        check=False,
     )
     if check and result.returncode:
         raise RuntimeError(result.stderr.strip() or f"git {' '.join(args)} failed")
@@ -72,6 +78,8 @@ def repository_root(repository: str | None) -> Path:
         ["git", "rev-parse", "--show-toplevel"],
         cwd=cwd,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         capture_output=True,
         check=False,
     )
@@ -131,6 +139,8 @@ def default_base(root: Path) -> str:
         ["git", "merge-base", "origin/main", "HEAD"],
         cwd=root,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         capture_output=True,
         check=False,
     )
@@ -154,6 +164,8 @@ def evaluated_references(root: Path, projects: dict[str, Path]) -> dict[str, set
             ["dotnet", "msbuild", str(path), "-getItem:ProjectReference", "-nologo", "-v:q"],
             cwd=root,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             capture_output=True,
             check=False,
         )
@@ -322,7 +334,14 @@ def validate_quick_project(project: str, projects: dict[str, Path]) -> None:
 
 def run_command(root: Path, command: list[str]) -> None:
     print("$ " + " ".join(command), file=sys.stderr)
-    result = subprocess.run(command, cwd=root, text=True, capture_output=True)
+    result = subprocess.run(
+        command,
+        cwd=root,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        capture_output=True,
+    )
     if result.stdout:
         print(result.stdout, file=sys.stderr, end="")
     if result.stderr:

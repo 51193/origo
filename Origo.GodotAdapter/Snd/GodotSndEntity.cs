@@ -255,8 +255,29 @@ internal partial class GodotSndEntity : Node, ISndEntity, IEntityLifecycle, ISnd
         if (_entity is null)
             return;
 
-        ((IEntityLifecycle)_entity).ReleaseStrategiesOnly();
-        ((IEntityLifecycle)_entity).TeardownOnly();
+        Exception? releaseFailure = null;
+        try
+        {
+            ((IEntityLifecycle)_entity).ReleaseStrategiesOnly();
+        }
+        catch (Exception ex)
+        {
+            releaseFailure = ex;
+        }
+
+        try
+        {
+            ((IEntityLifecycle)_entity).TeardownOnly();
+        }
+        catch (Exception teardownEx)
+        {
+            if (releaseFailure is not null)
+                throw new AggregateException(releaseFailure, teardownEx);
+            throw;
+        }
+
+        if (releaseFailure is not null)
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(releaseFailure).Throw();
     }
 
     void ISndEntityFacade.MarkPendingKill() => MarkPendingKill();

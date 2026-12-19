@@ -51,7 +51,7 @@ def _check_run_expressions(doc: dict[str, Any], label: str, errors: list[str]) -
             if isinstance(run_text, str) and UNSAFE_RUN_EXPR_RE.search(run_text):
                 step_label = step.get("name") or f"step #{idx + 1}"
                 errors.append(
-                    f"{label} job '{job_name}' ({step_label}): pass dynamic ${{ ... }} values via env: instead of interpolating directly in run:."
+                    f"{label} job '{job_name}' ({step_label}): pass dynamic ${{{{ ... }}}} values via env: instead of interpolating directly in run:."
                 )
 
 

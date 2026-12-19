@@ -115,6 +115,7 @@ public partial class DemoUi : CanvasLayer
     private PendingWork _pending;
     private int _pendingSeed;
     private GameplayMode _pendingMode = GameplayMode.Campaign;
+    private GameplayMode? _previousModeBeforeNewGame;
     private double _pendingMutation;
     private int _pendingFoodPreset;
     private bool _pendingCollision;
@@ -918,29 +919,26 @@ public partial class DemoUi : CanvasLayer
     {
         _pending = PendingWork.None;
         _busy = false;
+        var capturedPreviousMode = _previousModeBeforeNewGame;
+        _previousModeBeforeNewGame = null;
+        _entry.Session.EnsureTopology(createDefaultBackground: true);
         var controller = FindController();
-        if (controller is null)
+        if (controller is null || !_entry.Session.TryGetRuntime(out var runtime))
         {
             ShowToast("No world controller after reset.", true);
             ShowMainMenu();
             return;
         }
 
-        var runtime = _entry.Session.Runtime;
-        var previousMode = runtime.Progression.Mode;
+        var previousMode = capturedPreviousMode ?? runtime.Progression.Mode;
         if (_pendingMode == GameplayMode.Campaign && previousMode == GameplayMode.Sandbox)
             _sandboxSettingsBaseline = _settingsDraft.Clone();
         if (_pendingMode == GameplayMode.Sandbox && previousMode == GameplayMode.Campaign)
             _settingsDraft = _sandboxSettingsBaseline.Clone();
         if (_pendingMode == GameplayMode.Campaign)
-        {
             runtime.ResetCampaignProgression();
-        }
         else
-        {
             runtime.SetMode(_pendingMode);
-            runtime.Progression.Mode = _pendingMode;
-        }
         _settingsDraft.DefaultMutationRate = _pendingMutation;
         _settingsDraft.BodyMutationRate = _pendingMutation;
         _settingsDraft.CollisionEnabled = _pendingCollision;
@@ -981,8 +979,7 @@ public partial class DemoUi : CanvasLayer
         controller.SetData(DemoKeys.RealSeconds, 0f);
         controller.SetData(DemoKeys.FastForwardActive, false);
         controller.SetData(DemoKeys.FastForwardProgress, 0f);
-        FindController()?.SetData(DemoKeys.InspectTarget, string.Empty);
-        _entry.Session.EnsureTopology(createDefaultBackground: true);
+        controller.SetData(DemoKeys.InspectTarget, string.Empty);
         ShowGame();
         _diversityChart.Clear();
         ShowToast("A new pond is alive.");
@@ -1093,6 +1090,9 @@ public partial class DemoUi : CanvasLayer
     {
         _pendingSeed = seed;
         _pendingMode = mode;
+        _previousModeBeforeNewGame = _entry.Session.TryGetRuntime(out var currentRuntime)
+            ? currentRuntime.Progression.Mode
+            : null;
         _pendingMutation = mutation;
         _pendingFoodPreset = foodPreset;
         _pendingCollision = collision;

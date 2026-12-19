@@ -129,7 +129,6 @@ if [[ ! -f "$BASELINE" ]]; then
   if [[ $RUN_EXIT_CODE -ne 0 ]]; then
     echo ""
     echo "Benchmark run failed; no baseline captured." >&2
-    rm -f "$RUN_LOG" "$CURRENT_JSON"
     exit $RUN_EXIT_CODE
   fi
   echo ""

@@ -1072,5 +1072,21 @@ public class TypedDataGeneratorTests
         var homeText = RunHome(_homePrimitivesAttribute).AllGeneratedText;
         Assert.Contains("System.Threading.Volatile.Read(ref _adapterKindCache)", homeText);
         Assert.Contains("System.Threading.Volatile.Write(ref _adapterKindCache", homeText);
+        Assert.Contains("System.Threading.Volatile.Read(ref TypedData.KindTypeMap[source._kind])", homeText);
+    }
+
+    [Fact]
+    public void Adapter_NestedTypeInsideErrorOuterGeneric_SkippedWithoutCrash()
+    {
+        var adapterSource = """
+            [assembly: Origo.Core.Snd.Metadata.SndInlineTypes(128, typeof(Outer<DoesNotExist>.Inner), typeof(StubRef))]
+            public sealed class Outer<T> { public sealed class Inner { } }
+            public sealed class StubRef { }
+            """;
+        var output = RunAdapter(adapterSource);
+
+        Assert.Empty(output.GeneratorDiagnostics);
+        Assert.Contains("TypedData.RegisterKind(129, typeof(global::StubRef));", output.AllGeneratedText);
+        Assert.DoesNotContain("Inner", output.AllGeneratedText);
     }
 }

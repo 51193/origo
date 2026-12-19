@@ -58,18 +58,7 @@ internal sealed class JsonDataSourceCodec(bool writeIndented = true) : IDataSour
                     throw new FormatException(
                         $"JSON object contains duplicate property '{property.Name}'.");
 
-                var child = property.Value.ValueKind switch
-                {
-                    JsonValueKind.Object or JsonValueKind.Array =>
-                        DataSourceNode.CreateLazy(property.Value.GetRawText(), ExpandOneLevel),
-                    JsonValueKind.String => DataSourceNode.CreateString(property.Value.GetString()!),
-                    JsonValueKind.Number => DataSourceNode.CreateNumber(property.Value.GetRawText()),
-                    JsonValueKind.True => DataSourceNode.CreateBoolean(true),
-                    JsonValueKind.False => DataSourceNode.CreateBoolean(false),
-                    _ => DataSourceNode.CreateNull()
-                };
-
-                node.Add(property.Name, child);
+                node.Add(property.Name, ExpandChild(property.Value));
             }
 
             return node;
@@ -87,20 +76,7 @@ internal sealed class JsonDataSourceCodec(bool writeIndented = true) : IDataSour
         try
         {
             foreach (var item in element.EnumerateArray())
-            {
-                var child = item.ValueKind switch
-                {
-                    JsonValueKind.Object or JsonValueKind.Array =>
-                        DataSourceNode.CreateLazy(item.GetRawText(), ExpandOneLevel),
-                    JsonValueKind.String => DataSourceNode.CreateString(item.GetString()!),
-                    JsonValueKind.Number => DataSourceNode.CreateNumber(item.GetRawText()),
-                    JsonValueKind.True => DataSourceNode.CreateBoolean(true),
-                    JsonValueKind.False => DataSourceNode.CreateBoolean(false),
-                    _ => DataSourceNode.CreateNull()
-                };
-
-                node.Add(child);
-            }
+                node.Add(ExpandChild(item));
 
             return node;
         }
@@ -110,6 +86,17 @@ internal sealed class JsonDataSourceCodec(bool writeIndented = true) : IDataSour
             throw;
         }
     }
+
+    private static DataSourceNode ExpandChild(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.Object or JsonValueKind.Array =>
+            DataSourceNode.CreateLazy(element.GetRawText(), ExpandOneLevel),
+        JsonValueKind.String => DataSourceNode.CreateString(element.GetString()!),
+        JsonValueKind.Number => DataSourceNode.CreateNumber(element.GetRawText()),
+        JsonValueKind.True => DataSourceNode.CreateBoolean(true),
+        JsonValueKind.False => DataSourceNode.CreateBoolean(false),
+        _ => DataSourceNode.CreateNull()
+    };
 
     private static void WriteNode(
         Utf8JsonWriter writer, DataSourceNode node, HashSet<DataSourceNode> active)

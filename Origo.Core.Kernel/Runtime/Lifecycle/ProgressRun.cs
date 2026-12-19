@@ -219,17 +219,9 @@ internal sealed partial class ProgressRun : IDisposable
             RequireForegroundSession().LevelId, $"save id: '{SaveId}'");
     }
 
-    internal SaveMetaBuildContext BuildSaveMetaContext(string saveId) =>
-        _saveCoordinator.BuildSaveMetaContext(saveId);
-
     internal SaveGamePayload BuildSavePayload(
         string newSaveId,
-        IReadOnlyDictionary<string, string>? mergedMeta = null) =>
-        _saveCoordinator.BuildSavePayload(newSaveId, mergedMeta);
-
-    internal SaveGamePayload BuildSavePayload(
-        string newSaveId,
-        IReadOnlyList<ISaveMetaContributor> contributors) =>
+        IReadOnlyList<ISaveMetaContributor>? contributors = null) =>
         _saveCoordinator.BuildSavePayload(newSaveId, contributors);
 
     internal void PersistProgress() => _saveCoordinator.PersistProgress();

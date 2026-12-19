@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using static Origo.Match3Demo.GodotResourceCache;
 using Origo.Match3Demo.Logic;
 
 namespace Origo.Match3Demo;
@@ -59,15 +60,8 @@ public static class GothicCharacterFactory
     /// <summary>Releases all statically cached sprite and roughness textures.</summary>
     public static void ClearCache()
     {
-        foreach (var tex in _spriteCache.Values)
-            if (tex is not null && GodotObject.IsInstanceValid(tex))
-                tex.Dispose();
-        _spriteCache.Clear();
-
-        foreach (var tex in _roughnessCache.Values)
-            if (tex is not null && GodotObject.IsInstanceValid(tex))
-                tex.Dispose();
-        _roughnessCache.Clear();
+        ClearDictionary(_spriteCache);
+        ClearDictionary(_roughnessCache);
     }
 
     /// <summary>Loads and caches a texture from <c>res://Assets/Sprites/</c>.</summary>

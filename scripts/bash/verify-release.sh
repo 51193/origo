@@ -5,10 +5,14 @@
 # to Directory.Build.props instead of copying the version, so it is not a
 # second version stamp.
 set -euo pipefail
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 cd "$ROOT"
-if [[ -f "$ROOT/scripts/bash/python-env.sh" ]]; then
-    source "$ROOT/scripts/bash/python-env.sh"
+# Source python-env.sh ONLY from the script's own trusted directory so a staged
+# validator under .release-validators/scripts/ never executes code from an
+# untrusted tag checkout or extracted archive.
+if [[ -f "$SCRIPT_DIR/python-env.sh" ]]; then
+    source "$SCRIPT_DIR/python-env.sh"
 else
     origo_python() { python3 "$@"; }
 fi
@@ -18,7 +22,7 @@ if [[ -z "${TAG_VERSION:-}" ]]; then
     exit 2
 fi
 
-origo_python - "$TAG_VERSION" <<'PY'
+origo_python -I -X utf8 - "$TAG_VERSION" <<'PY'
 import datetime
 import re
 import sys

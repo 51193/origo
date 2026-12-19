@@ -56,7 +56,7 @@ if [[ ! -d "$EXPECTED_ROOT" || "$PROPS" != "$EXPECTED_ROOT/Directory.Build.props
 fi
 SOURCE_ROOT="$EXPECTED_ROOT"
 
-origo_python - "$PROPS" "$VERSION" <<'PY'
+origo_python -I -X utf8 - "$PROPS" "$VERSION" <<'PY'
 import re
 import sys
 
@@ -95,12 +95,29 @@ PY
 
 if [[ "$VERSION" != *-* ]]; then
     if [[ -n "$VERIFY_SCRIPT" ]]; then
-        cp "$VERIFY_SCRIPT" "$SOURCE_ROOT/scripts/bash/verify-release.sh"
+        # Stage the trusted verifier and python-env.sh in a freshly removed
+        # .release-validators/scripts directory (same two-level depth as
+        # scripts/bash/) so symlinks inside an untrusted archive are never
+        # followed and archive scripts are never executed.
+        rm -rf "$SOURCE_ROOT/.release-validators"
+        mkdir -p "$SOURCE_ROOT/.release-validators/scripts"
+        cp "$VERIFY_SCRIPT" "$SOURCE_ROOT/.release-validators/scripts/verify-release.sh"
+        VERIFY_DIR="$(cd "$(dirname "$VERIFY_SCRIPT")" && pwd)"
+        if [[ -f "$VERIFY_DIR/python-env.sh" ]]; then
+            cp "$VERIFY_DIR/python-env.sh" "$SOURCE_ROOT/.release-validators/scripts/python-env.sh"
+        elif [[ -f "$SCRIPT_DIR/python-env.sh" ]]; then
+            cp "$SCRIPT_DIR/python-env.sh" "$SOURCE_ROOT/.release-validators/scripts/python-env.sh"
+        fi
+        (
+            cd "$SOURCE_ROOT"
+            TAG_VERSION="$VERSION" bash .release-validators/scripts/verify-release.sh
+        )
+    else
+        (
+            cd "$SOURCE_ROOT"
+            TAG_VERSION="$VERSION" bash scripts/bash/verify-release.sh
+        )
     fi
-    (
-        cd "$SOURCE_ROOT"
-        TAG_VERSION="$VERSION" bash scripts/bash/verify-release.sh
-    )
 else
     echo "Snapshot source archive ${VERSION}: formal metadata verification skipped."
 fi

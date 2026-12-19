@@ -111,10 +111,15 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
         return parsed;
     }
 
+    internal static DemoSettings ResolveBoxSettings(ISndEntity controller) =>
+        controller.TryGetData<string>(DemoKeys.ConfigJson) is { found: true, value: { } cfg }
+        && !string.IsNullOrWhiteSpace(cfg)
+            ? ResolveCachedSettings(controller, cfg)
+            : DemoSettings.Current;
+
     private static void ProcessWithSettings(ISndEntity entity, double delta, IStrategyContext ctx)
     {
-        if (entity.TryGetData<string>(DemoKeys.ConfigJson) is { found: true, value: { Length: > 0 } config })
-            DemoSettings.Current = ResolveCachedSettings(entity, config);
+        DemoSettings.Current = ResolveBoxSettings(entity);
         var phase = ReadString(entity, DemoKeys.Phase, DemoKeys.PhaseMenu);
         if (string.Equals(phase, DemoKeys.PhaseStarting, StringComparison.Ordinal))
         {
@@ -281,6 +286,8 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
         {
             if (restoreAfter || !committed)
                 DemoSettings.Current = previousSettings;
+            else if (hasValidConfig)
+                DemoSettings.Current = resolvedSettings.Clone();
         }
     }
 

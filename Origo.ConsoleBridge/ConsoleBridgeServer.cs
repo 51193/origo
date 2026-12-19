@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -126,9 +125,10 @@ public sealed class ConsoleBridgeServer : IDisposable
         // observe the cancellation, and only then close the listener.
         TryWakePendingAccept(acceptTask, port);
 
+        var acceptLoopCompleted = true;
         if (acceptTask is not null)
         {
-            var acceptLoopCompleted = false;
+            acceptLoopCompleted = false;
             try
             {
                 acceptLoopCompleted = acceptTask.Wait(_disposeJoinTimeoutMs);
@@ -148,32 +148,24 @@ public sealed class ConsoleBridgeServer : IDisposable
                         _logger.Log(LogLevel.Error, nameof(ConsoleBridgeServer),
                             new LogMessageBuilder().Build($"Accept loop faulted: {inner.Message}"));
             }
-
-            // On the normal path the accept task completed, so no
-            // AcceptTcpClientAsync call is in flight while the listening socket
-            // is destroyed. If the bounded join timed out, the listener is still
-            // torn down to release the port; a pending accept/peer from the
-            // stuck loop is an accepted best-effort shutdown edge.
-            listener?.Stop();
-            listener?.Dispose();
-            if (outputSubId != 0)
-                _output.Unsubscribe(outputSubId);
-
-            // Only dispose the CTS once the accept loop has actually stopped.
-            // Disposing it while the loop is still running makes the task
-            // register callbacks on a disposed token and surface a misleading
-            // "non-cancellation error" log for a normal shutdown race.
-            if (acceptLoopCompleted)
-                _cts.Dispose();
         }
-        else
-        {
-            listener?.Stop();
-            listener?.Dispose();
-            if (outputSubId != 0)
-                _output.Unsubscribe(outputSubId);
+
+        // On the normal path the accept task completed, so no
+        // AcceptTcpClientAsync call is in flight while the listening socket
+        // is destroyed. If the bounded join timed out, the listener is still
+        // torn down to release the port; a pending accept/peer from the
+        // stuck loop is an accepted best-effort shutdown edge.
+        listener?.Stop();
+        listener?.Dispose();
+        if (outputSubId != 0)
+            _output.Unsubscribe(outputSubId);
+
+        // Only dispose the CTS once the accept loop has actually stopped.
+        // Disposing it while the loop is still running makes the task
+        // register callbacks on a disposed token and surface a misleading
+        // "non-cancellation error" log for a normal shutdown race.
+        if (acceptLoopCompleted)
             _cts.Dispose();
-        }
     }
 
     /// <summary>

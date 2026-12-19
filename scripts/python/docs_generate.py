@@ -491,11 +491,12 @@ def check_staged_generated() -> list[str]:
     for path, render in GENERATED_ARTIFACTS.items():
         try:
             staged = subprocess.run(
-                ["git", "show", f":{display_path(path)}"],
+                ["git", "show", f":{display_path(path).as_posix()}"],
                 cwd=ROOT,
                 check=False,
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
             )
         except OSError as exc:
             errors.append(f"could not read staged generated file: {exc}")

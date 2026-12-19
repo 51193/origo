@@ -210,20 +210,6 @@ internal sealed class SndContextWorkflows(SndContext owner)
 
         foreach (var (levelId, levelPayload) in payload.Levels)
         {
-            ArgumentNullException.ThrowIfNull(levelPayload);
-            if (levelPayload.SessionNode is null || levelPayload.SessionNode.IsNull)
-                throw new InvalidOperationException(
-                    $"Level payload for '{levelId}' has a null session node: " +
-                    "the save data is corrupted or was written by an incompatible version.");
-            if (levelPayload.SessionStateMachinesNode is null || levelPayload.SessionStateMachinesNode.IsNull)
-                throw new InvalidOperationException(
-                    $"Level payload for '{levelId}' has a null session state machines node: " +
-                    "the save data is corrupted or was written by an incompatible version.");
-            if (levelPayload.SndSceneNode is null || levelPayload.SndSceneNode.IsNull)
-                throw new InvalidOperationException(
-                    $"Level payload for '{levelId}' has a null scene node: " +
-                    "the save data is corrupted or was written by an incompatible version.");
-
             var sessionDict = owner.Runtime.SndWorld.ReadTypedDataMap(levelPayload.SessionNode);
             var stagedSession = new Blackboard.Blackboard();
             stagedSession.DeserializeAll(sessionDict);

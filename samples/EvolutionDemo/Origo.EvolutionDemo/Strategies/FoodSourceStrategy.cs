@@ -130,6 +130,9 @@ public sealed class FoodSourceStrategy : LifecycleStrategyBase
         var spawnCount = ReadInt(entity, DemoKeys.SourceSpawnCount, 0);
         var nextFoodId = Math.Max(1, ReadInt(entity, DemoKeys.SourceNextFoodId, 1));
         var rng = PersistentRandomAdapter.CreateOrResume(session.SessionBlackboard, "foodsource", seed);
+        var boxSettings = WorldSimulationStrategy.ResolveBoxSettings(controller);
+        var (toughShare, toxicShare) = CampaignProgressionRules.FoodShares(
+            runtime.Progression, boxSettings);
         var metas = new List<SndMetaData>();
         for (var i = 0; i < Tuning.FoodSourceSpawnBurst; i++)
         {
@@ -155,11 +158,6 @@ public sealed class FoodSourceStrategy : LifecycleStrategyBase
                 point = new System.Numerics.Vector2(point.X * scale, point.Y * scale);
             }
 
-            var boxSettings = controller.TryGetData<string>(DemoKeys.ConfigJson) is { found: true, value: { Length: > 0 } cfg }
-                ? WorldSimulationStrategy.ResolveCachedSettings(controller, cfg)
-                : DemoSettings.Current;
-            var (toughShare, toxicShare) = CampaignProgressionRules.FoodShares(
-                runtime.Progression, boxSettings);
             var typeRoll = rng.NextDouble();
             var foodType = typeRoll < toughShare
                 ? FoodType.Tough
@@ -329,11 +327,7 @@ public sealed class FoodSourceStrategy : LifecycleStrategyBase
         var previous = DemoSettings.Current;
         var controller = entity.OwningSession.FindByName(DemoEntry.ControllerName);
         if (controller is not null)
-        {
-            var (hasConfig, configJson) = controller.TryGetData<string>(DemoKeys.ConfigJson);
-            if (hasConfig && !string.IsNullOrWhiteSpace(configJson))
-                DemoSettings.Current = WorldSimulationStrategy.ResolveCachedSettings(controller, configJson);
-        }
+            DemoSettings.Current = WorldSimulationStrategy.ResolveBoxSettings(controller);
 
         try
         {

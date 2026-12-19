@@ -5,38 +5,12 @@
 ## Overview
 Defines abstract interfaces for session management. `ISessionManager` and `ISessionRun` provide the strategy layer with session access capabilities decoupled from concrete implementations. These interfaces reside in the Abstractions layer, ensuring `ISndEntity` (which declares `OwningSession`) does not depend on the Runtime layer.
 
-## ISessionManager Members
+## Contracts
 
-| Member | Description |
-|------|------|
-| `ForegroundKey` | Reserved key for foreground session (`"__foreground__"`) |
-| `CanCreateSessions` | Whether sessions can currently be created. `EmptySessionManager` returns `false` |
-| `ForegroundSession` | Current foreground session; null when none active |
-| `Keys` | All mounted session keys |
-| `TryGet(key)` | Get session by key |
-| `Contains(key)` | Check if session exists |
-| `CreateBackgroundSession(key, levelId, syncProcess)` | Create background level session |
-| `DestroySession(key)` | Dispose and remove session |
-| `ForegroundSessionChanged` | Event raised when the foreground session is torn down or a new foreground finishes loading |
+Full public signatures for `ISessionManager` and `ISessionRun` live in [contract-api.md](../../../generated/contract-api.md). Key behavioral contracts:
 
-Frame processing and the end-of-frame kill sweep are kernel-internal (`ISessionManagerFrameDriver`) and are driven by `IOrigoFrameDriver.DriveFrame`; they are not part of the public session contract.
-
-## ISessionRun Members
-
-| Member | Description |
-|------|------|
-| `SessionBlackboard` | Session-level blackboard |
-| `LevelId` | Level unique identifier |
-| `IsFrontSession` | Whether this is the foreground session |
-| `SessionStateMachines` | Session-level state machine container; mutations are phase-checked while a `BeforeSave`/`BeforeQuit` phase is active |
-| `SessionManager` | Owning ISessionManager for cross-session access |
-| `FindByName(name)` | Find entity by name in current session |
-| `GetEntities()` | All alive entities in current session |
-| `Spawn(meta)` | Create entity + trigger AfterSpawn |
-| `SpawnMany(metaList)` | Batch create + uniform AfterSpawn |
-| `RequestSpawn(meta)` | Queue an entity for deferred spawn at frame end (after pending kills, before system deferred actions); safe during `Process` |
-| `RequestSpawnMany(metaList)` | Atomically validate and queue multiple entities for deferred spawn at frame end; safe during `Process` |
-| `RequestKillEntity(name)` | Mark entity as pending destruction |
+- **`ISessionManager`**: manages the reserved `"__foreground__"` slot (`ForegroundKey`), background sessions (`CreateBackgroundSession` / `DestroySession`), capability probing (`CanCreateSessions`), and `ForegroundSessionChanged` notifications on the runtime-lifetime facade. Frame processing and end-of-frame kill sweeps are kernel-internal (`ISessionManagerFrameDriver`) driven by `IOrigoFrameDriver.DriveFrame`.
+- **`ISessionRun`**: inherits `ISndSceneReadAccess` (`GetEntities`, `FindByName`, `FindByData<T>`, `FindByStrategy`), owns the session blackboard, phase-checked `SessionStateMachines`, non-serialized runtime service registry (`SetRuntimeService` / `TryGetRuntimeService` / `RemoveRuntimeService`), immediate and deferred spawn APIs (`Spawn`, `SpawnMany`, `RequestSpawn`, `RequestSpawnMany`), and `RequestKillEntity`.
 
 ## Design Decisions
 

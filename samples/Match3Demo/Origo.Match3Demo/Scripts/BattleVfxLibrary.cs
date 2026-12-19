@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using static Origo.Match3Demo.GodotResourceCache;
 
 namespace Origo.Match3Demo;
 
@@ -28,10 +29,7 @@ public static class BattleVfxLibrary
     /// <summary>Releases all statically cached battle shaders, materials, and particle quads.</summary>
     public static void ClearCache()
     {
-        foreach (var mat in _materialCache.Values)
-            if (GodotObject.IsInstanceValid(mat))
-                mat.Dispose();
-        _materialCache.Clear();
+        ClearDictionary(_materialCache);
 
         Release(ref _sparkQuad);
         Release(ref _emberQuad);
@@ -43,21 +41,6 @@ public static class BattleVfxLibrary
         Release(ref _holyPillarShader);
         Release(ref _energyBoltShader);
         Release(ref _curseOrbShader);
-    }
-
-    private static void Release<T>(ref T? slot) where T : GodotObject
-    {
-        if (slot is not null && GodotObject.IsInstanceValid(slot))
-            slot.Dispose();
-        slot = null;
-    }
-
-    private static T GetOrCreate<T>(ref T? slot, Func<T> factory) where T : GodotObject
-    {
-        if (slot is not null && GodotObject.IsInstanceValid(slot))
-            return slot;
-        slot = factory();
-        return slot;
     }
 
     /// <summary>

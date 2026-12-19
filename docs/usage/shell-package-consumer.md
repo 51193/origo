@@ -64,7 +64,7 @@ The consumer fixtures are not part of `Origo.sln` and contain no `ProjectReferen
 - Sets entry config, maps, initial save root, and save root before `base._Ready()`;
 - Calls `default(TypedData).TryGetString(...)` to prove the Contracts package carries generated members;
 - Lets the default auto-discovery register the consumer-authored `DemoStrategy`, drives the public startup pipeline through `Runtime.DriveFrame`, and verifies the configured non-default `main_menu_level` session, the authored entity/node, and the demo strategy data;
-- Resolves the authored node inside `DemoStrategy` through `entity.GetNodeFromSnd<Node2D>("main")` from `Origo.GodotAdapter`, proving the strategy-facing inner entity path;
+- Resolves the authored node inside `DemoStrategy` through `entity.GetNodeFromSnd<Node2D>("main")` from `Origo.GodotAdapter`, proving the strategy-facing `GodotSndEntity` node-lookup path;
 - Saves the state through `Context.Persistence.Save.RequestSaveGame`, mutates data, loads it back through `RequestLoadGame`, and verifies the restored entity and hook data;
 - Calls `Context.Shutdown()`, prints `DEMO_CONSUMER_OK` and the startup marker, and exits.
 
@@ -115,7 +115,7 @@ through `Context.Content.Template.LoadMetaListFromFile(path)` and spawn it throu
 normal save slot (`RequestSaveGame`) rather than the packaged initial-save path,
 which expects the repository's `save_000` / `default` layout. These are the
 supported public composition points while first-class data-driven level loading
-remains a tracked capability (#44/#33).
+remains tracked follow-up work (#44).
 
 ## Consuming a release from a consumer project
 

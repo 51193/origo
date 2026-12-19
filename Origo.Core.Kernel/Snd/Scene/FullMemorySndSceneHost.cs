@@ -5,6 +5,7 @@ using Origo.Core.Abstractions.Entity;
 using Origo.Core.Abstractions.Logging;
 using Origo.Core.Abstractions.Scene;
 using Origo.Core.Abstractions.Lifecycle;
+using Origo.Core.Logging;
 using Origo.Core.Snd.Entity;
 using Origo.Core.Snd.Metadata;
 using Origo.Core.Snd.Strategy;
@@ -275,8 +276,30 @@ internal sealed class FullMemorySndSceneHost
             if (_entriesByName.TryGetValue(entity.Name, out var current) && ReferenceEquals(current, entry))
                 _entriesByName.Remove(entity.Name);
             _mutationVersion++;
-            ((IEntityLifecycle)entity).ReleaseStrategiesOnly();
-            ((IEntityLifecycle)entity).TeardownOnly();
+            try
+            {
+                ((IEntityLifecycle)entity).ReleaseStrategiesOnly();
+            }
+            catch (Exception releaseEx)
+            {
+                _logger.Log(LogLevel.Warning, nameof(FullMemorySndSceneHost),
+                    new LogMessageBuilder()
+                        .AddContext("entityName", entity.Name)
+                        .Build($"Failed to release strategies while rolling back entity recovery: {releaseEx.Message}"));
+            }
+
+            try
+            {
+                ((IEntityLifecycle)entity).TeardownOnly();
+            }
+            catch (Exception teardownEx)
+            {
+                _logger.Log(LogLevel.Warning, nameof(FullMemorySndSceneHost),
+                    new LogMessageBuilder()
+                        .AddContext("entityName", entity.Name)
+                        .Build($"Failed to tear down entity while rolling back entity recovery: {teardownEx.Message}"));
+            }
+
             throw;
         }
 

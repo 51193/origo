@@ -11,7 +11,7 @@ The tests for `Origo.Core`, `Origo.Core.Contracts`, and `Origo.Core.Kernel` foll
 - **Happy, error, and boundary paths**: Every capability covers normal orchestration, fail-fast exception contracts, and boundary inputs.
 - **In-memory I/O (`MemoryFileSystem`)**: Core file operations cross `IDataSourceIoGateway`, `IFileMetaAccess`, and `IPathResolver` rather than `System.IO.File`, so persistence and template tests run against `MemoryFileSystem` without disk side effects.
 - **Strategy isolation (`StrategyTestScenario`)**: Single-strategy lifecycle and active-strategy scenarios can run without constructing a full host (see [Strategy Testing](../usage/strategy-testing.md)).
-- **Coverage and sequential runner policy**: Coverlet enforces ≥ 90% total line coverage (`scripts/bash/test.sh`). Solution test runs pass `-m:1` intentionally because parallel test processes on multi-core Windows runners can stall xUnit v3's assembly-info child process past 1 second and trigger `xunit/xunit#3576` JSON discovery corruption; do not remove `-m:1` until the coordinated xUnit v4 / Microsoft Testing Platform migration.
+- **Coverage and sequential runner policy**: Coverlet enforces ≥ 90% minimum line coverage per measured assembly (`scripts/bash/test.sh`). Solution test runs pass `-m:1` intentionally because parallel test processes on multi-core Windows runners can stall xUnit v3's assembly-info child process past 1 second and trigger `xunit/xunit#3576` JSON discovery corruption; do not remove `-m:1` until the coordinated xUnit v4 / Microsoft Testing Platform migration.
 
 ## Test Support Facilities
 
@@ -58,7 +58,7 @@ Internal `Origo.TestSupport` facilities (`LevelBuilder`, `StubSndSceneHost`, `St
 
 ### Why compatibility tests drive through `OrigoHost` instead of an internal harness
 
-The 0.1.x compatibility promise is for shell consumers. `Compatibility/` tests drive only stable entry points (`OrigoHost`, `ISndContext`, `ISessionRun`, `ISndWorldAccess`), while golden v1 save snapshots in `Save/SaveFormatGoldenTests.cs` load real persisted directories through `OrigoHost`. If a kernel change bypasses port orchestration, lifecycle hooks, observer recovery, or state transitions fail directly instead of being masked by a test double. Standalone `PackageReference` adoption and CS0246 kernel-isolation probes run separately in `scripts/bash/package-consumer-smoke.sh` (see [Shell Package Consumer](../usage/shell-package-consumer.md)).
+The shell boundary contract is verified end-to-end for shell consumers. `Compatibility/` tests drive only stable entry points (`OrigoHost`, `ISndContext`, `ISessionRun`, `ISndWorldAccess`), while golden v1 save snapshots in `Save/SaveFormatGoldenTests.cs` load real persisted directories through `OrigoHost`. If a kernel change bypasses port orchestration, lifecycle hooks, observer recovery, or state transitions fail directly instead of being masked by a test double. Standalone `PackageReference` adoption and CS0122/CS0246 kernel-isolation probes run separately in `scripts/bash/package-consumer-smoke.sh` (see [Shell Package Consumer](../usage/shell-package-consumer.md)).
 
 ### Why kernel-port tests cover missing binders and file systems
 

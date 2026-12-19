@@ -86,7 +86,6 @@ public partial class Match3Hud : CanvasLayer
     private Button _victoryEndlessBtn = null!;
     private Button _victoryReplayBtn = null!;
 
-    private Origo.Core.Abstractions.Lifecycle.ISessionManager? _boundSessionManager;
     private string _lang = Match3Loc.LangZh;
     private string _renderedDraftKey = string.Empty;
     private string _renderedShopKey = string.Empty;
@@ -139,8 +138,8 @@ public partial class Match3Hud : CanvasLayer
         ApplyLocalizedStaticLabels();
 
         _entry.Context.Persistence.Save.SaveCompleted += OnPersistenceChanged;
-        _entry.Context.Persistence.Save.LoadCompleted += OnLoadCompleted;
-        BindSessionManager(_entry.Runtime.SessionManager);
+        _entry.Context.Persistence.Save.LoadCompleted += OnPersistenceChanged;
+        _entry.Runtime.SessionManager.ForegroundSessionChanged += OnForegroundSessionChanged;
         RefreshSlotList();
     }
 
@@ -148,8 +147,8 @@ public partial class Match3Hud : CanvasLayer
     public override void _ExitTree()
     {
         _entry.Context.Persistence.Save.SaveCompleted -= OnPersistenceChanged;
-        _entry.Context.Persistence.Save.LoadCompleted -= OnLoadCompleted;
-        UnbindSessionManager();
+        _entry.Context.Persistence.Save.LoadCompleted -= OnPersistenceChanged;
+        _entry.Runtime.SessionManager.ForegroundSessionChanged -= OnForegroundSessionChanged;
     }
 
     /// <inheritdoc />
@@ -163,30 +162,7 @@ public partial class Match3Hud : CanvasLayer
 
     private void OnPersistenceChanged(string _) => RefreshSlotList();
 
-    private void OnLoadCompleted(string _)
-    {
-        BindSessionManager(_entry.Runtime.SessionManager);
-        RefreshSlotList();
-    }
-
     private void OnForegroundSessionChanged(Origo.Core.Abstractions.Lifecycle.ISessionRun? _) => RefreshSlotList();
-
-    private void BindSessionManager(Origo.Core.Abstractions.Lifecycle.ISessionManager sessionManager)
-    {
-        if (ReferenceEquals(_boundSessionManager, sessionManager))
-            return;
-        UnbindSessionManager();
-        _boundSessionManager = sessionManager;
-        _boundSessionManager.ForegroundSessionChanged += OnForegroundSessionChanged;
-    }
-
-    private void UnbindSessionManager()
-    {
-        if (_boundSessionManager is null)
-            return;
-        _boundSessionManager.ForegroundSessionChanged -= OnForegroundSessionChanged;
-        _boundSessionManager = null;
-    }
 
     private void LoadLanguagePreference()
     {

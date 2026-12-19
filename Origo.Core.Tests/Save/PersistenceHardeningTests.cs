@@ -259,7 +259,11 @@ public class PersistenceHardeningTests
     {
         var innerFs = new MemoryFileSystem();
         var failSystemJson = false;
-        var fs = new FailOnWriteFileSystem(innerFs, path => failSystemJson && path.Contains("system.json", StringComparison.Ordinal));
+        var fs = new HookFileSystem(innerFs, onWriteAllText: path =>
+        {
+            if (failSystemJson && path.Contains("system.json", StringComparison.Ordinal))
+                throw new IOException($"Simulated write failure for '{path}'.");
+        });
         innerFs.SeedFile("entry.json",
             """{ "levels": { "main_menu": { "snd_scene": "res://levels/main_menu.json" } }, "main_menu_level": "main_menu" }""");
         innerFs.SeedFile("res://levels/main_menu.json", "[]");
@@ -304,7 +308,7 @@ public class PersistenceHardeningTests
     public void ArchiveFileAccess_CreatesParentDirectoriesExplicitlyAndRejectsInvalidPaths()
     {
         var inner = new MemoryFileSystem();
-        var strictFs = new RequireParentDirectoryFileSystem(inner);
+        var strictFs = HookFileSystem.RequireParentDirectories(inner);
         var io = TestFactory.CreateIoGateway(strictFs);
         var meta = TestFactory.CreateFileMetaAccess(strictFs);
         var pathResolver = TestFactory.CreatePathResolver(strictFs);
@@ -527,7 +531,7 @@ public class PersistenceHardeningTests
     {
         var inner = new MemoryFileSystem();
         var failCopyOnce = true;
-        var fs = new CustomHookFileSystem(inner, onCopy: (_, dst) =>
+        var fs = new HookFileSystem(inner, onCopy: (_, dst) =>
         {
             if (failCopyOnce && dst.Contains(".extra_save_tx_bak", StringComparison.Ordinal))
             {
@@ -559,7 +563,7 @@ public class PersistenceHardeningTests
     {
         var inner = new MemoryFileSystem();
         var failCommitDelete = false;
-        var fs = new CustomHookFileSystem(inner, onDeleteDirectory: dir =>
+        var fs = new HookFileSystem(inner, onDeleteDirectory: dir =>
         {
             if (failCommitDelete && dir.Contains(".extra_save_tx_bak", StringComparison.Ordinal))
                 throw new IOException("transient backup dir lock");
@@ -722,7 +726,7 @@ public class PersistenceHardeningTests
     {
         var inner = new MemoryFileSystem();
         var failRollbackRename = false;
-        var fs = new CustomHookFileSystem(inner, onRename: (src, dst) =>
+        var fs = new HookFileSystem(inner, onRename: (src, dst) =>
         {
             if (failRollbackRename
                 && src.Contains(".extra_save_tx_bak", StringComparison.Ordinal)
@@ -879,7 +883,7 @@ public class PersistenceHardeningTests
     {
         var inner = new MemoryFileSystem();
         var failBackupDelete = false;
-        var fs = new CustomHookFileSystem(inner, onDeleteDirectory: dir =>
+        var fs = new HookFileSystem(inner, onDeleteDirectory: dir =>
         {
             if (failBackupDelete && dir.Contains(".extra_save_tx_bak", StringComparison.Ordinal))
                 throw new IOException("transient post-commit backup lock");
@@ -924,7 +928,7 @@ public class PersistenceHardeningTests
     {
         var inner = new MemoryFileSystem();
         var failExtraDelete = false;
-        var fs = new CustomHookFileSystem(inner, onDeleteDirectory: dir =>
+        var fs = new HookFileSystem(inner, onDeleteDirectory: dir =>
         {
             if (failExtraDelete && dir.EndsWith("/current/extra", StringComparison.Ordinal))
                 throw new IOException("simulated rollback delete failure");
@@ -1055,7 +1059,7 @@ public class PersistenceHardeningTests
     {
         var inner = new MemoryFileSystem();
         var failBakDelete = false;
-        var fs = new CustomHookFileSystem(inner, onDeleteDirectory: dir =>
+        var fs = new HookFileSystem(inner, onDeleteDirectory: dir =>
         {
             if (failBakDelete && dir.EndsWith(".bak", StringComparison.Ordinal))
                 throw new IOException("transient snapshot .bak lock");
@@ -1231,7 +1235,7 @@ public class PersistenceHardeningTests
     public void ExtraDirectoryTransaction_RollbackOnRequireParentDirectoryFs_WhenNothingToRollback_DoesNotWarn()
     {
         var inner = new MemoryFileSystem();
-        var fs = new RequireParentDirectoryFileSystem(inner);
+        var fs = HookFileSystem.RequireParentDirectories(inner);
         var logger = new TestLogger();
         fs.WriteAllText(
             "entry.json",
@@ -1272,7 +1276,7 @@ public class PersistenceHardeningTests
     {
         var inner = new MemoryFileSystem();
         var blockAllWritesAndDeletes = false;
-        var fs = new CustomHookFileSystem(
+        var fs = new HookFileSystem(
             inner,
             onWriteAllText: path =>
             {
@@ -1494,7 +1498,7 @@ public class PersistenceHardeningTests
     {
         var inner = new MemoryFileSystem();
         var failMarkerDelete = false;
-        var fs = new CustomHookFileSystem(
+        var fs = new HookFileSystem(
             inner,
             onDelete: path =>
             {
@@ -1548,7 +1552,7 @@ public class PersistenceHardeningTests
     {
         var inner = new MemoryFileSystem();
         var failPartialMarkerWrite = false;
-        var fs = new CustomHookFileSystem(
+        var fs = new HookFileSystem(
             inner,
             onWriteAllText: path =>
             {
@@ -1629,56 +1633,6 @@ public class PersistenceHardeningTests
         public void Dispose() => SavePayloadDisposal.Dispose(Value);
     }
 
-    private sealed class CustomHookFileSystem(
-        MemoryFileSystem inner,
-        Action<string, string>? onCopy = null,
-        Action<string>? onDeleteDirectory = null,
-        Action<string, string>? onRename = null,
-        Action<string>? onWriteAllText = null,
-        Action<string>? onDelete = null) : IFileSystem
-    {
-        public bool Exists(string path) => inner.Exists(path);
-        public bool DirectoryExists(string path) => inner.DirectoryExists(path);
-        public string ReadAllText(string path) => inner.ReadAllText(path);
-
-        public void WriteAllText(string path, string content, bool overwrite)
-        {
-            onWriteAllText?.Invoke(path);
-            inner.WriteAllText(path, content, overwrite);
-        }
-
-        public void Copy(string sourcePath, string destinationPath, bool overwrite)
-        {
-            onCopy?.Invoke(sourcePath, destinationPath);
-            inner.Copy(sourcePath, destinationPath, overwrite);
-        }
-
-        public IEnumerable<string> EnumerateFiles(string directoryPath, string searchPattern, bool recursive) =>
-            inner.EnumerateFiles(directoryPath, searchPattern, recursive);
-
-        public void CreateDirectory(string directoryPath) => inner.CreateDirectory(directoryPath);
-
-        public void Delete(string path)
-        {
-            onDelete?.Invoke(path);
-            inner.Delete(path);
-        }
-        public string CombinePath(string basePath, string relativePath) => inner.CombinePath(basePath, relativePath);
-        public string GetParentDirectory(string path) => inner.GetParentDirectory(path);
-        public IEnumerable<string> EnumerateDirectories(string directoryPath) => inner.EnumerateDirectories(directoryPath);
-        public void Rename(string sourcePath, string destinationPath)
-        {
-            onRename?.Invoke(sourcePath, destinationPath);
-            inner.Rename(sourcePath, destinationPath);
-        }
-
-        public void DeleteDirectory(string directoryPath)
-        {
-            onDeleteDirectory?.Invoke(directoryPath);
-            inner.DeleteDirectory(directoryPath);
-        }
-    }
-
     private sealed class UnregisteredPayload;
 
     [StrategyIndex(_quitProbeIndex)]
@@ -1730,62 +1684,5 @@ public class PersistenceHardeningTests
     private sealed class DummyActiveStrategy : ActiveStrategyBase
     {
         public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? param) => null;
-    }
-
-    private sealed class FailOnWriteFileSystem(MemoryFileSystem inner, Func<string, bool> shouldFail) : IFileSystem
-    {
-        public bool Exists(string path) => inner.Exists(path);
-        public bool DirectoryExists(string path) => inner.DirectoryExists(path);
-        public string ReadAllText(string path) => inner.ReadAllText(path);
-
-        public void WriteAllText(string path, string content, bool overwrite)
-        {
-            if (shouldFail(path))
-                throw new IOException($"Simulated write failure for '{path}'.");
-            inner.WriteAllText(path, content, overwrite);
-        }
-
-        public void Copy(string sourcePath, string destinationPath, bool overwrite) =>
-            inner.Copy(sourcePath, destinationPath, overwrite);
-
-        public IEnumerable<string> EnumerateFiles(string directoryPath, string searchPattern, bool recursive) =>
-            inner.EnumerateFiles(directoryPath, searchPattern, recursive);
-
-        public void CreateDirectory(string directoryPath) => inner.CreateDirectory(directoryPath);
-        public void Delete(string path) => inner.Delete(path);
-        public string CombinePath(string basePath, string relativePath) => inner.CombinePath(basePath, relativePath);
-        public string GetParentDirectory(string path) => inner.GetParentDirectory(path);
-        public IEnumerable<string> EnumerateDirectories(string directoryPath) => inner.EnumerateDirectories(directoryPath);
-        public void Rename(string sourcePath, string destinationPath) => inner.Rename(sourcePath, destinationPath);
-        public void DeleteDirectory(string directoryPath) => inner.DeleteDirectory(directoryPath);
-    }
-
-    private sealed class RequireParentDirectoryFileSystem(MemoryFileSystem inner) : IFileSystem
-    {
-        public bool Exists(string path) => inner.Exists(path);
-        public bool DirectoryExists(string path) => inner.DirectoryExists(path);
-        public string ReadAllText(string path) => inner.ReadAllText(path);
-
-        public void WriteAllText(string path, string content, bool overwrite)
-        {
-            var parent = inner.GetParentDirectory(path);
-            if (!string.IsNullOrEmpty(parent) && !inner.DirectoryExists(parent))
-                throw new DirectoryNotFoundException($"Parent directory does not exist: '{parent}'.");
-            inner.WriteAllText(path, content, overwrite);
-        }
-
-        public void Copy(string sourcePath, string destinationPath, bool overwrite) =>
-            inner.Copy(sourcePath, destinationPath, overwrite);
-
-        public IEnumerable<string> EnumerateFiles(string directoryPath, string searchPattern, bool recursive) =>
-            inner.EnumerateFiles(directoryPath, searchPattern, recursive);
-
-        public void CreateDirectory(string directoryPath) => inner.CreateDirectory(directoryPath);
-        public void Delete(string path) => inner.Delete(path);
-        public string CombinePath(string basePath, string relativePath) => inner.CombinePath(basePath, relativePath);
-        public string GetParentDirectory(string path) => inner.GetParentDirectory(path);
-        public IEnumerable<string> EnumerateDirectories(string directoryPath) => inner.EnumerateDirectories(directoryPath);
-        public void Rename(string sourcePath, string destinationPath) => inner.Rename(sourcePath, destinationPath);
-        public void DeleteDirectory(string directoryPath) => inner.DeleteDirectory(directoryPath);
     }
 }

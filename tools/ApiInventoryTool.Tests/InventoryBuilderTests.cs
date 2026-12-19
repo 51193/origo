@@ -704,54 +704,6 @@ public class InventoryBuilderTests
     }
 
     [Fact]
-    public void ComparePrevious_NormalizesVersionOneAndKeepsRemovalDetection()
-    {
-        var previous = new InventoryDocument
-        {
-            SchemaVersion = 1,
-            Assemblies =
-            [
-                new AssemblyInventory
-                {
-                    Name = "A",
-                    Api =
-                    [
-                        "T:public Interface A.IProducer<T> : ",
-                        "M:A.IProducer<T>.bool TryRead(out string? value)",
-                    ],
-                },
-            ],
-        };
-        var enrichedCompatible = new InventoryDocument
-        {
-            SchemaVersion = 2,
-            Assemblies =
-            [
-                new AssemblyInventory
-                {
-                    Name = "A",
-                    Api =
-                    [
-                        "T:public Interface A.IProducer<out T> : ",
-                        "M:A.IProducer<out T>.bool TryRead([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? value)",
-                    ],
-                },
-            ],
-        };
-
-        Assert.Empty(InventoryComparer.ComparePrevious(previous, enrichedCompatible));
-
-        var removed = new InventoryDocument
-        {
-            SchemaVersion = 2,
-            Assemblies = [new AssemblyInventory { Name = "A", Api = [] }],
-        };
-        Assert.Contains(
-            InventoryComparer.ComparePrevious(previous, removed),
-            failure => failure.Contains("removed or changed API", StringComparison.Ordinal));
-    }
-
-    [Fact]
     public void ComparePrevious_SameSchemaDetectsVarianceAndAttributeChanges()
     {
         var previous = new InventoryDocument
@@ -763,7 +715,7 @@ public class InventoryBuilderTests
                     Name = "A",
                     Api =
                     [
-                        "T:public Interface A.IProducer<out T> : ",
+                        "T:public Interface A.IProducer<out T>",
                         "M:A.IProducer<out T>.bool TryRead([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? value)",
                     ],
                 },
@@ -778,7 +730,7 @@ public class InventoryBuilderTests
                     Name = "A",
                     Api =
                     [
-                        "T:public Interface A.IProducer<T> : ",
+                        "T:public Interface A.IProducer<T>",
                         "M:A.IProducer<out T>.bool TryRead([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? value)",
                     ],
                 },
@@ -793,7 +745,7 @@ public class InventoryBuilderTests
                     Name = "A",
                     Api =
                     [
-                        "T:public Interface A.IProducer<out T> : ",
+                        "T:public Interface A.IProducer<out T>",
                         "M:A.IProducer<out T>.bool TryRead(out string? value)",
                     ],
                 },
@@ -802,19 +754,6 @@ public class InventoryBuilderTests
 
         Assert.NotEmpty(InventoryComparer.ComparePrevious(previous, varianceRemoved));
         Assert.NotEmpty(InventoryComparer.ComparePrevious(previous, attributeRemoved));
-    }
-
-    [Fact]
-    public void ProjectLineToSchemaOne_StripsOnlyEnrichedSegments()
-    {
-        Assert.Equal(
-            "M:A.IProducer<T>.bool TryRead(out string? value)",
-            InventoryComparer.ProjectLineToSchemaOne(
-                "M:A.IProducer<out T>.bool TryRead([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? value)"));
-        Assert.Equal(
-            "M:A.Producer.bool TryRead(out string? value)",
-            InventoryComparer.ProjectLineToSchemaOne(
-                "M:A.Producer.bool TryRead([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? value)"));
     }
 
     [Fact]
@@ -887,104 +826,15 @@ public class InventoryBuilderTests
     }
 
     [Fact]
-    public void ComparePrevious_ProjectsSchemaOneAndTwoBaseLessTypeHeadersAndSchemaThreeModifiers()
+    public void ComparePrevious_RejectsNonCurrentSchemaVersionFailFast()
     {
-        // Schema 1 (v0.1.0 style) & Schema 2 emitted trailing " : " on base-less types.
-        var schemaOnePrevious = new InventoryDocument
+        var current = new InventoryDocument { SchemaVersion = InventoryDocument.CurrentSchemaVersion, Assemblies = [] };
+        foreach (var badVersion in new[] { 0, 1, 2, 99 })
         {
-            SchemaVersion = 1,
-            Assemblies =
-            [
-                new AssemblyInventory
-                {
-                    Name = "Sample.Core",
-                    Api =
-                    [
-                        "T:public sealed Class Sample.Options : ",
-                        "T:public Enum Sample.SmallEnum : ",
-                        "M:Sample.Host.void Accept(ref int x)",
-                        "M:Sample.Host.void Fail()",
-                    ],
-                },
-            ],
-        };
-        var schemaTwoPrevious = new InventoryDocument
-        {
-            SchemaVersion = 2,
-            Assemblies =
-            [
-                new AssemblyInventory
-                {
-                    Name = "Sample.Core",
-                    Api =
-                    [
-                        "T:public sealed Class Sample.Options : ",
-                        "T:public Enum Sample.SmallEnum : ",
-                        "T:public Interface Sample.IProducer<out T> : ; where T : class",
-                        "M:Sample.Host.void Accept(ref int x)",
-                        "M:Sample.Host.void Fail()",
-                    ],
-                },
-            ],
-        };
-        var schemaThreeCurrent = new InventoryDocument
-        {
-            SchemaVersion = InventoryDocument.CurrentSchemaVersion,
-            Assemblies =
-            [
-                new AssemblyInventory
-                {
-                    Name = "Sample.Core",
-                    Api =
-                    [
-                        "T:public sealed Class Sample.Options",
-                        "T:public Enum Sample.SmallEnum : byte",
-                        "T:public Interface Sample.IProducer<out T>; where T : class?, allows ref struct",
-                        "M:Sample.Host.void Accept(scoped ref int x)",
-                        "M:Sample.Host.[System.Diagnostics.CodeAnalysis.DoesNotReturn] void Fail()",
-                    ],
-                },
-            ],
-        };
-
-        Assert.Empty(InventoryComparer.ComparePrevious(schemaOnePrevious, schemaThreeCurrent));
-        Assert.Empty(InventoryComparer.ComparePrevious(schemaTwoPrevious, schemaThreeCurrent));
-
-        Assert.Equal(
-            "T:public sealed Class Sample.Generic<T>",
-            InventoryComparer.ProjectLineToSchemaTwo(
-                "T:public sealed Class Sample.Generic<T>; where T : allows ref struct"));
-
-        // Scoped modifiers preceded by schema-2 flow attributes or indexer brackets
-        // must strip cleanly across both schema-2 and schema-1 projections, while
-        // preserving a parameter named `scoped` (e.g. `int[] scoped`).
-        Assert.Equal(
-            "M:Sample.Host.public void Foo([System.Diagnostics.CodeAnalysis.DisallowNull] ref string? x)",
-            InventoryComparer.ProjectLineToSchemaTwo(
-                "M:Sample.Host.public void Foo([System.Diagnostics.CodeAnalysis.DisallowNull] scoped ref string? x)"));
-        Assert.Equal(
-            "M:Sample.Host.public void Foo(ref string? x)",
-            InventoryComparer.ProjectLineToSchemaOne(
-                "M:Sample.Host.public void Foo([System.Diagnostics.CodeAnalysis.DisallowNull] scoped ref string? x)"));
-        Assert.Equal(
-            "P:Sample.Host.public int this[System.ReadOnlySpan<char> key] get:public",
-            InventoryComparer.ProjectLineToSchemaTwo(
-                "P:Sample.Host.public int this[scoped System.ReadOnlySpan<char> key] get:public"));
-        Assert.Equal(
-            "M:Sample.Host.public void Bar(int[] scoped = null)",
-            InventoryComparer.ProjectLineToSchemaTwo(
-                "M:Sample.Host.public void Bar(int[] scoped = null)"));
-        Assert.Equal(
-            "M:Sample.Host.public void Baz<T>(string note = \" : allows ref struct\")",
-            InventoryComparer.ProjectLineToSchemaTwo(
-                "M:Sample.Host.public void Baz<T>(string note = \" : allows ref struct\"); where T : allows ref struct"));
-
-        // Unsupported schemaVersion fails fast.
-        var badSchema = new InventoryDocument { SchemaVersion = 99, Assemblies = [] };
-        Assert.Throws<InvalidOperationException>(() =>
-            InventoryComparer.ComparePrevious(badSchema, schemaThreeCurrent));
-        Assert.Throws<InvalidOperationException>(() =>
-            InventoryComparer.ComparePrevious(schemaThreeCurrent, new InventoryDocument { SchemaVersion = 0, Assemblies = [] }));
+            var mismatched = new InventoryDocument { SchemaVersion = badVersion, Assemblies = [] };
+            Assert.Throws<InvalidOperationException>(() => InventoryComparer.ComparePrevious(mismatched, current));
+            Assert.Throws<InvalidOperationException>(() => InventoryComparer.ComparePrevious(current, mismatched));
+        }
     }
 
     [Fact]

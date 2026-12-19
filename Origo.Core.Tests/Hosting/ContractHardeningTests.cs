@@ -73,9 +73,19 @@ public sealed class ContractHardeningTests
         Assert.Throws<InvalidOperationException>(() => arr.ContainsKey("k"));
         Assert.Throws<InvalidOperationException>(() => _ = arr["k"]);
 
+        var text = DataSourceNode.CreateString("hello");
+        Assert.Throws<InvalidOperationException>(() => _ = text["k"]);
+        Assert.Throws<InvalidOperationException>(() => _ = text.Keys);
+        Assert.Throws<InvalidOperationException>(() => _ = text[0]);
+        Assert.Throws<InvalidOperationException>(() => _ = text.Count);
+        Assert.Throws<InvalidOperationException>(() => _ = text.Elements);
+
         using var obj = DataSourceNode.CreateObject();
         Assert.Throws<InvalidOperationException>(() => _ = obj[0]);
         Assert.Throws<ArgumentNullException>(() => obj.Add(null!, DataSourceNode.CreateString("v")));
+        Assert.Throws<ArgumentNullException>(() => obj.Add("k", null!));
+        obj.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => _ = obj.Keys);
 
         // AsChar requires single-char Text node.
         Assert.Throws<InvalidOperationException>(() => DataSourceNode.CreateString("hello").AsChar());
@@ -136,8 +146,11 @@ public sealed class ContractHardeningTests
         var nullableIntType = typeof(int?);
         var alphaBetaType = typeof(AlphaBeta);
 
+        Assert.Throws<ArgumentNullException>(() => registry.Register<int>(null!));
         Assert.Throws<ArgumentNullException>(() => registry.Read<int>(null!));
+        Assert.Throws<ArgumentNullException>(() => registry.Read(null!, DataSourceNode.CreateNull()));
         Assert.Throws<ArgumentNullException>(() => registry.Read(intType, null!));
+        Assert.Throws<ArgumentNullException>(() => registry.Write(null!, "x"));
 
         // Base-class converter returning null for a non-nullable value type must fail fast.
         Assert.Throws<InvalidOperationException>(() => registry.Read(intType, DataSourceNode.CreateNull()));
@@ -166,6 +179,16 @@ public sealed class ContractHardeningTests
         var d2 = TypedData.From(BitConverter.Int64BitsToDouble(0x7FF8000000000001L));
         Assert.Equal(d1, d2);
         Assert.Equal(d1.GetHashCode(), d2.GetHashCode());
+
+        var negZeroF = TypedData.From(-0.0f);
+        var posZeroF = TypedData.From(0.0f);
+        Assert.Equal(negZeroF, posZeroF);
+        Assert.Equal(negZeroF.GetHashCode(), posZeroF.GetHashCode());
+
+        var negZeroD = TypedData.From(-0.0d);
+        var posZeroD = TypedData.From(0.0d);
+        Assert.Equal(negZeroD, posZeroD);
+        Assert.Equal(negZeroD.GetHashCode(), posZeroD.GetHashCode());
     }
 
     [Fact]
@@ -189,10 +212,11 @@ public sealed class ContractHardeningTests
         {
             Thread.CurrentThread.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
             var msg = new LogMessageBuilder()
-                .AddContext("delta", 1.5)
+                .SetElapsedMs(1.5d)
+                .AddContext("delta", 1.5f)
                 .AddContext("ratio", 2.25m)
                 .Build("tick");
-            Assert.Equal("tick | delta=1.5, ratio=2.25", msg);
+            Assert.Equal("[+1.50ms] tick | delta=1.5, ratio=2.25", msg);
         }
         finally
         {
@@ -204,14 +228,20 @@ public sealed class ContractHardeningTests
     public void Blackboard_DeserializeAll_RejectsNullOrUnregisteredNullEntries()
     {
         var bb = new Blackboard.Blackboard();
+        bb.SetValue("keep", 42);
         Assert.Throws<ArgumentException>(() => bb.DeserializeAll(new Dictionary<string, TypedData>
         {
+            ["ok"] = TypedData.From(1),
             ["k"] = TypedData.Null
         }));
+        Assert.Equal((true, 42), bb.TryGet<int>("keep"));
+        Assert.False(bb.ContainsKey("ok"));
+
         Assert.Throws<ArgumentException>(() => bb.DeserializeAll(new Dictionary<string, TypedData>
         {
             ["k"] = new TypedData(TypedData.UnregisteredKind, 0, null)
         }));
+        Assert.Equal((true, 42), bb.TryGet<int>("keep"));
     }
 
     [Fact]

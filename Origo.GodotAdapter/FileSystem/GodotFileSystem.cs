@@ -14,11 +14,7 @@ namespace Origo.GodotAdapter.FileSystem;
 public sealed class GodotFileSystem : IFileSystem
 {
     /// <summary>Checks whether a file exists at the given virtual path.</summary>
-    public bool Exists(string path)
-    {
-        ArgumentNullException.ThrowIfNull(path);
-        return GodotFileOperations.Exists(path);
-    }
+    public bool Exists(string path) => GodotFileOperations.Exists(path);
 
     /// <summary>Checks whether a directory exists at the given virtual path.</summary>
     public bool DirectoryExists(string path)
@@ -35,12 +31,8 @@ public sealed class GodotFileSystem : IFileSystem
         GodotFileOperations.WriteAllText(path, content, overwrite);
 
     /// <summary>Copies a file to the destination path, honoring the overwrite flag.</summary>
-    public void Copy(string sourcePath, string destinationPath, bool overwrite)
-    {
-        ArgumentNullException.ThrowIfNull(sourcePath);
-        ArgumentNullException.ThrowIfNull(destinationPath);
+    public void Copy(string sourcePath, string destinationPath, bool overwrite) =>
         GodotFileOperations.Copy(sourcePath, destinationPath, overwrite);
-    }
 
     /// <summary>Enumerates files under the given directory, optionally recursive.</summary>
     public IEnumerable<string> EnumerateFiles(string directoryPath, string searchPattern, bool recursive)
@@ -57,11 +49,7 @@ public sealed class GodotFileSystem : IFileSystem
     }
 
     /// <summary>Deletes the file at the given virtual path.</summary>
-    public void Delete(string path)
-    {
-        ArgumentNullException.ThrowIfNull(path);
-        GodotFileOperations.Delete(path);
-    }
+    public void Delete(string path) => GodotFileOperations.Delete(path);
 
     /// <summary>Combines a base path with a relative path using Godot path semantics.</summary>
     public string CombinePath(string basePath, string relativePath) =>

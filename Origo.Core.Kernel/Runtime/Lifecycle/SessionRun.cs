@@ -662,12 +662,12 @@ internal sealed class SessionRun : ISessionRun, IDisposable
                 () => ((IEntityLifecycle)e).FireBeforeDeadHooks());
 
         foreach (var e in pending)
-            firstFailure = TryEntityStep(e, firstFailure, "strategy release", () =>
-            {
-                var lifecycle = (IEntityLifecycle)e;
-                lifecycle.ReleaseStrategiesOnly();
-                lifecycle.TeardownOnly();
-            });
+        {
+            firstFailure = TryEntityStep(e, firstFailure, "strategy release",
+                () => ((IEntityLifecycle)e).ReleaseStrategiesOnly());
+            firstFailure = TryEntityStep(e, firstFailure, "entity teardown",
+                () => ((IEntityLifecycle)e).TeardownOnly());
+        }
 
         // Physical removal is a host operation independent of lifecycle
         // delegation: every pending entity must leave the host for the sweep
@@ -893,13 +893,12 @@ internal sealed class SessionRun : ISessionRun, IDisposable
             }
 
             foreach (var entity in entities)
+            {
                 firstHookFailure = TryEntityStep(entity, firstHookFailure, "strategy release",
-                    () =>
-                    {
-                        var lifecycle = (IEntityLifecycle)entity;
-                        lifecycle.ReleaseStrategiesOnly();
-                        lifecycle.TeardownOnly();
-                    });
+                    () => ((IEntityLifecycle)entity).ReleaseStrategiesOnly());
+                firstHookFailure = TryEntityStep(entity, firstHookFailure, "entity teardown",
+                    () => ((IEntityLifecycle)entity).TeardownOnly());
+            }
 
             // Physical removal is a host operation independent of lifecycle
             // delegation: every harvested entity must leave the host for the
@@ -919,18 +918,23 @@ internal sealed class SessionRun : ISessionRun, IDisposable
     {
         foreach (var entity in entities)
         {
-            var releaseEx = TryEntityStep(entity, firstFailure: null, "forced strategy release", () =>
-            {
-                var lifecycle = (IEntityLifecycle)entity;
-                lifecycle.ReleaseStrategiesOnly();
-                lifecycle.TeardownOnly();
-            });
+            var releaseEx = TryEntityStep(entity, firstFailure: null, "forced strategy release",
+                () => ((IEntityLifecycle)entity).ReleaseStrategiesOnly());
             if (releaseEx is not null)
                 _logger.Log(LogLevel.Warning, _logTag,
                     new LogMessageBuilder()
                         .AddContext("entityName", entity.Name)
                         .AddContext("step", "forced strategy release")
                         .Build($"Entity teardown step failed during forced disposal: {releaseEx.Message}"));
+
+            var teardownEx = TryEntityStep(entity, firstFailure: null, "forced entity teardown",
+                () => ((IEntityLifecycle)entity).TeardownOnly());
+            if (teardownEx is not null)
+                _logger.Log(LogLevel.Warning, _logTag,
+                    new LogMessageBuilder()
+                        .AddContext("entityName", entity.Name)
+                        .AddContext("step", "forced entity teardown")
+                        .Build($"Entity teardown step failed during forced disposal: {teardownEx.Message}"));
         }
 
         foreach (var entity in entities)

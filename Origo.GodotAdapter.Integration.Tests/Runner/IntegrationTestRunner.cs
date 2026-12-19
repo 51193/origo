@@ -429,10 +429,8 @@ public partial class IntegrationTestRunner : Node
         DeleteIfExists(fs, "user://test_saves");
         DeleteIfExists(fs, "user://origo_saves");
 
-        // Prefixed artifacts from file-system test cases. Enumerated directly
-        // via DirAccess with relative names: GodotDirectoryOperations returns
-        // user:/xxx (single-slash) paths that Godot's absolute-path APIs do
-        // not resolve on user://.
+        // Prefixed artifacts from file-system test cases enumerated directly
+        // via DirAccess with relative names under user://.
         using var root = DirAccess.Open("user://")
             ?? throw new InvalidOperationException("Failed to open user:// for cleanup.");
         foreach (var name in root.GetDirectories())
@@ -455,60 +453,9 @@ public partial class IntegrationTestRunner : Node
     private static void DeleteIfExists(GodotFileSystem fs, string path)
     {
         if (fs.DirectoryExists(path))
-            DeleteDirectoryTreeCompletely(path);
+            fs.DeleteDirectory(path);
         else if (fs.Exists(path))
             fs.Delete(path);
-    }
-
-    /// <summary>
-    ///     Recursively deletes a directory including its container. Godot's
-    ///     user:// APIs cannot remove a non-empty container and
-    ///     <c>DirAccess.RemoveAbsolute</c> is unreliable there, so children are
-    ///     removed first (relative names through the directory handle) and the
-    ///     emptied container is removed last through its parent handle. A
-    ///     leftover empty container would make <c>SwapSnapshotDirectory</c>'s
-    ///     existence checks see a stale snapshot and fail its rename.
-    /// </summary>
-    private static void DeleteDirectoryTreeCompletely(string path)
-    {
-        if (!DirAccess.DirExistsAbsolute(path))
-            return;
-
-        var dir = DirAccess.Open(path)
-            ?? throw new InvalidOperationException($"Failed to open directory for cleanup: {path}");
-        try
-        {
-            dir.IncludeHidden = true;
-            foreach (var file in dir.GetFiles())
-            {
-                var fileErr = dir.Remove(file);
-                if (fileErr != Error.Ok)
-                    throw new IOException($"Failed to delete '{file}' during cleanup: {fileErr}");
-            }
-
-            foreach (var subdir in dir.GetDirectories())
-                DeleteDirectoryTreeCompletely($"{path}/{subdir}");
-        }
-        finally
-        {
-            dir.Dispose();
-        }
-
-        var slash = path.LastIndexOf('/');
-        var leaf = path[(slash + 1)..];
-        var parent = path[..^leaf.Length];
-        var parentDir = DirAccess.Open(parent)
-            ?? throw new InvalidOperationException($"Failed to open parent for container removal: {parent}");
-        try
-        {
-            var err = parentDir.Remove(leaf);
-            if (err != Error.Ok)
-                throw new IOException($"Failed to remove directory container '{path}': {err}");
-        }
-        finally
-        {
-            parentDir.Dispose();
-        }
     }
 
     private sealed class DeferredTestEntry

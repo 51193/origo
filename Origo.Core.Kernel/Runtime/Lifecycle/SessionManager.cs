@@ -349,6 +349,8 @@ internal sealed class SessionManager : ISessionManagerFrameDriver
 
     private SessionRun CreateForegroundSessionCore(string levelId)
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ThrowIfSessionSetMutationForbidden();
         if (string.IsNullOrWhiteSpace(levelId))
             throw new ArgumentException("Level id cannot be null or whitespace.", nameof(levelId));
 

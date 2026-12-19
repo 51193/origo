@@ -42,8 +42,8 @@ constraints, and whitelisted nullable-flow / control-flow attributes.
    `docs/generated/contract-api.md`.
 5. When `ORIGO_PREVIOUS_API_BASELINE` is explicitly set, also runs
    `tools/ApiInventoryTool -- compare` against that baseline file (allowing
-   backward-compatible additions and reporting removals/signature changes, with
-   schema-v1/v2 projection when comparing against an older baseline).
+   backward-compatible additions and reporting removals/signature changes,
+   requiring a matching `schemaVersion` and failing fast on older schemas).
 
 The gate runs in CI (`ubuntu-latest` and `windows-latest`), local
 `scripts/bash/ci.sh`, and `.github/workflows/release.yml`.

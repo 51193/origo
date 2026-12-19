@@ -34,21 +34,10 @@ bash scripts/bash/ci.sh
 
 ## Command Reference
 
-| Gate | Command (from Git Bash at repository root) |
-|---|---|
-| Install SDK | `bash scripts/bash/install-dotnet.sh` |
-| Format | `bash scripts/bash/format.sh` |
-| Shell API baseline | `bash scripts/bash/api-inventory.sh` |
-| Build + tests + coverage | `bash scripts/bash/test.sh` |
-| Benchmarks | `bash scripts/bash/benchmark.sh` |
-| Godot integration + demo smokes | `bash scripts/bash/godot-test.sh` |
-| Package consumer smoke | `bash scripts/bash/package-consumer-smoke.sh` |
-| Script lint | `bash scripts/bash/lint-scripts.sh` |
-| Documentation check | `bash scripts/bash/docs.sh check` |
-| Layered checks | `bash scripts/bash/check.sh <plan\|quick\|affected\|full>` |
-| Commit lint | `bash scripts/bash/lint-commits.sh` |
-| Full local pipeline | `bash scripts/bash/ci.sh` |
-| Godot download | `bash scripts/bash/download-godot.sh` |
+All gate, test, benchmark, documentation, and release commands are identical on
+Linux, macOS, and Windows (run from Git Bash at the repository root via
+`bash scripts/bash/<script>.sh`). See [scripts/README.md](../../scripts/README.md)
+for the authoritative command inventory.
 
 ## Windows-Specific Handling in the Bash Suite
 

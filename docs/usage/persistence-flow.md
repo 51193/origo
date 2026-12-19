@@ -33,84 +33,15 @@ Origo's save system follows **strict read, explicit failure, two-phase write** c
 
 Save IDs use lowercase ASCII letters, digits, `.`, `_`, and `-`; they must not end in `.tmp` or `.bak` (reserved for snapshot staging/backup) and must not be dot-only or end with `.` (Windows strips a trailing period). Mixed-case IDs are rejected because `save_{id}/` is the same directory as a differently-cased ID on default Windows/macOS file systems; level IDs follow the same lowercase, path-safe rule because they name `level_{id}/`. Legacy mixed-case or trailing-period level directories are preserved by the writer for explicit migration and are rejected on load with an error naming the directory and the rename instruction (`level_Town` → `level_town`, plus the matching session topology entry when that level is referenced). A process crash between the two rename steps is recovered when the slot is next listed or read: a complete `save_{id}.bak/` is restored as `save_{id}/`; incomplete staging/backup directories are not exposed as slots. When the only remaining copy is a backup that is complete except for a legacy level-directory name, the read reports the same migration error naming the backup path and every offending directory, while listing leaves that backup out of the slot list; after the documented rename inside the backup and topology update, the next read promotes and loads it.
 
-## Two-Phase Write
+## Two-Phase Write & Recovery Guarantees
 
-The write starts with an idempotent-skip check after validating the payload:
-when `current/` has no `.write_in_progress` marker, both `current/.payload.sha`
-and the target snapshot's `.payload.sha` exist, and both match the current
-payload plus the policy's `extra/` side hash, no file is written. Partial
-checkpoints delete `current/.payload.sha` so a subsequent full save always
-writes the updated state.
+Saves execute as a validated two-phase write from `current/` to `save_{id}/`:
 
-The combined hash is computed before any file is written, so payload text that
-cannot round-trip fails there with no disk side effects: canonical node hashing
-rejects an unpaired UTF-16 surrogate (JSON strings cannot carry it losslessly —
-the encoder would replace it with U+FFFD), and a mismatched
-`SaveGamePayload.SaveId` target is rejected before hashing as well.
+- **Idempotent skip**: after validating the payload (including UTF-16 well-formedness and target `SaveId` match), if `current/` has no `.write_in_progress` marker and both `current/.payload.sha` and `save_{id}/.payload.sha` match the combined payload + `extra/` SHA-256 hash, no files are rewritten. Partial checkpoints (`WriteLevelPayloadOnlyToCurrent` / `WriteProgressOnlyToCurrent`) delete `current/.payload.sha` so the next full save writes cleanly, and refuse to start if `.write_in_progress` is already present.
+- **Phase 1 (`current/`)**: validates the payload and checks for case-variant level collisions, creates `current/.write_in_progress`, writes `progress.json`, `progress_state_machines.json`, `meta.map` (with `origo.format_version`), and per-level three-piece sets (pruning removed levels), then writes `current/.payload.sha` while keeping `.write_in_progress` active.
+- **Phase 2 (atomic snapshot `save_{id}/`)**: stages `current/` into `save_{id}.tmp/` (skipping root `.write_in_progress`), swaps any existing `save_{id}/` to `save_{id}.bak/`, renames `.tmp/` to `save_{id}/`, deletes `.bak/` on a best-effort basis, and clears `current/.write_in_progress`. A crash between the two renames leaves a complete `.bak/` that the next list or read restores automatically (incomplete `.tmp`/`.bak` directories are never exposed as slots).
 
-The extra/ side of the combined hash is canonical: a format tag and the file
-count frame the feed, and each relative file name and content hash is
-length-prefixed. Two distinct extra-file sets therefore cannot hash-equal by
-moving bytes across a name/content boundary, and a changed extra/ set always
-rewrites the snapshot instead of being skipped as an unchanged retry.
-
-The write target id must be non-empty because it names `save_{id}/`. A payload
-whose `SaveGamePayload.SaveId` is non-empty must equal the target id: the write
-fails with `ArgumentException` when they differ (including a set payload id with
-an empty target), and an empty `SaveId` means the target id names the slot.
-
-### Phase 1: Write to current/
-
-1. Validate the payload and verify no case-variant legacy level directories
-   conflict with live level IDs before mutating `current/`.
-2. Create `current/.write_in_progress` and invalidate any stale
-   `current/.payload.sha`.
-3. Write `progress.json` and `progress_state_machines.json`.
-4. Write `meta.map` with custom display metadata plus `origo.format_version`
-   when display metadata exists or the framework format is newer than v1. A
-   no-metadata v1 save may omit `meta.map`; the reader maps the missing marker
-   to version 1. A framework-reserved `origo.*` key is never exposed as display
-   metadata.
-5. For each level, write `snd_scene.json`, `session.json`, and
-   `session_state_machines.json`. The payload dictionary key must equal the
-   level's `LevelId`; level directories not present in the payload are pruned.
-6. Write `current/.payload.sha` with the combined payload + extra/ hash while
-   keeping `current/.write_in_progress` continuously in place through Phase 2,
-   so a crash before the snapshot finishes never exposes an unsnapshotted write.
-
-### Phase 2: Snapshot to save_{id}/
-
-1. Prepare `save_{id}.tmp/` (delete a stale staging directory first).
-2. Recursively copy `current/` into the staging directory. The root
-   `.write_in_progress` marker is skipped; a file with that name below `extra/`
-   is user data and is copied.
-3. If `save_{id}/` exists, delete a stale `.bak` and rename `save_{id}/` to
-   `save_{id}.bak/`.
-4. Atomically rename `save_{id}.tmp/` to `save_{id}/`. If the rename fails, try
-   to restore `.bak/` to `save_{id}/`; if rollback also fails, keep `.bak/` and
-   report both failures.
-5. After the new snapshot is installed, delete `save_{id}.bak/` on a best-effort
-   basis (a transient failure logs a warning without rolling back or sticking
-   the write marker; the next overwrite save or `DeleteSave` cleans it up).
-6. After the snapshot succeeds, delete `current/.write_in_progress`. If the
-   snapshot fails, leave the marker in place so the next read of `current/` is
-   rejected; the failure is logged and rethrown.
-
-A partial checkpoint (`WriteLevelPayloadOnlyToCurrent` or
-`WriteProgressOnlyToCurrent`) writes only one component. It refuses to start
-when `current/.write_in_progress` already exists, because that marker belongs to
-an interrupted write of another component; deleting it after the partial write
-would declare the whole directory healthy while the other component remained
-half-written. The call fails before writing, leaves the marker in place, and
-requires a full payload write or an explicit recovery before partial
-checkpoints are accepted again.
-
-The backup is never deleted before the new snapshot is installed. A crash
-between the two renames leaves a complete `.bak` that the next list or direct
-snapshot read restores as the real slot; `.tmp` is never listed as a save. A
-backup that is complete except for a legacy level-directory name is not
-promoted: a direct read reports the migration error with the backup path and
-the offending directories, and listing leaves it out of the slot set.
+See [Save/Storage/README.md](../Origo.Core.Kernel/Save/Storage/README.md) for the complete 8-step internal storage protocol and design rationale.
 
 ## Strict Read Rules
 

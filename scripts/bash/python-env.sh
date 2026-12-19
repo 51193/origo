@@ -16,6 +16,7 @@
 
 ORIGO_PYTHON_CMD=()
 ORIGO_PYTHON_FOUND=0
+export PYTHONUTF8=1
 
 _origo_probe_python() {
     "$@" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)' >/dev/null 2>&1

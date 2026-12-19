@@ -110,12 +110,18 @@ has_godot_exit_leaks() {
     grep -Eq 'ObjectDB instances were leaked|ObjectDB instances? leaked at exit|resources still in use at exit|RID allocations.*were leaked at exit|[0-9]+ RIDs? of type .* (was|were) leaked|Leaked unsafe reference to (deleted )?object' <<< "$output"
 }
 
-if has_godot_exit_leaks "$GODOT_OUTPUT"; then
-    echo ""
-    echo "Integration tests FAILED: Godot reported leaked ObjectDB/resource/RID instances."
-    printf '%s\n' "$GODOT_OUTPUT" | grep -E -A10 'ObjectDB|resources still in use|RID allocations|RIDs? of type|Leaked instance|Leaked unsafe reference' || true
-    exit 1
-fi
+assert_no_godot_exit_leaks() {
+    local label="$1"
+    local output="$2"
+    if has_godot_exit_leaks "$output"; then
+        echo "" >&2
+        echo "${label} FAILED: Godot reported leaked ObjectDB/resource/RID instances." >&2
+        printf '%s\n' "$output" | grep -E -A10 'ObjectDB|resources still in use|RID allocations|RIDs? of type|Leaked instance|Leaked unsafe reference' >&2 || true
+        exit 1
+    fi
+}
+
+assert_no_godot_exit_leaks "Integration tests" "$GODOT_OUTPUT"
 
 if [[ $EXIT_CODE -eq 0 ]]; then
     # The playable demo carries its own headless acceptance harness (caps,
@@ -135,11 +141,7 @@ if [[ $EXIT_CODE -eq 0 ]]; then
     set -e
     printf '%s\n' "$DEMO_OUTPUT"
     require_demo_acceptance_markers "$DEMO_EXIT" "$DEMO_OUTPUT" 2 || exit 1
-    if has_godot_exit_leaks "$DEMO_OUTPUT"; then
-        echo "Evolution Demo smoke FAILED: Godot reported leaked ObjectDB/resource/RID instances." >&2
-        printf '%s\n' "$DEMO_OUTPUT" | grep -E -A10 'ObjectDB|resources still in use|RID allocations|RIDs? of type|Leaked instance|Leaked unsafe reference' >&2 || true
-        exit 1
-    fi
+    assert_no_godot_exit_leaks "Evolution Demo smoke" "$DEMO_OUTPUT"
 
     # The Continue path needs a fresh user-data home: with a benchmark save
     # slot the runner takes the benchmark branch and never reaches Continue,
@@ -151,11 +153,7 @@ if [[ $EXIT_CODE -eq 0 ]]; then
     set -e
     printf '%s\n' "$DEMO_CONTINUE_OUTPUT"
     require_demo_continue_markers "$DEMO_CONTINUE_EXIT" "$DEMO_CONTINUE_OUTPUT" 2 || exit 1
-    if has_godot_exit_leaks "$DEMO_CONTINUE_OUTPUT"; then
-        echo "Evolution Demo continue smoke FAILED: Godot reported leaked ObjectDB/resource/RID instances." >&2
-        printf '%s\n' "$DEMO_CONTINUE_OUTPUT" | grep -E -A10 'ObjectDB|resources still in use|RID allocations|RIDs? of type|Leaked instance|Leaked unsafe reference' >&2 || true
-        exit 1
-    fi
+    assert_no_godot_exit_leaks "Evolution Demo continue smoke" "$DEMO_CONTINUE_OUTPUT"
 
     echo ""
     echo "Building Match-3 Demo for the headless acceptance smoke..."
@@ -175,11 +173,7 @@ if [[ $EXIT_CODE -eq 0 ]]; then
         echo "Match-3 Demo smoke FAILED: missing MATCH3_SMOKE_OK marker." >&2
         exit 1
     fi
-    if has_godot_exit_leaks "$MATCH3_OUTPUT"; then
-        echo "Match-3 Demo smoke FAILED: Godot reported leaked ObjectDB/resource/RID instances." >&2
-        printf '%s\n' "$MATCH3_OUTPUT" | grep -E -A10 'ObjectDB|resources still in use|RID allocations|RIDs? of type|Leaked instance|Leaked unsafe reference' >&2 || true
-        exit 1
-    fi
+    assert_no_godot_exit_leaks "Match-3 Demo smoke" "$MATCH3_OUTPUT"
 fi
 
 exit $EXIT_CODE

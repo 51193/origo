@@ -23,7 +23,7 @@ internal static class SavePayloadReader
         ArgumentNullException.ThrowIfNull(handle);
         var baseRel = handle.PathPolicy.GetCurrentDirectory();
         ThrowIfWriteInProgressMarkerExists(handle, baseRel, logger);
-        return ReadFromBase(handle, saveId, activeLevelId, baseRel, "current");
+        return ReadFromBase(handle, saveId, activeLevelId, resolveActiveLevelId: null, baseRel, "current");
     }
 
     public static SaveGamePayload ReadFromSnapshot(
@@ -33,7 +33,7 @@ internal static class SavePayloadReader
     {
         ArgumentNullException.ThrowIfNull(handle);
         var baseRel = handle.PathPolicy.GetSaveDirectory(saveId);
-        return ReadFromBase(handle, saveId, activeLevelId, baseRel, $"save '{saveId}'");
+        return ReadFromBase(handle, saveId, activeLevelId, resolveActiveLevelId: null, baseRel, $"save '{saveId}'");
     }
 
     /// <summary>
@@ -52,14 +52,6 @@ internal static class SavePayloadReader
         var baseRel = handle.PathPolicy.GetSaveDirectory(saveId);
         return ReadFromBase(handle, saveId, activeLevelId: null, resolveActiveLevelId, baseRel, $"save '{saveId}'");
     }
-
-    private static SaveGamePayload ReadFromBase(
-        SaveFileHandle handle,
-        string saveId,
-        string activeLevelId,
-        string baseRel,
-        string location) =>
-        ReadFromBase(handle, saveId, activeLevelId, resolveActiveLevelId: null, baseRel, location);
 
     private static SaveGamePayload ReadFromBase(
         SaveFileHandle handle,

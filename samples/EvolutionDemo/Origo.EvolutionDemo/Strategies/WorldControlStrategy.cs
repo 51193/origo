@@ -120,15 +120,10 @@ public sealed class WorldControlStrategy : ActiveStrategyBase
         }
     }
 
-    private static DemoSettings ResolveBoxSettings(ISndEntity controller) =>
-        controller.TryGetData<string>(DemoKeys.ConfigJson) is { found: true, value: { Length: > 0 } cfg }
-            ? WorldSimulationStrategy.ResolveCachedSettings(controller, cfg)
-            : DemoSettings.Current;
-
     private static bool HandleDropFoodAt(ISndEntity controller, IStrategyContext ctx, WorldControlCommand command)
     {
         var previousSettings = DemoSettings.Current;
-        DemoSettings.Current = ResolveBoxSettings(controller);
+        DemoSettings.Current = WorldSimulationStrategy.ResolveBoxSettings(controller);
         try
         {
             var session = controller.OwningSession;
@@ -203,7 +198,7 @@ public sealed class WorldControlStrategy : ActiveStrategyBase
     private static bool HandleMutateAt(ISndEntity controller, IStrategyContext ctx, WorldControlCommand command)
     {
         var previousSettings = DemoSettings.Current;
-        var boxSettings = ResolveBoxSettings(controller);
+        var boxSettings = WorldSimulationStrategy.ResolveBoxSettings(controller);
         DemoSettings.Current = boxSettings;
         try
         {

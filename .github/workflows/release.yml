@@ -73,7 +73,9 @@ jobs:
             fi
           done
           git fetch --force origin "refs/heads/main:refs/remotes/origin/main"
+          rm -rf .release-validators
           mkdir -p .release-validators
+          git show refs/remotes/origin/main:scripts/bash/python-env.sh > .release-validators/python-env.sh
           git show refs/remotes/origin/main:scripts/bash/verify-release-provenance.sh > .release-validators/verify-release-provenance.sh
           bash .release-validators/verify-release-provenance.sh "$TAG" "$TAG_COMMIT_SHA"
 
@@ -87,17 +89,6 @@ jobs:
         with:
           # A dispatched run is based on main; the gate must still test the tag.
           ref: ${{ inputs.tag || github.ref }}
-
-      - name: Verify tag uses the current script layout
-        run: |
-          set -euo pipefail
-          for path in scripts/bash/godot-test.sh scripts/python/write-version-stamp.py; do
-            if [[ ! -e "$path" ]]; then
-              echo "ERROR: tag predates the current script layout (missing $path)." >&2
-              echo "Release tags must use the scripts/bash and scripts/python layout." >&2
-              exit 1
-            fi
-          done
 
       - name: Setup .NET
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
@@ -139,17 +130,6 @@ jobs:
           # new peeled commit with the original event SHA.
           ref: ${{ inputs.tag || github.ref }}
           fetch-depth: 0
-
-      - name: Verify tag uses the current script layout
-        run: |
-          set -euo pipefail
-          for path in scripts/bash/godot-test.sh scripts/python/write-version-stamp.py; do
-            if [[ ! -e "$path" ]]; then
-              echo "ERROR: tag predates the current script layout (missing $path)." >&2
-              echo "Release tags must use the scripts/bash and scripts/python layout." >&2
-              exit 1
-            fi
-          done
 
       - name: Setup .NET
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
@@ -223,7 +203,10 @@ jobs:
           # its own location, so it must be staged exactly at
           # <repo>/.release-validators/scripts/verify-release.sh. Staging it one
           # level deeper makes it look for CHANGELOG.md under .release-validators.
+          rm -rf .release-validators
           mkdir -p .release-validators/scripts
+          git show refs/remotes/origin/main:scripts/bash/python-env.sh > .release-validators/python-env.sh
+          cp .release-validators/python-env.sh .release-validators/scripts/python-env.sh
           git show refs/remotes/origin/main:scripts/bash/verify-release-provenance.sh > .release-validators/verify-release-provenance.sh
           git show refs/remotes/origin/main:scripts/bash/validate-release-source.sh > .release-validators/validate-release-source.sh
           git show refs/remotes/origin/main:scripts/bash/verify-release.sh > .release-validators/scripts/verify-release.sh
@@ -276,18 +259,6 @@ jobs:
           fi
           echo "changed=${changed}" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
-      - name: Validate tag matches version
-        env:
-          TAG: ${{ steps.resolve-tag.outputs.tag }}
-        run: |
-          TAG_VERSION="${TAG#v}"
-          PROPS_VERSION=$(grep -oP '<Version>\K[^<]+' Directory.Build.props | head -1)
-          if [[ "$TAG_VERSION" != "$PROPS_VERSION" ]]; then
-            echo "ERROR: version sync failed: tag 'v$TAG_VERSION' != Directory.Build.props version '$PROPS_VERSION'."
-            exit 1
-          fi
-          echo "Tag version v$TAG_VERSION matches Directory.Build.props version $PROPS_VERSION."
 
       - name: Verify release metadata
         env:

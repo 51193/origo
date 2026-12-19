@@ -1,6 +1,7 @@
 using System;
 using Godot;
 using Origo.Match3Demo.Logic;
+using static Origo.Match3Demo.GodotResourceCache;
 
 namespace Origo.Match3Demo;
 
@@ -54,25 +55,7 @@ public static class GemMeshLibrary
         Release(ref _curseCageMesh);
         Release(ref _shardMesh);
 
-        foreach (var tex in _gemTextureCache.Values)
-            if (tex is not null && GodotObject.IsInstanceValid(tex))
-                tex.Dispose();
-        _gemTextureCache.Clear();
-    }
-
-    private static void Release<T>(ref T? slot) where T : GodotObject
-    {
-        if (slot is not null && GodotObject.IsInstanceValid(slot))
-            slot.Dispose();
-        slot = null;
-    }
-
-    private static T GetOrCreate<T>(ref T? slot, Func<T> factory) where T : GodotObject
-    {
-        if (slot is not null && GodotObject.IsInstanceValid(slot))
-            return slot;
-        slot = factory();
-        return slot;
+        ClearDictionary(_gemTextureCache);
     }
 
     /// <summary>Loads and caches a Style B ornate relic medallion texture from <c>res://Assets/Gems/</c>.</summary>

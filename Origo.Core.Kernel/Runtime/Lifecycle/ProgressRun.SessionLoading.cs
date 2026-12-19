@@ -73,9 +73,7 @@ internal sealed partial class ProgressRun
 
             ProgressRun.ValidatePayloadTopology(topology, payload);
 
-            var saveContext = new SaveContext(
-                _owner.ProgressBlackboard, new Blackboard.Blackboard(), _owner._progressRuntime.SndWorld);
-            saveContext.DeserializeProgress(payload.ProgressNode);
+            _owner.ProgressBlackboard.DeserializeAll(stagedProgressBlackboard.SerializeAll());
 
             try
             {

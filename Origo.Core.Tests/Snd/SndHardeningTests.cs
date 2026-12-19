@@ -4,7 +4,9 @@ using System.Threading;
 using Origo.Core.Abstractions.Entity;
 using Origo.Core.Abstractions.Lifecycle;
 using Origo.Core.Abstractions.Node;
+using Origo.Core.Abstractions.Scene;
 using Origo.Core.Logging;
+using Origo.Core.Runtime.Lifecycle;
 using Origo.Core.Snd;
 using Origo.Core.Snd.Entity;
 using Origo.Core.Snd.Metadata;
@@ -412,6 +414,265 @@ public sealed class SndHardeningTests
         var observerEx = Assert.Throws<InvalidOperationException>(() =>
             topology.Mount(released, live, "test.r3.zero_key_observer"));
         Assert.Contains("torn down", observerEx.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void EntityTransientState_InMemoryOnly_ExcludedFromMeta_ClearedOnTeardown()
+    {
+        var fs = new MemoryFileSystem();
+        using var host = CreateHost(fs);
+
+        var session = host.Runtime.SessionManager.ForegroundSession!;
+        var entity = session.Spawn(new SndMetaFluentBuilder("transient_probe").Build());
+        var marker = new object();
+
+        entity.SetTransient("cache", marker);
+        Assert.True(entity.TryGetTransient<object>("cache", out var fetched));
+        Assert.Same(marker, fetched);
+        Assert.False(entity.TryGetTransient<string>("cache", out _));
+
+        var meta = ((IEntityLifecycle)entity).BuildMetaData();
+        Assert.False(meta.DataMetaData!.Pairs.ContainsKey("cache"));
+
+        Assert.True(entity.RemoveTransient("cache"));
+        Assert.False(entity.TryGetTransient<object>("cache", out _));
+
+        entity.SetTransient("teardown_key", "alive");
+        session.RequestKillEntity("transient_probe");
+        host.DriveFrame(0.016);
+        Assert.False(entity.TryGetTransient<string>("teardown_key", out _));
+    }
+
+    [Fact]
+    public void ActiveStrategyResult_AndDirectTypedInput_WorkEndToEnd()
+    {
+        var fs = new MemoryFileSystem();
+        using var host = CreateHost(fs, h =>
+            h.Runtime.SndWorld.RegisterStrategy(() => new DirectInputActiveStrategy()));
+
+        var entity = host.Runtime.SessionManager.ForegroundSession!.Spawn(
+            new SndMetaFluentBuilder("active_probe")
+                .AddActiveStrategy(DirectInputActiveStrategy.Index)
+                .Build());
+
+        var okResult = entity.InvokeStrategy(DirectInputActiveStrategy.Index, new DirectPayload(5));
+        Assert.True(ActiveStrategyResults.IsOk(okResult));
+        Assert.False(ActiveStrategyResults.TryGetError(okResult, out _));
+
+        var failResult = entity.InvokeStrategy(DirectInputActiveStrategy.Index, new DirectPayload(-1));
+        Assert.False(ActiveStrategyResults.IsOk(failResult));
+        Assert.True(ActiveStrategyResults.TryGetError(failResult, out var err));
+        Assert.Equal("value must be non-negative", err);
+
+        var jsonOk = entity.InvokeStrategy(DirectInputActiveStrategy.Index, """{"Value":3}""");
+        Assert.True(ActiveStrategyResults.IsOk(jsonOk));
+
+        Assert.True(ActiveStrategyResults.IsOk(ActiveStrategyResults.Ok()));
+        Assert.True(ActiveStrategyResults.TryGetError(ActiveStrategyResults.Err("oops"), out var wireErr));
+        Assert.Equal("oops", wireErr);
+    }
+
+    [Fact]
+    public void StrategyPhase_RunsCrossEntityAscendingOrder_AndRejectsInvalidPhaseConfig()
+    {
+        var events = new List<string>();
+        _events.Value = events;
+        try
+        {
+            var fs = new MemoryFileSystem();
+            using var host = CreateHost(fs, h =>
+            {
+                h.Runtime.SndWorld.RegisterStrategy(() => new PhaseZeroStrategy());
+                h.Runtime.SndWorld.RegisterStrategy(() => new PhaseTenStrategy());
+                h.Runtime.SndWorld.RegisterStrategy(() => new PhaseHundredStrategy());
+            });
+
+            var session = host.Runtime.SessionManager.ForegroundSession!;
+            session.Spawn(new SndMetaFluentBuilder("e1")
+                .AddLifecycleStrategy(PhaseHundredStrategy.Index)
+                .AddLifecycleStrategy(PhaseZeroStrategy.Index)
+                .Build());
+            session.Spawn(new SndMetaFluentBuilder("e2")
+                .AddLifecycleStrategy(PhaseTenStrategy.Index)
+                .AddLifecycleStrategy(PhaseZeroStrategy.Index)
+                .AddLifecycleStrategy(PhaseHundredStrategy.Index)
+                .Build());
+
+            host.DriveFrame(0.016);
+
+            Assert.Equal(["e1:0", "e2:0", "e2:10", "e1:100", "e2:100"], events);
+        }
+        finally
+        {
+            _events.Value = null;
+        }
+
+        var poolCross = new SndStrategyPool(NullLogger.Instance);
+        poolCross.Register(() => new PhaseZeroStrategy());
+        poolCross.Register(() => new InvalidCrossPhaseAfterStrategy());
+        Assert.Throws<InvalidOperationException>(() => poolCross.SealRegistration());
+
+        var poolActive = new SndStrategyPool(NullLogger.Instance);
+        Assert.Throws<InvalidOperationException>(() => poolActive.Register(() => new InvalidActiveNonZeroPhaseStrategy()));
+    }
+
+    [Fact]
+    public void SessionRun_ReleaseAllEntitiesAndClear_WhenReleaseStrategiesThrows_StillRunsTeardownOnly()
+    {
+        var fs = new MemoryFileSystem();
+        var logger = new TestLogger();
+        var probeEntity = new ReleaseThrowsTeardownProbeEntity("probe");
+        var sceneHost = new SingleEntityProbeSceneHost(probeEntity);
+        var runtime = TestFactory.CreateRuntime(
+            logger,
+            sceneHost,
+            new Origo.Core.Serialization.TypeStringMapping(),
+            new Blackboard.Blackboard(),
+            fs);
+        var io = TestFactory.CreateIoGateway(fs);
+        var meta = TestFactory.CreateFileMetaAccess(fs);
+        var pathResolver = TestFactory.CreatePathResolver(fs);
+        var ctx = new SndContext(new SndContextParameters(runtime, io, meta, pathResolver, "root", "initial", "entry.json")
+        {
+            AutoDiscoverStrategies = false
+        });
+        var progress = ctx.CreateProgressRun("000", isSyntheticSave: true);
+        var manager = (SessionManager)progress.SessionManager;
+        manager.CreateForegroundSession("lvl_probe");
+
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            manager.DestroySession(ISessionManager.ForegroundKey));
+        Assert.Contains("release_strategies_boom", ex.Message, StringComparison.Ordinal);
+        Assert.True(probeEntity.TeardownCalled);
+        Assert.Empty(sceneHost.GetEntities());
+
+        // Same isolation contract for SessionRun.KillPendingCore.
+        var pendingProbe = new ReleaseThrowsTeardownProbeEntity("pending_probe") { IsPendingKill = true };
+        var pendingHost = new SingleEntityProbeSceneHost(pendingProbe);
+        var pendingRuntime = TestFactory.CreateRuntime(
+            logger,
+            pendingHost,
+            new Origo.Core.Serialization.TypeStringMapping(),
+            new Blackboard.Blackboard(),
+            fs);
+        var pendingCtx = new SndContext(new SndContextParameters(
+            pendingRuntime, io, meta, pathResolver, "root", "initial", "entry.json")
+        {
+            AutoDiscoverStrategies = false
+        });
+        var pendingProgress = pendingCtx.CreateProgressRun("001", isSyntheticSave: true);
+        var pendingManager = (SessionManager)pendingProgress.SessionManager;
+        pendingManager.CreateForegroundSession("lvl_pending");
+
+        var killEx = Assert.Throws<InvalidOperationException>(() =>
+            ((ISessionManagerFrameDriver)pendingManager).KillPendingAllSessions());
+        Assert.Contains("release_strategies_boom", killEx.Message, StringComparison.Ordinal);
+        Assert.True(pendingProbe.TeardownCalled);
+        Assert.Empty(pendingHost.GetEntities());
+    }
+
+    private sealed record DirectPayload(int Value);
+
+    [StrategyIndex("test.r3.direct_active")]
+    private sealed class DirectInputActiveStrategy : ActiveStrategyJsonBase<DirectPayload>
+    {
+        public const string Index = "test.r3.direct_active";
+
+        protected override object? Execute(ISndEntity entity, IStrategyContext ctx, DirectPayload input) =>
+            input.Value < 0
+                ? ActiveStrategyResult.Fail("value must be non-negative")
+                : ActiveStrategyResult.Ok();
+    }
+
+    [StrategyIndex("test.r3.phase0", Phase = 0)]
+    private sealed class PhaseZeroStrategy : LifecycleStrategyBase
+    {
+        public const string Index = "test.r3.phase0";
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) =>
+            _events.Value?.Add($"{entity.Name}:0");
+    }
+
+    [StrategyIndex("test.r3.phase10", Phase = 10)]
+    private sealed class PhaseTenStrategy : LifecycleStrategyBase
+    {
+        public const string Index = "test.r3.phase10";
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) =>
+            _events.Value?.Add($"{entity.Name}:10");
+    }
+
+    [StrategyIndex("test.r3.phase100", Phase = 100)]
+    private sealed class PhaseHundredStrategy : LifecycleStrategyBase
+    {
+        public const string Index = "test.r3.phase100";
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) =>
+            _events.Value?.Add($"{entity.Name}:100");
+    }
+
+    [StrategyIndex("test.r3.cross_phase_bad", Phase = 10, After = ["test.r3.phase0"])]
+    private sealed class InvalidCrossPhaseAfterStrategy : LifecycleStrategyBase;
+
+    [StrategyIndex("test.r3.active_bad_phase", Phase = 5)]
+    private sealed class InvalidActiveNonZeroPhaseStrategy : ActiveStrategyBase
+    {
+        public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input) => null;
+    }
+
+    private sealed class SingleEntityProbeSceneHost(ISndEntity entity) : ISndSceneHost
+    {
+        private readonly List<ISndEntity> _entities = [entity];
+
+        public ISndEntity CreateEntity(SndMetaData metaData) => throw new NotSupportedException();
+        public void RemoveEntity(string name) => _entities.RemoveAll(e => e.Name == name);
+        public void RemoveAllEntities() => _entities.Clear();
+        public void RequestKillEntity(string name) => throw new NotSupportedException();
+        public IReadOnlyCollection<ISndEntity> GetEntities() => [.. _entities];
+        public ISndEntity? FindByName(string name) => _entities.Find(e => e.Name == name);
+        public IReadOnlyList<ISndEntity> FindByData<T>(string dataKey, T expectedValue) => [];
+        public IReadOnlyList<ISndEntity> FindByStrategy(string strategyIndex) => [];
+        public IReadOnlyList<SndMetaData> BuildMetaList() => [];
+        public void RecoverFromMetaList(IEnumerable<SndMetaData> metaList) { }
+        public void ProcessAll(double delta) { }
+    }
+
+    private sealed class ReleaseThrowsTeardownProbeEntity(string name) : ISndEntity, IEntityLifecycle
+    {
+        public bool TeardownCalled { get; private set; }
+        public string Name => name;
+        public bool IsPendingKill { get; set; }
+        public ISessionRun OwningSession => throw new NotSupportedException();
+        bool IEntityLifecycle.IsTornDown => TeardownCalled;
+
+        public void SetData<T>(string key, T value) => throw new NotSupportedException();
+        public T GetData<T>(string key) where T : notnull => throw new NotSupportedException();
+        public (bool found, T? value) TryGetData<T>(string key) => (false, default);
+        public bool RemoveData(string key) => false;
+        public bool ContainsData(string key) => false;
+        public IReadOnlyCollection<string> GetDataKeys() => [];
+        public INodeHandle GetNode(string key) => throw new NotSupportedException();
+        public IReadOnlyCollection<string> GetNodeNames() => [];
+        public void AddStrategy(string index) => throw new NotSupportedException();
+        public void RemoveStrategy(string index) => throw new NotSupportedException();
+        public bool HasStrategy(string index) => false;
+        public void AddActiveStrategy(string index) => throw new NotSupportedException();
+        public void RemoveActiveStrategy(string index) => throw new NotSupportedException();
+        public bool HasActiveStrategy(string index) => false;
+        public object? InvokeStrategy(string strategyIndex, object? input = null) => throw new NotSupportedException();
+        public void SetTransient<T>(string key, T value) where T : notnull => throw new NotSupportedException();
+        public bool TryGetTransient<T>(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out T? value) { value = default; return false; }
+        public bool RemoveTransient(string key) => false;
+        public void MountObserverStrategy(ISndEntity target, string observerIndex) => throw new NotSupportedException();
+        public void UnmountObserverStrategy(ISndEntity target, string observerIndex) => throw new NotSupportedException();
+        public bool HasObserverStrategy(ISndEntity target, string observerIndex) => false;
+        void IEntityLifecycle.RecoverForLifecycle(SndMetaData metaData) { }
+        void IEntityLifecycle.FireAfterSpawnHooks() { }
+        void IEntityLifecycle.FireAfterLoadHooks() { }
+        void IEntityLifecycle.FireBeforeSaveHooks(IBeforeSaveContext context) { }
+        void IEntityLifecycle.FireBeforeQuitHooks() { }
+        void IEntityLifecycle.FireBeforeDeadHooks() { }
+        void IEntityLifecycle.ReleaseStrategiesOnly() => throw new InvalidOperationException("release_strategies_boom");
+        void IEntityLifecycle.TeardownOnly() => TeardownCalled = true;
+        void IEntityLifecycle.TeardownObserverBindings() { }
+        SndMetaData IEntityLifecycle.BuildMetaData() => new() { Name = name };
     }
 
     /// <summary>

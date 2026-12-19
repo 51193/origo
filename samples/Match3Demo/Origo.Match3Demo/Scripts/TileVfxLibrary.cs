@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using static Origo.Match3Demo.GodotResourceCache;
 using Origo.Match3Demo.Logic;
 
 namespace Origo.Match3Demo;
@@ -28,10 +29,7 @@ public static class TileVfxLibrary
     /// <summary>Releases all statically cached shaders, materials, and particle meshes.</summary>
     public static void ClearCache()
     {
-        foreach (var mat in _materialCache.Values)
-            if (GodotObject.IsInstanceValid(mat))
-                mat.Dispose();
-        _materialCache.Clear();
+        ClearDictionary(_materialCache);
 
         Release(ref _sparkMeshH);
         Release(ref _sparkMeshV);
@@ -42,21 +40,6 @@ public static class TileVfxLibrary
         Release(ref _bombMoltenShader);
         Release(ref _colorBombShader);
         Release(ref _cursedLockShader);
-    }
-
-    private static void Release<T>(ref T? slot) where T : GodotObject
-    {
-        if (slot is not null && GodotObject.IsInstanceValid(slot))
-            slot.Dispose();
-        slot = null;
-    }
-
-    private static T GetOrCreate<T>(ref T? slot, Func<T> factory) where T : GodotObject
-    {
-        if (slot is not null && GodotObject.IsInstanceValid(slot))
-            return slot;
-        slot = factory();
-        return slot;
     }
 
     /// <summary>

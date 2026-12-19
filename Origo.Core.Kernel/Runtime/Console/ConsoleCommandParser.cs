@@ -88,15 +88,8 @@ internal static class ConsoleCommandParser
                 return false;
             }
 
-            var key = t[..eq].Trim();
+            var key = t[..eq];
             var value = t[(eq + 1)..];
-            if (key.Length == 0 || value.Length == 0)
-            {
-                invocation = null;
-                error = $"Invalid named argument '{t}'. Key and value cannot be empty.";
-                return false;
-            }
-
             if (named.ContainsKey(key))
             {
                 invocation = null;
@@ -149,7 +142,7 @@ internal static class ConsoleCommandParser
                 continue;
             }
 
-            if (ch is ' ' or '\t')
+            if (char.IsWhiteSpace(ch))
             {
                 if (tokenStarted)
                 {
@@ -214,16 +207,16 @@ internal static class ConsoleCommandParser
         return IsValidNamedArgumentKey(currentToken, unquotedEqualsIndex);
     }
 
+    private static bool IsValidNamedArgumentKeyChar(char c) =>
+        char.IsLetterOrDigit(c) || c is '_' or '-' or '.';
+
     private static bool IsValidNamedArgumentKey(string text, int length)
     {
         if (length <= 0)
             return false;
         for (var i = 0; i < length; i++)
-        {
-            var c = text[i];
-            if (!(char.IsLetterOrDigit(c) || c is '_' or '-' or '.'))
+            if (!IsValidNamedArgumentKeyChar(text[i]))
                 return false;
-        }
 
         return true;
     }
@@ -233,11 +226,8 @@ internal static class ConsoleCommandParser
         if (length <= 0)
             return false;
         for (var i = 0; i < length; i++)
-        {
-            var c = sb[i];
-            if (!(char.IsLetterOrDigit(c) || c is '_' or '-' or '.'))
+            if (!IsValidNamedArgumentKeyChar(sb[i]))
                 return false;
-        }
 
         return true;
     }

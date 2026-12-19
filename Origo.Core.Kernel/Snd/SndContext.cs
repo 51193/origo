@@ -718,22 +718,6 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
             isSyntheticSave);
     }
 
-    internal void RunWorkflow<TPrepared>(
-        Func<TPrepared> prepare,
-        Action<TPrepared> mount,
-        Action<TPrepared>? cleanupPrepared = null)
-    {
-        ArgumentNullException.ThrowIfNull(mount);
-        RunWorkflow(
-            prepare,
-            prepared =>
-            {
-                mount(prepared);
-                return 0;
-            },
-            cleanupPrepared);
-    }
-
     internal void BeginCompletionNotification() => PushBlockingPhase(SndBlockingPhase.CompletionNotification);
 
     internal void EndCompletionNotification() => PopBlockingPhase(SndBlockingPhase.CompletionNotification);
@@ -768,9 +752,9 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
     internal void NotifyForegroundTransitionCompleted() =>
         _progressRun?.NotifyForegroundReady();
 
-    internal TResult RunWorkflow<TPrepared, TResult>(
+    internal void RunWorkflow<TPrepared>(
         Func<TPrepared> prepare,
-        Func<TPrepared, TResult> mount,
+        Action<TPrepared> mount,
         Action<TPrepared>? cleanupPrepared = null)
     {
         ArgumentNullException.ThrowIfNull(prepare);
@@ -832,9 +816,8 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
 
             ThrowIfShutdown();
 
-            var result = mount(prepared);
+            mount(prepared);
             ThrowIfShutdown();
-            return result;
         }
         finally
         {

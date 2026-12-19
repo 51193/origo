@@ -307,24 +307,11 @@ internal static class GodotFileOperations
             if (!File.Exists(canonSrc) || !File.Exists(canonDst))
                 return false;
 
-            var srcRoot = Path.GetPathRoot(canonSrc);
-            var dstRoot = Path.GetPathRoot(canonDst);
+            SplitRootAndSegments(canonSrc, out var srcRoot, out var srcSegments);
+            SplitRootAndSegments(canonDst, out var dstRoot, out var dstSegments);
             if (string.IsNullOrEmpty(srcRoot) || string.IsNullOrEmpty(dstRoot)
-                || !string.Equals(srcRoot, dstRoot, StringComparison.OrdinalIgnoreCase))
-                return false;
-
-            var srcTrimmed = Path.TrimEndingDirectorySeparator(canonSrc);
-            var dstTrimmed = Path.TrimEndingDirectorySeparator(canonDst);
-            if (srcTrimmed.Length <= srcRoot.Length || dstTrimmed.Length <= dstRoot.Length)
-                return false;
-
-            var srcSegments = srcTrimmed[srcRoot.Length..].Split(
-                [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
-                StringSplitOptions.RemoveEmptyEntries);
-            var dstSegments = dstTrimmed[dstRoot.Length..].Split(
-                [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
-                StringSplitOptions.RemoveEmptyEntries);
-            if (srcSegments.Length == 0 || srcSegments.Length != dstSegments.Length)
+                || !string.Equals(srcRoot, dstRoot, StringComparison.OrdinalIgnoreCase)
+                || srcSegments.Length == 0 || srcSegments.Length != dstSegments.Length)
                 return false;
 
             // Roots (Windows drive letters C:\ vs c:\ and UNC \\server\share) are

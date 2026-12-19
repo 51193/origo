@@ -4,7 +4,7 @@
 # The headless demo can exit zero without running its acceptance runner (for
 # example a startup error that the engine reports as a normal quit). The gate
 # therefore requires the runner's completion markers in addition to the exit
-# code; the PowerShell gate has the same requirements.
+# code.
 
 # require_demo_acceptance_markers <exit-status> <output> [expected-checkpoints]
 require_demo_acceptance_markers() {

@@ -65,7 +65,7 @@ An internal Godot wrapper for Core `SndEntity`:
 ### SndEntityNodeExtensions
 
 - **GetNativeNode(this INodeHandle)** → safely converts `INodeHandle` to a native `Godot.Node`. Only works when the handle is a `GodotNodeHandle`; a null handle throws `ArgumentNullException`, and a non-Godot handle returns null
-- **GetNodeFromSnd<TNode>(this ISndEntity, string)** → resolves a node by logical name in the entity's SND node registry and casts to the specified type; an unregistered name throws `InvalidOperationException`, a null entity throws `ArgumentNullException`, a non-Godot handle or type mismatch returns null. Works for the strategy-facing inner `SndEntity` (registry lookup through its `INodeHandle`) and for the `GodotSndEntity` wrapper.
+- **GetNodeFromSnd<TNode>(this ISndEntity, string)** → resolves a node by logical name in the entity's SND node registry and casts to the specified type; an unregistered name throws `InvalidOperationException`, a null entity throws `ArgumentNullException`, a non-Godot handle or type mismatch returns null. Works for both `GodotSndEntity` (the single strategy-facing identity in Godot scenes) and core `SndEntity` instances backed by `GodotNodeHandle`.
 
 ## Design Decisions
 
@@ -113,27 +113,7 @@ In summary, under the C# single-inheritance constraint, the current hand-written
 
 #### Reference for future adapter layer authors
 
-When a new engine adapter needs to implement its own entity bridge, the following pure forwarding boilerplate can be directly copied (method signatures and implementations are identical, only type names need replacement):
-
-```
-ISndEntity:
-  SetData / GetData / TryGetData
-  GetNode / GetNodeNames
-  AddStrategy / RemoveStrategy
-  AddActiveStrategy / RemoveActiveStrategy / InvokeStrategy
-  MountObserverStrategy / UnmountObserverStrategy (two overload groups)
-
-IEntityLifecycle (explicit interface implementation):
-  RecoverForLifecycle / FireAfterSpawnHooks / FireAfterLoadHooks
-  FireBeforeSaveHooks(IBeforeSaveContext)
-  FireBeforeQuitHooks / FireBeforeDeadHooks
-  ReleaseStrategiesOnly / TeardownOnly / TeardownObserverBindings / BuildMetaData
-
-ISndEntityRawSubscription (explicit interface implementation):
-  SubscribeDataRaw / UnsubscribeDataRaw
-```
-
-The following must be rewritten in each adapter (engine-specific parts):
+When a new engine adapter implements its own entity bridge, it forwards the full public `ISndEntity` surface (see [contract-api.md](../../generated/contract-api.md)) plus the internal `IEntityLifecycle` and `ISndEntityRawSubscription` interfaces directly to the wrapped Core `SndEntity`, and implements the engine-specific parts below:
 
 | Logic | Godot Implementation | Unity Replacement |
 |------|-----------|---------------|
