@@ -278,14 +278,6 @@ public static class BoardStateHelper
         return pending.Count > 0;
     }
 
-    /// <summary>Returns true when the post-stage Black Market Shop overlay is currently open.</summary>
-    public static bool IsShopOpen(ISndEntity anyEntity)
-    {
-        ArgumentNullException.ThrowIfNull(anyEntity);
-        var battle = anyEntity.OwningSession.FindByName(Match3Keys.BattleEntityName);
-        return battle is not null && battle.TryGetData<bool>(Match3Keys.BattleShopOpen).value;
-    }
-
     /// <summary>Returns true when the player has explicitly paused the active battle.</summary>
     public static bool IsBattlePaused(ISndEntity anyEntity)
     {

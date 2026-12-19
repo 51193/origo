@@ -146,9 +146,6 @@ public static class BattleRules
     /// <summary>Returns true if <paramref name="stage" /> culminates in a Chapter Boss (Stages 3, 6, 9...).</summary>
     public static bool IsBossStage(int stage) => stage > 0 && stage % 3 == 0;
 
-    /// <summary>Compatibility alias for Boss stage check.</summary>
-    public static bool IsBossWave(int wave) => IsBossStage(wave);
-
     /// <summary>Returns (Chapter, SubStage) for a 1-based <paramref name="stage" />.</summary>
     public static (int Chapter, int SubStage) FormatStage(int stage)
     {
@@ -456,30 +453,6 @@ public static class BattleRules
         {
             if (enemies[i].Hp > best.Hp)
                 best = enemies[i];
-        }
-
-        return best;
-    }
-
-    /// <summary>Finds the enemy closest in 2D Euclidean space to <paramref name="originX" />, <paramref name="originY" />.</summary>
-    public static BattleEnemyState? FindNearestTo(List<BattleEnemyState> enemies, float originX, float originY)
-    {
-        ArgumentNullException.ThrowIfNull(enemies);
-        if (enemies.Count == 0)
-            return null;
-
-        var best = enemies[0];
-        var bestD2 = (best.PosX - originX) * (best.PosX - originX) + (best.PosY - originY) * (best.PosY - originY);
-        for (var i = 1; i < enemies.Count; i++)
-        {
-            var dx = enemies[i].PosX - originX;
-            var dy = enemies[i].PosY - originY;
-            var d2 = dx * dx + dy * dy;
-            if (d2 < bestD2)
-            {
-                bestD2 = d2;
-                best = enemies[i];
-            }
         }
 
         return best;

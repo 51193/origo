@@ -702,15 +702,6 @@ public partial class Match3EffectsController : Node
             var haloCol = new Color(0.72f, 0.86f, 1.0f, 0.36f * haloFade).Lerp(new Color(1.0f, 0.16f, 0.22f, 0.50f * haloFade), _eclipseBlend);
             _studyRig.WindowHaloMaterial.AlbedoColor = haloCol;
 
-            // Keep legacy flat quad beams silent in Forward+ (true VolumetricFog + shadowed WindowMoonSpotLight now carve real 3D god-rays!)
-            for (var i = 0; i < _studyRig.VolumetricBeamMaterials.Count; i++)
-            {
-                var mat = _studyRig.VolumetricBeamMaterials[i];
-                var col = mat.AlbedoColor;
-                col.A = 0f;
-                mat.AlbedoColor = col;
-            }
-
             // Animate 28 delicate window-shaft cathedral dust motes (silver-pearl at A0 -> glowing crimson cinders at A15!)
             if (GodotObject.IsInstanceValid(_studyRig.DustMoteMaterial))
             {

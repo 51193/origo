@@ -15,7 +15,6 @@ public static class BattleVfxLibrary
 {
     private static Shader? _characterShader;
     private static Shader? _backdropShader;
-    private static Shader? _cryptPortalShader;
     private static Shader? _holyPillarShader;
     private static Shader? _energyBoltShader;
     private static Shader? _curseOrbShader;
@@ -39,7 +38,6 @@ public static class BattleVfxLibrary
         Release(ref _flameQuad);
         Release(ref _characterShader);
         Release(ref _backdropShader);
-        Release(ref _cryptPortalShader);
         Release(ref _holyPillarShader);
         Release(ref _energyBoltShader);
         Release(ref _curseOrbShader);
@@ -88,12 +86,6 @@ public static class BattleVfxLibrary
             mat.SetShaderParameter("albedo_tex", tex);
         return mat;
     }
-
-    /// <summary>Returns the swirling crimson crypt portal veil shader material.</summary>
-    public static ShaderMaterial CreateCryptPortalMaterial() => new()
-    {
-        Shader = GetCryptPortalShader()
-    };
 
     /// <summary>Returns a scrolling sacred light-shaft shader material for Holy Smite pillars.</summary>
     public static ShaderMaterial CreateHolyPillarMaterial() => new()
@@ -454,31 +446,6 @@ void fragment() {
     ROUGHNESS = mix(0.62, 0.94, mortar_groove);
     SPECULAR = mix(0.32, 0.06, mortar_groove);
     EMISSION = base_col * 0.14;
-}
-"""
-    });
-
-    private static Shader GetCryptPortalShader() => GetOrCreate(ref _cryptPortalShader, static () => new Shader
-    {
-        Code = """
-shader_type spatial;
-render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
-
-void fragment() {
-    vec2 p = UV - vec2(0.5);
-    float r = length(p * vec2(1.3, 1.0));
-    float ang = atan(p.y, p.x);
-
-    float swirl = 0.5 + 0.5 * sin(ang * 3.0 - TIME * 2.8 + r * 14.0);
-    float core = exp(-r * r * 5.0);
-    float edge_fade = 1.0 - smoothstep(0.32, 0.52, r);
-
-    vec3 deep_crimson = vec3(0.36, 0.04, 0.12);
-    vec3 bright_blood = vec3(0.95, 0.16, 0.28);
-    vec3 col = mix(deep_crimson, bright_blood, swirl * 0.65 + core * 0.55);
-
-    ALBEDO = col * 1.25;
-    ALPHA = clamp((0.35 + swirl * 0.45 + core * 0.35) * edge_fade, 0.0, 0.88);
 }
 """
     });

@@ -33,7 +33,6 @@ public static class GemMeshLibrary
     private static Mesh? _colorRingPrimaryMesh;
     private static Mesh? _colorRingSecondaryMesh;
     private static Mesh? _selectionRingMesh;
-    private static Mesh? _curseCageMesh;
     private static Mesh? _shardMesh;
     private static readonly System.Collections.Generic.Dictionary<string, Texture2D?> _gemTextureCache = new(StringComparer.Ordinal);
 
@@ -52,7 +51,6 @@ public static class GemMeshLibrary
         Release(ref _colorRingPrimaryMesh);
         Release(ref _colorRingSecondaryMesh);
         Release(ref _selectionRingMesh);
-        Release(ref _curseCageMesh);
         Release(ref _shardMesh);
 
         ClearDictionary(_gemTextureCache);
@@ -146,9 +144,6 @@ public static class GemMeshLibrary
         RingSegments = 12
     });
 
-    /// <summary>Returns the crossed dark-violet cursed iron cage mesh for locked gems.</summary>
-    public static Mesh GetCurseCageMesh() => GetOrCreate(ref _curseCageMesh, BuildCurseCageMesh);
-
     /// <summary>Returns primary and secondary ornament meshes for a special tile.</summary>
     public static (Mesh? Primary, Mesh? Secondary) GetSpecialOrnamentMeshes(SpecialKind special) => special switch
     {
@@ -166,47 +161,6 @@ public static class GemMeshLibrary
             GetOrCreate(ref _colorRingSecondaryMesh, static () => new TorusMesh { InnerRadius = 0.48f, OuterRadius = 0.53f, Rings = 28, RingSegments = 10 })),
         _ => (null, null)
     };
-
-    /// <summary>Creates a polished PBR gemstone material with clearcoat and rim highlights.</summary>
-    public static StandardMaterial3D CreateGemMaterial(int colorIndex, SpecialKind special)
-    {
-        if (special == SpecialKind.ColorBomb)
-        {
-            return new StandardMaterial3D
-            {
-                AlbedoColor = new Color(0.58f, 0.46f, 0.24f),
-                Metallic = 0.80f,
-                Roughness = 0.26f,
-                ClearcoatEnabled = true,
-                Clearcoat = 0.65f,
-                ClearcoatRoughness = 0.14f,
-                RimEnabled = true,
-                Rim = 0.30f,
-                RimTint = 0.45f,
-                EmissionEnabled = true,
-                Emission = new Color(0.32f, 0.22f, 0.10f),
-                EmissionEnergyMultiplier = 0.16f
-            };
-        }
-
-        var baseColor = GetGemColor(colorIndex);
-        var isSpecial = special != SpecialKind.None;
-        return new StandardMaterial3D
-        {
-            AlbedoColor = baseColor,
-            Metallic = isSpecial ? 0.30f : 0.20f,
-            Roughness = isSpecial ? 0.15f : 0.18f,
-            ClearcoatEnabled = true,
-            Clearcoat = 0.72f,
-            ClearcoatRoughness = 0.12f,
-            RimEnabled = true,
-            Rim = 0.38f,
-            RimTint = 0.40f,
-            EmissionEnabled = true,
-            Emission = baseColor,
-            EmissionEnergyMultiplier = isSpecial ? 0.34f : 0.06f
-        };
-    }
 
     /// <summary>Creates an emissive metallic material for special tile ornaments.</summary>
     public static StandardMaterial3D CreateOrnamentMaterial(Color color, float emissionEnergy = 0.85f) => new()
@@ -808,21 +762,6 @@ public static class GemMeshLibrary
             AddArrowCone(st, dir * 0.34f, dir * 0.56f, 0.10f);
         }
 
-        return st.Commit();
-    }
-
-    /// <summary>Crossed cursed chains framing a locked gem on the front face.</summary>
-    private static ArrayMesh BuildCurseCageMesh()
-    {
-        var st = BeginMesh();
-        // Outer square prison bars
-        AddBox(st, new Vector3(0f, 0.42f, 0.34f), new Vector3(0.92f, 0.08f, 0.08f));
-        AddBox(st, new Vector3(0f, -0.42f, 0.34f), new Vector3(0.92f, 0.08f, 0.08f));
-        AddBox(st, new Vector3(0.42f, 0f, 0.34f), new Vector3(0.08f, 0.92f, 0.08f));
-        AddBox(st, new Vector3(-0.42f, 0f, 0.34f), new Vector3(0.08f, 0.92f, 0.08f));
-        // Central cross lock bars
-        AddBox(st, new Vector3(0f, 0f, 0.37f), new Vector3(0.86f, 0.07f, 0.07f));
-        AddBox(st, new Vector3(0f, 0f, 0.37f), new Vector3(0.07f, 0.86f, 0.07f));
         return st.Commit();
     }
 

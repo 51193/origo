@@ -19,7 +19,6 @@ public static class GothicStudySceneBuilder
         Node3D Root,
         ShaderMaterial WindowVistaShader,
         StandardMaterial3D WindowHaloMaterial,
-        List<StandardMaterial3D> VolumetricBeamMaterials,
         List<MeshInstance3D> WindowCurtains,
         List<MeshInstance3D> WindowShadowCasters,
         ShaderMaterial CurtainShader,
@@ -711,42 +710,7 @@ public static class GothicStudySceneBuilder
         };
         root.AddChild(windowMoonSpotLight);
 
-        // 7. Four Sculpted Volumetric Moonlight God-Rays streaming diagonally from the cathedral panes onto the shrouded desk!
-        var beamTex = CreateSoftBeamTexture();
-        var beamMats = new List<StandardMaterial3D>(4);
-        (Vector3 Pos, Vector2 Size, Vector3 RotDeg)[] shafts =
-        [
-            (new Vector3(centerX - 3.8f, 5.2f, 4.7f), new Vector2(6.6f, 19.5f), new Vector3(35f, 0f, -11f)),
-            (new Vector3(centerX - 0.5f, 4.6f, 4.3f), new Vector2(8.2f, 20.5f), new Vector3(36f, 0f, -7f)),
-            (new Vector3(centerX + 3.2f, 5.0f, 4.4f), new Vector2(7.0f, 19.5f), new Vector3(36f, 0f, -9f)),
-            (new Vector3(centerX + 6.4f, 5.6f, 4.6f), new Vector2(5.8f, 18.0f), new Vector3(35f, 0f, -13f))
-        ];
-        for (var i = 0; i < shafts.Length; i++)
-        {
-            var (pos, size, rot) = shafts[i];
-            var mat = new StandardMaterial3D
-            {
-                AlbedoTexture = beamTex,
-                AlbedoColor = new Color(0.72f, 0.88f, 1.0f, 0.135f),
-                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-                BlendMode = BaseMaterial3D.BlendModeEnum.Add,
-                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled,
-                CullMode = BaseMaterial3D.CullModeEnum.Disabled
-            };
-            beamMats.Add(mat);
-            root.AddChild(new MeshInstance3D
-            {
-                Name = $"StudyMoonShaft_{i}",
-                Mesh = new QuadMesh { Size = size },
-                MaterialOverride = mat,
-                Position = pos,
-                RotationDegrees = rot,
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
-            });
-        }
-
-        // 8. 28 Delicate Cathedral Dust / Scarlet Ember Motes strictly inside the elevated window light zone (ZERO bright specks over the dark front velvet!)
+        // 7. 28 Delicate Cathedral Dust / Scarlet Ember Motes strictly inside the elevated window light zone (ZERO bright specks over the dark front velvet!)
         var dustMat = new StandardMaterial3D
         {
             AlbedoTexture = CreateRadialSoftTexture(),
@@ -785,7 +749,7 @@ public static class GothicStudySceneBuilder
         }
 
         return new StudyChamberRig(
-            root, windowVistaShader, haloMat, beamMats, windowCurtains, windowShadowCasters, curtainShader, sconceLights, sconceFlames,
+            root, windowVistaShader, haloMat, windowCurtains, windowShadowCasters, curtainShader, sconceLights, sconceFlames,
             flameCoreMat, flameHaloMat, waxMat, seatedHearthLight, windowMoonSpotLight, indoorProbe, dustMotes, dustMat);
     }
 
@@ -3436,26 +3400,6 @@ public static class GothicStudySceneBuilder
                 var r2 = nx * nx + ny * ny;
                 var a = MathF.Exp(-4.2f * r2) * Math.Clamp(1f - MathF.Sqrt(r2), 0f, 1f);
                 img.SetPixel(x, y, new Color(1f, 1f, 1f, Math.Clamp(a, 0f, 1f)));
-            }
-        }
-
-        return ImageTexture.CreateFromImage(img);
-    }
-
-    private static ImageTexture CreateSoftBeamTexture()
-    {
-        const int w = 64;
-        const int h = 128;
-        var img = Image.CreateEmpty(w, h, false, Image.Format.Rgba8);
-        for (var y = 0; y < h; y++)
-        {
-            var v = y / (float)(h - 1);
-            var fy = MathF.Sin(v * MathF.PI) * MathF.Pow(1f - v * 0.55f, 1.3f);
-            for (var x = 0; x < w; x++)
-            {
-                var nx = (x / (float)(w - 1)) * 2f - 1f;
-                var fx = MathF.Exp(-3.6f * nx * nx) * Math.Clamp(1f - MathF.Pow(MathF.Abs(nx), 2.5f), 0f, 1f);
-                img.SetPixel(x, y, new Color(1f, 1f, 1f, Math.Clamp(fx * fy, 0f, 1f)));
             }
         }
 
