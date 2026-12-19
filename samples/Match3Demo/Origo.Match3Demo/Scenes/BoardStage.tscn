@@ -35,12 +35,19 @@ ssao_radius = 1.35
 ssao_intensity = 1.45
 ssao_power = 1.4
 glow_enabled = true
-glow_intensity = 0.26
-glow_strength = 0.48
-glow_bloom = 0.04
+glow_intensity = 0.34
+glow_strength = 0.56
+glow_bloom = 0.08
 glow_blend_mode = 0
-glow_hdr_threshold = 1.22
-glow_hdr_scale = 1.24
+glow_hdr_threshold = 1.06
+glow_hdr_scale = 1.18
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.06, 0.07, 0.13, 1)
+fog_light_energy = 0.72
+fog_density = 0.28
+fog_depth_begin = 29.0
+fog_depth_end = 56.0
 
 [node name="BoardStage" type="Node3D"]
 

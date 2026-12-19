@@ -15,7 +15,10 @@ public static class GothicCharacterFactory
     public sealed class ArenaStageHandles
     {
         public List<OmniLight3D> TorchLights { get; } = [];
+        public List<ShaderMaterial> BrazierFireMaterials { get; } = [];
+        public StandardMaterial3D? BrazierFloorPoolMaterial { get; set; }
         public StandardMaterial3D? SanctumWardMaterial { get; set; }
+        public ShaderMaterial? SanctumRuneShader { get; set; }
         public StandardMaterial3D? DividerGemMaterial { get; set; }
     }
 
@@ -46,8 +49,11 @@ public static class GothicCharacterFactory
     {
         public required Node3D Root { get; init; }
         public required Sprite3D Sprite { get; init; }
+        public required Node3D HpGroup { get; init; }
         public required MeshInstance3D HpFill { get; init; }
+        public ShaderMaterial? BossSigilShader { get; init; }
         public float HpBarY { get; init; }
+        public float HpBarWidth { get; init; }
         public float HpBarHalfWidth { get; init; }
         public float SwayStrength { get; init; }
         public Color BaseBurstColor { get; init; }
@@ -254,7 +260,7 @@ public static class GothicCharacterFactory
             Position = new Vector3(centerX, centerY, plazaZ + 0.01f)
         });
 
-        // Physical circular Gothic stone Sanctum Bastion rampart centered on the plaza (darkened slate-granite so defenders pop!)
+        // Physical circular Gothic stone Sanctum Bastion rampart centered on the plaza (carved slate-granite rosette visible beneath Hero — ZERO black void!)
         var bastionTex = LoadSpriteTexture("sanctum_bastion.png");
         if (bastionTex is not null)
         {
@@ -265,7 +271,7 @@ public static class GothicCharacterFactory
                 Texture = bastionTex,
                 PixelSize = bastionDiam / MathF.Max(1f, bastionTex.GetWidth()),
                 Position = new Vector3(centerX, centerY, plazaZ + 0.035f),
-                Modulate = new Color(0.13f, 0.13f, 0.18f),
+                Modulate = new Color(0.46f, 0.44f, 0.50f),
                 Shaded = false,
                 DoubleSided = true,
                 AlphaCut = SpriteBase3D.AlphaCutMode.Disabled,
@@ -274,7 +280,8 @@ public static class GothicCharacterFactory
             root.AddChild(bastionSprite);
         }
 
-        // Restrained antique-gold arcane ward perimeter (ZERO bright white-on-white glow soup drowning out defender silhouettes!)
+        // Restrained antique-gold arcane ward perimeter + rotating inlaid Gothic astronomical rune circle
+        // (ZERO bright white-on-white glow soup drowning out defender silhouettes!)
         var wardVisualR = wardRadiusWorld * 1.98f;
         var wardMat = new StandardMaterial3D
         {
@@ -298,6 +305,16 @@ public static class GothicCharacterFactory
             MaterialOverride = wardMat,
             Position = new Vector3(centerX, centerY, plazaZ + 0.045f),
             RotationDegrees = new Vector3(90f, 0f, 0f)
+        });
+        var runeMat = CreateSanctumRuneShaderMaterial();
+        handles.SanctumRuneShader = runeMat;
+        root.AddChild(new MeshInstance3D
+        {
+            Name = "SanctumArcaneRuneCircle",
+            Mesh = new QuadMesh { Size = new Vector2(wardVisualR * 2.50f, wardVisualR * 2.50f) },
+            MaterialOverride = runeMat,
+            Position = new Vector3(centerX, centerY, plazaZ + 0.041f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
 
         // 4 corner Gothic iron braziers aligned dead-center onto the 4 painted floor braziers (0.381 * plazaSize!)
@@ -354,19 +371,22 @@ public static class GothicCharacterFactory
         var (idleFile, actionFile, pixelSize, yOffset, sway, muzzle, ringColor, heraldryTint) = state.Id switch
         {
             "merc_paladin" => ("merc_paladin.png", "merc_paladin_action.png", 0.0040f, 0.25f, 0.26f, new Vector3(0.24f, 0.26f, 0.09f), new Color(1.0f, 0.36f, 0.02f), new Vector3(1.13f, 0.93f, 0.72f)),
-            "merc_crossbow" => ("merc_crossbow.png", "merc_crossbow_action.png", 0.0039f, 0.25f, 0.36f, new Vector3(0.26f, 0.26f, 0.09f), new Color(0.14f, 0.50f, 0.94f), new Vector3(0.82f, 0.94f, 1.14f)),
+            "merc_crossbow" => ("merc_crossbow.png", "merc_crossbow_action.png", 0.0040f, 0.25f, 0.36f, new Vector3(0.26f, 0.26f, 0.09f), new Color(0.22f, 0.66f, 1.00f), new Vector3(0.98f, 1.12f, 1.32f)),
             "merc_nun" => ("merc_nun.png", "merc_nun_action.png", 0.0039f, 0.25f, 0.50f, new Vector3(0.24f, 0.27f, 0.09f), new Color(0.10f, 0.76f, 0.34f), new Vector3(0.82f, 1.10f, 0.90f)),
             _ => ("merc_whip.png", "merc_whip_action.png", 0.0044f, 0.25f, 0.42f, new Vector3(0.28f, 0.25f, 0.09f), new Color(0.88f, 0.18f, 0.26f), new Vector3(1.14f, 0.84f, 0.86f))
         };
 
         var root = new Node3D { Name = $"Merc_{state.Id}_{index}" };
-        AddFigurinePedestal(root, radius: 0.36f, ringColor, isHero: false);
-        var sprite = CreateHd2DSprite(idleFile, pixelSize * 1.16f, yOffset, seed: 0.23f * (index + 1), swayStrength: sway, out var idleMat);
-        // Subtle hand-painted Gothic miniature pigment separation + crisp class rim (tactile tabletop figurines, ZERO ghostly pastel flood!)
-        sprite.SetInstanceShaderParameter("heraldry_tint", heraldryTint);
-        sprite.SetInstanceShaderParameter("outline_color", new Vector3(ringColor.R, ringColor.G, ringColor.B));
-        sprite.SetInstanceShaderParameter("outline_strength", 0.24f);
-        sprite.SetInstanceShaderParameter("ally_boost", 0.20f);
+        AddFigurinePedestal(root, radius: 0.37f, ringColor, isHero: false);
+        var sprite = CreateHd2DSprite(idleFile, pixelSize * 1.18f, yOffset, seed: 0.23f * (index + 1), swayStrength: sway, out var idleMat);
+        // Distinct heraldic miniature pigment + luminous rim so defenders ALWAYS pop crisply above dark undead hordes!
+        sprite.SetInstanceShaderParameter("heraldry_tint", heraldryTint * 1.08f);
+        sprite.SetInstanceShaderParameter("outline_color", new Vector3(
+            Mathf.Lerp(ringColor.R, 1.0f, 0.28f),
+            Mathf.Lerp(ringColor.G, 0.96f, 0.28f),
+            Mathf.Lerp(ringColor.B, 0.88f, 0.28f)));
+        sprite.SetInstanceShaderParameter("outline_strength", 0.34f);
+        sprite.SetInstanceShaderParameter("ally_boost", 0.42f);
         var actionTex = LoadSpriteTexture(actionFile);
         var actionMat = actionTex is not null
             ? BattleVfxLibrary.GetCharacterShaderMaterial(actionFile, actionTex)
@@ -391,44 +411,60 @@ public static class GothicCharacterFactory
         ArgumentNullException.ThrowIfNull(state);
         var (fileName, pixelSize, yOffset, hpBarY, barWidth, sway, burstColor) = state.Kind switch
         {
-            BattleEnemyKind.Orc => ("enemy_noble.png", 0.0062f, 0.32f, 0.80f, 0.58f, 0.45f, new Color(0.78f, 0.10f, 0.18f)),
-            BattleEnemyKind.Banshee => ("enemy_banshee.png", 0.0068f, 0.36f, 0.88f, 0.64f, 1.00f, new Color(0.72f, 0.28f, 0.96f)),
-            BattleEnemyKind.Golem => ("enemy_gargoyle.png", 0.0074f, 0.42f, 0.96f, 0.72f, 0.22f, new Color(0.92f, 0.18f, 0.24f)),
+            BattleEnemyKind.Orc => ("enemy_noble.png", 0.0060f, 0.31f, 0.78f, state.IsElite ? 0.56f : 0.40f, 0.45f, new Color(0.78f, 0.10f, 0.18f)),
+            BattleEnemyKind.Banshee => ("enemy_banshee.png", 0.0066f, 0.35f, 0.84f, state.IsElite ? 0.58f : 0.44f, 1.00f, new Color(0.72f, 0.28f, 0.96f)),
+            BattleEnemyKind.Golem => ("enemy_gargoyle.png", 0.0072f, 0.40f, 0.90f, state.IsElite ? 0.62f : 0.50f, 0.22f, new Color(0.92f, 0.18f, 0.24f)),
             BattleEnemyKind.Boss => state.BossVariant switch
             {
-                1 => ("enemy_gargoyle.png", 0.0086f, 0.52f, 1.18f, 0.94f, 0.35f, new Color(0.96f, 0.26f, 0.20f)),
-                2 => ("boss_archbishop.png", 0.0074f, 0.52f, 1.18f, 0.96f, 0.80f, new Color(0.98f, 0.16f, 0.34f)),
-                _ => ("boss_dracula.png", 0.0084f, 0.56f, 1.24f, 1.00f, 0.80f, new Color(1f, 0.22f, 0.28f))
+                1 => ("enemy_gargoyle.png", 0.0098f, 0.54f, 1.24f, 1.04f, 0.35f, new Color(0.96f, 0.26f, 0.20f)),
+                2 => ("boss_archbishop.png", 0.0086f, 0.54f, 1.24f, 1.04f, 0.80f, new Color(0.98f, 0.16f, 0.34f)),
+                _ => ("boss_dracula.png", 0.0098f, 0.58f, 1.30f, 1.08f, 0.80f, new Color(1f, 0.22f, 0.28f))
             },
-            _ => ("enemy_bat.png", 0.0052f, 0.26f, 0.76f, 0.48f, 1.00f, new Color(0.66f, 0.14f, 0.26f))
+            _ => ("enemy_bat.png", 0.0042f, 0.22f, 0.60f, 0.32f, 1.00f, new Color(0.66f, 0.14f, 0.26f))
         };
 
         var root = new Node3D { Name = $"Enemy_{state.Kind}_{state.Id}" };
-        // Consistent unmistakable crimson hostility base ring across ALL non-boss enemies (including Banshees & Golems!)
-        var enemyRim = new Color(0.96f, 0.16f, 0.24f);
-        var pedestalRadius = state.IsBoss ? 0.48f : (state.Kind == BattleEnemyKind.Goblin ? 0.24f : 0.30f);
+        // Unmistakable focal hierarchy: Boss = imperial molten-gold/crimson pedestal + occult floor sigil; Elites = crisp crimson; Fodder bats = subdued dark rim!
+        var isFodderBat = !state.IsBoss && !state.IsElite && state.Kind == BattleEnemyKind.Goblin;
+        var enemyRim = state.IsBoss
+            ? new Color(1.0f, 0.76f, 0.22f)
+            : (isFodderBat ? new Color(0.62f, 0.10f, 0.16f) : new Color(0.94f, 0.16f, 0.24f));
+        var pedestalRadius = state.IsBoss ? 0.58f : (isFodderBat ? 0.19f : 0.29f);
         AddFigurinePedestal(root, radius: pedestalRadius, enemyRim, isHero: false, isEnemy: true);
         var seed = (float)((state.Id * 19) % 31) / 31f;
         var sprite = CreateHd2DSprite(fileName, pixelSize, yOffset, seed, sway, out _);
-        // Refined painterly crimson hostility bevel separating undead miniatures cleanly without bright sticker borders!
-        sprite.SetInstanceShaderParameter("outline_color", new Vector3(0.92f, 0.28f, 0.32f));
-        sprite.SetInstanceShaderParameter("outline_strength", state.IsBoss ? 0.26f : 0.16f);
-        root.AddChild(sprite);
-
         if (state.IsBoss)
         {
+            sprite.SetInstanceShaderParameter("heraldry_tint", new Vector3(1.24f, 1.08f, 0.96f));
+            sprite.SetInstanceShaderParameter("outline_color", new Vector3(1.0f, 0.80f, 0.26f));
+            sprite.SetInstanceShaderParameter("outline_strength", 0.38f);
+            sprite.SetInstanceShaderParameter("ally_boost", 0.32f);
+        }
+        else if (isFodderBat)
+        {
+            sprite.SetInstanceShaderParameter("heraldry_tint", new Vector3(0.74f, 0.68f, 0.82f));
+            sprite.SetInstanceShaderParameter("outline_color", new Vector3(0.88f, 0.24f, 0.28f));
+            sprite.SetInstanceShaderParameter("outline_strength", 0.09f);
+        }
+        else
+        {
+            sprite.SetInstanceShaderParameter("outline_color", new Vector3(0.92f, 0.26f, 0.30f));
+            sprite.SetInstanceShaderParameter("outline_strength", 0.18f);
+        }
+        root.AddChild(sprite);
+
+        ShaderMaterial? bossSigilShader = null;
+        if (state.IsBoss)
+        {
+            // Commanding imperial blood-gold occult ground sigil isolating the Stage Boss effortlessly from surrounding swarms!
+            bossSigilShader = CreateBossOccultSigilMaterial();
             root.AddChild(new MeshInstance3D
             {
-                Mesh = new TorusMesh { InnerRadius = 0.34f, OuterRadius = 0.42f, Rings = 24, RingSegments = 10 },
-                MaterialOverride = new StandardMaterial3D
-                {
-                    AlbedoColor = new Color(0.95f, 0.14f, 0.20f),
-                    EmissionEnabled = true,
-                    Emission = new Color(0.95f, 0.12f, 0.18f),
-                    EmissionEnergyMultiplier = 0.90f
-                },
-                Position = new Vector3(0f, -0.02f, -0.02f),
-                RotationDegrees = new Vector3(90f, 0f, 0f)
+                Name = "BossOccultSigil",
+                Mesh = new QuadMesh { Size = new Vector2(2.15f, 2.15f) },
+                MaterialOverride = bossSigilShader,
+                Position = new Vector3(0f, 0.02f, -0.022f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             });
         }
         else if (state.IsElite)
@@ -449,14 +485,17 @@ public static class GothicCharacterFactory
             });
         }
 
-        // Unified crimson enemy HP bars (reserving gold HP bars exclusively for Stage Bosses for instant friend-vs-foe readability!)
-        var hpFill = AddHpBar(root, hpBarY, barWidth, state.IsBoss);
+        // Compact HP bars (slimmer for fodder; Boss uses dedicated ornate top-of-plaza Boss Bar!)
+        var (hpGroup, hpFill) = AddHpBar(root, hpBarY, barWidth, state.IsBoss, state.IsElite);
         return new EnemyRig
         {
             Root = root,
             Sprite = sprite,
+            HpGroup = hpGroup,
             HpFill = hpFill,
+            BossSigilShader = bossSigilShader,
             HpBarY = hpBarY,
+            HpBarWidth = barWidth,
             HpBarHalfWidth = (barWidth - 0.03f) * 0.5f,
             SwayStrength = sway,
             BaseBurstColor = burstColor
@@ -580,16 +619,31 @@ public static class GothicCharacterFactory
         root.AddChild(new MeshInstance3D
         {
             Name = "MiniatureClassRing",
-            Mesh = new TorusMesh { InnerRadius = radius * (isMerc ? 0.80f : 0.80f), OuterRadius = radius * (isMerc ? 0.98f : 1.00f), Rings = 22, RingSegments = 8 },
+            Mesh = new TorusMesh { InnerRadius = radius * 0.80f, OuterRadius = radius * (isMerc ? 0.99f : 1.00f), Rings = 22, RingSegments = 8 },
             MaterialOverride = ringMat,
             Position = new Vector3(0f, -0.02f, 0.018f),
             RotationDegrees = new Vector3(90f, 0f, 0f)
         });
+        if (!isEnemy)
+        {
+            // Sacred ivory-gold inner fillet ring exclusively on Hero & Mercenaries for instant friend-vs-foe pedestal differentiation!
+            root.AddChild(new MeshInstance3D
+            {
+                Name = "AllySacredInnerFillet",
+                Mesh = new TorusMesh { InnerRadius = radius * 0.62f, OuterRadius = radius * 0.69f, Rings = 20, RingSegments = 6 },
+                MaterialOverride = new StandardMaterial3D
+                {
+                    AlbedoColor = new Color(0.98f, 0.90f, 0.64f),
+                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
+                },
+                Position = new Vector3(0f, -0.02f, 0.022f),
+                RotationDegrees = new Vector3(90f, 0f, 0f)
+            });
+        }
     }
 
     private static StandardMaterial3D? _brazierIronMat;
     private static StandardMaterial3D? _brazierEmberMat;
-    private static StandardMaterial3D? _brazierFlameCoreMat;
     private static StandardMaterial3D? _brazierGlowPoolMat;
 
     private static void AddCornerBrazier(Node3D root, Vector3 pos, ArenaStageHandles handles, float yawDeg = 0f)
@@ -608,24 +662,16 @@ public static class GothicCharacterFactory
             Emission = new Color(0.92f, 0.24f, 0.03f),
             EmissionEnergyMultiplier = 0.95f
         };
-        _brazierFlameCoreMat ??= new StandardMaterial3D
-        {
-            AlbedoTexture = CreateRadialGlowTexture(),
-            AlbedoColor = new Color(1.0f, 0.52f, 0.10f, 0.88f),
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            BlendMode = BaseMaterial3D.BlendModeEnum.Add,
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
-        };
         _brazierGlowPoolMat ??= new StandardMaterial3D
         {
             AlbedoTexture = CreateRadialGlowTexture(),
-            AlbedoColor = new Color(1.0f, 0.42f, 0.10f, 0.36f),
+            AlbedoColor = new Color(1.0f, 0.42f, 0.10f, 0.42f),
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             BlendMode = BaseMaterial3D.BlendModeEnum.Add,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
         };
+        handles.BrazierFloorPoolMaterial ??= _brazierGlowPoolMat;
 
         // Sculpted 3D wrought-iron Gothic 4-prong brazier firebowl with unique per-corner flame yaw (eliminates cloned flame orientation in 06!)
         var bRoot = new Node3D { Name = "CornerBrazier3D", Position = pos, RotationDegrees = new Vector3(0f, 0f, yawDeg) };
@@ -634,7 +680,7 @@ public static class GothicCharacterFactory
         // Wide warm orange firelight pool cast softly onto the surrounding stone cobblestones!
         bRoot.AddChild(new MeshInstance3D
         {
-            Mesh = new QuadMesh { Size = new Vector2(3.30f, 3.30f) },
+            Mesh = new QuadMesh { Size = new Vector2(3.65f, 3.65f) },
             MaterialOverride = _brazierGlowPoolMat,
             Position = new Vector3(0f, 0f, -0.025f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
@@ -692,52 +738,29 @@ public static class GothicCharacterFactory
                 RotationDegrees = new Vector3(c * 24f, c * 37f, c * 52f)
             });
         }
-        // Asymmetric multi-tongue 3D fire crown (warm amber outer plumes + bright inner tongues — NEVER flat concentric yellow bullseye!)
-        var flameOuterTongueMat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.98f, 0.34f, 0.05f, 0.78f),
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            BlendMode = BaseMaterial3D.BlendModeEnum.Add,
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
-        };
-        var flameInnerTongueMat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(1.0f, 0.84f, 0.32f, 0.86f),
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            BlendMode = BaseMaterial3D.BlendModeEnum.Add,
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
-        };
+        // Procedural animated multi-layer GLSL Gothic fire canopy (swirling top-down core + crossed licking flame sheets!)
+        var fireShaderMat = CreateBrazierFireShaderMaterial(yawDeg * 0.13f);
+        handles.BrazierFireMaterials.Add(fireShaderMat);
         bRoot.AddChild(new MeshInstance3D
         {
-            Mesh = new QuadMesh { Size = new Vector2(0.76f, 0.76f) },
-            MaterialOverride = _brazierFlameCoreMat,
-            Position = new Vector3(0f, 0f, 0.31f),
+            Name = "BrazierFireCanopyTop",
+            Mesh = new QuadMesh { Size = new Vector2(0.88f, 0.88f) },
+            MaterialOverride = fireShaderMat,
+            Position = new Vector3(0f, 0f, 0.34f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
-        for (var p = 0; p < 4; p++)
+        for (var sheet = 0; sheet < 2; sheet++)
         {
-            var deg = p * 90f + 22f + (p % 2) * 14f;
-            var rad = Mathf.DegToRad(deg);
-            var hScale = p == 0 ? 1.18f : (0.86f + (p % 2) * 0.18f);
             bRoot.AddChild(new MeshInstance3D
             {
-                Mesh = new CylinderMesh { TopRadius = 0.008f, BottomRadius = 0.11f, Height = 0.38f * hScale, RadialSegments = 8 },
-                MaterialOverride = flameOuterTongueMat,
-                Position = new Vector3(Mathf.Cos(rad) * 0.11f, Mathf.Sin(rad) * 0.11f, 0.38f + 0.06f * hScale),
-                RotationDegrees = new Vector3(90f + Mathf.Sin(rad) * 18f, Mathf.Cos(rad) * -18f, deg),
+                Name = $"BrazierFireSheet_{sheet}",
+                Mesh = new QuadMesh { Size = new Vector2(0.70f, 0.72f) },
+                MaterialOverride = fireShaderMat,
+                Position = new Vector3(0f, 0f, 0.44f),
+                RotationDegrees = new Vector3(58f, 0f, sheet * 90f + 28f),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             });
         }
-        bRoot.AddChild(new MeshInstance3D
-        {
-            Mesh = new CylinderMesh { TopRadius = 0.005f, BottomRadius = 0.085f, Height = 0.32f, RadialSegments = 8 },
-            MaterialOverride = flameInnerTongueMat,
-            Position = new Vector3(-0.02f, 0.02f, 0.41f),
-            RotationDegrees = new Vector3(84f, 8f, 15f),
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
-        });
 
         var fire = BattleVfxLibrary.CreateTorchFireParticles();
         fire.Position = new Vector3(0f, 0f, 0.33f);
@@ -756,9 +779,9 @@ public static class GothicCharacterFactory
         handles.TorchLights.Add(light);
     }
 
-    private static MeshInstance3D AddHpBar(Node3D root, float y, float width, bool isBoss)
+    private static (Node3D HpGroup, MeshInstance3D HpFill) AddHpBar(Node3D root, float y, float width, bool isBoss, bool isElite)
     {
-        var height = isBoss ? 0.145f : 0.115f;
+        var height = isBoss ? 0.145f : (isElite ? 0.105f : 0.078f);
         // Elevated Z above every combat sprite (Z=0.06) while keeping hardware depth testing enabled so the velvet shroud & open box door still occlude cleanly!
         var hpShadowMat = new StandardMaterial3D
         {
@@ -769,12 +792,12 @@ public static class GothicCharacterFactory
         };
         var hpRimMat = new StandardMaterial3D
         {
-            AlbedoColor = new Color(0.54f, 0.40f, 0.18f),
+            AlbedoColor = isElite ? new Color(0.76f, 0.58f, 0.26f) : new Color(0.48f, 0.34f, 0.16f),
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
         };
         var hpCapMat = new StandardMaterial3D
         {
-            AlbedoColor = new Color(0.76f, 0.58f, 0.26f),
+            AlbedoColor = new Color(0.84f, 0.66f, 0.30f),
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
         };
         var hpBgMat = new StandardMaterial3D
@@ -784,54 +807,145 @@ public static class GothicCharacterFactory
         };
         var hpFillMat = new StandardMaterial3D
         {
-            AlbedoColor = isBoss ? new Color(1.0f, 0.72f, 0.14f) : new Color(0.88f, 0.16f, 0.22f),
+            AlbedoColor = isBoss ? new Color(1.0f, 0.72f, 0.14f) : (isElite ? new Color(0.95f, 0.18f, 0.22f) : new Color(0.80f, 0.14f, 0.20f)),
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
         };
 
-        // Coplanar thin QuadMesh layers (Z=0.560..0.566) eliminate vertical parallax rim shift across lower-arena enemies so EVERY bar reads identically crisp crimson-in-bronze!
-        var hpGroup = new Node3D { Name = "HpBarGroup" };
+        // Coplanar thin QuadMesh layers positioned relative to HpBarGroup so BattleArenaRenderer can cleanly de-overlap bars!
+        var hpGroup = new Node3D { Name = "HpBarGroup", Position = new Vector3(0f, y, 0.560f) };
         root.AddChild(hpGroup);
         hpGroup.AddChild(new MeshInstance3D
         {
-            Mesh = new QuadMesh { Size = new Vector2(width + 0.14f, height + 0.10f) },
+            Mesh = new QuadMesh { Size = new Vector2(width + 0.12f, height + 0.08f) },
             MaterialOverride = hpShadowMat,
-            Position = new Vector3(0f, y - 0.012f, 0.556f),
+            Position = new Vector3(0f, -0.010f, -0.004f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
         hpGroup.AddChild(new MeshInstance3D
         {
-            Mesh = new QuadMesh { Size = new Vector2(width + 0.05f, height + 0.045f) },
+            Mesh = new QuadMesh { Size = new Vector2(width + 0.045f, height + 0.038f) },
             MaterialOverride = hpRimMat,
-            Position = new Vector3(0f, y, 0.560f),
+            Position = new Vector3(0f, 0f, 0.000f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
-        foreach (var capSign in new[] { -1f, 1f })
+        if (isBoss || isElite)
         {
-            hpGroup.AddChild(new MeshInstance3D
+            foreach (var capSign in new[] { -1f, 1f })
             {
-                Mesh = new QuadMesh { Size = new Vector2(0.055f, height + 0.065f) },
-                MaterialOverride = hpCapMat,
-                Position = new Vector3(capSign * (width * 0.5f + 0.022f), y, 0.562f),
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
-            });
+                hpGroup.AddChild(new MeshInstance3D
+                {
+                    Mesh = new QuadMesh { Size = new Vector2(0.048f, height + 0.055f) },
+                    MaterialOverride = hpCapMat,
+                    Position = new Vector3(capSign * (width * 0.5f + 0.020f), 0f, 0.002f),
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+                });
+            }
         }
 
         hpGroup.AddChild(new MeshInstance3D
         {
             Mesh = new QuadMesh { Size = new Vector2(width, height) },
             MaterialOverride = hpBgMat,
-            Position = new Vector3(0f, y, 0.564f),
+            Position = new Vector3(0f, 0f, 0.004f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
         var hpFill = new MeshInstance3D
         {
-            Mesh = new QuadMesh { Size = new Vector2(width - 0.03f, height - 0.025f) },
+            Mesh = new QuadMesh { Size = new Vector2(width - 0.03f, height - 0.022f) },
             MaterialOverride = hpFillMat,
-            Position = new Vector3(0f, y, 0.566f),
+            Position = new Vector3(0f, 0f, 0.006f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         };
         hpGroup.AddChild(hpFill);
-        return hpFill;
+        return (hpGroup, hpFill);
+    }
+
+    private static Shader? _bossSigilShader;
+    private static Shader? _chromaticWardShader;
+
+    /// <summary>Creates a rotating imperial blood-gold occult ground sigil shader isolating Stage Bosses cleanly from hordes.</summary>
+    public static ShaderMaterial CreateBossOccultSigilMaterial()
+    {
+        _bossSigilShader ??= new Shader
+        {
+            Code = """
+            shader_type spatial;
+            render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
+
+            uniform float u_time = 0.0;
+
+            void fragment() {
+                vec2 p = (UV - vec2(0.5)) * 2.0;
+                float r = length(p);
+                float ang = atan(p.y, p.x);
+
+                // Dark obsidian shadow base disc giving Boss massive figure-ground separation from red bats
+                float dark_disc = smoothstep(0.96, 0.34, r) * 0.72;
+
+                // Outer golden cathedral eclipse ring + 6-point rotating imperial occult star
+                float outer_ring = smoothstep(0.036, 0.008, abs(r - 0.76));
+                float inner_ring = smoothstep(0.026, 0.006, abs(r - 0.52));
+                float a1 = ang + u_time * 0.42;
+                float a2 = -ang + u_time * 0.28;
+                float hex_star = smoothstep(0.055, 0.012, abs(r - (0.62 + 0.12 * cos(a1 * 6.0))));
+                float crown_ticks = smoothstep(0.55, 0.94, cos(a2 * 12.0)) * smoothstep(0.05, 0.01, abs(r - 0.84));
+                float crimson_corona = smoothstep(0.98, 0.62, r) * smoothstep(0.40, 0.76, r) * 0.42;
+
+                float gold_ink = clamp(outer_ring * 0.95 + inner_ring * 0.70 + hex_star * 0.68 + crown_ticks * 0.82, 0.0, 1.0);
+                float pulse = 0.86 + 0.14 * sin(u_time * 3.8);
+
+                vec3 col = vec3(0.02, 0.005, 0.012);
+                col = mix(col, vec3(0.76, 0.08, 0.12), crimson_corona);
+                col = mix(col, vec3(1.0, 0.80, 0.28) * (1.10 * pulse), gold_ink);
+
+                float alpha = clamp(max(dark_disc, max(crimson_corona * 0.85, gold_ink * 0.95)), 0.0, 0.96)
+                            * smoothstep(1.0, 0.88, r);
+                ALBEDO = col;
+                ALPHA = alpha;
+            }
+            """
+        };
+        return new ShaderMaterial { Shader = _bossSigilShader };
+    }
+
+    /// <summary>Creates a soft translucent faceted elemental rune ward dome for A13 Chromatic Ward Elites (zero wireframe tangle!).</summary>
+    public static ShaderMaterial CreateChromaticWardShaderMaterial(Color wardColor)
+    {
+        _chromaticWardShader ??= new Shader
+        {
+            Code = """
+            shader_type spatial;
+            render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
+
+            uniform vec3 u_color = vec3(1.0, 0.25, 0.25);
+            uniform float u_time = 0.0;
+            uniform float u_strength = 1.0;
+
+            void fragment() {
+                vec2 p = (UV - vec2(0.5)) * 2.0;
+                float ang = atan(p.y, p.x) + u_time * 0.55;
+                // Gentle softly-rounded hexagonal prism distance (distinct from circular ally rings, never sharp wireframe clutter!)
+                float sector = mod(ang + 3.14159265, 1.04719755) - 0.52359877;
+                float hex_r = length(p) * cos(sector) / 0.8660254;
+
+                float rim_band = smoothstep(0.11, 0.015, abs(hex_r - 0.78));
+                float inner_veil = smoothstep(0.82, 0.25, hex_r) * 0.14;
+                float vertex_gems = smoothstep(0.78, 0.98, cos(ang * 6.0)) * smoothstep(0.12, 0.02, abs(hex_r - 0.80));
+
+                float pulse = 0.88 + 0.12 * sin(u_time * 4.2);
+                vec3 bright_edge = mix(u_color, vec3(1.0, 0.98, 0.95), 0.38);
+                vec3 col = mix(u_color, bright_edge, clamp(rim_band * 0.65 + vertex_gems * 0.95, 0.0, 1.0)) * pulse;
+                float alpha = clamp((rim_band * 0.54 + inner_veil + vertex_gems * 0.62) * u_strength, 0.0, 0.78)
+                            * smoothstep(0.96, 0.82, hex_r);
+                ALBEDO = col;
+                ALPHA = alpha;
+            }
+            """
+        };
+        var mat = new ShaderMaterial { Shader = _chromaticWardShader };
+        mat.SetShaderParameter("u_color", new Vector3(wardColor.R, wardColor.G, wardColor.B));
+        mat.SetShaderParameter("u_strength", 1.0f);
+        return mat;
     }
 
     /// <summary>
@@ -1096,7 +1210,18 @@ public static class GothicCharacterFactory
             }
         }
 
-        // 1a. Sculpted AAA Gothic study props resting directly on the slate table outside the wooden box
+        // 1a. Subtle recessed tarnished antique-brass scholar's desk-mat perimeter framing the collector's box (clean generous margin, ZERO stray corner pokes in 06!)
+        var deskInlayMat = CreatePbrMaterial("pbr_bronze", new Color(0.46f, 0.36f, 0.20f), metallic: 0.38f, roughness: 0.78f, normalScale: 0.30f, uvScale: 0.45f, specular: 0.14f);
+        const float inlayW = 28.6f;
+        const float inlayH = 15.8f;
+        const float inlayLine = 0.075f;
+        var inlayZ = deskTopZ + 0.008f;
+        boxRoot.AddChild(new MeshInstance3D { Name = "DeskBrassInlayTop", Mesh = new BoxMesh { Size = new Vector3(inlayW, inlayLine, 0.014f) }, MaterialOverride = deskInlayMat, Position = new Vector3(centerX, centerY + inlayH * 0.5f, inlayZ), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        boxRoot.AddChild(new MeshInstance3D { Name = "DeskBrassInlayBot", Mesh = new BoxMesh { Size = new Vector3(inlayW, inlayLine, 0.014f) }, MaterialOverride = deskInlayMat, Position = new Vector3(centerX, centerY - inlayH * 0.5f, inlayZ), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        boxRoot.AddChild(new MeshInstance3D { Name = "DeskBrassInlayLeft", Mesh = new BoxMesh { Size = new Vector3(inlayLine, inlayH, 0.014f) }, MaterialOverride = deskInlayMat, Position = new Vector3(centerX - inlayW * 0.5f, centerY, inlayZ), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        boxRoot.AddChild(new MeshInstance3D { Name = "DeskBrassInlayRight", Mesh = new BoxMesh { Size = new Vector3(inlayLine, inlayH, 0.014f) }, MaterialOverride = deskInlayMat, Position = new Vector3(centerX + inlayW * 0.5f, centerY, inlayZ), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+
+        // 1b. Sculpted AAA Gothic study props resting directly on the slate table outside the wooden box
         BuildStudyTableProps(boxRoot, deskTopZ, bronzeMat);
 
         // 1b. Rich wide penumbra Contact Ambient Occlusion (AO) grounding the collector's box solidly onto the desk in 05 & 06!
@@ -1177,6 +1302,77 @@ public static class GothicCharacterFactory
             MaterialOverride = bronzeMat,
             Position = new Vector3(centerX, centerY + 5.42f, topZ - 0.14f)
         });
+        // Three sculpted antique-brass museum gallery picture lamps seated visibly beneath the upper cornice + soft warm golden light cones (NO white IKEA LED strips!)
+        var lampBulbMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(1.0f, 0.78f, 0.36f),
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            EmissionEnabled = true,
+            Emission = new Color(1.0f, 0.68f, 0.26f),
+            EmissionEnergyMultiplier = 1.15f
+        };
+        var lampConeMat = new StandardMaterial3D
+        {
+            AlbedoTexture = CreateFeatheredBeamTexture(),
+            AlbedoColor = new Color(1.0f, 0.76f, 0.36f, 0.15f),
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled,
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled
+        };
+        var lampBrassMat = CreatePbrMaterial("pbr_bronze", new Color(0.90f, 0.74f, 0.40f), metallic: 0.66f, roughness: 0.40f, normalScale: 0.35f, uvScale: 0.55f, specular: 0.32f);
+        float[] galleryLampXs = [1.69f, 7.59f, 13.49f];
+        for (var li = 0; li < galleryLampXs.Length; li++)
+        {
+            var lx = galleryLampXs[li];
+            var lampRoot = new Node3D
+            {
+                Name = $"ShopGalleryLamp_{li}",
+                Position = new Vector3(lx, centerY + 5.02f, topZ - 0.64f)
+            };
+            boxRoot.AddChild(lampRoot);
+            // Sculpted horizontal antique-brass cylindrical lamp shade hood + turned end-cap finials
+            lampRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = 0.16f, BottomRadius = 0.16f, Height = 2.45f, RadialSegments = 16 },
+                MaterialOverride = lampBrassMat,
+                RotationDegrees = new Vector3(0f, 0f, 90f)
+            });
+            foreach (var capSign in new[] { -1f, 1f })
+            {
+                lampRoot.AddChild(new MeshInstance3D
+                {
+                    Mesh = new SphereMesh { Radius = 0.15f, Height = 0.30f, RadialSegments = 10, Rings = 6 },
+                    MaterialOverride = lampBrassMat,
+                    Position = new Vector3(capSign * 1.25f, 0f, 0f)
+                });
+                // Twin curved mounting stems anchoring the hood cleanly into the top mahogany cornice wall
+                lampRoot.AddChild(new MeshInstance3D
+                {
+                    Mesh = new CylinderMesh { TopRadius = 0.045f, BottomRadius = 0.055f, Height = 0.44f, RadialSegments = 8 },
+                    MaterialOverride = lampBrassMat,
+                    Position = new Vector3(capSign * 0.72f, 0.22f, 0.14f),
+                    RotationDegrees = new Vector3(32f, 0f, 0f)
+                });
+            }
+            // Warm glowing antique-amber diffuser bar nestled beneath the brass hood
+            lampRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = new BoxMesh { Size = new Vector3(2.04f, 0.07f, 0.09f) },
+                MaterialOverride = lampBulbMat,
+                Position = new Vector3(0f, -0.11f, -0.05f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            });
+            // Subtle feathered warm golden spotlight cone descending gently onto the velvet shelves below!
+            lampRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = new QuadMesh { Size = new Vector2(4.4f, 3.6f) },
+                MaterialOverride = lampConeMat,
+                Position = new Vector3(0f, -1.75f, -0.85f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            });
+        }
         // Three sculpted lower apothecary drawers with warm burnished-brass top bevel rails & gleaming pull knobs (crisp craftsmanship in 08!)
         var drawerWoodMat = CreatePbrMaterial("pbr_walnut", new Color(0.76f, 0.58f, 0.44f), metallic: 0.0f, roughness: 0.78f, normalScale: 0.68f, uvScale: 0.45f, specular: 0.22f);
         drawerWoodMat.EmissionEnabled = true;
@@ -1339,9 +1535,9 @@ public static class GothicCharacterFactory
             }
         }
 
-        // Unified smooth patinated antique-brass for BOTH upper clasp AND lower keyhole escutcheon & ring-pull (eliminates dark speckling on foreground clasp in 05!)
-        var polishedBrassMat = CreatePbrMaterial("pbr_bronze", new Color(0.76f, 0.62f, 0.35f), metallic: 0.66f, roughness: 0.36f, normalScale: 0.06f, uvScale: 0.22f, specular: 0.34f);
-        var darkBrassBezelMat = CreatePbrMaterial("pbr_bronze", new Color(0.48f, 0.38f, 0.21f), metallic: 0.68f, roughness: 0.38f, normalScale: 0.06f, uvScale: 0.22f, specular: 0.28f);
+        // Unified smooth patinated antique-brass for BOTH upper clasp AND lower keyhole escutcheon & ring-pull (glare-free patina in 05!)
+        var polishedBrassMat = CreatePbrMaterial("pbr_bronze", new Color(0.74f, 0.60f, 0.34f), metallic: 0.58f, roughness: 0.48f, normalScale: 0.10f, uvScale: 0.24f, specular: 0.22f);
+        var darkBrassBezelMat = CreatePbrMaterial("pbr_bronze", new Color(0.46f, 0.36f, 0.20f), metallic: 0.62f, roughness: 0.50f, normalScale: 0.10f, uvScale: 0.24f, specular: 0.20f);
         // Sculpted front & back riveted antique-brass clasp latches aligned with the box geometric center seam (X = 5.55)
         var frontWallY = centerY - boxH * 0.5f - wallThick;
         var frontClaspPos = new Vector3(5.55f, centerY - boxH * 0.5f - wallThick * 0.72f, topZ - 0.35f);
@@ -1393,7 +1589,7 @@ public static class GothicCharacterFactory
                 MaterialOverride = plinthMat,
                 Position = new Vector3(px, frontWallY - 0.06f, wallMidZ)
             });
-            // Fine inlaid antique-bronze trim frame around each carved relief panel
+            // Fine inlaid antique-bronze 4-sided cathedral trim frame around each carved relief panel + corner studs & bail-ring pull!
             boxRoot.AddChild(new MeshInstance3D
             {
                 Mesh = CreateBeveledBoxMesh(new Vector3(8.65f, 0.10f, 0.12f), 0.02f),
@@ -1406,18 +1602,67 @@ public static class GothicCharacterFactory
                 MaterialOverride = bronzeMat,
                 Position = new Vector3(px, frontWallY - 0.10f, wallMidZ - 1.18f)
             });
-            // Decorative centered bronze diamond stud inside each panel
+            foreach (var sx in new[] { -1f, 1f })
+            {
+                boxRoot.AddChild(new MeshInstance3D
+                {
+                    Mesh = CreateBeveledBoxMesh(new Vector3(0.12f, 0.10f, 2.48f), 0.02f),
+                    MaterialOverride = bronzeMat,
+                    Position = new Vector3(px + sx * 4.26f, frontWallY - 0.10f, wallMidZ)
+                });
+                foreach (var sz in new[] { -1f, 1f })
+                {
+                    boxRoot.AddChild(new MeshInstance3D
+                    {
+                        Mesh = rivetMesh,
+                        MaterialOverride = polishedBrassMat,
+                        Position = new Vector3(px + sx * 3.85f, frontWallY - 0.15f, wallMidZ + sz * 0.90f),
+                        Scale = Vector3.One * 0.55f
+                    });
+                }
+            }
+            // Decorative centered scalloped bronze diamond rosette + cast-brass pendant bail ring-pull!
             boxRoot.AddChild(new MeshInstance3D
             {
-                Mesh = CreateBeveledBoxMesh(new Vector3(0.54f, 0.16f, 0.54f), 0.04f),
-                MaterialOverride = bronzeMat,
-                Position = new Vector3(px, frontWallY - 0.12f, wallMidZ),
+                Mesh = CreateBeveledBoxMesh(new Vector3(0.58f, 0.16f, 0.58f), 0.04f),
+                MaterialOverride = polishedBrassMat,
+                Position = new Vector3(px, frontWallY - 0.12f, wallMidZ + 0.06f),
                 RotationDegrees = new Vector3(0f, 45f, 0f)
+            });
+            boxRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = new SphereMesh { Radius = 0.11f, Height = 0.22f, RadialSegments = 10, Rings = 6 },
+                MaterialOverride = darkBrassBezelMat,
+                Position = new Vector3(px, frontWallY - 0.20f, wallMidZ + 0.06f)
+            });
+            boxRoot.AddChild(new MeshInstance3D
+            {
+                Name = $"FrontPanelBailPull_{px:F1}",
+                Mesh = new TorusMesh { InnerRadius = 0.24f, OuterRadius = 0.32f, Rings = 20, RingSegments = 8 },
+                MaterialOverride = polishedBrassMat,
+                Position = new Vector3(px, frontWallY - 0.25f, wallMidZ - 0.20f),
+                RotationDegrees = new Vector3(10f, 0f, 0f)
             });
         }
 
-        // Sculpted Gothic burnished-brass front keyhole escutcheon plate + dark chamfered surround + obsidian keyhole recess + polished ring-pull
+        // Sculpted Gothic burnished-brass front keyhole escutcheon plate + flush beveled diamond finials (ZERO pure-white overhead glare in 05!)
         var keyholeMat = new StandardMaterial3D { AlbedoColor = new Color(0.02f, 0.02f, 0.03f), Roughness = 0.95f };
+        boxRoot.AddChild(new MeshInstance3D
+        {
+            Name = "FrontLockEscutcheonCrestTop",
+            Mesh = CreateBeveledBoxMesh(new Vector3(0.44f, 0.14f, 0.44f), 0.03f),
+            MaterialOverride = darkBrassBezelMat,
+            Position = new Vector3(5.55f, frontWallY - 0.09f, wallMidZ + 1.18f),
+            RotationDegrees = new Vector3(0f, 45f, 0f)
+        });
+        boxRoot.AddChild(new MeshInstance3D
+        {
+            Name = "FrontLockEscutcheonCrestBottom",
+            Mesh = CreateBeveledBoxMesh(new Vector3(0.36f, 0.14f, 0.36f), 0.03f),
+            MaterialOverride = darkBrassBezelMat,
+            Position = new Vector3(5.55f, frontWallY - 0.09f, wallMidZ - 0.84f),
+            RotationDegrees = new Vector3(0f, 45f, 0f)
+        });
         boxRoot.AddChild(new MeshInstance3D
         {
             Name = "FrontLockEscutcheonOuter",
@@ -2135,27 +2380,51 @@ public static class GothicCharacterFactory
         AddDeskPropShadow(daggerRoot, 0.72f, 2.85f, -0.04f);
         var daggerBladeMat = new StandardMaterial3D { AlbedoColor = new Color(0.76f, 0.80f, 0.86f), Metallic = 0.88f, Roughness = 0.24f };
         var daggerGripMat = new StandardMaterial3D { AlbedoColor = new Color(0.24f, 0.06f, 0.08f), Roughness = 0.86f };
-        // Tapered silver blade pointing +Y (up-left after +32 deg Z rotation)
+        // Tapered silver blade pointing +Y (up-left after +32 deg Z rotation) with dark recessed blood-fuller groove!
         daggerRoot.AddChild(new MeshInstance3D
         {
             Mesh = new PrismMesh { Size = new Vector3(0.24f, 1.56f, 0.045f) },
             MaterialOverride = daggerBladeMat,
             Position = new Vector3(0f, 0.62f, 0.04f)
         });
-        // Ornate Gothic cruciform brass crossguard
+        daggerRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = new Vector3(0.038f, 0.86f, 0.02f) },
+            MaterialOverride = coinRecessMat,
+            Position = new Vector3(0f, 0.34f, 0.062f)
+        });
+        // Ornate Gothic cruciform brass crossguard + twin curved quillon finials
         daggerRoot.AddChild(new MeshInstance3D
         {
             Mesh = CreateBeveledBoxMesh(new Vector3(0.78f, 0.14f, 0.11f), 0.025f),
             MaterialOverride = bronzeMat,
             Position = new Vector3(0f, -0.18f, 0.05f)
         });
-        // Wrapped crimson-leather hilt & faceted brass pommel
+        foreach (var qx in new[] { -0.42f, 0.42f })
+        {
+            daggerRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = new SphereMesh { Radius = 0.075f, Height = 0.15f, RadialSegments = 10, Rings = 6 },
+                MaterialOverride = bronzeMat,
+                Position = new Vector3(qx, -0.18f, 0.05f)
+            });
+        }
+        // Wrapped crimson-leather hilt with 4 raised antique-brass wire cord bands & faceted brass pommel
         daggerRoot.AddChild(new MeshInstance3D
         {
             Mesh = new CylinderMesh { TopRadius = 0.075f, BottomRadius = 0.085f, Height = 0.64f, RadialSegments = 12 },
             MaterialOverride = daggerGripMat,
             Position = new Vector3(0f, -0.56f, 0.05f)
         });
+        for (var gw = 0; gw < 4; gw++)
+        {
+            daggerRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = new TorusMesh { InnerRadius = 0.072f, OuterRadius = 0.092f, Rings = 12, RingSegments = 6 },
+                MaterialOverride = bronzeMat,
+                Position = new Vector3(0f, -0.34f - gw * 0.14f, 0.05f)
+            });
+        }
         daggerRoot.AddChild(new MeshInstance3D
         {
             Mesh = new SphereMesh { Radius = 0.12f, Height = 0.22f, RadialSegments = 12, Rings = 8 },
@@ -2181,11 +2450,24 @@ public static class GothicCharacterFactory
             Position = new Vector3(0f, 0f, 0.10f),
             RotationDegrees = new Vector3(90f, 0f, 0f)
         });
+        // Brass neck ferrule collar & end-cap on the turned walnut loupe handle
+        loupeRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 0.095f, BottomRadius = 0.088f, Height = 0.18f, RadialSegments = 12 },
+            MaterialOverride = bronzeMat,
+            Position = new Vector3(0f, -0.58f, 0.10f)
+        });
         loupeRoot.AddChild(new MeshInstance3D
         {
             Mesh = new CylinderMesh { TopRadius = 0.065f, BottomRadius = 0.08f, Height = 0.86f, RadialSegments = 10 },
             MaterialOverride = boltWoodMat,
             Position = new Vector3(0f, -0.92f, 0.10f)
+        });
+        loupeRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = new SphereMesh { Radius = 0.085f, Height = 0.16f, RadialSegments = 10, Rings = 6 },
+            MaterialOverride = bronzeMat,
+            Position = new Vector3(0f, -1.36f, 0.10f)
         });
 
         // 3. RIGHT FLANK: Distinct Moonlit Sapphire-Indigo Silver-Bound Hunter's Field Ledger
@@ -2301,7 +2583,7 @@ public static class GothicCharacterFactory
         });
 
         // Sculpted Antique Smoked-Garnet Gothic Elixir Phial resting cleanly with wide slate clearance between right ledger & compass across 01-06!
-        var vialRoot = new Node3D { Name = "DeskBloodVial", Position = new Vector3(22.58f, -3.72f, deskTopZ), Scale = Vector3.One * 0.86f };
+        var vialRoot = new Node3D { Name = "DeskBloodVial", Position = new Vector3(22.64f, -3.96f, deskTopZ), Scale = Vector3.One * 0.84f };
         propsRoot.AddChild(vialRoot);
         AddDeskPropShadow(vialRoot, 2.25f, 1.55f, 0.012f);
         var vialBody = new Node3D
@@ -2456,6 +2738,144 @@ public static class GothicCharacterFactory
                 RotationDegrees = new Vector3(0f, 0f, 45f)
             });
         }
+    }
+
+    private static Shader? _sanctumRuneShader;
+    private static Shader? _brazierFireShader;
+
+    private static ShaderMaterial CreateSanctumRuneShaderMaterial()
+    {
+        _sanctumRuneShader ??= new Shader
+        {
+            Code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
+
+uniform float u_time = 0.0;
+uniform float u_critical : hint_range(0.0, 1.0) = 0.0;
+uniform float u_eclipse : hint_range(0.0, 1.0) = 0.0;
+uniform float u_combo_boost : hint_range(0.0, 1.0) = 0.0;
+
+void fragment() {
+    vec2 p = (UV - vec2(0.5)) * 2.0;
+    float r = length(p);
+    if (r > 0.99 || r < 0.56) {
+        discard;
+    }
+
+    float ang = atan(p.y, p.x);
+
+    // Double hairline antique-gold concentric engraved ward rings
+    float outer_ring = exp(-pow((r - 0.875) / 0.011, 2.0));
+    float mid_ring = exp(-pow((r - 0.775) / 0.010, 2.0));
+    float inner_ring = exp(-pow((r - 0.675) / 0.009, 2.0));
+
+    // Slowly clockwise-rotating 16 astronomical rune ticks & 8 diamond cardinal nodes between outer & mid rings
+    float rot_cw = ang + u_time * 0.18;
+    float band_outer = smoothstep(0.785, 0.800, r) * (1.0 - smoothstep(0.855, 0.870, r));
+    float tick_wave = pow(max(0.0, cos(rot_cw * 16.0)), 18.0);
+    float cardinal_wave = pow(max(0.0, cos(rot_cw * 8.0)), 28.0) * exp(-pow((r - 0.825) / 0.024, 2.0));
+
+    // Slowly counter-rotating delicate 8-point Gothic astrolabe star notches along the inner ward band
+    float rot_ccw = ang - u_time * 0.26;
+    float band_inner = smoothstep(0.685, 0.700, r) * (1.0 - smoothstep(0.755, 0.770, r));
+    float rune_seg = smoothstep(0.35, 0.75, sin(rot_ccw * 24.0)) * smoothstep(-0.2, 0.6, cos(rot_ccw * 8.0));
+    float inner_runes = band_inner * rune_seg * 0.58;
+
+    // Gentle travelling shimmer glint circling the ward
+    float shimmer = 0.82 + 0.24 * sin(ang * 2.0 - u_time * 1.4);
+
+    float pattern = outer_ring * 0.72
+                  + mid_ring * 0.64
+                  + inner_ring * 0.42
+                  + band_outer * tick_wave * 0.55
+                  + cardinal_wave * 0.92
+                  + inner_runes;
+
+    if (pattern < 0.02) {
+        discard;
+    }
+
+    vec3 antique_gold = mix(vec3(0.86, 0.68, 0.32), vec3(0.94, 0.58, 0.28), u_eclipse * 0.35);
+    vec3 critical_red = vec3(1.0, 0.16, 0.22);
+    vec3 col = mix(antique_gold, critical_red, u_critical);
+    float pulse = mix(1.0, 0.72 + 0.42 * sin(u_time * 7.5), u_critical);
+    float alpha = clamp(pattern * shimmer * pulse * (0.42 + u_combo_boost * 0.18 + u_critical * 0.28), 0.0, 0.80);
+
+    ALBEDO = col * (1.10 + u_combo_boost * 0.25);
+    ALPHA = alpha;
+}
+"""
+        };
+        return new ShaderMaterial { Shader = _sanctumRuneShader };
+    }
+
+    private static ShaderMaterial CreateBrazierFireShaderMaterial(float seed)
+    {
+        _brazierFireShader ??= new Shader
+        {
+            Code = """
+shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+
+uniform float u_seed = 0.0;
+uniform float u_eclipse : hint_range(0.0, 1.0) = 0.0;
+
+float hash21(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+
+float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash21(i);
+    float b = hash21(i + vec2(1.0, 0.0));
+    float c = hash21(i + vec2(0.0, 1.0));
+    float d = hash21(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+void fragment() {
+    vec2 centered = (UV - vec2(0.5)) * 2.0;
+    float r = length(centered);
+    if (r > 0.98) {
+        discard;
+    }
+
+    float t = TIME * 3.4 + u_seed * 6.2831;
+    float ang = atan(centered.y, centered.x);
+    // Multi-frequency swirling flame tongues breaking concentric symmetry completely!
+    float n1 = vnoise(vec2(ang * 2.2 + u_seed, r * 3.6 - t * 1.15));
+    float n2 = vnoise(vec2(centered.x * 4.5 + sin(t * 0.7), centered.y * 4.5 - t * 1.65));
+    float turb = n1 * 0.62 + n2 * 0.38;
+
+    float flame_r = r - (turb - 0.45) * 0.46;
+    float core = exp(-pow(max(0.0, flame_r) * 3.10, 2.0));
+    float body = smoothstep(0.84, 0.16, flame_r) * (0.62 + 0.58 * turb);
+    float mask = clamp(body * (1.0 - smoothstep(0.66, 0.96, r)), 0.0, 1.0);
+    if (mask < 0.02) {
+        discard;
+    }
+
+    vec3 outer_fire = mix(vec3(0.84, 0.16, 0.02), vec3(0.82, 0.05, 0.08), u_eclipse * 0.68);
+    vec3 mid_fire = mix(vec3(0.95, 0.40, 0.05), vec3(0.94, 0.18, 0.09), u_eclipse * 0.50);
+    vec3 hot_core = mix(vec3(1.0, 0.72, 0.22), vec3(1.0, 0.48, 0.20), u_eclipse * 0.42);
+
+    vec3 col = mix(outer_fire, mid_fire, smoothstep(0.18, 0.66, mask));
+    col = mix(col, hot_core, clamp(core * 0.72, 0.0, 1.0));
+
+    ALBEDO = col * (0.66 + 0.12 * sin(t * 2.7 + u_seed));
+    ALPHA = clamp(mask * 0.68, 0.0, 0.74);
+}
+"""
+        };
+        var mat = new ShaderMaterial { Shader = _brazierFireShader };
+        mat.SetShaderParameter("u_seed", seed);
+        mat.SetShaderParameter("u_eclipse", 0.0f);
+        return mat;
     }
 
     private static ImageTexture CreateRadialGlowTexture()

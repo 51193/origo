@@ -43,6 +43,7 @@ public partial class DiegeticMainMenuController : Node
     // Minimal floating atmospheric title crest + subtle bottom hover whisper + compact Ascension Dock & 15-Tier Codex
     private CanvasLayer _overlayLayer = null!;
     private Control _overlayRoot = null!;
+    private PanelContainer _titleCard = null!;
     private Label _titleLabel = null!;
     private Label _subtitleLabel = null!;
     private PanelContainer _whisperPanel = null!;
@@ -55,9 +56,13 @@ public partial class DiegeticMainMenuController : Node
     private Label _codexTitleLabel = null!;
     private Label _codexSubLabel = null!;
     private Label _codexHighestLabel = null!;
-    private ScrollContainer _codexScroll = null!;
-    private VBoxContainer _codexRowsBox = null!;
+    private Label _codexLeftHeader = null!;
+    private Label _codexRightHeader = null!;
+    private VBoxContainer _codexLeftCol = null!;
+    private VBoxContainer _codexRightCol = null!;
+    private Button _codexPrevBtn = null!;
     private Button _codexCloseBtn = null!;
+    private Button _codexNextBtn = null!;
     private bool _codexOpen;
     private string _renderedCodexKey = string.Empty;
 
@@ -352,35 +357,35 @@ public partial class DiegeticMainMenuController : Node
         titleVignette.OffsetBottom = 148;
         _overlayRoot.AddChild(titleVignette);
 
-        // Ornate Gothic wrought-brass & obsidian-damask heraldic crest banner — sleek compact height leaves full moon unobstructed!
-        var titleCard = new PanelContainer
+        // Ornate Gothic wrought-brass & obsidian-damask heraldic crest banner — generous bottom inset keeps subtitle 100% clear of the inner gold border!
+        _titleCard = new PanelContainer
         {
             MouseFilter = Control.MouseFilterEnum.Ignore,
             GrowHorizontal = Control.GrowDirection.Both
         };
-        titleCard.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop);
-        titleCard.OffsetLeft = -280;
-        titleCard.OffsetRight = 280;
-        titleCard.OffsetTop = 6;
-        titleCard.OffsetBottom = 80;
-        titleCard.AddThemeStyleboxOverride("panel", GothicUiTheme.CreateOrnateTarotCardStyle(
+        _titleCard.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop);
+        _titleCard.OffsetLeft = -280;
+        _titleCard.OffsetRight = 280;
+        _titleCard.OffsetTop = 4;
+        _titleCard.OffsetBottom = 86;
+        _titleCard.AddThemeStyleboxOverride("panel", GothicUiTheme.CreateOrnateTarotCardStyle(
             "ui_menu_header_banner.png",
             new Color(0.032f, 0.022f, 0.042f, 0.88f),
             new Color(0.84f, 0.68f, 0.36f, 0.90f)));
-        _overlayRoot.AddChild(titleCard);
+        _overlayRoot.AddChild(_titleCard);
 
         var titleMargin = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        titleMargin.AddThemeConstantOverride("margin_left", 36);
-        titleMargin.AddThemeConstantOverride("margin_right", 36);
+        titleMargin.AddThemeConstantOverride("margin_left", 40);
+        titleMargin.AddThemeConstantOverride("margin_right", 40);
         titleMargin.AddThemeConstantOverride("margin_top", 8);
-        titleMargin.AddThemeConstantOverride("margin_bottom", 8);
-        titleCard.AddChild(titleMargin);
+        titleMargin.AddThemeConstantOverride("margin_bottom", 18);
+        _titleCard.AddChild(titleMargin);
 
         var titleBox = new VBoxContainer
         {
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
-        titleBox.AddThemeConstantOverride("separation", 2);
+        titleBox.AddThemeConstantOverride("separation", 1);
         titleMargin.AddChild(titleBox);
 
         _titleLabel = new Label
@@ -388,7 +393,7 @@ public partial class DiegeticMainMenuController : Node
             HorizontalAlignment = HorizontalAlignment.Center,
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
-        GothicUiTheme.StyleGildedTitle(_titleLabel, 28, GothicUiTheme.BrightGold);
+        GothicUiTheme.StyleGildedTitle(_titleLabel, 26, GothicUiTheme.BrightGold);
         _titleLabel.AddThemeConstantOverride("outline_size", 6);
         _titleLabel.AddThemeColorOverride("font_outline_color", new Color(0.03f, 0.02f, 0.05f, 0.96f));
         titleBox.AddChild(_titleLabel);
@@ -404,20 +409,23 @@ public partial class DiegeticMainMenuController : Node
         _subtitleLabel.AddThemeColorOverride("font_outline_color", new Color(0.03f, 0.02f, 0.05f, 0.95f));
         titleBox.AddChild(_subtitleLabel);
 
-        // Sleek ornate Gothic wrought-brass bottom whisper banner proportioned cleanly to match the top title crest!
+        // Sleek seamless dark-obsidian & antique-gold bottom whisper bar (clean StyleBoxFlat — ZERO 9-slice center seam behind text!)
         _whisperPanel = new PanelContainer
         {
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
         _whisperPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterBottom);
-        _whisperPanel.OffsetLeft = -295;
-        _whisperPanel.OffsetRight = 295;
-        _whisperPanel.OffsetTop = -40;
+        _whisperPanel.OffsetLeft = -315;
+        _whisperPanel.OffsetRight = 315;
+        _whisperPanel.OffsetTop = -42;
         _whisperPanel.OffsetBottom = -6;
-        _whisperPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreateOrnateTarotCardStyle(
-            "ui_menu_header_banner.png",
-            new Color(0.035f, 0.024f, 0.046f, 0.86f),
-            new Color(0.80f, 0.64f, 0.34f, 0.84f)));
+        _whisperPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.040f, 0.024f, 0.046f, 0.92f),
+            new Color(0.82f, 0.65f, 0.35f, 0.88f),
+            borderWidth: 1,
+            cornerRadius: 6,
+            shadowSize: 12,
+            shadowColor: new Color(0.0f, 0.0f, 0.0f, 0.72f)));
         _overlayRoot.AddChild(_whisperPanel);
 
         var margin = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -443,7 +451,7 @@ public partial class DiegeticMainMenuController : Node
             MouseFilter = Control.MouseFilterEnum.Stop
         };
         _ascDockPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomRight);
-        _ascDockPanel.OffsetLeft = -318;
+        _ascDockPanel.OffsetLeft = -348;
         _ascDockPanel.OffsetRight = -16;
         _ascDockPanel.OffsetTop = -44;
         _ascDockPanel.OffsetBottom = -6;
@@ -501,7 +509,7 @@ public partial class DiegeticMainMenuController : Node
         _codexBackdrop = new ColorRect
         {
             Name = "BloodPactCodexBackdrop",
-            Color = new Color(0.015f, 0.008f, 0.020f, 0.78f),
+            Color = new Color(0.012f, 0.006f, 0.016f, 0.86f),
             MouseFilter = Control.MouseFilterEnum.Stop,
             Visible = false
         };
@@ -512,72 +520,232 @@ public partial class DiegeticMainMenuController : Node
         center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         _codexBackdrop.AddChild(center);
 
-        var bookPanel = new PanelContainer
+        // Two-page open Gothic Blood-Pact Grimoire spread displaying ALL 16 tiers (A00..A07 left, A08..A15 right) with ZERO scroll clipping!
+        var outerFrame = new PanelContainer
         {
-            CustomMinimumSize = new Vector2(860, 680)
+            CustomMinimumSize = new Vector2(1248, 756)
         };
-        bookPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
-            new Color(0.055f, 0.026f, 0.044f, 0.98f),
-            new Color(0.86f, 0.64f, 0.34f, 0.95f),
+        outerFrame.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.095f, 0.042f, 0.038f, 0.99f),
+            new Color(0.90f, 0.70f, 0.36f, 0.98f),
             borderWidth: 2,
             cornerRadius: 8,
-            shadowSize: 28,
-            shadowColor: new Color(0.0f, 0.0f, 0.0f, 0.85f)));
-        center.AddChild(bookPanel);
+            shadowSize: 36,
+            shadowColor: new Color(0.0f, 0.0f, 0.0f, 0.92f)));
+        center.AddChild(outerFrame);
+
+        var outerMargin = new MarginContainer();
+        outerMargin.AddThemeConstantOverride("margin_left", 8);
+        outerMargin.AddThemeConstantOverride("margin_right", 8);
+        outerMargin.AddThemeConstantOverride("margin_top", 8);
+        outerMargin.AddThemeConstantOverride("margin_bottom", 8);
+        outerFrame.AddChild(outerMargin);
+
+        var bookPanel = new PanelContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill
+        };
+        bookPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.052f, 0.026f, 0.036f, 0.98f),
+            new Color(0.68f, 0.50f, 0.26f, 0.86f),
+            borderWidth: 1,
+            cornerRadius: 5));
+        outerMargin.AddChild(bookPanel);
 
         var margin = new MarginContainer();
         margin.AddThemeConstantOverride("margin_left", 24);
         margin.AddThemeConstantOverride("margin_right", 24);
-        margin.AddThemeConstantOverride("margin_top", 18);
-        margin.AddThemeConstantOverride("margin_bottom", 18);
+        margin.AddThemeConstantOverride("margin_top", 14);
+        margin.AddThemeConstantOverride("margin_bottom", 14);
         bookPanel.AddChild(margin);
 
         var vbox = new VBoxContainer();
-        vbox.AddThemeConstantOverride("separation", 10);
+        vbox.AddThemeConstantOverride("separation", 8);
         margin.AddChild(vbox);
 
-        _codexTitleLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
-        GothicUiTheme.StyleGildedTitle(_codexTitleLabel, 24, GothicUiTheme.BrightGold);
-        vbox.AddChild(_codexTitleLabel);
+        // Ornate top grimoire header crest with gilded corner flourishes
+        var headerBox = new VBoxContainer();
+        headerBox.AddThemeConstantOverride("separation", 2);
+        vbox.AddChild(headerBox);
 
-        _codexSubLabel = new Label
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart
-        };
+        var titleBand = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        titleBand.AddThemeConstantOverride("separation", 14);
+        headerBox.AddChild(titleBand);
+
+        var leftFlourish = new Label { Text = "❖ ───" };
+        leftFlourish.AddThemeFontSizeOverride("font_size", 14);
+        leftFlourish.AddThemeColorOverride("font_color", new Color(0.84f, 0.66f, 0.34f, 0.86f));
+        titleBand.AddChild(leftFlourish);
+
+        _codexTitleLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
+        GothicUiTheme.StyleGildedTitle(_codexTitleLabel, 25, GothicUiTheme.BrightGold);
+        titleBand.AddChild(_codexTitleLabel);
+
+        var rightFlourish = new Label { Text = "─── ❖" };
+        rightFlourish.AddThemeFontSizeOverride("font_size", 14);
+        rightFlourish.AddThemeColorOverride("font_color", new Color(0.84f, 0.66f, 0.34f, 0.86f));
+        titleBand.AddChild(rightFlourish);
+
+        var subRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        subRow.AddThemeConstantOverride("separation", 18);
+        headerBox.AddChild(subRow);
+
+        _codexSubLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
         _codexSubLabel.AddThemeFontSizeOverride("font_size", 13);
-        _codexSubLabel.AddThemeColorOverride("font_color", new Color(0.90f, 0.84f, 0.74f));
-        vbox.AddChild(_codexSubLabel);
+        _codexSubLabel.AddThemeColorOverride("font_color", new Color(0.88f, 0.82f, 0.70f));
+        subRow.AddChild(_codexSubLabel);
 
         _codexHighestLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
         _codexHighestLabel.AddThemeFontSizeOverride("font_size", 13);
-        _codexHighestLabel.AddThemeColorOverride("font_color", new Color(1.0f, 0.52f, 0.56f));
-        vbox.AddChild(_codexHighestLabel);
+        _codexHighestLabel.AddThemeColorOverride("font_color", new Color(1.0f, 0.78f, 0.36f));
+        subRow.AddChild(_codexHighestLabel);
 
-        _codexScroll = new ScrollContainer
+        var topRule = new ColorRect
+        {
+            CustomMinimumSize = new Vector2(0, 1),
+            Color = new Color(0.76f, 0.58f, 0.28f, 0.52f)
+        };
+        vbox.AddChild(topRule);
+
+        // Two-page spread: Left Folio (A00..A07) | Sculpted Book-Binding Spine Gutter | Right Folio (A08..A15)
+        var spread = new HBoxContainer
         {
             SizeFlagsVertical = Control.SizeFlags.ExpandFill,
-            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
-        };
-        vbox.AddChild(_codexScroll);
-
-        _codexRowsBox = new VBoxContainer
-        {
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
         };
-        _codexRowsBox.AddThemeConstantOverride("separation", 4);
-        _codexScroll.AddChild(_codexRowsBox);
+        spread.AddThemeConstantOverride("separation", 12);
+        vbox.AddChild(spread);
+
+        var leftPage = new VBoxContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill
+        };
+        leftPage.AddThemeConstantOverride("separation", 5);
+        spread.AddChild(leftPage);
+
+        _codexLeftHeader = new Label { HorizontalAlignment = HorizontalAlignment.Center };
+        _codexLeftHeader.AddThemeFontSizeOverride("font_size", 12);
+        _codexLeftHeader.AddThemeColorOverride("font_color", new Color(0.88f, 0.72f, 0.42f, 0.92f));
+        leftPage.AddChild(_codexLeftHeader);
+
+        _codexLeftCol = new VBoxContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill
+        };
+        _codexLeftCol.AddThemeConstantOverride("separation", 5);
+        leftPage.AddChild(_codexLeftCol);
+
+        // Tactile leather book-spine binding gutter with twin gilded spine fillets & central blood-gold clasp diamond
+        var spineContainer = new HBoxContainer
+        {
+            CustomMinimumSize = new Vector2(20, 0),
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+            Alignment = BoxContainer.AlignmentMode.Center
+        };
+        spineContainer.AddThemeConstantOverride("separation", 3);
+        spread.AddChild(spineContainer);
+
+        spineContainer.AddChild(new ColorRect
+        {
+            CustomMinimumSize = new Vector2(1, 0),
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+            Color = new Color(0.72f, 0.54f, 0.26f, 0.50f)
+        });
+
+        var spineCenterVBox = new VBoxContainer
+        {
+            CustomMinimumSize = new Vector2(10, 0),
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+            Alignment = BoxContainer.AlignmentMode.Center
+        };
+        spineCenterVBox.AddThemeConstantOverride("separation", 14);
+        spineContainer.AddChild(spineCenterVBox);
+
+        spineCenterVBox.AddChild(new ColorRect
+        {
+            CustomMinimumSize = new Vector2(4, 0),
+            SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+            Color = new Color(0.020f, 0.008f, 0.014f, 0.90f)
+        });
+        var spineClasp = new Label { Text = "❖", HorizontalAlignment = HorizontalAlignment.Center };
+        spineClasp.AddThemeFontSizeOverride("font_size", 14);
+        spineClasp.AddThemeColorOverride("font_color", new Color(0.96f, 0.76f, 0.36f, 0.92f));
+        spineCenterVBox.AddChild(spineClasp);
+        spineCenterVBox.AddChild(new ColorRect
+        {
+            CustomMinimumSize = new Vector2(4, 0),
+            SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+            Color = new Color(0.020f, 0.008f, 0.014f, 0.90f)
+        });
+
+        spineContainer.AddChild(new ColorRect
+        {
+            CustomMinimumSize = new Vector2(1, 0),
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+            Color = new Color(0.72f, 0.54f, 0.26f, 0.50f)
+        });
+
+        var rightPage = new VBoxContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill
+        };
+        rightPage.AddThemeConstantOverride("separation", 5);
+        spread.AddChild(rightPage);
+
+        _codexRightHeader = new Label { HorizontalAlignment = HorizontalAlignment.Center };
+        _codexRightHeader.AddThemeFontSizeOverride("font_size", 12);
+        _codexRightHeader.AddThemeColorOverride("font_color", new Color(0.98f, 0.48f, 0.42f, 0.94f));
+        rightPage.AddChild(_codexRightHeader);
+
+        _codexRightCol = new VBoxContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill
+        };
+        _codexRightCol.AddThemeConstantOverride("separation", 5);
+        rightPage.AddChild(_codexRightCol);
+
+        var botRule = new ColorRect
+        {
+            CustomMinimumSize = new Vector2(0, 1),
+            Color = new Color(0.76f, 0.58f, 0.28f, 0.45f)
+        };
+        vbox.AddChild(botRule);
 
         var footer = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        footer.AddThemeConstantOverride("separation", 16);
+        footer.AddThemeConstantOverride("separation", 18);
         vbox.AddChild(footer);
 
-        var prevBtn = new Button { Text = "◀ -1", CustomMinimumSize = new Vector2(96, 34) };
-        GothicUiTheme.ApplyGhostSecondaryButton(prevBtn, new Color(0.92f, 0.78f, 0.46f));
-        prevBtn.Pressed += () => StepAscension(-1, wrap: true);
-        footer.AddChild(prevBtn);
+        var stepperNorm = GothicUiTheme.CreatePanelBox(
+            new Color(0.090f, 0.052f, 0.070f, 0.94f),
+            new Color(0.78f, 0.62f, 0.34f, 0.92f),
+            borderWidth: 1,
+            cornerRadius: 5,
+            shadowSize: 6);
+        stepperNorm.ContentMarginLeft = 14;
+        stepperNorm.ContentMarginRight = 14;
+        stepperNorm.ContentMarginTop = 5;
+        stepperNorm.ContentMarginBottom = 5;
+        var stepperHov = (StyleBoxFlat)stepperNorm.Duplicate();
+        stepperHov.BgColor = new Color(0.16f, 0.088f, 0.105f, 0.98f);
+        stepperHov.BorderColor = new Color(1.0f, 0.86f, 0.44f);
 
-        _codexCloseBtn = new Button { CustomMinimumSize = new Vector2(210, 36) };
+        _codexPrevBtn = new Button { CustomMinimumSize = new Vector2(148, 36) };
+        _codexPrevBtn.AddThemeStyleboxOverride("normal", stepperNorm);
+        _codexPrevBtn.AddThemeStyleboxOverride("hover", stepperHov);
+        _codexPrevBtn.AddThemeStyleboxOverride("pressed", stepperNorm);
+        _codexPrevBtn.AddThemeColorOverride("font_color", GothicUiTheme.ParchmentIvory);
+        _codexPrevBtn.AddThemeColorOverride("font_hover_color", GothicUiTheme.BrightGold);
+        _codexPrevBtn.Pressed += () => StepAscension(-1, wrap: true);
+        footer.AddChild(_codexPrevBtn);
+
+        _codexCloseBtn = new Button { CustomMinimumSize = new Vector2(230, 38) };
         GothicUiTheme.ApplyTierPrimaryButton(_codexCloseBtn, AugmentRarity.Gold);
         _codexCloseBtn.Pressed += () =>
         {
@@ -586,15 +754,20 @@ public partial class DiegeticMainMenuController : Node
         };
         footer.AddChild(_codexCloseBtn);
 
-        var nextBtn = new Button { Text = "+1 ▶", CustomMinimumSize = new Vector2(96, 34) };
-        GothicUiTheme.ApplyGhostSecondaryButton(nextBtn, new Color(0.92f, 0.78f, 0.46f));
-        nextBtn.Pressed += () => StepAscension(1, wrap: true);
-        footer.AddChild(nextBtn);
+        _codexNextBtn = new Button { CustomMinimumSize = new Vector2(148, 36) };
+        _codexNextBtn.AddThemeStyleboxOverride("normal", stepperNorm);
+        _codexNextBtn.AddThemeStyleboxOverride("hover", stepperHov);
+        _codexNextBtn.AddThemeStyleboxOverride("pressed", stepperNorm);
+        _codexNextBtn.AddThemeColorOverride("font_color", GothicUiTheme.ParchmentIvory);
+        _codexNextBtn.AddThemeColorOverride("font_hover_color", GothicUiTheme.BrightGold);
+        _codexNextBtn.Pressed += () => StepAscension(1, wrap: true);
+        footer.AddChild(_codexNextBtn);
     }
 
     private void RebuildCodexRows()
     {
-        if (_codexRowsBox is null || !GodotObject.IsInstanceValid(_codexRowsBox))
+        if (_codexLeftCol is null || !GodotObject.IsInstanceValid(_codexLeftCol) ||
+            _codexRightCol is null || !GodotObject.IsInstanceValid(_codexRightCol))
             return;
 
         var key = $"{_lang}|{_ascension}|{_highestClearedAscension}";
@@ -602,14 +775,23 @@ public partial class DiegeticMainMenuController : Node
             return;
         _renderedCodexKey = key;
 
+        var isEn = string.Equals(_lang, Match3Loc.LangEn, StringComparison.Ordinal);
         _codexTitleLabel.Text = Match3Loc.Tr(_lang, "menu.codex.title");
         _codexSubLabel.Text = Match3Loc.Tr(_lang, "menu.codex.sub");
         _codexHighestLabel.Text = _highestClearedAscension >= 0
-            ? string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "menu.codex.highest"), _highestClearedAscension)
+            ? $"✦ {string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "menu.codex.highest"), _highestClearedAscension)}"
             : Match3Loc.Tr(_lang, "menu.codex.none_cleared");
+        _codexLeftHeader.Text = isEn ? "✦ FOLIO I · RISING ECLIPSE (A00 – A07) ✦" : "✦ 卷一 · 初蚀之誓 (A00 – A07) ✦";
+        _codexRightHeader.Text = isEn ? "✦ FOLIO II · BLOOD MOON APEX (A08 – A15) ✦" : "✦ 卷二 · 血月终章 (A08 – A15) ✦";
+        _codexPrevBtn.Text = isEn ? "◀ Lower Tier" : "◀ 降低蚀度";
+        _codexPrevBtn.Modulate = _ascension <= 0 ? new Color(0.58f, 0.56f, 0.60f, 0.82f) : Colors.White;
         _codexCloseBtn.Text = Match3Loc.Tr(_lang, "menu.codex.close");
+        _codexNextBtn.Text = isEn ? "Raise Tier ▶" : "提升蚀度 ▶";
+        _codexNextBtn.Modulate = _ascension >= Match3Keys.MaxAscensionLevel ? new Color(0.58f, 0.56f, 0.60f, 0.82f) : Colors.White;
 
-        foreach (var child in _codexRowsBox.GetChildren())
+        foreach (var child in _codexLeftCol.GetChildren())
+            child.QueueFree();
+        foreach (var child in _codexRightCol.GetChildren())
             child.QueueFree();
 
         for (var level = 0; level <= Match3Keys.MaxAscensionLevel; level++)
@@ -623,57 +805,106 @@ public partial class DiegeticMainMenuController : Node
             var rowBtn = new Button
             {
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-                CustomMinimumSize = new Vector2(0, 34),
-                Alignment = HorizontalAlignment.Left
+                SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+                CustomMinimumSize = new Vector2(0, 58),
+                Text = string.Empty
             };
 
+            // Distinct Gothic visual hierarchy: Selected (royal blood & bright gold) vs Conquered (warm bronze-gold) vs Active-Unconquered (crimson) vs Dormant (obsidian)
             var bgCol = isSelected
-                ? new Color(0.32f, 0.08f, 0.12f, 0.96f)
-                : isCumulativeActive
-                    ? new Color(0.14f, 0.055f, 0.082f, 0.90f)
-                    : new Color(0.068f, 0.052f, 0.082f, 0.82f);
+                ? new Color(0.32f, 0.088f, 0.118f, 0.96f)
+                : isConquered
+                    ? new Color(0.132f, 0.094f, 0.058f, 0.92f)
+                    : isCumulativeActive
+                        ? new Color(0.145f, 0.048f, 0.068f, 0.92f)
+                        : new Color(0.065f, 0.050f, 0.072f, 0.84f);
             var borderCol = isSelected
                 ? new Color(1.0f, 0.84f, 0.36f, 1.0f)
-                : isCumulativeActive
-                    ? new Color(0.76f, 0.24f, 0.30f, 0.88f)
-                    : new Color(0.36f, 0.30f, 0.26f, 0.65f);
+                : isConquered
+                    ? new Color(0.74f, 0.58f, 0.30f, 0.82f)
+                    : isCumulativeActive
+                        ? new Color(0.76f, 0.24f, 0.30f, 0.88f)
+                        : new Color(0.36f, 0.30f, 0.24f, 0.60f);
             var normBox = GothicUiTheme.CreatePanelBox(bgCol, borderCol, borderWidth: isSelected ? 2 : 1, cornerRadius: 5);
-            normBox.ContentMarginLeft = 12;
-            normBox.ContentMarginRight = 12;
-            normBox.ContentMarginTop = 6;
-            normBox.ContentMarginBottom = 6;
             var hovBox = (StyleBoxFlat)normBox.Duplicate();
             hovBox.BgColor = bgCol.Lightened(0.12f);
-            hovBox.BorderColor = new Color(1.0f, 0.86f, 0.44f);
+            hovBox.BorderColor = new Color(1.0f, 0.88f, 0.48f);
             rowBtn.AddThemeStyleboxOverride("normal", normBox);
             rowBtn.AddThemeStyleboxOverride("hover", hovBox);
             rowBtn.AddThemeStyleboxOverride("pressed", normBox);
-
-            var statusBadge = isSelected
-                ? Match3Loc.Tr(_lang, "menu.codex.selected")
-                : isCumulativeActive
-                    ? Match3Loc.Tr(_lang, "menu.codex.active")
-                    : string.Empty;
-            var conqueredBadge = isConquered ? $"  {Match3Loc.Tr(_lang, "menu.codex.cleared")}" : string.Empty;
-            var rightTag = string.IsNullOrEmpty(statusBadge) && string.IsNullOrEmpty(conqueredBadge)
-                ? string.Empty
-                : $"   [{statusBadge}{conqueredBadge}]";
-
-            rowBtn.Text = $"A{level:00} · {tierName}  —  {tierDesc}{rightTag}";
-            rowBtn.AddThemeFontSizeOverride("font_size", 13);
-            rowBtn.AddThemeColorOverride("font_color", isSelected
-                ? new Color(1.0f, 0.96f, 0.82f)
-                : isCumulativeActive
-                    ? new Color(0.96f, 0.86f, 0.82f)
-                    : new Color(0.76f, 0.72f, 0.68f));
-            rowBtn.AddThemeColorOverride("font_hover_color", Colors.White);
             rowBtn.Pressed += () => SelectAscension(capturedLevel);
-            _codexRowsBox.AddChild(rowBtn);
-        }
 
-        // Auto-scroll smoothly so the currently selected Ascension tier is immediately visible!
-        if (_codexScroll is not null && GodotObject.IsInstanceValid(_codexScroll))
-            _codexScroll.ScrollVertical = Math.Max(0, (_ascension - 4) * 38);
+            var rowMargin = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            rowMargin.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            rowMargin.AddThemeConstantOverride("margin_left", 12);
+            rowMargin.AddThemeConstantOverride("margin_right", 12);
+            rowMargin.AddThemeConstantOverride("margin_top", 5);
+            rowMargin.AddThemeConstantOverride("margin_bottom", 5);
+            rowBtn.AddChild(rowMargin);
+
+            var rowVBox = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            rowVBox.AddThemeConstantOverride("separation", 2);
+            rowMargin.AddChild(rowVBox);
+
+            var topLine = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            topLine.AddThemeConstantOverride("separation", 8);
+            rowVBox.AddChild(topLine);
+
+            var tierBadge = new Label
+            {
+                Text = $"A{level:00} · {tierName}",
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                MouseFilter = Control.MouseFilterEnum.Ignore
+            };
+            tierBadge.AddThemeFontSizeOverride("font_size", 14);
+            tierBadge.AddThemeColorOverride("font_color", isSelected
+                ? new Color(1.0f, 0.90f, 0.44f)
+                : isCumulativeActive
+                    ? new Color(0.98f, 0.84f, 0.62f)
+                    : new Color(0.76f, 0.72f, 0.66f));
+            topLine.AddChild(tierBadge);
+
+            if (isConquered)
+            {
+                var clearedLbl = new Label
+                {
+                    Text = Match3Loc.Tr(_lang, "menu.codex.cleared"),
+                    MouseFilter = Control.MouseFilterEnum.Ignore
+                };
+                clearedLbl.AddThemeFontSizeOverride("font_size", 11);
+                clearedLbl.AddThemeColorOverride("font_color", new Color(0.96f, 0.80f, 0.36f));
+                topLine.AddChild(clearedLbl);
+            }
+
+            if (isSelected || isCumulativeActive)
+            {
+                var stateLbl = new Label
+                {
+                    Text = isSelected ? Match3Loc.Tr(_lang, "menu.codex.selected") : Match3Loc.Tr(_lang, "menu.codex.active"),
+                    MouseFilter = Control.MouseFilterEnum.Ignore
+                };
+                stateLbl.AddThemeFontSizeOverride("font_size", 11);
+                stateLbl.AddThemeColorOverride("font_color", isSelected ? new Color(1.0f, 0.94f, 0.56f) : new Color(1.0f, 0.48f, 0.52f));
+                topLine.AddChild(stateLbl);
+            }
+
+            var descLbl = new Label
+            {
+                Text = tierDesc,
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                MouseFilter = Control.MouseFilterEnum.Ignore
+            };
+            descLbl.AddThemeFontSizeOverride("font_size", 12);
+            descLbl.AddThemeColorOverride("font_color", isSelected
+                ? new Color(0.98f, 0.94f, 0.86f)
+                : isCumulativeActive
+                    ? new Color(0.88f, 0.82f, 0.76f)
+                    : new Color(0.64f, 0.60f, 0.58f));
+            rowVBox.AddChild(descLbl);
+
+            var targetCol = level < 8 ? _codexLeftCol : _codexRightCol;
+            targetCol.AddChild(rowBtn);
+        }
     }
 
     private void StepAscension(int delta, bool wrap)
@@ -989,12 +1220,15 @@ public partial class DiegeticMainMenuController : Node
             }
         }
 
+        if (GodotObject.IsInstanceValid(_rig.OrreryMoonShader))
+        {
+            _rig.OrreryMoonShader.SetShaderParameter("u_eclipse", bloodBlend);
+            _rig.OrreryMoonShader.SetShaderParameter("u_time", _elapsed);
+        }
+
         if (GodotObject.IsInstanceValid(_rig.OrreryEclipseCore))
         {
-            var coreT = Mathf.Clamp((bloodBlend - 0.50f) / 0.50f, 0f, 1f);
-            _rig.OrreryEclipseCore.Visible = coreT > 0.04f;
-            if (_rig.OrreryEclipseCore.Visible)
-                _rig.OrreryEclipseCore.Scale = Vector3.One * Mathf.Lerp(0.28f, 1.04f, coreT);
+            _rig.OrreryEclipseCore.Visible = false;
         }
 
         if (GodotObject.IsInstanceValid(_rig.OrreryCoronaRingMat))
@@ -1004,6 +1238,15 @@ public partial class DiegeticMainMenuController : Node
             _rig.OrreryCoronaRingMat.AlbedoColor = new Color(1.0f, 0.16f, 0.18f, coronaT * 0.85f);
             _rig.OrreryCoronaRingMat.Emission = new Color(1.0f, 0.12f, 0.18f);
             _rig.OrreryCoronaRingMat.EmissionEnergyMultiplier = coronaT * 3.1f * pulse;
+        }
+
+        // Smoothly sweep the cast-brass Celestial Pointer Needle straight onto the active Ascension pip (A1..A15)!
+        if (GodotObject.IsInstanceValid(_rig.OrreryPointerNeedle))
+        {
+            var targetDeg = _ascension <= 0 ? 0f : -(_ascension - 1) * (360f / 15f);
+            var curZ = _rig.OrreryPointerNeedle.RotationDegrees.Z;
+            var nextZ = Mathf.LerpAngle(Mathf.DegToRad(curZ), Mathf.DegToRad(targetDeg), MathF.Min(1f, dt * 8.5f));
+            _rig.OrreryPointerNeedle.RotationDegrees = new Vector3(0f, 0f, Mathf.RadToDeg(nextZ));
         }
 
         // Physically grounded unified desk: ALL 5 foreground relics stay 100% stationary at Y=-8.74 across 01->04->05
@@ -1221,6 +1464,13 @@ public partial class DiegeticMainMenuController : Node
         {
             var wantCodex = (_codexOpen || AuditForceCodexOpen) && alpha > 0.5f;
             _codexBackdrop.Visible = wantCodex;
+            // Cleanly hide background header & footer banners while the 2-page Blood Pact Grimoire is open!
+            if (_titleCard is not null && GodotObject.IsInstanceValid(_titleCard))
+                _titleCard.Visible = !wantCodex;
+            if (_whisperPanel is not null && GodotObject.IsInstanceValid(_whisperPanel))
+                _whisperPanel.Visible = !wantCodex;
+            if (_ascDockPanel is not null && GodotObject.IsInstanceValid(_ascDockPanel))
+                _ascDockPanel.Visible = !wantCodex;
             if (wantCodex)
                 RebuildCodexRows();
         }

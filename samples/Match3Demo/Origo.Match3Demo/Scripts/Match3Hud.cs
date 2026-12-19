@@ -554,14 +554,14 @@ public partial class Match3Hud : CanvasLayer
         _draftOverlay.AddChild(center);
 
         var wrapper = new VBoxContainer();
-        wrapper.AddThemeConstantOverride("separation", 38);
+        wrapper.AddThemeConstantOverride("separation", 48);
         center.AddChild(wrapper);
 
         var headerCenter = new CenterContainer();
         wrapper.AddChild(headerCenter);
 
-        // Ornate Gothic wrought-brass & obsidian-damask cathedral escutcheon framing the Draft Header cleanly over the dimmed board!
-        var headerBanner = new PanelContainer { CustomMinimumSize = new Vector2(560, 88) };
+        // Ornate Gothic wrought-brass & obsidian-damask cathedral escutcheon framing the Draft Header with clean bottom clearance above gold border!
+        var headerBanner = new PanelContainer { CustomMinimumSize = new Vector2(584, 98) };
         headerBanner.AddThemeStyleboxOverride("panel", GothicUiTheme.CreateOrnateTarotCardStyle(
             "ui_menu_header_banner.png",
             new Color(0.032f, 0.022f, 0.044f, 0.92f),
@@ -569,18 +569,18 @@ public partial class Match3Hud : CanvasLayer
         headerCenter.AddChild(headerBanner);
 
         var headerMargin = new MarginContainer();
-        headerMargin.AddThemeConstantOverride("margin_left", 40);
-        headerMargin.AddThemeConstantOverride("margin_right", 40);
+        headerMargin.AddThemeConstantOverride("margin_left", 42);
+        headerMargin.AddThemeConstantOverride("margin_right", 42);
         headerMargin.AddThemeConstantOverride("margin_top", 10);
-        headerMargin.AddThemeConstantOverride("margin_bottom", 10);
+        headerMargin.AddThemeConstantOverride("margin_bottom", 20);
         headerBanner.AddChild(headerMargin);
 
         var headerBlock = new VBoxContainer();
-        headerBlock.AddThemeConstantOverride("separation", 3);
+        headerBlock.AddThemeConstantOverride("separation", 2);
         headerMargin.AddChild(headerBlock);
 
         _draftHeaderLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
-        GothicUiTheme.StyleGildedTitle(_draftHeaderLabel, 30, GothicUiTheme.BrightGold);
+        GothicUiTheme.StyleGildedTitle(_draftHeaderLabel, 28, GothicUiTheme.BrightGold);
         headerBlock.AddChild(_draftHeaderLabel);
 
         _draftSubtitleLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
@@ -598,7 +598,7 @@ public partial class Match3Hud : CanvasLayer
         _gameOverOverlay = new ColorRect
         {
             Name = "GameOverOverlay",
-            Color = new Color(0.04f, 0.01f, 0.02f, 0.84f),
+            Color = new Color(0.012f, 0.005f, 0.012f, 0.82f),
             Visible = false,
             MouseFilter = Control.MouseFilterEnum.Stop
         };
@@ -609,43 +609,70 @@ public partial class Match3Hud : CanvasLayer
         center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         _gameOverOverlay.AddChild(center);
 
-        var card = new PanelContainer { CustomMinimumSize = new Vector2(470, 260) };
+        // Bespoke double-beveled Gothic cathedral reliquary defeat plaque (matches Augment Draft craft tier, ZERO neon-pink box glow!)
+        var outerCard = new PanelContainer { CustomMinimumSize = new Vector2(540, 310) };
+        outerCard.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.11f, 0.036f, 0.044f, 0.99f),
+            new Color(0.84f, 0.64f, 0.34f, 0.95f),
+            borderWidth: 2,
+            cornerRadius: 8,
+            shadowSize: 32,
+            shadowColor: new Color(0.0f, 0.0f, 0.0f, 0.90f)));
+        center.AddChild(outerCard);
+
+        var outerPad = new MarginContainer();
+        outerPad.AddThemeConstantOverride("margin_left", 8);
+        outerPad.AddThemeConstantOverride("margin_right", 8);
+        outerPad.AddThemeConstantOverride("margin_top", 8);
+        outerPad.AddThemeConstantOverride("margin_bottom", 8);
+        outerCard.AddChild(outerPad);
+
+        var card = new PanelContainer();
         card.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
-            new Color(0.08f, 0.035f, 0.055f, 0.96f),
-            GothicUiTheme.BloodCrimson,
-            borderWidth: 3,
-            cornerRadius: 4,
-            shadowSize: 22,
-            shadowColor: new Color(0.65f, 0.08f, 0.14f, 0.45f)));
-        center.AddChild(card);
+            new Color(0.056f, 0.022f, 0.032f, 0.98f),
+            new Color(0.66f, 0.16f, 0.22f, 0.88f),
+            borderWidth: 1,
+            cornerRadius: 5));
+        outerPad.AddChild(card);
 
         var margin = new MarginContainer();
-        margin.AddThemeConstantOverride("margin_left", 30);
-        margin.AddThemeConstantOverride("margin_right", 30);
-        margin.AddThemeConstantOverride("margin_top", 26);
-        margin.AddThemeConstantOverride("margin_bottom", 26);
+        margin.AddThemeConstantOverride("margin_left", 32);
+        margin.AddThemeConstantOverride("margin_right", 32);
+        margin.AddThemeConstantOverride("margin_top", 24);
+        margin.AddThemeConstantOverride("margin_bottom", 24);
         card.AddChild(margin);
 
         var box = new VBoxContainer();
-        box.AddThemeConstantOverride("separation", 14);
+        box.AddThemeConstantOverride("separation", 12);
         margin.AddChild(box);
 
+        var crestLbl = new Label { Text = "❖  ✦  ❖", HorizontalAlignment = HorizontalAlignment.Center };
+        crestLbl.AddThemeFontSizeOverride("font_size", 15);
+        crestLbl.AddThemeColorOverride("font_color", new Color(0.86f, 0.64f, 0.32f));
+        box.AddChild(crestLbl);
+
         _gameOverTitleLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
-        GothicUiTheme.StyleGildedTitle(_gameOverTitleLabel, 34, new Color(0.96f, 0.28f, 0.32f));
+        GothicUiTheme.StyleGildedTitle(_gameOverTitleLabel, 34, new Color(0.96f, 0.34f, 0.34f));
         box.AddChild(_gameOverTitleLabel);
 
         _gameOverSubLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
-        _gameOverSubLabel.AddThemeColorOverride("font_color", GothicUiTheme.MutedParchment);
+        _gameOverSubLabel.AddThemeFontSizeOverride("font_size", 15);
+        _gameOverSubLabel.AddThemeColorOverride("font_color", GothicUiTheme.ParchmentIvory);
         box.AddChild(_gameOverSubLabel);
 
-        box.AddChild(new HSeparator());
+        box.AddChild(new ColorRect
+        {
+            CustomMinimumSize = new Vector2(0, 1),
+            Color = new Color(0.82f, 0.62f, 0.32f, 0.45f)
+        });
 
         _gameOverSummaryLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
-        _gameOverSummaryLabel.AddThemeFontSizeOverride("font_size", 17);
+        _gameOverSummaryLabel.AddThemeFontSizeOverride("font_size", 16);
+        _gameOverSummaryLabel.AddThemeColorOverride("font_color", new Color(0.92f, 0.86f, 0.74f));
         box.AddChild(_gameOverSummaryLabel);
 
-        var buttons = new HBoxContainer();
-        buttons.AddThemeConstantOverride("separation", 12);
+        var buttons = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        buttons.AddThemeConstantOverride("separation", 14);
         box.AddChild(buttons);
 
         _gameOverRetryBtn = AddButton(buttons, string.Empty, OnNewGamePressed);
@@ -873,7 +900,7 @@ public partial class Match3Hud : CanvasLayer
             ? $" [color=#e84a5f][b]{string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "hud.ascension"), runAscension)}[/b][/color]"
             : string.Empty;
         var bossTag = hasBoss ? $" [color=#ff4d5a][b]{Match3Loc.Tr(_lang, "hud.boss")}[/b][/color]" : string.Empty;
-        var shieldColor = sanctumHp <= 2 ? "#ff4d5a" : "#7ce4ff";
+        var shieldColor = sanctumHp <= 2 ? "#ff4d5a" : "#f2d88c";
         var waveProgressText = string.Equals(_lang, Match3Loc.LangEn, StringComparison.Ordinal)
             ? $"Wave [color=#f2c97d]{stageKills}/{stageQuota}[/color]"
             : $"波次 [color=#f2c97d]{stageKills}/{stageQuota}[/color]";
@@ -1078,7 +1105,7 @@ public partial class Match3Hud : CanvasLayer
                     new Color(0.96f, 0.90f, 1.0f),
                     new Color(0.09f, 0.07f, 0.14f, 0.97f),
                     new Color(0.76f, 0.68f, 0.98f, 0.34f),
-                    "#ff85f5",
+                    "#e8a8ff",
                     "ui_card_prismatic.png"),
                 AugmentRarity.Gold => (
                     new Color(0.98f, 0.82f, 0.42f),
@@ -1117,8 +1144,9 @@ public partial class Match3Hud : CanvasLayer
                         Texture = auraTex,
                         ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                         StretchMode = TextureRect.StretchModeEnum.Scale,
-                        Position = new Vector2(-36f, -36f),
-                        Size = new Vector2(cardWidth + 72f, cardHeight + 72f),
+                        Position = new Vector2(-34f, -34f),
+                        Size = new Vector2(cardWidth + 68f, cardHeight + 68f),
+                        Modulate = new Color(1.0f, 0.88f, 0.78f, 0.76f),
                         MouseFilter = Control.MouseFilterEnum.Ignore
                     };
                     auraHost.AddChild(auraRect);
@@ -1151,6 +1179,8 @@ public partial class Match3Hud : CanvasLayer
             };
             rarityLabel.AddThemeFontSizeOverride("font_size", 13);
             rarityLabel.AddThemeColorOverride("font_color", borderColor);
+            rarityLabel.AddThemeConstantOverride("outline_size", 4);
+            rarityLabel.AddThemeColorOverride("font_outline_color", new Color(0.04f, 0.02f, 0.07f, 0.95f));
             box.AddChild(rarityLabel);
 
             // Museum-grade circular Gothic Tarot Relic Emblem centered on the radial spotlight.
@@ -1327,8 +1357,8 @@ public partial class Match3Hud : CanvasLayer
             evoNorm.BorderWidthRight = 2;
             evoNorm.BorderWidthTop = 2;
             evoNorm.BorderWidthBottom = 2;
-            evoNorm.ShadowSize = 12;
-            evoNorm.ShadowColor = new Color(1.0f, 0.72f, 0.18f, 0.45f);
+            evoNorm.ShadowSize = 6;
+            evoNorm.ShadowColor = new Color(1.0f, 0.72f, 0.18f, 0.35f);
             evoNorm.ContentMarginLeft = 20;
             evoNorm.ContentMarginRight = 20;
             evoNorm.ContentMarginTop = 6;
@@ -1401,26 +1431,29 @@ public partial class Match3Hud : CanvasLayer
                 };
                 var mBtn = new Button
                 {
-                    Text = $"{mName} {stars}  ·  {Match3Loc.Tr(_lang, wingKey)}",
+                    Text = $"{mName} {stars} · {Match3Loc.Tr(_lang, wingKey)}",
                     Icon = CreateMercGemIcon(gemShape, mercAccent),
                     CustomMinimumSize = new Vector2(0, 32)
                 };
-                GothicUiTheme.ApplyGhostSecondaryButton(mBtn, mercAccent);
-                mBtn.AddThemeConstantOverride("h_separation", 7);
-                if (mBtn.GetThemeStylebox("normal") is StyleBoxFlat pillBox)
-                {
-                    pillBox.ContentMarginLeft = 12;
-                    pillBox.ContentMarginRight = 12;
-                    pillBox.ContentMarginTop = 4;
-                    pillBox.ContentMarginBottom = 4;
-                }
-                if (mBtn.GetThemeStylebox("hover") is StyleBoxFlat pillHov)
-                {
-                    pillHov.ContentMarginLeft = 12;
-                    pillHov.ContentMarginRight = 12;
-                    pillHov.ContentMarginTop = 4;
-                    pillHov.ContentMarginBottom = 4;
-                }
+                var pillBox = GothicUiTheme.CreatePanelBox(
+                    new Color(0.085f, 0.056f, 0.074f, 0.94f),
+                    new Color(mercAccent.R * 0.72f + 0.20f, mercAccent.G * 0.72f + 0.18f, mercAccent.B * 0.72f + 0.16f, 0.86f),
+                    borderWidth: 1,
+                    cornerRadius: 5,
+                    shadowSize: 4);
+                pillBox.ContentMarginLeft = 11;
+                pillBox.ContentMarginRight = 12;
+                pillBox.ContentMarginTop = 4;
+                pillBox.ContentMarginBottom = 4;
+                var pillHov = (StyleBoxFlat)pillBox.Duplicate();
+                pillHov.BgColor = new Color(0.15f, 0.10f, 0.13f, 0.98f);
+                pillHov.BorderColor = GothicUiTheme.BrightGold;
+                mBtn.AddThemeStyleboxOverride("normal", pillBox);
+                mBtn.AddThemeStyleboxOverride("hover", pillHov);
+                mBtn.AddThemeStyleboxOverride("pressed", pillBox);
+                mBtn.AddThemeColorOverride("font_color", GothicUiTheme.ParchmentIvory);
+                mBtn.AddThemeColorOverride("font_hover_color", GothicUiTheme.BrightGold);
+                mBtn.AddThemeConstantOverride("h_separation", 8);
                 var capturedMercIdx = i;
                 mBtn.Pressed += () => OnShopCycleMercWingPressed(capturedMercIdx);
                 _shopMercsBox.AddChild(mBtn);

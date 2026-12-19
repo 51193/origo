@@ -447,10 +447,18 @@ void fragment() {
             float ndh = max(dot(facet_n, half_v), 0.0);
             float spec_core = pow(ndh, 22.0);
             float spec_broad = pow(ndh, 5.5);
+            // Subtle diamond spectral fire along pinpoint facet catches (pure optical dispersion, zero haze!)
+            vec3 half_r = normalize(half_v + vec3(0.06, -0.04, 0.0));
+            vec3 half_b = normalize(half_v + vec3(-0.06, 0.04, 0.0));
+            vec3 prism_fire = vec3(
+                pow(max(dot(facet_n, half_r), 0.0), 28.0),
+                spec_core,
+                pow(max(dot(facet_n, half_b), 0.0), 28.0));
             float wander_w = wander_pool * u_wander_strength * (1.0 - lock_darken * 0.72);
             float ridge_mask = smoothstep(0.14, 0.50, luma);
             col *= 1.0 + wander_w * (0.16 + spec_broad * 0.18);
-            wander_emit = u_wander_spec_color * (wander_w * spec_core * 0.86 * (0.45 + 0.55 * ridge_mask))
+            vec3 spec_mix = mix(u_wander_spec_color * spec_core, prism_fire * u_wander_spec_color * 1.15, 0.42);
+            wander_emit = spec_mix * (wander_w * 0.88 * (0.45 + 0.55 * ridge_mask))
                         + u_wander_color * (wander_w * spec_broad * 0.22 * (0.35 + 0.65 * ridge_mask));
         }
     }
@@ -789,23 +797,25 @@ void fragment() {
     float t = TIME + tile_seed * 6.28;
     float flicker = 0.84 + 0.18 * sin(t * 3.1) + 0.12 * sin(t * 7.3) + 0.06 * sin(t * 13.7);
 
-    // Subtle rising shadow-curse mist over the padlock area.
+    // Subtle rising shadow-curse mist over the padlock area + crisp tarnished-silver iron chain specular gleam!
     float mist = vnoise(vec2(UV.x * 7.0, UV.y * 7.0 + TIME * 0.85 + tile_seed * 3.0));
     float lock_region = smoothstep(0.45, 0.72, UV.y) * (1.0 - smoothstep(0.12, 0.34, abs(UV.x - 0.5)));
+    float iron_luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
+    float chain_spec = smoothstep(0.14, 0.46, iron_luma);
 
-    vec3 iron_col = tex.rgb * 0.95;
-    vec3 rune_col = tex.rgb * (flicker + clank_glow * 0.55)
-                  + vec3(0.66, 0.24, 1.0) * (mist * 0.28 * lock_region + clank_glow * 0.35);
+    vec3 iron_col = tex.rgb * 1.24 + vec3(0.22, 0.22, 0.28) * chain_spec;
+    vec3 rune_col = tex.rgb * (flicker * 1.25 + clank_glow * 0.55)
+                  + vec3(0.76, 0.32, 1.0) * (0.24 + mist * 0.32 * lock_region + clank_glow * 0.35);
 
-    vec3 final_col = mix(iron_col, rune_col, clamp(is_rune + lock_region * mist * 0.14, 0.0, 1.0));
+    vec3 final_col = mix(iron_col, rune_col, clamp(is_rune + lock_region * mist * 0.18, 0.0, 1.0));
 
     // A8 Double-Sealed Curse reinforcement: blazing blood-crimson twin border frame & fierce scarlet-violet core!
     if (seal_layers > 1.5) {
         vec2 p = abs(UV - vec2(0.5));
         float box_d = max(p.x, p.y);
-        float double_rim = smoothstep(0.36, 0.44, box_d) * (1.0 - smoothstep(0.45, 0.495, box_d));
-        float pulse = 0.78 + 0.22 * sin(TIME * 4.5 + tile_seed * 6.0);
-        final_col = mix(final_col, vec3(1.0, 0.16, 0.30) * (1.15 * pulse), clamp(double_rim * 0.85 + is_rune * 0.42, 0.0, 1.0));
+        float double_rim = smoothstep(0.35, 0.43, box_d) * (1.0 - smoothstep(0.45, 0.495, box_d));
+        float pulse = 0.82 + 0.20 * sin(TIME * 4.5 + tile_seed * 6.0);
+        final_col = mix(final_col, vec3(1.0, 0.20, 0.32) * (1.28 * pulse), clamp(double_rim * 0.90 + is_rune * 0.50, 0.0, 1.0));
     }
 
     ALBEDO = final_col;
@@ -871,14 +881,14 @@ void fragment() {
     float veins = clamp(max(crack1, crack2) + core * 0.85, 0.0, 1.0) * (1.0 - smoothstep(0.37, 0.45, oct_d));
     float pulse = 0.78 + 0.22 * sin(TIME * 3.8 + tile_seed * 9.0);
 
-    // Antique cracked iron rim clamp framing the unswappable obstacle
-    float clamp_rim = smoothstep(0.38, 0.43, oct_d) * (1.0 - smoothstep(0.44, 0.46, oct_d));
-    vec3 col = mix(stone, vec3(0.32, 0.24, 0.22), clamp_rim * 0.85);
-    vec3 vein_col = mix(vec3(0.88, 0.06, 0.10), vec3(1.0, 0.54, 0.22), core * 0.72) * pulse;
-    col = mix(col, vein_col, veins * 0.85);
+    // Antique cracked iron rim clamp + vivid glowing volcanic fissures so Bloodstone obstacles pop instantaneously!
+    float clamp_rim = smoothstep(0.37, 0.43, oct_d) * (1.0 - smoothstep(0.445, 0.465, oct_d));
+    vec3 col = mix(stone * 1.18, vec3(0.46, 0.34, 0.28), clamp_rim * 0.92);
+    vec3 vein_col = mix(vec3(0.96, 0.10, 0.12), vec3(1.0, 0.62, 0.24), core * 0.78) * pulse;
+    col = mix(col, vein_col, clamp(veins * 0.96, 0.0, 1.0));
 
     float chute_ao = smoothstep(u_board_clip_top, u_board_clip_top - 0.34, v_world_pos.y);
-    vec3 emit = vein_col * (veins * 1.15) + vec3(1.0, 0.84, 0.42) * (clear_flash * 1.2);
+    vec3 emit = vein_col * (veins * 1.48) + vec3(0.38, 0.08, 0.08) * clamp_rim * 0.35 + vec3(1.0, 0.84, 0.42) * (clear_flash * 1.2);
     ALBEDO = col * mix(0.32, 1.0, chute_ao);
     EMISSION = emit * mix(0.28, 1.0, chute_ao);
     ROUGHNESS = 0.68;

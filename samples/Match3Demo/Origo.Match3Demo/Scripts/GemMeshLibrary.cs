@@ -277,6 +277,26 @@ public static class GemMeshLibrary
             Position = new Vector3(spanX * 0.5f, 0f, -0.20f)
         });
 
+        // Sculpted jeweler's tray bottom corner brass clasps & domed pins framing the 8x8 gemstone well
+        var trayClaspMesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(0.46f, 0.46f, 0.38f), 0.04f);
+        var trayPinMesh = new SphereMesh { Radius = 0.052f, Height = 0.104f, RadialSegments = 8, Rings = 5 };
+        foreach (var signX in new[] { -1f, 1f })
+        {
+            decorRoot.AddChild(new MeshInstance3D
+            {
+                Name = signX < 0f ? "TrayCornerClaspBL" : "TrayCornerClaspBR",
+                Mesh = trayClaspMesh,
+                MaterialOverride = trimMat,
+                Position = new Vector3(signX * (spanX * 0.5f - 0.02f), -spanY * 0.5f + 0.02f, -0.19f)
+            });
+            decorRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = trayPinMesh,
+                MaterialOverride = trimMat,
+                Position = new Vector3(signX * (spanX * 0.5f - 0.02f), -spanY * 0.5f + 0.02f, 0.02f)
+            });
+        }
+
         BuildGemDispenserChute(decorRoot, width, cellSize, spanX, spanY, trimMat);
     }
 
@@ -428,24 +448,115 @@ public static class GemMeshLibrary
             });
         }
 
-        // 6. Central miniature cast-brass keystone crest & four domed rivets tying the chute to the box lock clasp
+        // 6. Central miniature cast-brass keystone crest, twin eclipse pilot jewels, clockwork escapement gears & rivets
         chuteRoot.AddChild(new MeshInstance3D
         {
             Name = "DispenserCenterKeystone",
-            Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(0.92f, 0.26f, 0.10f), 0.03f),
+            Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(0.96f, 0.28f, 0.10f), 0.03f),
             MaterialOverride = trimMat,
             Position = new Vector3(0f, topY + 0.28f, 0.09f)
         });
         chuteRoot.AddChild(new MeshInstance3D
         {
             Name = "DispenserKeystoneDiamond",
-            Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(0.16f, 0.16f, 0.08f), 0.02f),
+            Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(0.17f, 0.17f, 0.08f), 0.02f),
             MaterialOverride = darkBronzeMat,
             Position = new Vector3(0f, topY + 0.28f, 0.12f),
             RotationDegrees = new Vector3(0f, 0f, 45f)
         });
+
+        // Twin faceted eclipse-synced pilot cabochon jewels flanking the central keystone (Z <= +0.145f, clear of shroud!)
+        var pilotGemMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.84f, 0.64f, 0.24f),
+            Metallic = 0.15f,
+            Roughness = 0.14f,
+            ClearcoatEnabled = true,
+            Clearcoat = 0.90f,
+            EmissionEnabled = true,
+            Emission = new Color(1.0f, 0.80f, 0.34f),
+            EmissionEnergyMultiplier = 0.65f
+        };
+        var pilotBezelMesh = new TorusMesh { InnerRadius = 0.052f, OuterRadius = 0.082f, Rings = 14, RingSegments = 6 };
+        var pilotGemMesh = new SphereMesh { Radius = 0.058f, Height = 0.116f, RadialSegments = 10, Rings = 6 };
+        foreach (var sign in new[] { -1f, 1f })
+        {
+            var px = sign * 0.68f;
+            chuteRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = pilotBezelMesh,
+                MaterialOverride = darkBronzeMat,
+                Position = new Vector3(px, topY + 0.28f, 0.105f),
+                RotationDegrees = new Vector3(90f, 0f, 0f)
+            });
+            chuteRoot.AddChild(new MeshInstance3D
+            {
+                Name = sign < 0f ? "DispenserPilotGemL" : "DispenserPilotGemR",
+                Mesh = pilotGemMesh,
+                MaterialOverride = pilotGemMat,
+                Position = new Vector3(px, topY + 0.28f, 0.112f),
+                Scale = new Vector3(1f, 1f, 0.52f)
+            });
+        }
+
+        // Twin recessed counter-rotating horological brass escapement gears seated onto the walnut hood wings (Z <= +0.125f!)
+        var gearWellMesh = new CylinderMesh { TopRadius = 0.20f, BottomRadius = 0.20f, Height = 0.03f, RadialSegments = 18 };
+        var gearRimMesh = new TorusMesh { InnerRadius = 0.105f, OuterRadius = 0.145f, Rings = 16, RingSegments = 6 };
+        var gearHubMesh = new CylinderMesh { TopRadius = 0.048f, BottomRadius = 0.052f, Height = 0.048f, RadialSegments = 12 };
+        var gearToothMesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(0.042f, 0.068f, 0.032f), 0.008f);
+        var gearSpokeMesh = new BoxMesh { Size = new Vector3(0.24f, 0.026f, 0.024f) };
+        foreach (var sign in new[] { -1f, 1f })
+        {
+            var gx = sign * (spanX * 0.27f);
+            chuteRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = gearWellMesh,
+                MaterialOverride = chuteVoidMat,
+                Position = new Vector3(gx, topY + 0.28f, 0.088f),
+                RotationDegrees = new Vector3(90f, 0f, 0f)
+            });
+            var gearRoot = new Node3D
+            {
+                Name = sign < 0f ? "DispenserGearL" : "DispenserGearR",
+                Position = new Vector3(gx, topY + 0.28f, 0.106f)
+            };
+            chuteRoot.AddChild(gearRoot);
+            gearRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = gearRimMesh,
+                MaterialOverride = trimMat,
+                RotationDegrees = new Vector3(90f, 0f, 0f)
+            });
+            gearRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = gearHubMesh,
+                MaterialOverride = darkBronzeMat,
+                RotationDegrees = new Vector3(90f, 0f, 0f)
+            });
+            for (var sp = 0; sp < 2; sp++)
+            {
+                gearRoot.AddChild(new MeshInstance3D
+                {
+                    Mesh = gearSpokeMesh,
+                    MaterialOverride = trimMat,
+                    RotationDegrees = new Vector3(0f, 0f, sp * 90f)
+                });
+            }
+            for (var t = 0; t < 8; t++)
+            {
+                var rad = t * (MathF.PI / 4f);
+                gearRoot.AddChild(new MeshInstance3D
+                {
+                    Mesh = gearToothMesh,
+                    MaterialOverride = trimMat,
+                    Position = new Vector3(MathF.Cos(rad) * 0.155f, MathF.Sin(rad) * 0.155f, 0f),
+                    RotationDegrees = new Vector3(0f, 0f, t * 45f - 90f)
+                });
+            }
+        }
+
         var rivetMesh = new SphereMesh { Radius = 0.048f, Height = 0.096f, RadialSegments = 8, Rings = 5 };
-        float[] rivetXs = [-spanX * 0.38f, -spanX * 0.16f, spanX * 0.16f, spanX * 0.38f];
+        float[] rivetXs = [-spanX * 0.41f, -spanX * 0.14f, spanX * 0.14f, spanX * 0.41f];
         foreach (var rx in rivetXs)
         {
             chuteRoot.AddChild(new MeshInstance3D

@@ -16,68 +16,85 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **3D Match-3 Sample Demo (`samples/Match3Demo/Origo.Match3Demo`)** — added a playable
   3D Match-3 roguelike demo (`Origo.Match3Demo`, `Origo.Match3Demo.Logic`,
   `Origo.Match3Demo.Logic.Tests`) showcasing faceted 3D crystal gemstone
-  entities with filigree bezels and custom shaders, mouse-follow drag physics,
-  score/combo-scaled camera shake and burst VFX, a narrative first-person 3D
-  diegetic Gothic study Main Menu (moonlit cathedral arched window with a
+  entities with filigree bezels, custom prismatic dispersion shaders, and
+  mouse-follow drag physics, score/combo-scaled camera shake and burst VFX, ACES
+  Filmic HDR glow with Ascension-synced distant atmospheric depth fog, a
+  narrative first-person 3D diegetic Gothic study Main Menu (moonlit cathedral
+  arched window with carved stone-and-bronze boss rosettes, lancet ribs, sill
+  taper candles, brass lunar spyglass and decanter, diagonal volumetric moon
+  shafts with bokeh dust motes, dedicated crimson eclipse rim light, and a
   progressive A0–A15 Blood-Eclipse exterior vista shader transitioning from
   silver moonlight through encroaching lunar eclipse & flapping bats, spire
   watchfires & scarlet ash rain, to a black-core blood eclipse corona with
   crimson cloud lightning and arcane border runes, bookshelves, warm flickering
   wall sconces shifting continuously along with the desk chamberstick to
-  crimson ritual flames as Ascension climbs, fold-proof double-sided
-  gold-embroidered crimson damask velvet table shroud with hover-arch keyhole
-  reveal, and interactive desk heirlooms for New Run, Resume sculpted mahogany
-  silver crossbow case, Continue Chronicle Grimoire, Load Save unfurling
-  tabletop lectern scrolls, a 15-pip 3D Blood-Moon Eclipse Orrery dial with
-  mouse-wheel/click stepping and a scrollable 15-tier Blood Pact Codex showing
-  conquered seals, ZH/EN Illuminated Folio & Quill, and Quit brass candle
-  snuffer) with zero-black-screen velvet
+  crimson ritual flames as Ascension climbs, matte fold-proof double-sided
+  gold-embroidered crimson damask velvet table shroud casting real lift shadows
+  with hover-arch keyhole reveal, and interactive desk heirlooms for New Run,
+  Resume sculpted mahogany silver crossbow case, Continue Chronicle Grimoire
+  with brass corner guards and silk bookmark, Load Save unfurling tabletop
+  lectern scrolls, a 15-pip 3D Blood-Moon Eclipse Orrery dial with procedural
+  lunar-crater/live-eclipse moonstone shader, sweeping pointer needle,
+  mouse-wheel/click stepping, and a two-page open Gothic Grimoire 15-tier Blood
+  Pact Codex showing conquered seals, ZH/EN Illuminated Folio & Quill, and Quit
+  brass candle snuffer) with zero-black-screen velvet
   cloth-peel and forward-leaning Bezier camera-arc transitions into gameplay
   and bilingual ZH/EN localization persisted via `SystemBlackboard`, a top-down
-  2D Blood Moon Gothic Sanctum Plaza arena with a central circular Sanctum
-  Bastion, 360-degree converging late-game Vampire-Survivors-style undead
-  monster tides (up to 72 concurrent foes, tempo-calibrated at 0.68x movement
-  speed with proportionally scaled hero/arsenal damage and measured visual
-  gait/projectile pacing for generous Match-3 reaction space) mixed with
-  knockback-resistant
-  Elites, knockback-adapting swarms, and 3 in-arena-clamped Chapter Bosses
-  (9-stage campaign + Endless Mode), 6 base weapons with
+  2D Blood Moon Gothic Sanctum Plaza arena with a central carved stone Sanctum
+  Bastion inlaid with a rotating arcane rune circle, 360-degree converging
+  late-game Vampire-Survivors-style undead monster tides (up to 72 concurrent
+  foes, tempo-calibrated at 0.68x movement speed with proportionally scaled
+  hero/arsenal damage and measured visual gait/projectile pacing for generous
+  Match-3 reaction space, cosmetic crowd-separation and greedy HP-bar de-overlap
+  keeping mercenaries, bosses, and shields cleanly legible) mixed with
+  knockback-resistant Elites, knockback-adapting swarms, and 3 in-arena-clamped
+  Chapter Bosses featuring rotating imperial blood-gold occult floor sigils and
+  a dedicated ornate top-of-plaza Boss health bar (9-stage campaign + Endless
+  Mode), 6 base weapons with
   Vampire-Survivors-style Blood-Moon Forge super-weapon evolutions and 2
   Prismatic god-weapons, 6 relic accessories, 4 Gothic mercenaries with
-  heraldic miniature pigments, color-coded enamel base rings, and gem-color
-  Match-3 synergy (plus Amethyst full-squad bursts), sculpted 4-prong wrought-
-  iron corner braziers, coplanar bronze-framed enemy HP bars, sub-stepped
+  heraldic miniature pigments, double-ring sacred enamel pedestals, and
+  gem-color Match-3 synergy (plus Amethyst full-squad bursts), sculpted 4-prong
+  wrought-iron corner braziers with procedural turbulent GLSL fire shaders,
+  coplanar bronze-framed enemy HP bars, sub-stepped
   damped recoil springs, silhouette rim outlines, off-edge enemy walk-in,
   impact-latched combat sync, anti-jitter firing-stance animations and bespoke
   Gothic projectile VFX, a bilaterally symmetrical chamfered PBR 3D hinged
   tabletop collector's box with lengthwise-grain walnut framing, carved front
-  relief drawers, centered keyhole escutcheon and ring-pull, riveted exterior
+  relief drawers with cathedral bronze borders and pendant bail-ring pulls,
+  centered keyhole escutcheon and ring-pull, riveted exterior
   and interior brass strap hinges, crimson damask interior door linings with
   inlaid gold astrolabe filigree, and continuous flanking study table props
-  (bestiary chart with forged silver dagger and brass loupe, upright-flame
-  chamberstick with bolts, moonlit silver-bound field ledger, smoked-garnet
-  elixir phial, brass compass and coins), rotating cast-brass compass-rose lock
+  (bestiary chart with blood-fuller forged silver dagger and brass loupe,
+  compact-overhead chamberstick with bolts, moonlit silver-bound field ledger,
+  smoked-garnet elixir phial, recessed hairline antique-brass desk-mat frame,
+  brass compass and coins), rotating cast-brass compass-rose lock
   clasp, mipmapped PBR/GI lighting with Gothic window mullions, billowing
   curtain shadows, a sculpted 3D Gothic mechanical gem dispenser chute along
-  the top board rim with per-column guide teeth, shader slot-emergence
+  the top board rim with twin counter-rotating horological escapement gears,
+  eclipse-synced pilot jewels, per-column guide teeth, shader slot-emergence
   clipping, and per-column emergence-only eclipse-tinted slot lights (lighting
   strictly the active dispensing columns while passing through the chute lip,
   shifting smoothly from warm gold at A0 to blood crimson at A15), a
   non-blocking proximity heavy-eyelids danger cue with natural drooping blur
-  and zero Match-3 board occlusion paired with a dual-contrast silver-shock &
-  arterial-crimson Sanctum hit flash, cumulative 16-tier Blood-Moon Ascension
+  and zero Match-3 board occlusion paired with a saturated radial arterial-
+  crimson Sanctum hit flash, cumulative 16-tier Blood-Moon Ascension
   (`A0`–`A15`) with Slay-the-Spire-style mechanic modifiers (A2 4-shield
   Sanctum, A3 opening pre-locks, A4 +15% shop/8g reroll, A6 Elite Iron Poise,
-  A7 shared draft reroll, A8 2-layer curses, A9 Lv.5 evolve + execute, A10
-  obsidian-crimson Bloodstone obstacles rewarding +3g & -1.5s CD on shatter,
-  A11 inner-ring Scarlet Frenzy, A12 blood-wax sealed shop bay, A13 Chromatic
-  Ward Elites, A14 Boss Phase-2 abilities, and A15 Stage 9 Double-Lord Encore),
+  A7 shared draft reroll, A8 2-layer wrought-iron & amethyst curses, A9 Lv.5
+  evolve + execute, A10 incandescent obsidian-crimson Bloodstone obstacles
+  rewarding +3g & -1.5s CD on shatter, A11 inner-ring Scarlet Frenzy, A12
+  3D blood-wax sealed shop bay with high-contrast museum surcharge badge, A13
+  translucent hexagonal Chromatic Ward Elites, A14 Boss Phase-2 abilities, and
+  A15 Stage 9 Double-Lord Encore),
   and an organic wandering moonlight board glint light with
   real-time faceted gem reflections (color-contrast calibrated to cold lunar
   silver-cyan in Blood Moon), a diegetic 4x3 (12-bay) fixed-slot 3D
   Black Market Shop with
-  carved rosewood shelf plaques, engraved brass category headers, recessed
-  collector alcoves, bespoke painterly circular relic/mercenary medallions,
+  mounted antique-brass museum gallery picture lamps, drifting golden cabinet
+  dust motes, carved rosewood shelf plaques, engraved brass category headers,
+  recessed collector alcoves, bespoke painterly circular relic/mercenary
+  medallions,
   randomized row stock, lock persistence, Sanctum Elixir Max-HP reinforcement,
   explicit free Blood-Moon Forge evolution CTA, color-coded mercenary formation
   toggles, and explicit purchase-state reasons inside the opened box, a

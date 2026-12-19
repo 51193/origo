@@ -22,6 +22,7 @@ public partial class ShopBox3DRenderer : Node
     private readonly Match3Entry _entry;
     private readonly List<ShopPlaqueSlot> _slots = [];
     private readonly List<Label3D> _categoryLabels = [];
+    private readonly List<ShopDustMote> _shopMotes = [];
 
     private ISessionRun? _trackedSession;
     private Node3D? _trackedBox;
@@ -29,6 +30,7 @@ public partial class ShopBox3DRenderer : Node
     private Font? _cjkFont;
     private string _renderedKey = string.Empty;
     private int _hoveredSlot = -1;
+    private float _elapsed;
 
     /// <summary>Creates the 3D shop renderer bound to <paramref name="entry" />.</summary>
     public ShopBox3DRenderer(Match3Entry entry)
@@ -42,6 +44,7 @@ public partial class ShopBox3DRenderer : Node
     {
         _slots.Clear();
         _categoryLabels.Clear();
+        _shopMotes.Clear();
         _plaquesRoot = null;
         _trackedBox = null;
         _trackedSession = null;
@@ -97,6 +100,21 @@ public partial class ShopBox3DRenderer : Node
             : -1;
 
         var dt = (float)Math.Clamp(delta, 0.0, 0.1);
+        _elapsed += dt;
+        for (var m = 0; m < _shopMotes.Count; m++)
+        {
+            var mote = _shopMotes[m];
+            if (!GodotObject.IsInstanceValid(mote.Node))
+                continue;
+            var t = _elapsed * mote.Speed + mote.Phase;
+            mote.Node.Position = mote.BasePos + new Vector3(
+                MathF.Sin(t * 0.85f) * 0.34f,
+                MathF.Cos(t * 0.62f) * 0.28f,
+                MathF.Sin(t * 0.48f) * 0.14f);
+            var s = 0.72f + 0.32f * MathF.Sin(t * 2.1f);
+            mote.Node.Scale = Vector3.One * s;
+        }
+
         for (var i = 0; i < _slots.Count; i++)
         {
             var slot = _slots[i];
@@ -201,6 +219,7 @@ public partial class ShopBox3DRenderer : Node
 
         _slots.Clear();
         _categoryLabels.Clear();
+        _shopMotes.Clear();
         _cjkFont ??= Match3Loc.CreateLocalizedTheme().DefaultFont;
 
         _plaquesRoot = new Node3D { Name = "ShopPlaques3D", Visible = false };
@@ -304,6 +323,63 @@ public partial class ShopBox3DRenderer : Node
         };
 
         var pinMesh = new SphereMesh { Radius = 0.042f, Height = 0.084f, RadialSegments = 8, Rings = 5 };
+        // Glossy deep arterial crimson wax & antique-gold stamp material for A12 Blood-Wax Sealed plaques!
+        var waxSealMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.58f, 0.035f, 0.065f),
+            Metallic = 0.06f,
+            Roughness = 0.22f,
+            ClearcoatEnabled = true,
+            Clearcoat = 0.92f,
+            ClearcoatRoughness = 0.14f,
+            EmissionEnabled = true,
+            Emission = new Color(0.45f, 0.025f, 0.048f),
+            EmissionEnergyMultiplier = 0.26f
+        };
+        var waxRibbonMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.36f, 0.025f, 0.055f),
+            Roughness = 0.78f
+        };
+        var waxStampGoldMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.95f, 0.78f, 0.38f),
+            Metallic = 0.66f,
+            Roughness = 0.34f,
+            EmissionEnabled = true,
+            Emission = new Color(0.82f, 0.60f, 0.20f),
+            EmissionEnergyMultiplier = 0.22f
+        };
+        // 16 gentle warm golden dust motes drifting softly beneath the 3 interior museum gallery lamps
+        var shopMoteMat = new StandardMaterial3D
+        {
+            AlbedoTexture = BattleVfxLibrary.GetSoftParticleTexture(),
+            AlbedoColor = new Color(1.0f, 0.86f, 0.54f, 0.32f),
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
+        };
+        var shopMoteMesh = new QuadMesh { Size = new Vector2(0.18f, 0.18f) };
+        var moteRng = new Random(408811);
+        for (var m = 0; m < 16; m++)
+        {
+            var basePos = new Vector3(
+                -1.8f + (float)moteRng.NextDouble() * 17.6f,
+                -4.1f + (float)moteRng.NextDouble() * 8.6f,
+                plaqueZ + 0.58f + (float)moteRng.NextDouble() * 1.15f);
+            var moteNode = new MeshInstance3D
+            {
+                Name = $"ShopCabinetDustMote_{m}",
+                Mesh = shopMoteMesh,
+                MaterialOverride = shopMoteMat,
+                Position = basePos,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            };
+            _plaquesRoot.AddChild(moteNode);
+            _shopMotes.Add(new ShopDustMote(moteNode, basePos, (float)moteRng.NextDouble() * MathF.Tau, 0.45f + (float)moteRng.NextDouble() * 0.42f));
+        }
+
         float[] sxList = [-1f, 1f];
         float[] syList = [-1f, 1f];
 
@@ -493,18 +569,18 @@ public partial class ShopBox3DRenderer : Node
                 Position = new Vector3(0.08f, -0.08f, -0.18f),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             });
-            // Rich carved hand-rubbed rosewood-mahogany 3D cabinet plaque (harmonizes natively with carved category plates & wood cabinet, >11:1 ivory readability!)
+            // Rich carved hand-rubbed rosewood-mahogany 3D cabinet plaque (tactile wood grain & warm depth, >11:1 ivory readability!)
             var bodyMat = GothicCharacterFactory.CreatePbrMaterial(
                 "pbr_walnut",
-                new Color(0.54f, 0.29f, 0.19f),
+                new Color(0.62f, 0.34f, 0.23f),
                 metallic: 0.04f,
-                roughness: 0.78f,
-                normalScale: 0.62f,
+                roughness: 0.76f,
+                normalScale: 0.65f,
                 uvScale: 0.44f,
-                specular: 0.20f);
+                specular: 0.22f);
             bodyMat.EmissionEnabled = true;
-            bodyMat.Emission = new Color(0.14f, 0.070f, 0.044f);
-            bodyMat.EmissionEnergyMultiplier = 0.44f;
+            bodyMat.Emission = new Color(0.18f, 0.088f, 0.052f);
+            bodyMat.EmissionEnergyMultiplier = 0.52f;
             var rimMat = new StandardMaterial3D
             {
                 AlbedoColor = new Color(0.84f, 0.69f, 0.38f),
@@ -550,9 +626,9 @@ public partial class ShopBox3DRenderer : Node
             root.AddChild(new MeshInstance3D
             {
                 Name = "PlaqueHeaderRule",
-                Mesh = new BoxMesh { Size = new Vector3(baySize.X - 1.72f, 0.022f, 0.02f) },
+                Mesh = new BoxMesh { Size = new Vector3(baySize.X - 1.72f, 0.020f, 0.02f) },
                 MaterialOverride = filigreeMat,
-                Position = new Vector3(0.62f, 0.22f, baySize.Z * 0.5f + 0.015f)
+                Position = new Vector3(0.62f, 0.195f, baySize.Z * 0.5f + 0.015f)
             });
             foreach (var sx in sxList)
             {
@@ -569,28 +645,28 @@ public partial class ShopBox3DRenderer : Node
             }
 
             var halfW = baySize.X * 0.5f;
-            // Glare-proof chamfered dark obsidian price escutcheon dead-centered on priceLbl (Y = 0.480, generous top/bottom padding!)
+            // Glare-proof chamfered dark obsidian price escutcheon seated cleanly ABOVE PlaqueHeaderRule (generous top/bottom gap!)
             root.AddChild(new MeshInstance3D
             {
                 Name = "PriceCoinBadgeRim",
-                Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(1.06f, 0.44f, 0.018f), 0.012f),
+                Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(1.08f, 0.41f, 0.018f), 0.012f),
                 MaterialOverride = priceRimMat,
-                Position = new Vector3(halfW - 0.64f, 0.480f, baySize.Z * 0.5f + 0.012f)
+                Position = new Vector3(halfW - 0.65f, 0.515f, baySize.Z * 0.5f + 0.012f)
             });
             root.AddChild(new MeshInstance3D
             {
                 Name = "PriceCoinBadge",
-                Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(0.98f, 0.37f, 0.022f), 0.010f),
+                Mesh = GothicCharacterFactory.CreateBeveledBoxMesh(new Vector3(1.00f, 0.34f, 0.022f), 0.010f),
                 MaterialOverride = priceTagMat,
-                Position = new Vector3(halfW - 0.64f, 0.480f, baySize.Z * 0.5f + 0.018f)
+                Position = new Vector3(halfW - 0.65f, 0.515f, baySize.Z * 0.5f + 0.018f)
             });
             foreach (var ds in sxList)
             {
                 root.AddChild(new MeshInstance3D
                 {
-                    Mesh = new BoxMesh { Size = new Vector3(0.085f, 0.085f, 0.024f) },
+                    Mesh = new BoxMesh { Size = new Vector3(0.080f, 0.080f, 0.024f) },
                     MaterialOverride = priceRimMat,
-                    Position = new Vector3(halfW - 0.64f + ds * 0.54f, 0.480f, baySize.Z * 0.5f + 0.018f),
+                    Position = new Vector3(halfW - 0.65f + ds * 0.55f, 0.515f, baySize.Z * 0.5f + 0.018f),
                     RotationDegrees = new Vector3(0f, 0f, 45f)
                 });
             }
@@ -637,7 +713,7 @@ public partial class ShopBox3DRenderer : Node
                 Modulate = new Color(1.0f, 0.96f, 0.86f),
                 OutlineModulate = new Color(0.02f, 0.01f, 0.02f),
                 OutlineSize = 5,
-                Position = new Vector3(textLeftX, 0.48f, baySize.Z * 0.5f + 0.036f),
+                Position = new Vector3(textLeftX, 0.505f, baySize.Z * 0.5f + 0.036f),
                 Shaded = false
             };
             root.AddChild(titleLbl);
@@ -656,7 +732,7 @@ public partial class ShopBox3DRenderer : Node
                 Modulate = new Color(0.99f, 0.96f, 0.90f),
                 OutlineModulate = new Color(0.02f, 0.01f, 0.02f),
                 OutlineSize = 6,
-                Position = new Vector3(textLeftX, 0.18f, baySize.Z * 0.5f + 0.036f),
+                Position = new Vector3(textLeftX, 0.165f, baySize.Z * 0.5f + 0.036f),
                 Shaded = false
             };
             root.AddChild(descLbl);
@@ -664,39 +740,135 @@ public partial class ShopBox3DRenderer : Node
             var priceLbl = new Label3D
             {
                 Font = serifFont,
-                FontSize = 36,
-                PixelSize = 0.0068f,
+                FontSize = 40,
+                PixelSize = 0.0072f,
                 TextureFilter = BaseMaterial3D.TextureFilterEnum.Linear,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
                 Modulate = new Color(1.0f, 0.92f, 0.44f),
                 OutlineModulate = new Color(0.02f, 0.01f, 0.01f),
                 OutlineSize = 4,
-                Position = new Vector3(halfW - 0.64f, 0.472f, baySize.Z * 0.5f + 0.034f),
+                Position = new Vector3(halfW - 0.65f, 0.508f, baySize.Z * 0.5f + 0.034f),
                 Shaded = false
             };
             root.AddChild(priceLbl);
 
-            // Clean unclipped gilded synergy callout seated with generous breathing space above the lower gold rule!
-            var statusPill = new Node3D { Name = "StatusSynergyPill", Visible = false };
+            // Crisp high-contrast beveled museum status badge centered cleanly in the lower band (generous clearance from BOTH desc text & bottom inner gold hairline!)
+            var statusPill = new Node3D
+            {
+                Name = "StatusSynergyPill",
+                Position = new Vector3(textLeftX - 0.08f, -0.42f, baySize.Z * 0.5f + 0.034f),
+                Visible = false
+            };
+            var statusPillBgMat = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(0.20f, 0.040f, 0.058f),
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
+            };
+            var statusPillRimMat = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(0.94f, 0.34f, 0.32f),
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
+            };
+            statusPill.AddChild(new MeshInstance3D
+            {
+                Name = "StatusPillRim",
+                Mesh = new QuadMesh { Size = new Vector2(1.0f, 0.30f) },
+                MaterialOverride = statusPillRimMat,
+                Position = new Vector3(0.5f, 0f, -0.002f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            });
+            statusPill.AddChild(new MeshInstance3D
+            {
+                Name = "StatusPillBg",
+                Mesh = new QuadMesh { Size = new Vector2(0.96f, 0.26f) },
+                MaterialOverride = statusPillBgMat,
+                Position = new Vector3(0.5f, 0f, 0.001f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            });
             root.AddChild(statusPill);
 
             var statusLbl = new Label3D
             {
                 Font = _cjkFont,
-                FontSize = 33,
-                PixelSize = 0.0077f,
+                FontSize = 29,
+                PixelSize = 0.0073f,
                 TextureFilter = BaseMaterial3D.TextureFilterEnum.Linear,
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Center,
-                Modulate = new Color(1.0f, 0.90f, 0.36f),
-                OutlineModulate = new Color(0.05f, 0.015f, 0.01f),
+                Modulate = new Color(1.0f, 0.92f, 0.72f),
+                OutlineModulate = new Color(0.05f, 0.012f, 0.012f),
                 OutlineSize = 6,
-                Position = new Vector3(textLeftX, -0.28f, baySize.Z * 0.5f + 0.048f),
+                Position = new Vector3(textLeftX + 0.04f, -0.42f, baySize.Z * 0.5f + 0.048f),
                 RenderPriority = 6,
                 Shaded = false
             };
             root.AddChild(statusLbl);
+
+            // Physical 3D glossy crimson Blood-Wax Seal stamp aligned cleanly in bottom-right band (clear of desc text AND clear of bottom gold inner border!)
+            var waxSealRoot = new Node3D
+            {
+                Name = "BloodWaxSeal3D",
+                Position = new Vector3(halfW - 0.42f, -0.41f, baySize.Z * 0.5f + 0.044f),
+                Scale = Vector3.One * 0.52f,
+                Visible = false
+            };
+            root.AddChild(waxSealRoot);
+            // Twin compact dark-crimson silk seal ribbons tucked neatly behind the wax disk (100% above bottom inner gold line!)
+            waxSealRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = new BoxMesh { Size = new Vector3(0.13f, 0.30f, 0.012f) },
+                MaterialOverride = waxRibbonMat,
+                Position = new Vector3(-0.07f, -0.17f, -0.008f),
+                RotationDegrees = new Vector3(0f, 0f, -18f)
+            });
+            waxSealRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = new BoxMesh { Size = new Vector3(0.13f, 0.29f, 0.012f) },
+                MaterialOverride = waxRibbonMat,
+                Position = new Vector3(0.08f, -0.16f, -0.008f),
+                RotationDegrees = new Vector3(0f, 0f, 16f)
+            });
+            // Organic melted crimson wax body + irregular drip lobes + raised stamped rim + gilded cross crest
+            waxSealRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = 0.255f, BottomRadius = 0.275f, Height = 0.045f, RadialSegments = 18 },
+                MaterialOverride = waxSealMat,
+                RotationDegrees = new Vector3(90f, 0f, 0f)
+            });
+            waxSealRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = new SphereMesh { Radius = 0.095f, Height = 0.13f, RadialSegments = 10, Rings = 6 },
+                MaterialOverride = waxSealMat,
+                Position = new Vector3(0.21f, -0.10f, -0.004f),
+                Scale = new Vector3(1.1f, 0.9f, 0.38f)
+            });
+            waxSealRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = new SphereMesh { Radius = 0.082f, Height = 0.11f, RadialSegments = 10, Rings = 6 },
+                MaterialOverride = waxSealMat,
+                Position = new Vector3(-0.20f, 0.12f, -0.004f),
+                Scale = new Vector3(1.0f, 0.9f, 0.36f)
+            });
+            waxSealRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = new TorusMesh { InnerRadius = 0.175f, OuterRadius = 0.235f, Rings = 18, RingSegments = 8 },
+                MaterialOverride = waxSealMat,
+                Position = new Vector3(0f, 0f, 0.022f),
+                RotationDegrees = new Vector3(90f, 0f, 0f)
+            });
+            waxSealRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = new BoxMesh { Size = new Vector3(0.045f, 0.21f, 0.022f) },
+                MaterialOverride = waxStampGoldMat,
+                Position = new Vector3(0f, 0f, 0.026f)
+            });
+            waxSealRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = new BoxMesh { Size = new Vector3(0.16f, 0.045f, 0.022f) },
+                MaterialOverride = waxStampGoldMat,
+                Position = new Vector3(0f, 0.025f, 0.026f)
+            });
 
             _plaquesRoot.AddChild(root);
             _slots.Add(new ShopPlaqueSlot
@@ -712,7 +884,8 @@ public partial class ShopBox3DRenderer : Node
                 DescLabel = descLbl,
                 PriceLabel = priceLbl,
                 StatusLabel = statusLbl,
-                StatusPill = statusPill
+                StatusPill = statusPill,
+                WaxSealRoot = waxSealRoot
             });
         }
     }
@@ -825,6 +998,7 @@ public partial class ShopBox3DRenderer : Node
                 ? new Color(0.45f, 0.44f, 0.48f)
                 : (isPair ? GothicUiTheme.BrightGold : GothicUiTheme.ParchmentIvory);
             slot.DescLabel.Text = desc;
+            slot.DescLabel.Width = (slot.Size.X - 1.56f) / 0.0080f;
             slot.DescLabel.Modulate = offer.Purchased ? new Color(0.36f, 0.35f, 0.40f) : new Color(0.97f, 0.94f, 0.86f);
 
             var effectiveCost = offer.Cost + (offer.WaxSealed ? Match3Balance.WaxSealBreakFee : 0);
@@ -851,11 +1025,34 @@ public partial class ShopBox3DRenderer : Node
                             ? blockReason
                             : (isPair ? Match3Loc.Tr(lang, "shop.pair_hint") : string.Empty))));
             slot.StatusLabel.Modulate = waxTag is not null
-                ? new Color(1.0f, 0.44f, 0.48f)
+                ? new Color(1.0f, 0.91f, 0.74f)
                 : (offer.Locked || isPair
-                    ? new Color(1.0f, 0.95f, 0.56f)
-                    : new Color(0.98f, 0.56f, 0.52f));
-            slot.StatusPill.Visible = !string.IsNullOrEmpty(slot.StatusLabel.Text);
+                    ? new Color(1.0f, 0.95f, 0.60f)
+                    : new Color(1.0f, 0.80f, 0.72f));
+            var hasStatus = !string.IsNullOrEmpty(slot.StatusLabel.Text);
+            slot.StatusPill.Visible = hasStatus;
+            if (hasStatus)
+            {
+                var visualChars = 0f;
+                foreach (var ch in slot.StatusLabel.Text)
+                    visualChars += ch > 127 ? 1.0f : 0.60f;
+                var pillW = Mathf.Clamp(visualChars * 0.212f + 0.44f, 1.48f, slot.Size.X - 2.28f);
+                slot.StatusPill.Scale = new Vector3(pillW, 1f, 1f);
+                if (slot.StatusPill.GetNodeOrNull<MeshInstance3D>("StatusPillBg")?.MaterialOverride is StandardMaterial3D bgMat)
+                {
+                    bgMat.AlbedoColor = waxTag is not null
+                        ? new Color(0.24f, 0.032f, 0.052f)
+                        : (offer.Locked || isPair ? new Color(0.18f, 0.13f, 0.045f) : new Color(0.18f, 0.055f, 0.065f));
+                }
+
+                if (slot.StatusPill.GetNodeOrNull<MeshInstance3D>("StatusPillRim")?.MaterialOverride is StandardMaterial3D rimPillMat)
+                {
+                    rimPillMat.AlbedoColor = waxTag is not null
+                        ? new Color(0.95f, 0.36f, 0.32f)
+                        : (offer.Locked || isPair ? new Color(0.94f, 0.78f, 0.34f) : new Color(0.86f, 0.38f, 0.36f));
+                }
+            }
+            slot.WaxSealRoot.Visible = offer.WaxSealed && !offer.Purchased;
 
             // Uniform crisp antique-gold border across ALL stocked cards (A12 Wax-Sealed bay glows deep blood-crimson!)
             var activeRim = offer.Purchased
@@ -866,8 +1063,8 @@ public partial class ShopBox3DRenderer : Node
             slot.RimMaterial.AlbedoColor = activeRim;
             slot.RimMaterial.Emission = activeRim;
             slot.BodyMaterial.AlbedoColor = offer.Purchased
-                ? new Color(0.22f, 0.12f, 0.10f)
-                : (offer.WaxSealed ? new Color(0.46f, 0.14f, 0.16f) : new Color(0.54f, 0.29f, 0.19f));
+                ? new Color(0.24f, 0.14f, 0.12f)
+                : (offer.WaxSealed ? new Color(0.52f, 0.16f, 0.18f) : new Color(0.62f, 0.34f, 0.23f));
         }
     }
 
@@ -1064,6 +1261,7 @@ public partial class ShopBox3DRenderer : Node
         public required Label3D PriceLabel { get; init; }
         public required Label3D StatusLabel { get; init; }
         public required Node3D StatusPill { get; init; }
+        public required Node3D WaxSealRoot { get; init; }
         public int OfferIndex { get; set; } = -1;
         public bool Purchased { get; set; }
         public bool CanAfford { get; set; }
@@ -1071,4 +1269,6 @@ public partial class ShopBox3DRenderer : Node
         public float HoverAmount { get; set; }
         public float PressBounce { get; set; }
     }
+
+    private sealed record ShopDustMote(MeshInstance3D Node, Vector3 BasePos, float Phase, float Speed);
 }

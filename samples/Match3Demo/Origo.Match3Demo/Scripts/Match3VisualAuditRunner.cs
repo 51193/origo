@@ -106,20 +106,36 @@ public partial class Match3VisualAuditRunner : Node
             case 31:
                 SaveShot("03b_menu_a15_codex.png");
                 DiegeticMainMenuController.AuditForceCodexOpen = false;
-                // Restore A0 for gameplay action & per-column chute glow verification
+                // Restore A0 for seamless cloth-lift transitions & overhead gameplay action
                 _entry.Context.State.Blackboard.SystemBlackboard.SetValue(Match3Keys.SystemAscensionKey, 0);
                 battle.SetData(Match3Keys.BattleAscension, 0);
                 Match3EffectsController.TargetAscension = 0;
                 DiegeticMainMenuController.HasActiveRun = false;
                 battle.InvokeStrategy(Match3Keys.BattleStartActive);
                 PickFirstPendingAugment(battle);
-                Match3EffectsController.AuditTransitionOverride = 1.0f;
                 session.FindByName(Match3Keys.HudEntityName)?.SetData(Match3Keys.HudObservedScore, 1280);
                 SeedLiveActionBoardAndArena(board, battle);
-                // Force ONLY columns 1 & 5 to glow in antique gold so per-column emergence light is unmistakably verified!
+                // Shot 4: Early velvet shroud peel revealing the sculpted box chest & brass escutcheon
+                Match3EffectsController.AuditTransitionOverride = 0.18f;
+                _step = 4;
+                _waitFrames = 14;
+                break;
+
+            case 4:
+                SaveShot("04_transition_early_018.png");
+                // Shot 5: Mid-arc Bezier camera rise showcasing carved front chest panels, bail pulls & clockwork chute!
+                Match3EffectsController.AuditTransitionOverride = 0.40f;
+                _step = 5;
+                _waitFrames = 14;
+                break;
+
+            case 5:
+                SaveShot("05_transition_mid_040.png");
+                // Shot 6: Settled overhead A0 tabletop gameplay + per-column gold dispenser emergence light (cols 1 & 5)
+                Match3EffectsController.AuditTransitionOverride = 1.0f;
                 Match3EffectsController.AuditDispenserColumnsMask = (1 << 1) | (1 << 5);
                 _step = 6;
-                _waitFrames = 20;
+                _waitFrames = 18;
                 break;
 
             case 6:
@@ -151,11 +167,13 @@ public partial class Match3VisualAuditRunner : Node
 
             case 62:
                 SaveShot("06b_gameplay_a15_danger_eyelids.png");
-                // Shot 6c: A15 Blood Moon Dual-Contrast Sanctum Hit Flash (Stage 1->2 shock + arterial ward cracks!)
-                Match3EffectsController.AuditDangerOverride = 0.72f;
-                Match3EffectsController.AuditHitFlashOverride = 0.86f;
+                // Shot 6c: A15 Blood Moon Dual-Contrast Sanctum Hit Flash in live combat (preserve Sanctum HP so Game Over does not intercept!)
+                battle.SetData(Match3Keys.BattleGameOver, false);
+                battle.SetData(Match3Keys.BattleSanctumHp, 3);
+                Match3EffectsController.AuditDangerOverride = 0.55f;
+                Match3EffectsController.AuditHitFlashOverride = 0.88f;
                 _step = 63;
-                _waitFrames = 8;
+                _waitFrames = 5;
                 break;
 
             case 63:
@@ -281,7 +299,7 @@ public partial class Match3VisualAuditRunner : Node
         for (var i = 0; i < 36; i++)
         {
             var angle = i * 2.3999632f;
-            var ring = 2.05f + (i % 5) * 0.72f;
+            var ring = 3.15f + (i % 5) * 0.68f;
             var x = MathF.Cos(angle) * ring;
             var y = MathF.Sin(angle) * ring;
             var e = BattleRules.CreateEnemy(600 + i, 8, overrideX: x, overrideY: y, ascension: 15);

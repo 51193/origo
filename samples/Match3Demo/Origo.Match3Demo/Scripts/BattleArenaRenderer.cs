@@ -63,6 +63,10 @@ public partial class BattleArenaRenderer : Node
     private Node3D? _mercsRoot;
     private Node3D? _enemiesRoot;
     private Node3D? _fxRoot;
+    private Node3D? _bossBarRoot;
+    private MeshInstance3D? _bossBarFill;
+    private Label3D? _bossBarLabel;
+    private const float _bossBarHalfWidth = 2.06f;
 
     /// <summary>Creates the battle arena renderer bound to <paramref name="entry" />.</summary>
     public BattleArenaRenderer(Match3Entry entry)
@@ -281,6 +285,108 @@ public partial class BattleArenaRenderer : Node
 
         _fxRoot = new Node3D { Name = "BattleFx" };
         root.AddChild(_fxRoot);
+
+        // Dedicated ornate gilded Top-of-Plaza Boss Health Bar centered cleanly between the upper corner braziers!
+        BuildArenaBossBar(root);
+    }
+
+    private void BuildArenaBossBar(Node3D root)
+    {
+        const float barWidth = _bossBarHalfWidth * 2f + 0.04f;
+        const float barHeight = 0.22f;
+        _bossBarRoot = new Node3D
+        {
+            Name = "ArenaBossBarRoot",
+            Position = new Vector3(_plazaCenterX, _plazaCenterY + _plazaSize * 0.432f, _plazaWorldZ + 0.72f),
+            Visible = false
+        };
+        root.AddChild(_bossBarRoot);
+
+        var shadowMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.01f, 0.004f, 0.012f, 0.84f),
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
+        };
+        var frameMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.88f, 0.68f, 0.30f),
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
+        };
+        var bgMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.055f, 0.015f, 0.025f),
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
+        };
+        var fillMat = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.98f, 0.66f, 0.16f),
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
+        };
+
+        // Dark backdrop plaque behind title + bar (compact vertical profile & negative RenderPriority so it NEVER sorts over Label3D or crowds upper enemies!)
+        _bossBarRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = new QuadMesh { Size = new Vector2(barWidth + 0.64f, 0.64f) },
+            MaterialOverride = shadowMat,
+            Position = new Vector3(0f, 0.08f, -0.024f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
+        shadowMat.RenderPriority = -2;
+        // Gilded outer bevel + diamond finials
+        _bossBarRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = new QuadMesh { Size = new Vector2(barWidth + 0.10f, barHeight + 0.08f) },
+            MaterialOverride = frameMat,
+            Position = new Vector3(0f, -0.08f, 0f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
+        foreach (var sign in new[] { -1f, 1f })
+        {
+            _bossBarRoot.AddChild(new MeshInstance3D
+            {
+                Mesh = new QuadMesh { Size = new Vector2(0.18f, 0.18f) },
+                MaterialOverride = frameMat,
+                Position = new Vector3(sign * (barWidth * 0.5f + 0.08f), -0.08f, 0.004f),
+                RotationDegrees = new Vector3(0f, 0f, 45f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            });
+        }
+        _bossBarRoot.AddChild(new MeshInstance3D
+        {
+            Mesh = new QuadMesh { Size = new Vector2(barWidth, barHeight) },
+            MaterialOverride = bgMat,
+            Position = new Vector3(0f, -0.08f, 0.004f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
+        _bossBarFill = new MeshInstance3D
+        {
+            Name = "BossBarFill",
+            Mesh = new QuadMesh { Size = new Vector2(_bossBarHalfWidth * 2f, barHeight - 0.04f) },
+            MaterialOverride = fillMat,
+            Position = new Vector3(0f, -0.08f, 0.008f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        };
+        _bossBarRoot.AddChild(_bossBarFill);
+
+        _bossBarLabel = new Label3D
+        {
+            Name = "BossBarTitle",
+            Font = Match3Loc.CreateLocalizedTheme().DefaultFont,
+            FontSize = 32,
+            PixelSize = 0.0074f,
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.Linear,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Modulate = new Color(1.0f, 0.90f, 0.46f),
+            OutlineModulate = new Color(0.03f, 0.01f, 0.02f),
+            OutlineSize = 6,
+            Position = new Vector3(0f, 0.22f, 0.024f),
+            RenderPriority = 8,
+            Shaded = false
+        };
+        _bossBarRoot.AddChild(_bossBarLabel);
     }
 
     private void SyncMercenaries(string mercsJson)
@@ -303,9 +409,9 @@ public partial class BattleArenaRenderer : Node
             var m = mercs[i];
             var rig = GothicCharacterFactory.BuildMercenaryRig(m, i);
             var (mx, my) = BattleRules.GetMercenaryPosition(i, mercs.Count, m.WingSlot);
-            // Generous orbit spacing around the stone Sanctum medallion parapet so Hunter & 3 Mercenaries breathe cleanly!
+            // Generous orbit spacing around the stone Sanctum medallion parapet; elevated Z keeps defenders crisp above fodder swarms!
             const float visualOrbitBoost = 2.76f;
-            var basePos = ArenaToWorld(mx * visualOrbitBoost, my * visualOrbitBoost);
+            var basePos = ArenaToWorld(mx * visualOrbitBoost, my * visualOrbitBoost) + new Vector3(0f, 0f, 0.24f);
             rig.Root.Position = basePos;
             var facingLeft = mx < -0.05f;
             rig.Sprite.FlipH = facingLeft;
@@ -325,10 +431,117 @@ public partial class BattleArenaRenderer : Node
             return;
 
         var liveIds = new HashSet<int>();
-        foreach (var state in enemies)
+
+        // 1. Pre-compute cosmetic crowd-separated world targets (ZERO gameplay change!) so:
+        //    - Friendly Mercenaries & Stage Boss NEVER get visually swallowed by surrounding swarms
+        //    - Chromatic Ward Elites NEVER tangle on top of one another
+        //    - Enemies stay strictly clear of corner braziers and the dedicated Top-of-Plaza Boss Bar
+        var hasBossAlive = false;
+        BattleEnemyState? activeBoss = null;
+        var targetPositions = new Vector3[enemies.Count];
+        for (var i = 0; i < enemies.Count; i++)
         {
+            targetPositions[i] = KeepClearOfCornerBraziers(ArenaToWorld(enemies[i].PosX, enemies[i].PosY));
+            if (enemies[i].IsBoss && enemies[i].Hp > 0)
+            {
+                hasBossAlive = true;
+                activeBoss ??= enemies[i];
+            }
+        }
+
+        var bossWorldPos = activeBoss is not null
+            ? KeepClearOfCornerBraziers(ArenaToWorld(activeBoss.PosX, activeBoss.PosY))
+            : Vector3.Zero;
+
+        // Six lightweight cosmetic crowd-separation passes (presentation-only!) so:
+        //  - A13 Shielded Elites NEVER stack/interpenetrate into a tangled pile
+        //  - Deployed Mercenaries & Stage Boss ALWAYS have crisp breathing room
+        //  - Upper enemies & bats stay cleanly clear below the dedicated Top-of-Plaza Boss Bar
+        var bossExtraHeadroom = hasBossAlive ? 0.66f : 0f;
+        for (var pass = 0; pass < 6; pass++)
+        {
+            for (var i = 0; i < enemies.Count; i++)
+            {
+                var st = enemies[i];
+                if (st.IsBoss)
+                    continue;
+
+                var p = targetPositions[i];
+
+                // Keep non-boss undead visually clear of the Stage Boss silhouette so the Boss commands focal authority!
+                if (hasBossAlive)
+                {
+                    var bx = p.X - bossWorldPos.X;
+                    var by = p.Y - bossWorldPos.Y;
+                    var bd = MathF.Sqrt(bx * bx + by * by);
+                    var bossClear = st.IsElite ? 1.48f : 1.24f;
+                    if (bd < bossClear)
+                    {
+                        var inv = bd > 0.001f ? 1f / bd : 1f;
+                        var nx = bd > 0.001f ? bx * inv : MathF.Cos(st.Id * 1.7f);
+                        var ny = bd > 0.001f ? by * inv : MathF.Sin(st.Id * 1.7f);
+                        p = new Vector3(bossWorldPos.X + nx * bossClear, bossWorldPos.Y + ny * bossClear, p.Z);
+                    }
+                }
+
+                // Give deployed Mercenaries generous breathing room so their painted figurines (especially Blue Crossbowman!) NEVER get crowded by gargoyles!
+                if (st.Distance > 1.25f)
+                {
+                    var mercClear = st.IsElite ? 1.38f : 1.02f;
+                    foreach (var mv in _mercVisuals)
+                    {
+                        var mx = p.X - mv.BasePosition.X;
+                        var my = p.Y - mv.BasePosition.Y;
+                        var md = MathF.Sqrt(mx * mx + my * my);
+                        if (md < mercClear)
+                        {
+                            var inv = md > 0.001f ? 1f / md : 1f;
+                            var nx = md > 0.001f ? mx * inv : MathF.Cos(st.Id * 2.1f);
+                            var ny = md > 0.001f ? my * inv : MathF.Sin(st.Id * 2.1f);
+                            p = new Vector3(mv.BasePosition.X + nx * mercClear, mv.BasePosition.Y + ny * mercClear, p.Z);
+                        }
+                    }
+                }
+
+                // Strong Elite-vs-Elite separation guarantees EVERY A13 Chromatic Ward Shield reads as a distinct, isolated silhouette!
+                for (var j = i + 1; j < enemies.Count; j++)
+                {
+                    var other = enemies[j];
+                    if (other.IsBoss)
+                        continue;
+
+                    var minSep = (st.IsElite && other.IsElite)
+                        ? 1.54f
+                        : (st.IsElite || other.IsElite ? 0.86f : 0.48f);
+                    var dx = p.X - targetPositions[j].X;
+                    var dy = p.Y - targetPositions[j].Y;
+                    var distSq = dx * dx + dy * dy;
+                    if (distSq < minSep * minSep)
+                    {
+                        var dist = MathF.Sqrt(distSq);
+                        var nx = dist > 0.001f ? dx / dist : MathF.Cos((st.Id + other.Id) * 1.3f);
+                        var ny = dist > 0.001f ? dy / dist : MathF.Sin((st.Id + other.Id) * 1.3f);
+                        var push = (minSep - dist) * 0.56f;
+                        p = new Vector3(p.X + nx * push, p.Y + ny * push, p.Z);
+                        targetPositions[j] = KeepClearOfCornerBraziers(
+                            new Vector3(targetPositions[j].X - nx * push, targetPositions[j].Y - ny * push, targetPositions[j].Z),
+                            extraNorthHeadroom: bossExtraHeadroom);
+                    }
+                }
+
+                targetPositions[i] = KeepClearOfCornerBraziers(p, extraNorthHeadroom: bossExtraHeadroom);
+            }
+        }
+
+        // Update dedicated Top-of-Plaza Boss Health Bar cleanly
+        UpdateArenaBossBar(activeBoss);
+
+        var visibleHpBars = new List<(EnemyVisual Vis, bool IsElite)>(16);
+        for (var idx = 0; idx < enemies.Count; idx++)
+        {
+            var state = enemies[idx];
             liveIds.Add(state.Id);
-            var targetPos = KeepClearOfCornerBraziers(ArenaToWorld(state.PosX, state.PosY));
+            var targetPos = targetPositions[idx];
             if (!_enemyVisuals.TryGetValue(state.Id, out var vis))
             {
                 var rig = GothicCharacterFactory.BuildUndeadEnemy(state);
@@ -388,10 +601,11 @@ public partial class BattleArenaRenderer : Node
             }
             vis.VisualZ = Mathf.Lerp(vis.VisualZ, targetPos.Z, Mathf.Min(1f, dt * 10f));
 
-            // Strict inner Sanctum arena clamp so NO enemy miniature or ground ring can EVER clip over the gold border!
+            // Strict inner Sanctum arena clamp (+ generous north headroom so NO enemy wingtip or HP bar EVER grazes the Boss Bar!)
             const float safeHalf = _plazaSize * 0.432f;
+            var northReserve = hasBossAlive ? 1.22f : 0.56f;
             vis.VisualX = Mathf.Clamp(vis.VisualX, _plazaCenterX - safeHalf, _plazaCenterX + safeHalf);
-            vis.VisualY = Mathf.Clamp(vis.VisualY, _plazaCenterY - safeHalf, _plazaCenterY + safeHalf);
+            vis.VisualY = Mathf.Clamp(vis.VisualY, _plazaCenterY - safeHalf, _plazaCenterY + safeHalf - northReserve);
 
             // Smooth off-edge walk-in: enemies spawn outside the stone border and emerge naturally into the plaza!
             var edgeDist = BattleRules.ArenaHalfExtent - MathF.Max(MathF.Abs(state.PosX), MathF.Abs(state.PosY));
@@ -405,12 +619,17 @@ public partial class BattleArenaRenderer : Node
             var enterAlpha = Mathf.Clamp((edgeDist + 0.58f) / 0.88f, 0f, 1f);
             var enterShade = Mathf.Lerp(0.28f, 1.0f, enterAlpha);
             vis.Rig.Sprite.Modulate = new Color(enterShade, enterShade, enterShade, enterAlpha);
+            // Hide HP bars on undamaged fodder AND on Stage Bosses (Boss owns the dedicated ornate Top-of-Plaza Boss Bar!)
             var showHpBar = Match3EffectsController.MenuPoseAmount < 0.12f
-                && (state.IsBoss || state.IsElite || state.Kind != BattleEnemyKind.Goblin || vis.DisplayedHp < vis.MaxHp);
-            var hpGroup = vis.Rig.Root.GetNodeOrNull<Node3D>("HpBarGroup");
-            if (hpGroup is not null && GodotObject.IsInstanceValid(hpGroup))
-                hpGroup.Visible = showHpBar;
+                && !state.IsBoss
+                && (state.IsElite || vis.DisplayedHp < vis.MaxHp);
+            vis.Rig.HpGroup.Visible = showHpBar;
             vis.Rig.HpFill.Visible = showHpBar;
+            if (showHpBar)
+                visibleHpBars.Add((vis, state.IsElite));
+
+            if (vis.Rig.BossSigilShader is not null && GodotObject.IsInstanceValid(vis.Rig.BossSigilShader))
+                vis.Rig.BossSigilShader.SetShaderParameter("u_time", _elapsed);
 
             // Per-species animated walk/flap/float motion (paced to match the calmer battlefield tempo!)
             float bobY = 0f;
@@ -454,7 +673,8 @@ public partial class BattleArenaRenderer : Node
                 }
             }
 
-            vis.Rig.Root.Position = new Vector3(vis.VisualX, vis.VisualY + bobY, vis.VisualZ);
+            var enemyZOffset = state.IsBoss ? 0.16f : (state.IsElite ? 0.05f : -0.02f);
+            vis.Rig.Root.Position = new Vector3(vis.VisualX, vis.VisualY + bobY, vis.VisualZ + enemyZOffset);
             vis.Rig.Sprite.Scale = Vector3.One;
             // Enemy sprites are authored facing LEFT; flip when on the left side so all enemies face inward toward (0,0).
             if (MathF.Abs(state.PosX) > 0.15f)
@@ -480,41 +700,42 @@ public partial class BattleArenaRenderer : Node
                 vis.Rig.Sprite.Modulate = new Color(enterShade * 1.18f * poisePulse, enterShade * 1.24f * poisePulse, enterShade * 1.38f * poisePulse, enterAlpha);
             }
 
-            // A13 Chromatic Ward Elite gem shield halo (Ruby / Sapphire / Emerald / Topaz ring hovering around the Elite!)
+            // A13 Chromatic Ward Elite: luminous translucent faceted crystalline rune shield (ZERO raw wireframe clutter!
+            // Glacial-indigo Sapphire tone stays 100% distinct from the Crossbowman's azure guild ring!)
             if (state.WardColor is >= 0 and <= 3 && state.WardHp > 0)
             {
                 if (vis.WardRing is null || !GodotObject.IsInstanceValid(vis.WardRing))
                 {
-                    var wardCol = GemMeshLibrary.GetGemColor(state.WardColor);
-                    var wardMat = new StandardMaterial3D
+                    var wardCol = state.WardColor switch
                     {
-                        AlbedoColor = new Color(wardCol.R, wardCol.G, wardCol.B, 0.88f),
-                        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-                        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                        EmissionEnabled = true,
-                        Emission = wardCol,
-                        EmissionEnergyMultiplier = 1.65f,
-                        DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled
+                        0 => new Color(1.00f, 0.24f, 0.28f), // Ruby Ward
+                        1 => new Color(0.40f, 0.34f, 1.00f), // Glacial Indigo-Sapphire Ward (distinct from Crossbowman blue!)
+                        2 => new Color(0.18f, 0.90f, 0.48f), // Emerald Ward
+                        _ => new Color(1.00f, 0.78f, 0.16f)  // Topaz Ward
                     };
-                    var ring = new MeshInstance3D
+                    var wardShader = GothicCharacterFactory.CreateChromaticWardShaderMaterial(wardCol);
+                    var hexBarrier = new MeshInstance3D
                     {
-                        Name = "ChromaticWardRing",
-                        Mesh = new TorusMesh { InnerRadius = 0.44f, OuterRadius = 0.51f, Rings = 28, RingSegments = 8 },
-                        MaterialOverride = wardMat,
-                        Position = new Vector3(0f, 0.24f, 0.12f),
-                        RotationDegrees = new Vector3(90f, 0f, 0f),
+                        Name = "ChromaticWardHexShield",
+                        Mesh = new QuadMesh { Size = new Vector2(1.16f, 1.16f) },
+                        MaterialOverride = wardShader,
+                        Position = new Vector3(0f, 0.28f, 0.12f),
                         CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
                     };
-                    vis.Rig.Root.AddChild(ring);
-                    vis.WardRing = ring;
-                    vis.WardRingMat = wardMat;
+
+                    vis.Rig.Root.AddChild(hexBarrier);
+                    vis.WardRing = hexBarrier;
+                    vis.WardShaderMat = wardShader;
                 }
 
                 vis.WardRing.Visible = true;
-                var wardFrac = state.WardMaxHp > 0 ? Mathf.Clamp((float)state.WardHp / state.WardMaxHp, 0.25f, 1f) : 1f;
-                var wardPulse = 0.94f + 0.06f * MathF.Sin(_elapsed * 5.5f + state.Id);
-                vis.WardRing.Scale = Vector3.One * (0.85f + 0.20f * wardFrac) * wardPulse;
-                vis.WardRing.RotateZ(dt * 1.8f);
+                var wardFrac = state.WardMaxHp > 0 ? Mathf.Clamp((float)state.WardHp / state.WardMaxHp, 0.35f, 1f) : 1f;
+                vis.WardRing.Scale = Vector3.One * (0.88f + 0.14f * wardFrac);
+                if (vis.WardShaderMat is not null && GodotObject.IsInstanceValid(vis.WardShaderMat))
+                {
+                    vis.WardShaderMat.SetShaderParameter("u_time", _elapsed + state.Id * 0.41f);
+                    vis.WardShaderMat.SetShaderParameter("u_strength", 0.75f + 0.25f * wardFrac);
+                }
             }
             else if (vis.WardRing is not null && GodotObject.IsInstanceValid(vis.WardRing))
             {
@@ -523,8 +744,11 @@ public partial class BattleArenaRenderer : Node
 
             var ratio = vis.MaxHp > 0 ? Mathf.Clamp((float)vis.DisplayedHp / vis.MaxHp, 0.01f, 1f) : 0.01f;
             vis.Rig.HpFill.Scale = new Vector3(ratio, 1f, 1f);
-            vis.Rig.HpFill.Position = new Vector3(-(1f - ratio) * vis.Rig.HpBarHalfWidth, vis.Rig.HpBarY, 0.566f);
+            vis.Rig.HpFill.Position = new Vector3(-(1f - ratio) * vis.Rig.HpBarHalfWidth, 0f, 0.006f);
         }
+
+        // Deterministic greedy HP-bar de-overlap pass: guarantees ZERO overlapping HP bars AND zero bars crossing Mercenary/Hero rings!
+        ResolveHpBarOverlaps(visibleHpBars, hasBossAlive);
 
         // Remove slain undead ONLY once any in-flight projectile targeting them has impacted (Impact-Latched Death!).
         var removedIds = new List<int>();
@@ -627,7 +851,7 @@ public partial class BattleArenaRenderer : Node
         }
 
         var standeePose = Match3EffectsController.MenuPoseAmount;
-        _heroRig.Root.Position = new Vector3(_plazaCenterX + _heroRecoilX, _plazaCenterY + _heroRecoilY, _plazaWorldZ + 0.16f);
+        _heroRig.Root.Position = new Vector3(_plazaCenterX + _heroRecoilX, _plazaCenterY + _heroRecoilY, _plazaWorldZ + 0.36f);
         _heroRig.Root.RotationDegrees = new Vector3(0f, 0f, Mathf.Clamp(-_heroRecoilX * 18f, -6f, 6f));
         _heroRig.Sprite.RotationDegrees = new Vector3(58f * standeePose, 0f, 0f);
         _heroRig.Sprite.Position = new Vector3(0f, 0.33f - 0.15f * standeePose, 0.06f + 0.34f * standeePose);
@@ -669,15 +893,31 @@ public partial class BattleArenaRenderer : Node
         if (_stageHandles is null)
             return;
 
+        var eclipse = Match3EffectsController.EclipseIntensity;
+        var torchColor = new Color(1.0f, 0.58f, 0.20f).Lerp(new Color(1.0f, 0.24f, 0.16f), eclipse * 0.65f);
         for (var i = 0; i < _stageHandles.TorchLights.Count; i++)
         {
             var light = _stageHandles.TorchLights[i];
             if (GodotObject.IsInstanceValid(light))
             {
-                var flicker = 0.42f + 0.09f * MathF.Sin(_elapsed * 10.5f + i * 2.1f)
-                            + 0.04f * MathF.Sin(_elapsed * 23.0f + i * 4.7f);
+                var flicker = 0.46f + 0.10f * MathF.Sin(_elapsed * 10.5f + i * 2.1f)
+                            + 0.05f * MathF.Sin(_elapsed * 23.0f + i * 4.7f);
+                light.LightColor = torchColor;
                 light.LightEnergy = flicker;
             }
+        }
+
+        foreach (var fireMat in _stageHandles.BrazierFireMaterials)
+        {
+            if (GodotObject.IsInstanceValid(fireMat))
+                fireMat.SetShaderParameter("u_eclipse", eclipse);
+        }
+
+        if (_stageHandles.BrazierFloorPoolMaterial is not null && GodotObject.IsInstanceValid(_stageHandles.BrazierFloorPoolMaterial))
+        {
+            var poolPulse = 0.36f + 0.07f * MathF.Sin(_elapsed * 8.4f);
+            var poolCol = new Color(1.0f, 0.42f, 0.10f).Lerp(new Color(0.98f, 0.14f, 0.14f), eclipse * 0.60f);
+            _stageHandles.BrazierFloorPoolMaterial.AlbedoColor = new Color(poolCol.R, poolCol.G, poolCol.B, poolPulse);
         }
 
         if (_stageHandles.SanctumWardMaterial is not null)
@@ -691,6 +931,14 @@ public partial class BattleArenaRenderer : Node
             _stageHandles.SanctumWardMaterial.AlbedoColor = col;
             _stageHandles.SanctumWardMaterial.Emission = new Color(col.R, col.G, col.B);
             _stageHandles.SanctumWardMaterial.EmissionEnergyMultiplier = pulse;
+        }
+
+        if (_stageHandles.SanctumRuneShader is not null && GodotObject.IsInstanceValid(_stageHandles.SanctumRuneShader))
+        {
+            _stageHandles.SanctumRuneShader.SetShaderParameter("u_time", _elapsed);
+            _stageHandles.SanctumRuneShader.SetShaderParameter("u_critical", sanctumHp <= 2 ? 1.0f : 0.0f);
+            _stageHandles.SanctumRuneShader.SetShaderParameter("u_eclipse", eclipse);
+            _stageHandles.SanctumRuneShader.SetShaderParameter("u_combo_boost", Mathf.Clamp((combo - 1) * 0.25f, 0f, 1f));
         }
 
         if (_stageHandles.DividerGemMaterial is not null)
@@ -1397,8 +1645,115 @@ public partial class BattleArenaRenderer : Node
         _rings.Clear();
         _orbitBlades.Clear();
         _timedFx.Clear();
+        _bossBarRoot = null;
+        _bossBarFill = null;
+        _bossBarLabel = null;
         _renderedMercsKey = string.Empty;
         HasActiveCombatProjectiles = false;
+    }
+
+    private void UpdateArenaBossBar(BattleEnemyState? boss)
+    {
+        if (_bossBarRoot is null || !GodotObject.IsInstanceValid(_bossBarRoot))
+            return;
+
+        var show = boss is not null
+            && Match3EffectsController.MenuPoseAmount < 0.12f
+            && Match3EffectsController.GameBoxOpenAmount < 0.12f;
+        _bossBarRoot.Visible = show;
+        if (!show || boss is null)
+            return;
+
+        if (_bossBarFill is not null && GodotObject.IsInstanceValid(_bossBarFill))
+        {
+            var ratio = boss.MaxHp > 0 ? Mathf.Clamp((float)boss.Hp / boss.MaxHp, 0.01f, 1f) : 0.01f;
+            _bossBarFill.Scale = new Vector3(ratio, 1f, 1f);
+            _bossBarFill.Position = new Vector3(-(1f - ratio) * _bossBarHalfWidth, -0.08f, 0.008f);
+        }
+
+        if (_bossBarLabel is not null && GodotObject.IsInstanceValid(_bossBarLabel))
+        {
+            var sysBb = _entry.Context.State.Blackboard.SystemBlackboard;
+            var (foundLang, savedLang) = sysBb.TryGet<string>(Match3Keys.SystemLangKey);
+            var isEn = foundLang && string.Equals(savedLang, Match3Loc.LangEn, StringComparison.OrdinalIgnoreCase);
+            _bossBarLabel.Text = boss.BossVariant switch
+            {
+                1 => isEn ? "✦ OBSIDIAN GARGOYLE OVERLORD ✦" : "✦ 黑曜石像鬼领主 ✦",
+                2 => isEn ? "✦ CRIMSON ARCHBISHOP ✦" : "✦ 猩红大主教 ✦",
+                _ => isEn ? "✦ BLOOD MOON LORD DRACULA ✦" : "✦ 血月领主 · 德古拉 ✦"
+            };
+        }
+    }
+
+    private void ResolveHpBarOverlaps(List<(EnemyVisual Vis, bool IsElite)> bars, bool hasBossAlive)
+    {
+        if (bars.Count == 0)
+            return;
+
+        // Place Elite bars first so high-priority threats hold exact positions; smaller fodder bars yield cleanly!
+        bars.Sort(static (a, b) => b.IsElite.CompareTo(a.IsElite));
+
+        const float minGapY = 0.25f;
+        const float safeHalfX = _plazaSize * 0.415f;
+        var maxY = _plazaCenterY + _plazaSize * 0.432f - (hasBossAlive ? 0.72f : 0.14f);
+        var minY = _plazaCenterY - _plazaSize * 0.420f;
+        var placed = new List<(float X, float Y, float HalfW, float HalfH)>(bars.Count + _mercVisuals.Count + 1);
+
+        // Pre-reserve Hero & Mercenary figurine zones so NO enemy HP bar can EVER cut across an ally's base ring!
+        placed.Add((_plazaCenterX, _plazaCenterY + 0.18f, 0.58f, 0.52f));
+        foreach (var mv in _mercVisuals)
+            placed.Add((mv.BasePosition.X, mv.BasePosition.Y + 0.14f, 0.54f, 0.48f));
+
+        foreach (var (vis, _) in bars)
+        {
+            var rootPos = vis.Rig.Root.Position;
+            var wx = rootPos.X;
+            var wy = rootPos.Y + vis.Rig.HpBarY;
+            var hw = vis.Rig.HpBarWidth * 0.5f + 0.08f;
+            const float hh = minGapY * 0.5f;
+
+            // Check up to 5 vertical nudges to guarantee ZERO overlap with other HP bars OR ally figurines
+            for (var attempt = 0; attempt < 5; attempt++)
+            {
+                var collided = false;
+                foreach (var other in placed)
+                {
+                    if (MathF.Abs(wx - other.X) < (hw + other.HalfW) && MathF.Abs(wy - other.Y) < (hh + other.HalfH))
+                    {
+                        wy = wy >= other.Y ? other.Y + hh + other.HalfH + 0.02f : other.Y - hh - other.HalfH - 0.02f;
+                        collided = true;
+                        break;
+                    }
+                }
+
+                if (!collided)
+                    break;
+            }
+
+            wx = Mathf.Clamp(wx, _plazaCenterX - safeHalfX + hw, _plazaCenterX + safeHalfX - hw);
+            wy = Mathf.Clamp(wy, minY, maxY);
+
+            // If still colliding after vertical clamp (extreme cluster or right across an ally), hide secondary bar cleanly!
+            var stillOverlaps = false;
+            foreach (var other in placed)
+            {
+                if (MathF.Abs(wx - other.X) < (hw + other.HalfW - 0.03f) && MathF.Abs(wy - other.Y) < (hh + other.HalfH - 0.02f))
+                {
+                    stillOverlaps = true;
+                    break;
+                }
+            }
+
+            if (stillOverlaps)
+            {
+                vis.Rig.HpGroup.Visible = false;
+                vis.Rig.HpFill.Visible = false;
+                continue;
+            }
+
+            vis.Rig.HpGroup.Position = new Vector3(wx - rootPos.X, wy - rootPos.Y, 0.560f);
+            placed.Add((wx, wy, hw, hh));
+        }
     }
 
     private static Vector3 ArenaToWorld(float posX, float posY)
@@ -1422,11 +1777,11 @@ public partial class BattleArenaRenderer : Node
         return best;
     }
 
-    private static Vector3 KeepClearOfCornerBraziers(Vector3 worldPos)
+    private static Vector3 KeepClearOfCornerBraziers(Vector3 worldPos, float extraNorthHeadroom = 0f)
     {
-        // Prevent any enemy miniature from standing directly on top of the 4 lit corner floor braziers!
+        // Generous exclusion zone around all 4 lit corner braziers so even large Elite Gargoyles & HP bars never touch the fire bowls!
         var cornerOffset = _plazaSize * 0.381f;
-        const float safeRadius = 0.92f;
+        const float safeRadius = 1.54f;
         float[] sx = [-1f, 1f];
         float[] sy = [-1f, 1f];
         foreach (var xSign in sx)
@@ -1444,15 +1799,15 @@ public partial class BattleArenaRenderer : Node
                     var toCenterX = _plazaCenterX - bx;
                     var toCenterY = _plazaCenterY - by;
                     var len = MathF.Max(0.01f, MathF.Sqrt(toCenterX * toCenterX + toCenterY * toCenterY));
-                    return new Vector3(bx + (toCenterX / len) * safeRadius, by + (toCenterY / len) * safeRadius, worldPos.Z);
+                    worldPos = new Vector3(bx + (toCenterX / len) * safeRadius, by + (toCenterY / len) * safeRadius, worldPos.Z);
                 }
             }
         }
 
-        // Keep rendered enemies strictly inside the inner gold Sanctum border (zero border overlap!)
+        // Keep rendered enemies strictly inside the inner gold Sanctum border (+ north headroom for HP bars & Boss Bar!)
         const float innerLimit = _plazaSize * 0.432f;
         var clampedX = Mathf.Clamp(worldPos.X, _plazaCenterX - innerLimit, _plazaCenterX + innerLimit);
-        var clampedY = Mathf.Clamp(worldPos.Y, _plazaCenterY - innerLimit, _plazaCenterY + innerLimit);
+        var clampedY = Mathf.Clamp(worldPos.Y, _plazaCenterY - innerLimit, _plazaCenterY + innerLimit - 0.56f - extraNorthHeadroom);
         return new Vector3(clampedX, clampedY, worldPos.Z);
     }
 
@@ -1488,7 +1843,7 @@ public partial class BattleArenaRenderer : Node
         public float VisualVelX { get; set; }
         public float VisualVelY { get; set; }
         public MeshInstance3D? WardRing { get; set; }
-        public StandardMaterial3D? WardRingMat { get; set; }
+        public ShaderMaterial? WardShaderMat { get; set; }
     }
 
     private sealed class ActiveProjectile
