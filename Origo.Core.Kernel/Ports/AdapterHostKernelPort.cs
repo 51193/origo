@@ -62,7 +62,8 @@ internal static class AdapterHostKernelPort
         var systemBlackboard = HostConstruction.CreateSystemBlackboard(
             fileSystem,
             services,
-            systemBlackboardPath);
+            systemBlackboardPath,
+            options.Logger);
 
         IConsoleInputSource? consoleInput;
         IConsoleOutputChannel? consoleOutputChannel;

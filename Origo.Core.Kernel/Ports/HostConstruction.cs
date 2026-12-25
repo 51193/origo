@@ -4,6 +4,7 @@ using Origo.Core.Abstractions.Blackboard;
 using Origo.Core.Abstractions.Scene;
 using Origo.Core.Abstractions.Console;
 using Origo.Core.Abstractions.FileSystem;
+using Origo.Core.Abstractions.Logging;
 using Origo.Core.DataSource;
 using Origo.Core.Runtime;
 using Origo.Core.Save;
@@ -58,7 +59,8 @@ internal static class HostConstruction
     internal static IBlackboard CreateSystemBlackboard(
         IFileSystem? persistenceFileSystem,
         HostConstructionServices services,
-        string? systemBlackboardPath)
+        string? systemBlackboardPath,
+        ILogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(services);
 
@@ -73,7 +75,8 @@ internal static class HostConstruction
             systemBlackboardPath,
             services.DataSourceIo,
             services.ConverterRegistry,
-            new Origo.Core.Blackboard.Blackboard());
+            new Origo.Core.Blackboard.Blackboard(),
+            logger);
         persistentBlackboard.LoadFromDisk();
         return persistentBlackboard;
     }

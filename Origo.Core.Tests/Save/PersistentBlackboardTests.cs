@@ -157,7 +157,7 @@ public class PersistentBlackboardTests
     }
 
     [Fact]
-    public void PersistentBlackboard_BackupDeleteFailureAfterCommitRename_KeepsMemoryAlignedWithDisk()
+    public void PersistentBlackboard_BackupDeleteFailureAfterCommitRename_SucceedsLogsWarningAndKeepsMemoryAligned()
     {
         var inner = new MemoryFileSystem();
         var failBakDelete = false;
@@ -166,30 +166,38 @@ public class PersistentBlackboardTests
             if (failBakDelete && path.EndsWith(".bak.json", StringComparison.Ordinal))
                 throw new IOException("simulated post-commit .bak.json lock");
         });
+        var logger = new TestLogger();
         var (metaAccess, pathResolver, dataSourceIo, registry) = CreateDeps(fs);
         var filePath = "user://origo/system.json";
-        var board = new PersistentBlackboard(metaAccess, pathResolver, filePath, dataSourceIo, registry, new Blackboard.Blackboard());
+        var board = new PersistentBlackboard(
+            metaAccess, pathResolver, filePath, dataSourceIo, registry, new Blackboard.Blackboard(), logger);
 
         board.SetValue("score", 10);
         failBakDelete = true;
 
-        // Post-commit .bak.json delete failure throws, but disk already committed score=20,
-        // so memory must NOT be reverted back to 10.
-        Assert.Throws<IOException>(() => board.SetValue("score", 20));
+        // Post-commit .bak.json delete failure is best-effort: SetValue succeeds with a
+        // warning logged, memory and disk both reflect score=20, and .bak.json is cleaned
+        // up on the next LoadFromDisk/Persist.
+        board.SetValue("score", 20);
         Assert.Equal((true, 20), board.TryGet<int>("score"));
+        Assert.Contains(logger.Warnings, w => w.Contains(".bak.json", StringComparison.Ordinal));
+        Assert.True(inner.FileExists(filePath + ".bak.json"));
 
         failBakDelete = false;
         var reloaded = new PersistentBlackboard(metaAccess, pathResolver, filePath, dataSourceIo, registry, new Blackboard.Blackboard());
         reloaded.LoadFromDisk();
         Assert.Equal((true, 20), reloaded.TryGet<int>("score"));
+        Assert.False(inner.FileExists(filePath + ".bak.json"));
 
         // Same contract for Remove after commit rename.
         failBakDelete = true;
-        Assert.Throws<IOException>(() => board.Remove("score"));
+        Assert.True(board.Remove("score"));
         Assert.False(board.ContainsKey("score"));
+        Assert.True(inner.FileExists(filePath + ".bak.json"));
         failBakDelete = false;
         reloaded.LoadFromDisk();
         Assert.False(reloaded.ContainsKey("score"));
+        Assert.False(inner.FileExists(filePath + ".bak.json"));
     }
 
     [Fact]
