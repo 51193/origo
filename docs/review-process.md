@@ -33,13 +33,21 @@ require repeating a full blind audit unless conflict resolution altered logic.
 
 ## 3. Verification Before Merge
 
-1. Run `bash scripts/bash/ci.sh` locally (lint-scripts, format, API baseline,
-   tests + ≥ 90% minimum line coverage, benchmarks, Godot integration + demo
-   smokes, and package consumer smoke).
+1. Run local verification proportionate to the change scope and confidence:
+   targeted checks (`scripts/bash/check.sh affected`, `scripts/bash/format.sh`,
+   `scripts/bash/api-inventory.sh`, and affected test suites) for routine PRs,
+   or full `bash scripts/bash/ci.sh` for cross-cutting changes and before any
+   release.
 2. Run `bash scripts/bash/lint-commits.sh` to verify commit subjects/bodies.
 3. Wait for all required GitHub Actions checks (`bash-lint`,
    `bash-build-and-test`, `godot-integration-tests`, `pr-body-lint`, `CodeQL`)
-   to pass before squash-merging and deleting the branch.
+   to pass before squash-merging and deleting the branch. Routine PRs run the
+   lightweight Linux CI tier (lint, format, API baseline, full tests + ≥ 90%
+   coverage, and Godot headless integration); pushes to `main` and manual
+   dispatches run the full cross-platform CI matrix (adding Windows,
+   benchmarks with cross-machine 0 B allocation gates, and package consumer
+   smoke), and the Release workflow runs the complete release verification
+   suite on Ubuntu.
 
 ## 4. Deferred Findings
 

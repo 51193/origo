@@ -77,6 +77,31 @@ jobs:
             self.assertTrue(any("env:" in e for e in errors))
             self.assertTrue(any("continue-on-error" in e for e in errors))
 
+    def test_rejects_job_level_matrix_context_in_if(self) -> None:
+        bad_yaml = """
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+concurrency:
+  group: ci
+  cancel-in-progress: true
+jobs:
+  bash-build-and-test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    if: matrix.os == 'ubuntu-latest'
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@0123456789abcdef0123456789abcdef01234567
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            p = pathlib.Path(tmp) / "ci.yml"
+            p.write_text(bad_yaml, encoding="utf-8")
+            errors = MOD.verify_ci_workflow(p)
+            self.assertTrue(any("cannot reference the 'matrix' context" in e for e in errors))
+
 
 if __name__ == "__main__":
     unittest.main()

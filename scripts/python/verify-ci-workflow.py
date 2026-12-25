@@ -70,6 +70,11 @@ def _check_triggers_and_permissions(doc: dict[str, Any], label: str, errors: lis
     for job_name, job in (doc.get("jobs") or {}).items():
         if not isinstance(job, dict):
             continue
+        job_if = job.get("if")
+        if isinstance(job_if, str) and re.search(r"\bmatrix\.", job_if):
+            errors.append(
+                f"{label} job '{job_name}': job-level if: cannot reference the 'matrix' context (evaluated before matrix expansion)."
+            )
         job_perms = job.get("permissions")
         if job_perms is not None and job_perms not in ({}, {"contents": "read"}):
             errors.append(
@@ -126,8 +131,14 @@ def verify_ci_workflow(path: pathlib.Path) -> list[str]:
 
     if "bash-build-and-test" in jobs:
         job = jobs["bash-build-and-test"]
-        os_list = set((((job.get("strategy") or {}).get("matrix") or {}).get("os")) or [])
-        missing_os = REQUIRED_OS - os_list
+        raw_os = (((job.get("strategy") or {}).get("matrix") or {}).get("os"))
+        if isinstance(raw_os, list):
+            os_list = set(raw_os)
+            missing_os = REQUIRED_OS - os_list
+        elif isinstance(raw_os, str):
+            missing_os = {os_name for os_name in REQUIRED_OS if os_name not in raw_os}
+        else:
+            missing_os = set(REQUIRED_OS)
         if missing_os:
             errors.append(f"ci.yml: bash-build-and-test matrix missing OS(es): {sorted(missing_os)}.")
         runs = _combined_runs(job)
