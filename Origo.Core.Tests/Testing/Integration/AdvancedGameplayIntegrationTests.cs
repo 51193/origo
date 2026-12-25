@@ -69,12 +69,10 @@ public class AdvancedGameplayIntegrationTests
         harness.SubmitConsoleCommand("bb_set system test_str hello");
         harness.DriveFrame();
 
-        var (foundInt, intValue) = harness.Runtime.SystemBlackboard.TryGet<int>("test_int");
-        Assert.True(foundInt);
+        Assert.True(harness.Runtime.SystemBlackboard.TryGet<int>("test_int", out var intValue));
         Assert.Equal(42, intValue);
 
-        var (foundStr, strValue) = harness.Runtime.SystemBlackboard.TryGet<string>("test_str");
-        Assert.True(foundStr);
+        Assert.True(harness.Runtime.SystemBlackboard.TryGet<string>("test_str", out var strValue));
         Assert.Equal("hello", strValue);
 
         harness.ClearConsoleOutput();
@@ -97,8 +95,7 @@ public class AdvancedGameplayIntegrationTests
         Assert.Equal("hero", entity.GetData<string>("name"));
         Assert.True(entity.GetData<bool>("alive"));
 
-        var (found, hp) = entity.TryGetData<int>("hp");
-        Assert.True(found);
+        Assert.True(entity.TryGetData<int>("hp", out var hp));
         Assert.Equal(100, hp);
     }
 
@@ -208,8 +205,7 @@ public class AdvancedGameplayIntegrationTests
         var gameSession = harness.Context.Runtime.SessionManager.TryGet("game");
         Assert.NotNull(gameSession);
 
-        var (foundFlag, round) = gameSession.SessionBlackboard.TryGet<int>("global_round");
-        Assert.True(foundFlag);
+        Assert.True(gameSession.SessionBlackboard.TryGet<int>("global_round", out var round));
         Assert.Equal(1, round);
 
         var entities = gameSession.GetEntities();

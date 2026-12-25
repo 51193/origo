@@ -108,12 +108,17 @@ internal sealed class SndDataManager
         _observerManager.NotifyObservers(name, oldValue, newValue);
     }
 
-    public (bool, T?) TryGetData<T>(string name)
+    public bool TryGetData<T>(string name, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out T? value)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        if (_data.TryGetValue(name, out var td) && TypedDataFactory<T>.TryExtract(td, out var value))
-            return (true, value);
-        return (false, default);
+        if (_data.TryGetValue(name, out var td) && TypedDataFactory<T>.TryExtract(td, out var resolved) && resolved is not null)
+        {
+            value = resolved;
+            return true;
+        }
+
+        value = default;
+        return false;
     }
 
     public T GetData<T>(string name) where T : notnull => GetRequiredData<T>(name);

@@ -105,7 +105,7 @@ public sealed class BalancePersonaGateTests
         var locked = 0;
         foreach (var e in session.GetEntities())
         {
-            if (e.TryGetData<string>(Match3Keys.TileKind).value != "tile")
+            if (!e.TryGetData<string>(Match3Keys.TileKind, out var kind) || kind != "tile")
                 continue;
             var gx = e.GetData<int>(Match3Keys.TileGridX);
             var gy = e.GetData<int>(Match3Keys.TileGridY);
@@ -254,7 +254,8 @@ public sealed class BalancePersonaGateTests
             prevGold = curGold;
 
             // 1. Handle Augment Draft immediately according to Persona priorities
-            var pendingDraft = AugmentCatalog.DeserializeStringList(battle.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson).value);
+            var pendingDraft = AugmentCatalog.DeserializeStringList(
+                battle.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson, out var pendingDraftJson) ? pendingDraftJson : null);
             if (pendingDraft.Count > 0)
             {
                 var pick = ChoosePersonaAugment(persona, pendingDraft);
@@ -404,7 +405,8 @@ public sealed class BalancePersonaGateTests
                     {
                         boughtAny = true;
                         // Resolve any augment draft opened by a scroll right away!
-                        var draft = AugmentCatalog.DeserializeStringList(battle.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson).value);
+                        var draft = AugmentCatalog.DeserializeStringList(
+                            battle.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson, out var draftJson) ? draftJson : null);
                         if (draft.Count > 0)
                             battle.InvokeStrategy(Match3Keys.AugmentPickActive, JsonSerializer.Serialize(new AugmentPickRequest(ChoosePersonaAugment(persona, draft))));
                         if (persona != PersonaKind.Casual)
@@ -456,7 +458,7 @@ public sealed class BalancePersonaGateTests
         var weapons = ArsenalCatalog.DeserializeWeapons(battle.GetData<string>(Match3Keys.BattleWeaponsJson));
         var accessories = AugmentCatalog.DeserializeStringList(battle.GetData<string>(Match3Keys.BattleAccessoriesJson));
         var stats = BoardStateHelper.GetAugmentStats(battle);
-        var ascProfile = Match3Balance.GetProfile(battle.TryGetData<int>(Match3Keys.BattleAscension).value);
+        var ascProfile = Match3Balance.GetProfile(battle.TryGetData<int>(Match3Keys.BattleAscension, out var asc) ? asc : 0);
         var reqEvolve = stats.WeaponEvolveLevel + ascProfile.WeaponEvolveLevelBonus;
         foreach (var w in weapons)
         {
@@ -479,8 +481,8 @@ public sealed class BalancePersonaGateTests
             {
                 var posA = new CellPos(x, y);
                 if (!entityMap.TryGetValue(posA, out var entA) ||
-                    entA.TryGetData<bool>(Match3Keys.TileLocked).value ||
-                    entA.TryGetData<bool>(Match3Keys.TileBloodstone).value)
+                    (entA.TryGetData<bool>(Match3Keys.TileLocked, out var lockedA) && lockedA) ||
+                    (entA.TryGetData<bool>(Match3Keys.TileBloodstone, out var bloodA) && bloodA))
                     continue;
                 if (grid[x, y] is not { } tileA)
                     continue;
@@ -516,8 +518,8 @@ public sealed class BalancePersonaGateTests
         List<(CellPos A, CellPos B, int Priority)> candidates)
     {
         if (!entityMap.TryGetValue(posB, out var entB) ||
-            entB.TryGetData<bool>(Match3Keys.TileLocked).value ||
-            entB.TryGetData<bool>(Match3Keys.TileBloodstone).value)
+            (entB.TryGetData<bool>(Match3Keys.TileLocked, out var lockedB) && lockedB) ||
+            (entB.TryGetData<bool>(Match3Keys.TileBloodstone, out var bloodB) && bloodB))
             return;
         if (grid[posB.X, posB.Y] is not { } tileB)
             return;

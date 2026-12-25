@@ -77,8 +77,7 @@ public class OrigoHostTests
 
         host.DriveFrame(0.016);
 
-        var (found, ticks) = entity.TryGetData<int>("host_probe_ticks");
-        Assert.True(found);
+        Assert.True(entity.TryGetData<int>("host_probe_ticks", out var ticks));
         Assert.True(ticks >= 2);
     }
 
@@ -317,7 +316,7 @@ public class OrigoHostTests
 
         private static void Increment(ISndEntity entity)
         {
-            var (_, ticks) = entity.TryGetData<int>("host_probe_ticks");
+            _ = entity.TryGetData<int>("host_probe_ticks", out var ticks);
             entity.SetData("host_probe_ticks", ticks + 1);
         }
     }

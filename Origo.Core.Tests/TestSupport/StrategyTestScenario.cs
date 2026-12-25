@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using Origo.Core.Abstractions.Blackboard;
 using Origo.Core.Abstractions.Entity;
 using Origo.Core.Snd;
@@ -49,14 +50,14 @@ public abstract class BaseStrategyTestHarness
 
     public TValue GetEntityData<TValue>(string key)
     {
-        var (found, value) = Entity.TryGetData<TValue>(key);
-        if (!found)
+        if (!Entity.TryGetData<TValue>(key, out var value))
             throw new InvalidOperationException(
                 $"[StrategyTestScenario] Data key '{key}' not found on entity '{Entity.Name}'.");
-        return value!;
+        return value;
     }
 
-    public (bool found, TValue? value) TryGetEntityData<TValue>(string key) => Entity.TryGetData<TValue>(key);
+    public bool TryGetEntityData<TValue>(string key, [NotNullWhen(true)] out TValue? value) =>
+        Entity.TryGetData(key, out value);
 }
 
 public sealed class StrategyTestHarness : BaseStrategyTestHarness

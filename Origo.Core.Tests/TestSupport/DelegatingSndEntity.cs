@@ -42,7 +42,8 @@ internal sealed class DelegatingSndEntity : ISndEntity, ISndEntityRawSubscriptio
 
     public T GetData<T>(string name) where T : notnull => _inner.GetData<T>(name);
 
-    public (bool found, T? value) TryGetData<T>(string name) => _inner.TryGetData<T>(name);
+    public bool TryGetData<T>(string name, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out T? value) =>
+        _inner.TryGetData(name, out value);
 
     public bool RemoveData(string name) => _inner.RemoveData(name);
 

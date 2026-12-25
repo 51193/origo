@@ -642,7 +642,7 @@ public sealed class SndHardeningTests
 
         public void SetData<T>(string key, T value) => throw new NotSupportedException();
         public T GetData<T>(string key) where T : notnull => throw new NotSupportedException();
-        public (bool found, T? value) TryGetData<T>(string key) => (false, default);
+        public bool TryGetData<T>(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out T? value) { value = default; return false; }
         public bool RemoveData(string key) => false;
         public bool ContainsData(string key) => false;
         public IReadOnlyCollection<string> GetDataKeys() => [];
@@ -687,7 +687,7 @@ public sealed class SndHardeningTests
 
         public void SetData<T>(string key, T value) => throw new NotSupportedException();
         public T GetData<T>(string key) where T : notnull => throw new NotSupportedException();
-        public (bool found, T? value) TryGetData<T>(string key) => throw new NotSupportedException();
+        public bool TryGetData<T>(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out T? value) => throw new NotSupportedException();
         public bool RemoveData(string key) => throw new NotSupportedException();
         public bool ContainsData(string key) => throw new NotSupportedException();
         public IReadOnlyCollection<string> GetDataKeys() => throw new NotSupportedException();

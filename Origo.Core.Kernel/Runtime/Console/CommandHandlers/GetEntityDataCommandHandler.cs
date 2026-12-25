@@ -39,10 +39,9 @@ internal sealed class GetEntityDataCommandHandler : ConsoleCommandHandlerBase
         if (!ConsoleCommandHelper.TryFindEntity(_runtime, entityName, out var entity, out errorMessage))
             return false;
 
-        var (found, value) = entity!.TryGetData<object>(key);
-        if (found)
+        if (entity!.TryGetData<object>(key, out var value))
         {
-            var typeName = value?.GetType().Name ?? "null";
+            var typeName = value.GetType().Name;
             outputChannel.Publish($"{key} = {value} (type: {typeName})");
         }
         else

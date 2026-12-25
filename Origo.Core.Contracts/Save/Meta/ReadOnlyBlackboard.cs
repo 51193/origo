@@ -17,7 +17,7 @@ internal sealed class ReadOnlyBlackboard(IReadOnlyBlackboard inner) : IReadOnlyB
     private readonly IReadOnlyBlackboard _inner = inner ?? throw new ArgumentNullException(nameof(inner));
 
     /// <inheritdoc/>
-    public (bool found, T? value) TryGet<T>(string key) => _inner.TryGet<T>(key);
+    public bool TryGet<T>(string key, out T? value) => _inner.TryGet(key, out value);
 
     /// <inheritdoc/>
     public bool ContainsKey(string key) => _inner.ContainsKey(key);

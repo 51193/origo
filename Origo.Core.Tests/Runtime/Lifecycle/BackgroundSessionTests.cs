@@ -91,8 +91,7 @@ public class BackgroundSessionTests
         ctx.StateFacet.ProgressBlackboard!.SetValue("shared_key", 42);
 
         // Background session shares the same ProgressBlackboard via SndContext.
-        var (found, value) = ctx.StateFacet.ProgressBlackboard!.TryGet<int>("shared_key");
-        Assert.True(found);
+        Assert.True(ctx.StateFacet.ProgressBlackboard!.TryGet<int>("shared_key", out var value));
         Assert.Equal(42, value);
     }
 
@@ -104,8 +103,7 @@ public class BackgroundSessionTests
         using var bg = (SessionRun)ctx.Runtime.SessionManager.CreateBackgroundSession("bg", "bg");
         ctx.StateFacet.ProgressBlackboard!.SetValue("from_bg", "hello");
 
-        var (found, value) = ctx.StateFacet.ProgressBlackboard!.TryGet<string>("from_bg");
-        Assert.True(found);
+        Assert.True(ctx.StateFacet.ProgressBlackboard!.TryGet<string>("from_bg", out var value));
         Assert.Equal("hello", value);
     }
 
@@ -154,7 +152,7 @@ public class BackgroundSessionTests
         using var bg = (SessionRun)ctx.Runtime.SessionManager.CreateBackgroundSession("bg", "bg");
         bg.SessionBlackboard.SetValue("bg_only", 99);
 
-        var (found, _) = ctx.Runtime.SessionManager.ForegroundSession?.SessionBlackboard!.TryGet<int>("bg_only") ?? (false, 0);
+        var found = ctx.Runtime.SessionManager.ForegroundSession?.SessionBlackboard!.TryGet<int>("bg_only", out _) ?? false;
         Assert.False(found);
     }
 
@@ -410,8 +408,7 @@ public class BackgroundSessionTests
 
         // Write to ProgressBlackboard (shared with foreground).
         ctx.StateFacet.ProgressBlackboard!.SetValue("generated_level_ready", true);
-        var (ready, _) = ctx.StateFacet.ProgressBlackboard!.TryGet<bool>("generated_level_ready");
-        Assert.True(ready);
+        Assert.True(ctx.StateFacet.ProgressBlackboard!.TryGet<bool>("generated_level_ready", out _));
 
         // Save via ISndContext.
         events.Clear();
@@ -597,8 +594,7 @@ public class BackgroundSessionTests
         Assert.True(fs.FileExists("root/save_roundtrip/level_bg/session.json"));
         Assert.NotNull(bg.FindByName("unit_a"));
         Assert.NotNull(bg.FindByName("unit_b"));
-        var (found, value) = bg.SessionBlackboard.TryGet<int>("score");
-        Assert.True(found);
+        Assert.True(bg.SessionBlackboard.TryGet<int>("score", out var value));
         Assert.Equal(42, value);
     }
 
@@ -652,8 +648,7 @@ public class BackgroundSessionTests
 
         Assert.True(fs.FileExists("root/save_load_sess/level_src/session.json"));
         Assert.NotNull(source.FindByName("npc_a"));
-        var (found, value) = source.SessionBlackboard.TryGet<string>("difficulty");
-        Assert.True(found);
+        Assert.True(source.SessionBlackboard.TryGet<string>("difficulty", out var value));
         Assert.Equal("hard", value);
     }
 
@@ -728,8 +723,7 @@ public class BackgroundSessionTests
         Assert.True(payload.Levels.ContainsKey("bg_level"));
 
         // Session topology should be persisted in progress blackboard.
-        var (found, bgIds) = ctx.StateFacet.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology);
-        Assert.True(found);
+        Assert.True(ctx.StateFacet.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology, out var bgIds));
         Assert.Contains("bg1=bg_level", bgIds);
     }
 
@@ -760,8 +754,7 @@ public class BackgroundSessionTests
         Assert.NotNull(ctx.Runtime.SessionManager.TryGet("sim1"));
         var restoredBg = ctx.Runtime.SessionManager.TryGet("sim1")!;
         Assert.Equal("bg_sim", restoredBg.LevelId);
-        var (found, round) = restoredBg.SessionBlackboard.TryGet<int>("sim_round");
-        Assert.True(found);
+        Assert.True(restoredBg.SessionBlackboard.TryGet<int>("sim_round", out var round));
         Assert.Equal(10, round);
         Assert.Single(restoredBg.GetEntities());
     }
@@ -780,8 +773,7 @@ public class BackgroundSessionTests
         ctx.FlushFrame();
 
         // SessionTopology should always include foreground session.
-        var (found, bgIds) = ctx.StateFacet.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology);
-        Assert.True(found);
+        Assert.True(ctx.StateFacet.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology, out var bgIds));
         Assert.Contains($"{ISessionManager.ForegroundKey}=test_level=false", bgIds);
 
         // Only foreground level in payload.
@@ -799,8 +791,7 @@ public class BackgroundSessionTests
         ctx.Save.RequestSaveGame("save_sync_test");
         ctx.FlushFrame();
 
-        var (found, bgIds) = ctx.StateFacet.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology);
-        Assert.True(found);
+        Assert.True(ctx.StateFacet.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology, out var bgIds));
         Assert.Contains("bg_sync=bg_sync_level=true", bgIds);
         Assert.Contains("bg_nosync=bg_nosync_level=false", bgIds);
     }
@@ -831,8 +822,7 @@ public class BackgroundSessionTests
         // Verify via another save: the persisted format records the correct flags.
         ctx.Save.RequestSaveGame("save_sync_rt2");
         ctx.FlushFrame();
-        var (found2, bgIds2) = ctx.StateFacet.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology);
-        Assert.True(found2);
+        Assert.True(ctx.StateFacet.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology, out var bgIds2));
         Assert.Contains("bg_sync=bg_sync_level=true", bgIds2);
         Assert.Contains("bg_nosync=bg_nosync_level=false", bgIds2);
     }
@@ -859,8 +849,7 @@ public class BackgroundSessionTests
         // The progress blackboard topology must reflect the full live session
         // set (foreground + restored background), not a foreground-only
         // value written while background sessions were still unmounting.
-        var (found, topology) = ctx.StateFacet.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology);
-        Assert.True(found);
+        Assert.True(ctx.StateFacet.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology, out var topology));
         Assert.Contains($"{ISessionManager.ForegroundKey}=test_level=false", topology);
         Assert.Contains("sim1=bg_sim=true", topology);
     }
@@ -899,8 +888,7 @@ public class BackgroundSessionTests
         var restoredBg = ctx.Runtime.SessionManager.TryGet("sim1");
         Assert.NotNull(restoredBg);
         Assert.Equal("bg_sim", restoredBg!.LevelId);
-        var (found, round) = restoredBg.SessionBlackboard.TryGet<int>("sim_round");
-        Assert.True(found);
+        Assert.True(restoredBg.SessionBlackboard.TryGet<int>("sim_round", out var round));
         Assert.Equal(10, round);
         Assert.Single(restoredBg.GetEntities());
     }

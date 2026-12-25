@@ -54,9 +54,8 @@ public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx)
     var node = entity.GetNode("root").GetNativeNode();
     if (node is Node3D node3d)
     {
-        var (fx, gx) = entity.TryGetData<int>("cell_x");
-        var (fz, gz) = entity.TryGetData<int>("cell_z");
-        if (fx && fz)
+        if (entity.TryGetData<int>("cell_x", out var gx)
+            && entity.TryGetData<int>("cell_z", out var gz))
             node3d.GlobalPosition = CellToWorld(gx, gz);
     }
 }
@@ -66,9 +65,8 @@ public override void AfterLoad(ISndEntity entity, IStrategyContext ctx)
     var node = entity.GetNode("root").GetNativeNode();
     if (node is Node3D node3d)
     {
-        var (fx, gx) = entity.TryGetData<int>("cell_x");
-        var (fz, gz) = entity.TryGetData<int>("cell_z");
-        if (fx && fz)
+        if (entity.TryGetData<int>("cell_x", out var gx)
+            && entity.TryGetData<int>("cell_z", out var gz))
             node3d.GlobalPosition = CellToWorld(gx, gz);
     }
 }
@@ -159,8 +157,8 @@ public sealed class SchedulingStrategy : LifecycleStrategyBase
 
     private static void EnsureImpl(ISndEntity entity, string implKey)
     {
-        var (found, index) = entity.TryGetData<string>(implKey);
-        if (found && !string.IsNullOrEmpty(index))
+        if (entity.TryGetData<string>(implKey, out var index)
+            && !string.IsNullOrEmpty(index))
             entity.AddStrategy(index);
     }
 }
@@ -275,7 +273,7 @@ Design points:
 
 ### Templates Must Include All Data Keys Required by Strategies
 
-Strategies read data at runtime via `TryGetData<T>("key")`. The interface does not throw on missing keys (returns `found=false`), but missing required keys in templates cause strategy logic to silently skip or take fallback paths, making debugging difficult.
+Strategies read data at runtime via `TryGetData<T>("key", out var value)`. The interface does not throw on missing keys (returns `false`), but missing required keys in templates cause strategy logic to silently skip or take fallback paths, making debugging difficult.
 
 ```json
 {

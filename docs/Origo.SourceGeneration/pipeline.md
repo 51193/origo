@@ -272,7 +272,7 @@ Value type writes achieve **12–13x throughput** with **zero byte allocation**.
 
 ```csharp
 // Caller:
-var (found, hp) = entity.TryGetData<int>("hp");
+if (entity.TryGetData<int>("hp", out var hp)) { ... }
 // → SndDataManager.TryGetData<int>
 // → _data.TryGetValue("hp", out TypedData td)
 // → TypedDataFactory<int>.TryExtract(td, out hp)

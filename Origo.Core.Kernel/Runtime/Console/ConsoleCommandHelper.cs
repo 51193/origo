@@ -71,8 +71,7 @@ internal static class ConsoleCommandHelper
     public static bool TrySetDataPreservingExistingType(
         ISndEntity entity, string key, string raw, out string? errorMessage)
     {
-        var (existing, existingObj) = entity.TryGetData<object>(key);
-        if (existing && existingObj != null)
+        if (entity.TryGetData<object>(key, out var existingObj))
         {
             var targetType = existingObj.GetType();
             if (TrySetByExistingType(entity, key, raw, targetType))

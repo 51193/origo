@@ -80,8 +80,8 @@ void SetValue<T>(string key, T value)
 
 ```csharp
 public interface Origo.Core.Abstractions.Blackboard.IReadOnlyBlackboard
-(bool found, T? value) TryGet<T>(string key)
 bool ContainsKey(string key)
+bool TryGet<T>(string key, out T? value)
 System.Collections.Generic.IReadOnlyCollection<string> GetKeys()
 System.Collections.Generic.IReadOnlyDictionary<string, Origo.Core.Snd.Metadata.TypedData> SerializeAll()
 ```
@@ -108,8 +108,8 @@ void Publish(string line)
 
 ```csharp
 public interface Origo.Core.Abstractions.Entity.IReadOnlySndDataAccess
-(bool found, T? value) TryGetData<T>(string name)
 bool ContainsData(string name)
+bool TryGetData<T>(string name, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out T? value)
 System.Collections.Generic.IReadOnlyCollection<string> GetDataKeys()
 T GetData<T>(string name) where T : notnull
 ```
@@ -475,10 +475,10 @@ Origo.Core.Abstractions.Scene.ISndSceneReadAccess SceneAccess { get; }
 
 ```csharp
 public sealed class Origo.Core.Blackboard.Blackboard : Origo.Core.Abstractions.Blackboard.IBlackboard, Origo.Core.Abstractions.Blackboard.IReadOnlyBlackboard
-public (bool found, T? value) TryGet<T>(string key)
 public Blackboard()
 public bool ContainsKey(string key)
 public bool Remove(string key)
+public bool TryGet<T>(string key, out T? value)
 public System.Collections.Generic.IReadOnlyCollection<string> GetKeys()
 public System.Collections.Generic.IReadOnlyDictionary<string, Origo.Core.Snd.Metadata.TypedData> SerializeAll()
 public void Clear()

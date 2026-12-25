@@ -244,9 +244,7 @@ public class StrategyTestScenarioTests
             .For<NopStrategy>(TestStrategyIndices.Noop)
             .Build();
 
-        var (found, value) = harness.TryGetEntityData<int>("missing");
-
-        Assert.False(found);
+        Assert.False(harness.TryGetEntityData<int>("missing", out var value));
         Assert.Equal(default, value);
     }
 
@@ -257,9 +255,7 @@ public class StrategyTestScenarioTests
             .For<AfterSpawnInitStrategy>(TestStrategyIndices.AfterSpawnInit)
             .Build();
 
-        var (found, value) = harness.TryGetEntityData<int>("max_hp");
-
-        Assert.True(found);
+        Assert.True(harness.TryGetEntityData<int>("max_hp", out var value));
         Assert.Equal(200, value);
     }
 
@@ -270,9 +266,7 @@ public class StrategyTestScenarioTests
             .For<AfterSpawnInitStrategy>(TestStrategyIndices.AfterSpawnInit)
             .Build();
 
-        var (found, _) = harness.TryGetEntityData<string>("max_hp");
-
-        Assert.False(found);
+        Assert.False(harness.TryGetEntityData<string>("max_hp", out _));
     }
 
     [Fact]
@@ -302,9 +296,8 @@ public class StrategyTestScenarioTests
     {
         public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
-            var (foundHp, hp) = entity.TryGetData<int>("hp");
-            if (!foundHp) return;
-            var dps = entity.TryGetData<double>("dps").value;
+            if (!entity.TryGetData<int>("hp", out var hp)) return;
+            _ = entity.TryGetData<double>("dps", out var dps);
             hp -= (int)(dps * delta);
             entity.SetData("hp", hp);
         }
@@ -329,7 +322,7 @@ public class StrategyTestScenarioTests
     {
         public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
-            var (found, difficulty) = ctx.SystemBlackboard.TryGet<string>("game.difficulty");
+            var found = ctx.SystemBlackboard.TryGet<string>("game.difficulty", out var difficulty);
             if (found)
                 entity.SetData("difficulty", difficulty);
         }
@@ -340,7 +333,7 @@ public class StrategyTestScenarioTests
     {
         public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
-            var (found, level) = ctx.ProgressBlackboard!.TryGet<int>("level");
+            var found = ctx.ProgressBlackboard!.TryGet<int>("level", out var level);
             if (found)
                 entity.SetData("current_level", level);
         }
@@ -351,7 +344,7 @@ public class StrategyTestScenarioTests
     {
         public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
-            var (found, paused) = entity.OwningSession.SessionBlackboard.TryGet<bool>("paused");
+            var found = entity.OwningSession.SessionBlackboard.TryGet<bool>("paused", out var paused);
             if (found)
                 entity.SetData("is_paused", paused);
         }
@@ -377,19 +370,19 @@ public class StrategyTestScenarioTests
     {
         public override void AfterLoad(ISndEntity entity, IStrategyContext ctx)
         {
-            var (found, count) = entity.TryGetData<int>("hook_count");
+            var found = entity.TryGetData<int>("hook_count", out var count);
             entity.SetData("hook_count", found ? count + 1 : 1);
         }
 
         public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx)
         {
-            var (found, count) = entity.TryGetData<int>("hook_count");
+            var found = entity.TryGetData<int>("hook_count", out var count);
             entity.SetData("hook_count", found ? count + 1 : 1);
         }
 
         public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx)
         {
-            var (found, count) = entity.TryGetData<int>("hook_count");
+            var found = entity.TryGetData<int>("hook_count", out var count);
             entity.SetData("hook_count", found ? count + 1 : 1);
         }
     }
@@ -399,7 +392,7 @@ public class StrategyTestScenarioTests
     {
         public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
-            var (found, count) = entity.TryGetData<int>("frame_count");
+            var found = entity.TryGetData<int>("frame_count", out var count);
             entity.SetData("frame_count", found ? count + 1 : 1);
         }
     }

@@ -29,9 +29,7 @@ public static class BlackboardDataKeyExtensions
     {
         ArgumentNullException.ThrowIfNull(blackboard);
         ArgumentException.ThrowIfNullOrWhiteSpace(key.Name, nameof(key));
-        var (found, resolved) = blackboard.TryGet<T>(key.Name);
-        value = resolved;
-        return found;
+        return blackboard.TryGet(key.Name, out value);
     }
 
     /// <summary>Returns whether an entry exists for <paramref name="key" />.</summary>

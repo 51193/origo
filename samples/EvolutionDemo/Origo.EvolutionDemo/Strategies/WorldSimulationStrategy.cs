@@ -126,7 +126,7 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
     }
 
     internal static DemoSettings ResolveBoxSettings(ISndEntity controller) =>
-        controller.TryGetData<string>(DemoKeys.ConfigJson) is { found: true, value: { } cfg }
+        controller.TryGetData<string>(DemoKeys.ConfigJson, out var cfg)
         && !string.IsNullOrWhiteSpace(cfg)
             ? ResolveCachedSettings(controller, cfg)
             : DemoSettings.Current;
@@ -193,104 +193,104 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
 
     private static void EnsureDefaults(ISndEntity entity)
     {
-        var configResult = entity.TryGetData<string>(DemoKeys.ConfigJson);
-        var hasValidConfig = configResult.found && !string.IsNullOrWhiteSpace(configResult.value);
+        var hasValidConfig = entity.TryGetData<string>(DemoKeys.ConfigJson, out var configValue)
+            && !string.IsNullOrWhiteSpace(configValue);
         var previousSettings = DemoSettings.Current;
         var resolvedSettings = hasValidConfig
-            ? ResolveCachedSettings(entity, configResult.value!)
+            ? ResolveCachedSettings(entity, configValue!)
             : previousSettings;
         var restoreAfter = !entity.OwningSession.IsFrontSession;
         var committed = false;
         DemoSettings.Current = resolvedSettings;
         try
         {
-            if (!entity.TryGetData<string>(DemoKeys.Phase).found)
+            if (!entity.TryGetData<string>(DemoKeys.Phase, out _))
                 entity.SetData(DemoKeys.Phase, DemoKeys.PhaseMenu);
-            if (!entity.TryGetData<int>(DemoKeys.Seed).found)
+            if (!entity.TryGetData<int>(DemoKeys.Seed, out _))
                 entity.SetData(DemoKeys.Seed, Random.Shared.Next(1, int.MaxValue));
-            if (!entity.TryGetData<int>(DemoKeys.GameplayMode).found)
+            if (!entity.TryGetData<int>(DemoKeys.GameplayMode, out _))
                 entity.SetData(DemoKeys.GameplayMode, (int)GameplayMode.Sandbox);
-            if (!entity.TryGetData<float>(DemoKeys.MutationRate).found)
+            if (!entity.TryGetData<float>(DemoKeys.MutationRate, out _))
                 entity.SetData(DemoKeys.MutationRate, (float)Tuning.DefaultMutationRate);
-            if (!entity.TryGetData<int>(DemoKeys.FoodPreset).found)
+            if (!entity.TryGetData<int>(DemoKeys.FoodPreset, out _))
                 entity.SetData(DemoKeys.FoodPreset, 1);
-            if (!entity.TryGetData<int>(DemoKeys.Speed).found)
+            if (!entity.TryGetData<int>(DemoKeys.Speed, out _))
                 entity.SetData(DemoKeys.Speed, 1);
-            if (!entity.TryGetData<bool>(DemoKeys.Paused).found)
+            if (!entity.TryGetData<bool>(DemoKeys.Paused, out _))
                 entity.SetData(DemoKeys.Paused, false);
-            if (!entity.TryGetData<float>(DemoKeys.Time).found)
+            if (!entity.TryGetData<float>(DemoKeys.Time, out _))
                 entity.SetData(DemoKeys.Time, 0f);
-            if (!entity.TryGetData<int>(DemoKeys.Tick).found)
+            if (!entity.TryGetData<int>(DemoKeys.Tick, out _))
                 entity.SetData(DemoKeys.Tick, 0);
-            if (!entity.TryGetData<int>(DemoKeys.StarvationDeaths).found)
+            if (!entity.TryGetData<int>(DemoKeys.StarvationDeaths, out _))
                 entity.SetData(DemoKeys.StarvationDeaths, 0);
-            if (!entity.TryGetData<int>(DemoKeys.PredationDeaths).found)
+            if (!entity.TryGetData<int>(DemoKeys.PredationDeaths, out _))
                 entity.SetData(DemoKeys.PredationDeaths, 0);
-            if (!entity.TryGetData<int>(DemoKeys.AgeDeaths).found)
+            if (!entity.TryGetData<int>(DemoKeys.AgeDeaths, out _))
                 entity.SetData(DemoKeys.AgeDeaths, 0);
-            if (!entity.TryGetData<string>(DemoKeys.DeathByRoot).found)
+            if (!entity.TryGetData<string>(DemoKeys.DeathByRoot, out _))
                 entity.SetData(DemoKeys.DeathByRoot, string.Empty);
-            if (!entity.TryGetData<string>(DemoKeys.BirthsByRoot).found)
+            if (!entity.TryGetData<string>(DemoKeys.BirthsByRoot, out _))
                 entity.SetData(DemoKeys.BirthsByRoot, string.Empty);
-            if (!entity.TryGetData<float>(DemoKeys.Accumulator).found)
+            if (!entity.TryGetData<float>(DemoKeys.Accumulator, out _))
                 entity.SetData(DemoKeys.Accumulator, 0f);
-            if (!entity.TryGetData<float>(DemoKeys.FoodAccumulator).found)
+            if (!entity.TryGetData<float>(DemoKeys.FoodAccumulator, out _))
                 entity.SetData(DemoKeys.FoodAccumulator, 0f);
-            if (!entity.TryGetData<bool>(DemoKeys.Initialized).found)
+            if (!entity.TryGetData<bool>(DemoKeys.Initialized, out _))
                 entity.SetData(DemoKeys.Initialized, false);
-            if (!entity.TryGetData<int>(DemoKeys.NextCreatureId).found)
+            if (!entity.TryGetData<int>(DemoKeys.NextCreatureId, out _))
                 entity.SetData(DemoKeys.NextCreatureId, 1);
-            if (!entity.TryGetData<int>(DemoKeys.NextFoodId).found)
+            if (!entity.TryGetData<int>(DemoKeys.NextFoodId, out _))
                 entity.SetData(DemoKeys.NextFoodId, 1);
-            if (!entity.TryGetData<int>(DemoKeys.NextLineageId).found)
+            if (!entity.TryGetData<int>(DemoKeys.NextLineageId, out _))
                 entity.SetData(DemoKeys.NextLineageId, 1);
-            if (!entity.TryGetData<int>(DemoKeys.NextCorpseId).found)
+            if (!entity.TryGetData<int>(DemoKeys.NextCorpseId, out _))
                 entity.SetData(DemoKeys.NextCorpseId, 1);
-            if (!entity.TryGetData<int>(DemoKeys.CorpsesCreated).found)
+            if (!entity.TryGetData<int>(DemoKeys.CorpsesCreated, out _))
                 entity.SetData(DemoKeys.CorpsesCreated, 0);
-            if (!entity.TryGetData<int>(DemoKeys.Births).found)
+            if (!entity.TryGetData<int>(DemoKeys.Births, out _))
                 entity.SetData(DemoKeys.Births, 0);
-            if (!entity.TryGetData<int>(DemoKeys.FoodPatchCount).found)
+            if (!entity.TryGetData<int>(DemoKeys.FoodPatchCount, out _))
                 entity.SetData(DemoKeys.FoodPatchCount, Tuning.FoodPatchCount);
-            if (!entity.TryGetData<int>(DemoKeys.NextSourceIndex).found)
+            if (!entity.TryGetData<int>(DemoKeys.NextSourceIndex, out _))
                 entity.SetData(DemoKeys.NextSourceIndex, Tuning.FoodPatchCount);
-            if (!entity.TryGetData<int>(DemoKeys.PendingSourceSpawns).found)
+            if (!entity.TryGetData<int>(DemoKeys.PendingSourceSpawns, out _))
                 entity.SetData(DemoKeys.PendingSourceSpawns, 0);
-            if (!entity.TryGetData<int>(DemoKeys.PendingCreatureSpawns).found)
+            if (!entity.TryGetData<int>(DemoKeys.PendingCreatureSpawns, out _))
                 entity.SetData(DemoKeys.PendingCreatureSpawns, 0);
-            if (!entity.TryGetData<int>(DemoKeys.PendingFoodSpawns).found)
+            if (!entity.TryGetData<int>(DemoKeys.PendingFoodSpawns, out _))
                 entity.SetData(DemoKeys.PendingFoodSpawns, 0);
-            if (!entity.TryGetData<int>(DemoKeys.CarrionFoodReleased).found)
+            if (!entity.TryGetData<int>(DemoKeys.CarrionFoodReleased, out _))
                 entity.SetData(DemoKeys.CarrionFoodReleased, 0);
-            if (!entity.TryGetData<int>(DemoKeys.CorpseMeals).found)
+            if (!entity.TryGetData<int>(DemoKeys.CorpseMeals, out _))
                 entity.SetData(DemoKeys.CorpseMeals, 0);
-            if (!entity.TryGetData<int>(DemoKeys.CarrionDetections).found)
+            if (!entity.TryGetData<int>(DemoKeys.CarrionDetections, out _))
                 entity.SetData(DemoKeys.CarrionDetections, 0);
-            if (!entity.TryGetData<int>(DemoKeys.SprintActions).found)
+            if (!entity.TryGetData<int>(DemoKeys.SprintActions, out _))
                 entity.SetData(DemoKeys.SprintActions, 0);
-            if (!entity.TryGetData<int>(DemoKeys.FoodSoftMeals).found)
+            if (!entity.TryGetData<int>(DemoKeys.FoodSoftMeals, out _))
                 entity.SetData(DemoKeys.FoodSoftMeals, 0);
-            if (!entity.TryGetData<int>(DemoKeys.FoodToughMeals).found)
+            if (!entity.TryGetData<int>(DemoKeys.FoodToughMeals, out _))
                 entity.SetData(DemoKeys.FoodToughMeals, 0);
-            if (!entity.TryGetData<int>(DemoKeys.FoodToxicMeals).found)
+            if (!entity.TryGetData<int>(DemoKeys.FoodToxicMeals, out _))
                 entity.SetData(DemoKeys.FoodToxicMeals, 0);
-            if (!entity.TryGetData<int>(DemoKeys.MaxGeneration).found)
+            if (!entity.TryGetData<int>(DemoKeys.MaxGeneration, out _))
                 entity.SetData(DemoKeys.MaxGeneration, 0);
-            if (!entity.TryGetData<int>(DemoKeys.FeedRequest).found)
+            if (!entity.TryGetData<int>(DemoKeys.FeedRequest, out _))
                 entity.SetData(DemoKeys.FeedRequest, 0);
-            if (!entity.TryGetData<bool>(DemoKeys.FastForwardActive).found)
+            if (!entity.TryGetData<bool>(DemoKeys.FastForwardActive, out _))
                 entity.SetData(DemoKeys.FastForwardActive, false);
-            if (!entity.TryGetData<float>(DemoKeys.FastForwardStart).found)
+            if (!entity.TryGetData<float>(DemoKeys.FastForwardStart, out _))
                 entity.SetData(DemoKeys.FastForwardStart, 0f);
-            if (!entity.TryGetData<float>(DemoKeys.FastForwardTarget).found)
+            if (!entity.TryGetData<float>(DemoKeys.FastForwardTarget, out _))
                 entity.SetData(DemoKeys.FastForwardTarget, 0f);
-            if (!entity.TryGetData<float>(DemoKeys.FastForwardProgress).found)
+            if (!entity.TryGetData<float>(DemoKeys.FastForwardProgress, out _))
                 entity.SetData(DemoKeys.FastForwardProgress, 0f);
-            if (!entity.TryGetData<float>(DemoKeys.RealSeconds).found)
+            if (!entity.TryGetData<float>(DemoKeys.RealSeconds, out _))
                 entity.SetData(DemoKeys.RealSeconds, 0f);
-            if (!entity.TryGetData<bool>(DemoKeys.CollisionEnabled).found)
+            if (!entity.TryGetData<bool>(DemoKeys.CollisionEnabled, out _))
                 entity.SetData(DemoKeys.CollisionEnabled, Tuning.CollisionEnabled);
-            if (!entity.TryGetData<bool>(DemoKeys.BloomEnabled).found)
+            if (!entity.TryGetData<bool>(DemoKeys.BloomEnabled, out _))
                 entity.SetData(DemoKeys.BloomEnabled, Tuning.EarlyFoodBloomEnabled);
             if (!hasValidConfig)
                 entity.SetData(DemoKeys.ConfigJson, resolvedSettings.ToJson());
@@ -1277,30 +1277,17 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
         return false;
     }
 
-    private static string ReadString(ISndEntity entity, string key, string fallback)
-    {
-        var (found, value) = entity.TryGetData<string>(key);
-        return found && value is not null ? value : fallback;
-    }
+    private static string ReadString(ISndEntity entity, string key, string fallback) =>
+        entity.TryGetData<string>(key, out var value) ? value : fallback;
 
-    private static int ReadInt(ISndEntity entity, string key, int fallback)
-    {
-        var (found, value) = entity.TryGetData<int>(key);
-        return found ? value : fallback;
-    }
+    private static int ReadInt(ISndEntity entity, string key, int fallback) =>
+        entity.TryGetData<int>(key, out var value) ? value : fallback;
 
-    private static float ReadFloat(ISndEntity entity, string key, float fallback)
-    {
-        var (found, value) = entity.TryGetData<float>(key);
-        return found ? value : fallback;
-    }
+    private static float ReadFloat(ISndEntity entity, string key, float fallback) =>
+        entity.TryGetData<float>(key, out var value) ? value : fallback;
 
-
-    private static bool ReadBool(ISndEntity entity, string key, bool fallback)
-    {
-        var (found, value) = entity.TryGetData<bool>(key);
-        return found ? value : fallback;
-    }
+    private static bool ReadBool(ISndEntity entity, string key, bool fallback) =>
+        entity.TryGetData<bool>(key, out var value) ? value : fallback;
 
 
 }

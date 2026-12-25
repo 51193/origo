@@ -46,8 +46,7 @@ public class StubSndEntityTests
     {
         var entity = new StubSndEntity("e");
         entity.SetData("score", 42);
-        var (found, value) = entity.TryGetData<int>("score");
-        Assert.True(found);
+        Assert.True(entity.TryGetData<int>("score", out var value));
         Assert.Equal(42, value);
     }
 
@@ -55,8 +54,7 @@ public class StubSndEntityTests
     public void TryGetData_ReturnsFalseWhenMissing()
     {
         var entity = new StubSndEntity("e");
-        var (found, _) = entity.TryGetData<int>("nope");
-        Assert.False(found);
+        Assert.False(entity.TryGetData<int>("nope", out _));
     }
 
     [Fact]
@@ -64,8 +62,7 @@ public class StubSndEntityTests
     {
         var entity = new StubSndEntity("e");
         entity.SetData("val", "string_value");
-        var (found, _) = entity.TryGetData<int>("val");
-        Assert.False(found);
+        Assert.False(entity.TryGetData<int>("val", out _));
     }
 
     [Fact]

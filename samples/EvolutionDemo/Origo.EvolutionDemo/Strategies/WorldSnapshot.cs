@@ -136,10 +136,8 @@ internal sealed class WorldSnapshot
         {
             if (entity.IsPendingKill)
                 continue;
-            var kindResult = entity.TryGetData<string>(DemoKeys.Kind);
-            if (!kindResult.found)
+            if (!entity.TryGetData<string>(DemoKeys.Kind, out var kind))
                 continue;
-            var kind = kindResult.value;
             if (string.Equals(kind, DemoKeys.CreatureKind, StringComparison.Ordinal))
                 _creatures.Add(ReadCreature(entity));
             else if (string.Equals(kind, DemoKeys.FoodKind, StringComparison.Ordinal))
@@ -250,14 +248,14 @@ internal sealed class WorldSnapshot
     };
 
     private static float ReadFloat(ISndEntity entity, string key, float fallback) =>
-        entity.TryGetData<float>(key) is { found: true } result ? result.value : fallback;
+        entity.TryGetData<float>(key, out var result) ? result : fallback;
 
     private static int ReadInt(ISndEntity entity, string key, int fallback) =>
-        entity.TryGetData<int>(key) is { found: true } result ? result.value : fallback;
+        entity.TryGetData<int>(key, out var result) ? result : fallback;
 
     private static bool ReadBool(ISndEntity entity, string key, bool fallback) =>
-        entity.TryGetData<bool>(key) is { found: true } result ? result.value : fallback;
+        entity.TryGetData<bool>(key, out var result) ? result : fallback;
 
     private static string ReadString(ISndEntity entity, string key, string fallback) =>
-        entity.TryGetData<string>(key) is { found: true, value: not null } result ? result.value : fallback;
+        entity.TryGetData<string>(key, out var result) ? result : fallback;
 }

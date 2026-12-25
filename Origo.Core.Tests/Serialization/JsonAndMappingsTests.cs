@@ -257,8 +257,7 @@ public class JsonAndMappingsTests
 
         ((Dictionary<string, TypedData>)exported).Clear();
         Assert.Single(bb.GetKeys());
-        var (foundK, kVal) = bb.TryGet<int>("k");
-        Assert.True(foundK);
+        Assert.True(bb.TryGet<int>("k", out var kVal));
         Assert.Equal(1, kVal);
     }
 

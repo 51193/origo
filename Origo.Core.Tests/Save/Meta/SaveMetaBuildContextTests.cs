@@ -25,8 +25,8 @@ public class SaveMetaBuildContextTests
         Assert.NotNull(ctx.SceneAccess);
         Assert.NotSame(host, ctx.SceneAccess);
 
-        Assert.True(ctx.Progress.TryGet<int>("progress_key").found);
-        Assert.True(ctx.Session.TryGet<string>("session_key").found);
+        Assert.True(ctx.Progress.TryGet<int>("progress_key", out _));
+        Assert.True(ctx.Session.TryGet<string>("session_key", out _));
         Assert.False(ctx.Progress is IBlackboard);
         Assert.False(ctx.Session is IBlackboard);
     }
@@ -49,7 +49,8 @@ public class SaveMetaBuildContextTests
         Assert.False(hero.IsPendingKill);
         Assert.True(hero.ContainsData("hp"));
         Assert.Equal(42, hero.GetData<int>("hp"));
-        Assert.Equal((true, 42), hero.TryGetData<int>("hp"));
+        Assert.True(hero.TryGetData<int>("hp", out var hp));
+        Assert.Equal(42, hp);
         Assert.Contains("hp", hero.GetDataKeys());
         Assert.Empty(hero.GetNodeNames());
         Assert.False(hero.HasStrategy("missing"));

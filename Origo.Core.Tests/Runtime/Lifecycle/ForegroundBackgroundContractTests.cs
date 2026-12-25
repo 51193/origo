@@ -92,8 +92,8 @@ public class ForegroundBackgroundContractTests
 
         var loadedBg = (SessionRun?)ctx.Runtime.SessionManager.TryGet("bg");
         Assert.NotNull(loadedBg);
-        var (foundFg, _) = ctx.Runtime.SessionManager.ForegroundSession!.SessionBlackboard.TryGet<int>("fg_key");
-        var (foundBg, _) = loadedBg!.SessionBlackboard.TryGet<int>("bg_key");
+        var foundFg = ctx.Runtime.SessionManager.ForegroundSession!.SessionBlackboard.TryGet<int>("fg_key", out _);
+        var foundBg = loadedBg!.SessionBlackboard.TryGet<int>("bg_key", out _);
         Assert.True(foundFg);
         Assert.True(foundBg);
 
@@ -117,8 +117,8 @@ public class ForegroundBackgroundContractTests
         ctx.FlushFrame();
         Assert.True(fs.FileExists("root/save_load_test/progress.json"));
 
-        var (fgFound, fgVal) = fg.SessionBlackboard.TryGet<int>("shared_key");
-        var (bgFound, bgVal) = bg.SessionBlackboard.TryGet<int>("shared_key");
+        var fgFound = fg.SessionBlackboard.TryGet<int>("shared_key", out var fgVal);
+        var bgFound = bg.SessionBlackboard.TryGet<int>("shared_key", out var bgVal);
 
         Assert.True(fgFound);
         Assert.True(bgFound);
@@ -139,8 +139,8 @@ public class ForegroundBackgroundContractTests
         fg.SessionBlackboard.SetValue("x", "hello");
         bg.SessionBlackboard.SetValue("x", "world");
 
-        var (fgOk, fgVal) = fg.SessionBlackboard.TryGet<string>("x");
-        var (bgOk, bgVal) = bg.SessionBlackboard.TryGet<string>("x");
+        var fgOk = fg.SessionBlackboard.TryGet<string>("x", out var fgVal);
+        var bgOk = bg.SessionBlackboard.TryGet<string>("x", out var bgVal);
 
         Assert.True(fgOk);
         Assert.True(bgOk);
@@ -159,8 +159,8 @@ public class ForegroundBackgroundContractTests
         fg.SessionBlackboard.SetValue("only_fg", 1);
         bg.SessionBlackboard.SetValue("only_bg", 2);
 
-        Assert.False(bg.SessionBlackboard.TryGet<int>("only_fg").found);
-        Assert.False(fg.SessionBlackboard.TryGet<int>("only_bg").found);
+        Assert.False(bg.SessionBlackboard.TryGet<int>("only_fg", out _));
+        Assert.False(fg.SessionBlackboard.TryGet<int>("only_bg", out _));
     }
 
     // ── 4. Dispose 行为一致 ────────────────────────────────────────────
@@ -250,8 +250,7 @@ public class ForegroundBackgroundContractTests
         {
             session.SessionBlackboard.SetValue("unified_key", session.LevelId);
 
-            var (found, val) = session.SessionBlackboard.TryGet<string>("unified_key");
-            Assert.True(found);
+            Assert.True(session.SessionBlackboard.TryGet<string>("unified_key", out var val));
             Assert.Equal(session.LevelId, val);
         }
 
@@ -282,8 +281,7 @@ public class ForegroundBackgroundContractTests
 
         var savedBg = ctx.Runtime.SessionManager.TryGet("bg1");
         Assert.NotNull(savedBg);
-        var (bgFound, bgVal) = savedBg!.SessionBlackboard.TryGet<int>("data");
-        Assert.True(bgFound);
+        Assert.True(savedBg!.SessionBlackboard.TryGet<int>("data", out var bgVal));
         Assert.Equal(99, bgVal);
     }
 

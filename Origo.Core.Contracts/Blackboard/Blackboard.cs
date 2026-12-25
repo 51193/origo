@@ -30,15 +30,19 @@ public sealed class Blackboard : IBlackboard
     }
 
     /// <inheritdoc />
-    public (bool found, T? value) TryGet<T>(string key)
+    public bool TryGet<T>(string key, out T? value)
     {
         if (string.IsNullOrWhiteSpace(key))
             throw new ArgumentException("Blackboard key cannot be null or whitespace.", nameof(key));
 
-        if (_data.TryGetValue(key, out var td) && TypedDataFactory<T>.TryExtract(td, out var value))
-            return (true, value);
+        if (_data.TryGetValue(key, out var td) && TypedDataFactory<T>.TryExtract(td, out var resolved))
+        {
+            value = resolved;
+            return true;
+        }
 
-        return (false, default!);
+        value = default;
+        return false;
     }
 
     /// <inheritdoc />

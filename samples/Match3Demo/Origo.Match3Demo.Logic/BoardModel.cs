@@ -73,13 +73,12 @@ public static class BoardRng
         ArgumentNullException.ThrowIfNull(blackboard);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxExclusive);
 
-        var (f0, s0) = blackboard.TryGet<ulong>(Match3Keys.RngState0);
-        var (f1, s1) = blackboard.TryGet<ulong>(Match3Keys.RngState1);
-        if (!f0 || !f1)
+        if (!blackboard.TryGet<ulong>(Match3Keys.RngState0, out var s0)
+            || !blackboard.TryGet<ulong>(Match3Keys.RngState1, out var s1))
         {
             InitSeed(blackboard, Match3Keys.DefaultSeed);
-            (_, s0) = blackboard.TryGet<ulong>(Match3Keys.RngState0);
-            (_, s1) = blackboard.TryGet<ulong>(Match3Keys.RngState1);
+            blackboard.TryGet<ulong>(Match3Keys.RngState0, out s0);
+            blackboard.TryGet<ulong>(Match3Keys.RngState1, out s1);
         }
 
         var (raw, next0, next1) = Step(s0, s1);

@@ -12,8 +12,7 @@ public class BlackboardTests
     {
         var bb = new Blackboard.Blackboard();
         bb.SetValue("score", 100);
-        var (found, value) = bb.TryGet<int>("score");
-        Assert.True(found);
+        Assert.True(bb.TryGet<int>("score", out var value));
         Assert.Equal(100, value);
     }
 
@@ -22,8 +21,7 @@ public class BlackboardTests
     {
         var bb = new Blackboard.Blackboard();
         bb.SetValue("name", "player");
-        var (found, value) = bb.TryGet<string>("name");
-        Assert.True(found);
+        Assert.True(bb.TryGet<string>("name", out var value));
         Assert.Equal("player", value);
     }
 
@@ -31,8 +29,7 @@ public class BlackboardTests
     public void Blackboard_TryGet_MissingKey_ReturnsFalse()
     {
         var bb = new Blackboard.Blackboard();
-        var (found, _) = bb.TryGet<int>("missing");
-        Assert.False(found);
+        Assert.False(bb.TryGet<int>("missing", out _));
     }
 
     [Fact]
@@ -40,8 +37,7 @@ public class BlackboardTests
     {
         var bb = new Blackboard.Blackboard();
         bb.SetValue("key", 42);
-        var (found, _) = bb.TryGet<string>("key");
-        Assert.False(found);
+        Assert.False(bb.TryGet<string>("key", out _));
     }
 
     [Fact]
@@ -90,8 +86,10 @@ public class BlackboardTests
         var bb2 = new Blackboard.Blackboard();
         bb2.DeserializeAll(data);
 
-        Assert.Equal(42, bb2.TryGet<int>("key1").value);
-        Assert.Equal("val", bb2.TryGet<string>("key2").value);
+        Assert.True(bb2.TryGet<int>("key1", out var key1));
+        Assert.Equal(42, key1);
+        Assert.True(bb2.TryGet<string>("key2", out var key2));
+        Assert.Equal("val", key2);
     }
 
     [Fact]
@@ -100,7 +98,8 @@ public class BlackboardTests
         var bb = new Blackboard.Blackboard();
         bb.SetValue("key", 1);
         bb.SetValue("key", 2);
-        Assert.Equal(2, bb.TryGet<int>("key").value);
+        Assert.True(bb.TryGet<int>("key", out var value));
+        Assert.Equal(2, value);
     }
 
     [Fact]
@@ -119,11 +118,10 @@ public class BlackboardTests
         var bb = new Blackboard.Blackboard();
         bb.SetValue<string?>("key", null);
 
-        // TryGet returns (found, T?): the entry exists, so found is true while
-        // the value is null. The nullable result is part of the contract, so the
+        // TryGet returns bool with out T?: the entry exists, so it returns true while
+        // the value is null. The nullable out parameter is part of the contract, so the
         // plain TryGet<string> spelling no longer claims a non-null value.
-        var (found, value) = bb.TryGet<string>("key");
-        Assert.True(found);
+        Assert.True(bb.TryGet<string>("key", out var value));
         Assert.Null(value);
     }
 
@@ -138,7 +136,7 @@ public class BlackboardTests
     public void Blackboard_TryGet_ThrowsOnNullKey()
     {
         var bb = new Blackboard.Blackboard();
-        Assert.Throws<ArgumentException>(() => bb.TryGet<int>(null!));
+        Assert.Throws<ArgumentException>(() => bb.TryGet<int>(null!, out _));
     }
 
     [Fact]

@@ -11,18 +11,20 @@ namespace Origo.Core.Abstractions.Blackboard;
 public interface IReadOnlyBlackboard
 {
     /// <summary>
-    ///     Gets a typed value; reports whether the key exists with a matching type.
-    ///     The value is returned as <c>T?</c> because a stored null of a registered
-    ///     reference kind (for example <c>string</c>) is legal: the entry exists, so
-    ///     <c>found</c> is true while the returned value is null. Callers must handle
-    ///     the nullable result instead of assuming a found value is non-null.
+    ///     Tries to get a typed value; returns <see langword="true" /> when the key exists
+    ///     with a matching type. <paramref name="value" /> is nullable because a stored null
+    ///     of a registered reference kind (for example <c>string</c>) is legal: the entry
+    ///     exists, so this method returns <see langword="true" /> while
+    ///     <paramref name="value" /> is null. Callers must handle the nullable result
+    ///     instead of assuming a found value is non-null.
     /// </summary>
     /// <typeparam name="T">The expected value type.</typeparam>
     /// <param name="key">The key to read.</param>
+    /// <param name="value">Receives the stored value when found; otherwise <c>default</c>.</param>
     /// <exception cref="System.ArgumentException">
     ///     Thrown when <paramref name="key" /> is null or whitespace.
     /// </exception>
-    (bool found, T? value) TryGet<T>(string key);
+    bool TryGet<T>(string key, out T? value);
 
     /// <summary>Returns whether an entry exists for the given key.</summary>
     /// <exception cref="System.ArgumentException">

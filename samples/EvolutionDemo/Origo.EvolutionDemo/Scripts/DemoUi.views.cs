@@ -373,8 +373,8 @@ public partial class DemoUi
         var genomes = new List<string>();
         foreach (var entity in session.GetEntities())
         {
-            var (found, kind) = entity.TryGetData<string>(DemoKeys.Kind);
-            if (!found || !string.Equals(kind, DemoKeys.CreatureKind, StringComparison.Ordinal))
+            if (!entity.TryGetData<string>(DemoKeys.Kind, out var kind)
+                || !string.Equals(kind, DemoKeys.CreatureKind, StringComparison.Ordinal))
                 continue;
             var genome = ReadString(entity, DemoKeys.BodyGenome, string.Empty);
             if (genome.Length == 0)
@@ -405,8 +405,8 @@ public partial class DemoUi
         var lineages = new Dictionary<int, int>();
         foreach (var entity in session.GetEntities())
         {
-            var (found, kind) = entity.TryGetData<string>(DemoKeys.Kind);
-            if (!found || !string.Equals(kind, DemoKeys.CreatureKind, StringComparison.Ordinal))
+            if (!entity.TryGetData<string>(DemoKeys.Kind, out var kind)
+                || !string.Equals(kind, DemoKeys.CreatureKind, StringComparison.Ordinal))
                 continue;
             var genome = ReadString(entity, DemoKeys.BodyGenome, string.Empty);
             if (genome.Length == 0)
@@ -634,8 +634,8 @@ public partial class DemoUi
         {
             if (entity.IsPendingKill)
                 continue;
-            var (found, kind) = entity.TryGetData<string>(DemoKeys.Kind);
-            if (!found || !string.Equals(kind, DemoKeys.CreatureKind, StringComparison.Ordinal))
+            if (!entity.TryGetData<string>(DemoKeys.Kind, out var kind)
+                || !string.Equals(kind, DemoKeys.CreatureKind, StringComparison.Ordinal))
                 continue;
 
             var kills = ReadInt(entity, DemoKeys.Kills, 0);

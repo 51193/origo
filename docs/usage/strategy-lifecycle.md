@@ -90,8 +90,8 @@ entity.OwningSession.SessionBlackboard.SetValue("game.request.level", "forest_02
 // Host/UI: apply at a frame boundary and clear the request.
 var session = host.Runtime.SessionManager.ForegroundSession;
 if (session is not null
-    && session.SessionBlackboard.TryGet<string>("game.request.level")
-        is { found: true, value: { Length: > 0 } target })
+    && session.SessionBlackboard.TryGet<string>("game.request.level", out var target)
+    && !string.IsNullOrEmpty(target))
 {
     session.SessionBlackboard.SetValue("game.request.level", string.Empty);
     host.Context.Persistence.Save.RequestSwitchForegroundLevel(target);

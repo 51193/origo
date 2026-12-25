@@ -84,15 +84,12 @@ public partial class Match3Entry : OrigoDefaultEntry
         metadata["match3.score"] = ReadInt(board, Match3Keys.BoardScore).ToString(CultureInfo.InvariantCulture);
         metadata["match3.moves"] = ReadInt(board, Match3Keys.BoardMoves).ToString(CultureInfo.InvariantCulture);
         metadata["match3.bestCombo"] = ReadInt(board, Match3Keys.BoardBestCombo).ToString(CultureInfo.InvariantCulture);
-        metadata["match3.phase"] = board.TryGetData<string>(Match3Keys.BoardPhase).value ?? Match3Keys.PhaseReady;
-        metadata["match3.seed"] = board.TryGetData<string>(Match3Keys.BoardSeed).value ?? Match3Keys.DefaultSeed;
+        metadata["match3.phase"] = board.TryGetData<string>(Match3Keys.BoardPhase, out var phase) ? phase : Match3Keys.PhaseReady;
+        metadata["match3.seed"] = board.TryGetData<string>(Match3Keys.BoardSeed, out var seed) ? seed : Match3Keys.DefaultSeed;
         metadata["match3.saved"] = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
         return metadata;
     }
 
-    private static int ReadInt(Origo.Core.Abstractions.Entity.IReadOnlySndEntity entity, string key)
-    {
-        var (found, value) = entity.TryGetData<int>(key);
-        return found ? value : 0;
-    }
+    private static int ReadInt(Origo.Core.Abstractions.Entity.IReadOnlySndEntity entity, string key) =>
+        entity.TryGetData<int>(key, out var value) ? value : 0;
 }

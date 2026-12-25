@@ -97,7 +97,8 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
     public T GetData<T>(string name) where T : notnull => _dataManager.GetData<T>(name);
 
     /// <inheritdoc cref="ISndDataAccess.TryGetData{T}"/>
-    public (bool found, T? value) TryGetData<T>(string name) => _dataManager.TryGetData<T>(name);
+    public bool TryGetData<T>(string name, [NotNullWhen(true)] out T? value) =>
+        _dataManager.TryGetData(name, out value);
 
     /// <inheritdoc cref="ISndDataAccess.RemoveData"/>
     public bool RemoveData(string name)

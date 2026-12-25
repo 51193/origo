@@ -23,8 +23,7 @@ public class ErrorPathIntegrationTests
         var count = harness.GetEntityData<int>("deferred_counter", "count");
         Assert.Equal(3, count);
 
-        var (found, deferredRan) = harness.TryGetEntityData<bool>("deferred_counter", "deferred_ran");
-        Assert.True(found);
+        Assert.True(harness.TryGetEntityData<bool>("deferred_counter", "deferred_ran", out var deferredRan));
         Assert.True(deferredRan);
     }
 

@@ -268,8 +268,7 @@ public class CoreArchitectureGuardrailTests
 
         var bb = ((ISndContext)ctx).State;
         bb.SystemBlackboard.SetValue("consumer_key", "consumer_value");
-        var (found, val) = bb.SystemBlackboard.TryGet<string>("consumer_key");
-        Assert.True(found);
+        Assert.True(bb.SystemBlackboard.TryGet<string>("consumer_key", out var val));
         Assert.Equal("consumer_value", val);
 
         var def = ((ISndContext)ctx).Runtime;
@@ -390,8 +389,7 @@ public class CoreArchitectureGuardrailTests
         var bg = (SessionRun)ctx.Runtime.SessionManager.CreateBackgroundSession("bg1", "bg1_level");
 
         bg.SessionBlackboard.SetValue("item", "sword");
-        var (found, value) = bg.SessionBlackboard.TryGet<string>("item");
-        Assert.True(found);
+        Assert.True(bg.SessionBlackboard.TryGet<string>("item", out var value));
         Assert.Equal("sword", value);
 
         Assert.Equal("bg1_level", bg.LevelId);

@@ -134,8 +134,7 @@ public class ActiveStrategyTestScenarioTests
             .ForActive<SimpleAnswerStrategy>(_simpleStrategyIndex)
             .Build();
 
-        var (found, _) = harness.TryGetEntityData<int>("nonexistent");
-        Assert.False(found);
+        Assert.False(harness.TryGetEntityData<int>("nonexistent", out _));
     }
 
     [Fact]
@@ -188,8 +187,7 @@ public class ActiveStrategyTestScenarioTests
         var result = harness.Invoke();
 
         Assert.Contains("system_key=sys_value", result as string);
-        var (sysFound, sysVal) = harness.SystemBlackboard.TryGet<string>("system_key");
-        Assert.True(sysFound);
+        Assert.True(harness.SystemBlackboard.TryGet<string>("system_key", out var sysVal));
         Assert.Equal("sys_value", sysVal);
     }
 
@@ -204,8 +202,7 @@ public class ActiveStrategyTestScenarioTests
         var result = harness.Invoke();
 
         Assert.Contains("progress_key=777", result as string);
-        var (progFound, progVal) = harness.ProgressBlackboard.TryGet<int>("progress_key");
-        Assert.True(progFound);
+        Assert.True(harness.ProgressBlackboard.TryGet<int>("progress_key", out var progVal));
         Assert.Equal(777, progVal);
     }
 
@@ -220,8 +217,7 @@ public class ActiveStrategyTestScenarioTests
         var result = harness.Invoke();
 
         Assert.Contains("session_key=ses_val", result as string);
-        var (sesFound, sesVal) = harness.SessionBlackboard.TryGet<string>("session_key");
-        Assert.True(sesFound);
+        Assert.True(harness.SessionBlackboard.TryGet<string>("session_key", out var sesVal));
         Assert.Equal("ses_val", sesVal);
     }
 
@@ -392,8 +388,7 @@ public class ActiveStrategyTestScenarioTests
 
         // The built entity starts without strategy data; the first write must
         // create the key, proving the clean start instead of a missing read.
-        var (foundBefore, _) = harness.TryGetEntityData<int>("invoke_count");
-        Assert.False(foundBefore);
+        Assert.False(harness.TryGetEntityData<int>("invoke_count", out _));
 
         harness.Invoke();
 
@@ -445,7 +440,7 @@ public class ActiveStrategyTestScenarioTests
     {
         public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input)
         {
-            var (found, count) = entity.TryGetData<int>("invoke_count");
+            var found = entity.TryGetData<int>("invoke_count", out var count);
             entity.SetData("invoke_count", found ? count + 1 : 1);
             entity.SetData("invoke_status", "ok");
             return null;
@@ -458,7 +453,7 @@ public class ActiveStrategyTestScenarioTests
         public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input)
         {
             ctx.EnqueueBusinessDeferred(() => { });
-            var (found, count) = entity.TryGetData<int>("defer_count");
+            var found = entity.TryGetData<int>("defer_count", out var count);
             var times = found ? count : 1;
             for (var i = 1; i < times; i++)
                 ctx.EnqueueBusinessDeferred(() => { });
@@ -496,7 +491,7 @@ public class ActiveStrategyTestScenarioTests
 
         private static void AppendIfFound(ISndEntity entity, List<string> parts, string key, string prefix)
         {
-            var (found, value) = entity.TryGetData<object>(key);
+            var found = entity.TryGetData<object>(key, out var value);
             if (found && value is not null)
                 parts.Add($"{prefix}={value}");
         }
@@ -519,14 +514,14 @@ public class ActiveStrategyTestScenarioTests
 
         private static void AppendFromBb(IBlackboard bb, List<string> parts, string key)
         {
-            var (found, value) = bb.TryGet<string>(key);
+            var found = bb.TryGet<string>(key, out var value);
             if (found && value is not null)
             {
                 parts.Add($"{key}={value}");
                 return;
             }
 
-            var (intFound, intValue) = bb.TryGet<int>(key);
+            var intFound = bb.TryGet<int>(key, out var intValue);
             if (intFound)
                 parts.Add($"{key}={intValue}");
         }
@@ -549,14 +544,14 @@ public class ActiveStrategyTestScenarioTests
     {
         public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input)
         {
-            var (foundId, nextId) = entity.TryGetData<int>("food.next_id");
+            var foundId = entity.TryGetData<int>("food.next_id", out var nextId);
             if (!foundId || nextId <= 0)
                 return "Food_ffff";
 
             var key = $"Food_{nextId:x4}";
             entity.SetData("food.next_id", nextId + 1);
 
-            var (foundReg, registry) = entity.TryGetData<string>("food.registry");
+            var foundReg = entity.TryGetData<string>("food.registry", out var registry);
             var reg = foundReg && registry is not null ? registry : "[]";
             entity.SetData("food.registry", reg);
 

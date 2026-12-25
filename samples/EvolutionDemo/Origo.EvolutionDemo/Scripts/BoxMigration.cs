@@ -106,7 +106,7 @@ public static class BoxMigration
         {
             if (entity.IsPendingKill)
                 continue;
-            if (entity.TryGetData<string>(DemoKeys.Kind) is { found: true, value: DemoKeys.CreatureKind })
+            if (entity.TryGetData<string>(DemoKeys.Kind, out var kind) && kind == DemoKeys.CreatureKind)
                 count++;
         }
 
@@ -126,11 +126,11 @@ public static class BoxMigration
     }
 
     private static float ReadFloat(ISndEntity entity, string key, float fallback) =>
-        entity.TryGetData<float>(key) is { found: true } result ? result.value : fallback;
+        entity.TryGetData<float>(key, out var result) ? result : fallback;
 
     private static int ReadInt(ISndEntity entity, string key, int fallback) =>
-        entity.TryGetData<int>(key) is { found: true } result ? result.value : fallback;
+        entity.TryGetData<int>(key, out var result) ? result : fallback;
 
     private static string ReadString(ISndEntity entity, string key, string fallback) =>
-        entity.TryGetData<string>(key) is { found: true, value: { } result } ? result : fallback;
+        entity.TryGetData<string>(key, out var result) ? result : fallback;
 }

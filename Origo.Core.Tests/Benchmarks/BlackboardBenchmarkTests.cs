@@ -119,8 +119,7 @@ public class BlackboardBenchmarkTests(ITestOutputHelper output)
         var sw = Stopwatch.StartNew();
         for (var i = 0; i < iterations; i++)
         {
-            var (found, _) = bb.TryGet<T>(FormatPrefixed("k_", i));
-            if (found) hits++;
+            if (bb.TryGet<T>(FormatPrefixed("k_", i), out _)) hits++;
         }
         sw.Stop();
         var totalAlloc = GC.GetAllocatedBytesForCurrentThread() - allocBefore;

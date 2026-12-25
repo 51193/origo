@@ -54,8 +54,8 @@ public sealed class FoodSourceStrategy : LifecycleStrategyBase
         {
             if (source.IsPendingKill)
                 continue;
-            var (found, kind) = source.TryGetData<string>(DemoKeys.Kind);
-            if (!found || !string.Equals(kind, SourceKind, StringComparison.Ordinal))
+            if (!source.TryGetData<string>(DemoKeys.Kind, out var kind)
+                || !string.Equals(kind, SourceKind, StringComparison.Ordinal))
                 continue;
             TickSource(source, controller, ctx, grid, foodCount, pendingFood, runtime);
         }
@@ -341,7 +341,7 @@ public sealed class FoodSourceStrategy : LifecycleStrategyBase
 
     private static void EnsureDefaultsCore(ISndEntity entity)
     {
-        if (!entity.TryGetData<string>(DemoKeys.Kind).found)
+        if (!entity.TryGetData<string>(DemoKeys.Kind, out _))
             entity.SetData(DemoKeys.Kind, SourceKind);
 
         var seed = ReadInt(entity, DemoKeys.Seed, 1);
@@ -351,7 +351,7 @@ public sealed class FoodSourceStrategy : LifecycleStrategyBase
         // bursts in one tick are a visible frame spike. Each source starts its
         // clocks at a deterministic offset derived from the pond seed and its
         // patch index; loaded saves keep the clocks they persisted.
-        if (!entity.TryGetData<float>(DemoKeys.NextScanAt).found)
+        if (!entity.TryGetData<float>(DemoKeys.NextScanAt, out _))
             entity.SetData(
                 DemoKeys.NextScanAt,
                 FoodSourceCadence.Phase(
@@ -359,7 +359,7 @@ public sealed class FoodSourceStrategy : LifecycleStrategyBase
                     index,
                     FoodSourceCadence.Channel.Scan,
                     MathF.Max(0.02f, Tuning.FoodSourceScanIntervalSeconds)));
-        if (!entity.TryGetData<float>(DemoKeys.NextSpawnAt).found)
+        if (!entity.TryGetData<float>(DemoKeys.NextSpawnAt, out _))
             entity.SetData(
                 DemoKeys.NextSpawnAt,
                 FoodSourceCadence.Phase(
@@ -367,33 +367,33 @@ public sealed class FoodSourceStrategy : LifecycleStrategyBase
                     index,
                     FoodSourceCadence.Channel.Spawn,
                     MathF.Max(0.02f, Tuning.FoodSourceSpawnIntervalSeconds)));
-        if (!entity.TryGetData<int>(DemoKeys.SourceSpawnCount).found)
+        if (!entity.TryGetData<int>(DemoKeys.SourceSpawnCount, out _))
             entity.SetData(DemoKeys.SourceSpawnCount, 0);
-        if (!entity.TryGetData<int>(DemoKeys.SourceNextFoodId).found)
+        if (!entity.TryGetData<int>(DemoKeys.SourceNextFoodId, out _))
             entity.SetData(DemoKeys.SourceNextFoodId, 1);
-        if (!entity.TryGetData<int>(DemoKeys.LocalFood).found)
+        if (!entity.TryGetData<int>(DemoKeys.LocalFood, out _))
             entity.SetData(DemoKeys.LocalFood, 0);
-        if (!entity.TryGetData<int>(DemoKeys.GlobalFood).found)
+        if (!entity.TryGetData<int>(DemoKeys.GlobalFood, out _))
             entity.SetData(DemoKeys.GlobalFood, 0);
-        if (!entity.TryGetData<int>(DemoKeys.LocalCapacity).found)
+        if (!entity.TryGetData<int>(DemoKeys.LocalCapacity, out _))
             entity.SetData(DemoKeys.LocalCapacity, Tuning.FoodPatchLocalCapacity);
 
         var patchCount = Math.Max(1, ReadInt(entity, DemoKeys.PatchCount, 1));
         var rng = new Random(unchecked((seed * 22695477) ^ ((index + 1) * 1013904223)));
-        if (!entity.TryGetData<float>(DemoKeys.X).found)
+        if (!entity.TryGetData<float>(DemoKeys.X, out _))
         {
             var center = FoodPatchDistribution.Center(seed, index, patchCount, Tuning.PondRadius);
             entity.SetData(DemoKeys.X, center.X);
             entity.SetData(DemoKeys.Y, center.Y);
         }
-        if (!entity.TryGetData<float>(DemoKeys.Heading).found)
+        if (!entity.TryGetData<float>(DemoKeys.Heading, out _))
             entity.SetData(DemoKeys.Heading, (float)(rng.NextDouble() * Math.Tau));
-        if (!entity.TryGetData<float>(DemoKeys.SourceWalkSpeed).found)
+        if (!entity.TryGetData<float>(DemoKeys.SourceWalkSpeed, out _))
             entity.SetData(
                 DemoKeys.SourceWalkSpeed,
                 Tuning.FoodSourceWalkSpeedMin
                 + ((float)rng.NextDouble() * (Tuning.FoodSourceWalkSpeedMax - Tuning.FoodSourceWalkSpeedMin)));
-        if (!entity.TryGetData<float>(DemoKeys.SourceWalkNextAt).found)
+        if (!entity.TryGetData<float>(DemoKeys.SourceWalkNextAt, out _))
             entity.SetData(
                 DemoKeys.SourceWalkNextAt,
                 FoodSourceCadence.Phase(
@@ -401,44 +401,35 @@ public sealed class FoodSourceStrategy : LifecycleStrategyBase
                     index,
                     FoodSourceCadence.Channel.Walk,
                     MathF.Max(0.02f, Tuning.FoodSourceWalkIntervalSeconds)));
-        if (!entity.TryGetData<int>(DemoKeys.SourceWalkStep).found)
+        if (!entity.TryGetData<int>(DemoKeys.SourceWalkStep, out _))
             entity.SetData(DemoKeys.SourceWalkStep, 0);
-        if (!entity.TryGetData<float>(DemoKeys.CyclePeriod).found)
+        if (!entity.TryGetData<float>(DemoKeys.CyclePeriod, out _))
             entity.SetData(
                 DemoKeys.CyclePeriod,
                 Tuning.FoodSourceCyclePeriodMin
                 + ((float)rng.NextDouble() * (Tuning.FoodSourceCyclePeriodMax - Tuning.FoodSourceCyclePeriodMin)));
-        if (!entity.TryGetData<float>(DemoKeys.CyclePhase).found)
+        if (!entity.TryGetData<float>(DemoKeys.CyclePhase, out _))
             entity.SetData(
                 DemoKeys.CyclePhase,
                 (float)(rng.NextDouble() * ReadFloat(entity, DemoKeys.CyclePeriod, 90f)));
-        if (!entity.TryGetData<float>(DemoKeys.CycleLow).found)
+        if (!entity.TryGetData<float>(DemoKeys.CycleLow, out _))
             entity.SetData(
                 DemoKeys.CycleLow,
                 Tuning.FoodSourceCycleLowMin
                 + ((float)rng.NextDouble() * (Tuning.FoodSourceCycleLowMax - Tuning.FoodSourceCycleLowMin)));
-        if (!entity.TryGetData<float>(DemoKeys.CycleHigh).found)
+        if (!entity.TryGetData<float>(DemoKeys.CycleHigh, out _))
             entity.SetData(
                 DemoKeys.CycleHigh,
                 Tuning.FoodSourceCycleHighMin
                 + ((float)rng.NextDouble() * (Tuning.FoodSourceCycleHighMax - Tuning.FoodSourceCycleHighMin)));
     }
 
-    private static float ReadFloat(ISndEntity entity, string key, float fallback)
-    {
-        var (found, value) = entity.TryGetData<float>(key);
-        return found ? value : fallback;
-    }
+    private static float ReadFloat(ISndEntity entity, string key, float fallback) =>
+        entity.TryGetData<float>(key, out var value) ? value : fallback;
 
-    private static int ReadInt(ISndEntity entity, string key, int fallback)
-    {
-        var (found, value) = entity.TryGetData<int>(key);
-        return found ? value : fallback;
-    }
+    private static int ReadInt(ISndEntity entity, string key, int fallback) =>
+        entity.TryGetData<int>(key, out var value) ? value : fallback;
 
-    private static bool ReadBool(ISndEntity entity, string key, bool fallback)
-    {
-        var (found, value) = entity.TryGetData<bool>(key);
-        return found ? value : fallback;
-    }
+    private static bool ReadBool(ISndEntity entity, string key, bool fallback) =>
+        entity.TryGetData<bool>(key, out var value) ? value : fallback;
 }

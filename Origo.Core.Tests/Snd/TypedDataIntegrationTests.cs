@@ -46,8 +46,7 @@ public class TypedDataIntegrationTests
         entity.SetData("payload", value);
 
         Assert.Same(value, entity.GetData<UnregisteredReference>("payload"));
-        var (found, extracted) = entity.TryGetData<UnregisteredReference>("payload");
-        Assert.True(found);
+        Assert.True(entity.TryGetData<UnregisteredReference>("payload", out var extracted));
         Assert.Same(value, extracted);
     }
 
@@ -57,9 +56,9 @@ public class TypedDataIntegrationTests
         var entity = new StubSndEntity("test");
         entity.SetData("val", 42);
 
-        Assert.False(entity.TryGetData<string>("val").found);
-        Assert.False(entity.TryGetData<float>("val").found);
-        Assert.False(entity.TryGetData<bool>("val").found);
+        Assert.False(entity.TryGetData<string>("val", out _));
+        Assert.False(entity.TryGetData<float>("val", out _));
+        Assert.False(entity.TryGetData<bool>("val", out _));
     }
 
     [Fact]
@@ -70,7 +69,7 @@ public class TypedDataIntegrationTests
         entity.SetData("val", "now_a_string");
 
         Assert.Equal("now_a_string", entity.GetData<string>("val"));
-        Assert.False(entity.TryGetData<int>("val").found);
+        Assert.False(entity.TryGetData<int>("val", out _));
     }
 
     [Fact]
@@ -105,24 +104,19 @@ public class TypedDataIntegrationTests
         bb.SetValue("boolVal", true);
         bb.SetValue("doubleVal", 2.718281828);
 
-        (var fi, var iv) = bb.TryGet<int>("intVal");
-        Assert.True(fi);
+        Assert.True(bb.TryGet<int>("intVal", out var iv));
         Assert.Equal(42, iv);
 
-        (var ff, var fv) = bb.TryGet<float>("floatVal");
-        Assert.True(ff);
+        Assert.True(bb.TryGet<float>("floatVal", out var fv));
         Assert.Equal(3.14f, fv, 0.0001f);
 
-        (var fs, var sv) = bb.TryGet<string>("stringVal");
-        Assert.True(fs);
+        Assert.True(bb.TryGet<string>("stringVal", out var sv));
         Assert.Equal("hello", sv);
 
-        (var fb, var bv) = bb.TryGet<bool>("boolVal");
-        Assert.True(fb);
+        Assert.True(bb.TryGet<bool>("boolVal", out var bv));
         Assert.True(bv);
 
-        (var fd, var dv) = bb.TryGet<double>("doubleVal");
-        Assert.True(fd);
+        Assert.True(bb.TryGet<double>("doubleVal", out var dv));
         Assert.Equal(2.718281828, dv);
     }
 
@@ -139,16 +133,13 @@ public class TypedDataIntegrationTests
         var bb2 = new Origo.Core.Blackboard.Blackboard();
         bb2.DeserializeAll(serialized);
 
-        (var f1, var v1) = bb2.TryGet<int>("hp");
-        Assert.True(f1);
+        Assert.True(bb2.TryGet<int>("hp", out var v1));
         Assert.Equal(100, v1);
 
-        (var f2, var v2) = bb2.TryGet<string>("name");
-        Assert.True(f2);
+        Assert.True(bb2.TryGet<string>("name", out var v2));
         Assert.Equal("player", v2);
 
-        (var f3, var v3) = bb2.TryGet<bool>("alive");
-        Assert.True(f3);
+        Assert.True(bb2.TryGet<bool>("alive", out var v3));
         Assert.True(v3);
     }
 }

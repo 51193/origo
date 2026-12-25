@@ -114,8 +114,8 @@ public class PlayStopPlayRoundTripTests
         bg1.SessionBlackboard.SetValue("bg_only", 200);
 
         // Verify isolation before serialize.
-        Assert.False(fg1.SessionBlackboard.TryGet<int>("bg_only").found);
-        Assert.False(bg1.SessionBlackboard.TryGet<int>("fg_only").found);
+        Assert.False(fg1.SessionBlackboard.TryGet<int>("bg_only", out _));
+        Assert.False(bg1.SessionBlackboard.TryGet<int>("fg_only", out _));
 
         ctx1.Save.RequestSaveGame("save-003");
         ctx1.FlushFrame();
@@ -132,25 +132,21 @@ public class PlayStopPlayRoundTripTests
         var bg2 = ctx2.Runtime.SessionManager.TryGet("bg1")!;
 
         // Foreground data restored.
-        var (fgFound, fgMarker) = fg2.SessionBlackboard.TryGet<string>("marker");
-        Assert.True(fgFound);
+        Assert.True(fg2.SessionBlackboard.TryGet<string>("marker", out var fgMarker));
         Assert.Equal("fg_data_42", fgMarker);
-        var (fgOnlyFound, fgOnlyVal) = fg2.SessionBlackboard.TryGet<int>("fg_only");
-        Assert.True(fgOnlyFound);
+        Assert.True(fg2.SessionBlackboard.TryGet<int>("fg_only", out var fgOnlyVal));
         Assert.Equal(100, fgOnlyVal);
 
         // Background data restored.
-        var (bgFound, bgMarker) = bg2.SessionBlackboard.TryGet<string>("marker");
-        Assert.True(bgFound);
+        Assert.True(bg2.SessionBlackboard.TryGet<string>("marker", out var bgMarker));
         Assert.Equal("bg_data_99", bgMarker);
-        var (bgOnlyFound, bgOnlyVal) = bg2.SessionBlackboard.TryGet<int>("bg_only");
-        Assert.True(bgOnlyFound);
+        Assert.True(bg2.SessionBlackboard.TryGet<int>("bg_only", out var bgOnlyVal));
         Assert.Equal(200, bgOnlyVal);
 
         // Blackboards remain isolated.
-        Assert.False(fg2.SessionBlackboard.TryGet<int>("bg_only").found,
+        Assert.False(fg2.SessionBlackboard.TryGet<int>("bg_only", out _),
             "Foreground blackboard must not contain background-only data.");
-        Assert.False(bg2.SessionBlackboard.TryGet<int>("fg_only").found,
+        Assert.False(bg2.SessionBlackboard.TryGet<int>("fg_only", out _),
             "Background blackboard must not contain foreground-only data.");
     }
 
@@ -177,8 +173,7 @@ public class PlayStopPlayRoundTripTests
         ctx2.FlushFrame();
 
         // ProgressBlackboard data is restored and shared.
-        var (found, val) = ctx2.StateFacet.ProgressBlackboard!.TryGet<string>("global_flag");
-        Assert.True(found);
+        Assert.True(ctx2.StateFacet.ProgressBlackboard!.TryGet<string>("global_flag", out var val));
         Assert.Equal("hello_world", val);
     }
 
@@ -227,19 +222,22 @@ public class PlayStopPlayRoundTripTests
         var fg2 = ctx2.Runtime.SessionManager.ForegroundSession!;
         Assert.True(fg2.IsFrontSession, "Foreground identity must be restored.");
         Assert.Equal("main_level", fg2.LevelId);
-        Assert.Equal(42, fg2.SessionBlackboard.TryGet<int>("score").value);
+        Assert.True(fg2.SessionBlackboard.TryGet<int>("score", out var score));
+        Assert.Equal(42, score);
 
         // Tickable background: restored with syncProcess=true.
         var sim2 = ctx2.Runtime.SessionManager.TryGet("sim")!;
         Assert.False(sim2.IsFrontSession);
         Assert.Equal("sim_level", sim2.LevelId);
-        Assert.Equal(7, sim2.SessionBlackboard.TryGet<int>("step").value);
+        Assert.True(sim2.SessionBlackboard.TryGet<int>("step", out var step));
+        Assert.Equal(7, step);
 
         // Non-tickable background: restored with syncProcess=false.
         var cache2 = ctx2.Runtime.SessionManager.TryGet("cache")!;
         Assert.False(cache2.IsFrontSession);
         Assert.Equal("cache_level", cache2.LevelId);
-        Assert.True(cache2.SessionBlackboard.TryGet<bool>("cached").value);
+        Assert.True(cache2.SessionBlackboard.TryGet<bool>("cached", out var cached));
+        Assert.True(cached);
 
         // syncProcess preserved: only sim is processed after restore.
         TickProbeStrategy.Reset();
@@ -248,12 +246,12 @@ public class PlayStopPlayRoundTripTests
         Assert.DoesNotContain("cache_level", TickProbeStrategy.Ticked);
 
         // Cross-contamination check.
-        Assert.False(fg2.SessionBlackboard.TryGet<int>("step").found);
-        Assert.False(fg2.SessionBlackboard.TryGet<bool>("cached").found);
-        Assert.False(sim2.SessionBlackboard.TryGet<int>("score").found);
-        Assert.False(sim2.SessionBlackboard.TryGet<bool>("cached").found);
-        Assert.False(cache2.SessionBlackboard.TryGet<int>("score").found);
-        Assert.False(cache2.SessionBlackboard.TryGet<int>("step").found);
+        Assert.False(fg2.SessionBlackboard.TryGet<int>("step", out _));
+        Assert.False(fg2.SessionBlackboard.TryGet<bool>("cached", out _));
+        Assert.False(sim2.SessionBlackboard.TryGet<int>("score", out _));
+        Assert.False(sim2.SessionBlackboard.TryGet<bool>("cached", out _));
+        Assert.False(cache2.SessionBlackboard.TryGet<int>("score", out _));
+        Assert.False(cache2.SessionBlackboard.TryGet<int>("step", out _));
     }
 
     // ── Verify ProgressRun starts clean — no auto-restore from blackboard ──
@@ -316,8 +314,7 @@ public class PlayStopPlayRoundTripTests
         Assert.True(ctx2.Runtime.SessionManager.ForegroundSession!.IsFrontSession);
         Assert.Equal("level_x", ctx2.Runtime.SessionManager.ForegroundSession!.LevelId);
 
-        var (found, val) = ctx2.StateFacet.ProgressBlackboard!.TryGet<string>("user_data");
-        Assert.True(found);
+        Assert.True(ctx2.StateFacet.ProgressBlackboard!.TryGet<string>("user_data", out var val));
         Assert.Equal("important", val);
 
         Assert.NotNull(ctx2.Runtime.SessionManager.TryGet("bg_sim"));
@@ -357,14 +354,14 @@ public class PlayStopPlayRoundTripTests
         ctx2.FlushFrame();
 
         Assert.Equal("first_level", ctx2.Runtime.SessionManager.ForegroundSession!.LevelId);
-        Assert.True(ctx2.StateFacet.ProgressBlackboard!.TryGet<string>("first_data").found);
+        Assert.True(ctx2.StateFacet.ProgressBlackboard!.TryGet<string>("first_data", out _));
 
         // Override with save-2.
         ctx2.Save.RequestLoadGame("save-2");
         ctx2.FlushFrame();
 
         Assert.Equal("second_level", ctx2.Runtime.SessionManager.ForegroundSession!.LevelId);
-        Assert.True(ctx2.StateFacet.ProgressBlackboard!.TryGet<string>("second_data").found);
+        Assert.True(ctx2.StateFacet.ProgressBlackboard!.TryGet<string>("second_data", out _));
         Assert.NotNull(ctx2.Runtime.SessionManager.TryGet("bg2"));
         TickProbeStrategy.Reset();
         ((IOrigoFrameDriver)ctx2.Runtime).DriveFrame(0.016);
@@ -395,7 +392,8 @@ public class PlayStopPlayRoundTripTests
 
         var fg = pr2.SessionManager.ForegroundSession!;
         Assert.Equal("level_a", fg.LevelId);
-        Assert.Equal(7, fg.SessionBlackboard.TryGet<int>("k").value);
+        Assert.True(fg.SessionBlackboard.TryGet<int>("k", out var k));
+        Assert.Equal(7, k);
         Assert.NotNull(pr2.SessionManager.TryGet("bg"));
 
         pr2.Dispose();

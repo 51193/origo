@@ -321,12 +321,12 @@ public partial class Match3VisualAuditRunner : Node
 
     private static void TriggerLiveCombatVolley(Origo.Core.Abstractions.Entity.ISndEntity battle)
     {
-        var atkSeq = battle.TryGetData<int>(Match3Keys.BattleLastAttackSeq).value + 1;
+        var atkSeq = (battle.TryGetData<int>(Match3Keys.BattleLastAttackSeq, out var prevAtkSeq) ? prevAtkSeq : 0) + 1;
         battle.SetData(Match3Keys.BattleLastAttackTargetId, 101);
         battle.SetData(Match3Keys.BattleLastAttackDamage, 138);
         battle.SetData(Match3Keys.BattleLastAttackSeq, atkSeq);
 
-        var vfxSeq = battle.TryGetData<int>(Match3Keys.BattleVfxSeq).value + 1;
+        var vfxSeq = (battle.TryGetData<int>(Match3Keys.BattleVfxSeq, out var prevVfxSeq) ? prevVfxSeq : 0) + 1;
         var cues = new System.Collections.Generic.List<BattleVfxCue>
         {
             new() { Kind = "silver_crossbow", FromX = 0f, FromY = 0f, ToX = -3.6f, ToY = 2.8f, MercIndex = 0, GemColor = 1 },
@@ -341,7 +341,7 @@ public partial class Match3VisualAuditRunner : Node
     private static void PickFirstPendingAugment(Origo.Core.Abstractions.Entity.ISndEntity battle)
     {
         var pending = AugmentCatalog.DeserializeStringList(
-            battle.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson).value);
+            battle.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson, out var pendingJson) ? pendingJson : null);
         if (pending.Count > 0)
         {
             battle.InvokeStrategy(

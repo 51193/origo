@@ -84,7 +84,7 @@ public class HookContextViewTests
     {
         public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
-            var (done, _) = entity.TryGetData<bool>("hook_context_done");
+            var done = entity.TryGetData<bool>("hook_context_done", out _);
             if (done)
                 return;
 

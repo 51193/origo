@@ -164,8 +164,7 @@ public partial class Match3Hud : CanvasLayer
     private void SyncLanguagePreference()
     {
         var sysBb = _entry.Context.State.SystemBlackboard;
-        var (found, savedLang) = sysBb.TryGet<string>(Match3Keys.SystemLangKey);
-        var nextLang = found && savedLang is not null &&
+        var nextLang = sysBb.TryGet<string>(Match3Keys.SystemLangKey, out var savedLang) && savedLang is not null &&
             (string.Equals(savedLang, Match3Loc.LangEn, StringComparison.OrdinalIgnoreCase) ||
              string.Equals(savedLang, Match3Loc.LangZh, StringComparison.OrdinalIgnoreCase))
             ? savedLang.ToLowerInvariant()
@@ -854,11 +853,11 @@ public partial class Match3Hud : CanvasLayer
         if (session is null || board is null)
             return;
 
-        var started = battle?.TryGetData<bool>(Match3Keys.BattleStarted).value ?? true;
-        var paused = battle?.TryGetData<bool>(Match3Keys.BattlePaused).value ?? false;
-        var gameOver = battle?.TryGetData<bool>(Match3Keys.BattleGameOver).value ?? false;
-        var victory = battle?.TryGetData<bool>(Match3Keys.BattleVictory).value ?? false;
-        var endless = battle?.TryGetData<bool>(Match3Keys.BattleEndless).value ?? false;
+        var started = EntityDataReader.ReadBool(battle, Match3Keys.BattleStarted, true);
+        var paused = EntityDataReader.ReadBool(battle, Match3Keys.BattlePaused, false);
+        var gameOver = EntityDataReader.ReadBool(battle, Match3Keys.BattleGameOver, false);
+        var victory = EntityDataReader.ReadBool(battle, Match3Keys.BattleVictory, false);
+        var endless = EntityDataReader.ReadBool(battle, Match3Keys.BattleEndless, false);
 
         var menuPose = Match3EffectsController.MenuPoseAmount;
         var hudReveal = started ? Mathf.Clamp((1f - menuPose - 0.55f) / 0.45f, 0f, 1f) : 0f;
@@ -878,21 +877,21 @@ public partial class Match3Hud : CanvasLayer
         if (Match3EffectsController.MenuPoseAmount < 0.25f)
             DiegeticMainMenuController.HasActiveRun = true;
 
-        var score = hud?.TryGetData<int>(Match3Keys.HudObservedScore).value ?? board.GetData<int>(Match3Keys.BoardScore);
-        var combo = hud?.TryGetData<int>(Match3Keys.HudObservedCombo).value ?? board.GetData<int>(Match3Keys.BoardCombo);
-        var bestCombo = hud?.TryGetData<int>(Match3Keys.HudBestCombo).value ?? board.GetData<int>(Match3Keys.BoardBestCombo);
-        var stage = Math.Max(1, battle?.TryGetData<int>(Match3Keys.BattleStage).value ?? 1);
-        var kills = battle?.TryGetData<int>(Match3Keys.BattleKills).value ?? 0;
-        var stageKills = battle?.TryGetData<int>(Match3Keys.BattleStageKills).value ?? kills;
-        var stageQuota = Math.Max(1, battle?.TryGetData<int>(Match3Keys.BattleStageQuota).value ?? BattleRules.EnemyQuotaForStage(stage));
-        var sanctumHp = battle?.TryGetData<int>(Match3Keys.BattleSanctumHp).value ?? Match3Keys.BattleDefaultSanctumHp;
-        var sanctumMaxHp = Math.Max(1, battle?.TryGetData<int>(Match3Keys.BattleSanctumMaxHp).value ?? Match3Keys.BattleDefaultSanctumHp);
-        var gold = battle?.TryGetData<int>(Match3Keys.BattleGold).value ?? 0;
+        var score = EntityDataReader.ReadInt(hud, Match3Keys.HudObservedScore, board.GetData<int>(Match3Keys.BoardScore));
+        var combo = EntityDataReader.ReadInt(hud, Match3Keys.HudObservedCombo, board.GetData<int>(Match3Keys.BoardCombo));
+        var bestCombo = EntityDataReader.ReadInt(hud, Match3Keys.HudBestCombo, board.GetData<int>(Match3Keys.BoardBestCombo));
+        var stage = Math.Max(1, EntityDataReader.ReadInt(battle, Match3Keys.BattleStage, 1));
+        var kills = EntityDataReader.ReadInt(battle, Match3Keys.BattleKills, 0);
+        var stageKills = EntityDataReader.ReadInt(battle, Match3Keys.BattleStageKills, kills);
+        var stageQuota = Math.Max(1, EntityDataReader.ReadInt(battle, Match3Keys.BattleStageQuota, BattleRules.EnemyQuotaForStage(stage)));
+        var sanctumHp = EntityDataReader.ReadInt(battle, Match3Keys.BattleSanctumHp, Match3Keys.BattleDefaultSanctumHp);
+        var sanctumMaxHp = Math.Max(1, EntityDataReader.ReadInt(battle, Match3Keys.BattleSanctumMaxHp, Match3Keys.BattleDefaultSanctumHp));
+        var gold = EntityDataReader.ReadInt(battle, Match3Keys.BattleGold, 0);
         var ownedCount = battle is not null
-            ? AugmentCatalog.DeserializeStringList(battle.TryGetData<string>(Match3Keys.AugmentsOwnedJson).value).Count
+            ? AugmentCatalog.DeserializeStringList(EntityDataReader.ReadString(battle, Match3Keys.AugmentsOwnedJson)).Count
             : 0;
         var enemies = battle is not null
-            ? BattleRules.DeserializeEnemies(battle.TryGetData<string>(Match3Keys.BattleEnemiesJson).value)
+            ? BattleRules.DeserializeEnemies(EntityDataReader.ReadString(battle, Match3Keys.BattleEnemiesJson))
             : [];
         var hasBoss = enemies.Exists(static e => e.IsBoss);
 
@@ -903,7 +902,7 @@ public partial class Match3Hud : CanvasLayer
         var comboText = combo >= 2
             ? $"  [color=#6e5838]|[/color]  [color=#ffb84d][b]{Match3Loc.Tr(_lang, "hud.combo")} x{combo}[/b][/color]"
             : string.Empty;
-        var runAscension = Match3Balance.ClampAscension(battle?.TryGetData<int>(Match3Keys.BattleAscension).value ?? 0);
+        var runAscension = Match3Balance.ClampAscension(EntityDataReader.ReadInt(battle, Match3Keys.BattleAscension, 0));
         var diffTag = runAscension > 0
             ? $" [color=#e84a5f][b]{string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "hud.ascension"), runAscension)}[/b][/color]"
             : string.Empty;
@@ -921,7 +920,7 @@ public partial class Match3Hud : CanvasLayer
 
         if (battle is not null)
         {
-            var mercs = ArsenalCatalog.DeserializeMercenaries(battle.TryGetData<string>(Match3Keys.BattleMercenariesJson).value);
+            var mercs = ArsenalCatalog.DeserializeMercenaries(EntityDataReader.ReadString(battle, Match3Keys.BattleMercenariesJson));
             if (mercs.Count == 0)
             {
                 _synergyBarLabel.Text = string.Equals(_lang, Match3Loc.LangEn, StringComparison.Ordinal)
@@ -956,7 +955,7 @@ public partial class Match3Hud : CanvasLayer
                         : "[color=#ff4a5c]■[/color] [color=#f2e8d4]红宝 · 猎人主炮[/color]");
                 }
 
-                var boardColors = board.TryGetData<int>(Match3Keys.BoardColorCount).value;
+                var boardColors = EntityDataReader.ReadInt(board, Match3Keys.BoardColorCount);
                 var burstLabel = boardColors <= 4
                     ? (string.Equals(_lang, Match3Loc.LangEn, StringComparison.Ordinal)
                         ? "[color=#dc96ff]▲[/color] [color=#f2e8d4]Combo x3+ · All Burst[/color]"
@@ -984,9 +983,9 @@ public partial class Match3Hud : CanvasLayer
         }
 
         // Hextech Augment Draft (deferred until the zero-black-screen cloth-lift & camera-rise settles!)
-        var pendingJson = battle?.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson).value ?? "[]";
-        var slotRerollsJson = battle?.TryGetData<string>(Match3Keys.AugmentsSlotRerollsJson).value ?? "[]";
-        var sharedRerollsLeft = battle?.TryGetData<int>(Match3Keys.AugmentsRerollsLeft).value ?? 0;
+        var pendingJson = EntityDataReader.ReadString(battle, Match3Keys.AugmentsPendingChoicesJson) ?? "[]";
+        var slotRerollsJson = EntityDataReader.ReadString(battle, Match3Keys.AugmentsSlotRerollsJson) ?? "[]";
+        var sharedRerollsLeft = EntityDataReader.ReadInt(battle, Match3Keys.AugmentsRerollsLeft, 0);
         var isSharedRerollMode = Match3Balance.GetProfile(runAscension).SharedDraftReroll;
         var pendingList = AugmentCatalog.DeserializeStringList(pendingJson);
         var slotRerolls = AugmentCatalog.DeserializeIntList(slotRerollsJson);
@@ -1006,7 +1005,7 @@ public partial class Match3Hud : CanvasLayer
         }
 
         // Blood-Moon Black Market Shop: physically opens the 3D tabletop game box along the center seam!
-        var shopOpen = battle?.TryGetData<bool>(Match3Keys.BattleShopOpen).value ?? false;
+        var shopOpen = EntityDataReader.ReadBool(battle, Match3Keys.BattleShopOpen, false);
         var wantShopVisible = !gameOver && !victory && shopOpen && !_draftOverlay.Visible;
         if (!wantShopVisible)
             _closingShopBox = false;
@@ -1030,13 +1029,13 @@ public partial class Match3Hud : CanvasLayer
         _inGameGroup.Visible = started && hudReveal > 0.02f && shopAlpha <= 0.35f && !_draftOverlay.Visible && !gameOver && !victory;
         if (wantShopVisible && battle is not null)
         {
-            var offersJson = battle.TryGetData<string>(Match3Keys.BattleShopOffersJson).value ?? "[]";
-            var weaponsJson = battle.TryGetData<string>(Match3Keys.BattleWeaponsJson).value ?? "[]";
-            var accJson = battle.TryGetData<string>(Match3Keys.BattleAccessoriesJson).value ?? "[]";
-            var mercsJson = battle.TryGetData<string>(Match3Keys.BattleMercenariesJson).value ?? "[]";
-            var rewardJson = battle.TryGetData<string>(Match3Keys.BattleLastRewardJson).value ?? string.Empty;
-            var rerollCost = battle.TryGetData<int>(Match3Keys.BattleShopRerollCost).value;
-            var freeRerolls = battle.TryGetData<int>(Match3Keys.BattleShopFreeRerolls).value;
+            var offersJson = EntityDataReader.ReadString(battle, Match3Keys.BattleShopOffersJson) ?? "[]";
+            var weaponsJson = EntityDataReader.ReadString(battle, Match3Keys.BattleWeaponsJson) ?? "[]";
+            var accJson = EntityDataReader.ReadString(battle, Match3Keys.BattleAccessoriesJson) ?? "[]";
+            var mercsJson = EntityDataReader.ReadString(battle, Match3Keys.BattleMercenariesJson) ?? "[]";
+            var rewardJson = EntityDataReader.ReadString(battle, Match3Keys.BattleLastRewardJson) ?? string.Empty;
+            var rerollCost = EntityDataReader.ReadInt(battle, Match3Keys.BattleShopRerollCost);
+            var freeRerolls = EntityDataReader.ReadInt(battle, Match3Keys.BattleShopFreeRerolls);
 
             var shopKey = $"{_lang}|{gold}|{sanctumHp}/{sanctumMaxHp}|{offersJson}|{weaponsJson}|{accJson}|{mercsJson}|{rerollCost}|{freeRerolls}|{rewardJson}";
             if (!string.Equals(shopKey, _renderedShopKey, StringComparison.Ordinal))
@@ -1050,11 +1049,11 @@ public partial class Match3Hud : CanvasLayer
             _renderedShopKey = string.Empty;
         }
 
-        var skillsJson = battle?.TryGetData<string>(Match3Keys.AugmentsActiveSkillsJson).value ?? "[]";
+        var skillsJson = EntityDataReader.ReadString(battle, Match3Keys.AugmentsActiveSkillsJson) ?? "[]";
         var skills = AugmentCatalog.DeserializeActiveSkills(skillsJson);
         var autoCast = battle is null
             || !battle.ContainsData(Match3Keys.BattleAutoCastSkills)
-            || battle.TryGetData<bool>(Match3Keys.BattleAutoCastSkills).value;
+            || EntityDataReader.ReadBool(battle, Match3Keys.BattleAutoCastSkills);
         var skillRenderKey = $"{_lang}|{autoCast}|" + string.Join("|", skills.Select(s =>
             $"{s.SkillId}:{MathF.Round(s.CooldownRemaining, 1).ToString(CultureInfo.InvariantCulture)}")) + $"|{_input.PendingTargetSkillId}";
         if (!string.Equals(skillRenderKey, _renderedSkillsKey, StringComparison.Ordinal))
@@ -1335,7 +1334,7 @@ public partial class Match3Hud : CanvasLayer
         var accessories = AugmentCatalog.DeserializeStringList(accJson);
         var mercs = ArsenalCatalog.DeserializeMercenaries(mercsJson);
         var stats = BoardStateHelper.GetAugmentStats(battle);
-        var ascProfile = Match3Balance.GetProfile(battle.TryGetData<int>(Match3Keys.BattleAscension).value);
+        var ascProfile = Match3Balance.GetProfile(EntityDataReader.ReadInt(battle, Match3Keys.BattleAscension));
         var requiredEvolveLevel = stats.WeaponEvolveLevel + ascProfile.WeaponEvolveLevelBonus;
 
         // 1. Blood-Moon Forge Evolution Bar (highlights any weapon ready for Vampire-Survivors evolution!)
@@ -1814,4 +1813,16 @@ public partial class Match3Hud : CanvasLayer
 
     private static string GetMeta(SaveMetaDataEntry entry, string key) =>
         entry.MetaData.TryGetValue(key, out var val) ? val : "?";
+}
+
+file static class EntityDataReader
+{
+    public static bool ReadBool(Origo.Core.Abstractions.Entity.ISndEntity? entity, string key, bool fallback = false) =>
+        entity is not null && entity.TryGetData<bool>(key, out var value) ? value : fallback;
+
+    public static int ReadInt(Origo.Core.Abstractions.Entity.ISndEntity? entity, string key, int fallback = 0) =>
+        entity is not null && entity.TryGetData<int>(key, out var value) ? value : fallback;
+
+    public static string? ReadString(Origo.Core.Abstractions.Entity.ISndEntity? entity, string key, string? fallback = null) =>
+        entity is not null && entity.TryGetData<string>(key, out var value) ? value : fallback;
 }

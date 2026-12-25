@@ -285,7 +285,7 @@ public class SessionDecouplingTests
             string? marker = null;
             if (ctx.SessionBlackboard is { } bb)
             {
-                var (found, value) = bb.TryGet<string>("marker");
+                var found = bb.TryGet<string>("marker", out var value);
                 if (found) marker = value;
             }
 

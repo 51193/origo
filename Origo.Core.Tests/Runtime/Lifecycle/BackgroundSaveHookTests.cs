@@ -94,9 +94,8 @@ public class BackgroundSaveHookTests
         harness.Context.Save.RequestSaveGame("bg_throwing_topology_save");
         Assert.Throws<InvalidOperationException>(() => harness.Context.FlushFrame());
 
-        var (found, topology) = ((ISndContext)harness.Context).State.ProgressBlackboard!
-            .TryGet<string>(WellKnownKeys.SessionTopology);
-        Assert.True(found);
+        Assert.True(((ISndContext)harness.Context).State.ProgressBlackboard!
+            .TryGet<string>(WellKnownKeys.SessionTopology, out var topology));
         Assert.Contains(ISessionManager.ForegroundKey, topology!, StringComparison.Ordinal);
         Assert.DoesNotContain("evil", topology, StringComparison.Ordinal);
     }
@@ -116,9 +115,8 @@ public class BackgroundSaveHookTests
         context.Save.RequestSaveGame("fg_throwing_topology_save");
         Assert.Throws<InvalidOperationException>(() => context.FlushFrame());
 
-        var (found, topology) = ((ISndContext)context).State.ProgressBlackboard!
-            .TryGet<string>(WellKnownKeys.SessionTopology);
-        Assert.True(found);
+        Assert.True(((ISndContext)context).State.ProgressBlackboard!
+            .TryGet<string>(WellKnownKeys.SessionTopology, out var topology));
         Assert.Contains(ISessionManager.ForegroundKey, topology!, StringComparison.Ordinal);
         Assert.DoesNotContain("evil", topology, StringComparison.Ordinal);
     }
@@ -204,9 +202,8 @@ public class BackgroundSaveHookTests
         public override void BeforeSave(Abstractions.Entity.ISndEntity entity, IBeforeSaveContext ctx)
         {
             ctx.ProgressBlackboard!.SetValue("bg_topology_append_hook", 1);
-            var (found, topology) = ctx.ProgressBlackboard!
-                .TryGet<string>(WellKnownKeys.SessionTopology);
-            if (found && !string.IsNullOrEmpty(topology))
+            if (ctx.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology, out var topology)
+                && !string.IsNullOrEmpty(topology))
                 ctx.ProgressBlackboard!.SetValue(
                     WellKnownKeys.SessionTopology, $"{topology},bogus=bogus_level=true");
         }

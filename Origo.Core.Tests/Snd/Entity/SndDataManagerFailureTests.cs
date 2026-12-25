@@ -35,8 +35,7 @@ public class SndDataManagerFailureTests
         var meta = manager.SerializeMeta();
         Assert.Empty(meta.Pairs);
 
-        var (found, _) = manager.TryGetData<int>("hp");
-        Assert.False(found, "Failed SetData must not leave a key behind.");
+        Assert.False(manager.TryGetData<int>("hp", out _), "Failed SetData must not leave a key behind.");
     }
 
     [Fact]
@@ -55,8 +54,7 @@ public class SndDataManagerFailureTests
         Assert.Equal("observer failure", ex.Message);
         Assert.False(remainingCalled, "A throwing observer must abort the remaining notifications.");
 
-        var (found, value) = manager.TryGetData<int>("hp");
-        Assert.True(found, "The value must remain committed after a failed notification.");
+        Assert.True(manager.TryGetData<int>("hp", out var value), "The value must remain committed after a failed notification.");
         Assert.Equal(50, value);
     }
 
@@ -65,7 +63,7 @@ public class SndDataManagerFailureTests
     {
         var manager = new SndDataManager(new DummyEntity("E"), new TestLogger());
 
-        Assert.Throws<ArgumentException>(() => manager.TryGetData<int>(""));
+        Assert.Throws<ArgumentException>(() => manager.TryGetData<int>("", out _));
         Assert.Throws<ArgumentException>(() => manager.GetRequiredData<int>(""));
     }
 
@@ -88,7 +86,7 @@ public class SndDataManagerFailureTests
         public ISessionRun OwningSession => throw new NotSupportedException();
         public void SetData<T>(string name, T value) => throw new NotSupportedException();
         public T GetData<T>(string name) where T : notnull => throw new NotSupportedException();
-        public (bool found, T? value) TryGetData<T>(string name) => throw new NotSupportedException();
+        public bool TryGetData<T>(string name, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out T? value) => throw new NotSupportedException();
         public bool RemoveData(string name) => throw new NotSupportedException();
         public bool ContainsData(string name) => throw new NotSupportedException();
         public IReadOnlyCollection<string> GetDataKeys() => [];

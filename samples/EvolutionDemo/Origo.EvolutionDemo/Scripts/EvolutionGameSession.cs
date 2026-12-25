@@ -117,7 +117,8 @@ public sealed class EvolutionGameSession
                 throw new InvalidOperationException($"Session '{session.LevelId}' has no valid box profile.");
             id = "pond";
             profile = _defaultProfile;
-            seed = session.FindByName(DemoEntry.ControllerName)?.TryGetData<int>(DemoKeys.Seed) is { found: true, value: var value }
+            seed = session.FindByName(DemoEntry.ControllerName) is { } controllerEntity
+                && controllerEntity.TryGetData<int>(DemoKeys.Seed, out var value)
                 ? value : 0;
             rootBase = NextRootBase();
         }

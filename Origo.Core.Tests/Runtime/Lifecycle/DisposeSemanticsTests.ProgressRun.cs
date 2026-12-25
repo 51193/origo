@@ -122,8 +122,7 @@ public class DisposeSemanticsTestsProgressRun
         var progressRun = ctx.EnsureProgressRun();
         progressRun.Dispose();
 
-        var (found, _) = progressRun.ProgressBlackboard.TryGet<string>("key");
-        Assert.False(found);
+        Assert.False(progressRun.ProgressBlackboard.TryGet<string>("key", out _));
     }
 
     [Fact]
@@ -175,8 +174,7 @@ public class DisposeSemanticsTestsProgressRun
 
         // Session teardown failed mid-way, but the progress-level state must
         // still be released and the dispose state committed (try/finally).
-        var (found, _) = progressRun.ProgressBlackboard.TryGet<string>("key");
-        Assert.False(found);
+        Assert.False(progressRun.ProgressBlackboard.TryGet<string>("key", out _));
         var second = Record.Exception(() => progressRun.Dispose());
         Assert.Null(second);
     }
@@ -220,8 +218,7 @@ public class DisposeSemanticsTestsProgressRun
         // The pop hook threw while the quit pop was running, but the
         // progress-level state machines and blackboard must still be
         // released and the disposed flag committed.
-        var (found, _) = progressRun.ProgressBlackboard.TryGet<string>("key");
-        Assert.False(found);
+        Assert.False(progressRun.ProgressBlackboard.TryGet<string>("key", out _));
         Assert.False(machines.TryGet("machine", out _));
         Assert.Null(Record.Exception(() => progressRun.Dispose()));
     }

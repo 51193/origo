@@ -247,12 +247,12 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
         var fy = entity.GetData<int>(Match3Keys.TileFromY);
         var color = entity.GetData<int>(Match3Keys.TileColor);
         var special = (SpecialKind)entity.GetData<int>(Match3Keys.TileSpecial);
-        var selected = entity.TryGetData<bool>(Match3Keys.TileSelected).value;
-        var clearing = entity.TryGetData<bool>(Match3Keys.TileClearing).value;
-        var cleared = entity.TryGetData<bool>(Match3Keys.TileCleared).value;
-        var locked = entity.TryGetData<bool>(Match3Keys.TileLocked).value;
-        var lockLayers = entity.TryGetData<int>(Match3Keys.TileLockLayers).value;
-        var bloodstone = entity.TryGetData<bool>(Match3Keys.TileBloodstone).value || color == Match3Keys.BloodstoneColor;
+        var selected = entity.TryGetData<bool>(Match3Keys.TileSelected, out var isSelected) && isSelected;
+        var clearing = entity.TryGetData<bool>(Match3Keys.TileClearing, out var isClearing) && isClearing;
+        var cleared = entity.TryGetData<bool>(Match3Keys.TileCleared, out var isCleared) && isCleared;
+        var locked = entity.TryGetData<bool>(Match3Keys.TileLocked, out var isLocked) && isLocked;
+        var lockLayers = entity.TryGetData<int>(Match3Keys.TileLockLayers, out var rawLockLayers) ? rawLockLayers : 0;
+        var bloodstone = (entity.TryGetData<bool>(Match3Keys.TileBloodstone, out var isBloodstone) && isBloodstone) || color == Match3Keys.BloodstoneColor;
 
         // Tiles already shattered in an earlier wave of a sequential chain stay hidden until killed.
         if (cleared)

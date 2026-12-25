@@ -236,13 +236,13 @@ public static class BoardStateHelper
     public static void EmitGemEvent(ISndEntity board, int x, int y, string kind, int color = -1)
     {
         ArgumentNullException.ThrowIfNull(board);
-        var list = DeserializeGemEvents(board.TryGetData<string>(Match3Keys.BoardGemEventsJson).value);
+        var list = DeserializeGemEvents(board.TryGetData<string>(Match3Keys.BoardGemEventsJson, out var eventsJson) ? eventsJson : null);
         // Cap queue to latest 16 events so stale unconsumed events in headless runs never grow unbounded.
         if (list.Count >= 16)
             list.RemoveRange(0, list.Count - 15);
         list.Add(new BoardGemEvent { X = x, Y = y, Kind = kind, Color = color });
         board.SetData(Match3Keys.BoardGemEventsJson, System.Text.Json.JsonSerializer.Serialize(list));
-        board.SetData(Match3Keys.BoardGemEventSeq, board.TryGetData<int>(Match3Keys.BoardGemEventSeq).value + 1);
+        board.SetData(Match3Keys.BoardGemEventSeq, (board.TryGetData<int>(Match3Keys.BoardGemEventSeq, out var seq) ? seq : 0) + 1);
     }
 
     /// <summary>Deserializes pending gem transform/forge/curse events from the board entity.</summary>
@@ -259,7 +259,7 @@ public static class BoardStateHelper
         if (battle is null)
             return new AugmentBuildStats();
 
-        var owned = AugmentCatalog.DeserializeStringList(battle.TryGetData<string>(Match3Keys.AugmentsOwnedJson).value);
+        var owned = AugmentCatalog.DeserializeStringList(battle.TryGetData<string>(Match3Keys.AugmentsOwnedJson, out var ownedJson) ? ownedJson : null);
         return AugmentCatalog.EvaluateStats(owned);
     }
 
@@ -271,10 +271,10 @@ public static class BoardStateHelper
         if (battle is null)
             return false;
 
-        if (battle.TryGetData<bool>(Match3Keys.BattleShopOpen).value)
+        if (battle.TryGetData<bool>(Match3Keys.BattleShopOpen, out var shopOpen) && shopOpen)
             return true;
 
-        var pending = AugmentCatalog.DeserializeStringList(battle.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson).value);
+        var pending = AugmentCatalog.DeserializeStringList(battle.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson, out var pendingJson) ? pendingJson : null);
         return pending.Count > 0;
     }
 
@@ -283,7 +283,7 @@ public static class BoardStateHelper
     {
         ArgumentNullException.ThrowIfNull(anyEntity);
         var battle = anyEntity.OwningSession.FindByName(Match3Keys.BattleEntityName);
-        return battle is not null && battle.TryGetData<bool>(Match3Keys.BattlePaused).value;
+        return battle is not null && battle.TryGetData<bool>(Match3Keys.BattlePaused, out var paused) && paused;
     }
 
     /// <summary>
@@ -297,10 +297,10 @@ public static class BoardStateHelper
         if (battle is null)
             return true;
 
-        return battle.TryGetData<bool>(Match3Keys.BattleStarted).value
-            && !battle.TryGetData<bool>(Match3Keys.BattlePaused).value
-            && !battle.TryGetData<bool>(Match3Keys.BattleGameOver).value
-            && !battle.TryGetData<bool>(Match3Keys.BattleVictory).value
+        return battle.TryGetData<bool>(Match3Keys.BattleStarted, out var started) && started
+            && (!battle.TryGetData<bool>(Match3Keys.BattlePaused, out var paused) || !paused)
+            && (!battle.TryGetData<bool>(Match3Keys.BattleGameOver, out var gameOver) || !gameOver)
+            && (!battle.TryGetData<bool>(Match3Keys.BattleVictory, out var victory) || !victory)
             && !IsDraftPending(battle);
     }
 }

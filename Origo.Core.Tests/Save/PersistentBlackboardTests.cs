@@ -32,9 +32,7 @@ public class PersistentBlackboardTests
         board.SetValue("n", 7);
         var loaded = new PersistentBlackboard(metaAccess, pathResolver, path, dataSourceIo, registry, new Blackboard.Blackboard());
         loaded.LoadFromDisk();
-        var (found, n) = loaded.TryGet<int>("n");
-
-        Assert.True(found);
+        Assert.True(loaded.TryGet<int>("n", out var n));
         Assert.Equal(7, n);
     }
 
@@ -79,8 +77,7 @@ public class PersistentBlackboardTests
 
         var loaded = new PersistentBlackboard(metaAccess, pathResolver, path, dataSourceIo, registry, new Blackboard.Blackboard());
         loaded.LoadFromDisk();
-        var (found, v) = loaded.TryGet<int>("k");
-        Assert.True(found);
+        Assert.True(loaded.TryGet<int>("k", out var v));
         Assert.Equal(2, v);
     }
 
@@ -136,8 +133,7 @@ public class PersistentBlackboardTests
 
         Assert.True(fs.FileExists(path), "Primary file should be restored from the backup.");
         Assert.False(fs.FileExists(path + ".bak.json"), "Backup should be consumed by recovery.");
-        var (found, v) = recovered.TryGet<int>("k");
-        Assert.True(found);
+        Assert.True(recovered.TryGet<int>("k", out var v));
         Assert.Equal(42, v);
     }
 
@@ -151,8 +147,7 @@ public class PersistentBlackboardTests
 
         board.SetValue<string?>("note", null);
 
-        var (found, note) = board.TryGet<string>("note");
-        Assert.True(found);
+        Assert.True(board.TryGet<string>("note", out var note));
         Assert.Null(note);
     }
 
@@ -179,14 +174,16 @@ public class PersistentBlackboardTests
         // warning logged, memory and disk both reflect score=20, and .bak.json is cleaned
         // up on the next LoadFromDisk/Persist.
         board.SetValue("score", 20);
-        Assert.Equal((true, 20), board.TryGet<int>("score"));
+        Assert.True(board.TryGet<int>("score", out var boardScore));
+        Assert.Equal(20, boardScore);
         Assert.Contains(logger.Warnings, w => w.Contains(".bak.json", StringComparison.Ordinal));
         Assert.True(inner.FileExists(filePath + ".bak.json"));
 
         failBakDelete = false;
         var reloaded = new PersistentBlackboard(metaAccess, pathResolver, filePath, dataSourceIo, registry, new Blackboard.Blackboard());
         reloaded.LoadFromDisk();
-        Assert.Equal((true, 20), reloaded.TryGet<int>("score"));
+        Assert.True(reloaded.TryGet<int>("score", out var reloadedScore));
+        Assert.Equal(20, reloadedScore);
         Assert.False(inner.FileExists(filePath + ".bak.json"));
 
         // Same contract for Remove after commit rename.
@@ -217,19 +214,23 @@ public class PersistentBlackboardTests
         failWrites = true;
 
         Assert.Throws<IOException>(() => bb.SetValue("initial", 99));
-        Assert.Equal((true, 10), bb.TryGet<int>("initial"));
+        Assert.True(bb.TryGet<int>("initial", out var afterSet));
+        Assert.Equal(10, afterSet);
 
         Assert.Throws<IOException>(() => bb.Remove("initial"));
-        Assert.Equal((true, 10), bb.TryGet<int>("initial"));
+        Assert.True(bb.TryGet<int>("initial", out var afterRemove));
+        Assert.Equal(10, afterRemove);
 
         Assert.Throws<IOException>(() => bb.Clear());
-        Assert.Equal((true, 10), bb.TryGet<int>("initial"));
+        Assert.True(bb.TryGet<int>("initial", out var afterClear));
+        Assert.Equal(10, afterClear);
 
         Assert.Throws<IOException>(() => bb.DeserializeAll(new Dictionary<string, TypedData>
         {
             ["other"] = TypedData.From(5),
         }));
-        Assert.Equal((true, 10), bb.TryGet<int>("initial"));
+        Assert.True(bb.TryGet<int>("initial", out var afterDeserialize));
+        Assert.Equal(10, afterDeserialize);
         Assert.False(bb.ContainsKey("other"));
     }
 }

@@ -192,8 +192,8 @@ internal sealed class SndContextWorkflows(SndContext owner)
         var stagedProgress = new Blackboard.Blackboard();
         stagedProgress.DeserializeAll(progressDict);
 
-        var (foundTopology, rawTopology) = stagedProgress.TryGet<string>(WellKnownKeys.SessionTopology);
-        if (!foundTopology || string.IsNullOrWhiteSpace(rawTopology))
+        if (!stagedProgress.TryGet<string>(WellKnownKeys.SessionTopology, out var rawTopology)
+            || string.IsNullOrWhiteSpace(rawTopology))
             throw new InvalidOperationException(
                 $"Progress blackboard missing required '{WellKnownKeys.SessionTopology}' before load.");
 

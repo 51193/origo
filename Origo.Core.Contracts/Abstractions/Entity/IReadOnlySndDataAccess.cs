@@ -1,15 +1,20 @@
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Origo.Core.Abstractions.Entity;
 
 /// <summary>Read-only strongly-typed data access on an SND entity.</summary>
 public interface IReadOnlySndDataAccess
 {
-    /// <summary>Try to get a typed data value by key. Returns (false, default) if not found or type mismatch.</summary>
+    /// <summary>
+    ///     Tries to get a typed data value by key. Returns <see langword="true" /> with a
+    ///     non-null <paramref name="value" /> when present with a matching type; otherwise
+    ///     <see langword="false" />.
+    /// </summary>
     /// <exception cref="System.ArgumentException">
     ///     Thrown when <paramref name="name" /> is null or whitespace.
     /// </exception>
-    (bool found, T? value) TryGetData<T>(string name);
+    bool TryGetData<T>(string name, [NotNullWhen(true)] out T? value);
 
     /// <summary>
     ///     Gets a strongly-typed data value by key.

@@ -95,9 +95,7 @@ public class LifecycleRunsTests
         sndContext.StorageService.WriteSavePayloadToCurrentThenSnapshot(payload, "001", sndContext.Runtime.Logger);
         sndContext.Save.RequestLoadGame("001");
         sndContext.FlushFrame();
-        var (found, value) = sndContext.Runtime.SessionManager.ForegroundSession!.SessionBlackboard.TryGet<int>("x");
-
-        Assert.True(found);
+        Assert.True(sndContext.Runtime.SessionManager.ForegroundSession!.SessionBlackboard.TryGet<int>("x", out var value));
         Assert.Equal(3, value);
     }
 
@@ -164,9 +162,7 @@ public class LifecycleRunsTests
         Assert.Equal("b", progressRun.SessionManager.ForegroundSession!.LevelId);
         Assert.True(progressRun.SessionManager.Contains(ISessionManager.ForegroundKey));
 
-        var (foundTopology, topology) =
-            progressRun.ProgressBlackboard.TryGet<string>(WellKnownKeys.SessionTopology);
-        Assert.True(foundTopology);
+        Assert.True(progressRun.ProgressBlackboard.TryGet<string>(WellKnownKeys.SessionTopology, out var topology));
         Assert.Equal("__foreground__=b=false", topology);
 
         Assert.True(fs.FileExists("root/current/progress.json"));
@@ -202,9 +198,7 @@ public class LifecycleRunsTests
         Assert.NotNull(progressRun.SessionManager.ForegroundSession);
         Assert.Equal("b", progressRun.SessionManager.ForegroundSession!.LevelId);
 
-        var (foundTopology, topology) =
-            progressRun.ProgressBlackboard.TryGet<string>(WellKnownKeys.SessionTopology);
-        Assert.True(foundTopology);
+        Assert.True(progressRun.ProgressBlackboard.TryGet<string>(WellKnownKeys.SessionTopology, out var topology));
         Assert.Equal("__foreground__=b=false", topology);
 
         Assert.True(fs.FileExists("root/current/progress.json"));
@@ -223,12 +217,11 @@ public class LifecycleRunsTests
         var runtime = TestFactory.CreateRuntime(logger, host, new TypeStringMapping(), new Blackboard.Blackboard(), dataSourceIo);
         var sndContext = new SndContext(new SndContextParameters(runtime, dataSourceIo, metaAccess, pathResolver, "root", "initial", "entry.json"));
         var progressRun = TestFactory.CreateProgressRun("001", logger, metaAccess, pathResolver, "root", runtime, sndContext, sharedDataSourceIo: dataSourceIo);
-        Assert.False(progressRun.ProgressBlackboard.TryGet<string>(WellKnownKeys.SessionTopology).found);
+        Assert.False(progressRun.ProgressBlackboard.TryGet<string>(WellKnownKeys.SessionTopology, out _));
 
         progressRun.LoadAndMountForeground("dungeon");
 
-        var (found, topology) = progressRun.ProgressBlackboard.TryGet<string>(WellKnownKeys.SessionTopology);
-        Assert.True(found);
+        Assert.True(progressRun.ProgressBlackboard.TryGet<string>(WellKnownKeys.SessionTopology, out var topology));
         Assert.Equal("__foreground__=dungeon=false", topology);
         Assert.Equal("dungeon", progressRun.SessionManager.ForegroundSession!.LevelId);
     }
@@ -278,8 +271,7 @@ public class LifecycleRunsTests
 
         Assert.True(fs.FileExists("root/save_roundtrip_001/level_level1/session.json"));
 
-        var (found, value) = fg.SessionBlackboard.TryGet<int>("score");
-        Assert.True(found);
+        Assert.True(fg.SessionBlackboard.TryGet<int>("score", out var value));
         Assert.Equal(42, value);
     }
 

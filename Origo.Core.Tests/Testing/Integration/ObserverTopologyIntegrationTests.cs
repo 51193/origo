@@ -440,8 +440,7 @@ public class ObserverTopologyIntegrationTests
             var reloadedTarget = gameSession.FindByName("target");
             Assert.NotNull(reloadedTarget);
 
-            var (found, hp) = reloadedTarget.TryGetData<int>("hp");
-            Assert.True(found);
+            Assert.True(reloadedTarget.TryGetData<int>("hp", out var hp));
             Assert.Equal(50, hp);
             Assert.Single(events,
                 e => e.EventType == "on_mounted" && e.TargetName == "target");

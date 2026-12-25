@@ -17,8 +17,8 @@ internal static class TopologyInvariant
         if (string.IsNullOrWhiteSpace(expectedLevelId))
             throw new ArgumentException("Expected level ID cannot be null or whitespace.", nameof(expectedLevelId));
 
-        var (found, rawTopology) = blackboard.TryGet<string>(WellKnownKeys.SessionTopology);
-        if (!found || string.IsNullOrWhiteSpace(rawTopology))
+        if (!blackboard.TryGet<string>(WellKnownKeys.SessionTopology, out var rawTopology)
+            || string.IsNullOrWhiteSpace(rawTopology))
             throw new InvalidOperationException(
                 $"Progress blackboard missing required '{WellKnownKeys.SessionTopology}' ({context}).");
 

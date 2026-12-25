@@ -176,8 +176,7 @@ public class PersistenceHardeningTests
         Assert.False(harness.Context.StateFacet.SystemBlackboard.ContainsKey("quit_probe_fired"));
         Assert.NotNull(harness.Context.Runtime.SessionManager.ForegroundSession);
         Assert.NotNull(harness.GameSession.FindByName("Hero"));
-        var (found, marker) = harness.Context.StateFacet.ProgressBlackboard!.TryGet<int>("progress_marker");
-        Assert.True(found);
+        Assert.True(harness.Context.StateFacet.ProgressBlackboard!.TryGet<int>("progress_marker", out var marker));
         Assert.Equal(42, marker);
         Assert.True(harness.FileSystem.DirectoryExists("root/current"));
 
@@ -214,7 +213,7 @@ public class PersistenceHardeningTests
 
         ((ISndContext)harness.Context).Persistence.Save.RegisterSaveMetaContributor(ctx =>
         {
-            var (found, flushed) = ctx.Progress!.TryGet<string>("flushed_in_before_save");
+            var found = ctx.Progress!.TryGet<string>("flushed_in_before_save", out var flushed);
             return new Dictionary<string, string>
             {
                 ["flushed"] = found ? flushed! : "missing"
@@ -435,8 +434,7 @@ public class PersistenceHardeningTests
         Assert.False(board.ContainsKey("bad"));
 
         board.SetValue("good", 2);
-        var (found, val) = board.TryGet<int>("good");
-        Assert.True(found);
+        Assert.True(board.TryGet<int>("good", out var val));
         Assert.Equal(2, val);
 
         // Stale .bak.json alongside existing primary is cleaned on LoadFromDisk.
@@ -836,7 +834,7 @@ public class PersistenceHardeningTests
         Assert.Contains("NodeMetaData", loadEx.Message, StringComparison.Ordinal);
 
         // Active run must remain untouched (no BeforeQuit fired).
-        Assert.False(((ISndContext)ctx).State.SystemBlackboard.TryGet<bool>("quit_probe_fired").found);
+        Assert.False(((ISndContext)ctx).State.SystemBlackboard.TryGet<bool>("quit_probe_fired", out _));
         Assert.NotNull(ctx.Runtime.SessionManager.ForegroundSession!.FindByName("alive"));
 
         // Corrupt main-menu snd_scene.json with duplicate entity names: active run must stay intact.
@@ -855,7 +853,7 @@ public class PersistenceHardeningTests
         ctx.Lifecycle.RequestLoadMainMenuEntrySave();
         var menuEx = Assert.Throws<InvalidOperationException>(() => ctx.FlushFrame());
         Assert.Contains("Duplicate entity name", menuEx.Message, StringComparison.Ordinal);
-        Assert.False(((ISndContext)ctx).State.SystemBlackboard.TryGet<bool>("quit_probe_fired").found);
+        Assert.False(((ISndContext)ctx).State.SystemBlackboard.TryGet<bool>("quit_probe_fired", out _));
         Assert.NotNull(ctx.Runtime.SessionManager.ForegroundSession!.FindByName("alive"));
     }
 
@@ -1098,7 +1096,8 @@ public class PersistenceHardeningTests
         ((ISndContext)ctx).State.ProgressBlackboard!.SetValue("round", 999);
         ctx.Save.RequestLoadGame("overwrite_slot");
         ctx.FlushFrame();
-        Assert.Equal((true, 2), ((ISndContext)ctx).State.ProgressBlackboard!.TryGet<int>("round"));
+        Assert.True(((ISndContext)ctx).State.ProgressBlackboard!.TryGet<int>("round", out var round));
+        Assert.Equal(2, round);
     }
 
     [Fact]

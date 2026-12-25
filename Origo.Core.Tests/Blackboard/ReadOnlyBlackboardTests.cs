@@ -21,13 +21,13 @@ public class ReadOnlyBlackboardTests
 
         var readOnly = new ReadOnlyBlackboard(inner);
 
-        var (found, note) = readOnly.TryGet<string>("note");
-        Assert.True(found);
+        Assert.True(readOnly.TryGet<string>("note", out var note));
         Assert.Null(note);
 
-        Assert.Equal(7, readOnly.TryGet<int>("score").value);
-        Assert.False(readOnly.TryGet<int>("missing").found);
-        Assert.False(readOnly.TryGet<long>("score").found);
+        Assert.True(readOnly.TryGet<int>("score", out var score));
+        Assert.Equal(7, score);
+        Assert.False(readOnly.TryGet<int>("missing", out _));
+        Assert.False(readOnly.TryGet<long>("score", out _));
         Assert.True(readOnly.ContainsKey("score"));
         Assert.Contains("score", readOnly.GetKeys());
         Assert.True(readOnly.SerializeAll().ContainsKey("score"));

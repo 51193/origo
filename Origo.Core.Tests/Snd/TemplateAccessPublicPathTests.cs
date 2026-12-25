@@ -39,8 +39,7 @@ public class TemplateAccessPublicPathTests
         var hero = fg.Spawn(((ISndContext)ctx).Content.Template.CloneTemplate("hero", "Hero_01"));
 
         Assert.Equal("Hero_01", hero.Name);
-        var (found, hp) = hero.TryGetData<int>("hp");
-        Assert.True(found);
+        Assert.True(hero.TryGetData<int>("hp", out var hp));
         Assert.Equal(100, hp);
     }
 

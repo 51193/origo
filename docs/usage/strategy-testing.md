@@ -55,11 +55,11 @@ Hook trigger methods: `TriggerAfterSpawn` / `TriggerAfterLoad` / `TriggerAfterAd
 ```csharp
 // Data access
 int hp = harness.GetEntityData<int>("hp");
-var (found, lives) = harness.TryGetEntityData<int>("lives");
+bool found = harness.TryGetEntityData<int>("lives", out var lives);
 
 // Blackboard access
-var (hasDifficulty, difficulty) = harness.SystemBlackboard.TryGet<string>("difficulty");
-var (hasScore, score) = harness.SessionBlackboard.TryGet<int>("score");
+bool hasDifficulty = harness.SystemBlackboard.TryGet<string>("difficulty", out var difficulty);
+bool hasScore = harness.SessionBlackboard.TryGet<int>("score", out var score);
 
 // Side-effect inspection
 harness.DeferredActionCount;      // Number of deferred actions executed

@@ -307,12 +307,10 @@ public class ConsoleCommandExtendedTests
         Assert.Contains(messages, m => m.Contains("reserved framework key 'origo.session_topology'"));
         Assert.Contains(messages, m => m.Contains("reserved framework key 'origo.active_save_id'"));
 
-        var (pFound, pVal) = host.Context.State.ProgressBlackboard!.TryGet<int>("quest_stage");
-        Assert.True(pFound);
+        Assert.True(host.Context.State.ProgressBlackboard!.TryGet<int>("quest_stage", out var pVal));
         Assert.Equal(3, pVal);
 
-        var (sFound, sVal) = host.Runtime.SessionManager.ForegroundSession!.SessionBlackboard.TryGet<bool>("turn_active");
-        Assert.True(sFound);
+        Assert.True(host.Runtime.SessionManager.ForegroundSession!.SessionBlackboard.TryGet<bool>("turn_active", out var sVal));
         Assert.True(sVal);
 
         // After shutdown, progress and session blackboards are no longer active.

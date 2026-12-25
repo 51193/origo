@@ -39,11 +39,9 @@ public class SaveFormatGoldenTests
         Assert.Equal(100, hero.GetData<int>("hp"));
         Assert.Equal("Ada", hero.GetData<string>("name"));
         Assert.Equal(30, hero.GetData<int>("mana"));
-        var (foundScore, score) = session.SessionBlackboard.TryGet<int>("score");
-        Assert.True(foundScore);
+        Assert.True(session.SessionBlackboard.TryGet<int>("score", out var score));
         Assert.Equal(42, score);
-        var (foundMode, mode) = session.SessionBlackboard.TryGet<string>("mode");
-        Assert.True(foundMode);
+        Assert.True(session.SessionBlackboard.TryGet<string>("mode", out var mode));
         Assert.Equal("golden", mode);
 
         var entry = Assert.Single(host.Context.Persistence.Save.ListSavesWithMetaData(), e => e.SaveId == "goldenv1");
@@ -83,8 +81,7 @@ public class SaveFormatGoldenTests
         var hero = session.FindByName("hero");
         Assert.NotNull(hero);
         Assert.Equal(100, hero.GetData<int>("hp"));
-        var (foundScore, score) = session.SessionBlackboard.TryGet<int>("score");
-        Assert.True(foundScore);
+        Assert.True(session.SessionBlackboard.TryGet<int>("score", out var score));
         Assert.Equal(42, score);
     }
 

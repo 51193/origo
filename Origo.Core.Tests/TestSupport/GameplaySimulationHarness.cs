@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using Origo.Core.Abstractions.Blackboard;
 using Origo.Core.Abstractions.Entity;
 using Origo.Core.Abstractions.Lifecycle;
@@ -110,18 +111,21 @@ internal sealed class GameplaySimulationHarness
     {
         var entity = GameSession.FindByName(entityName)
                      ?? throw new InvalidOperationException($"Entity '{entityName}' not found.");
-        var (found, value) = entity.TryGetData<T>(key);
-        if (!found)
+        if (!entity.TryGetData<T>(key, out var value))
             throw new InvalidOperationException($"Data key '{key}' not found on entity '{entityName}'.");
-        return value!;
+        return value;
     }
 
-    public (bool found, T? value) TryGetEntityData<T>(string entityName, string key)
+    public bool TryGetEntityData<T>(string entityName, string key, [NotNullWhen(true)] out T? value)
     {
         var entity = GameSession.FindByName(entityName);
         if (entity is null)
-            return (false, default);
-        return entity.TryGetData<T>(key);
+        {
+            value = default;
+            return false;
+        }
+
+        return entity.TryGetData(key, out value);
     }
 
     public string SaveAndReload(string saveName)
