@@ -1195,7 +1195,7 @@ public partial class Match3EffectsController : Node
         if (immediateCells.Count == 0)
             return;
 
-        Match3AudioManager.PlayMatchCombo(combo);
+        Match3AudioManager.PlayMatchCombo(combo, immediateCells.Count);
         var centroid = Vector3.Zero;
         var colorSum = new Color(0f, 0f, 0f);
         var shardsPerTile = Math.Clamp(_maxShardsPerBurst / Math.Max(1, immediateCells.Count), 2, 5);
