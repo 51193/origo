@@ -151,8 +151,7 @@ internal sealed class SndEntityCollection<T>
         for (var i = 0; i < _entities.Count; i++)
         {
             var entity = _entities[i];
-            var (found, actual) = entity.TryGetData<TValue>(dataKey);
-            if (found && comparer.Equals(actual!, expectedValue))
+            if (entity.TryGetData<TValue>(dataKey, out var actual) && comparer.Equals(actual, expectedValue))
                 result.Add(entity);
         }
 

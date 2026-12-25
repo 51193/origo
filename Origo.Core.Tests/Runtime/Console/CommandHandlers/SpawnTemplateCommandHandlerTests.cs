@@ -175,8 +175,7 @@ public class SpawnTemplateCommandHandlerTests
 
         Assert.Null(ex);
         Assert.Contains(lines, line => line.Contains("already exists", StringComparison.OrdinalIgnoreCase));
-        var (found, value) = runtime.SystemBlackboard.TryGet<int>("after_duplicate");
-        Assert.True(found);
+        Assert.True(runtime.SystemBlackboard.TryGet<int>("after_duplicate", out var value));
         Assert.Equal(1, value);
     }
 

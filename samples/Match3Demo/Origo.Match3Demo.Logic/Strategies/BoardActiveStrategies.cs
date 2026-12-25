@@ -37,11 +37,11 @@ public sealed class BoardTrySwapActiveStrategy : ActiveStrategyJsonBase<SwapRequ
         ArgumentNullException.ThrowIfNull(ctx);
         ArgumentNullException.ThrowIfNull(input);
         var battle = entity.OwningSession.FindByName(Match3Keys.BattleEntityName);
-        if (battle is not null && !battle.TryGetData<bool>(Match3Keys.BattleStarted).value)
+        if (battle is not null && (!battle.TryGetData<bool>(Match3Keys.BattleStarted, out var started) || !started))
             return ActiveStrategyResults.Err("Game has not started yet.");
-        if (battle is not null && battle.TryGetData<bool>(Match3Keys.BattleGameOver).value)
+        if (battle is not null && battle.TryGetData<bool>(Match3Keys.BattleGameOver, out var gameOver) && gameOver)
             return ActiveStrategyResults.Err("Game is over. Start a new game or load a save.");
-        if (battle is not null && battle.TryGetData<bool>(Match3Keys.BattleVictory).value)
+        if (battle is not null && battle.TryGetData<bool>(Match3Keys.BattleVictory, out var victory) && victory)
             return ActiveStrategyResults.Err("Campaign complete! Enter Endless Mode or start a new run.");
         if (BoardStateHelper.IsDraftPending(entity))
             return ActiveStrategyResults.Err("Choose an augment before swapping.");
@@ -58,9 +58,11 @@ public sealed class BoardTrySwapActiveStrategy : ActiveStrategyJsonBase<SwapRequ
         _ = BoardStateHelper.BuildGrid(entity, out var entityMap);
         if (!entityMap.TryGetValue(posA, out var tileA) || !entityMap.TryGetValue(posB, out var tileB))
             return ActiveStrategyResults.Err("One or both cells are empty or out of bounds.");
-        if (tileA.TryGetData<bool>(Match3Keys.TileLocked).value || tileB.TryGetData<bool>(Match3Keys.TileLocked).value)
+        if ((tileA.TryGetData<bool>(Match3Keys.TileLocked, out var lockedA) && lockedA)
+            || (tileB.TryGetData<bool>(Match3Keys.TileLocked, out var lockedB) && lockedB))
             return ActiveStrategyResults.Err("Cursed locked gem cannot be swapped. Match or blast it to break the curse!");
-        if (tileA.TryGetData<bool>(Match3Keys.TileBloodstone).value || tileB.TryGetData<bool>(Match3Keys.TileBloodstone).value)
+        if ((tileA.TryGetData<bool>(Match3Keys.TileBloodstone, out var bloodA) && bloodA)
+            || (tileB.TryGetData<bool>(Match3Keys.TileBloodstone, out var bloodB) && bloodB))
             return ActiveStrategyResults.Err("Bloodstone obstacle cannot be swapped. Shatter it with adjacent matches or specials!");
 
         // Commit swapped grid coordinates and animate from old -> new positions.
@@ -151,8 +153,8 @@ public sealed class BoardResetActiveStrategy : ActiveStrategyJsonBase<ResetReque
         {
             if (existing.IsPendingKill)
                 continue;
-            var (isTile, kind) = existing.TryGetData<string>(Match3Keys.TileKind);
-            if (isTile && string.Equals(kind, "tile", StringComparison.Ordinal))
+            if (existing.TryGetData<string>(Match3Keys.TileKind, out var kind)
+                && string.Equals(kind, "tile", StringComparison.Ordinal))
                 session.RequestKillEntity(existing.Name);
         }
 
@@ -279,7 +281,7 @@ public sealed class BoardApplySkillActiveStrategy : ActiveStrategyJsonBase<Board
             {
                 t.SetData(Match3Keys.TileLocked, false);
                 t.SetData(Match3Keys.TileLockLayers, 0);
-                if (t.TryGetData<bool>(Match3Keys.TileBloodstone).value)
+                if (t.TryGetData<bool>(Match3Keys.TileBloodstone, out var isBloodstone) && isBloodstone)
                     continue;
                 if ((SpecialKind)t.GetData<int>(Match3Keys.TileSpecial) == SpecialKind.None)
                 {
@@ -368,7 +370,7 @@ public sealed class BoardApplyConfigActiveStrategy : ActiveStrategyJsonBase<Boar
         {
             if (existing.IsPendingKill)
                 continue;
-            if (existing.TryGetData<string>(Match3Keys.TileKind).value != "tile")
+            if (!existing.TryGetData<string>(Match3Keys.TileKind, out var kind) || kind != "tile")
                 continue;
 
             var color = existing.GetData<int>(Match3Keys.TileColor);
@@ -388,7 +390,7 @@ public sealed class BoardApplyConfigActiveStrategy : ActiveStrategyJsonBase<Boar
             {
                 if (existing.IsPendingKill)
                     continue;
-                if (existing.TryGetData<string>(Match3Keys.TileKind).value != "tile")
+                if (!existing.TryGetData<string>(Match3Keys.TileKind, out var kind) || kind != "tile")
                     continue;
                 occupied.Add(new CellPos(
                     existing.GetData<int>(Match3Keys.TileGridX),

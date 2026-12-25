@@ -28,8 +28,8 @@ internal sealed class SndContextLifecycleOperations(SndContext owner) : ISndLife
 
     private bool TryGetExistingContinueSaveId(out string saveId)
     {
-        var (found, candidate) = owner._systemRun.SystemBlackboard.TryGet<string>(WellKnownKeys.ActiveSaveId);
-        if (!found || string.IsNullOrWhiteSpace(candidate))
+        if (!owner._systemRun.SystemBlackboard.TryGet<string>(WellKnownKeys.ActiveSaveId, out var candidate)
+            || string.IsNullOrWhiteSpace(candidate))
         {
             saveId = string.Empty;
             return false;

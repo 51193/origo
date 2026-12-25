@@ -193,7 +193,8 @@ public sealed class Match3SessionIntegrationTests
         {
             if (entity.IsPendingKill)
                 continue;
-            if (!string.Equals(entity.TryGetData<string>(Match3Keys.TileKind).value, "tile", StringComparison.Ordinal))
+            if (!entity.TryGetData<string>(Match3Keys.TileKind, out var kind)
+                || !string.Equals(kind, "tile", StringComparison.Ordinal))
                 continue;
 
             var gx = entity.GetData<int>(Match3Keys.TileGridX);
@@ -240,7 +241,8 @@ public sealed class Match3SessionIntegrationTests
         {
             if (entity.IsPendingKill)
                 continue;
-            if (!string.Equals(entity.TryGetData<string>(Match3Keys.TileKind).value, "tile", StringComparison.Ordinal))
+            if (!entity.TryGetData<string>(Match3Keys.TileKind, out var kind)
+                || !string.Equals(kind, "tile", StringComparison.Ordinal))
                 continue;
 
             var pos = new CellPos(entity.GetData<int>(Match3Keys.TileGridX), entity.GetData<int>(Match3Keys.TileGridY));
@@ -258,9 +260,9 @@ public sealed class Match3SessionIntegrationTests
         battle.InvokeStrategy(Match3Keys.BattleStartActive);
 
         var initialChoices = AugmentCatalog.DeserializeStringList(
-            battle.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson).value);
+            battle.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson, out var initChoicesJson) ? initChoicesJson : null);
         var initialRerolls = AugmentCatalog.DeserializeIntList(
-            battle.TryGetData<string>(Match3Keys.AugmentsSlotRerollsJson).value);
+            battle.TryGetData<string>(Match3Keys.AugmentsSlotRerollsJson, out var initRerollsJson) ? initRerollsJson : null);
 
         Assert.Equal(3, initialChoices.Count);
         Assert.Equal([1, 1, 1], initialRerolls);
@@ -269,9 +271,9 @@ public sealed class Match3SessionIntegrationTests
         battle.InvokeStrategy(Match3Keys.AugmentRerollActive, JsonSerializer.Serialize(new AugmentRerollRequest(1)));
 
         var afterChoices = AugmentCatalog.DeserializeStringList(
-            battle.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson).value);
+            battle.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson, out var afterChoicesJson) ? afterChoicesJson : null);
         var afterRerolls = AugmentCatalog.DeserializeIntList(
-            battle.TryGetData<string>(Match3Keys.AugmentsSlotRerollsJson).value);
+            battle.TryGetData<string>(Match3Keys.AugmentsSlotRerollsJson, out var afterRerollsJson) ? afterRerollsJson : null);
 
         Assert.Equal(initialChoices[0], afterChoices[0]);
         Assert.NotEqual(initialChoices[1], afterChoices[1]);
@@ -292,7 +294,8 @@ public sealed class Match3SessionIntegrationTests
 
         // Pick opening augment so battle runs cleanly.
         battle.InvokeStrategy(Match3Keys.BattleStartActive);
-        var choices = AugmentCatalog.DeserializeStringList(battle.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson).value);
+        var choices = AugmentCatalog.DeserializeStringList(
+            battle.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson, out var choicesJson) ? choicesJson : null);
         battle.InvokeStrategy(Match3Keys.AugmentPickActive, JsonSerializer.Serialize(new AugmentPickRequest(choices[0])));
 
         // Simulate clearing Stage 1 -> triggers post-stage gold reward & opens Black Market Shop!
@@ -537,7 +540,7 @@ public sealed class Match3SessionIntegrationTests
     {
         var count = 0;
         foreach (var e in session.GetEntities())
-            if (!e.IsPendingKill && e.TryGetData<string>(Match3Keys.TileKind).value == "tile")
+            if (!e.IsPendingKill && e.TryGetData<string>(Match3Keys.TileKind, out var kind) && kind == "tile")
                 count++;
         return count;
     }

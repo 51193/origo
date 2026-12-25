@@ -36,9 +36,8 @@ public class SaveAndSwitchForegroundTests
         Assert.True(fs.FileExists("root/current/progress.json"));
         Assert.True(fs.FileExists("root/current/progress_state_machines.json"));
 
-        var (found, topology) = ctx.StateFacet.ProgressBlackboard!
-            .TryGet<string>(WellKnownKeys.SessionTopology);
-        Assert.True(found);
+        Assert.True(ctx.StateFacet.ProgressBlackboard!
+            .TryGet<string>(WellKnownKeys.SessionTopology, out var topology));
         Assert.Contains("bg1=bg_level=true", topology);
         Assert.Contains("__foreground__=test_level=false", topology);
     }
@@ -58,9 +57,8 @@ public class SaveAndSwitchForegroundTests
         ctx.Save.RequestSwitchForegroundLevel("other");
         ctx.FlushFrame();
 
-        var (found, topology) = progressRun.ProgressBlackboard
-            .TryGet<string>(WellKnownKeys.SessionTopology);
-        Assert.True(found);
+        Assert.True(progressRun.ProgressBlackboard
+            .TryGet<string>(WellKnownKeys.SessionTopology, out var topology));
         Assert.Contains("__foreground__=other=false", topology);
         Assert.Contains("bg1=bg_level=true", topology);
     }
@@ -79,9 +77,8 @@ public class SaveAndSwitchForegroundTests
         ctx.Save.RequestSwitchForegroundLevel("other");
         ctx.FlushFrame();
 
-        var (found, topology) = progressRun.ProgressBlackboard
-            .TryGet<string>(WellKnownKeys.SessionTopology);
-        Assert.True(found);
+        Assert.True(progressRun.ProgressBlackboard
+            .TryGet<string>(WellKnownKeys.SessionTopology, out var topology));
         Assert.Matches("^__foreground__=other=false$", topology);
     }
 
@@ -101,9 +98,8 @@ public class SaveAndSwitchForegroundTests
         ctx.Save.RequestSwitchForegroundLevel("new_fg");
         ctx.FlushFrame();
 
-        var (found, topology) = progressRun.ProgressBlackboard
-            .TryGet<string>(WellKnownKeys.SessionTopology);
-        Assert.True(found);
+        Assert.True(progressRun.ProgressBlackboard
+            .TryGet<string>(WellKnownKeys.SessionTopology, out var topology));
         Assert.Contains("__foreground__=new_fg=false", topology);
         Assert.Contains("sim1=sim_level=true", topology);
         Assert.Contains("sim2=other_sim=false", topology);
@@ -133,9 +129,8 @@ public class SaveAndSwitchForegroundTests
         Assert.Contains(old.GetEntities(), entity => entity.Name == "OldForegroundEntity");
         Assert.DoesNotContain(old.GetEntities(), entity => entity.Name == "BackgroundEntity");
         Assert.Equal("game", ctx.Runtime.SessionManager.ForegroundSession!.LevelId);
-        var (found, topology) = ctx.EnsureProgressRun().ProgressBlackboard
-            .TryGet<string>(WellKnownKeys.SessionTopology);
-        Assert.True(found);
+        Assert.True(ctx.EnsureProgressRun().ProgressBlackboard
+            .TryGet<string>(WellKnownKeys.SessionTopology, out var topology));
         Assert.Contains("__foreground__=game=false", topology);
         Assert.Contains("test_level=test_level=true", topology);
     }
@@ -205,9 +200,8 @@ public class SaveAndSwitchForegroundTests
         ctx.Save.RequestSwitchForegroundLevel("game");
         ctx.FlushFrame();
 
-        var (found, topology) = ctx.EnsureProgressRun().ProgressBlackboard
-            .TryGet<string>(WellKnownKeys.SessionTopology);
-        Assert.True(found);
+        Assert.True(ctx.EnsureProgressRun().ProgressBlackboard
+            .TryGet<string>(WellKnownKeys.SessionTopology, out var topology));
         Assert.NotNull(topology);
 
         var activeLevel = SessionTopologyCodec.ExtractForegroundLevelId(topology);
@@ -249,8 +243,7 @@ public class SaveAndSwitchForegroundTests
         var entities = fg.GetEntities();
         Assert.Equal(2, entities.Count);
 
-        var (found, val) = fg.SessionBlackboard.TryGet<string>("round_key");
-        Assert.True(found);
+        Assert.True(fg.SessionBlackboard.TryGet<string>("round_key", out var val));
         Assert.Equal("round_value", val);
 
         var restoredBg = ctx.Runtime.SessionManager.TryGet("bg");
@@ -335,8 +328,7 @@ public class SaveAndSwitchForegroundTests
         Assert.Single(entities);
         Assert.Equal("QueueEntity", entities.First().Name);
 
-        var (found, val) = fg.SessionBlackboard.TryGet<int>("queue_val");
-        Assert.True(found);
+        Assert.True(fg.SessionBlackboard.TryGet<int>("queue_val", out var val));
         Assert.Equal(123, val);
     }
 
@@ -407,9 +399,8 @@ public class SaveAndSwitchForegroundTests
         ctx.Save.RequestSwitchForegroundLevel("new");
         ctx.FlushFrame();
 
-        var (found, topology) = ctx.EnsureProgressRun().ProgressBlackboard
-            .TryGet<string>(WellKnownKeys.SessionTopology);
-        Assert.True(found);
+        Assert.True(ctx.EnsureProgressRun().ProgressBlackboard
+            .TryGet<string>(WellKnownKeys.SessionTopology, out var topology));
         Assert.Contains("ticker=tick_level=true", topology);
         Assert.Contains("noticker=no_tick=false", topology);
     }
@@ -478,8 +469,7 @@ public class SaveAndSwitchForegroundTests
         Assert.Equal("empty_game", fg.LevelId);
         Assert.Empty(fg.GetEntities());
 
-        var (found, val) = fg.SessionBlackboard.TryGet<string>("note");
-        Assert.True(found);
+        Assert.True(fg.SessionBlackboard.TryGet<string>("note", out var val));
         Assert.Equal("empty", val);
     }
 
@@ -629,8 +619,7 @@ public class SaveAndSwitchForegroundTests
         Assert.Single(entities);
         Assert.Equal("SameEntity", entities.First().Name);
 
-        var (found, val) = fg.SessionBlackboard.TryGet<int>("same_level_data");
-        Assert.True(found);
+        Assert.True(fg.SessionBlackboard.TryGet<int>("same_level_data", out var val));
         Assert.Equal(42, val);
     }
 
@@ -708,12 +697,10 @@ public class SaveAndSwitchForegroundTests
         Assert.Single(entities);
         Assert.Equal("PreservedEntity", entities.First().Name);
 
-        var (foundInt, intVal) = fg.SessionBlackboard.TryGet<int>("preserved_int");
-        Assert.True(foundInt);
+        Assert.True(fg.SessionBlackboard.TryGet<int>("preserved_int", out var intVal));
         Assert.Equal(123, intVal);
 
-        var (foundStr, strVal) = fg.SessionBlackboard.TryGet<string>("preserved_str");
-        Assert.True(foundStr);
+        Assert.True(fg.SessionBlackboard.TryGet<string>("preserved_str", out var strVal));
         Assert.Equal("data", strVal);
     }
 
@@ -739,8 +726,7 @@ public class SaveAndSwitchForegroundTests
         for (var i = 0; i < EntityCount; i++)
             Assert.NotNull(fg.FindByName($"Entity_{i:D3}"));
 
-        var (found, val) = fg.SessionBlackboard.TryGet<int>("count");
-        Assert.True(found);
+        Assert.True(fg.SessionBlackboard.TryGet<int>("count", out var val));
         Assert.Equal(EntityCount, val);
     }
 
@@ -785,8 +771,7 @@ public class SaveAndSwitchForegroundTests
         Assert.Single(alive.GetEntities());
         Assert.Equal("SurvivorEntity", alive.GetEntities().First().Name);
 
-        var (found, val) = alive.SessionBlackboard.TryGet<int>("survivor_data");
-        Assert.True(found);
+        Assert.True(alive.SessionBlackboard.TryGet<int>("survivor_data", out var val));
         Assert.Equal(999, val);
     }
 
@@ -803,9 +788,8 @@ public class SaveAndSwitchForegroundTests
         ctx.Save.RequestSwitchForegroundLevel("game");
         ctx.FlushFrame();
 
-        var (found, topology) = progressRun.ProgressBlackboard
-            .TryGet<string>(WellKnownKeys.SessionTopology);
-        Assert.True(found);
+        Assert.True(progressRun.ProgressBlackboard
+            .TryGet<string>(WellKnownKeys.SessionTopology, out var topology));
         Assert.Contains("__foreground__=game=false", topology);
         Assert.Contains("survivor=other_level=false", topology);
         Assert.DoesNotContain("target=game", topology);
@@ -839,11 +823,10 @@ public class SaveAndSwitchForegroundTests
         Assert.Single(entities);
         Assert.Equal("TargetEntity", entities.First().Name);
 
-        var (found, val) = fg.SessionBlackboard.TryGet<string>("target_data");
-        Assert.True(found);
+        Assert.True(fg.SessionBlackboard.TryGet<string>("target_data", out var val));
         Assert.Equal("from_bg", val);
 
-        Assert.False(fg.SessionBlackboard.TryGet<string>("old_fg_data").found);
+        Assert.False(fg.SessionBlackboard.TryGet<string>("old_fg_data", out _));
     }
 
     [Fact]
@@ -892,12 +875,10 @@ public class SaveAndSwitchForegroundTests
         Assert.Contains(entities, e => e.Name == "TargetEntity1");
         Assert.Contains(entities, e => e.Name == "TargetEntity2");
 
-        var (foundBg, bgVal) = fg.SessionBlackboard.TryGet<string>("bg_key");
-        Assert.True(foundBg);
+        Assert.True(fg.SessionBlackboard.TryGet<string>("bg_key", out var bgVal));
         Assert.Equal("bg_value", bgVal);
 
-        var (foundFg, fgVal) = fg.SessionBlackboard.TryGet<string>("fg_key");
-        Assert.False(foundFg);
+        Assert.False(fg.SessionBlackboard.TryGet<string>("fg_key", out var fgVal));
 
         ctx.Save.RequestSaveGame("roundtrip");
         ctx.FlushFrame();
@@ -915,8 +896,7 @@ public class SaveAndSwitchForegroundTests
         var restoredEntities = restoredFg.GetEntities();
         Assert.Equal(2, restoredEntities.Count);
 
-        var (rfBg, rvBg) = restoredFg.SessionBlackboard.TryGet<string>("bg_key");
-        Assert.True(rfBg);
+        Assert.True(restoredFg.SessionBlackboard.TryGet<string>("bg_key", out var rvBg));
         Assert.Equal("bg_value", rvBg);
     }
 
@@ -942,8 +922,7 @@ public class SaveAndSwitchForegroundTests
         Assert.Single(entities);
         Assert.Equal("DeferredEntity", entities.First().Name);
 
-        var (found, val) = fg.SessionBlackboard.TryGet<int>("deferred_key");
-        Assert.True(found);
+        Assert.True(fg.SessionBlackboard.TryGet<int>("deferred_key", out var val));
         Assert.Equal(55, val);
     }
 
@@ -967,7 +946,8 @@ public class SaveAndSwitchForegroundTests
         var fgA = (SessionRun?)progressRun.SessionManager.ForegroundSession;
         Assert.NotNull(fgA);
         Assert.Equal("level_a", fgA.LevelId);
-        Assert.Equal("a", fgA.SessionBlackboard.TryGet<string>("which").value);
+        Assert.True(fgA.SessionBlackboard.TryGet<string>("which", out var whichA));
+        Assert.Equal("a", whichA);
         Assert.Null(ctx.Runtime.SessionManager.TryGet("bg1"));
         Assert.NotNull(ctx.Runtime.SessionManager.TryGet("bg2"));
 
@@ -976,7 +956,8 @@ public class SaveAndSwitchForegroundTests
         var fgB = (SessionRun?)progressRun.SessionManager.ForegroundSession;
         Assert.NotNull(fgB);
         Assert.Equal("level_b", fgB.LevelId);
-        Assert.Equal("b", fgB.SessionBlackboard.TryGet<string>("which").value);
+        Assert.True(fgB.SessionBlackboard.TryGet<string>("which", out var whichB));
+        Assert.Equal("b", whichB);
         Assert.Null(ctx.Runtime.SessionManager.TryGet("bg2"));
     }
 }

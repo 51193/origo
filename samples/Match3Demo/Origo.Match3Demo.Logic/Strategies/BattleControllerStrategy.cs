@@ -51,12 +51,12 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(ctx);
 
-        if (!entity.TryGetData<bool>(Match3Keys.BattleStarted).value ||
-            entity.TryGetData<bool>(Match3Keys.BattlePaused).value)
+        if (!BattleDataReader.ReadBool(entity, Match3Keys.BattleStarted) ||
+            BattleDataReader.ReadBool(entity, Match3Keys.BattlePaused))
             return;
 
-        if (entity.TryGetData<bool>(Match3Keys.BattleGameOver).value ||
-            entity.TryGetData<bool>(Match3Keys.BattleVictory).value)
+        if (BattleDataReader.ReadBool(entity, Match3Keys.BattleGameOver) ||
+            BattleDataReader.ReadBool(entity, Match3Keys.BattleVictory))
             return;
 
         // Pause battlefield while Hextech Augment draft or Black Market Shop is open.
@@ -65,12 +65,12 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
 
         var dt = (float)Math.Clamp(delta, 0.0, 0.1);
         var board = entity.OwningSession.FindByName(Match3Keys.BoardEntityName);
-        var owned = AugmentCatalog.DeserializeStringList(entity.TryGetData<string>(Match3Keys.AugmentsOwnedJson).value);
-        var skills = AugmentCatalog.DeserializeActiveSkills(entity.TryGetData<string>(Match3Keys.AugmentsActiveSkillsJson).value);
+        var owned = AugmentCatalog.DeserializeStringList(BattleDataReader.ReadString(entity, Match3Keys.AugmentsOwnedJson));
+        var skills = AugmentCatalog.DeserializeActiveSkills(BattleDataReader.ReadString(entity, Match3Keys.AugmentsActiveSkillsJson));
         var stats = AugmentCatalog.EvaluateStats(owned);
-        var weapons = ArsenalCatalog.DeserializeWeapons(entity.TryGetData<string>(Match3Keys.BattleWeaponsJson).value);
-        var accessories = AugmentCatalog.DeserializeStringList(entity.TryGetData<string>(Match3Keys.BattleAccessoriesJson).value);
-        var mercs = ArsenalCatalog.DeserializeMercenaries(entity.TryGetData<string>(Match3Keys.BattleMercenariesJson).value);
+        var weapons = ArsenalCatalog.DeserializeWeapons(BattleDataReader.ReadString(entity, Match3Keys.BattleWeaponsJson));
+        var accessories = AugmentCatalog.DeserializeStringList(BattleDataReader.ReadString(entity, Match3Keys.BattleAccessoriesJson));
+        var mercs = ArsenalCatalog.DeserializeMercenaries(BattleDataReader.ReadString(entity, Match3Keys.BattleMercenariesJson));
 
         // Tick active skill cooldowns & freeze timer.
         var skillsDirty = false;
@@ -83,27 +83,27 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             }
         }
 
-        var freezeTimer = Math.Max(0f, entity.TryGetData<float>(Match3Keys.AugmentsFreezeTimer).value - dt);
+        var freezeTimer = Math.Max(0f, BattleDataReader.ReadFloat(entity, Match3Keys.AugmentsFreezeTimer) - dt);
         entity.SetData(Match3Keys.AugmentsFreezeTimer, freezeTimer);
         if (freezeTimer <= 0f)
             entity.SetData(Match3Keys.AugmentsFreezeDamageMult, 1f);
 
-        var ascension = Match3Balance.ClampAscension(entity.TryGetData<int>(Match3Keys.BattleAscension).value);
+        var ascension = Match3Balance.ClampAscension(BattleDataReader.ReadInt(entity, Match3Keys.BattleAscension));
         var ascProfile = Match3Balance.GetProfile(ascension);
-        var stageForClock = Math.Max(1, entity.TryGetData<int>(Match3Keys.BattleStage).value);
+        var stageForClock = Math.Max(1, BattleDataReader.ReadInt(entity, Match3Keys.BattleStage));
         var emitHeartbeat = Match3Telemetry.TickBattleClock(dt, stageForClock, ascension, out var stageElapsed);
 
-        var enemies = BattleRules.DeserializeEnemies(entity.TryGetData<string>(Match3Keys.BattleEnemiesJson).value);
+        var enemies = BattleRules.DeserializeEnemies(BattleDataReader.ReadString(entity, Match3Keys.BattleEnemiesJson));
         BattleRules.TickBossDpsBuckets(enemies, dt);
-        var kills = entity.TryGetData<int>(Match3Keys.BattleKills).value;
-        var stage = Math.Max(1, entity.TryGetData<int>(Match3Keys.BattleStage).value);
-        var stageKills = entity.TryGetData<int>(Match3Keys.BattleStageKills).value;
-        var stageQuota = Math.Max(1, entity.TryGetData<int>(Match3Keys.BattleStageQuota).value);
-        var stageSpawned = entity.TryGetData<int>(Match3Keys.BattleStageSpawned).value;
-        var bossSpawned = entity.TryGetData<bool>(Match3Keys.BattleStageBossSpawned).value;
-        var nextId = Math.Max(1, entity.TryGetData<int>(Match3Keys.BattleNextEnemyId).value);
-        var spawnTimer = entity.TryGetData<float>(Match3Keys.BattleSpawnTimer).value;
-        var lastBoardScore = entity.TryGetData<int>(Match3Keys.BattleLastBoardScore).value;
+        var kills = BattleDataReader.ReadInt(entity, Match3Keys.BattleKills);
+        var stage = Math.Max(1, BattleDataReader.ReadInt(entity, Match3Keys.BattleStage));
+        var stageKills = BattleDataReader.ReadInt(entity, Match3Keys.BattleStageKills);
+        var stageQuota = Math.Max(1, BattleDataReader.ReadInt(entity, Match3Keys.BattleStageQuota));
+        var stageSpawned = BattleDataReader.ReadInt(entity, Match3Keys.BattleStageSpawned);
+        var bossSpawned = BattleDataReader.ReadBool(entity, Match3Keys.BattleStageBossSpawned);
+        var nextId = Math.Max(1, BattleDataReader.ReadInt(entity, Match3Keys.BattleNextEnemyId));
+        var spawnTimer = BattleDataReader.ReadFloat(entity, Match3Keys.BattleSpawnTimer);
+        var lastBoardScore = BattleDataReader.ReadInt(entity, Match3Keys.BattleLastBoardScore);
         var vfxCues = new List<BattleVfxCue>();
 
         // Accessory passive modifiers
@@ -114,7 +114,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         var accKnockbackMult = accessories.Contains("forged_anvil") ? 1.30f : 1.0f;
 
         // 1. Convert Match-3 score increments into multi-weapon 2D attacks!
-        var boardScore = board?.TryGetData<int>(Match3Keys.BoardScore).value ?? lastBoardScore;
+        var boardScore = BattleDataReader.ReadInt(board, Match3Keys.BoardScore, lastBoardScore);
         if (boardScore < lastBoardScore)
         {
             lastBoardScore = boardScore;
@@ -125,22 +125,22 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             var deltaScore = boardScore - lastBoardScore;
             entity.SetData(Match3Keys.BattleLastBoardScore, boardScore);
 
-            var combo = Math.Max(1, board?.TryGetData<int>(Match3Keys.BoardCombo).value ?? 1);
-            var clearCount = Math.Max(3, board?.TryGetData<int>(Match3Keys.BoardLastClearCount).value ?? 3);
-            var matchNormX = board?.TryGetData<float>(Match3Keys.BoardLastClearNormX).value ?? 0f;
-            var matchNormY = board?.TryGetData<float>(Match3Keys.BoardLastClearNormY).value ?? 0f;
-            var colorCounts = ParseColorCounts(board?.TryGetData<string>(Match3Keys.BoardLastClearedColors).value);
-            var waveIndex = board?.TryGetData<int>(Match3Keys.BoardLastDispatchedWaveIndex).value ?? 0;
+            var combo = Math.Max(1, BattleDataReader.ReadInt(board, Match3Keys.BoardCombo, 1));
+            var clearCount = Math.Max(3, BattleDataReader.ReadInt(board, Match3Keys.BoardLastClearCount, 3));
+            var matchNormX = BattleDataReader.ReadFloat(board, Match3Keys.BoardLastClearNormX, 0f);
+            var matchNormY = BattleDataReader.ReadFloat(board, Match3Keys.BoardLastClearNormY, 0f);
+            var colorCounts = ParseColorCounts(BattleDataReader.ReadString(board, Match3Keys.BoardLastClearedColors));
+            var waveIndex = BattleDataReader.ReadInt(board, Match3Keys.BoardLastDispatchedWaveIndex, 0);
             var isFirstWaveInLayer = waveIndex <= 0;
             var layerWeight = Match3Balance.ComputeCascadeLayerWeight(combo);
-            var boardColors = board?.TryGetData<int>(Match3Keys.BoardColorCount).value ?? Match3Keys.DefaultColorCount;
+            var boardColors = BattleDataReader.ReadInt(board, Match3Keys.BoardColorCount, Match3Keys.DefaultColorCount);
             var fourColorSynergy = boardColors <= 4 && (combo >= 3 || clearCount >= 4);
 
             if (isFirstWaveInLayer)
                 entity.SetData(Match3Keys.BattleLayerMercMask, 0);
 
             var rawDamage = BattleRules.ScoreDeltaToDamage(deltaScore);
-            var freezeDmgMult = entity.TryGetData<float>(Match3Keys.AugmentsFreezeDamageMult).value;
+            var freezeDmgMult = BattleDataReader.ReadFloat(entity, Match3Keys.AugmentsFreezeDamageMult);
             var totalCritChance = stats.CritChance + accCritBonus;
             var isCrit = false;
             if (totalCritChance > 0f)
@@ -163,17 +163,17 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                 skillsDirty = true;
             }
 
-            var layerMask = entity.TryGetData<int>(Match3Keys.BattleLayerMercMask).value;
+            var layerMask = BattleDataReader.ReadInt(entity, Match3Keys.BattleLayerMercMask);
             const int topazLayerBit = 1 << 30;
             if (stats.TopazGoldPerClear > 0 && colorCounts[3] > 0 && (layerMask & topazLayerBit) == 0)
             {
                 layerMask |= topazLayerBit;
-                var stageTopaz = entity.TryGetData<int>(Match3Keys.BattleStageTopazGoldEarned).value;
+                var stageTopaz = BattleDataReader.ReadInt(entity, Match3Keys.BattleStageTopazGoldEarned);
                 var allowance = Math.Max(0, Match3Balance.TopazGoldStageCap - stageTopaz);
                 var grant = Math.Min(allowance, stats.TopazGoldPerClear);
                 if (grant > 0)
                 {
-                    entity.SetData(Match3Keys.BattleGold, entity.TryGetData<int>(Match3Keys.BattleGold).value + grant);
+                    entity.SetData(Match3Keys.BattleGold, BattleDataReader.ReadInt(entity, Match3Keys.BattleGold) + grant);
                     entity.SetData(Match3Keys.BattleStageTopazGoldEarned, stageTopaz + grant);
                 }
             }
@@ -250,7 +250,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             // Prismatic God-Weapon: Spear of Longinus (counts once per cascade layer to avoid BFS wave spamming!)
             if (isFirstWaveInLayer && stats.HasLonginusSpear && enemies.Count > 0)
             {
-                var longinusCnt = entity.TryGetData<int>(Match3Keys.BattleLonginusCounter).value + 1;
+                var longinusCnt = BattleDataReader.ReadInt(entity, Match3Keys.BattleLonginusCounter) + 1;
                 if (longinusCnt >= 3)
                 {
                     longinusCnt = 0;
@@ -278,12 +278,12 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             // Astral Meteor augment
             if (stats.StarMeteorEnabled)
             {
-                var meteorAcc = entity.TryGetData<int>(Match3Keys.BattleMeteorCounter).value + damage;
+                var meteorAcc = BattleDataReader.ReadInt(entity, Match3Keys.BattleMeteorCounter) + damage;
                 while (meteorAcc >= 900)
                 {
                     meteorAcc -= 900;
                     newKills += BattleRules.ApplyAoeDamage(enemies, 140);
-                    entity.SetData(Match3Keys.BattleMeteorSeq, entity.TryGetData<int>(Match3Keys.BattleMeteorSeq).value + 1);
+                    entity.SetData(Match3Keys.BattleMeteorSeq, BattleDataReader.ReadInt(entity, Match3Keys.BattleMeteorSeq) + 1);
                 }
 
                 entity.SetData(Match3Keys.BattleMeteorCounter, meteorAcc);
@@ -292,7 +292,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             // I1: Volatile Harvest has a 55% chance to forge at most 1 Line special per qualifying kill-move.
             if (newKills > 0 && stats.KillForgesSpecial && board is not null &&
                 Match3Balance.AllowKillForgeForCombo(combo) &&
-                !board.TryGetData<bool>(Match3Keys.BoardKillForgeUsed).value)
+                !BattleDataReader.ReadBool(board, Match3Keys.BoardKillForgeUsed))
             {
                 board.SetData(Match3Keys.BoardKillForgeUsed, true);
                 if (BoardRng.NextInt(entity.OwningSession.SessionBlackboard, 100) < Match3Balance.KillForgeSpecialChancePct)
@@ -300,7 +300,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             }
 
             if (combo >= 4 && stats.Combo4ForgesSpecials && board is not null &&
-                !board.TryGetData<bool>(Match3Keys.BoardPerpetualUsed).value)
+                !BattleDataReader.ReadBool(board, Match3Keys.BoardPerpetualUsed))
             {
                 board.SetData(Match3Keys.BoardPerpetualUsed, true);
                 ForgeRandomSpecialsOnBoard(board, 1, allowBomb: true);
@@ -318,8 +318,8 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                 entity.SetData(Match3Keys.AugmentsFreezeTimer, freezeTimer);
             }
 
-            var totalDamage = entity.TryGetData<int>(Match3Keys.BattleTotalDamage).value + damage;
-            var attackSeq = entity.TryGetData<int>(Match3Keys.BattleLastAttackSeq).value + 1;
+            var totalDamage = BattleDataReader.ReadInt(entity, Match3Keys.BattleTotalDamage) + damage;
+            var attackSeq = BattleDataReader.ReadInt(entity, Match3Keys.BattleLastAttackSeq) + 1;
             entity.SetData(Match3Keys.BattleTotalDamage, totalDamage);
             entity.SetData(Match3Keys.BattleLastAttackDamage, damage);
             entity.SetData(Match3Keys.BattleLastAttackSeq, attackSeq);
@@ -385,7 +385,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         // 3. Prismatic God-Weapon: Eclipse Watch periodic freeze & shockwave!
         if (stats.HasEclipseWatch)
         {
-            var eTimer = entity.TryGetData<float>(Match3Keys.BattleEclipseTimer).value + dt;
+            var eTimer = BattleDataReader.ReadFloat(entity, Match3Keys.BattleEclipseTimer) + dt;
             if (eTimer >= Match3Balance.EclipseWatchIntervalSeconds)
             {
                 eTimer = 0f;
@@ -402,11 +402,11 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
 
         // 4. Advance surviving enemies on 2D plane & resolve Sanctum Shield breaches!
         //    I3: Chrono Cascade applies a 75% time slow (0.25x), and Bosses retain partial freeze resilience.
-        var boardPhase = board?.TryGetData<string>(Match3Keys.BoardPhase).value ?? Match3Keys.PhaseReady;
+        var boardPhase = BattleDataReader.ReadString(board, Match3Keys.BoardPhase, Match3Keys.PhaseReady);
         var timeDilated = stats.TimeDilation &&
             (boardPhase == Match3Keys.PhaseClearing || boardPhase == Match3Keys.PhaseFalling);
         var dilationMult = timeDilated ? Match3Balance.TimeDilationEnemySpeedFactor : 1f;
-        var isStasisFreeze = freezeTimer > 0f && entity.TryGetData<float>(Match3Keys.AugmentsFreezeDamageMult).value > 1.05f;
+        var isStasisFreeze = freezeTimer > 0f && BattleDataReader.ReadFloat(entity, Match3Keys.AugmentsFreezeDamageMult) > 1.05f;
         var normalSpeedMult = freezeTimer > 0f ? 0f : stats.EnemySpeedMultiplier * dilationMult;
         var bossSpeedMult = freezeTimer > 0f
             ? (isStasisFreeze ? Match3Balance.BossStasisSpeedFactor : ascProfile.BossFreezeSpeedFactor) * stats.EnemySpeedMultiplier * dilationMult
@@ -417,7 +417,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             var breached = BattleRules.AdvanceEnemies(enemies, dt, normalSpeedMult, bossSpeedMult, scarletFrenzy: ascProfile.ScarletFrenzyNearSanctum);
             if (breached)
             {
-                var sanctumHp = entity.TryGetData<int>(Match3Keys.BattleSanctumHp).value;
+                var sanctumHp = BattleDataReader.ReadInt(entity, Match3Keys.BattleSanctumHp);
                 var hpLoss = 0;
                 var bossBreached = false;
                 for (var i = enemies.Count - 1; i >= 0; i--)
@@ -441,12 +441,12 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                 sanctumHp = Math.Max(0, sanctumHp - hpLoss);
                 entity.SetData(Match3Keys.BattleSanctumHp, sanctumHp);
                 entity.SetData(Match3Keys.BattleStageTookHit, true);
-                entity.SetData(Match3Keys.BattleSanctumHitSeq, entity.TryGetData<int>(Match3Keys.BattleSanctumHitSeq).value + 1);
+                entity.SetData(Match3Keys.BattleSanctumHitSeq, BattleDataReader.ReadInt(entity, Match3Keys.BattleSanctumHitSeq) + 1);
 
                 var lastStandTriggered = false;
                 if (sanctumHp <= 0)
                 {
-                    if (stats.HasLastStand && !entity.TryGetData<bool>(Match3Keys.AugmentsLastStandUsed).value)
+                    if (stats.HasLastStand && !BattleDataReader.ReadBool(entity, Match3Keys.AugmentsLastStandUsed))
                     {
                         lastStandTriggered = true;
                         entity.SetData(Match3Keys.AugmentsLastStandUsed, true);
@@ -472,9 +472,9 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                                 ["outcome"] = "gameover",
                                 ["score"] = boardScore,
                                 ["kills"] = kills,
-                                ["total_damage"] = entity.TryGetData<int>(Match3Keys.BattleTotalDamage).value,
+                                ["total_damage"] = BattleDataReader.ReadInt(entity, Match3Keys.BattleTotalDamage),
                                 ["sanctum_hp"] = 0,
-                                ["gold"] = entity.TryGetData<int>(Match3Keys.BattleGold).value,
+                                ["gold"] = BattleDataReader.ReadInt(entity, Match3Keys.BattleGold),
                                 ["augments_count"] = owned.Count
                             }, stage);
                         }
@@ -506,7 +506,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             // Tick Hex Banshee / Boss curse timers to lock random board gems (only while unfrozen).
             if (freezeTimer <= 0f && board is not null)
             {
-                var boardSize = board.TryGetData<int>(Match3Keys.BoardWidth).value;
+                var boardSize = BattleDataReader.ReadInt(board, Match3Keys.BoardWidth);
                 var maxLocked = Match3Balance.ComputeMaxLockedTiles(ascension, boardSize > 0 ? boardSize : Match3Keys.DefaultWidth);
                 var curseCast = false;
                 foreach (var enemy in enemies)
@@ -524,7 +524,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
 
                 if (curseCast)
                 {
-                    entity.SetData(Match3Keys.BattleCurseCastSeq, entity.TryGetData<int>(Match3Keys.BattleCurseCastSeq).value + 1);
+                    entity.SetData(Match3Keys.BattleCurseCastSeq, BattleDataReader.ReadInt(entity, Match3Keys.BattleCurseCastSeq) + 1);
                     if (Match3Telemetry.HasListeners)
                         Match3Telemetry.Emit("battle_curse_cast", new Dictionary<string, object?> { ["locked_tiles"] = CountLockedTiles(board) }, stage);
                 }
@@ -534,14 +534,14 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         // 4b. A10: Mid-stage Bloodstone corruption (up to 2 spawns per stage at 25% & 60% kill progress; cap 3 alive).
         if (ascProfile.BloodstoneCorruption && board is not null && stageQuota > 0)
         {
-            var bsSpawned = entity.TryGetData<int>(Match3Keys.BattleStageBloodstonesSpawned).value;
+            var bsSpawned = BattleDataReader.ReadInt(entity, Match3Keys.BattleStageBloodstonesSpawned);
             var targetSpawns = (stageKills * 100 >= stageQuota * 60) ? 2 : (stageKills * 100 >= stageQuota * 25 ? 1 : 0);
             if (bsSpawned < targetSpawns && CountBloodstones(board) < 3)
             {
                 if (SpawnBloodstoneOnRandomTile(board))
                 {
                     entity.SetData(Match3Keys.BattleStageBloodstonesSpawned, bsSpawned + 1);
-                    entity.SetData(Match3Keys.BattleCurseCastSeq, entity.TryGetData<int>(Match3Keys.BattleCurseCastSeq).value + 1);
+                    entity.SetData(Match3Keys.BattleCurseCastSeq, BattleDataReader.ReadInt(entity, Match3Keys.BattleCurseCastSeq) + 1);
                 }
             }
         }
@@ -556,7 +556,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                     continue;
 
                 boss.Phase2Triggered = true;
-                entity.SetData(Match3Keys.BattleBossPhase2Seq, entity.TryGetData<int>(Match3Keys.BattleBossPhase2Seq).value + 1);
+                entity.SetData(Match3Keys.BattleBossPhase2Seq, BattleDataReader.ReadInt(entity, Match3Keys.BattleBossPhase2Seq) + 1);
                 vfxCues.Add(new BattleVfxCue { Kind = "boss_phase2", FromX = boss.PosX, FromY = boss.PosY, ToX = 0f, ToY = 0f, Radius = 2.6f, Evolved = true });
 
                 switch (boss.BossVariant)
@@ -578,9 +578,9 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                         phase2Added.Add(BattleRules.CreateEnemy(nextId++, stage, ascension: ascension, kindOverride: BattleEnemyKind.Banshee));
                         if (board is not null)
                         {
-                            var bSize = Math.Max(Match3Keys.DefaultWidth, board.TryGetData<int>(Match3Keys.BoardWidth).value);
+                            var bSize = Math.Max(Match3Keys.DefaultWidth, BattleDataReader.ReadInt(board, Match3Keys.BoardWidth));
                             if (ApplyCurseLockToRandomTile(board, Match3Balance.ComputeMaxLockedTiles(ascension, bSize), ascProfile.CurseSealLayers))
-                                entity.SetData(Match3Keys.BattleCurseCastSeq, entity.TryGetData<int>(Match3Keys.BattleCurseCastSeq).value + 1);
+                                entity.SetData(Match3Keys.BattleCurseCastSeq, BattleDataReader.ReadInt(entity, Match3Keys.BattleCurseCastSeq) + 1);
                         }
                         break;
 
@@ -593,9 +593,9 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                             phase2Added.Add(BattleRules.CreateEnemy(nextId++, stage, ascension: ascension, kindOverride: BattleEnemyKind.Goblin));
                         if (board is not null)
                         {
-                            var bSize = Math.Max(Match3Keys.DefaultWidth, board.TryGetData<int>(Match3Keys.BoardWidth).value);
+                            var bSize = Math.Max(Match3Keys.DefaultWidth, BattleDataReader.ReadInt(board, Match3Keys.BoardWidth));
                             if (ApplyCurseLockToRandomTile(board, Match3Balance.ComputeMaxLockedTiles(ascension, bSize), ascProfile.CurseSealLayers))
-                                entity.SetData(Match3Keys.BattleCurseCastSeq, entity.TryGetData<int>(Match3Keys.BattleCurseCastSeq).value + 1);
+                                entity.SetData(Match3Keys.BattleCurseCastSeq, BattleDataReader.ReadInt(entity, Match3Keys.BattleCurseCastSeq) + 1);
                         }
                         break;
                 }
@@ -630,10 +630,10 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         }
         else if (ascProfile.FinalDoubleLordTrial &&
                  stage == Match3Keys.BattleCampaignMaxStage &&
-                 !entity.TryGetData<bool>(Match3Keys.BattleEndless).value &&
+                 !BattleDataReader.ReadBool(entity, Match3Keys.BattleEndless) &&
                  stageSpawned >= stageQuota &&
                  bossSpawned &&
-                 !entity.TryGetData<bool>(Match3Keys.BattleStageEncoreSpawned).value &&
+                 !BattleDataReader.ReadBool(entity, Match3Keys.BattleStageEncoreSpawned) &&
                  !enemies.Exists(static e => e.IsBoss))
         {
             // A15 Final Blood Eclipse: Double-Lord Endgame Trial (Archbishop + Progenitor Dracula Encore)!
@@ -674,9 +674,9 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                 ["freeze_timer"] = Math.Round(freezeTimer, 2),
                 ["time_dilated"] = timeDilated,
                 ["board_phase"] = boardPhase,
-                ["sanctum_hp"] = entity.TryGetData<int>(Match3Keys.BattleSanctumHp).value,
-                ["sanctum_max_hp"] = entity.TryGetData<int>(Match3Keys.BattleSanctumMaxHp).value,
-                ["gold"] = entity.TryGetData<int>(Match3Keys.BattleGold).value,
+                ["sanctum_hp"] = BattleDataReader.ReadInt(entity, Match3Keys.BattleSanctumHp),
+                ["sanctum_max_hp"] = BattleDataReader.ReadInt(entity, Match3Keys.BattleSanctumMaxHp),
+                ["gold"] = BattleDataReader.ReadInt(entity, Match3Keys.BattleGold),
                 ["locked_tiles"] = board is not null ? CountLockedTiles(board) : 0
             }, stage);
         }
@@ -694,12 +694,12 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         if (vfxCues.Count > 0)
         {
             entity.SetData(Match3Keys.BattleVfxEventsJson, BattleRules.SerializeVfxCues(vfxCues));
-            entity.SetData(Match3Keys.BattleVfxSeq, entity.TryGetData<int>(Match3Keys.BattleVfxSeq).value + 1);
+            entity.SetData(Match3Keys.BattleVfxSeq, BattleDataReader.ReadInt(entity, Match3Keys.BattleVfxSeq) + 1);
         }
 
         // 5b. Mouse-Only Ergonomic Smart Auto-Cast for Active Skills (enabled by default, toggleable via HUD button!)
         var autoCastEnabled = !entity.ContainsData(Match3Keys.BattleAutoCastSkills) ||
-            entity.TryGetData<bool>(Match3Keys.BattleAutoCastSkills).value;
+            BattleDataReader.ReadBool(entity, Match3Keys.BattleAutoCastSkills);
         if (autoCastEnabled && skills.Count > 0 && enemies.Count > 0 &&
             string.Equals(boardPhase, Match3Keys.PhaseReady, StringComparison.Ordinal))
         {
@@ -707,8 +707,8 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         }
 
         // 6. Check Stage Clear -> Wait for ALL Match-3 cascades, falling physics, and scoring to settle -> Open Black Market Shop!
-        var encoreRequired = ascProfile.FinalDoubleLordTrial && stage == Match3Keys.BattleCampaignMaxStage && !entity.TryGetData<bool>(Match3Keys.BattleEndless).value;
-        var encoreDone = !encoreRequired || entity.TryGetData<bool>(Match3Keys.BattleStageEncoreSpawned).value;
+        var encoreRequired = ascProfile.FinalDoubleLordTrial && stage == Match3Keys.BattleCampaignMaxStage && !BattleDataReader.ReadBool(entity, Match3Keys.BattleEndless);
+        var encoreDone = !encoreRequired || BattleDataReader.ReadBool(entity, Match3Keys.BattleStageEncoreSpawned);
         var stageCleared = stageSpawned >= stageQuota
             && (!BattleRules.IsBossStage(stage) || bossSpawned)
             && encoreDone
@@ -725,10 +725,10 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             }
 
             entity.SetData(Match3Keys.BattleStageClearPending, false);
-            var movesNow = board?.TryGetData<int>(Match3Keys.BoardMoves).value ?? 0;
+            var movesNow = BattleDataReader.ReadInt(board, Match3Keys.BoardMoves, 0);
             var (stageDuration, movesInStage) = Match3Telemetry.ConsumeStageClearMetrics(movesNow);
 
-            var endless = entity.TryGetData<bool>(Match3Keys.BattleEndless).value;
+            var endless = BattleDataReader.ReadBool(entity, Match3Keys.BattleEndless);
             if (stage >= Match3Keys.BattleCampaignMaxStage && !endless)
             {
                 if (Match3Telemetry.HasListeners)
@@ -738,9 +738,9 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                         ["stage_duration_s"] = Math.Round(stageDuration, 2),
                         ["moves_in_stage"] = movesInStage,
                         ["kills_in_stage"] = stageKills,
-                        ["took_hit"] = entity.TryGetData<bool>(Match3Keys.BattleStageTookHit).value,
-                        ["topaz_gold"] = entity.TryGetData<int>(Match3Keys.BattleStageTopazGoldEarned).value,
-                        ["total_gold"] = entity.TryGetData<int>(Match3Keys.BattleGold).value,
+                        ["took_hit"] = BattleDataReader.ReadBool(entity, Match3Keys.BattleStageTookHit),
+                        ["topaz_gold"] = BattleDataReader.ReadInt(entity, Match3Keys.BattleStageTopazGoldEarned),
+                        ["total_gold"] = BattleDataReader.ReadInt(entity, Match3Keys.BattleGold),
                         ["weapons"] = weapons.ConvertAll(static w => $"{w.Id}:L{w.Level}{(w.Evolved ? "E" : string.Empty)}"),
                         ["accessories"] = accessories,
                         ["mercs"] = mercs.ConvertAll(static m => $"{m.Id}:C{m.Copies}"),
@@ -751,16 +751,15 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                         ["outcome"] = "victory",
                         ["score"] = boardScore,
                         ["kills"] = kills,
-                        ["total_damage"] = entity.TryGetData<int>(Match3Keys.BattleTotalDamage).value,
-                        ["sanctum_hp"] = entity.TryGetData<int>(Match3Keys.BattleSanctumHp).value,
-                        ["gold"] = entity.TryGetData<int>(Match3Keys.BattleGold).value,
+                        ["total_damage"] = BattleDataReader.ReadInt(entity, Match3Keys.BattleTotalDamage),
+                        ["sanctum_hp"] = BattleDataReader.ReadInt(entity, Match3Keys.BattleSanctumHp),
+                        ["gold"] = BattleDataReader.ReadInt(entity, Match3Keys.BattleGold),
                         ["augments_count"] = owned.Count
                     }, stage);
                 }
 
                 entity.SetData(Match3Keys.BattleVictory, true);
-                var (hasPrevClear, prevClear) = ctx.SystemBlackboard.TryGet<int>(Match3Keys.SystemHighestClearedAscensionKey);
-                var highestCleared = hasPrevClear ? Math.Max(prevClear, ascension) : ascension;
+                var highestCleared = ctx.SystemBlackboard.TryGet<int>(Match3Keys.SystemHighestClearedAscensionKey, out var prevClear) ? Math.Max(prevClear, ascension) : ascension;
                 ctx.SystemBlackboard.SetValue(Match3Keys.SystemHighestClearedAscensionKey, highestCleared);
                 ctx.Logger.Log(LogLevel.Info, "Match3Battle", $"Campaign Victory! Cleared Stage {stage} on A{ascension} (kills={kills}).");
                 return;
@@ -864,9 +863,9 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                 kills += BattleRules.Apply2DAoeDamage(enemies, heavy.PosX, heavy.PosY, radius, damage, knockback, ascension: ascension, attackColor: color, evolvedExecute: evolvedExecute);
                 if (evolved)
                 {
-                    var hp = battle.TryGetData<int>(Match3Keys.BattleSanctumHp).value;
-                    var maxHp = battle.TryGetData<int>(Match3Keys.BattleSanctumMaxHp).value;
-                    var stageHeals = battle.TryGetData<int>(Match3Keys.BattleStageScytheHeals).value;
+                    var hp = BattleDataReader.ReadInt(battle, Match3Keys.BattleSanctumHp);
+                    var maxHp = BattleDataReader.ReadInt(battle, Match3Keys.BattleSanctumMaxHp);
+                    var stageHeals = BattleDataReader.ReadInt(battle, Match3Keys.BattleStageScytheHeals);
                     if (hp < maxHp && stageHeals < Match3Balance.MaxBloodScytheHealsPerStage)
                     {
                         battle.SetData(Match3Keys.BattleSanctumHp, Math.Min(maxHp, hp + 1));
@@ -1024,9 +1023,9 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         AscensionProfile ascProfile,
         IStrategyContext ctx)
     {
-        var gold = entity.TryGetData<int>(Match3Keys.BattleGold).value;
-        var startScore = entity.TryGetData<int>(Match3Keys.BattleStageStartScore).value;
-        var tookHit = entity.TryGetData<bool>(Match3Keys.BattleStageTookHit).value;
+        var gold = BattleDataReader.ReadInt(entity, Match3Keys.BattleGold);
+        var startScore = BattleDataReader.ReadInt(entity, Match3Keys.BattleStageStartScore);
+        var tookHit = BattleDataReader.ReadBool(entity, Match3Keys.BattleStageTookHit);
 
         var reward = new StageRewardSummary
         {
@@ -1053,7 +1052,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                 ["score_bonus"] = reward.ScoreBonus,
                 ["no_hit_bonus"] = reward.NoHitBonus,
                 ["interest_bonus"] = reward.InterestBonus,
-                ["topaz_gold"] = entity.TryGetData<int>(Match3Keys.BattleStageTopazGoldEarned).value,
+                ["topaz_gold"] = BattleDataReader.ReadInt(entity, Match3Keys.BattleStageTopazGoldEarned),
                 ["total_gold"] = gold,
                 ["weapons"] = weapons.ConvertAll(static w => $"{w.Id}:L{w.Level}{(w.Evolved ? "E" : string.Empty)}"),
                 ["accessories"] = accessories,
@@ -1065,8 +1064,8 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         // Crimson Sanctum Chalice restores +1 Shield on stage clear (disabled at A15 Final Blood Eclipse!).
         if (accessories.Contains("crimson_chalice") && !ascProfile.DisableStageAutoHeal)
         {
-            var hp = entity.TryGetData<int>(Match3Keys.BattleSanctumHp).value;
-            var maxHp = entity.TryGetData<int>(Match3Keys.BattleSanctumMaxHp).value;
+            var hp = BattleDataReader.ReadInt(entity, Match3Keys.BattleSanctumHp);
+            var maxHp = BattleDataReader.ReadInt(entity, Match3Keys.BattleSanctumMaxHp);
             entity.SetData(Match3Keys.BattleSanctumHp, Math.Min(maxHp, hp + 1));
         }
 
@@ -1087,19 +1086,19 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
     internal static void RollShopShelf(ISndEntity battle, bool preserveLocked)
     {
         var prev = preserveLocked
-            ? ArsenalCatalog.DeserializeShopOffers(battle.TryGetData<string>(Match3Keys.BattleShopOffersJson).value)
+            ? ArsenalCatalog.DeserializeShopOffers(BattleDataReader.ReadString(battle, Match3Keys.BattleShopOffersJson))
             : [];
-        var weapons = ArsenalCatalog.DeserializeWeapons(battle.TryGetData<string>(Match3Keys.BattleWeaponsJson).value);
-        var accessories = AugmentCatalog.DeserializeStringList(battle.TryGetData<string>(Match3Keys.BattleAccessoriesJson).value);
-        var mercs = ArsenalCatalog.DeserializeMercenaries(battle.TryGetData<string>(Match3Keys.BattleMercenariesJson).value);
+        var weapons = ArsenalCatalog.DeserializeWeapons(BattleDataReader.ReadString(battle, Match3Keys.BattleWeaponsJson));
+        var accessories = AugmentCatalog.DeserializeStringList(BattleDataReader.ReadString(battle, Match3Keys.BattleAccessoriesJson));
+        var mercs = ArsenalCatalog.DeserializeMercenaries(BattleDataReader.ReadString(battle, Match3Keys.BattleMercenariesJson));
         var stats = BoardStateHelper.GetAugmentStats(battle);
-        var ascProfile = Match3Balance.GetProfile(battle.TryGetData<int>(Match3Keys.BattleAscension).value);
-        var hp = battle.TryGetData<int>(Match3Keys.BattleSanctumHp).value;
-        var maxHp = Math.Max(ascProfile.StartingSanctumHp, battle.TryGetData<int>(Match3Keys.BattleSanctumMaxHp).value);
+        var ascProfile = Match3Balance.GetProfile(BattleDataReader.ReadInt(battle, Match3Keys.BattleAscension));
+        var hp = BattleDataReader.ReadInt(battle, Match3Keys.BattleSanctumHp);
+        var maxHp = Math.Max(ascProfile.StartingSanctumHp, BattleDataReader.ReadInt(battle, Match3Keys.BattleSanctumMaxHp));
         var bb = battle.OwningSession.SessionBlackboard;
 
-        var scrollsBought = battle.TryGetData<int>(Match3Keys.BattleScrollsBought).value;
-        var stageScrollBought = battle.TryGetData<bool>(Match3Keys.BattleStageScrollBought).value;
+        var scrollsBought = BattleDataReader.ReadInt(battle, Match3Keys.BattleScrollsBought);
+        var stageScrollBought = BattleDataReader.ReadBool(battle, Match3Keys.BattleStageScrollBought);
 
         var rolled = ArsenalCatalog.RollShopOffers(
             prev, weapons, accessories, mercs, stats.MaxMercenaries, hp, maxHp,
@@ -1112,11 +1111,11 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
 
     internal static void AdvanceToNextStage(ISndEntity battle, IStrategyContext ctx)
     {
-        var nextStage = Math.Max(1, battle.TryGetData<int>(Match3Keys.BattleStage).value) + 1;
+        var nextStage = Math.Max(1, BattleDataReader.ReadInt(battle, Match3Keys.BattleStage)) + 1;
         var board = battle.OwningSession.FindByName(Match3Keys.BoardEntityName);
-        var boardScore = board?.TryGetData<int>(Match3Keys.BoardScore).value ?? 0;
-        var nextId = Math.Max(1, battle.TryGetData<int>(Match3Keys.BattleNextEnemyId).value);
-        var ascension = Match3Balance.ClampAscension(battle.TryGetData<int>(Match3Keys.BattleAscension).value);
+        var boardScore = BattleDataReader.ReadInt(board, Match3Keys.BoardScore, 0);
+        var nextId = Math.Max(1, BattleDataReader.ReadInt(battle, Match3Keys.BattleNextEnemyId));
+        var ascension = Match3Balance.ClampAscension(BattleDataReader.ReadInt(battle, Match3Keys.BattleAscension));
         var ascProfile = Match3Balance.GetProfile(ascension);
 
         var initialEnemies = new List<BattleEnemyState>
@@ -1150,7 +1149,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         // A3 Spreading Curses: Stages 2+ open with pre-locked tiles on the board!
         if (ascProfile.OpeningLockedTilesPerStage > 0 && board is not null)
         {
-            var boardSize = Math.Max(Match3Keys.DefaultWidth, board.TryGetData<int>(Match3Keys.BoardWidth).value);
+            var boardSize = Math.Max(Match3Keys.DefaultWidth, BattleDataReader.ReadInt(board, Match3Keys.BoardWidth));
             var maxLocked = Match3Balance.ComputeMaxLockedTiles(ascension, boardSize);
             for (var k = 0; k < ascProfile.OpeningLockedTilesPerStage; k++)
                 _ = ApplyCurseLockToRandomTile(board, maxLocked, ascProfile.CurseSealLayers);
@@ -1164,12 +1163,12 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         List<string> owned,
         List<ActiveSkillSlotState> skills)
     {
-        var draftCount = battle.TryGetData<int>(Match3Keys.AugmentsDraftCount).value;
-        var seedCounter = battle.TryGetData<int>(Match3Keys.AugmentsDraftSeedCounter).value + 1;
+        var draftCount = BattleDataReader.ReadInt(battle, Match3Keys.AugmentsDraftCount);
+        var seedCounter = BattleDataReader.ReadInt(battle, Match3Keys.AugmentsDraftSeedCounter) + 1;
         battle.SetData(Match3Keys.AugmentsDraftSeedCounter, seedCounter);
 
         var stats = AugmentCatalog.EvaluateStats(owned);
-        var ascProfile = Match3Balance.GetProfile(battle.TryGetData<int>(Match3Keys.BattleAscension).value);
+        var ascProfile = Match3Balance.GetProfile(BattleDataReader.ReadInt(battle, Match3Keys.BattleAscension));
         var bb = battle.OwningSession.SessionBlackboard;
         var choices = AugmentCatalog.GenerateDraftChoices(owned, skills, draftCount, max => BoardRng.NextInt(bb, max), stats.DraftChoiceCount);
 
@@ -1200,11 +1199,10 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
     internal static void ResetBattleState(ISndEntity entity, IStrategyContext ctx, bool started)
     {
         var board = entity.OwningSession.FindByName(Match3Keys.BoardEntityName);
-        var boardScore = board?.TryGetData<int>(Match3Keys.BoardScore).value ?? 0;
-        var (hasAsc, savedAsc) = ctx.SystemBlackboard.TryGet<int>(Match3Keys.SystemAscensionKey);
-        var ascension = hasAsc
+        var boardScore = BattleDataReader.ReadInt(board, Match3Keys.BoardScore, 0);
+        var ascension = ctx.SystemBlackboard.TryGet<int>(Match3Keys.SystemAscensionKey, out var savedAsc)
             ? Match3Balance.ClampAscension(savedAsc)
-            : Match3Balance.ClampAscension(entity.TryGetData<int>(Match3Keys.BattleAscension).value);
+            : Match3Balance.ClampAscension(BattleDataReader.ReadInt(entity, Match3Keys.BattleAscension));
         var ascProfile = Match3Balance.GetProfile(ascension);
 
         var initialEnemies = new List<BattleEnemyState>
@@ -1288,7 +1286,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
 
         if (started)
         {
-            var seed = board?.TryGetData<string>(Match3Keys.BoardSeed).value ?? Match3Keys.DefaultSeed;
+            var seed = BattleDataReader.ReadString(board, Match3Keys.BoardSeed, Match3Keys.DefaultSeed);
             Match3Telemetry.BeginRun(seed, ascension, stage: 1);
             if (Match3Telemetry.HasListeners)
             {
@@ -1310,8 +1308,8 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         foreach (var e in board.OwningSession.GetEntities())
         {
             if (!e.IsPendingKill &&
-                e.TryGetData<string>(Match3Keys.TileKind).value == "tile" &&
-                e.TryGetData<bool>(Match3Keys.TileLocked).value)
+                BattleDataReader.ReadString(e, Match3Keys.TileKind) == "tile" &&
+                BattleDataReader.ReadBool(e, Match3Keys.TileLocked))
             {
                 count++;
             }
@@ -1421,12 +1419,12 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
 
         foreach (var tile in board.OwningSession.GetEntities())
         {
-            if (tile.IsPendingKill || tile.TryGetData<string>(Match3Keys.TileKind).value != "tile")
+            if (tile.IsPendingKill || BattleDataReader.ReadString(tile, Match3Keys.TileKind) != "tile")
                 continue;
 
             var gx = tile.GetData<int>(Match3Keys.TileGridX);
             var gy = tile.GetData<int>(Match3Keys.TileGridY);
-            var locked = tile.TryGetData<bool>(Match3Keys.TileLocked).value;
+            var locked = BattleDataReader.ReadBool(tile, Match3Keys.TileLocked);
             var special = (SpecialKind)tile.GetData<int>(Match3Keys.TileSpecial);
             var distCenter = Math.Abs(gx - cx) + Math.Abs(gy - cy);
 
@@ -1510,9 +1508,9 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         var normalTiles = new List<ISndEntity>();
         foreach (var e in session.GetEntities())
         {
-            if (e.IsPendingKill || e.TryGetData<string>(Match3Keys.TileKind).value != "tile")
+            if (e.IsPendingKill || BattleDataReader.ReadString(e, Match3Keys.TileKind) != "tile")
                 continue;
-            if (e.TryGetData<bool>(Match3Keys.TileClearing).value)
+            if (BattleDataReader.ReadBool(e, Match3Keys.TileClearing))
                 continue;
             var c = e.GetData<int>(Match3Keys.TileColor);
             if (c >= 0 && c < colorFreq.Length)
@@ -1549,9 +1547,9 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         var candidates = new List<ISndEntity>();
         foreach (var e in session.GetEntities())
         {
-            if (e.IsPendingKill || e.TryGetData<string>(Match3Keys.TileKind).value != "tile")
+            if (e.IsPendingKill || BattleDataReader.ReadString(e, Match3Keys.TileKind) != "tile")
                 continue;
-            if (e.TryGetData<bool>(Match3Keys.TileClearing).value)
+            if (BattleDataReader.ReadBool(e, Match3Keys.TileClearing))
                 continue;
             if ((SpecialKind)e.GetData<int>(Match3Keys.TileSpecial) == SpecialKind.None)
                 candidates.Add(e);
@@ -1602,8 +1600,8 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         foreach (var e in board.OwningSession.GetEntities())
         {
             if (!e.IsPendingKill &&
-                e.TryGetData<string>(Match3Keys.TileKind).value == "tile" &&
-                e.TryGetData<bool>(Match3Keys.TileBloodstone).value)
+                BattleDataReader.ReadString(e, Match3Keys.TileKind) == "tile" &&
+                BattleDataReader.ReadBool(e, Match3Keys.TileBloodstone))
             {
                 count++;
             }
@@ -1618,11 +1616,11 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         var candidates = new List<ISndEntity>();
         foreach (var e in session.GetEntities())
         {
-            if (e.IsPendingKill || e.TryGetData<string>(Match3Keys.TileKind).value != "tile")
+            if (e.IsPendingKill || BattleDataReader.ReadString(e, Match3Keys.TileKind) != "tile")
                 continue;
-            if (e.TryGetData<bool>(Match3Keys.TileLocked).value ||
-                e.TryGetData<bool>(Match3Keys.TileBloodstone).value ||
-                e.TryGetData<bool>(Match3Keys.TileClearing).value)
+            if (BattleDataReader.ReadBool(e, Match3Keys.TileLocked) ||
+                BattleDataReader.ReadBool(e, Match3Keys.TileBloodstone) ||
+                BattleDataReader.ReadBool(e, Match3Keys.TileClearing))
                 continue;
             if ((SpecialKind)e.GetData<int>(Match3Keys.TileSpecial) != SpecialKind.None)
                 continue;
@@ -1653,16 +1651,16 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
 
         foreach (var e in session.GetEntities())
         {
-            if (e.IsPendingKill || e.TryGetData<string>(Match3Keys.TileKind).value != "tile")
+            if (e.IsPendingKill || BattleDataReader.ReadString(e, Match3Keys.TileKind) != "tile")
                 continue;
-            if (e.TryGetData<bool>(Match3Keys.TileLocked).value)
+            if (BattleDataReader.ReadBool(e, Match3Keys.TileLocked))
             {
                 lockedCount++;
                 continue;
             }
 
-            if (e.TryGetData<bool>(Match3Keys.TileClearing).value ||
-                e.TryGetData<bool>(Match3Keys.TileBloodstone).value)
+            if (BattleDataReader.ReadBool(e, Match3Keys.TileClearing) ||
+                BattleDataReader.ReadBool(e, Match3Keys.TileBloodstone))
                 continue;
 
             candidates.Add(e);
@@ -1688,11 +1686,11 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
     {
         foreach (var e in board.OwningSession.GetEntities())
         {
-            if (e.IsPendingKill || e.TryGetData<string>(Match3Keys.TileKind).value != "tile")
+            if (e.IsPendingKill || BattleDataReader.ReadString(e, Match3Keys.TileKind) != "tile")
                 continue;
-            if (e.TryGetData<bool>(Match3Keys.TileLocked).value)
+            if (BattleDataReader.ReadBool(e, Match3Keys.TileLocked))
             {
-                var layers = Math.Max(1, e.TryGetData<int>(Match3Keys.TileLockLayers).value);
+                var layers = Math.Max(1, BattleDataReader.ReadInt(e, Match3Keys.TileLockLayers));
                 if (layers >= 2)
                 {
                     e.SetData(Match3Keys.TileLockLayers, layers - 1);
@@ -1749,12 +1747,12 @@ public sealed class BattleStartActiveStrategy : ActiveStrategyBase
         entity.SetData(Match3Keys.BattlePaused, false);
         Match3Telemetry.ResetBoardIdle();
 
-        var owned = AugmentCatalog.DeserializeStringList(entity.TryGetData<string>(Match3Keys.AugmentsOwnedJson).value);
-        var pending = AugmentCatalog.DeserializeStringList(entity.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson).value);
-        var draftCount = entity.TryGetData<int>(Match3Keys.AugmentsDraftCount).value;
+        var owned = AugmentCatalog.DeserializeStringList(BattleDataReader.ReadString(entity, Match3Keys.AugmentsOwnedJson));
+        var pending = AugmentCatalog.DeserializeStringList(BattleDataReader.ReadString(entity, Match3Keys.AugmentsPendingChoicesJson));
+        var draftCount = BattleDataReader.ReadInt(entity, Match3Keys.AugmentsDraftCount);
         if (owned.Count == 0 && pending.Count == 0 && draftCount == 0)
         {
-            var skills = AugmentCatalog.DeserializeActiveSkills(entity.TryGetData<string>(Match3Keys.AugmentsActiveSkillsJson).value);
+            var skills = AugmentCatalog.DeserializeActiveSkills(BattleDataReader.ReadString(entity, Match3Keys.AugmentsActiveSkillsJson));
             BattleControllerStrategy.OpenAugmentDraft(entity, owned, skills);
         }
 
@@ -1785,15 +1783,15 @@ public sealed class BattleTogglePauseActiveStrategy : ActiveStrategyBase
     public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input = null)
     {
         ArgumentNullException.ThrowIfNull(entity);
-        if (!entity.TryGetData<bool>(Match3Keys.BattleStarted).value ||
-            entity.TryGetData<bool>(Match3Keys.BattleGameOver).value ||
-            entity.TryGetData<bool>(Match3Keys.BattleVictory).value ||
+        if (!BattleDataReader.ReadBool(entity, Match3Keys.BattleStarted) ||
+            BattleDataReader.ReadBool(entity, Match3Keys.BattleGameOver) ||
+            BattleDataReader.ReadBool(entity, Match3Keys.BattleVictory) ||
             BoardStateHelper.IsDraftPending(entity))
         {
             return ActiveStrategyResults.Err("cannot_pause_now");
         }
 
-        var nextPaused = !entity.TryGetData<bool>(Match3Keys.BattlePaused).value;
+        var nextPaused = !BattleDataReader.ReadBool(entity, Match3Keys.BattlePaused);
         entity.SetData(Match3Keys.BattlePaused, nextPaused);
         Match3Telemetry.ResetBoardIdle();
         if (Match3Telemetry.HasListeners)
@@ -1817,7 +1815,7 @@ public sealed class BattleToggleAutoCastActiveStrategy : ActiveStrategyBase
     {
         ArgumentNullException.ThrowIfNull(entity);
         var current = !entity.ContainsData(Match3Keys.BattleAutoCastSkills) ||
-            entity.TryGetData<bool>(Match3Keys.BattleAutoCastSkills).value;
+            BattleDataReader.ReadBool(entity, Match3Keys.BattleAutoCastSkills);
         var next = !current;
         entity.SetData(Match3Keys.BattleAutoCastSkills, next);
         if (Match3Telemetry.HasListeners)
@@ -1847,8 +1845,8 @@ public sealed class BattleEnterEndlessActiveStrategy : ActiveStrategyBase
         entity.SetData(Match3Keys.BattleShopOpen, true);
         BattleControllerStrategy.RollShopShelf(entity, preserveLocked: true);
 
-        var owned = AugmentCatalog.DeserializeStringList(entity.TryGetData<string>(Match3Keys.AugmentsOwnedJson).value);
-        var skills = AugmentCatalog.DeserializeActiveSkills(entity.TryGetData<string>(Match3Keys.AugmentsActiveSkillsJson).value);
+        var owned = AugmentCatalog.DeserializeStringList(BattleDataReader.ReadString(entity, Match3Keys.AugmentsOwnedJson));
+        var skills = AugmentCatalog.DeserializeActiveSkills(BattleDataReader.ReadString(entity, Match3Keys.AugmentsActiveSkillsJson));
         BattleControllerStrategy.OpenAugmentDraft(entity, owned, skills);
 
         ctx.Logger.Log(LogLevel.Info, "Match3Battle", "Entered Endless Blood Moon Mode!");
@@ -1868,7 +1866,7 @@ public sealed class AugmentPickActiveStrategy : ActiveStrategyJsonBase<AugmentPi
         ArgumentNullException.ThrowIfNull(input);
 
         var pending = AugmentCatalog.DeserializeStringList(
-            entity.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson).value);
+            BattleDataReader.ReadString(entity, Match3Keys.AugmentsPendingChoicesJson));
         if (!pending.Contains(input.AugmentId))
             return ActiveStrategyResults.Err("invalid_augment_choice");
 
@@ -1877,7 +1875,7 @@ public sealed class AugmentPickActiveStrategy : ActiveStrategyJsonBase<AugmentPi
             return ActiveStrategyResults.Err("unknown_augment");
 
         var owned = AugmentCatalog.DeserializeStringList(
-            entity.TryGetData<string>(Match3Keys.AugmentsOwnedJson).value);
+            BattleDataReader.ReadString(entity, Match3Keys.AugmentsOwnedJson));
         owned.Add(def.Id);
         entity.SetData(Match3Keys.AugmentsOwnedJson, AugmentCatalog.SerializeStringList(owned));
 
@@ -1885,13 +1883,13 @@ public sealed class AugmentPickActiveStrategy : ActiveStrategyJsonBase<AugmentPi
 
         // Immediate one-time windfall for Blood-Moon Windfall augment!
         if (string.Equals(def.Id, "blood_loan", StringComparison.Ordinal))
-            entity.SetData(Match3Keys.BattleGold, entity.TryGetData<int>(Match3Keys.BattleGold).value + 45);
+            entity.SetData(Match3Keys.BattleGold, BattleDataReader.ReadInt(entity, Match3Keys.BattleGold) + 45);
 
         // Prismatic exclusive god-weapons also register in the weapon roster for HUD display!
         if (string.Equals(def.Id, "god_longinus", StringComparison.Ordinal) ||
             string.Equals(def.Id, "god_eclipse_watch", StringComparison.Ordinal))
         {
-            var weapons = ArsenalCatalog.DeserializeWeapons(entity.TryGetData<string>(Match3Keys.BattleWeaponsJson).value);
+            var weapons = ArsenalCatalog.DeserializeWeapons(BattleDataReader.ReadString(entity, Match3Keys.BattleWeaponsJson));
             var wId = string.Equals(def.Id, "god_longinus", StringComparison.Ordinal) ? "longinus_spear" : "eclipse_watch";
             if (!weapons.Exists(w => string.Equals(w.Id, wId, StringComparison.Ordinal)))
             {
@@ -1902,7 +1900,7 @@ public sealed class AugmentPickActiveStrategy : ActiveStrategyJsonBase<AugmentPi
 
         // Equip active skill if applicable.
         var skills = AugmentCatalog.DeserializeActiveSkills(
-            entity.TryGetData<string>(Match3Keys.AugmentsActiveSkillsJson).value);
+            BattleDataReader.ReadString(entity, Match3Keys.AugmentsActiveSkillsJson));
         if (def.IsActiveSkill && skills.Count < AugmentCatalog.MaxActiveSkillSlots &&
             !skills.Exists(s => string.Equals(s.SkillId, def.Id, StringComparison.Ordinal)))
         {
@@ -1939,7 +1937,7 @@ public sealed class AugmentPickActiveStrategy : ActiveStrategyJsonBase<AugmentPi
             }
         }
 
-        var nextDraftCount = entity.TryGetData<int>(Match3Keys.AugmentsDraftCount).value + 1;
+        var nextDraftCount = BattleDataReader.ReadInt(entity, Match3Keys.AugmentsDraftCount) + 1;
         entity.SetData(Match3Keys.AugmentsDraftCount, nextDraftCount);
         entity.SetData(Match3Keys.AugmentsPendingChoicesJson, "[]");
         entity.SetData(Match3Keys.AugmentsSlotRerollsJson, "[]");
@@ -1974,7 +1972,7 @@ public sealed class AugmentRerollActiveStrategy : ActiveStrategyBase
     {
         ArgumentNullException.ThrowIfNull(entity);
         var pending = AugmentCatalog.DeserializeStringList(
-            entity.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson).value);
+            BattleDataReader.ReadString(entity, Match3Keys.AugmentsPendingChoicesJson));
         if (pending.Count == 0)
             return ActiveStrategyResults.Err("no_active_draft");
 
@@ -1994,7 +1992,7 @@ public sealed class AugmentRerollActiveStrategy : ActiveStrategyBase
         }
 
         var slotRerolls = AugmentCatalog.DeserializeIntList(
-            entity.TryGetData<string>(Match3Keys.AugmentsSlotRerollsJson).value);
+            BattleDataReader.ReadString(entity, Match3Keys.AugmentsSlotRerollsJson));
         if (slotIndex < 0 || slotIndex >= pending.Count || slotIndex >= slotRerolls.Count)
             return ActiveStrategyResults.Err("invalid_slot_index");
 
@@ -2002,16 +2000,16 @@ public sealed class AugmentRerollActiveStrategy : ActiveStrategyBase
             return ActiveStrategyResults.Err("slot_reroll_exhausted");
 
         var owned = AugmentCatalog.DeserializeStringList(
-            entity.TryGetData<string>(Match3Keys.AugmentsOwnedJson).value);
+            BattleDataReader.ReadString(entity, Match3Keys.AugmentsOwnedJson));
         var skills = AugmentCatalog.DeserializeActiveSkills(
-            entity.TryGetData<string>(Match3Keys.AugmentsActiveSkillsJson).value);
+            BattleDataReader.ReadString(entity, Match3Keys.AugmentsActiveSkillsJson));
         var stats = AugmentCatalog.EvaluateStats(owned);
-        var draftCount = entity.TryGetData<int>(Match3Keys.AugmentsDraftCount).value;
+        var draftCount = BattleDataReader.ReadInt(entity, Match3Keys.AugmentsDraftCount);
 
         var oldDef = AugmentCatalog.Find(pending[slotIndex]);
         AugmentRarity? minRarity = stats.PreserveRarityOnReroll && oldDef is not null ? oldDef.Rarity : null;
 
-        var seedCounter = entity.TryGetData<int>(Match3Keys.AugmentsDraftSeedCounter).value + 1;
+        var seedCounter = BattleDataReader.ReadInt(entity, Match3Keys.AugmentsDraftSeedCounter) + 1;
         entity.SetData(Match3Keys.AugmentsDraftSeedCounter, seedCounter);
         var bb = entity.OwningSession.SessionBlackboard;
 
@@ -2019,13 +2017,13 @@ public sealed class AugmentRerollActiveStrategy : ActiveStrategyBase
         if (replacement is null)
             return ActiveStrategyResults.Err("no_replacement_available");
 
-        var ascProfile = Match3Balance.GetProfile(entity.TryGetData<int>(Match3Keys.BattleAscension).value);
+        var ascProfile = Match3Balance.GetProfile(BattleDataReader.ReadInt(entity, Match3Keys.BattleAscension));
         var oldId = pending[slotIndex];
         pending[slotIndex] = replacement;
         int totalLeft;
         if (ascProfile.SharedDraftReroll)
         {
-            totalLeft = Math.Max(0, entity.TryGetData<int>(Match3Keys.AugmentsRerollsLeft).value - 1);
+            totalLeft = Math.Max(0, BattleDataReader.ReadInt(entity, Match3Keys.AugmentsRerollsLeft) - 1);
             for (var i = 0; i < slotRerolls.Count; i++)
                 slotRerolls[i] = totalLeft;
         }
@@ -2066,13 +2064,13 @@ public sealed class AugmentCastSkillActiveStrategy : ActiveStrategyJsonBase<Cast
         ArgumentNullException.ThrowIfNull(ctx);
         ArgumentNullException.ThrowIfNull(input);
 
-        if (entity.TryGetData<bool>(Match3Keys.BattleGameOver).value ||
-            entity.TryGetData<bool>(Match3Keys.BattlePaused).value ||
+        if (BattleDataReader.ReadBool(entity, Match3Keys.BattleGameOver) ||
+            BattleDataReader.ReadBool(entity, Match3Keys.BattlePaused) ||
             BoardStateHelper.IsDraftPending(entity))
             return ActiveStrategyResults.Err("paused");
 
         var skills = AugmentCatalog.DeserializeActiveSkills(
-            entity.TryGetData<string>(Match3Keys.AugmentsActiveSkillsJson).value);
+            BattleDataReader.ReadString(entity, Match3Keys.AugmentsActiveSkillsJson));
         var slot = skills.Find(s => string.Equals(s.SkillId, input.SkillId, StringComparison.Ordinal));
         if (slot is null || slot.CooldownRemaining > 0.05f)
             return ActiveStrategyResults.Err("skill_not_ready");
@@ -2086,15 +2084,15 @@ public sealed class AugmentCastSkillActiveStrategy : ActiveStrategyJsonBase<Cast
         switch (slot.SkillId)
         {
             case "active_shockwave":
-                var enemies = BattleRules.DeserializeEnemies(entity.TryGetData<string>(Match3Keys.BattleEnemiesJson).value);
-                var shockAsc = Match3Balance.ClampAscension(entity.TryGetData<int>(Match3Keys.BattleAscension).value);
+                var enemies = BattleRules.DeserializeEnemies(BattleDataReader.ReadString(entity, Match3Keys.BattleEnemiesJson));
+                var shockAsc = Match3Balance.ClampAscension(BattleDataReader.ReadInt(entity, Match3Keys.BattleAscension));
                 BattleRules.KnockbackAll(enemies, 3.5f, ascension: shockAsc);
                 entity.SetData(Match3Keys.BattleEnemiesJson, BattleRules.SerializeEnemies(enemies));
-                entity.SetData(Match3Keys.AugmentsFreezeTimer, Math.Max(entity.TryGetData<float>(Match3Keys.AugmentsFreezeTimer).value, 1.5f));
+                entity.SetData(Match3Keys.AugmentsFreezeTimer, Math.Max(BattleDataReader.ReadFloat(entity, Match3Keys.AugmentsFreezeTimer), 1.5f));
                 break;
 
             case "active_time_freeze":
-                entity.SetData(Match3Keys.AugmentsFreezeTimer, Math.Max(entity.TryGetData<float>(Match3Keys.AugmentsFreezeTimer).value, 5.5f));
+                entity.SetData(Match3Keys.AugmentsFreezeTimer, Math.Max(BattleDataReader.ReadFloat(entity, Match3Keys.AugmentsFreezeTimer), 5.5f));
                 entity.SetData(Match3Keys.AugmentsFreezeDamageMult, 1.40f);
                 break;
 
@@ -2120,7 +2118,7 @@ public sealed class AugmentCastSkillActiveStrategy : ActiveStrategyJsonBase<Cast
         entity.SetData(Match3Keys.AugmentsActiveSkillsJson, AugmentCatalog.SerializeActiveSkills(skills));
         if (Match3Telemetry.HasListeners)
         {
-            var curEnemies = BattleRules.DeserializeEnemies(entity.TryGetData<string>(Match3Keys.BattleEnemiesJson).value);
+            var curEnemies = BattleRules.DeserializeEnemies(BattleDataReader.ReadString(entity, Match3Keys.BattleEnemiesJson));
             var minDist = curEnemies.Count > 0 ? float.MaxValue : -1f;
             foreach (var e in curEnemies)
                 if (e.Distance < minDist)
@@ -2133,11 +2131,26 @@ public sealed class AugmentCastSkillActiveStrategy : ActiveStrategyJsonBase<Cast
                 ["cooldown_s"] = Math.Round(slot.MaxCooldown, 2),
                 ["enemies_alive"] = curEnemies.Count,
                 ["min_enemy_dist"] = Math.Round(minDist, 2),
-                ["sanctum_hp"] = entity.TryGetData<int>(Match3Keys.BattleSanctumHp).value
+                ["sanctum_hp"] = BattleDataReader.ReadInt(entity, Match3Keys.BattleSanctumHp)
             });
         }
 
         ctx.Logger.Log(LogLevel.Info, "Match3Skill", $"Cast active skill '{def.Name}'.");
         return ActiveStrategyResults.Ok();
     }
+}
+
+file static class BattleDataReader
+{
+    public static bool ReadBool(ISndEntity? entity, string key, bool fallback = false) =>
+        entity is not null && entity.TryGetData<bool>(key, out var value) ? value : fallback;
+
+    public static int ReadInt(ISndEntity? entity, string key, int fallback = 0) =>
+        entity is not null && entity.TryGetData<int>(key, out var value) ? value : fallback;
+
+    public static float ReadFloat(ISndEntity? entity, string key, float fallback = 0f) =>
+        entity is not null && entity.TryGetData<float>(key, out var value) ? value : fallback;
+
+    public static string? ReadString(ISndEntity? entity, string key, string? fallback = null) =>
+        entity is not null && entity.TryGetData<string>(key, out var value) ? value : fallback;
 }

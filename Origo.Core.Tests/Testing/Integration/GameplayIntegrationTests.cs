@@ -75,8 +75,7 @@ public class GameplayIntegrationTests
 
         harness.DriveFrame();
 
-        var (found, value) = harness.TryGetEntityData<string>("reader", "read_value");
-        Assert.True(found);
+        Assert.True(harness.TryGetEntityData<string>("reader", "read_value", out var value));
         Assert.Equal("from_writer", value);
     }
 
@@ -91,8 +90,7 @@ public class GameplayIntegrationTests
 
         harness.DriveFrame();
 
-        var (found, ran) = harness.TryGetEntityData<bool>("deferred_probe", "deferred_ran");
-        Assert.True(found);
+        Assert.True(harness.TryGetEntityData<bool>("deferred_probe", "deferred_ran", out var ran));
         Assert.True(ran);
     }
 
@@ -166,9 +164,7 @@ public class GameplayIntegrationTests
         var gameSession = harness.Context.Runtime.SessionManager.TryGet("game");
         Assert.NotNull(gameSession);
 
-        var (foundFlag, flagValue) = gameSession.SessionBlackboard
-            .TryGet<string>("game_flag");
-        Assert.True(foundFlag);
+        Assert.True(gameSession.SessionBlackboard.TryGet<string>("game_flag", out var flagValue));
         Assert.Equal("surviving", flagValue);
     }
 
@@ -211,7 +207,7 @@ public class GameplayIntegrationTests
             var peer = entity.OwningSession.FindByName("peer");
             if (peer is not null)
             {
-                var (found, value) = peer.TryGetData<int>("peer_value");
+                var found = peer.TryGetData<int>("peer_value", out var value);
                 if (found)
                     entity.SetData("peer_result", value);
             }
@@ -230,7 +226,7 @@ public class GameplayIntegrationTests
     {
         public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
-            var (found, value) = entity.OwningSession.SessionBlackboard.TryGet<string>("bridge_value");
+            var found = entity.OwningSession.SessionBlackboard.TryGet<string>("bridge_value", out var value);
             if (found)
                 entity.SetData("read_value", value);
         }

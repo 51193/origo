@@ -207,8 +207,8 @@ internal sealed partial class ProgressRun
             // tearing down either the target background or the old foreground,
             // so a missing/corrupt persisted payload leaves both sessions intact.
             LevelPayload? oldPayload = null;
-            var (hadTopology, previousTopology) =
-                _owner.ProgressBlackboard.TryGet<string>(WellKnownKeys.SessionTopology);
+            var hadTopology = _owner.ProgressBlackboard.TryGet<string>(
+                WellKnownKeys.SessionTopology, out var previousTopology);
             try
             {
                 PersistForegroundLevelState();
@@ -318,8 +318,8 @@ internal sealed partial class ProgressRun
 
         private void PersistBeforeForegroundTransition(string newLevelId)
         {
-            var (hadTopology, previousTopology) =
-                _owner.ProgressBlackboard.TryGet<string>(WellKnownKeys.SessionTopology);
+            var hadTopology = _owner.ProgressBlackboard.TryGet<string>(
+                WellKnownKeys.SessionTopology, out var previousTopology);
             var existingTargetKey = _owner._sessionManager.GetBackgroundSessions()
                 .FirstOrDefault(pair => string.Equals(pair.Value.LevelId, newLevelId, StringComparison.Ordinal))
                 .Key;
@@ -606,8 +606,8 @@ internal sealed partial class ProgressRun
 
         private static List<SessionTopologyCodec.SessionDescriptor> ParseSessionTopology(Blackboard.Blackboard blackboard)
         {
-            var (found, raw) = blackboard.TryGet<string>(WellKnownKeys.SessionTopology);
-            if (!found || string.IsNullOrWhiteSpace(raw))
+            if (!blackboard.TryGet<string>(WellKnownKeys.SessionTopology, out var raw)
+                || string.IsNullOrWhiteSpace(raw))
                 return [];
 
             return SessionTopologyCodec.Parse(raw);

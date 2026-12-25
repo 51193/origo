@@ -216,8 +216,8 @@ public partial class Match3EffectsController : Node
             return;
 
         var score = board.GetData<int>(Match3Keys.BoardScore);
-        var waveSeq = board.TryGetData<int>(Match3Keys.BoardClearWaveSeq).value;
-        var gemEventSeq = board.TryGetData<int>(Match3Keys.BoardGemEventSeq).value;
+        var waveSeq = EntityDataReader.ReadInt(board, Match3Keys.BoardClearWaveSeq);
+        var gemEventSeq = EntityDataReader.ReadInt(board, Match3Keys.BoardGemEventSeq);
         var curPhase = board.GetData<string>(Match3Keys.BoardPhase);
         if (!ReferenceEquals(session, _trackedSession))
         {
@@ -246,9 +246,9 @@ public partial class Match3EffectsController : Node
         TrackCamera(stage);
 
         var battle = session.FindByName(Match3Keys.BattleEntityName);
-        var started = battle?.TryGetData<bool>(Match3Keys.BattleStarted).value ?? true;
+        var started = EntityDataReader.ReadBool(battle, Match3Keys.BattleStarted, true);
         if (started && battle is not null)
-            TargetAscension = Match3Balance.ClampAscension(battle.TryGetData<int>(Match3Keys.BattleAscension).value);
+            TargetAscension = Match3Balance.ClampAscension(EntityDataReader.ReadInt(battle, Match3Keys.BattleAscension));
 
         UpdateMenuTransitionAndShroud(stage, started, dt);
 
@@ -1116,8 +1116,8 @@ public partial class Match3EffectsController : Node
         var height = board.GetData<int>(Match3Keys.BoardHeight);
         var cellSize = board.GetData<float>(Match3Keys.BoardCellSize);
 
-        var waves = MatchResolver.DeserializeWaves(board.TryGetData<string>(Match3Keys.BoardClearWavesJson).value);
-        var waveIdx = board.TryGetData<int>(Match3Keys.BoardClearWaveIndex).value;
+        var waves = MatchResolver.DeserializeWaves(EntityDataReader.ReadString(board, Match3Keys.BoardClearWavesJson));
+        var waveIdx = EntityDataReader.ReadInt(board, Match3Keys.BoardClearWaveIndex);
         var activeWave = (waveIdx >= 0 && waveIdx < waves.Count) ? waves[waveIdx] : null;
 
         // Build lookup of currently clearing tiles for accurate gem colors
@@ -1126,7 +1126,7 @@ public partial class Match3EffectsController : Node
         {
             if (!entity.Name.StartsWith(Match3Keys.TileNamePrefix, StringComparison.Ordinal))
                 continue;
-            if (!entity.TryGetData<bool>(Match3Keys.TileClearing).value)
+            if (!EntityDataReader.ReadBool(entity, Match3Keys.TileClearing))
                 continue;
 
             var gx = entity.GetData<int>(Match3Keys.TileGridX);
@@ -1226,7 +1226,7 @@ public partial class Match3EffectsController : Node
         if (vfxRoot is null || !GodotObject.IsInstanceValid(vfxRoot))
             return;
 
-        var events = BoardStateHelper.DeserializeGemEvents(board.TryGetData<string>(Match3Keys.BoardGemEventsJson).value);
+        var events = BoardStateHelper.DeserializeGemEvents(EntityDataReader.ReadString(board, Match3Keys.BoardGemEventsJson));
         if (events.Count == 0)
             return;
 
@@ -1528,7 +1528,7 @@ public partial class Match3EffectsController : Node
 
         var vfxRoot = stage.GetNodeOrNull<Node3D>("VfxRoot");
         var phase = board.GetData<string>(Match3Keys.BoardPhase);
-        var waveSeq = board.TryGetData<int>(Match3Keys.BoardClearWaveSeq).value;
+        var waveSeq = EntityDataReader.ReadInt(board, Match3Keys.BoardClearWaveSeq);
         var timer = board.GetData<float>(Match3Keys.BoardPhaseTimer);
         var duration = MathF.Max(0.001f, board.GetData<float>(Match3Keys.BoardPhaseDuration));
 
@@ -2434,7 +2434,7 @@ public partial class Match3EffectsController : Node
         // 1. Detect fresh Sanctum damage hits via BattleSanctumHitSeq
         if (battle is not null)
         {
-            var hitSeq = battle.TryGetData<int>(Match3Keys.BattleSanctumHitSeq).value;
+            var hitSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleSanctumHitSeq);
             if (hitSeq > _lastSanctumHitSeq && _lastSanctumHitSeq >= 0)
             {
                 if (started && MenuPoseAmount < 0.25f)
@@ -2463,15 +2463,15 @@ public partial class Match3EffectsController : Node
         }
         else if (started && battle is not null && MenuPoseAmount < 0.25f && GameBoxOpenAmount < 0.15f)
         {
-            var shopOpen = battle.TryGetData<bool>(Match3Keys.BattleShopOpen).value;
-            var gameOver = battle.TryGetData<bool>(Match3Keys.BattleGameOver).value;
-            var victory = battle.TryGetData<bool>(Match3Keys.BattleVictory).value;
-            var pendingDraft = battle.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson).value;
+            var shopOpen = EntityDataReader.ReadBool(battle, Match3Keys.BattleShopOpen);
+            var gameOver = EntityDataReader.ReadBool(battle, Match3Keys.BattleGameOver);
+            var victory = EntityDataReader.ReadBool(battle, Match3Keys.BattleVictory);
+            var pendingDraft = EntityDataReader.ReadString(battle, Match3Keys.AugmentsPendingChoicesJson);
             var draftOpen = !string.IsNullOrEmpty(pendingDraft) && pendingDraft.Length > 2;
 
             if (!shopOpen && !gameOver && !victory && !draftOpen)
             {
-                var enemies = BattleRules.DeserializeEnemies(battle.TryGetData<string>(Match3Keys.BattleEnemiesJson).value);
+                var enemies = BattleRules.DeserializeEnemies(EntityDataReader.ReadString(battle, Match3Keys.BattleEnemiesJson));
                 var minDist = float.MaxValue;
                 foreach (var e in enemies)
                 {
@@ -2582,4 +2582,16 @@ public partial class Match3EffectsController : Node
         public float Age { get; set; }
         public float Lifetime { get; init; }
     }
+}
+
+file static class EntityDataReader
+{
+    public static bool ReadBool(Origo.Core.Abstractions.Entity.ISndEntity? entity, string key, bool fallback = false) =>
+        entity is not null && entity.TryGetData<bool>(key, out var value) ? value : fallback;
+
+    public static int ReadInt(Origo.Core.Abstractions.Entity.ISndEntity? entity, string key, int fallback = 0) =>
+        entity is not null && entity.TryGetData<int>(key, out var value) ? value : fallback;
+
+    public static string? ReadString(Origo.Core.Abstractions.Entity.ISndEntity? entity, string key, string? fallback = null) =>
+        entity is not null && entity.TryGetData<string>(key, out var value) ? value : fallback;
 }

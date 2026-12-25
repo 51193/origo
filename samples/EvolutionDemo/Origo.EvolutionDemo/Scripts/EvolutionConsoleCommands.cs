@@ -59,14 +59,13 @@ internal static class EvolutionConsoleCommands
             {
                 if (entity.IsPendingKill)
                     continue;
-                var (found, kind) = entity.TryGetData<string>(DemoKeys.Kind);
-                if (!found)
+                if (!entity.TryGetData<string>(DemoKeys.Kind, out var kind))
                     continue;
                 if (string.Equals(kind, DemoKeys.CreatureKind, StringComparison.Ordinal))
                 {
                     creatures++;
-                    if (entity.TryGetData<int>(DemoKeys.Lineage) is { found: true } lin)
-                        lineages.Add(lin.value);
+                    if (entity.TryGetData<int>(DemoKeys.Lineage, out var lin))
+                        lineages.Add(lin);
                 }
                 else if (string.Equals(kind, DemoKeys.FoodKind, StringComparison.Ordinal))
                 {
@@ -74,9 +73,9 @@ internal static class EvolutionConsoleCommands
                 }
             }
 
-            var time = controller.TryGetData<float>(DemoKeys.Time) is { found: true } t ? t.value : 0f;
-            var gen = controller.TryGetData<int>(DemoKeys.MaxGeneration) is { found: true } g ? g.value : 0;
-            var kills = controller.TryGetData<int>(DemoKeys.SpikeKills) is { found: true } k ? k.value : 0;
+            var time = controller.TryGetData<float>(DemoKeys.Time, out var t) ? t : 0f;
+            var gen = controller.TryGetData<int>(DemoKeys.MaxGeneration, out var g) ? g : 0;
+            var kills = controller.TryGetData<int>(DemoKeys.SpikeKills, out var k) ? k : 0;
             var demoSession = sessionAccessor();
             var ep = demoSession?.Runtime.Progression.Points ?? 0;
             var mode = demoSession?.Runtime.Progression.Mode.ToString() ?? "Unknown";

@@ -67,8 +67,7 @@ public sealed class FrameworkCapabilityAdditionsTests
             // Earlier snapshot is unaffected by later mutation.
             Assert.Contains("tag", snapshot);
 
-            var (found, _) = entity.TryGetData<string>("tag");
-            Assert.False(found);
+            Assert.False(entity.TryGetData<string>("tag", out _));
 
             Assert.Single(events);
             Assert.Equal("tag", events[0].Key);

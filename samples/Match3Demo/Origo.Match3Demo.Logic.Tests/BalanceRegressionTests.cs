@@ -222,7 +222,8 @@ public sealed class BalanceRegressionTests
         board.SetData(Match3Keys.BoardScore, board.GetData<int>(Match3Keys.BoardScore) + 45);
         host.DriveFrame(0.05);
 
-        var cues = BattleRules.DeserializeVfxCues(battle.TryGetData<string>(Match3Keys.BattleVfxEventsJson).value);
+        var cues = BattleRules.DeserializeVfxCues(
+            battle.TryGetData<string>(Match3Keys.BattleVfxEventsJson, out var cuesJson) ? cuesJson : null);
         Assert.Contains(cues, static c => c.Kind == "merc_crossbow" && c.GemColor == 4);
     }
 
@@ -247,15 +248,16 @@ public sealed class BalanceRegressionTests
         board.SetData(Match3Keys.BoardLastClearedColors, "0,0,3,0,0");
         board.SetData(Match3Keys.BoardScore, board.GetData<int>(Match3Keys.BoardScore) + 30);
         host.DriveFrame(0.05);
-        var wave0Cues = BattleRules.DeserializeVfxCues(battle.TryGetData<string>(Match3Keys.BattleVfxEventsJson).value);
+        var wave0Cues = BattleRules.DeserializeVfxCues(
+            battle.TryGetData<string>(Match3Keys.BattleVfxEventsJson, out var wave0Json) ? wave0Json : null);
         Assert.Contains(wave0Cues, static c => c.Kind == "holy_water");
 
         // Wave 1 (BFS sub-wave of same layer): Hero bolt still hits, but holy_water must NOT re-fire.
-        var seqBefore = battle.TryGetData<int>(Match3Keys.BattleVfxSeq).value;
+        var seqBefore = battle.TryGetData<int>(Match3Keys.BattleVfxSeq, out var sBefore) ? sBefore : 0;
         board.SetData(Match3Keys.BoardLastDispatchedWaveIndex, 1);
         board.SetData(Match3Keys.BoardScore, board.GetData<int>(Match3Keys.BoardScore) + 30);
         host.DriveFrame(0.05);
-        Assert.Equal(seqBefore, battle.TryGetData<int>(Match3Keys.BattleVfxSeq).value);
+        Assert.Equal(seqBefore, battle.TryGetData<int>(Match3Keys.BattleVfxSeq, out var sAfter) ? sAfter : 0);
     }
 
     [Fact]
@@ -378,7 +380,8 @@ public sealed class BalanceRegressionTests
         Assert.Equal(1, battle.GetData<int>(Match3Keys.BattleBossPhase2Seq));
         var enemiesAfterPhase2 = BattleRules.DeserializeEnemies(battle.GetData<string>(Match3Keys.BattleEnemiesJson));
         Assert.True(enemiesAfterPhase2.Count >= 5, "A14 Gargoyle King Phase-2 must summon Bat-Fiend escorts.");
-        var hasBloodstone = session.GetEntities().Any(static e => !e.IsPendingKill && e.TryGetData<bool>(Match3Keys.TileBloodstone).value);
+        var hasBloodstone = session.GetEntities().Any(static e =>
+            !e.IsPendingKill && e.TryGetData<bool>(Match3Keys.TileBloodstone, out var bs) && bs);
         Assert.True(hasBloodstone, "A14 Gargoyle King Phase-2 must drop Bloodstone obstacles onto the board.");
     }
 
@@ -400,7 +403,7 @@ public sealed class BalanceRegressionTests
         var tiles = new Dictionary<CellPos, ISndEntity>();
         foreach (var e in session.GetEntities())
         {
-            if (e.IsPendingKill || e.TryGetData<string>(Match3Keys.TileKind).value != "tile")
+            if (e.IsPendingKill || !e.TryGetData<string>(Match3Keys.TileKind, out var kind) || kind != "tile")
                 continue;
             tiles[new CellPos(e.GetData<int>(Match3Keys.TileGridX), e.GetData<int>(Match3Keys.TileGridY))] = e;
             e.SetData(Match3Keys.TileSpecial, (int)SpecialKind.None);
@@ -445,13 +448,14 @@ public sealed class BalanceRegressionTests
         }
 
         // After 1 adjacent clear, double-locked tile cracked from 2 -> 1 (still locked!).
-        Assert.True(doubleLockedTile.TryGetData<bool>(Match3Keys.TileLocked).value, "A8 2-layer curse should still remain locked after 1 crack.");
-        Assert.Equal(1, doubleLockedTile.TryGetData<int>(Match3Keys.TileLockLayers).value);
+        Assert.True(doubleLockedTile.TryGetData<bool>(Match3Keys.TileLocked, out var isLocked) && isLocked, "A8 2-layer curse should still remain locked after 1 crack.");
+        Assert.Equal(1, doubleLockedTile.TryGetData<int>(Match3Keys.TileLockLayers, out var layers) ? layers : 0);
 
         // Bloodstone at (0,1) shattered and awarded +3g and -1.5s active skill cooldown!
-        Assert.True(bloodstoneTile.IsPendingKill || !bloodstoneTile.TryGetData<bool>(Match3Keys.TileBloodstone).value);
+        Assert.True(bloodstoneTile.IsPendingKill || !bloodstoneTile.TryGetData<bool>(Match3Keys.TileBloodstone, out var stillBloodstone) || !stillBloodstone);
         Assert.True(battle.GetData<int>(Match3Keys.BattleGold) >= 13, "Shattering A10 Bloodstone must award +3 gold.");
-        var skills = AugmentCatalog.DeserializeActiveSkills(battle.TryGetData<string>(Match3Keys.AugmentsActiveSkillsJson).value);
+        var skills = AugmentCatalog.DeserializeActiveSkills(
+            battle.TryGetData<string>(Match3Keys.AugmentsActiveSkillsJson, out var skillsJson) ? skillsJson : null);
         Assert.True(skills[0].CooldownRemaining <= 8.51f, $"Shattering A10 Bloodstone must reduce active skill cooldown by 1.5s (actual={skills[0].CooldownRemaining:F2}).");
     }
 
@@ -480,7 +484,7 @@ public sealed class BalanceRegressionTests
         var battle = session.FindByName(Match3Keys.BattleEntityName)!;
 
         StartBattleWithAugments(battle, ["active_shockwave"]);
-        Assert.True(battle.TryGetData<bool>(Match3Keys.BattleAutoCastSkills).value);
+        Assert.True(battle.TryGetData<bool>(Match3Keys.BattleAutoCastSkills, out var autoCastOn) && autoCastOn);
 
         // Place an enemy within close threat range (2.5 <= 3.2): smart auto-cast should fire shockwave automatically!
         var closeEnemy = BattleRules.CreateEnemy(id: 50, stage: 2, overrideX: 2.5f, overrideY: 0f);
@@ -488,22 +492,25 @@ public sealed class BalanceRegressionTests
 
         host.DriveFrame(0.05);
 
-        var skillsAfter = AugmentCatalog.DeserializeActiveSkills(battle.TryGetData<string>(Match3Keys.AugmentsActiveSkillsJson).value);
+        var skillsAfter = AugmentCatalog.DeserializeActiveSkills(
+            battle.TryGetData<string>(Match3Keys.AugmentsActiveSkillsJson, out var skillsAfterJson) ? skillsAfterJson : null);
         Assert.Single(skillsAfter);
         Assert.True(skillsAfter[0].CooldownRemaining > 5f, "Auto-cast shockwave should have fired and entered cooldown.");
-        var enemiesAfter = BattleRules.DeserializeEnemies(battle.TryGetData<string>(Match3Keys.BattleEnemiesJson).value);
+        var enemiesAfter = BattleRules.DeserializeEnemies(
+            battle.TryGetData<string>(Match3Keys.BattleEnemiesJson, out var enemiesAfterJson) ? enemiesAfterJson : null);
         Assert.True(enemiesAfter[0].Distance > 4.0f, "Auto-cast shockwave should have knocked the close enemy back.");
 
         // Toggle Auto-Cast OFF, reset cooldown, place close enemy again: must NOT auto-fire while manual!
         battle.InvokeStrategy(Match3Keys.BattleToggleAutoCastActive);
-        Assert.False(battle.TryGetData<bool>(Match3Keys.BattleAutoCastSkills).value);
+        Assert.False(battle.TryGetData<bool>(Match3Keys.BattleAutoCastSkills, out var autoCastOff) && autoCastOff);
         skillsAfter[0].CooldownRemaining = 0f;
         battle.SetData(Match3Keys.AugmentsActiveSkillsJson, AugmentCatalog.SerializeActiveSkills(skillsAfter));
         battle.SetData(Match3Keys.BattleEnemiesJson, BattleRules.SerializeEnemies([BattleRules.CreateEnemy(id: 51, stage: 2, overrideX: 2.5f, overrideY: 0f)]));
 
         host.DriveFrame(0.05);
 
-        var skillsManual = AugmentCatalog.DeserializeActiveSkills(battle.TryGetData<string>(Match3Keys.AugmentsActiveSkillsJson).value);
+        var skillsManual = AugmentCatalog.DeserializeActiveSkills(
+            battle.TryGetData<string>(Match3Keys.AugmentsActiveSkillsJson, out var skillsManualJson) ? skillsManualJson : null);
         Assert.Equal(0f, skillsManual[0].CooldownRemaining, precision: 3);
     }
 
@@ -608,21 +615,23 @@ public sealed class BalanceRegressionTests
             // Toggle Pause on, tick 3.0s: enemies, battle clock, and think_time_ms must freeze!
             var pauseRes = battle.InvokeStrategy(Match3Keys.BattleTogglePauseActive);
             Assert.Equal("ok", pauseRes?.ToString());
-            Assert.True(battle.TryGetData<bool>(Match3Keys.BattlePaused).value);
-            var enemiesBeforePause = BattleRules.DeserializeEnemies(battle.TryGetData<string>(Match3Keys.BattleEnemiesJson).value);
+            Assert.True(battle.TryGetData<bool>(Match3Keys.BattlePaused, out var pausedOn) && pausedOn);
+            var enemiesBeforePause = BattleRules.DeserializeEnemies(
+                battle.TryGetData<string>(Match3Keys.BattleEnemiesJson, out var enemiesBeforeJson) ? enemiesBeforeJson : null);
             var distBefore = enemiesBeforePause[0].Distance;
             var clockBefore = Match3Telemetry.ElapsedSeconds;
 
             for (var i = 0; i < 30; i++)
                 host.DriveFrame(0.1);
 
-            var enemiesAfterPause = BattleRules.DeserializeEnemies(battle.TryGetData<string>(Match3Keys.BattleEnemiesJson).value);
+            var enemiesAfterPause = BattleRules.DeserializeEnemies(
+                battle.TryGetData<string>(Match3Keys.BattleEnemiesJson, out var enemiesAfterPauseJson) ? enemiesAfterPauseJson : null);
             Assert.Equal(distBefore, enemiesAfterPause[0].Distance, precision: 4);
             Assert.Equal(clockBefore, Match3Telemetry.ElapsedSeconds, precision: 4);
 
             // Resume pause, think actively for 0.5s, then submit a swap and verify think_time_ms ≈ 500ms (not 10,500ms!).
             battle.InvokeStrategy(Match3Keys.BattleTogglePauseActive);
-            Assert.False(battle.TryGetData<bool>(Match3Keys.BattlePaused).value);
+            Assert.False(battle.TryGetData<bool>(Match3Keys.BattlePaused, out var pausedOff) && pausedOff);
             for (var i = 0; i < 5; i++)
                 host.DriveFrame(0.1);
 

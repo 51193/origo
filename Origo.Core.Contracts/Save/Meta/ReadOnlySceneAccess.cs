@@ -66,7 +66,8 @@ internal sealed class ReadOnlySceneAccess : ISndSceneReadAccess
         public string Name => _inner.Name;
         public bool IsPendingKill => _inner.IsPendingKill;
 
-        public (bool found, T? value) TryGetData<T>(string name) => _inner.TryGetData<T>(name);
+        public bool TryGetData<T>(string name, [NotNullWhen(true)] out T? value) =>
+            _inner.TryGetData(name, out value);
         public T GetData<T>(string name) where T : notnull => _inner.GetData<T>(name);
         public bool ContainsData(string name) => _inner.ContainsData(name);
         public IReadOnlyCollection<string> GetDataKeys() => _inner.GetDataKeys();

@@ -24,9 +24,7 @@ public class HostStartupRegistryTests
         first.Context.State.SystemBlackboard.SetValue("settings", new StartupSettings { Value = 42 });
 
         var second = OrigoHost.Create(options);
-        var (found, settings) = second.Context.State.SystemBlackboard.TryGet<StartupSettings>("settings");
-
-        Assert.True(found);
+        Assert.True(second.Context.State.SystemBlackboard.TryGet<StartupSettings>("settings", out var settings));
         Assert.NotNull(settings);
         Assert.Equal(42, settings!.Value);
     }

@@ -79,7 +79,7 @@ public sealed class TestSndSceneHost : ISndSceneHost, ISndSceneReadAccess
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(dataKey);
         var comparer = EqualityComparer<T>.Default;
-        return [.. _entities.Where(e => { var (found, actual) = e.TryGetData<T>(dataKey); return found && comparer.Equals(actual!, expectedValue); })];
+        return [.. _entities.Where(e => e.TryGetData<T>(dataKey, out var actual) && comparer.Equals(actual, expectedValue))];
     }
 
     /// <inheritdoc/>
@@ -166,11 +166,16 @@ public sealed class DummySndEntity : ISndEntity
     }
 
     /// <inheritdoc/>
-    public (bool found, T? value) TryGetData<T>(string name)
+    public bool TryGetData<T>(string name, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out T? value)
     {
-        if (_data.TryGetValue(name, out var value) && value is T cast)
-            return (true, cast);
-        return (false, default);
+        if (_data.TryGetValue(name, out var stored) && stored is T cast)
+        {
+            value = cast;
+            return true;
+        }
+
+        value = default;
+        return false;
     }
 
     /// <inheritdoc/>

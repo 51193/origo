@@ -159,12 +159,10 @@ public class SaveAndSwitchForegroundIntegrationTests
         var fg = (SessionRun?)ctx.Runtime.SessionManager.ForegroundSession;
         Assert.NotNull(fg);
 
-        var (foundInt, intValue) = fg.SessionBlackboard.TryGet<int>("key_int");
-        Assert.True(foundInt);
+        Assert.True(fg.SessionBlackboard.TryGet<int>("key_int", out var intValue));
         Assert.Equal(100, intValue);
 
-        var (foundStr, strValue) = fg.SessionBlackboard.TryGet<string>("key_str");
-        Assert.True(foundStr);
+        Assert.True(fg.SessionBlackboard.TryGet<string>("key_str", out var strValue));
         Assert.Equal("hello", strValue);
     }
 

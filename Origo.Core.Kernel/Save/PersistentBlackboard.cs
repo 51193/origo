@@ -69,15 +69,12 @@ internal sealed class PersistentBlackboard : IBlackboard
         }
     }
 
-    /// <summary>
-    ///     Attempts to get the value of the specified key; found is false
-    ///     when not found.
-    /// </summary>
-    public (bool found, T? value) TryGet<T>(string key)
+    /// <inheritdoc />
+    public bool TryGet<T>(string key, out T? value)
     {
         lock (_lock)
         {
-            return _inner.TryGet<T>(key);
+            return _inner.TryGet(key, out value);
         }
     }
 

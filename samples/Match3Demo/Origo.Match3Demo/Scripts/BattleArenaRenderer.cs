@@ -105,11 +105,11 @@ public partial class BattleArenaRenderer : Node
         {
             _trackedSession = session;
             _arenaRoot = arenaHost;
-            _lastAttackSeq = battle.TryGetData<int>(Match3Keys.BattleLastAttackSeq).value;
-            _lastMeteorSeq = battle.TryGetData<int>(Match3Keys.BattleMeteorSeq).value;
-            _lastCurseSeq = battle.TryGetData<int>(Match3Keys.BattleCurseCastSeq).value;
-            _lastVfxSeq = battle.TryGetData<int>(Match3Keys.BattleVfxSeq).value;
-            _lastSanctumHitSeq = battle.TryGetData<int>(Match3Keys.BattleSanctumHitSeq).value;
+            _lastAttackSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleLastAttackSeq);
+            _lastMeteorSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleMeteorSeq);
+            _lastCurseSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleCurseCastSeq);
+            _lastVfxSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleVfxSeq);
+            _lastSanctumHitSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleSanctumHitSeq);
             _renderedMercsKey = string.Empty;
             _heroRecoilX = 0f;
             _heroRecoilY = 0f;
@@ -125,20 +125,20 @@ public partial class BattleArenaRenderer : Node
             BuildArenaStage(arenaHost);
         }
 
-        var enemies = BattleRules.DeserializeEnemies(battle.TryGetData<string>(Match3Keys.BattleEnemiesJson).value);
-        var mercsJson = battle.TryGetData<string>(Match3Keys.BattleMercenariesJson).value ?? "[]";
-        var gameOver = battle.TryGetData<bool>(Match3Keys.BattleGameOver).value;
-        var frozen = battle.TryGetData<float>(Match3Keys.AugmentsFreezeTimer).value > 0.01f;
-        var sanctumHp = battle.TryGetData<int>(Match3Keys.BattleSanctumHp).value;
-        var sanctumMaxHp = Math.Max(1, battle.TryGetData<int>(Match3Keys.BattleSanctumMaxHp).value);
-        var combo = board.TryGetData<int>(Match3Keys.BoardCombo).value;
-        var attackSeq = battle.TryGetData<int>(Match3Keys.BattleLastAttackSeq).value;
-        var attackDamage = battle.TryGetData<int>(Match3Keys.BattleLastAttackDamage).value;
-        var attackTargetId = battle.TryGetData<int>(Match3Keys.BattleLastAttackTargetId).value;
-        var meteorSeq = battle.TryGetData<int>(Match3Keys.BattleMeteorSeq).value;
-        var curseSeq = battle.TryGetData<int>(Match3Keys.BattleCurseCastSeq).value;
-        var vfxSeq = battle.TryGetData<int>(Match3Keys.BattleVfxSeq).value;
-        var sanctumHitSeq = battle.TryGetData<int>(Match3Keys.BattleSanctumHitSeq).value;
+        var enemies = BattleRules.DeserializeEnemies(EntityDataReader.ReadString(battle, Match3Keys.BattleEnemiesJson));
+        var mercsJson = EntityDataReader.ReadString(battle, Match3Keys.BattleMercenariesJson) ?? "[]";
+        var gameOver = EntityDataReader.ReadBool(battle, Match3Keys.BattleGameOver);
+        var frozen = EntityDataReader.ReadFloat(battle, Match3Keys.AugmentsFreezeTimer) > 0.01f;
+        var sanctumHp = EntityDataReader.ReadInt(battle, Match3Keys.BattleSanctumHp);
+        var sanctumMaxHp = Math.Max(1, EntityDataReader.ReadInt(battle, Match3Keys.BattleSanctumMaxHp));
+        var combo = EntityDataReader.ReadInt(board, Match3Keys.BoardCombo);
+        var attackSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleLastAttackSeq);
+        var attackDamage = EntityDataReader.ReadInt(battle, Match3Keys.BattleLastAttackDamage);
+        var attackTargetId = EntityDataReader.ReadInt(battle, Match3Keys.BattleLastAttackTargetId);
+        var meteorSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleMeteorSeq);
+        var curseSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleCurseCastSeq);
+        var vfxSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleVfxSeq);
+        var sanctumHitSeq = EntityDataReader.ReadInt(battle, Match3Keys.BattleSanctumHitSeq);
 
         SyncMercenaries(mercsJson);
 
@@ -197,7 +197,7 @@ public partial class BattleArenaRenderer : Node
         if (vfxSeq > _lastVfxSeq)
         {
             _lastVfxSeq = vfxSeq;
-            var cues = BattleRules.DeserializeVfxCues(battle.TryGetData<string>(Match3Keys.BattleVfxEventsJson).value);
+            var cues = BattleRules.DeserializeVfxCues(EntityDataReader.ReadString(battle, Match3Keys.BattleVfxEventsJson));
             foreach (var cue in cues)
                 SpawnWeaponOrMercVfx(cue);
         }
@@ -1609,8 +1609,8 @@ public partial class BattleArenaRenderer : Node
         if (_bossBarLabel is not null && GodotObject.IsInstanceValid(_bossBarLabel))
         {
             var sysBb = _entry.Context.State.SystemBlackboard;
-            var (foundLang, savedLang) = sysBb.TryGet<string>(Match3Keys.SystemLangKey);
-            var isEn = foundLang && string.Equals(savedLang, Match3Loc.LangEn, StringComparison.OrdinalIgnoreCase);
+            var isEn = sysBb.TryGet<string>(Match3Keys.SystemLangKey, out var savedLang)
+                && string.Equals(savedLang, Match3Loc.LangEn, StringComparison.OrdinalIgnoreCase);
             _bossBarLabel.Text = boss.BossVariant switch
             {
                 1 => isEn ? "✦ OBSIDIAN GARGOYLE OVERLORD ✦" : "✦ 黑曜石像鬼领主 ✦",
@@ -1851,4 +1851,19 @@ public partial class BattleArenaRenderer : Node
         public float Age { get; set; }
         public float Lifetime { get; init; }
     }
+}
+
+file static class EntityDataReader
+{
+    public static bool ReadBool(Origo.Core.Abstractions.Entity.ISndEntity? entity, string key, bool fallback = false) =>
+        entity is not null && entity.TryGetData<bool>(key, out var value) ? value : fallback;
+
+    public static int ReadInt(Origo.Core.Abstractions.Entity.ISndEntity? entity, string key, int fallback = 0) =>
+        entity is not null && entity.TryGetData<int>(key, out var value) ? value : fallback;
+
+    public static float ReadFloat(Origo.Core.Abstractions.Entity.ISndEntity? entity, string key, float fallback = 0f) =>
+        entity is not null && entity.TryGetData<float>(key, out var value) ? value : fallback;
+
+    public static string? ReadString(Origo.Core.Abstractions.Entity.ISndEntity? entity, string key, string? fallback = null) =>
+        entity is not null && entity.TryGetData<string>(key, out var value) ? value : fallback;
 }

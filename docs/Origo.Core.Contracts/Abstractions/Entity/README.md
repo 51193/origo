@@ -19,7 +19,7 @@ Active and passive strategies share the `BaseStrategy` and `SndStrategyPool` inf
 
 Data change responses and lifecycle observation converge into a single first-class strategy type, `ObserverStrategyBase`, mounted by strategy index through `ISndObserverStrategyAccess` instead of exposing delegate subscription APIs on the entity. Benefits: observation logic is stateless and poolable like any strategy; binding topology serializes alongside entities (`ObserverIndices`) and auto-restores on load, so no manual reconnection in `AfterLoad`; wiring, unwiring, and persistence are governed centrally by `ObserverTopology`, eliminating error-prone delegate identity matching and manual unsubscription.
 
-### Why TryGetData uses found/value tuple
+### Why TryGetData uses the bool + out pattern
 
 See Blackboard's [design decisions](../Blackboard/README.md#design-decisions) for the storage rationale.
 

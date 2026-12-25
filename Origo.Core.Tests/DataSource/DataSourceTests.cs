@@ -454,8 +454,7 @@ public class DataSourceTests
         var restored = new Blackboard.Blackboard();
         restored.DeserializeAll(restoredDict);
 
-        var (found, value) = restored.TryGet<IReadOnlyDictionary<string, string>>("map");
-        Assert.True(found);
+        Assert.True(restored.TryGet<IReadOnlyDictionary<string, string>>("map", out var value));
         Assert.NotNull(value);
         Assert.Equal(2, value!.Count);
         Assert.Equal("10", value["x"]);
@@ -613,8 +612,7 @@ public class DataSourceTests
         var restored = new Blackboard.Blackboard();
         restored.DeserializeAll(restoredDict);
 
-        var (found, value) = restored.TryGet<ReadOnlyDictionary<string, string>>("map");
-        Assert.True(found);
+        Assert.True(restored.TryGet<ReadOnlyDictionary<string, string>>("map", out var value));
         Assert.NotNull(value);
         Assert.Equal("10", value!["x"]);
 

@@ -451,7 +451,7 @@ public sealed class RuntimeLifecycleHardeningTests
         using var host = CreateBootstrappedHost(fs, h =>
             h.Runtime.SndWorld.RegisterStrategy(() => new CorruptTopologyAndThrowStrategy()));
 
-        var (_, originalTopology) = host.Context.State.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology);
+        _ = host.Context.State.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology, out var originalTopology);
         Assert.NotNull(originalTopology);
 
         host.Runtime.SessionManager.ForegroundSession!.Spawn(new SndMetaFluentBuilder("bad")
@@ -461,8 +461,7 @@ public sealed class RuntimeLifecycleHardeningTests
         host.Context.Persistence.Save.RequestSwitchForegroundLevel("next_level");
         Assert.Throws<InvalidOperationException>(() => host.DriveFrame(0.016));
 
-        var (found, restoredTopology) = host.Context.State.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology);
-        Assert.True(found);
+        Assert.True(host.Context.State.ProgressBlackboard!.TryGet<string>(WellKnownKeys.SessionTopology, out var restoredTopology));
         Assert.Equal(originalTopology, restoredTopology);
     }
 
@@ -725,7 +724,8 @@ public sealed class RuntimeLifecycleHardeningTests
         public override void AfterLoad(ISndEntity entity, IStrategyContext ctx)
         {
             if (entity.OwningSession.IsFrontSession
-                && entity.TryGetData<string>("conflict_level") is { found: true, value: { Length: > 0 } conflictLevel })
+                && entity.TryGetData<string>("conflict_level", out var conflictLevel)
+                && conflictLevel.Length > 0)
             {
                 entity.OwningSession.SessionManager.CreateBackgroundSession("conflict_bg", conflictLevel);
             }
@@ -778,7 +778,7 @@ public sealed class RuntimeLifecycleHardeningTests
             // BeforeQuit must NOT have fired on level_b, and current/progress.json must reflect level_b.
             Assert.NotNull(host.Runtime.SessionManager.ForegroundSession);
             Assert.Equal("level_b", host.Runtime.SessionManager.ForegroundSession!.LevelId);
-            Assert.False(host.Context.State.SystemBlackboard.TryGet<bool>("quit_fired_for_b_entity").found);
+            Assert.False(host.Context.State.SystemBlackboard.TryGet<bool>("quit_fired_for_b_entity", out _));
             var progressPath = fs.CombinePath(host.Context.Persistence.SaveRootPath, "current/progress.json");
             Assert.Contains("__foreground__=level_b", fs.ReadAllText(progressPath), StringComparison.Ordinal);
             Assert.Equal([null, "level_b"], seenBySub1);

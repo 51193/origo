@@ -63,10 +63,10 @@ public partial class ConsumerEntry : OrigoDefaultEntry
             var initial = RequirePlayer(foreground);
             if (!initial.GetNodeNames().Contains("main", StringComparer.Ordinal))
                 throw new InvalidOperationException("The authored Godot node was not instantiated.");
-            if (!initial.TryGetData<string>("node_name").found)
+            if (!initial.TryGetData<string>("node_name", out _))
                 throw new InvalidOperationException(
                     "The strategy-facing node lookup did not record the authored Godot node.");
-            var (hpFound, hp) = initial.TryGetData<int>("hp");
+            var hpFound = initial.TryGetData<int>("hp", out var hp);
             if (!hpFound || hp != 42)
                 throw new InvalidOperationException(
                     $"The authored level entity did not restore hp=42 (found={hpFound}, value={hp}).");
@@ -86,14 +86,14 @@ public partial class ConsumerEntry : OrigoDefaultEntry
                 "the load request did not become idle");
 
             var restored = RequirePlayer(Runtime.SessionManager.ForegroundSession!);
-            var (restoredFound, restoredHp) = restored.TryGetData<int>("hp");
+            var restoredFound = restored.TryGetData<int>("hp", out var restoredHp);
             if (!restoredFound || restoredHp != 42)
                 throw new InvalidOperationException(
                     $"The load did not restore hp=42 (found={restoredFound}, value={restoredHp}).");
-            if (!restored.TryGetData<string>("spawned").found
-                || !restored.TryGetData<string>("saved_by_hook").found
-                || !restored.TryGetData<string>("loaded_by_hook").found
-                || !restored.TryGetData<string>("node_name_after_load").found)
+            if (!restored.TryGetData<string>("spawned", out _)
+                || !restored.TryGetData<string>("saved_by_hook", out _)
+                || !restored.TryGetData<string>("loaded_by_hook", out _)
+                || !restored.TryGetData<string>("node_name_after_load", out _))
                 throw new InvalidOperationException(
                     "The demo strategy hooks or strategy-facing node lookup did not persist/restore.");
             if (!restored.GetNodeNames().Contains("main", StringComparer.Ordinal))

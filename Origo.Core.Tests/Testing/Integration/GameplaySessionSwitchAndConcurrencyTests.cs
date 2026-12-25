@@ -27,16 +27,13 @@ public class GameplaySessionSwitchAndConcurrencyTests
 
         harness.DriveFrame();
 
-        var (fgFound, fgValue) = harness.SessionBlackboard.TryGet<string>("foreground_key");
-        Assert.True(fgFound);
+        Assert.True(harness.SessionBlackboard.TryGet<string>("foreground_key", out var fgValue));
         Assert.Equal("fg_value", fgValue);
 
-        var (bgFound, bgValue) = bgSession.SessionBlackboard.TryGet<string>("background_key");
-        Assert.True(bgFound);
+        Assert.True(bgSession.SessionBlackboard.TryGet<string>("background_key", out var bgValue));
         Assert.Equal("bg_value", bgValue);
 
-        var (fgHasBg, _) = harness.SessionBlackboard.TryGet<string>("background_key");
-        Assert.False(fgHasBg);
+        Assert.False(harness.SessionBlackboard.TryGet<string>("background_key", out _));
     }
 
     [Fact]
@@ -89,8 +86,7 @@ public class GameplaySessionSwitchAndConcurrencyTests
         var count = harness.GetEntityData<int>("player", "count");
         Assert.Equal(2, count);
 
-        var (found, _) = second.TryGetData<int>("hp");
-        Assert.False(found);
+        Assert.False(second.TryGetData<int>("hp", out _));
     }
 
     [Fact]
@@ -165,8 +161,7 @@ public class GameplaySessionSwitchAndConcurrencyTests
         var foundPeer = foundSession.FindByName("peer");
         Assert.NotNull(foundPeer);
 
-        var (found, value) = foundPeer.TryGetData<int>("peer_value");
-        Assert.True(found);
+        Assert.True(foundPeer.TryGetData<int>("peer_value", out var value));
         Assert.Equal(999, value);
 
         var pCount = foundPeer.GetData<int>("count");
@@ -207,8 +202,7 @@ public class GameplaySessionSwitchAndConcurrencyTests
         var restoredBg = harness.Context.Runtime.SessionManager.TryGet("bg_independent");
         Assert.NotNull(restoredBg);
 
-        var (foundFlag, flagValue) = restoredBg.SessionBlackboard.TryGet<string>("bg_flag");
-        Assert.True(foundFlag);
+        Assert.True(restoredBg.SessionBlackboard.TryGet<string>("bg_flag", out var flagValue));
         Assert.Equal("alive", flagValue);
 
         var bgNpcRestored = restoredBg.FindByName("bg_npc");
@@ -298,12 +292,10 @@ public class GameplaySessionSwitchAndConcurrencyTests
         Assert.NotNull(r2);
         Assert.NotNull(rFg);
 
-        var (fa, va) = r1.SessionBlackboard.TryGet<int>("a_key");
-        Assert.True(fa);
+        Assert.True(r1.SessionBlackboard.TryGet<int>("a_key", out var va));
         Assert.Equal(1, va);
 
-        var (fb, vb) = r2.SessionBlackboard.TryGet<int>("b_key");
-        Assert.True(fb);
+        Assert.True(r2.SessionBlackboard.TryGet<int>("b_key", out var vb));
         Assert.Equal(2, vb);
 
         var npcA = r1.FindByName("npc_a");

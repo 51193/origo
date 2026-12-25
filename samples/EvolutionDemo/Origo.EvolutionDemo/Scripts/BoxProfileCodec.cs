@@ -53,11 +53,11 @@ public static class BoxProfileCodec
             return true;
         if (session.FindByName(DemoEntry.ControllerName) is not { } controller)
             return false;
-        if (controller.TryGetData<string>(DemoKeys.BoxId) is not { found: true, value: { } boxId }
-            || controller.TryGetData<string>(DemoKeys.BoxProfile) is not { found: true, value: { } profileId }
-            || controller.TryGetData<string>(DemoKeys.GameplayUnlocked) is not { found: true, value: { } unlocks }
-            || controller.TryGetData<int>(DemoKeys.BoxSeed) is not { found: true, value: var boxSeed }
-            || controller.TryGetData<int>(DemoKeys.BoxRootBase) is not { found: true, value: var boxRootBase })
+        if (!controller.TryGetData<string>(DemoKeys.BoxId, out var boxId)
+            || !controller.TryGetData<string>(DemoKeys.BoxProfile, out var profileId)
+            || !controller.TryGetData<string>(DemoKeys.GameplayUnlocked, out var unlocks)
+            || !controller.TryGetData<int>(DemoKeys.BoxSeed, out var boxSeed)
+            || !controller.TryGetData<int>(DemoKeys.BoxRootBase, out var boxRootBase))
             return false;
         id = boxId;
         profile = BoxUnlockProfile.Create(profileId, unlocks.Split(';', StringSplitOptions.RemoveEmptyEntries));
@@ -73,20 +73,16 @@ public static class BoxProfileCodec
         out int seed,
         out int rootBase)
     {
-        var idValue = session.SessionBlackboard.TryGet<string>(IdKey);
-        var profileId = session.SessionBlackboard.TryGet<string>(ProfileKey);
-        var unlocks = session.SessionBlackboard.TryGet<string>(UnlocksKey);
-        var seedValue = session.SessionBlackboard.TryGet<int>(SeedKey);
-        var rootBaseValue = session.SessionBlackboard.TryGet<int>(RootBaseKey);
-        if (idValue.found && !string.IsNullOrWhiteSpace(idValue.value)
-            && profileId.found && !string.IsNullOrWhiteSpace(profileId.value)
-            && unlocks.found && !string.IsNullOrWhiteSpace(unlocks.value)
-            && seedValue.found && rootBaseValue.found)
+        if (session.SessionBlackboard.TryGet<string>(IdKey, out var idValue) && !string.IsNullOrWhiteSpace(idValue)
+            && session.SessionBlackboard.TryGet<string>(ProfileKey, out var profileId) && !string.IsNullOrWhiteSpace(profileId)
+            && session.SessionBlackboard.TryGet<string>(UnlocksKey, out var unlocks) && !string.IsNullOrWhiteSpace(unlocks)
+            && session.SessionBlackboard.TryGet<int>(SeedKey, out var seedValue)
+            && session.SessionBlackboard.TryGet<int>(RootBaseKey, out var rootBaseValue))
         {
-            id = idValue.value!;
-            profile = BoxUnlockProfile.Create(profileId.value!, unlocks.value!.Split(';', StringSplitOptions.RemoveEmptyEntries));
-            seed = seedValue.value;
-            rootBase = rootBaseValue.value;
+            id = idValue;
+            profile = BoxUnlockProfile.Create(profileId, unlocks.Split(';', StringSplitOptions.RemoveEmptyEntries));
+            seed = seedValue;
+            rootBase = rootBaseValue;
             return true;
         }
 

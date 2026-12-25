@@ -244,10 +244,14 @@ class MySaveMetaContributor : ISaveMetaContributor
 {
     public IReadOnlyDictionary<string, string> Contribute(in SaveMetaBuildContext context)
     {
+        var playerName = context.Progress is not null
+            && context.Progress.TryGet<string>("player_name", out var name)
+            ? name ?? ""
+            : "";
         return new Dictionary<string, string>
         {
             ["play_time"] = CalculatePlayTime(),
-            ["player_name"] = context.Progress?.TryGet<string>("player_name").value ?? ""
+            ["player_name"] = playerName
         };
     }
 }

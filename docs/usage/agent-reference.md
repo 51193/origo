@@ -66,8 +66,7 @@ public sealed class HealthStrategy : LifecycleStrategyBase
 
     public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
     {
-        var (found, hp) = entity.TryGetData<int>("hp");
-        if (found && hp <= 0)
+        if (entity.TryGetData<int>("hp", out var hp) && hp <= 0)
             entity.OwningSession.RequestKillEntity(entity.Name);
     }
 }

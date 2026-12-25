@@ -116,8 +116,8 @@ public partial class DemoEntry : OrigoDefaultEntry
         var lineages = new HashSet<int>();
         foreach (var entity in creatureEntities)
         {
-            if (entity.TryGetData<int>(DemoKeys.Lineage).found)
-                lineages.Add(entity.TryGetData<int>(DemoKeys.Lineage).value);
+            if (entity.TryGetData<int>(DemoKeys.Lineage, out var lineage))
+                lineages.Add(lineage);
         }
 
         var population = creatureEntities.Count.ToString(CultureInfo.InvariantCulture);
@@ -133,15 +133,9 @@ public partial class DemoEntry : OrigoDefaultEntry
         return metadata;
     }
 
-    private static float ReadFloat(IReadOnlySndEntity entity, string key)
-    {
-        var (found, value) = entity.TryGetData<float>(key);
-        return found ? value : 0f;
-    }
+    private static float ReadFloat(IReadOnlySndEntity entity, string key) =>
+        entity.TryGetData<float>(key, out var value) ? value : 0f;
 
-    private static int ReadInt(IReadOnlySndEntity entity, string key)
-    {
-        var (found, value) = entity.TryGetData<int>(key);
-        return found ? value : 0;
-    }
+    private static int ReadInt(IReadOnlySndEntity entity, string key) =>
+        entity.TryGetData<int>(key, out var value) ? value : 0;
 }

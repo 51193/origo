@@ -29,39 +29,38 @@ internal static class GameplayStateSync
         ArgumentNullException.ThrowIfNull(controller);
         ArgumentNullException.ThrowIfNull(runtime);
 
-        var modeResult = controller.TryGetData<int>(DemoKeys.GameplayMode);
-        var pointsResult = controller.TryGetData<string>(DemoKeys.GameplayPoints);
-        var unlockedResult = controller.TryGetData<string>(DemoKeys.GameplayUnlocked);
-        var milestonesResult = controller.TryGetData<string>(DemoKeys.GameplayMilestones);
-        var lifetimeResult = controller.TryGetData<float>(DemoKeys.GameplayLifetimeSeconds);
+        var hasMode = controller.TryGetData<int>(DemoKeys.GameplayMode, out var modeValue);
+        var hasPoints = controller.TryGetData<string>(DemoKeys.GameplayPoints, out var pointsValue);
+        var hasUnlocked = controller.TryGetData<string>(DemoKeys.GameplayUnlocked, out var unlockedValue);
+        var hasMilestones = controller.TryGetData<string>(DemoKeys.GameplayMilestones, out var milestonesValue);
+        var hasLifetime = controller.TryGetData<float>(DemoKeys.GameplayLifetimeSeconds, out var lifetimeValue);
 
-        if (!modeResult.found && !pointsResult.found && !unlockedResult.found
-            && !milestonesResult.found && !lifetimeResult.found)
+        if (!hasMode && !hasPoints && !hasUnlocked && !hasMilestones && !hasLifetime)
             return false;
 
-        if (modeResult.found && Enum.IsDefined(typeof(GameplayMode), modeResult.value))
-            runtime.Progression.Mode = (GameplayMode)modeResult.value;
+        if (hasMode && Enum.IsDefined(typeof(GameplayMode), modeValue))
+            runtime.Progression.Mode = (GameplayMode)modeValue;
 
-        if (pointsResult.found
-            && long.TryParse(pointsResult.value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var points))
+        if (hasPoints
+            && long.TryParse(pointsValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out var points))
             runtime.Progression.Points = Math.Max(0L, points);
 
-        if (lifetimeResult.found && float.IsFinite(lifetimeResult.value))
-            runtime.Progression.LifetimeSeconds = Math.Max(0d, lifetimeResult.value);
+        if (hasLifetime && float.IsFinite(lifetimeValue))
+            runtime.Progression.LifetimeSeconds = Math.Max(0d, lifetimeValue);
 
-        if (unlockedResult.found)
+        if (hasUnlocked)
         {
             runtime.Progression.UnlockedIds.Clear();
-            foreach (var id in SplitSemi(unlockedResult.value))
+            foreach (var id in SplitSemi(unlockedValue))
                 if (runtime.Content.Unlocks.ContainsKey(id))
                     runtime.Progression.UnlockedIds.Add(id);
             runtime.Progression.UnlockedIds.Add("unlock.core");
         }
 
-        if (milestonesResult.found)
+        if (hasMilestones)
         {
             runtime.Progression.CompletedMilestones.Clear();
-            foreach (var id in SplitSemi(milestonesResult.value))
+            foreach (var id in SplitSemi(milestonesValue))
                 runtime.Progression.CompletedMilestones.Add(id);
         }
 

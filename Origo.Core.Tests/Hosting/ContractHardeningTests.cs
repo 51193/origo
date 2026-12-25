@@ -242,14 +242,16 @@ public sealed class ContractHardeningTests
             ["ok"] = TypedData.From(1),
             ["k"] = TypedData.Null
         }));
-        Assert.Equal((true, 42), bb.TryGet<int>("keep"));
+        Assert.True(bb.TryGet<int>("keep", out var keep1));
+        Assert.Equal(42, keep1);
         Assert.False(bb.ContainsKey("ok"));
 
         Assert.Throws<ArgumentException>(() => bb.DeserializeAll(new Dictionary<string, TypedData>
         {
             ["k"] = new TypedData(TypedData.UnregisteredKind, 0, null)
         }));
-        Assert.Equal((true, 42), bb.TryGet<int>("keep"));
+        Assert.True(bb.TryGet<int>("keep", out var keep2));
+        Assert.Equal(42, keep2);
     }
 
     [Fact]

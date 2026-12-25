@@ -423,8 +423,7 @@ public class SndContextWorkflowTests
         ctx.FlushFrame();
 
         Assert.True(fs.FileExists("root/save_slot_01/progress.json"));
-        var (found, saveId) = ctx.StateFacet.SystemBlackboard.TryGet<string>(WellKnownKeys.ActiveSaveId);
-        Assert.True(found);
+        Assert.True(ctx.StateFacet.SystemBlackboard.TryGet<string>(WellKnownKeys.ActiveSaveId, out var saveId));
         Assert.Equal("slot_01", saveId);
     }
 
@@ -495,8 +494,7 @@ public class SndContextWorkflowTests
 
         Assert.NotNull(ctx.StateFacet.ProgressBlackboard);
         Assert.NotNull(ctx.Runtime.SessionManager.ForegroundSession);
-        var (found, saveId) = ctx.StateFacet.SystemBlackboard.TryGet<string>(WellKnownKeys.ActiveSaveId);
-        Assert.True(found);
+        Assert.True(ctx.StateFacet.SystemBlackboard.TryGet<string>(WellKnownKeys.ActiveSaveId, out var saveId));
         Assert.Equal("save1", saveId);
     }
 
@@ -598,8 +596,7 @@ public class SndContextWorkflowTests
         Assert.NotNull(ctx.StateFacet.ProgressBlackboard);
         Assert.NotNull(ctx.Runtime.SessionManager.ForegroundSession);
         // After initial load, active save id should be cleared
-        var (found, saveId) = ctx.StateFacet.SystemBlackboard.TryGet<string>(WellKnownKeys.ActiveSaveId);
-        Assert.True(found);
+        Assert.True(ctx.StateFacet.SystemBlackboard.TryGet<string>(WellKnownKeys.ActiveSaveId, out var saveId));
         Assert.Equal(string.Empty, saveId);
     }
 

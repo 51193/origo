@@ -98,14 +98,16 @@ internal sealed class SnapshotSimulationSystem : IGameplaySystem
         world.PendingFood = 0;
         world.CarrionFoodReleased = 0;
         world.DeathByRoot.Clear();
-        var encodedDeaths = world.Controller.TryGetData<string>(DemoKeys.DeathByRoot)
-            is { found: true, value: { } stored } ? stored : string.Empty;
+        var encodedDeaths = world.Controller.TryGetData<string>(DemoKeys.DeathByRoot, out var stored)
+            ? stored
+            : string.Empty;
         foreach (var (root, tally) in RootDeathCodec.Parse(encodedDeaths))
             world.DeathByRoot[root] = tally;
         world.DeathByRootDirty = false;
         world.BirthsByRoot.Clear();
-        var encodedBirths = world.Controller.TryGetData<string>(DemoKeys.BirthsByRoot)
-            is { found: true, value: { } storedBirths } ? storedBirths : string.Empty;
+        var encodedBirths = world.Controller.TryGetData<string>(DemoKeys.BirthsByRoot, out var storedBirths)
+            ? storedBirths
+            : string.Empty;
         foreach (var (root, births) in RootBirthCodec.Parse(encodedBirths))
             world.BirthsByRoot[root] = births;
         world.BirthsByRootDirty = false;
@@ -119,7 +121,7 @@ internal sealed class SnapshotSimulationSystem : IGameplaySystem
     }
 
     private static int ReadInt(ISndEntity entity, string key, int fallback) =>
-        entity.TryGetData<int>(key) is { found: true } result ? result.value : fallback;
+        entity.TryGetData<int>(key, out var result) ? result : fallback;
 }
 
 /// <summary>Releases corpse nutrients and expires consumed corpses before creature AI.</summary>
@@ -139,8 +141,9 @@ internal sealed class CorpseSimulationSystem : IGameplaySystem
         {
             if (corpse.Entity.IsPendingKill)
                 continue;
-            var pendingFoodSpawns = world.Controller.TryGetData<int>(DemoKeys.PendingFoodSpawns)
-                is { found: true } result ? result.value : 0;
+            var pendingFoodSpawns = world.Controller.TryGetData<int>(DemoKeys.PendingFoodSpawns, out var result)
+                ? result
+                : 0;
             var freeSlots = Math.Max(
                 0,
                 Tuning.FoodCap - (world.FoodAlive + world.PendingFood + pendingFoodSpawns));
@@ -231,8 +234,9 @@ internal sealed class FoodBloomSimulationSystem : IGameplaySystem
             ? Tuning.EarlyFoodSpawnBonus * (1f - (world.PondTime / Tuning.EarlyFoodRampSeconds))
             : 0f;
         var foodAccumulator = world.FoodAccumulator + ((Tuning.FoodPerSecond + bloomRate) * tickDt);
-        var pendingFoodSpawns = world.Controller.TryGetData<int>(DemoKeys.PendingFoodSpawns)
-            is { found: true } result ? result.value : 0;
+        var pendingFoodSpawns = world.Controller.TryGetData<int>(DemoKeys.PendingFoodSpawns, out var result)
+            ? result
+            : 0;
         var feedRequest = world.FeedRequest;
         while (feedRequest > 0
             && world.FoodAlive + world.PendingFood + pendingFoodSpawns < Tuning.FoodCap)
@@ -354,13 +358,13 @@ internal sealed class CommitSimulationSystem : IGameplaySystem
     }
 
     private static float ReadFloat(ISndEntity entity, string key, float fallback) =>
-        entity.TryGetData<float>(key) is { found: true } result ? result.value : fallback;
+        entity.TryGetData<float>(key, out var result) ? result : fallback;
 
     private static int ReadInt(ISndEntity entity, string key, int fallback) =>
-        entity.TryGetData<int>(key) is { found: true } result ? result.value : fallback;
+        entity.TryGetData<int>(key, out var result) ? result : fallback;
 
     private static bool ReadBool(ISndEntity entity, string key, bool fallback) =>
-        entity.TryGetData<bool>(key) is { found: true } result ? result.value : fallback;
+        entity.TryGetData<bool>(key, out var result) ? result : fallback;
 }
 
 /// <summary>Runs the SND food-source lifecycle strategies in the environment phase.</summary>
@@ -430,7 +434,7 @@ internal sealed class ProgressionSimulationSystem : IGameplaySystem
     }
 
     private static int ReadCounter(ISndEntity entity, string key) =>
-        entity.TryGetData<int>(key) is { found: true } result ? result.value : 0;
+        entity.TryGetData<int>(key, out var result) ? result : 0;
 }
 
 

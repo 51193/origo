@@ -150,9 +150,9 @@ public partial class DiegeticMainMenuController : Node
         EnsureMenuPropsBuilt(stage);
         SyncPreferencesFromBlackboard();
 
-        var started = battle?.TryGetData<bool>(Match3Keys.BattleStarted).value ?? true;
-        var gameOver = battle?.TryGetData<bool>(Match3Keys.BattleGameOver).value ?? false;
-        var victory = battle?.TryGetData<bool>(Match3Keys.BattleVictory).value ?? false;
+        var started = battle is null || (battle.TryGetData<bool>(Match3Keys.BattleStarted, out var isStarted) && isStarted);
+        var gameOver = battle is not null && battle.TryGetData<bool>(Match3Keys.BattleGameOver, out var isGameOver) && isGameOver;
+        var victory = battle is not null && battle.TryGetData<bool>(Match3Keys.BattleVictory, out var isVictory) && isVictory;
         var menuPose = Match3EffectsController.MenuPoseAmount;
         if (started && menuPose < 0.25f)
             HasActiveRun = true;
@@ -214,7 +214,7 @@ public partial class DiegeticMainMenuController : Node
 
         var session = _entry.Runtime.SessionManager.ForegroundSession;
         var battle = session?.FindByName(Match3Keys.BattleEntityName);
-        var started = battle?.TryGetData<bool>(Match3Keys.BattleStarted).value ?? true;
+        var started = battle is null || (battle.TryGetData<bool>(Match3Keys.BattleStarted, out var isStarted) && isStarted);
         if (started || Match3EffectsController.MenuPoseAmount <= 0.72f)
             return;
 
@@ -243,8 +243,8 @@ public partial class DiegeticMainMenuController : Node
         if (@event is not InputEventMouseButton mb || !mb.Pressed)
             return;
 
-        var gameOver = battle?.TryGetData<bool>(Match3Keys.BattleGameOver).value ?? false;
-        var victory = battle?.TryGetData<bool>(Match3Keys.BattleVictory).value ?? false;
+        var gameOver = battle is not null && battle.TryGetData<bool>(Match3Keys.BattleGameOver, out var isGameOver) && isGameOver;
+        var victory = battle is not null && battle.TryGetData<bool>(Match3Keys.BattleVictory, out var isVictory) && isVictory;
         UpdateHoverFromMouse(mb.Position, !gameOver && !victory);
 
         // Mouse wheel over the 3D Eclipse Orrery dial smoothly increments / decrements Ascension A0..A15!
@@ -308,18 +308,19 @@ public partial class DiegeticMainMenuController : Node
     private void SyncPreferencesFromBlackboard()
     {
         var sysBb = _entry.Context.State.SystemBlackboard;
-        var (foundLang, savedLang) = sysBb.TryGet<string>(Match3Keys.SystemLangKey);
-        var nextLang = foundLang && savedLang is not null &&
+        var nextLang = sysBb.TryGet<string>(Match3Keys.SystemLangKey, out var savedLang) && savedLang is not null &&
             (string.Equals(savedLang, Match3Loc.LangEn, StringComparison.OrdinalIgnoreCase) ||
              string.Equals(savedLang, Match3Loc.LangZh, StringComparison.OrdinalIgnoreCase))
             ? savedLang.ToLowerInvariant()
             : Match3Loc.LangZh;
 
-        var (foundAsc, savedAsc) = sysBb.TryGet<int>(Match3Keys.SystemAscensionKey);
-        var nextAsc = foundAsc ? Match3Balance.ClampAscension(savedAsc) : 0;
+        var nextAsc = sysBb.TryGet<int>(Match3Keys.SystemAscensionKey, out var savedAsc)
+            ? Match3Balance.ClampAscension(savedAsc)
+            : 0;
 
-        var (foundCleared, savedCleared) = sysBb.TryGet<int>(Match3Keys.SystemHighestClearedAscensionKey);
-        var nextCleared = foundCleared ? Match3Balance.ClampAscension(savedCleared) : -1;
+        var nextCleared = sysBb.TryGet<int>(Match3Keys.SystemHighestClearedAscensionKey, out var savedCleared)
+            ? Match3Balance.ClampAscension(savedCleared)
+            : -1;
 
         if (!string.Equals(nextLang, _lang, StringComparison.Ordinal) || nextAsc != _ascension || nextCleared != _highestClearedAscension)
         {

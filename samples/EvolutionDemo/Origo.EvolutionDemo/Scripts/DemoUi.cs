@@ -474,7 +474,8 @@ public partial class DemoUi : CanvasLayer
         var count = 0;
         foreach (var entity in box.Session.GetEntities())
             if (!entity.IsPendingKill
-                && entity.TryGetData<string>(DemoKeys.Kind) is { found: true, value: DemoKeys.CreatureKind })
+                && entity.TryGetData<string>(DemoKeys.Kind, out var kind)
+                && kind == DemoKeys.CreatureKind)
                 count++;
         return count;
     }
@@ -997,8 +998,8 @@ public partial class DemoUi : CanvasLayer
 
         foreach (var entity in session.GetEntities())
         {
-            var (found, kind) = entity.TryGetData<string>(DemoKeys.Kind);
-            if (!found || !string.Equals(kind, DemoKeys.CreatureKind, StringComparison.Ordinal))
+            if (!entity.TryGetData<string>(DemoKeys.Kind, out var kind)
+                || !string.Equals(kind, DemoKeys.CreatureKind, StringComparison.Ordinal))
                 continue;
             creatures.Add((entity.Name, ReadString(entity, DemoKeys.BodyGenome, string.Empty)));
         }
@@ -1186,8 +1187,7 @@ public partial class DemoUi : CanvasLayer
         {
             foreach (var entity in session.GetEntities())
             {
-                var (found, kind) = entity.TryGetData<string>(DemoKeys.Kind);
-                if (!found)
+                if (!entity.TryGetData<string>(DemoKeys.Kind, out var kind))
                     continue;
                 if (string.Equals(kind, DemoKeys.CreatureKind, StringComparison.Ordinal))
                     creatures++;
@@ -1367,8 +1367,8 @@ public partial class DemoUi : CanvasLayer
         var bestDistance = radius;
         foreach (var entity in session.GetEntities())
         {
-            if (!entity.TryGetData<string>(DemoKeys.Kind).found
-                || !string.Equals(entity.TryGetData<string>(DemoKeys.Kind).value, DemoKeys.CreatureKind, StringComparison.Ordinal))
+            if (!entity.TryGetData<string>(DemoKeys.Kind, out var kind)
+                || !string.Equals(kind, DemoKeys.CreatureKind, StringComparison.Ordinal))
                 continue;
             var position = new Vector2(
                 ReadFloat(entity, DemoKeys.X, 0f),
@@ -1397,8 +1397,7 @@ public partial class DemoUi : CanvasLayer
         {
             foreach (var entity in session.GetEntities())
             {
-                var (found, kind) = entity.TryGetData<string>(DemoKeys.Kind);
-                if (!found)
+                if (!entity.TryGetData<string>(DemoKeys.Kind, out var kind))
                     continue;
                 if (string.Equals(kind, DemoKeys.CreatureKind, StringComparison.Ordinal))
                     creatures++;
@@ -1901,27 +1900,15 @@ public partial class DemoUi : CanvasLayer
         BorderColor = new Color(0.2f, 0.45f, 0.5f, 0.45f),
     };
 
-    private static string ReadString(ISndEntity entity, string key, string fallback)
-    {
-        var (found, value) = entity.TryGetData<string>(key);
-        return found && value is not null ? value : fallback;
-    }
+    private static string ReadString(ISndEntity entity, string key, string fallback) =>
+        entity.TryGetData<string>(key, out var value) ? value : fallback;
 
-    private static int ReadInt(ISndEntity entity, string key, int fallback)
-    {
-        var (found, value) = entity.TryGetData<int>(key);
-        return found ? value : fallback;
-    }
+    private static int ReadInt(ISndEntity entity, string key, int fallback) =>
+        entity.TryGetData<int>(key, out var value) ? value : fallback;
 
-    private static float ReadFloat(ISndEntity entity, string key, float fallback)
-    {
-        var (found, value) = entity.TryGetData<float>(key);
-        return found ? value : fallback;
-    }
+    private static float ReadFloat(ISndEntity entity, string key, float fallback) =>
+        entity.TryGetData<float>(key, out var value) ? value : fallback;
 
-    private static bool ReadBool(ISndEntity entity, string key, bool fallback)
-    {
-        var (found, value) = entity.TryGetData<bool>(key);
-        return found ? value : fallback;
-    }
+    private static bool ReadBool(ISndEntity entity, string key, bool fallback) =>
+        entity.TryGetData<bool>(key, out var value) ? value : fallback;
 }

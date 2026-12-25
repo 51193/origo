@@ -108,5 +108,5 @@ internal sealed class SimulationProfiler : IDisposable
     }
 
     private static float ReadFloat(Origo.Core.Abstractions.Entity.ISndEntity entity, string key) =>
-        entity.TryGetData<float>(key) is { found: true } result ? result.value : 0f;
+        entity.TryGetData<float>(key, out var result) ? result : 0f;
 }

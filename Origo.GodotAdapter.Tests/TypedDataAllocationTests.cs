@@ -22,15 +22,13 @@ public class TypedDataAllocationTests
         // Warm up JIT and the adapter fallback registration.
         for (var i = 0; i < 1000; i++)
         {
-            var (found, _) = blackboard.TryGet<Vector3>("vector");
-            Assert.True(found);
+            Assert.True(blackboard.TryGet<Vector3>("vector", out _));
         }
 
         var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
         for (var i = 0; i < 1000; i++)
         {
-            var (found, _) = blackboard.TryGet<Vector3>("vector");
-            if (!found)
+            if (!blackboard.TryGet<Vector3>("vector", out _))
                 throw new InvalidOperationException("Vector3 value was not found.");
         }
 

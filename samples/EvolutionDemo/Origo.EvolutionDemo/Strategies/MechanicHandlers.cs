@@ -35,8 +35,9 @@ internal sealed class InstantFoodDeathHandler : IGameplayHandler<DeathHandlerCon
     public void Execute(DeathHandlerContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        var pendingFoodSpawns = context.Controller.TryGetData<int>(DemoKeys.PendingFoodSpawns)
-            is { found: true } result ? result.value : 0;
+        var pendingFoodSpawns = context.Controller.TryGetData<int>(DemoKeys.PendingFoodSpawns, out var result)
+            ? result
+            : 0;
         var foodCount = Math.Min(
             Tuning.DeathFoodCount,
             Math.Max(0, Tuning.FoodCap - (context.FoodAlive + context.PendingFood + pendingFoodSpawns)));
@@ -161,8 +162,8 @@ internal sealed class FoodEnrichmentSpawnHandler : IGameplayHandler<SpawnPolicyC
         {
             if (candidate.IsPendingKill)
                 continue;
-            if (candidate.TryGetData<string>(DemoKeys.Kind) is { found: true } result
-                && string.Equals(result.value, DemoKeys.CreatureKind, StringComparison.Ordinal))
+            if (candidate.TryGetData<string>(DemoKeys.Kind, out var result)
+                && string.Equals(result, DemoKeys.CreatureKind, StringComparison.Ordinal))
                 count++;
         }
 
@@ -170,10 +171,10 @@ internal sealed class FoodEnrichmentSpawnHandler : IGameplayHandler<SpawnPolicyC
     }
 
     private static float ReadFloat(ISndEntity entity, string key, float fallback) =>
-        entity.TryGetData<float>(key) is { found: true } result ? result.value : fallback;
+        entity.TryGetData<float>(key, out var result) ? result : fallback;
 
     private static int ReadInt(ISndEntity entity, string key, int fallback) =>
-        entity.TryGetData<int>(key) is { found: true } result ? result.value : fallback;
+        entity.TryGetData<int>(key, out var result) ? result : fallback;
 }
 
 /// <summary>Startup-built typed handler registries for the demo.</summary>

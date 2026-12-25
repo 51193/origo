@@ -78,7 +78,7 @@ public partial class ShopBox3DRenderer : Node
         }
 
         var boxOpen = Match3EffectsController.GameBoxOpenAmount;
-        var shopOpen = battle.TryGetData<bool>(Match3Keys.BattleShopOpen).value;
+        var shopOpen = EntityDataReader.ReadBool(battle, Match3Keys.BattleShopOpen);
         var draftPending = HasPendingAugmentDraft(battle);
         var visible = boxOpen > 0.08f && shopOpen;
         if (_plaquesRoot is not null && GodotObject.IsInstanceValid(_plaquesRoot))
@@ -149,7 +149,7 @@ public partial class ShopBox3DRenderer : Node
         var battle = session?.FindByName(Match3Keys.BattleEntityName);
         if (session is null || board is null || battle is null)
             return;
-        if (!battle.TryGetData<bool>(Match3Keys.BattleShopOpen).value || HasPendingAugmentDraft(battle))
+        if (!EntityDataReader.ReadBool(battle, Match3Keys.BattleShopOpen) || HasPendingAugmentDraft(battle))
             return;
 
         var stage = board.GetNodeFromSnd<Node3D>("main");
@@ -166,9 +166,9 @@ public partial class ShopBox3DRenderer : Node
             var slot = _slots[hitIdx];
             if (slot.OfferIndex >= 0 && !slot.Purchased && slot.CanAfford)
             {
-                var beforeOffers = battle.TryGetData<string>(Match3Keys.BattleShopOffersJson).value;
+                var beforeOffers = EntityDataReader.ReadString(battle, Match3Keys.BattleShopOffersJson);
                 battle.InvokeStrategy(Match3Keys.ShopBuyActive, JsonSerializer.Serialize(new ShopBuyRequest(slot.OfferIndex)));
-                var afterOffers = battle.TryGetData<string>(Match3Keys.BattleShopOffersJson).value;
+                var afterOffers = EntityDataReader.ReadString(battle, Match3Keys.BattleShopOffersJson);
                 if (!string.Equals(beforeOffers, afterOffers, StringComparison.Ordinal))
                 {
                     slot.PressBounce = 1f;
@@ -861,18 +861,19 @@ public partial class ShopBox3DRenderer : Node
     private void SyncPlaqueContents(ISndEntity battle)
     {
         var sysBb = _entry.Context.State.SystemBlackboard;
-        var (foundLang, savedLang) = sysBb.TryGet<string>(Match3Keys.SystemLangKey);
-        var lang = foundLang && !string.IsNullOrWhiteSpace(savedLang) ? savedLang.ToLowerInvariant() : Match3Loc.LangZh;
+        var lang = sysBb.TryGet<string>(Match3Keys.SystemLangKey, out var savedLang) && !string.IsNullOrWhiteSpace(savedLang)
+            ? savedLang.ToLowerInvariant()
+            : Match3Loc.LangZh;
 
-        var offersJson = battle.TryGetData<string>(Match3Keys.BattleShopOffersJson).value ?? "[]";
-        var weaponsJson = battle.TryGetData<string>(Match3Keys.BattleWeaponsJson).value ?? "[]";
-        var accJson = battle.TryGetData<string>(Match3Keys.BattleAccessoriesJson).value ?? "[]";
-        var mercsJson = battle.TryGetData<string>(Match3Keys.BattleMercenariesJson).value ?? "[]";
-        var ownedAugsJson = battle.TryGetData<string>(Match3Keys.AugmentsOwnedJson).value ?? "[]";
-        var gold = battle.TryGetData<int>(Match3Keys.BattleGold).value;
-        var sanctumHp = battle.TryGetData<int>(Match3Keys.BattleSanctumHp).value;
-        var sanctumMaxHp = Math.Max(Match3Keys.BattleDefaultSanctumHp, battle.TryGetData<int>(Match3Keys.BattleSanctumMaxHp).value);
-        var ascension = Match3Balance.ClampAscension(battle.TryGetData<int>(Match3Keys.BattleAscension).value);
+        var offersJson = EntityDataReader.ReadString(battle, Match3Keys.BattleShopOffersJson) ?? "[]";
+        var weaponsJson = EntityDataReader.ReadString(battle, Match3Keys.BattleWeaponsJson) ?? "[]";
+        var accJson = EntityDataReader.ReadString(battle, Match3Keys.BattleAccessoriesJson) ?? "[]";
+        var mercsJson = EntityDataReader.ReadString(battle, Match3Keys.BattleMercenariesJson) ?? "[]";
+        var ownedAugsJson = EntityDataReader.ReadString(battle, Match3Keys.AugmentsOwnedJson) ?? "[]";
+        var gold = EntityDataReader.ReadInt(battle, Match3Keys.BattleGold);
+        var sanctumHp = EntityDataReader.ReadInt(battle, Match3Keys.BattleSanctumHp);
+        var sanctumMaxHp = Math.Max(Match3Keys.BattleDefaultSanctumHp, EntityDataReader.ReadInt(battle, Match3Keys.BattleSanctumMaxHp));
+        var ascension = Match3Balance.ClampAscension(EntityDataReader.ReadInt(battle, Match3Keys.BattleAscension));
         var ascProfile = Match3Balance.GetProfile(ascension);
         var maxWeaponLevel = ArsenalCatalog.DefaultEvolveLevel + ascProfile.WeaponEvolveLevelBonus;
 
@@ -1038,7 +1039,7 @@ public partial class ShopBox3DRenderer : Node
 
     private static bool HasPendingAugmentDraft(ISndEntity battle)
     {
-        var pendingJson = battle.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson).value;
+        var pendingJson = EntityDataReader.ReadString(battle, Match3Keys.AugmentsPendingChoicesJson);
         return !string.IsNullOrWhiteSpace(pendingJson) &&
                AugmentCatalog.DeserializeStringList(pendingJson).Count > 0;
     }
@@ -1239,4 +1240,16 @@ public partial class ShopBox3DRenderer : Node
     }
 
     private sealed record ShopDustMote(MeshInstance3D Node, Vector3 BasePos, float Phase, float Speed);
+}
+
+file static class EntityDataReader
+{
+    public static bool ReadBool(Origo.Core.Abstractions.Entity.ISndEntity? entity, string key, bool fallback = false) =>
+        entity is not null && entity.TryGetData<bool>(key, out var value) ? value : fallback;
+
+    public static int ReadInt(Origo.Core.Abstractions.Entity.ISndEntity? entity, string key, int fallback = 0) =>
+        entity is not null && entity.TryGetData<int>(key, out var value) ? value : fallback;
+
+    public static string? ReadString(Origo.Core.Abstractions.Entity.ISndEntity? entity, string key, string? fallback = null) =>
+        entity is not null && entity.TryGetData<string>(key, out var value) ? value : fallback;
 }

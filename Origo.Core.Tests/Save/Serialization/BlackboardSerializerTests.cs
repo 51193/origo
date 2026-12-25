@@ -23,8 +23,10 @@ public class BlackboardSerializerTests
         var bb2 = new Blackboard.Blackboard();
         serializer.DeserializeInto(bb2, node);
 
-        Assert.Equal(42, bb2.TryGet<int>("intKey").value);
-        Assert.Equal("hello", bb2.TryGet<string>("strKey").value);
+        Assert.True(bb2.TryGet<int>("intKey", out var intVal));
+        Assert.Equal(42, intVal);
+        Assert.True(bb2.TryGet<string>("strKey", out var strVal));
+        Assert.Equal("hello", strVal);
     }
 
     [Fact]
@@ -54,9 +56,10 @@ public class BlackboardSerializerTests
         using var node = serializer.Serialize(source);
         serializer.DeserializeInto(bb, node);
 
-        Assert.Equal("new", bb.TryGet<string>("key1").value);
+        Assert.True(bb.TryGet<string>("key1", out var key1));
+        Assert.Equal("new", key1);
         // DeserializeAll replaces all data
-        Assert.False(bb.TryGet<string>("key2").found);
+        Assert.False(bb.TryGet<string>("key2", out _));
     }
 }
 

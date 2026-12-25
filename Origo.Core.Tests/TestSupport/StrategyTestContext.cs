@@ -438,11 +438,16 @@ internal sealed class MinimalTestEntity : ISndEntity
         throw new InvalidOperationException($"Data key '{name}' not found or type mismatch.");
     }
 
-    public (bool found, T? value) TryGetData<T>(string name)
+    public bool TryGetData<T>(string name, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out T? value)
     {
-        if (_data.TryGetValue(name, out var value) && value is T cast)
-            return (true, cast);
-        return (false, default);
+        if (_data.TryGetValue(name, out var raw) && raw is T cast)
+        {
+            value = cast;
+            return true;
+        }
+
+        value = default;
+        return false;
     }
 
     public bool RemoveData(string name) => _data.Remove(name);
@@ -642,7 +647,7 @@ internal sealed class TestSceneHost : ISndSceneHost, IOwningSessionBindable
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(dataKey);
         var comparer = EqualityComparer<T>.Default;
-        return [.. _entities.Where(e => { var (found, actual) = e.TryGetData<T>(dataKey); return found && comparer.Equals(actual!, expectedValue); })];
+        return [.. _entities.Where(e => e.TryGetData<T>(dataKey, out var actual) && comparer.Equals(actual, expectedValue))];
     }
 
     public IReadOnlyList<ISndEntity> FindByStrategy(string strategyIndex)

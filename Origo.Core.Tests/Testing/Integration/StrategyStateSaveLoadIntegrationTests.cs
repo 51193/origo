@@ -55,12 +55,10 @@ public class StrategyStateSaveLoadIntegrationTests
         var gameSession = harness.Context.Runtime.SessionManager.TryGet("game");
         Assert.NotNull(gameSession);
 
-        var (foundScore, score) = gameSession.SessionBlackboard.TryGet<int>("score");
-        Assert.True(foundScore);
+        Assert.True(gameSession.SessionBlackboard.TryGet<int>("score", out var score));
         Assert.Equal(999, score);
 
-        var (foundLevel, level) = gameSession.SessionBlackboard.TryGet<string>("level_name");
-        Assert.True(foundLevel);
+        Assert.True(gameSession.SessionBlackboard.TryGet<string>("level_name", out var level));
         Assert.Equal("dungeon_1", level);
 
         var player = gameSession.FindByName("player");
@@ -155,8 +153,7 @@ public class StrategyStateSaveLoadIntegrationTests
         Assert.NotNull(player);
         Assert.Equal(5, player.GetData<int>("count"));
 
-        var (found, version) = gameSession.SessionBlackboard.TryGet<int>("version");
-        Assert.True(found);
+        Assert.True(gameSession.SessionBlackboard.TryGet<int>("version", out var version));
         Assert.Equal(2, version);
     }
 
@@ -188,15 +185,13 @@ public class StrategyStateSaveLoadIntegrationTests
         var fg = harness.Context.Runtime.SessionManager.TryGet("game");
         Assert.NotNull(fg);
         Assert.Equal(3, fg.FindByName("fg_unit")!.GetData<int>("count"));
-        var (ff, fv) = fg.SessionBlackboard.TryGet<string>("fg_key");
-        Assert.True(ff);
+        Assert.True(fg.SessionBlackboard.TryGet<string>("fg_key", out var fv));
         Assert.Equal("foreground", fv);
 
         var restoredBg = harness.Context.Runtime.SessionManager.TryGet("bg_state");
         Assert.NotNull(restoredBg);
         Assert.Equal(3, restoredBg.FindByName("bg_unit")!.GetData<int>("count"));
-        var (bf, bv) = restoredBg.SessionBlackboard.TryGet<string>("bg_key");
-        Assert.True(bf);
+        Assert.True(restoredBg.SessionBlackboard.TryGet<string>("bg_key", out var bv));
         Assert.Equal("background", bv);
     }
 

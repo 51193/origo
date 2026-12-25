@@ -206,8 +206,7 @@ public class LevelBuilderExtendedTests
         var builder = new LevelBuilder("lvl1", sndWorld, storage);
         builder.SetSessionData("key", 42);
 
-        var (found, val) = builder.SessionBlackboard.TryGet<int>("key");
-        Assert.True(found);
+        Assert.True(builder.SessionBlackboard.TryGet<int>("key", out var val));
         Assert.Equal(42, val);
     }
 

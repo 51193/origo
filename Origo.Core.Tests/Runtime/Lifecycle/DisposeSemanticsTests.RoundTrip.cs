@@ -44,8 +44,7 @@ public class DisposeSemanticsTestsRoundTrip
         Assert.Single(entities);
         Assert.Equal("SavedEntity", entities.First().Name);
 
-        var (found, val) = restoredFg.SessionBlackboard.TryGet<string>("save_key");
-        Assert.True(found);
+        Assert.True(restoredFg.SessionBlackboard.TryGet<string>("save_key", out var val));
         Assert.Equal("save_value", val);
     }
 
@@ -64,8 +63,7 @@ public class DisposeSemanticsTestsRoundTrip
         ctx.Save.RequestLoadGame("score_save");
         ctx.FlushFrame();
 
-        var (found, score) = ctx.StateFacet.ProgressBlackboard!.TryGet<int>("global_score");
-        Assert.True(found);
+        Assert.True(ctx.StateFacet.ProgressBlackboard!.TryGet<int>("global_score", out var score));
         Assert.Equal(9001, score);
     }
 
@@ -133,8 +131,7 @@ public class DisposeSemanticsTestsRoundTrip
         Assert.Equal("game", restoredFg.LevelId);
         Assert.Equal(2, restoredFg.GetEntities().Count);
 
-        var (foundSeed, seed) = restoredFg.SessionBlackboard.TryGet<int>("map_seed");
-        Assert.True(foundSeed);
+        Assert.True(restoredFg.SessionBlackboard.TryGet<int>("map_seed", out var seed));
         Assert.Equal(42, seed);
     }
 

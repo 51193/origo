@@ -136,8 +136,7 @@ public class GodotSndEntityIntegrationTests
         var (harness, entity) = CreateEntity();
         using (harness)
         {
-            var (found, _) = entity.TryGetData<int>("nonexistent");
-            IntegrationTestRunner.Assert(!found, "TryGetData should return false for missing key.");
+            IntegrationTestRunner.Assert(!entity.TryGetData<int>("nonexistent", out _), "TryGetData should return false for missing key.");
             entity.Free();
         }
     }
@@ -149,8 +148,7 @@ public class GodotSndEntityIntegrationTests
         using (harness)
         {
             entity.SetData("typed_key", "hello");
-            var (found, _) = entity.TryGetData<int>("typed_key");
-            IntegrationTestRunner.Assert(!found, "TryGetData should return false for type mismatch.");
+            IntegrationTestRunner.Assert(!entity.TryGetData<int>("typed_key", out _), "TryGetData should return false for type mismatch.");
             entity.Free();
         }
     }

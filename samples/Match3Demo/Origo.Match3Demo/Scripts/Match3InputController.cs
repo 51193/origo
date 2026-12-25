@@ -67,13 +67,13 @@ public partial class Match3InputController : Node
         if (session is null || battle is null)
             return;
 
-        if (battle.TryGetData<bool>(Match3Keys.BattleGameOver).value ||
-            battle.TryGetData<bool>(Match3Keys.BattlePaused).value ||
+        if (EntityDataReader.ReadBool(battle, Match3Keys.BattleGameOver) ||
+            EntityDataReader.ReadBool(battle, Match3Keys.BattlePaused) ||
             BoardStateHelper.IsDraftPending(battle))
             return;
 
         var skills = AugmentCatalog.DeserializeActiveSkills(
-            battle.TryGetData<string>(Match3Keys.AugmentsActiveSkillsJson).value);
+            EntityDataReader.ReadString(battle, Match3Keys.AugmentsActiveSkillsJson));
         if (slotIndex < 0 || slotIndex >= skills.Count)
             return;
 
@@ -115,15 +115,15 @@ public partial class Match3InputController : Node
         if (session is null || board is null || battle is null)
             return;
 
-        if (!battle.TryGetData<bool>(Match3Keys.BattleStarted).value ||
-            battle.TryGetData<bool>(Match3Keys.BattlePaused).value ||
-            battle.TryGetData<bool>(Match3Keys.BattleGameOver).value ||
-            battle.TryGetData<bool>(Match3Keys.BattleShopOpen).value ||
+        if (!EntityDataReader.ReadBool(battle, Match3Keys.BattleStarted) ||
+            EntityDataReader.ReadBool(battle, Match3Keys.BattlePaused) ||
+            EntityDataReader.ReadBool(battle, Match3Keys.BattleGameOver) ||
+            EntityDataReader.ReadBool(battle, Match3Keys.BattleShopOpen) ||
             BoardStateHelper.IsDraftPending(battle))
             return;
 
         var skills = AugmentCatalog.DeserializeActiveSkills(
-            battle.TryGetData<string>(Match3Keys.AugmentsActiveSkillsJson).value);
+            EntityDataReader.ReadString(battle, Match3Keys.AugmentsActiveSkillsJson));
         if (skills.Count == 0)
             return;
 
@@ -167,9 +167,9 @@ public partial class Match3InputController : Node
         var battle = session?.FindByName(Match3Keys.BattleEntityName);
         if (battle is null || !battle.HasActiveStrategy(Match3Keys.BattleTogglePauseActive))
             return;
-        if (!battle.TryGetData<bool>(Match3Keys.BattleStarted).value ||
-            battle.TryGetData<bool>(Match3Keys.BattleGameOver).value ||
-            battle.TryGetData<bool>(Match3Keys.BattleVictory).value ||
+        if (!EntityDataReader.ReadBool(battle, Match3Keys.BattleStarted) ||
+            EntityDataReader.ReadBool(battle, Match3Keys.BattleGameOver) ||
+            EntityDataReader.ReadBool(battle, Match3Keys.BattleVictory) ||
             BoardStateHelper.IsDraftPending(battle))
             return;
 
@@ -243,9 +243,9 @@ public partial class Match3InputController : Node
             return;
 
         if (battle is not null &&
-            (battle.TryGetData<bool>(Match3Keys.BattleGameOver).value ||
-             battle.TryGetData<bool>(Match3Keys.BattlePaused).value ||
-             battle.TryGetData<bool>(Match3Keys.BattleShopOpen).value ||
+            (EntityDataReader.ReadBool(battle, Match3Keys.BattleGameOver) ||
+             EntityDataReader.ReadBool(battle, Match3Keys.BattlePaused) ||
+             EntityDataReader.ReadBool(battle, Match3Keys.BattleShopOpen) ||
              BoardStateHelper.IsDraftPending(battle)))
         {
             PendingTargetSkillId = null;
@@ -284,8 +284,8 @@ public partial class Match3InputController : Node
         }
 
         // Clicking a cursed-locked tile or A10 Bloodstone obstacle triggers tactile clank feedback instead of selecting it.
-        if (hitEntity.TryGetData<bool>(Match3Keys.TileLocked).value ||
-            hitEntity.TryGetData<bool>(Match3Keys.TileBloodstone).value)
+        if (EntityDataReader.ReadBool(hitEntity, Match3Keys.TileLocked) ||
+            EntityDataReader.ReadBool(hitEntity, Match3Keys.TileBloodstone))
         {
             TileVisualSyncStrategy.TriggerLockClank(hitEntity);
             Match3AudioManager.Play(Match3Sfx.CurseLock, 1.35f);
@@ -409,8 +409,8 @@ public partial class Match3InputController : Node
         {
             BoardStateHelper.BuildGrid(board, out var entityMap);
             if (entityMap.TryGetValue(to, out neighbor))
-                neighborLocked = neighbor.TryGetData<bool>(Match3Keys.TileLocked).value
-                    || neighbor.TryGetData<bool>(Match3Keys.TileBloodstone).value;
+                neighborLocked = EntityDataReader.ReadBool(neighbor, Match3Keys.TileLocked)
+                    || EntityDataReader.ReadBool(neighbor, Match3Keys.TileBloodstone);
         }
 
         // Clamp drag range: full 1-cell slide toward an unlocked neighbor; stiff resistance against edge/locked tile.
@@ -509,7 +509,7 @@ public partial class Match3InputController : Node
             return;
         }
 
-        if (target.TryGetData<bool>(Match3Keys.TileLocked).value)
+        if (EntityDataReader.ReadBool(target, Match3Keys.TileLocked))
         {
             if (Match3Telemetry.HasListeners)
             {
@@ -604,4 +604,13 @@ public partial class Match3InputController : Node
 
         return null;
     }
+}
+
+file static class EntityDataReader
+{
+    public static bool ReadBool(Origo.Core.Abstractions.Entity.ISndEntity? entity, string key, bool fallback = false) =>
+        entity is not null && entity.TryGetData<bool>(key, out var value) ? value : fallback;
+
+    public static string? ReadString(Origo.Core.Abstractions.Entity.ISndEntity? entity, string key, string? fallback = null) =>
+        entity is not null && entity.TryGetData<string>(key, out var value) ? value : fallback;
 }

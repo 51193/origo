@@ -507,7 +507,7 @@ public class SavePathPolicyContractTests
             string? value = null;
             if (ctx.SessionBlackboard is { } bb)
             {
-                var (found, v) = bb.TryGet<string>("who");
+                var found = bb.TryGet<string>("who", out var v);
                 if (found) value = v;
             }
 

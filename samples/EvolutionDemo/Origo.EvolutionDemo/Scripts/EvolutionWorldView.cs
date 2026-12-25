@@ -295,8 +295,7 @@ public partial class EvolutionWorldView : Node2D
         var creatureCount = 0;
         foreach (var entity in session.GetEntities())
         {
-            var (isKind, kind) = entity.TryGetData<string>(DemoKeys.Kind);
-            if (!isKind)
+            if (!entity.TryGetData<string>(DemoKeys.Kind, out var kind))
                 continue;
 
             if (string.Equals(kind, DemoKeys.FoodSourceKind, StringComparison.Ordinal))
@@ -818,27 +817,15 @@ public partial class EvolutionWorldView : Node2D
         return from + (delta * weight);
     }
 
-    private static string ReadString(ISndEntity entity, string key, string fallback)
-    {
-        var (found, value) = entity.TryGetData<string>(key);
-        return found && value is not null ? value : fallback;
-    }
+    private static string ReadString(ISndEntity entity, string key, string fallback) =>
+        entity.TryGetData<string>(key, out var value) ? value : fallback;
 
-    private static int ReadInt(ISndEntity entity, string key, int fallback)
-    {
-        var (found, value) = entity.TryGetData<int>(key);
-        return found ? value : fallback;
-    }
+    private static int ReadInt(ISndEntity entity, string key, int fallback) =>
+        entity.TryGetData<int>(key, out var value) ? value : fallback;
 
-    private static float ReadFloat(ISndEntity entity, string key, float fallback)
-    {
-        var (found, value) = entity.TryGetData<float>(key);
-        return found ? value : fallback;
-    }
+    private static float ReadFloat(ISndEntity entity, string key, float fallback) =>
+        entity.TryGetData<float>(key, out var value) ? value : fallback;
 
-    private static bool ReadBool(ISndEntity entity, string key, bool fallback)
-    {
-        var (found, value) = entity.TryGetData<bool>(key);
-        return found ? value : fallback;
-    }
+    private static bool ReadBool(ISndEntity entity, string key, bool fallback) =>
+        entity.TryGetData<bool>(key, out var value) ? value : fallback;
 }

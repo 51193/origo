@@ -29,7 +29,8 @@ public class SaveContextTests
         var ctx2 = new SaveContext(progress2, new Blackboard.Blackboard(), world);
         ctx2.DeserializeProgress(node);
 
-        Assert.Equal(3, progress2.TryGet<int>("stage").value);
+        Assert.True(progress2.TryGet<int>("stage", out var stage));
+        Assert.Equal(3, stage);
     }
 
     [Fact]
@@ -47,7 +48,8 @@ public class SaveContextTests
         var ctx2 = new SaveContext(new Blackboard.Blackboard(), session2, world);
         ctx2.DeserializeSession(node);
 
-        Assert.Equal(100, session2.TryGet<int>("hp").value);
+        Assert.True(session2.TryGet<int>("hp", out var hp));
+        Assert.Equal(100, hp);
     }
 
     [Fact]
@@ -154,11 +156,9 @@ public class SaveContextTests
 
         ctx.DeserializeProgress(node);
 
-        var (goldFound, gold) = progress.TryGet<int>("gold");
-        Assert.True(goldFound);
+        Assert.True(progress.TryGet<int>("gold", out var gold));
         Assert.Equal(999, gold);
-        var (levelFound, level) = progress.TryGet<int>("level");
-        Assert.True(levelFound);
+        Assert.True(progress.TryGet<int>("level", out var level));
         Assert.Equal(5, level);
     }
 
@@ -179,11 +179,9 @@ public class SaveContextTests
 
         ctx.DeserializeSession(node);
 
-        var (hpFound, hp) = session.TryGet<int>("hp");
-        Assert.True(hpFound);
+        Assert.True(session.TryGet<int>("hp", out var hp));
         Assert.Equal(200, hp);
-        var (manaFound, mana) = session.TryGet<int>("mana");
-        Assert.True(manaFound);
+        Assert.True(session.TryGet<int>("mana", out var mana));
         Assert.Equal(50, mana);
     }
 

@@ -27,7 +27,7 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         EnsureBoardDefaults(entity);
         EnsureActiveServices(entity);
 
-        if (!entity.TryGetData<bool>(Match3Keys.BoardInitialized).value)
+        if (!entity.TryGetData<bool>(Match3Keys.BoardInitialized, out var initialized) || !initialized)
         {
             var seed = entity.GetData<string>(Match3Keys.BoardSeed);
             InitializeBoardTiles(entity, ctx, seed);
@@ -254,8 +254,8 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
 
     private static void AdvanceOrCompleteClearPhase(ISndEntity board, IStrategyContext ctx)
     {
-        var waves = MatchResolver.DeserializeWaves(board.TryGetData<string>(Match3Keys.BoardClearWavesJson).value);
-        var waveIdx = board.TryGetData<int>(Match3Keys.BoardClearWaveIndex).value;
+        var waves = MatchResolver.DeserializeWaves(board.TryGetData<string>(Match3Keys.BoardClearWavesJson, out var wavesJson) ? wavesJson : null);
+        var waveIdx = board.TryGetData<int>(Match3Keys.BoardClearWaveIndex, out var wIdx) ? wIdx : 0;
         if (waves.Count > 0 && waveIdx + 1 < waves.Count)
         {
             _ = BoardStateHelper.BuildGrid(board, out var entityMap);
@@ -282,8 +282,8 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
     private static void CompleteClearPhase(ISndEntity board, IStrategyContext ctx)
     {
         var session = board.OwningSession;
-        var clearCells = BoardStateHelper.ParseCells(board.TryGetData<string>(Match3Keys.PendingClears).value ?? string.Empty);
-        var spawns = BoardStateHelper.ParseSpawns(board.TryGetData<string>(Match3Keys.PendingSpecials).value ?? string.Empty);
+        var clearCells = BoardStateHelper.ParseCells(board.TryGetData<string>(Match3Keys.PendingClears, out var pendingClears) ? pendingClears : string.Empty);
+        var spawns = BoardStateHelper.ParseSpawns(board.TryGetData<string>(Match3Keys.PendingSpecials, out var pendingSpecials) ? pendingSpecials : string.Empty);
 
         var spawnMap = new Dictionary<CellPos, SpecialSpawn>(spawns.Count);
         foreach (var sp in spawns)
@@ -300,7 +300,7 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
             if (!entityMap.TryGetValue(pos, out var tile))
                 continue;
 
-            if (tile.TryGetData<bool>(Match3Keys.TileBloodstone).value)
+            if (tile.TryGetData<bool>(Match3Keys.TileBloodstone, out var isBloodstone) && isBloodstone)
             {
                 shatteredBloodstones++;
                 BoardStateHelper.EmitGemEvent(board, pos.X, pos.Y, "shatter_bloodstone", -1);
@@ -309,9 +309,9 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
                 continue;
             }
 
-            if (tile.TryGetData<bool>(Match3Keys.TileLocked).value)
+            if (tile.TryGetData<bool>(Match3Keys.TileLocked, out var isLocked) && isLocked)
             {
-                var layers = Math.Max(1, tile.TryGetData<int>(Match3Keys.TileLockLayers).value);
+                var layers = Math.Max(1, tile.TryGetData<int>(Match3Keys.TileLockLayers, out var rawLayers) ? rawLayers : 0);
                 if (layers >= 2 && !spawnMap.ContainsKey(pos))
                 {
                     // A8: Outer curse seal cracks first (2 -> 1); tile stays locked until struck/adjacent-matched again!
@@ -361,16 +361,16 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
                 if (!entityMap.TryGetValue(nPos, out var neighbor) || neighbor.IsPendingKill)
                     continue;
 
-                if (neighbor.TryGetData<bool>(Match3Keys.TileBloodstone).value)
+                if (neighbor.TryGetData<bool>(Match3Keys.TileBloodstone, out var neighborBloodstone) && neighborBloodstone)
                 {
                     shatteredBloodstones++;
                     BoardStateHelper.EmitGemEvent(board, nPos.X, nPos.Y, "shatter_bloodstone", -1);
                     session.RequestKillEntity(neighbor.Name);
                     grid[nPos.X, nPos.Y] = null;
                 }
-                else if (neighbor.TryGetData<bool>(Match3Keys.TileLocked).value)
+                else if (neighbor.TryGetData<bool>(Match3Keys.TileLocked, out var neighborLocked) && neighborLocked)
                 {
-                    var layers = Math.Max(1, neighbor.TryGetData<int>(Match3Keys.TileLockLayers).value);
+                    var layers = Math.Max(1, neighbor.TryGetData<int>(Match3Keys.TileLockLayers, out var rawLayers) ? rawLayers : 0);
                     if (layers >= 2)
                     {
                         neighbor.SetData(Match3Keys.TileLockLayers, layers - 1);
@@ -392,9 +392,9 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
             if (battle is not null)
             {
                 battle.SetData(Match3Keys.BattleGold,
-                    battle.TryGetData<int>(Match3Keys.BattleGold).value + shatteredBloodstones * Match3Balance.BloodstoneShatterGold);
+                    (battle.TryGetData<int>(Match3Keys.BattleGold, out var curGold) ? curGold : 0) + shatteredBloodstones * Match3Balance.BloodstoneShatterGold);
                 var skills = AugmentCatalog.DeserializeActiveSkills(
-                    battle.TryGetData<string>(Match3Keys.AugmentsActiveSkillsJson).value);
+                    battle.TryGetData<string>(Match3Keys.AugmentsActiveSkillsJson, out var skillsJson) ? skillsJson : null);
                 if (skills.Count > 0)
                 {
                     var cdReduce = shatteredBloodstones * Match3Balance.BloodstoneShatterCooldownReduce;
@@ -501,7 +501,7 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
             for (var x = 0; x < width; x++)
                 for (var y = 0; y < height; y++)
                     if (entityMap.TryGetValue(new CellPos(x, y), out var tile) &&
-                        !tile.TryGetData<bool>(Match3Keys.TileBloodstone).value)
+                        (!tile.TryGetData<bool>(Match3Keys.TileBloodstone, out var isBloodstone) || !isBloodstone))
                         tile.SetData(Match3Keys.TileColor, shuffled[x, y]);
 
             board.SetData(Match3Keys.BoardShuffles, board.GetData<int>(Match3Keys.BoardShuffles) + 1);
@@ -535,7 +535,7 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
     {
         var locked = 0;
         foreach (var tile in entityMap.Values)
-            if (tile.TryGetData<bool>(Match3Keys.TileLocked).value)
+            if (tile.TryGetData<bool>(Match3Keys.TileLocked, out var isLocked) && isLocked)
                 locked++;
 
         Match3Telemetry.FlushMoveSettled(
@@ -574,8 +574,8 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
 
     private static void TryDispatchActiveWaveScore(ISndEntity board, float timer, float duration, bool force)
     {
-        var waves = MatchResolver.DeserializeWaves(board.TryGetData<string>(Match3Keys.BoardClearWavesJson).value);
-        var waveIdx = board.TryGetData<int>(Match3Keys.BoardClearWaveIndex).value;
+        var waves = MatchResolver.DeserializeWaves(board.TryGetData<string>(Match3Keys.BoardClearWavesJson, out var wavesJson) ? wavesJson : null);
+        var waveIdx = board.TryGetData<int>(Match3Keys.BoardClearWaveIndex, out var wIdx) ? wIdx : 0;
         if (waveIdx < 0 || waveIdx >= waves.Count)
             return;
 
@@ -661,7 +661,7 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         board.SetData(Match3Keys.BoardClearWaveIndex, waveIndex);
         board.SetData(Match3Keys.BoardPhaseTimer, 0f);
         board.SetData(Match3Keys.BoardPhaseDuration, wave.Duration);
-        board.SetData(Match3Keys.BoardClearWaveSeq, board.TryGetData<int>(Match3Keys.BoardClearWaveSeq).value + 1);
+        board.SetData(Match3Keys.BoardClearWaveSeq, (board.TryGetData<int>(Match3Keys.BoardClearWaveSeq, out var seq) ? seq : 0) + 1);
     }
 
     private static void SetTileMove(ISndEntity tile, CellPos from, CellPos to)
@@ -679,8 +679,8 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         {
             if (entity.IsPendingKill)
                 continue;
-            var (isTile, kind) = entity.TryGetData<string>(Match3Keys.TileKind);
-            if (!isTile || !string.Equals(kind, "tile", StringComparison.Ordinal))
+            if (!entity.TryGetData<string>(Match3Keys.TileKind, out var kind)
+                || !string.Equals(kind, "tile", StringComparison.Ordinal))
                 continue;
 
             entity.SetData(Match3Keys.TileFromX, entity.GetData<int>(Match3Keys.TileGridX));
@@ -745,7 +745,7 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         if (battle is null)
             return;
 
-        var counter = battle.TryGetData<int>(Match3Keys.AugmentsMovesSinceColorBomb).value + 1;
+        var counter = (battle.TryGetData<int>(Match3Keys.AugmentsMovesSinceColorBomb, out var prevCounter) ? prevCounter : 0) + 1;
         if (counter < augments.ColorBombEveryNMoves)
         {
             battle.SetData(Match3Keys.AugmentsMovesSinceColorBomb, counter);

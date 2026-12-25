@@ -44,7 +44,8 @@ public class AdapterArchitectureGuardrailTests
 
         var state = ((ISndContext)ctx).State;
         state.SystemBlackboard.SetValue("k", 1);
-        Assert.Equal(1, state.SystemBlackboard.TryGet<int>("k").value);
+        Assert.True(state.SystemBlackboard.TryGet<int>("k", out var k));
+        Assert.Equal(1, k);
 
         var rt = ((ISndContext)ctx).Runtime;
         var ran = false;
@@ -97,8 +98,7 @@ public class AdapterArchitectureGuardrailTests
         var bg = (SessionRun)ctx.Runtime.SessionManager.CreateBackgroundSession("bg_sess", "bg_level");
         bg.SessionBlackboard.SetValue("bg_data", "bg_value");
 
-        var (found, val) = bg.SessionBlackboard.TryGet<string>("bg_data");
-        Assert.True(found);
+        Assert.True(bg.SessionBlackboard.TryGet<string>("bg_data", out var val));
         Assert.Equal("bg_value", val);
 
         Assert.True(ctx.Runtime.SessionManager.Contains("bg_sess"));

@@ -248,13 +248,12 @@ public partial class DemoSmokeRunner : Node
             return false;
         foreach (var entity in session.GetEntities())
         {
-            var (isFood, kind) = entity.TryGetData<string>(DemoKeys.Kind);
-            if (!isFood || !string.Equals(kind, DemoKeys.FoodKind, StringComparison.Ordinal))
+            if (!entity.TryGetData<string>(DemoKeys.Kind, out var kind)
+                || !string.Equals(kind, DemoKeys.FoodKind, StringComparison.Ordinal))
                 continue;
 
-            var (hasX, x) = entity.TryGetData<float>(DemoKeys.X);
-            var (hasY, y) = entity.TryGetData<float>(DemoKeys.Y);
-            if (!hasX || !hasY)
+            if (!entity.TryGetData<float>(DemoKeys.X, out var x)
+                || !entity.TryGetData<float>(DemoKeys.Y, out var y))
                 continue;
             if ((x * x) + (y * y) > Tuning.PondRadius * Tuning.PondRadius)
                 return true;
@@ -712,8 +711,8 @@ public partial class DemoSmokeRunner : Node
         var controller = _entry.Ui.GameplayController;
         if (controller is null)
             return;
-        var time = controller.TryGetData<float>(DemoKeys.Time) is { found: true } timeData
-            ? timeData.value
+        var time = controller.TryGetData<float>(DemoKeys.Time, out var timeData)
+            ? timeData
             : 0f;
         if (_nextPurchaseTime < 0f)
             _nextPurchaseTime = time + _purchaseInterval;
@@ -860,26 +859,27 @@ public partial class DemoSmokeRunner : Node
     }
 
     private static float ReadFloat(ISndEntity entity, string key) =>
-        entity.TryGetData<float>(key) is { found: true } value ? value.value : 0f;
+        entity.TryGetData<float>(key, out var value) ? value : 0f;
 
     private static string ReadString(ISndEntity entity, string key, string fallback) =>
-        entity.TryGetData<string>(key) is { found: true, value: { } value } ? value : fallback;
+        entity.TryGetData<string>(key, out var value) ? value : fallback;
 
     private static bool ReadBool(ISndEntity entity, string key, bool fallback) =>
-        entity.TryGetData<bool>(key) is { found: true } value ? value.value : fallback;
+        entity.TryGetData<bool>(key, out var value) ? value : fallback;
 
     private void RunManualBoxSmoke()
     {
         var source = _entry.Session.TryGetBox("pond")
             ?? throw new InvalidOperationException("Manual-box smoke has no source box.");
         var creature = source.Session.GetEntities().FirstOrDefault(entity =>
-            string.Equals(entity.TryGetData<string>(DemoKeys.Kind) is { found: true } kind ? kind.value : null,
-                DemoKeys.CreatureKind, StringComparison.Ordinal))
+            entity.TryGetData<string>(DemoKeys.Kind, out var kind)
+            && string.Equals(kind, DemoKeys.CreatureKind, StringComparison.Ordinal))
             ?? throw new InvalidOperationException("Manual-box smoke has no source creature.");
         var box = _entry.Session.CreateBackgroundBox(
             "manual_smoke", _entry.Session.DefaultProfile, _smokeSeed + 17, manualInitialPopulation: true);
         if (box.Controller is not { } controller
-            || controller.TryGetData<bool>(DemoKeys.BoxManualStart) is not { found: true, value: true })
+            || !controller.TryGetData<bool>(DemoKeys.BoxManualStart, out var manualStart)
+            || !manualStart)
             throw new InvalidOperationException("Manual-start box did not record its seed mode.");
         var copy = BoxMigration.Migrate(
             _entry.Session, source.Id, creature.Name, box.Id, removeSource: false);
@@ -900,25 +900,25 @@ public partial class DemoSmokeRunner : Node
         var target = _entry.Session.TryGetBox("meadow")
             ?? throw new InvalidOperationException("Migration smoke has no destination box.");
         var creature = source.Session.GetEntities().FirstOrDefault(entity =>
-            string.Equals(entity.TryGetData<string>(DemoKeys.Kind) is { found: true } kind ? kind.value : null,
-                DemoKeys.CreatureKind, StringComparison.Ordinal))
+            entity.TryGetData<string>(DemoKeys.Kind, out var kind)
+            && string.Equals(kind, DemoKeys.CreatureKind, StringComparison.Ordinal))
             ?? throw new InvalidOperationException("Migration smoke has no source creature.");
-        var genome = creature.TryGetData<string>(DemoKeys.BodyGenome) is { found: true } data
-            ? data.value
+        var genome = creature.TryGetData<string>(DemoKeys.BodyGenome, out var data)
+            ? data
             : throw new InvalidOperationException("Source creature has no genome.");
-        var rootLineage = creature.TryGetData<int>(DemoKeys.RootLineage) is { found: true } root
-            ? root.value
+        var rootLineage = creature.TryGetData<int>(DemoKeys.RootLineage, out var root)
+            ? root
             : throw new InvalidOperationException("Source creature has no root lineage.");
         var result = BoxMigration.Migrate(_entry.Session, source.Id, creature.Name, target.Id);
         if (!result.Success || result.MigrantName is null)
             throw new InvalidOperationException($"Migration failed: {result.Reason}.");
         var migrant = target.Session.FindByName(result.MigrantName)
             ?? throw new InvalidOperationException("Migrated creature is missing in the destination.");
-        if (migrant.TryGetData<string>(DemoKeys.BodyGenome) is not { found: true } migrated
-            || !string.Equals(migrated.value, genome, StringComparison.Ordinal))
+        if (!migrant.TryGetData<string>(DemoKeys.BodyGenome, out var migrated)
+            || !string.Equals(migrated, genome, StringComparison.Ordinal))
             throw new InvalidOperationException("Migrated genome changed in transit.");
-        if (migrant.TryGetData<string>(DemoKeys.RootOriginBox) is not { found: true } origin
-            || !string.Equals(origin.value, source.Id, StringComparison.Ordinal))
+        if (!migrant.TryGetData<string>(DemoKeys.RootOriginBox, out var origin)
+            || !string.Equals(origin, source.Id, StringComparison.Ordinal))
             throw new InvalidOperationException("Migrated root origin was not preserved.");
         var same = BoxMigration.Migrate(_entry.Session, source.Id, creature.Name, source.Id);
         if (same.Success)
@@ -938,14 +938,14 @@ public partial class DemoSmokeRunner : Node
             ?? throw new InvalidOperationException("Migration smoke lost the destination box.");
         var migrant = target.Session.FindByName(_migrationMigrantName)
             ?? throw new InvalidOperationException("Migrated creature did not survive save/load.");
-        if (migrant.TryGetData<string>(DemoKeys.BodyGenome) is not { found: true } genome
-            || !string.Equals(genome.value, _migrationGenome, StringComparison.Ordinal))
+        if (!migrant.TryGetData<string>(DemoKeys.BodyGenome, out var genome)
+            || !string.Equals(genome, _migrationGenome, StringComparison.Ordinal))
             throw new InvalidOperationException("Migrated genome changed across save/load.");
-        if (migrant.TryGetData<string>(DemoKeys.RootOriginBox) is not { found: true } origin
-            || !string.Equals(origin.value, _migrationSourceBox, StringComparison.Ordinal))
+        if (!migrant.TryGetData<string>(DemoKeys.RootOriginBox, out var origin)
+            || !string.Equals(origin, _migrationSourceBox, StringComparison.Ordinal))
             throw new InvalidOperationException("Migrated root origin changed across save/load.");
-        if (migrant.TryGetData<int>(DemoKeys.RootLineage) is not { found: true } root
-            || root.value != _migrationRootLineage)
+        if (!migrant.TryGetData<int>(DemoKeys.RootLineage, out var root)
+            || root != _migrationRootLineage)
             throw new InvalidOperationException("Migrated root lineage changed across save/load.");
         GD.Print($"DEMO_MIGRATION_RESTORED name={_migrationMigrantName}");
     }
@@ -969,7 +969,7 @@ public partial class DemoSmokeRunner : Node
         {
             var controller = box.Controller
                 ?? throw new InvalidOperationException($"Box '{box.Id}' has no controller.");
-            var time = controller.TryGetData<float>(DemoKeys.Time) is { found: true } value ? value.value : 0f;
+            var time = controller.TryGetData<float>(DemoKeys.Time, out var value) ? value : 0f;
             if (time <= 0f)
                 throw new InvalidOperationException(
                     $"Box '{box.Id}' did not advance time " +

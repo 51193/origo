@@ -58,7 +58,7 @@ public partial class Match3SmokeRunner : Node
                     if (battle is not null)
                     {
                         var pending = AugmentCatalog.DeserializeStringList(
-                            battle.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson).value);
+                            battle.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson, out var pendingJson) ? pendingJson : null);
                         if (pending.Count > 0)
                         {
                             battle.InvokeStrategy(Match3Keys.AugmentPickActive,
@@ -104,7 +104,9 @@ public partial class Match3SmokeRunner : Node
                         var score = board.GetData<int>(Match3Keys.BoardScore);
                         var tiles = CountLive3DTiles(session);
                         var hud = session.FindByName(Match3Keys.HudEntityName);
-                        var hudScore = hud?.TryGetData<int>(Match3Keys.HudObservedScore).value ?? -1;
+                        var hudScore = hud is not null && hud.TryGetData<int>(Match3Keys.HudObservedScore, out var obsScore)
+                            ? obsScore
+                            : -1;
 
                         if (score <= 0)
                             Fail($"Expected positive score after combo, got {score}.");
@@ -130,7 +132,7 @@ public partial class Match3SmokeRunner : Node
         {
             if (entity.IsPendingKill)
                 continue;
-            if (entity.TryGetData<string>(Match3Keys.TileKind).value != "tile")
+            if (!entity.TryGetData<string>(Match3Keys.TileKind, out var kind) || kind != "tile")
                 continue;
             if (entity.GetNodeFromSnd<Node3D>("main") is null)
                 continue;

@@ -132,7 +132,8 @@ public sealed class WorldControlStrategy : ActiveStrategyBase
             foreach (var candidate in session.GetEntities())
             {
                 if (!candidate.IsPendingKill
-                    && candidate.TryGetData<string>(DemoKeys.Kind) is { found: true, value: DemoKeys.FoodKind })
+                    && candidate.TryGetData<string>(DemoKeys.Kind, out var kind)
+                    && kind == DemoKeys.FoodKind)
                     foodAlive++;
             }
 
@@ -207,7 +208,8 @@ public sealed class WorldControlStrategy : ActiveStrategyBase
             foreach (var candidate in session.GetEntities())
             {
                 if (!candidate.IsPendingKill
-                    && candidate.TryGetData<string>(DemoKeys.Kind) is { found: true, value: DemoKeys.CreatureKind })
+                    && candidate.TryGetData<string>(DemoKeys.Kind, out var kind)
+                    && kind == DemoKeys.CreatureKind)
                     creatures++;
             }
 
@@ -215,8 +217,8 @@ public sealed class WorldControlStrategy : ActiveStrategyBase
             if (creatures + pending >= Tuning.PopulationCap)
                 return false;
 
-            var genomeRaw = target.TryGetData<string>(DemoKeys.BodyGenome) is { found: true, value: not null } g
-                ? g.value
+            var genomeRaw = target.TryGetData<string>(DemoKeys.BodyGenome, out var g)
+                ? g
                 : string.Empty;
             if (!CreatureGenome.TryDecode(genomeRaw, out var parentGenome) || parentGenome is null)
                 return false;
@@ -226,19 +228,19 @@ public sealed class WorldControlStrategy : ActiveStrategyBase
             var profile = MutationProfile.ForOvergrowth(boxSettings, rng);
             var mutated = CreatureGenome.Mutate(parentGenome, profile, rng, out _);
             var phenotype = mutated.Phenotype;
-            var px = target.TryGetData<float>(DemoKeys.X) is { found: true } xVal ? xVal.value : command.FloatValue;
-            var py = target.TryGetData<float>(DemoKeys.Y) is { found: true } yVal ? yVal.value : command.FloatValue2;
+            var px = target.TryGetData<float>(DemoKeys.X, out var xVal) ? xVal : command.FloatValue;
+            var py = target.TryGetData<float>(DemoKeys.Y, out var yVal) ? yVal : command.FloatValue2;
             var pos = WorldSimulationStrategy.ClampToPond(
                 new NumericsVector2(px, py) + WorldSimulationStrategy.RandomOffset(rng),
                 phenotype.BodyRadius);
             var nextId = Math.Max(1, ReadInt(controller, DemoKeys.NextCreatureId, 1));
             var nextLineage = Math.Max(1, ReadInt(controller, DemoKeys.NextLineageId, 1));
-            var gen = (target.TryGetData<int>(DemoKeys.Generation) is { found: true } genVal ? genVal.value : 0) + 1;
-            var rootLineage = target.TryGetData<int>(DemoKeys.RootLineage) is { found: true } rootVal
-                ? rootVal.value
+            var gen = (target.TryGetData<int>(DemoKeys.Generation, out var genVal) ? genVal : 0) + 1;
+            var rootLineage = target.TryGetData<int>(DemoKeys.RootLineage, out var rootVal)
+                ? rootVal
                 : nextLineage;
-            var rootOriginBox = target.TryGetData<string>(DemoKeys.RootOriginBox) is { found: true, value: not null } originVal
-                ? originVal.value
+            var rootOriginBox = target.TryGetData<string>(DemoKeys.RootOriginBox, out var originVal)
+                ? originVal
                 : session.LevelId;
             var child = EvolutionEntityFactory.Creature(
                 EvolutionEntityFactory.CreatureName(nextId),
@@ -286,10 +288,10 @@ public sealed class WorldControlStrategy : ActiveStrategyBase
         {
             if (entity.IsPendingKill)
                 continue;
-            if (entity.TryGetData<string>(DemoKeys.Kind) is not { found: true, value: DemoKeys.CreatureKind })
+            if (!entity.TryGetData<string>(DemoKeys.Kind, out var kind) || kind != DemoKeys.CreatureKind)
                 continue;
-            var ex = entity.TryGetData<float>(DemoKeys.X) is { found: true } xv ? xv.value : 0f;
-            var ey = entity.TryGetData<float>(DemoKeys.Y) is { found: true } yv ? yv.value : 0f;
+            var ex = entity.TryGetData<float>(DemoKeys.X, out var xv) ? xv : 0f;
+            var ey = entity.TryGetData<float>(DemoKeys.Y, out var yv) ? yv : 0f;
             var dx = ex - x;
             var dy = ey - y;
             var distSq = (dx * dx) + (dy * dy);
@@ -304,7 +306,7 @@ public sealed class WorldControlStrategy : ActiveStrategyBase
     }
 
     private static int ReadInt(ISndEntity entity, string key, int fallback) =>
-        entity.TryGetData<int>(key) is { found: true } result ? result.value : fallback;
+        entity.TryGetData<int>(key, out var result) ? result : fallback;
 
     private static WorldControlCommand ParseCommand(object? input)
     {

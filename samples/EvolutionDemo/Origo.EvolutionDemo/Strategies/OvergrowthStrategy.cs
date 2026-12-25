@@ -76,9 +76,8 @@ public sealed class OvergrowthStrategy : LifecycleStrategyBase
         {
             if (food.IsPendingKill)
                 continue;
-            var foodKind = food.TryGetData<string>(DemoKeys.Kind);
-            if (!foodKind.found
-                || !string.Equals(foodKind.value, DemoKeys.FoodKind, StringComparison.Ordinal))
+            if (!food.TryGetData<string>(DemoKeys.Kind, out var foodKind)
+                || !string.Equals(foodKind, DemoKeys.FoodKind, StringComparison.Ordinal))
                 continue;
 
             var x = ReadFloat(food, DemoKeys.X, 0f);
@@ -107,9 +106,8 @@ public sealed class OvergrowthStrategy : LifecycleStrategyBase
         {
             if (food.IsPendingKill)
                 continue;
-            var foodKind = food.TryGetData<string>(DemoKeys.Kind);
-            if (!foodKind.found
-                || !string.Equals(foodKind.value, DemoKeys.FoodKind, StringComparison.Ordinal))
+            if (!food.TryGetData<string>(DemoKeys.Kind, out var foodKind)
+                || !string.Equals(foodKind, DemoKeys.FoodKind, StringComparison.Ordinal))
                 continue;
             if (CellKey(
                     ReadFloat(food, DemoKeys.X, 0f),
@@ -129,9 +127,8 @@ public sealed class OvergrowthStrategy : LifecycleStrategyBase
         {
             if (candidate.IsPendingKill)
                 continue;
-            var candidateKind = candidate.TryGetData<string>(DemoKeys.Kind);
-            if (!candidateKind.found
-                || !string.Equals(candidateKind.value, DemoKeys.CreatureKind, StringComparison.Ordinal))
+            if (!candidate.TryGetData<string>(DemoKeys.Kind, out var candidateKind)
+                || !string.Equals(candidateKind, DemoKeys.CreatureKind, StringComparison.Ordinal))
                 continue;
             creatures.Add(candidate);
         }
@@ -195,8 +192,9 @@ public sealed class OvergrowthStrategy : LifecycleStrategyBase
             rootOriginBox,
             templates: ctx.Content);
 
-        var encodedBirths = entity.TryGetData<string>(DemoKeys.BirthsByRoot)
-            is { found: true, value: { } storedBirths } ? storedBirths : string.Empty;
+        var encodedBirths = entity.TryGetData<string>(DemoKeys.BirthsByRoot, out var storedBirths)
+            ? storedBirths
+            : string.Empty;
         var birthsByRoot = new Dictionary<int, int>(RootBirthCodec.Parse(encodedBirths));
         birthsByRoot[rootLineage] = birthsByRoot.GetValueOrDefault(rootLineage) + 1;
         entity.SetData(DemoKeys.BirthsByRoot, RootBirthCodec.Serialize(birthsByRoot));
@@ -245,33 +243,21 @@ public sealed class OvergrowthStrategy : LifecycleStrategyBase
     {
         if (!string.Equals(ReadString(entity, DemoKeys.Kind, string.Empty), DemoKeys.ControllerKind, StringComparison.Ordinal))
             return;
-        if (!entity.TryGetData<float>(DemoKeys.OvergrowthNextAt).found)
+        if (!entity.TryGetData<float>(DemoKeys.OvergrowthNextAt, out _))
             entity.SetData(DemoKeys.OvergrowthNextAt, 0f);
-        if (!entity.TryGetData<int>(DemoKeys.OvergrowthCount).found)
+        if (!entity.TryGetData<int>(DemoKeys.OvergrowthCount, out _))
             entity.SetData(DemoKeys.OvergrowthCount, 0);
     }
 
-    private static string ReadString(ISndEntity entity, string key, string fallback)
-    {
-        var (found, value) = entity.TryGetData<string>(key);
-        return found && value is not null ? value : fallback;
-    }
+    private static string ReadString(ISndEntity entity, string key, string fallback) =>
+        entity.TryGetData<string>(key, out var value) ? value : fallback;
 
-    private static float ReadFloat(ISndEntity entity, string key, float fallback)
-    {
-        var (found, value) = entity.TryGetData<float>(key);
-        return found ? value : fallback;
-    }
+    private static float ReadFloat(ISndEntity entity, string key, float fallback) =>
+        entity.TryGetData<float>(key, out var value) ? value : fallback;
 
-    private static int ReadInt(ISndEntity entity, string key, int fallback)
-    {
-        var (found, value) = entity.TryGetData<int>(key);
-        return found ? value : fallback;
-    }
+    private static int ReadInt(ISndEntity entity, string key, int fallback) =>
+        entity.TryGetData<int>(key, out var value) ? value : fallback;
 
-    private static bool ReadBool(ISndEntity entity, string key, bool fallback)
-    {
-        var (found, value) = entity.TryGetData<bool>(key);
-        return found ? value : fallback;
-    }
+    private static bool ReadBool(ISndEntity entity, string key, bool fallback) =>
+        entity.TryGetData<bool>(key, out var value) ? value : fallback;
 }

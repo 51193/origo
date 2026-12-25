@@ -98,8 +98,7 @@ public sealed class DamageTickStrategy : LifecycleStrategyBase
 {
     public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
     {
-        var (found, hp) = entity.TryGetData<float>("hp");
-        if (!found) return;
+        if (!entity.TryGetData<float>("hp", out var hp)) return;
 
         entity.SetData("hp", hp - 5f * (float)delta);
 
@@ -199,13 +198,11 @@ public readonly partial struct TypedData : IEquatable<TypedData>
 ### Safe Reading
 
 ```csharp
-// Safe reads use TryGetData<T>; check found before using the value (strong assertion via GetData<T>)
-var (found, hp) = entity.TryGetData<int>("hp");
-if (found) { /* use hp */ }
+// Safe reads use TryGetData<T>; check the return value before using the out parameter (strong assertion via GetData<T>)
+if (entity.TryGetData<int>("hp", out var hp)) { /* use hp */ }
 
 // Read the declared numeric type directly.
-var (foundSpeed, speed) = entity.TryGetData<float>("speed");
-if (foundSpeed) { /* use speed */ }
+if (entity.TryGetData<float>("speed", out var speed)) { /* use speed */ }
 ```
 
 ### Data Observation

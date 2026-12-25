@@ -22,7 +22,7 @@ public sealed class DemoStrategy : LifecycleStrategyBase
             ?? throw new InvalidOperationException(
                 "A strategy could not resolve the authored Godot node through the inner entity.");
         entity.SetData("node_name", (string)node.Name);
-        if (!entity.TryGetData<int>("hp").found)
+        if (!entity.TryGetData<int>("hp", out _))
             entity.SetData("hp", 100);
         entity.SetData("spawned", "yes");
     }

@@ -35,7 +35,7 @@ internal sealed class PersistentRandomAdapter : Random
 
         var key1 = $"evo.rng.{domain}.s1";
         var key2 = $"evo.rng.{domain}.s2";
-        if (reset || !blackboard.TryGet<ulong>(key1).found || !blackboard.TryGet<ulong>(key2).found)
+        if (reset || !blackboard.TryGet<ulong>(key1, out _) || !blackboard.TryGet<ulong>(key2, out _))
         {
             var seedText = string.Create(CultureInfo.InvariantCulture, $"{domain}:{seed}");
             var (s0, s1) = CreateStateFromSeed(seedText);
@@ -87,9 +87,8 @@ internal sealed class PersistentRandomAdapter : Random
 
     private uint NextUInt32()
     {
-        var (f1, s0) = _blackboard.TryGet<ulong>(_state1Key);
-        var (f2, s1) = _blackboard.TryGet<ulong>(_state2Key);
-        if (!f1 || !f2)
+        if (!_blackboard.TryGet<ulong>(_state1Key, out var s0)
+            || !_blackboard.TryGet<ulong>(_state2Key, out var s1))
             throw new InvalidOperationException("Persistent random state is not initialized.");
 
         var t = s0;

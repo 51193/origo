@@ -126,8 +126,8 @@ internal sealed class SndContextSaveOperations(SndContext owner) : ISndSaveOpera
             throw new InvalidOperationException(
                 $"Cannot delete save '{saveId}' while a persistence workflow is running or pending.");
 
-        var (found, activeSaveId) = owner._systemRun.SystemBlackboard.TryGet<string>(WellKnownKeys.ActiveSaveId);
-        if (found && string.Equals(activeSaveId, saveId, StringComparison.OrdinalIgnoreCase))
+        if (owner._systemRun.SystemBlackboard.TryGet<string>(WellKnownKeys.ActiveSaveId, out var activeSaveId)
+            && string.Equals(activeSaveId, saveId, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException(
                 $"Cannot delete active save '{saveId}'.");
 

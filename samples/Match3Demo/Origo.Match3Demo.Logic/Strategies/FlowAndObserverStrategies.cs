@@ -77,10 +77,10 @@ public sealed class ScoreWatcherObserverStrategy : ObserverStrategyBase
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(target);
-        var (_, score) = target.TryGetData<int>(Match3Keys.BoardScore);
-        var (_, moves) = target.TryGetData<int>(Match3Keys.BoardMoves);
-        var (_, combo) = target.TryGetData<int>(Match3Keys.BoardCombo);
-        var (_, best) = target.TryGetData<int>(Match3Keys.BoardBestCombo);
+        var score = target.TryGetData<int>(Match3Keys.BoardScore, out var s) ? s : 0;
+        var moves = target.TryGetData<int>(Match3Keys.BoardMoves, out var m) ? m : 0;
+        var combo = target.TryGetData<int>(Match3Keys.BoardCombo, out var c) ? c : 0;
+        var best = target.TryGetData<int>(Match3Keys.BoardBestCombo, out var b) ? b : 0;
         entity.SetData(Match3Keys.HudObservedScore, score);
         entity.SetData(Match3Keys.HudObservedMoves, moves);
         entity.SetData(Match3Keys.HudObservedCombo, combo);
@@ -102,7 +102,7 @@ public sealed class ScoreWatcherObserverStrategy : ObserverStrategyBase
         TypedData newValue)
     {
         ArgumentNullException.ThrowIfNull(entity);
-        var updates = entity.TryGetData<int>(Match3Keys.HudUpdateCount).value + 1;
+        var updates = (entity.TryGetData<int>(Match3Keys.HudUpdateCount, out var prevUpdates) ? prevUpdates : 0) + 1;
         entity.SetData(Match3Keys.HudUpdateCount, updates);
 
         if (string.Equals(dataKey, Match3Keys.BoardScore, StringComparison.Ordinal) &&
@@ -121,7 +121,7 @@ public sealed class ScoreWatcherObserverStrategy : ObserverStrategyBase
                  newValue.TryGetInt32(out var newCombo))
         {
             entity.SetData(Match3Keys.HudObservedCombo, newCombo);
-            var best = entity.TryGetData<int>(Match3Keys.HudBestCombo).value;
+            var best = entity.TryGetData<int>(Match3Keys.HudBestCombo, out var b) ? b : 0;
             if (newCombo > best)
                 entity.SetData(Match3Keys.HudBestCombo, newCombo);
         }

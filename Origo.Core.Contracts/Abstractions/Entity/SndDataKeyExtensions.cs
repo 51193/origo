@@ -32,15 +32,7 @@ public static class SndDataKeyExtensions
     {
         ArgumentNullException.ThrowIfNull(data);
         ArgumentException.ThrowIfNullOrWhiteSpace(key.Name, nameof(key));
-        var (found, resolved) = data.TryGetData<T>(key.Name);
-        if (found && resolved is not null)
-        {
-            value = resolved;
-            return true;
-        }
-
-        value = default;
-        return false;
+        return data.TryGetData(key.Name, out value);
     }
 
     /// <summary>Gets a required typed data value using a <see cref="DataKey{T}" />.</summary>

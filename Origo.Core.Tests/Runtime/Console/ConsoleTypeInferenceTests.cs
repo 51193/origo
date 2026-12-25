@@ -40,8 +40,7 @@ public class ConsoleTypeInferenceTests
             CreateInvocation("bb_set", "system", "score", "42"), output, out var err);
 
         Assert.Null(err);
-        var (found, value) = runtime.SystemBlackboard.TryGet<int>("score");
-        Assert.True(found);
+        Assert.True(runtime.SystemBlackboard.TryGet<int>("score", out var value));
         Assert.Equal(42, value);
     }
 
@@ -56,8 +55,7 @@ public class ConsoleTypeInferenceTests
             CreateInvocation("bb_set", "system", "neg", "-5"), output, out var err);
 
         Assert.Null(err);
-        var (found, value) = runtime.SystemBlackboard.TryGet<int>("neg");
-        Assert.True(found);
+        Assert.True(runtime.SystemBlackboard.TryGet<int>("neg", out var value));
         Assert.Equal(-5, value);
     }
 
@@ -72,8 +70,7 @@ public class ConsoleTypeInferenceTests
             CreateInvocation("bb_set", "system", "pi", "3.14"), output, out var err);
 
         Assert.Null(err);
-        var (found, value) = runtime.SystemBlackboard.TryGet<float>("pi");
-        Assert.True(found);
+        Assert.True(runtime.SystemBlackboard.TryGet<float>("pi", out var value));
         Assert.Equal(3.14f, value);
     }
 
@@ -88,8 +85,7 @@ public class ConsoleTypeInferenceTests
             CreateInvocation("bb_set", "system", "flag", "true"), output, out var err);
 
         Assert.Null(err);
-        var (found, value) = runtime.SystemBlackboard.TryGet<bool>("flag");
-        Assert.True(found);
+        Assert.True(runtime.SystemBlackboard.TryGet<bool>("flag", out var value));
         Assert.True(value);
     }
 
@@ -104,8 +100,7 @@ public class ConsoleTypeInferenceTests
             CreateInvocation("bb_set", "system", "flag2", "false"), output, out var err);
 
         Assert.Null(err);
-        var (found, value) = runtime.SystemBlackboard.TryGet<bool>("flag2");
-        Assert.True(found);
+        Assert.True(runtime.SystemBlackboard.TryGet<bool>("flag2", out var value));
         Assert.False(value);
     }
 
@@ -120,8 +115,7 @@ public class ConsoleTypeInferenceTests
             CreateInvocation("bb_set", "system", "msg", "hello_world"), output, out var err);
 
         Assert.Null(err);
-        var (found, value) = runtime.SystemBlackboard.TryGet<string>("msg");
-        Assert.True(found);
+        Assert.True(runtime.SystemBlackboard.TryGet<string>("msg", out var value));
         Assert.Equal("hello_world", value);
     }
 
@@ -136,8 +130,7 @@ public class ConsoleTypeInferenceTests
             CreateInvocation("bb_set", "system", "big", "3000000000"), output, out var err);
 
         Assert.Null(err);
-        var (found, value) = runtime.SystemBlackboard.TryGet<long>("big");
-        Assert.True(found);
+        Assert.True(runtime.SystemBlackboard.TryGet<long>("big", out var value));
         Assert.Equal(3000000000L, value);
     }
 
@@ -171,8 +164,7 @@ public class ConsoleTypeInferenceTests
         Assert.Null(err);
         var entity = host.FindByName("player");
         Assert.NotNull(entity);
-        var (found, value) = entity!.TryGetData<int>("hp");
-        Assert.True(found);
+        Assert.True(entity!.TryGetData<int>("hp", out var value));
         Assert.Equal(100, value);
     }
 
@@ -189,8 +181,7 @@ public class ConsoleTypeInferenceTests
         Assert.Null(err);
         var entity = host.FindByName("player");
         Assert.NotNull(entity);
-        var (found, value) = entity!.TryGetData<float>("speed");
-        Assert.True(found);
+        Assert.True(entity!.TryGetData<float>("speed", out var value));
         Assert.Equal(1.5f, value);
     }
 
@@ -207,8 +198,7 @@ public class ConsoleTypeInferenceTests
         Assert.Null(err);
         var entity = host.FindByName("player");
         Assert.NotNull(entity);
-        var (found, value) = entity!.TryGetData<bool>("alive");
-        Assert.True(found);
+        Assert.True(entity!.TryGetData<bool>("alive", out var value));
         Assert.True(value);
     }
 
@@ -225,8 +215,7 @@ public class ConsoleTypeInferenceTests
         Assert.Null(err);
         var entity = host.FindByName("player");
         Assert.NotNull(entity);
-        var (found, value) = entity!.TryGetData<string>("tag");
-        Assert.True(found);
+        Assert.True(entity!.TryGetData<string>("tag", out var value));
         Assert.Equal("hero", value);
     }
 
@@ -243,8 +232,7 @@ public class ConsoleTypeInferenceTests
         Assert.Null(err);
         var entity = host.FindByName("player");
         Assert.NotNull(entity);
-        var (found, value) = entity!.TryGetData<long>("coins");
-        Assert.True(found);
+        Assert.True(entity!.TryGetData<long>("coins", out var value));
         Assert.Equal(3000000000L, value);
     }
 
@@ -262,8 +250,7 @@ public class ConsoleTypeInferenceTests
             CreateInvocation("entity_set_data", "player", "hunger", "15"), output, out var err);
 
         Assert.Null(err);
-        var (found, value) = entity.TryGetData<float>("hunger");
-        Assert.True(found);
+        Assert.True(entity.TryGetData<float>("hunger", out var value));
         Assert.Equal(15.0f, value);
     }
 
@@ -282,8 +269,7 @@ public class ConsoleTypeInferenceTests
 
         Assert.True(ok);
         Assert.Null(err);
-        var (found, value) = entity.TryGetData<long>("coins");
-        Assert.True(found);
+        Assert.True(entity.TryGetData<long>("coins", out var value));
         Assert.Equal(4_000_000_000L, value);
     }
 
@@ -318,8 +304,7 @@ public class ConsoleTypeInferenceTests
         Assert.False(ok);
         Assert.NotNull(err);
         Assert.Contains("Cannot parse", err, StringComparison.OrdinalIgnoreCase);
-        var (found, value) = entity.TryGetData<int>("hunger");
-        Assert.True(found);
+        Assert.True(entity.TryGetData<int>("hunger", out var value));
         Assert.Equal(50, value);
     }
 

@@ -100,16 +100,14 @@ history. Sample gameplay/balance notes live under `samples/<Demo>/Docs/`.
   - `ISessionRun` inherits `ISndSceneReadAccess` and replaces
     `GetSessionStateMachines()` with `SessionStateMachines`.
   - Moved framework-only `IStateMachine.TryPopOnQuit` and `FlushAfterLoad` to
-    `internal`, updated `IBlackboard.TryGet<T>` return type to
-    `(bool found, T? value)`, and added `[NotNullWhen(true)]` to
+    `internal`, unified `IReadOnlySndDataAccess.TryGetData<T>` (`bool TryGetData<T>(string name, [NotNullWhen(true)] out T? value)`)
+    and `IReadOnlyBlackboard.TryGet<T>` (`bool TryGet<T>(string key, out T? value)`)
+    on standard C# `out` signatures, and added `[NotNullWhen(true)]` to
     `DataSourceNode.TryGetValue`, `IStateMachine.TryPopRuntime`, and
     `IStateMachineContainer.TryGet`.
   - `SaveMetaBuildContext` exposes `Progress` and `Session` as
     `IReadOnlyBlackboard`, preventing runtime downcast mutation to
     `IBlackboard`.
-  - `ISndDataAccess.TryGetData<T>` unified on tuple form; removed redundant
-    `bool TryGetData<T>(string name, out T? value)` overload to match
-    `IBlackboard.TryGet<T>` (`var (found, value) = entity.TryGetData<T>(key)`).
 - **BREAKING: Compile-time read-only entity views (`IReadOnlySndEntity` & `IReadOnlySndDataAccess`)**:
   - Added `IReadOnlySndDataAccess` (base of `ISndDataAccess`) and
     `IReadOnlySndEntity` (base of `ISndEntity`), and updated
