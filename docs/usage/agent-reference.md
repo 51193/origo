@@ -15,8 +15,9 @@ hand-written documentation again.
   hand-stitch lifecycle operations that the framework orchestrates.
 - Prefer explicit failure over silent fallback. Invalid IDs, missing payloads,
   unknown strategies, and partial saves must surface as exceptions.
-- The framework goal is RPG Maker-style focus: define content, scenes, and
-  strategies; let Origo own runtime orchestration and persistence.
+- Origo focuses on runtime kernel ownership: define state, scenes, and
+  stateless strategies; let Origo own deterministic orchestration, sessions,
+  and strict persistence.
 
 ## Start a host
 
