@@ -5,6 +5,7 @@ using Origo.Core.DataSource;
 using Origo.Core.Snd;
 using Origo.Core.Snd.Metadata;
 using Origo.Core.Snd.Scene;
+using Origo.Core.Snd.Strategy;
 using Xunit;
 
 namespace Origo.Core.Tests;
@@ -146,4 +147,39 @@ public class FullMemorySndSceneHostTests
 
         Assert.Throws<ArgumentException>(() => host.CreateEntity(CreateMeta("   ")));
     }
+
+    [Fact]
+    public void RemoveAllEntities_ReleasesRemainingObserverTopologyBindings()
+    {
+        var logger = new TestLogger();
+        var host = new FullMemorySndSceneHost(logger);
+        var runtime = TestFactory.CreateRuntime(logger, host);
+        var fs = new MemoryFileSystem();
+        var ctx = new SndContext(new SndContextParameters(
+            runtime,
+            DataSourceFactory.CreateDefaultIoGateway(fs),
+            DataSourceFactory.CreateFileMetaAccess(fs),
+            DataSourceFactory.CreatePathResolver(fs),
+            "root",
+            "initial",
+            "entry.json"));
+        var pool = runtime.SndWorld.StrategyPool;
+        pool.Register(() => new NoopRemoveAllObserverStrategy());
+        host.BindWorld(runtime.SndWorld);
+        host.BindContext(ctx, ctx.HookContexts);
+
+        var target = host.CreateEntity(CreateMeta("Target"));
+        var observer = host.CreateEntity(CreateMeta("Observer"));
+        host.ObserverTopology.Mount(observer, target, "test.obs.remove_all");
+        Assert.NotEmpty(host.ObserverTopology.BuildBindingsFor("Observer"));
+
+        host.RemoveAllEntities();
+
+        Assert.Empty(host.ObserverTopology.BuildBindingsFor("Observer"));
+        pool.LogPoolLeaks();
+        Assert.DoesNotContain(logger.Warnings, w => w.Contains("refCount", StringComparison.Ordinal));
+    }
+
+    [StrategyIndex("test.obs.remove_all")]
+    private sealed class NoopRemoveAllObserverStrategy : ObserverStrategyBase;
 }

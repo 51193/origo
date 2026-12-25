@@ -73,7 +73,7 @@ internal sealed class SessionRun : ISessionRun, IDisposable
         var sessionSmCtx = new SessionStateMachineContext(
             managerRuntime.StateMachineContext,
             sessionParams.SessionBlackboard,
-            sessionParams.SceneHost);
+            ReadOnlySceneAccess);
         var sessionMachines = new StateMachineContainer(managerRuntime.SndWorld.StrategyPool, sessionSmCtx);
         _sessionScope = new RunStateScope(sessionParams.SessionBlackboard, sessionMachines);
 
@@ -86,6 +86,11 @@ internal sealed class SessionRun : ISessionRun, IDisposable
                 .SetElapsedMs(watch.Elapsed.TotalMilliseconds)
                 .Build($"Created SessionRun for level '{sessionParams.LevelId}'."));
     }
+
+    internal ISndSceneReadAccess ReadOnlySceneAccess =>
+        _readOnlySceneAccess ??= new SessionSceneReadAccess(this);
+
+    private SessionSceneReadAccess? _readOnlySceneAccess;
 
     internal string? MountKey { get; set; }
 
@@ -979,4 +984,21 @@ internal sealed class SessionRun : ISessionRun, IDisposable
     }
 
     private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
+
+    /// <summary>
+    ///     Narrow read-only scene projection bound to this session's lifetime
+    ///     without exposing <see cref="ISessionRun" /> or <see cref="IDisposable" />.
+    /// </summary>
+    private sealed class SessionSceneReadAccess(SessionRun owner) : ISndSceneReadAccess
+    {
+        public ISndEntity? FindByName(string name) => owner.FindByName(name);
+
+        public IReadOnlyCollection<ISndEntity> GetEntities() => owner.GetEntities();
+
+        public IReadOnlyList<ISndEntity> FindByData<T>(string dataKey, T expectedValue) =>
+            owner.FindByData(dataKey, expectedValue);
+
+        public IReadOnlyList<ISndEntity> FindByStrategy(string strategyIndex) =>
+            owner.FindByStrategy(strategyIndex);
+    }
 }

@@ -302,9 +302,8 @@ public class SessionDecouplingTests
         public override void OnPushRuntime(StateMachineStrategyContext context, IStateMachineContext ctx)
         {
             var names = new List<string>();
-            if (ctx.SceneAccess is ISndSceneHost sceneHost)
-                foreach (var entity in sceneHost.GetEntities())
-                    names.Add(entity.Name);
+            foreach (var entity in ctx.SceneAccess.GetEntities())
+                names.Add(entity.Name);
             ObservedEntityNames?.Add(names);
         }
     }

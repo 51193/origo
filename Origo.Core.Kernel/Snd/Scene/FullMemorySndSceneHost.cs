@@ -168,9 +168,16 @@ internal sealed class FullMemorySndSceneHost
 
     public void RemoveAllEntities()
     {
-        _entries.Clear();
-        _entriesByName.Clear();
-        _mutationVersion++;
+        try
+        {
+            _observerTopology?.ReleaseAllStrategies();
+        }
+        finally
+        {
+            _entries.Clear();
+            _entriesByName.Clear();
+            _mutationVersion++;
+        }
     }
 
     public void RemoveEntity(string name)
