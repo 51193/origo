@@ -251,6 +251,58 @@ internal sealed class ObserverTopology
         }
     }
 
+    /// <summary>
+    ///     Best-effort unsubscribes all remaining bindings across every observer
+    ///     in this topology, releases their strategy-pool references, and clears
+    ///     both outgoing and incoming indices. Used when a scene host clears all
+    ///     entities directly outside per-entity teardown.
+    /// </summary>
+    internal void ReleaseAllStrategies()
+    {
+        if (_outgoing.Count == 0 && _incoming.Count == 0)
+            return;
+
+        var snapshot = _outgoing.Values.SelectMany(static list => list).ToArray();
+        _outgoing.Clear();
+        _incoming.Clear();
+
+        List<Exception>? failures = null;
+        foreach (var binding in snapshot)
+        {
+            if (binding.TargetEntity is ISndEntityRawSubscription rawSub)
+            {
+                foreach (var (key, wrapper) in binding.DataWrappers)
+                {
+                    try
+                    {
+                        rawSub.UnsubscribeDataRaw(key, wrapper);
+                    }
+                    catch
+                    {
+                        // Best-effort unsubscribe during full scene clear.
+                    }
+                }
+            }
+
+            try
+            {
+                _pool.ReleaseStrategy(binding.ObserverIndex);
+            }
+            catch (Exception ex)
+            {
+                failures ??= [];
+                failures.Add(ex);
+            }
+        }
+
+        if (failures is { Count: 1 })
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failures[0]).Throw();
+        if (failures is { Count: > 1 })
+            throw new AggregateException(
+                $"Multiple observer strategy releases ({failures.Count}) failed during scene clear.",
+                failures);
+    }
+
     internal void RecoverBindingsFor(ISndEntity observer,
         IReadOnlyList<StrategyMetaData.ObserverBinding> bindings,
         Func<string, ISndEntity?> resolveTarget)

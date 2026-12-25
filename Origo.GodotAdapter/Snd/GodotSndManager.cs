@@ -103,8 +103,15 @@ internal partial class GodotSndManager
     /// <inheritdoc/>
     void ISndSceneHost.RemoveAllEntities()
     {
-        _collection.RemoveAllEntities();
-        _packedSceneCache.Clear();
+        try
+        {
+            _observerTopology?.ReleaseAllStrategies();
+        }
+        finally
+        {
+            _collection.RemoveAllEntities();
+            _packedSceneCache.Clear();
+        }
     }
 
     /// <inheritdoc/>

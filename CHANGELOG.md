@@ -154,7 +154,12 @@ history. Sample gameplay/balance notes live under `samples/<Demo>/Docs/`.
     reentrant `Shutdown()` inside `SaveCompleted`/`LoadCompleted` callbacks,
     rejected persistence requests while shutdown cleanup is pending,
     phase-guarded `ProgressStateMachines`, routed state-machine deferred actions
-    through the shutdown-guarded runtime facet, and prevented failed bootstrap
+    through the shutdown-guarded runtime facet, synchronized
+    `EnqueueBusinessDeferred` with `Shutdown()`, guarded state-machine
+    `SceneAccess` against disposed sessions, released remaining observer
+    topology bindings on `RemoveAllEntities()`, aggregated multiple
+    `StateMachineContainer` dispose failures, forwarded the adapter logger to
+    `ConsoleOutputChannel`, and prevented failed bootstrap
     followed by manual entry load from marking `IsBootstrapCompleted`.
   - Hardened save/load orchestration and storage: pre-validated save payloads
     (metadata presence, scene aliases, registered strategy/observer/state-machine

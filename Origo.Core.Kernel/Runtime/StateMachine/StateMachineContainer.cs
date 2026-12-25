@@ -78,12 +78,13 @@ internal sealed class StateMachineContainer : IStateMachineContainer
 
     /// <summary>
     ///     Disposes all state machines and clears the container. Every machine
-    ///     is disposed independently; the first failure propagates after all
-    ///     machines are released and the dictionaries are cleared.
+    ///     is disposed independently; a single failure propagates as-is and
+    ///     multiple failures propagate as an <see cref="AggregateException" />
+    ///     after all machines are released and the dictionaries are cleared.
     /// </summary>
     public void Clear()
     {
-        Exception? firstFailure = null;
+        List<Exception>? failures = null;
         foreach (var sm in _machines.Values)
         {
             try
@@ -92,15 +93,15 @@ internal sealed class StateMachineContainer : IStateMachineContainer
             }
             catch (Exception ex)
             {
-                firstFailure ??= ex;
+                failures ??= [];
+                failures.Add(ex);
             }
         }
 
         _machines.Clear();
         _machineOrder.Clear();
 
-        if (firstFailure is not null)
-            ExceptionDispatchInfo.Capture(firstFailure).Throw();
+        ThrowDisposeFailures(failures);
     }
 
     /// <summary>Executes <see cref="StackStateMachine.FlushAfterLoad" /> for all state machines in insertion order after loading.</summary>
@@ -292,6 +293,8 @@ internal sealed class StateMachineContainer : IStateMachineContainer
         {
             foreach (var entry in payload.Machines)
             {
+                if (entry is null)
+                    throw new InvalidOperationException("StateMachineEntry cannot be null.");
                 if (string.IsNullOrWhiteSpace(entry.Key))
                     throw new InvalidOperationException("StateMachineEntry key is required.");
                 if (!seen.Add(entry.Key))
@@ -347,7 +350,7 @@ internal sealed class StateMachineContainer : IStateMachineContainer
             _machines[key] = newMachines[key];
         }
 
-        Exception? firstFailure = null;
+        List<Exception>? failures = null;
         foreach (var sm in oldMachines.Values)
         {
             try
@@ -356,12 +359,23 @@ internal sealed class StateMachineContainer : IStateMachineContainer
             }
             catch (Exception ex)
             {
-                firstFailure ??= ex;
+                failures ??= [];
+                failures.Add(ex);
             }
         }
 
-        if (firstFailure is not null)
-            ExceptionDispatchInfo.Capture(firstFailure).Throw();
+        ThrowDisposeFailures(failures);
+    }
+
+    private static void ThrowDisposeFailures(List<Exception>? failures)
+    {
+        if (failures is null || failures.Count == 0)
+            return;
+        if (failures.Count == 1)
+            ExceptionDispatchInfo.Capture(failures[0]).Throw();
+        throw new AggregateException(
+            $"Multiple state machines ({failures.Count}) failed to dispose.",
+            failures);
     }
 
     private IEnumerable<StackStateMachine> EnumerateMachinesInInsertionOrder()

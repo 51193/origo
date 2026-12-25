@@ -26,7 +26,7 @@ internal sealed class SndContextStateMachineContext(SndContext owner) : IStateMa
     /// <inheritdoc/>
     public ISndSceneReadAccess SceneAccess =>
         owner._progressRun?.SessionManager.ForegroundSession is SessionRun fgSession
-            ? fgSession.SceneHost
+            ? fgSession.ReadOnlySceneAccess
             : throw new InvalidOperationException(
                 "SceneAccess unavailable without a foreground session.");
 

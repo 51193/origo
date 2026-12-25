@@ -852,8 +852,11 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
 
         public void EnqueueBusinessDeferred(Action action)
         {
-            owner.ThrowIfShutdown();
-            owner.Runtime.EnqueueBusinessDeferred(action);
+            lock (owner._persistenceGate)
+            {
+                owner.ThrowIfShutdown();
+                owner.Runtime.EnqueueBusinessDeferred(action);
+            }
         }
 
         public int GetPendingPersistenceRequestCount() =>

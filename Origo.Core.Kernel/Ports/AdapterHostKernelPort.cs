@@ -69,7 +69,7 @@ internal static class AdapterHostKernelPort
         if (options.ConsoleInput is null && options.ConsoleOutputChannel is null)
         {
             consoleInput = new ConsoleInputBuffer();
-            consoleOutputChannel = new ConsoleOutputChannel();
+            consoleOutputChannel = new ConsoleOutputChannel(options.Logger);
         }
         else
         {

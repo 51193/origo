@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using Origo.Core.Abstractions.Lifecycle;
+using Origo.Core.Abstractions.Scene;
 using Origo.Core.Abstractions.StateMachine;
 using Origo.Core.DataSource;
 using Origo.Core.Runtime.StateMachine;
@@ -716,6 +719,113 @@ public partial class StateMachineTests
 
         pool.LogPoolLeaks();
         Assert.DoesNotContain(logger.Warnings, w => w.Contains("refCount", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void StateMachineContainer_DeserializeFromNode_NullMachineEntry_ThrowsInvalidOperationException()
+    {
+        var logger = new TestLogger();
+        var host = new TestSndSceneHost();
+        var runtime = TestFactory.CreateRuntime(logger, host);
+        var fs = new MemoryFileSystem();
+        var ctx = new SndContext(new SndContextParameters(
+            runtime,
+            DataSourceFactory.CreateDefaultIoGateway(fs),
+            DataSourceFactory.CreateFileMetaAccess(fs),
+            DataSourceFactory.CreatePathResolver(fs),
+            "r",
+            "i",
+            "e.json"));
+        var pool = runtime.SndWorld.StrategyPool;
+        using var node = TestFactory.NodeFromJson("""{ "machines": [ null ] }""");
+        var container = new StateMachineContainer(pool, ctx.StateMachineContext);
+
+        Assert.Throws<InvalidOperationException>(() =>
+            container.DeserializeFromNode(node, TestFactory.CreateRegistry()));
+    }
+
+    [Fact]
+    public void StateMachineContainer_Clear_MultipleDisposeFailures_ThrowsAggregateException()
+    {
+        var logger = new TestLogger();
+        var host = new TestSndSceneHost();
+        var runtime = TestFactory.CreateRuntime(logger, host);
+        var fs = new MemoryFileSystem();
+        var ctx = new SndContext(new SndContextParameters(
+            runtime,
+            DataSourceFactory.CreateDefaultIoGateway(fs),
+            DataSourceFactory.CreateFileMetaAccess(fs),
+            DataSourceFactory.CreatePathResolver(fs),
+            "r",
+            "i",
+            "e.json"));
+        var pool = runtime.SndWorld.StrategyPool;
+        pool.Register(() => new SmPushStrategy());
+        pool.Register(() => new SmPopStrategy());
+
+        var container = new StateMachineContainer(pool, ctx.StateMachineContext);
+        container.CreateOrGet("first", "sm.push.test", "sm.pop.test");
+        container.CreateOrGet("second", "sm.push.test", "sm.pop.test");
+
+        // Release both push references so both machine disposes fail.
+        pool.ReleaseStrategy("sm.push.test");
+        pool.ReleaseStrategy("sm.push.test");
+
+        var aggregate = Assert.Throws<AggregateException>(() => container.Clear());
+        Assert.Equal(2, aggregate.InnerExceptions.Count);
+        Assert.False(container.TryGet("first", out _));
+        Assert.False(container.TryGet("second", out _));
+    }
+
+    [Fact]
+    public void SessionStateMachineContext_SceneAccess_ThrowsAfterSessionDisposed()
+    {
+        var logger = new TestLogger();
+        var host = new TestSndSceneHost();
+        var runtime = TestFactory.CreateRuntime(logger, host);
+        var fs = new MemoryFileSystem();
+        var dataSourceIo = DataSourceFactory.CreateDefaultIoGateway(fs);
+        var metaAccess = DataSourceFactory.CreateFileMetaAccess(fs);
+        var pathResolver = DataSourceFactory.CreatePathResolver(fs);
+        var ctx = new SndContext(new SndContextParameters(
+            runtime, dataSourceIo, metaAccess, pathResolver, "r", "i", "e.json"));
+        var pool = runtime.SndWorld.StrategyPool;
+        pool.Register(() => new CaptureSceneAccessPushStrategy());
+        pool.Register(() => new SmPopStrategy());
+
+        var progressRun = TestFactory.CreateProgressRun("001", logger, metaAccess, pathResolver, "r", runtime, ctx);
+        ctx.SetProgressRun(progressRun);
+        progressRun.LoadAndMountForeground("default");
+
+        var globalSceneAccess = ctx.StateMachineContext.SceneAccess;
+        Assert.NotNull(globalSceneAccess.GetEntities());
+        Assert.IsNotType<ISessionRun>(globalSceneAccess, exactMatch: false);
+        Assert.IsNotType<IDisposable>(globalSceneAccess, exactMatch: false);
+
+        CaptureSceneAccessPushStrategy.Captured = null;
+        var sessionSm = progressRun.SessionManager.ForegroundSession!.SessionStateMachines
+            .CreateOrGet("capture", "sm.capture_scene_access", "sm.pop.test");
+        sessionSm.Push("s1");
+        var sessionSceneAccess = CaptureSceneAccessPushStrategy.Captured;
+        Assert.NotNull(sessionSceneAccess);
+        Assert.NotNull(sessionSceneAccess!.GetEntities());
+        Assert.IsNotType<ISessionRun>(sessionSceneAccess, exactMatch: false);
+        Assert.IsNotType<IDisposable>(sessionSceneAccess, exactMatch: false);
+
+        progressRun.Dispose();
+
+        Assert.Throws<ObjectDisposedException>(() => _ = globalSceneAccess.GetEntities());
+        Assert.Throws<ObjectDisposedException>(() => _ = sessionSceneAccess.GetEntities());
+    }
+
+    [StrategyIndex("sm.capture_scene_access")]
+    private sealed class CaptureSceneAccessPushStrategy : StateMachineStrategyBase
+    {
+        private static readonly AsyncLocal<ISndSceneReadAccess?> _captured = new();
+        internal static ISndSceneReadAccess? Captured { get => _captured.Value; set => _captured.Value = value; }
+
+        public override void OnPushRuntime(StateMachineStrategyContext context, IStateMachineContext ctx) =>
+            Captured = ctx.SceneAccess;
     }
 
     [StrategyIndex("sm.swap.push")]
