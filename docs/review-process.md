@@ -4,18 +4,57 @@
 > Core rules live in [AGENTS.md](../AGENTS.md); issue labels live in
 > [docs/agents/triage-labels.md](agents/triage-labels.md).
 
-## 1. PR Scope & Hygiene
+## 1. PR Scope, Thematic Batching & Hygiene
 
-- Every pull request should carry one cohesive module or behavior. Multi-module
-  changes are allowed when a contract/refactoring spans callers end-to-end;
-  state why in the PR body.
-- Keep PR titles and bodies compliant with Conventional Commits and the
-  72-character line limit (`scripts/python/lint-pr-body.py`), because GitHub
-  squash-merge uses them as the final commit message.
+- **Cohesive thematic PRs**: group closely related fixes, refactors, or
+  features into one dedicated branch (`<type>/<creator>/<MMDD>/<purpose>`)
+  and one pull request rather than mixing unrelated subsystems into a
+  mega-PR or splitting trivial siblings across dozens of micro-PRs.
+  Multi-module changes are allowed when a contract or refactoring spans
+  callers end-to-end; state why in the PR body.
+- **Sequential merge cadence for multi-PR campaigns**: when addressing
+  multiple themes (such as a codebase audit or multi-stage remediation),
+  deliver them **one PR at a time** — complete implementation, tests,
+  review, blind review, and full CI on the current PR and squash-merge it
+  into `main` before branching the next theme from the updated `main`.
+- **Iterative audit–remediation loop**: after all planned thematic PRs
+  are merged, run a fresh re-audit against updated `main`. If new
+  concrete defects are found, open follow-up thematic PR(s) and repeat
+  until a re-audit finds no new P1/P2 defects.
+- **Defer architectural & trade-off decisions**: do not silently commit
+  unapproved breaking Shell API changes, policy shifts, or behavioral
+  trade-offs during a remediation campaign. Record every such decision
+  (options, impact, and trade-offs) in a single consolidated list and
+  present it to the maintainer for explicit approval.
 - Keep PR bodies focused on technical scope, behavior changes, and
-  verification — never paste raw agent dialogue or internal review-round
-  bookkeeping into public PR descriptions.
+  verification — never paste raw agent dialogue, internal review-round
+  bookkeeping, or internal priority/phase labels (`P0`, `P1`, `Phase 1`)
+  into public PR descriptions.
 - Disclose AI agent assistance in the PR body.
+
+### 1.1 PR Title & Body Lint Rules (`pr-body-lint`)
+
+GitHub squash-merge turns the PR title into the final commit subject
+(appending ` (#<number>)`) and the PR body into the commit body. CI
+enforces these rules on every PR via `scripts/python/lint-pr-body.py`
+(always loaded from `origin/main`):
+
+- **Title format**: Conventional Commit subject matching
+  `^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^)]*\))?!?: .+`.
+- **Title length**: `len("<title> (#<number>)") <= 72`. Reserve at least
+  7–8 characters for ` (#<number>)` — keep the PR title itself
+  **≤ 64 characters**.
+- **No trailing period**: neither the title nor the rendered subject may
+  end with `.`.
+- **Body line length**: every non-exempt line (including leading spaces
+  and Markdown bullets/headings) must have **`len(line) <= 72`**.
+- **Body exemptions**: only blank lines, lines inside fenced code blocks
+  (`` ``` ``), Markdown table rows starting with `|`, and lines whose
+  trimmed text starts with `http://` or `https://` are exempt from the
+  72-character check.
+- **Verify locally before opening/editing a PR**: keep titles ≤ 64
+  characters and hard-wrap all prose/bullet lines to ≤ 72 characters so
+  `pr-body-lint` passes on the first push.
 
 ## 2. Severity Levels & Independent Blind Audit
 
