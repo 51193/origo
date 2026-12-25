@@ -14,7 +14,12 @@ namespace Origo.Core.Snd.Strategy;
 ///         <c>"err:Invalid request"</c> instead of throwing.
 ///     </para>
 /// </summary>
-/// <typeparam name="TInput">The strongly-typed input payload type.</typeparam>
+/// <typeparam name="TInput">
+///     The strongly-typed input payload type. Note that <see cref="string" />
+///     inputs are always parsed as JSON text, so a strategy with
+///     <typeparamref name="TInput" /> equal to <see cref="string" /> expects a
+///     JSON-quoted string literal (for example, <c>"\"hello\""</c>).
+/// </typeparam>
 public abstract class ActiveStrategyJsonBase<TInput> : ActiveStrategyBase
 {
     /// <summary>

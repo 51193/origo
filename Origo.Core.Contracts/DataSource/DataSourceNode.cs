@@ -436,10 +436,9 @@ public sealed class DataSourceNode : IDisposable
     public string ComputeSha256Hash()
     {
         EnsureExpanded();
-        var canonical = BuildCanonicalString();
-        Utf16Text.ThrowIfNotWellFormed(canonical, "DataSourceNode canonical text");
-        var bytes = _strictUtf8.GetBytes(canonical);
-        var hash = SHA256.HashData(bytes);
+        using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        StreamCanonicalTo(sha);
+        var hash = sha.GetHashAndReset();
         return Convert.ToHexString(hash).ToLowerInvariant();
     }
 
@@ -578,106 +577,144 @@ public sealed class DataSourceNode : IDisposable
 
     private void EnsureNotDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
 
-    private string BuildCanonicalString()
+    private void StreamCanonicalTo(IncrementalHash sha)
     {
-        var resultMap = new Dictionary<DataSourceNode, string>();
-        var parentUseCount = new Dictionary<DataSourceNode, int>();
-        var order = new List<DataSourceNode>();
+        // Iterative pre-order traversal streaming canonical UTF-8 bytes
+        // directly into SHA-256. This produces the exact same canonical byte
+        // stream as materializing the string, while keeping time O(N) and
+        // live memory O(depth) even on 10k-deep trees.
         var active = new HashSet<DataSourceNode>();
-        var done = new HashSet<DataSourceNode>();
-        var stack = new Stack<(DataSourceNode Node, bool Expanded)>();
-        stack.Push((this, false));
+        var stack = new Stack<CanonicalFrame>();
+        stack.Push(CanonicalFrame.Enter(this));
 
         while (stack.Count > 0)
         {
-            var (node, expanded) = stack.Pop();
-            if (expanded)
+            var frame = stack.Pop();
+            if (frame.IsExit)
             {
-                active.Remove(node);
-                if (done.Add(node))
-                    order.Add(node);
+                if (frame.Token is not null)
+                    AppendCanonicalUtf8(sha, frame.Token);
+                active.Remove(frame.Node!);
                 continue;
             }
 
-            if (done.Contains(node))
+            if (frame.Token is not null)
+            {
+                AppendCanonicalUtf8(sha, frame.Token);
                 continue;
+            }
+
+            var node = frame.Node!;
             if (!active.Add(node))
                 throw new InvalidOperationException(
                     "DataSourceNode graph contains a cycle; a node tree must be acyclic. " +
                     "Cycle detection stops canonical hashing instead of looping or overflowing.");
 
             node.EnsureExpanded();
-            stack.Push((node, true));
-            if (node._kind == DataSourceNodeKind.Map && node._orderedKeys is not null && node._objectChildren is not null)
+            switch (node._kind)
             {
-                for (var i = node._orderedKeys.Count - 1; i >= 0; i--)
-                {
-                    var key = node._orderedKeys[i];
-                    var child = node._objectChildren[key];
-                    parentUseCount[child] = parentUseCount.GetValueOrDefault(child) + 1;
-                    stack.Push((child, false));
-                }
-            }
-            else if (node._kind == DataSourceNodeKind.Array && node._arrayChildren is not null)
-            {
-                for (var i = node._arrayChildren.Count - 1; i >= 0; i--)
-                {
-                    var child = node._arrayChildren[i];
-                    parentUseCount[child] = parentUseCount.GetValueOrDefault(child) + 1;
-                    stack.Push((child, false));
-                }
+                case DataSourceNodeKind.Map:
+                    if (node._orderedKeys is { Count: > 0 } && node._objectChildren is not null)
+                    {
+                        var sortedKeys = new string[node._orderedKeys.Count];
+                        node._orderedKeys.CopyTo(sortedKeys);
+                        Array.Sort(sortedKeys, StringComparer.Ordinal);
+
+                        AppendCanonicalUtf8(sha, "O{");
+                        stack.Push(CanonicalFrame.Exit(node, "}"));
+                        for (var i = sortedKeys.Length - 1; i >= 0; i--)
+                        {
+                            var key = sortedKeys[i];
+                            Utf16Text.ThrowIfNotWellFormed(key, "DataSourceNode canonical text");
+                            stack.Push(CanonicalFrame.Enter(node._objectChildren[key]));
+                            stack.Push(CanonicalFrame.Emit(
+                                (i > 0 ? "," : string.Empty) + EscapeCanonicalKey(key) + "="));
+                        }
+                    }
+                    else
+                    {
+                        AppendCanonicalUtf8(sha, "O{}");
+                        active.Remove(node);
+                    }
+                    break;
+
+                case DataSourceNodeKind.Array:
+                    if (node._arrayChildren is { Count: > 0 })
+                    {
+                        AppendCanonicalUtf8(sha, "A[");
+                        stack.Push(CanonicalFrame.Exit(node, "]"));
+                        for (var i = node._arrayChildren.Count - 1; i >= 0; i--)
+                        {
+                            stack.Push(CanonicalFrame.Enter(node._arrayChildren[i]));
+                            if (i > 0)
+                                stack.Push(CanonicalFrame.Emit(","));
+                        }
+                    }
+                    else
+                    {
+                        AppendCanonicalUtf8(sha, "A[]");
+                        active.Remove(node);
+                    }
+                    break;
+
+                case DataSourceNodeKind.Text:
+                    if (node._value is not null)
+                        Utf16Text.ThrowIfNotWellFormed(node._value, "DataSourceNode canonical text");
+                    AppendCanonicalUtf8(sha, "S\"");
+                    AppendCanonicalUtf8(sha, EscapeCanonical(node._value));
+                    AppendCanonicalUtf8(sha, "\"");
+                    active.Remove(node);
+                    break;
+
+                case DataSourceNodeKind.Number:
+                    AppendCanonicalUtf8(sha, "N");
+                    if (node._value is not null)
+                        AppendCanonicalUtf8(sha, node._value);
+                    active.Remove(node);
+                    break;
+
+                case DataSourceNodeKind.Bool:
+                    AppendCanonicalUtf8(sha, "B");
+                    if (node._value is not null)
+                        AppendCanonicalUtf8(sha, node._value);
+                    active.Remove(node);
+                    break;
+
+                case DataSourceNodeKind.Null:
+                default:
+                    AppendCanonicalUtf8(sha, "X");
+                    active.Remove(node);
+                    break;
             }
         }
-
-        // Post-order: every child is hashed before its parent. A shared DAG
-        // child is hashed once and reused; only a cycle is rejected.
-        foreach (var node in order)
-        {
-            resultMap[node] = node._kind switch
-            {
-                DataSourceNodeKind.Map => node._orderedKeys is { Count: > 0 } && node._objectChildren is not null
-                    ? "O{" + string.Join(",",
-                        node._orderedKeys.OrderBy(k => k, StringComparer.Ordinal)
-                            .Select(k => EscapeCanonicalKey(k) + "=" + resultMap[node._objectChildren[k]])) + "}"
-                    : "O{}",
-                DataSourceNodeKind.Array => node._arrayChildren is { Count: > 0 }
-                    ? "A[" + string.Join(",",
-                        node._arrayChildren.Select(c => resultMap[c])) + "]"
-                    : "A[]",
-                DataSourceNodeKind.Text => "S\"" + EscapeCanonical(node._value) + "\"",
-                DataSourceNodeKind.Number => "N" + node._value,
-                DataSourceNodeKind.Bool => "B" + node._value,
-                DataSourceNodeKind.Null => "X",
-                _ => "X"
-            };
-
-            // Release child strings once their last parent has consumed them.
-            // Keeping every postorder string alive is quadratic in depth for a
-            // linear tree (the 10k-depth regression otherwise peaks near 1.6 GB).
-            if (node._kind == DataSourceNodeKind.Map && node._orderedKeys is not null && node._objectChildren is not null)
-            {
-                foreach (var key in node._orderedKeys)
-                    ReleaseChild(node._objectChildren[key], resultMap, parentUseCount);
-            }
-            else if (node._kind == DataSourceNodeKind.Array && node._arrayChildren is not null)
-            {
-                foreach (var child in node._arrayChildren)
-                    ReleaseChild(child, resultMap, parentUseCount);
-            }
-        }
-
-        return resultMap[this];
     }
 
-    private static void ReleaseChild(
-        DataSourceNode child,
-        Dictionary<DataSourceNode, string> resultMap,
-        Dictionary<DataSourceNode, int> parentUseCount)
+    private static void AppendCanonicalUtf8(IncrementalHash sha, string text)
     {
-        var remaining = parentUseCount[child] - 1;
-        parentUseCount[child] = remaining;
-        if (remaining == 0)
-            resultMap.Remove(child);
+        if (text.Length == 0)
+            return;
+
+        var maxBytes = _strictUtf8.GetMaxByteCount(text.Length);
+        if (maxBytes <= 512)
+        {
+            Span<byte> buffer = stackalloc byte[maxBytes];
+            var written = _strictUtf8.GetBytes(text, buffer);
+            sha.AppendData(buffer[..written]);
+            return;
+        }
+
+        sha.AppendData(_strictUtf8.GetBytes(text));
+    }
+
+    private readonly struct CanonicalFrame(DataSourceNode? node, string? token, bool isExit)
+    {
+        public DataSourceNode? Node { get; } = node;
+        public string? Token { get; } = token;
+        public bool IsExit { get; } = isExit;
+
+        public static CanonicalFrame Enter(DataSourceNode node) => new(node, null, false);
+        public static CanonicalFrame Exit(DataSourceNode node, string closingToken) => new(node, closingToken, true);
+        public static CanonicalFrame Emit(string token) => new(null, token, false);
     }
 
     private static string EscapeCanonical(string? value)

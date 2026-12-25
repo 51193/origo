@@ -135,15 +135,23 @@ public sealed partial class TypedDataGenerator
         }
 
         sb.AppendLine("        if (source._ref is T directRef) { value = directRef; return true; }");
-        sb.AppendLine("        if (source._kind != 0 && source._kind != TypedData.UnregisteredKind)");
+        sb.AppendLine("        if (source._ref is null && source._kind != 0 && source._kind != TypedData.UnregisteredKind)");
         sb.AppendLine("        {");
-        sb.AppendLine("            if (source._ref is null && System.Threading.Volatile.Read(ref TypedData.KindTypeMap[source._kind]) is { IsValueType: false } refType && typeof(T).IsAssignableFrom(refType))");
+        sb.AppendLine("            var kindType = System.Threading.Volatile.Read(ref TypedData.KindTypeMap[source._kind]);");
+        sb.AppendLine("            if (kindType is not null)");
         sb.AppendLine("            {");
-        sb.AppendLine("                value = default!;");
-        sb.AppendLine("                return true;");
+        sb.AppendLine("                if (!kindType.IsValueType && typeof(T).IsAssignableFrom(kindType))");
+        sb.AppendLine("                {");
+        sb.AppendLine("                    value = default!;");
+        sb.AppendLine("                    return true;");
+        sb.AppendLine("                }");
+        sb.AppendLine("                var targetType = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);");
+        sb.AppendLine("                if (targetType.IsAssignableFrom(kindType))");
+        sb.AppendLine("                {");
+        sb.AppendLine("                    var obj = TypedDataObjectConverter.ToObject(source);");
+        sb.AppendLine("                    if (obj is T t1) { value = t1; return true; }");
+        sb.AppendLine("                }");
         sb.AppendLine("            }");
-        sb.AppendLine("            var obj = TypedDataObjectConverter.ToObject(source);");
-        sb.AppendLine("            if (obj is T t1) { value = t1; return true; }");
         sb.AppendLine("        }");
         sb.AppendLine("        value = default!;");
         sb.AppendLine("        return false;");

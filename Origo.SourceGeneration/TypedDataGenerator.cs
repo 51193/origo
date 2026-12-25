@@ -58,25 +58,29 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
         LocationInfo? nullInlineTypeLocation = null;
         LocationInfo? attributeLocation = null;
 
-        foreach (var attributeData in compilation.Assembly.GetAttributes())
+        var inlineTypesAttr = compilation.GetTypeByMetadataName(_attributeFullName);
+        if (inlineTypesAttr is not null)
         {
-            ct.ThrowIfCancellationRequested();
-            if (attributeData.AttributeClass?.ToDisplayString() != _attributeFullName)
-                continue;
-
-            attributeLocation ??= LocationInfo.CreateFrom(
-                attributeData.ApplicationSyntaxReference?.GetSyntax(ct).GetLocation());
-            var startKind = ExtractStartKind(attributeData);
-            var types = ExtractTypes(
-                attributeData, startKind, ct, out var hasNullElement, out var nullElementLocation);
-            if (hasNullElement)
+            foreach (var attributeData in compilation.Assembly.GetAttributes())
             {
-                hasNullInlineType = true;
-                nullInlineTypeLocation ??= nullElementLocation;
-            }
+                ct.ThrowIfCancellationRequested();
+                if (!SymbolEqualityComparer.Default.Equals(attributeData.AttributeClass, inlineTypesAttr))
+                    continue;
 
-            if (types.Count > 0)
-                typeGroups.Add(new TypeGroup { StartKind = startKind, Types = types });
+                attributeLocation ??= LocationInfo.CreateFrom(
+                    attributeData.ApplicationSyntaxReference?.GetSyntax(ct).GetLocation());
+                var startKind = ExtractStartKind(attributeData);
+                var types = ExtractTypes(
+                    attributeData, startKind, ct, out var hasNullElement, out var nullElementLocation);
+                if (hasNullElement)
+                {
+                    hasNullInlineType = true;
+                    nullInlineTypeLocation ??= nullElementLocation;
+                }
+
+                if (types.Count > 0)
+                    typeGroups.Add(new TypeGroup { StartKind = startKind, Types = types });
+            }
         }
 
         var hasTypedDataFriendAccess = isHome || HasTypedDataFriendAccess(compilation);
@@ -673,7 +677,29 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
 
         public override bool Equals(object? obj) => obj is LocationInfo other && Equals(other);
 
-        public override int GetHashCode() => HashCode.Combine(FilePath, TextSpan, LineSpan);
+        public override int GetHashCode()
+        {
+            var hash = new HashAccumulator();
+            hash.Add(FilePath);
+            hash.Add(TextSpan);
+            hash.Add(LineSpan);
+            return hash.ToHashCode();
+        }
+    }
+
+    private struct HashAccumulator
+    {
+        private int _value;
+
+        public void Add<T>(T value)
+        {
+            unchecked
+            {
+                _value = (_value * 31) + (value is null ? 0 : EqualityComparer<T>.Default.GetHashCode(value));
+            }
+        }
+
+        public readonly int ToHashCode() => _value;
     }
 
     private sealed record GenerationInput
@@ -750,7 +776,7 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
 
         public int GetHashCode(GenerationInput obj)
         {
-            var hash = new HashCode();
+            var hash = new HashAccumulator();
             hash.Add(obj.IsHome);
             hash.Add(obj.HasTypedDataFriendAccess);
             hash.Add(obj.HasNullInlineType);
