@@ -37,6 +37,7 @@ The stable boundary consists of:
 | `Origo.Core` | Consumer shell and kernel implementation | `OrigoHost` facade and package entry point, plus the `Origo.Core.Kernel` implementation assembly inside the package; its compilation surface is Contracts plus shell types, and the kernel assembly exports no types |
 | `Origo.GodotAdapter` | Godot shell | Godot `Node`-derived entries, adapter capability providers, and consumer extension points |
 | `Origo.ConsoleBridge` | Console bridge shell | TCP console bridge server and options |
+| `Origo.Testing` | Testing infrastructure shell | Shell-only `OrigoTestHost`, `OrigoTestHostBuilder`, `InMemoryFileSystem`, `TestLogger`, and console test channels |
 
 Dependencies point in one direction:
 
@@ -52,6 +53,8 @@ Origo.Core package
 Origo.GodotAdapter shell ──► GodotSharp
 
 Origo.ConsoleBridge shell ──► Origo.Core.Contracts
+
+Origo.Testing shell ──► Origo.Core package
 ```
 
 The kernel implementation assembly is packaged inside `Origo.Core` and exports
@@ -105,7 +108,9 @@ capability groups:
 - Godot entries: `OrigoAutoHost`, `OrigoDefaultEntry`, `SndEntityNodeExtensions`,
   `CommandHandlerBase`, `GodotFileSystem`, `GodotLogger`,
   `GodotJsonConverterRegistry`, `GodotPackedSceneNodeFactory`;
-- ConsoleBridge: `ConsoleBridgeServer`, `ConsoleBridgeOptions`.
+- ConsoleBridge: `ConsoleBridgeServer`, `ConsoleBridgeOptions`;
+- Testing: `OrigoTestHost`, `OrigoTestHostBuilder`, `InMemoryFileSystem`,
+  `TestLogger`, `TestConsoleInput`, `TestConsoleOutput`.
 
 Concrete value types and interface members follow the public surface of
 `Origo.Core.Contracts` and the shell assemblies. The tracked public surface is
@@ -188,7 +193,7 @@ orchestration path.
 | Compilation boundary | A fresh shell-only consumer compiles; referencing kernel types fails |
 | Behavior contracts | Lifecycle ordering, observer recovery, save/load, and fail-fast semantics remain unchanged |
 | Compatibility tests | Shell entry lifecycle/observer/fail-fast/session-state contracts and golden v1 save-format tests pass in the normal and release test runs |
-| Package integrity | No kernel compile-asset leakage; shell runtime and analyzer assets are complete; `scripts/bash/validate-release-packages.sh` asserts the four-package set and the analyzer asset on the smoke's local feed, and the smoke's restore, negative compile probe, and Godot headless startup pass |
+| Package integrity | No kernel compile-asset leakage; shell runtime and analyzer assets are complete; `scripts/bash/validate-release-packages.sh` asserts the five-package set and the analyzer asset on the smoke's local feed, and the smoke's restore, negative compile probe, and Godot headless startup pass |
 | Compatibility matrix | Stable shell contracts pass contract tests on current kernels |
 | Godot | Headless and editor verification covers Node entry discovery, startup, save recovery, and exit cleanup |
 | API baseline | Unapproved shell API changes fail CI |

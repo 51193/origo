@@ -20,10 +20,11 @@ public class BaselineContentTests
 
         var document = InventoryJson.Deserialize(File.ReadAllText(baselinePath));
         Assert.Equal(InventoryDocument.CurrentSchemaVersion, document.SchemaVersion);
-        Assert.Equal(4, document.Assemblies.Count);
+        Assert.Equal(5, document.Assemblies.Count);
         var contracts = Assert.Single(document.Assemblies, a => a.Name == "Origo.Core.Contracts");
         var adapter = Assert.Single(document.Assemblies, a => a.Name == "Origo.GodotAdapter");
         var bridge = Assert.Single(document.Assemblies, a => a.Name == "Origo.ConsoleBridge");
+        var testing = Assert.Single(document.Assemblies, a => a.Name == "Origo.Testing");
 
         // Source Generator output: nullable generated accessor on TypedData.
         Assert.Contains(contracts.Api, line => line.Contains("TryGetString(out string? value)", StringComparison.Ordinal));
@@ -53,6 +54,13 @@ public class BaselineContentTests
             line.Contains("ConsoleBridgeServer(Origo.Core.Abstractions.Console.IConsoleInputSource input", StringComparison.Ordinal));
         Assert.Contains(bridge.Api, line =>
             line.StartsWith("P:Origo.ConsoleBridge.ConsoleBridgeOptions.public int Port", StringComparison.Ordinal));
+
+        // Origo.Testing is a consumer-facing shell package: its public test
+        // host and in-memory doubles belong in the reviewed baseline.
+        Assert.Contains(testing.Api, line =>
+            line.StartsWith("T:public sealed Class Origo.Testing.OrigoTestHost", StringComparison.Ordinal));
+        Assert.Contains(testing.Api, line =>
+            line.StartsWith("T:public sealed Class Origo.Testing.InMemoryFileSystem", StringComparison.Ordinal));
 
         foreach (var assembly in document.Assemblies)
         {

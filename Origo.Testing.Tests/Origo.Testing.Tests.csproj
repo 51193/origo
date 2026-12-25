@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <Import Project="..\Directory.Test.props"/>
+
+    <PropertyGroup>
+        <Include>[Origo.Testing]*</Include>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Origo.Testing\Origo.Testing.csproj"/>
+    </ItemGroup>
+
+</Project>

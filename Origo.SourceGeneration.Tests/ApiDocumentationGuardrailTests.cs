@@ -26,6 +26,7 @@ public class ApiDocumentationGuardrailTests
         "Origo.Core",
         "Origo.GodotAdapter",
         "Origo.ConsoleBridge",
+        "Origo.Testing",
         "Origo.SourceGeneration",
         "Origo.TestSupport"
     ];
@@ -136,6 +137,7 @@ public class ApiDocumentationGuardrailTests
                 "Origo.GodotAdapter.Tests"
             ],
             ["Origo.ConsoleBridge"] = [],
+            ["Origo.Testing"] = [],
             ["Origo.SourceGeneration"] = []
         };
 

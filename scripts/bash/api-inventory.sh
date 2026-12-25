@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shell API baseline gate: builds the four shell assemblies in Release and
+# Shell API baseline gate: builds the five shell assemblies in Release and
 # verifies (or regenerates) tools/ApiInventoryTool/shell-api-baseline.json.
 # When ORIGO_PREVIOUS_API_BASELINE is explicitly set, also compares against it.
 set -euo pipefail
@@ -18,6 +18,7 @@ dotnet build Origo.Core.Contracts/Origo.Core.Contracts.csproj --configuration Re
 dotnet build Origo.Core/Origo.Core.csproj --configuration Release
 dotnet build Origo.GodotAdapter/Origo.GodotAdapter.csproj --configuration Release
 dotnet build Origo.ConsoleBridge/Origo.ConsoleBridge.csproj --configuration Release
+dotnet build Origo.Testing/Origo.Testing.csproj --configuration Release
 
 target_dir() {
   dotnet msbuild "$1" -getProperty:TargetDir -p:Configuration=Release -nologo | tr -d '\r'
@@ -27,18 +28,21 @@ CONTRACTS_DIR="$(target_dir Origo.Core.Contracts/Origo.Core.Contracts.csproj)"
 CORE_DIR="$(target_dir Origo.Core/Origo.Core.csproj)"
 ADAPTER_DIR="$(target_dir Origo.GodotAdapter/Origo.GodotAdapter.csproj)"
 BRIDGE_DIR="$(target_dir Origo.ConsoleBridge/Origo.ConsoleBridge.csproj)"
+TESTING_DIR="$(target_dir Origo.Testing/Origo.Testing.csproj)"
 
 ASSEMBLY_ARGS=(
   --assembly "Origo.Core.Contracts=${CONTRACTS_DIR}Origo.Core.Contracts.dll"
   --assembly "Origo.Core=${CORE_DIR}Origo.Core.dll"
   --assembly "Origo.GodotAdapter=${ADAPTER_DIR}Origo.GodotAdapter.dll"
   --assembly "Origo.ConsoleBridge=${BRIDGE_DIR}Origo.ConsoleBridge.dll"
+  --assembly "Origo.Testing=${TESTING_DIR}Origo.Testing.dll"
 )
 REFERENCE_ARGS=(
   --reference-dir "$CONTRACTS_DIR"
   --reference-dir "$CORE_DIR"
   --reference-dir "$ADAPTER_DIR"
   --reference-dir "$BRIDGE_DIR"
+  --reference-dir "$TESTING_DIR"
 )
 
 if [[ "$MODE" == "generate" ]]; then

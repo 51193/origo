@@ -13,6 +13,11 @@ history. Sample gameplay/balance notes live under `samples/<Demo>/Docs/`.
 ### Added
 
 - **0.2.0 Shell Contracts & Runtime Capabilities**:
+  - `Origo.Testing` standalone shell-only NuGet package providing
+    `OrigoTestHost`, `OrigoTestHostBuilder`, `InMemoryFileSystem`,
+    `TestLogger`, `TestConsoleInput`, and `TestConsoleOutput` for
+    deterministic, disk-free consumer testing without kernel or test-runner
+    dependencies.
   - `IStrategyHookContext` common capability base shared by `IStrategyContext`,
     `IBeforeSaveContext`, and `IBeforeQuitContext`, exposing blackboards,
     structured logging, and read-only archive/content access.
@@ -58,8 +63,9 @@ history. Sample gameplay/balance notes live under `samples/<Demo>/Docs/`.
     multi-assembly strategy discovery without imperative assembly touching in
     `_Ready()`.
   - NuGet shell packages (`Origo.Core.Contracts`, `Origo.Core`,
-    `Origo.ConsoleBridge`, `Origo.GodotAdapter`) ship XML documentation files
-    and expose transitive shell dependencies (`PrivateAssets="none"`).
+    `Origo.ConsoleBridge`, `Origo.GodotAdapter`, `Origo.Testing`) ship XML
+    documentation files and expose transitive shell dependencies
+    (`PrivateAssets="none"`).
 - **Samples**:
   - Added playable **Match-3 Demo** (`samples/Match3Demo/`, 3D tabletop
     roguelike showcase built on Origo Shell + GodotAdapter with Forward+

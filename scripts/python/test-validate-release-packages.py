@@ -35,6 +35,7 @@ PACKAGE_IDS = (
     "Origo.Core",
     "Origo.GodotAdapter",
     "Origo.ConsoleBridge",
+    "Origo.Testing",
 )
 ANALYZER_ASSET = "analyzers/dotnet/cs/Origo.SourceGeneration.dll"
 KERNEL_ASSET = "lib/net10.0/Origo.Core.Kernel.dll"
@@ -120,11 +121,16 @@ def write_valid_packages(directory: Path) -> None:
         "Origo.ConsoleBridge",
         dependencies=(("Origo.Core.Contracts", f"[{VERSION}]", "", "All"),),
     )
+    write_package(
+        directory,
+        "Origo.Testing",
+        dependencies=(("Origo.Core", f"[{VERSION}]", "", "All"),),
+    )
 
 
 def expect_success(artifacts: Path, label: str) -> None:
     result = run_validator(artifacts)
-    if result.returncode != 0 or "Release package set OK: 4 packages" not in result.stdout:
+    if result.returncode != 0 or "Release package set OK: 5 packages" not in result.stdout:
         fail(f"{label} should pass:\nstdout={result.stdout}\nstderr={result.stderr}")
 
 
@@ -249,6 +255,19 @@ def main() -> int:
                         "Origo.ConsoleBridge",
                         dependencies=(("Origo.Core.Contracts", f"[{VERSION}]"),),
                         extra_entries=(RUNTIME_KERNEL_ASSET,),
+                    ),
+                ),
+            ),
+            (
+                "kernel leaked into testing",
+                "Origo.Testing: kernel implementation assembly embedded",
+                lambda case: (
+                    (case / f"Origo.Testing.{VERSION}.nupkg").unlink(),
+                    write_package(
+                        case,
+                        "Origo.Testing",
+                        dependencies=(("Origo.Core", f"[{VERSION}]", "", "All"),),
+                        extra_entries=(KERNEL_ASSET,),
                     ),
                 ),
             ),

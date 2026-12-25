@@ -27,6 +27,7 @@ convenience. Test assemblies access internal types only through the explicit
 - `Origo.Core` → *(none)*
 - `Origo.GodotAdapter` → `Origo.GodotAdapter.Tests`, `Origo.GodotAdapter.Integration.Tests`
 - `Origo.ConsoleBridge` → *(none)*
+- `Origo.Testing` → *(none)*
 - `Origo.SourceGeneration` → *(none)*
 - `Origo.TestSupport` → `Origo.Core.Tests`, `Origo.GodotAdapter.Tests`
 - `ApiInventoryTool` → `ApiInventoryTool.Tests`
@@ -43,7 +44,8 @@ assemblies.
 
 Test projects use flat root namespaces (`Origo.Core.Tests`,
 `Origo.GodotAdapter.Tests`, `Origo.ConsoleBridge.Tests`,
-`Origo.SourceGeneration.Tests`, `ApiInventoryTool.Tests`) regardless of
+`Origo.Testing.Tests`, `Origo.SourceGeneration.Tests`,
+`ApiInventoryTool.Tests`) regardless of
 subfolder nesting; `IDE0130` is suppressed for test paths in `.editorconfig`.
 
 ## 4. Static Mutable State Isolation
@@ -75,6 +77,6 @@ Every bug fix must follow the red-first regression protocol:
 - Put reusable fakes (`MemoryFileSystem`, `TestSndSceneHost`, `StubSndSceneHost`,
   `TestLogger`, `LevelBuilder`) in `Origo.TestSupport` rather than copying them
   across test projects.
-- All five measured test projects import `Directory.Test.props`, which pins
+- All six measured test projects import `Directory.Test.props`, which pins
   Coverlet `<Threshold>90</Threshold>`, `<ThresholdType>line</ThresholdType>`,
   and `<ThresholdStat>minimum</ThresholdStat>` (verified by `scripts/bash/test.sh`).

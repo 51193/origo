@@ -69,6 +69,7 @@ The framework does not require game code to duplicate its runtime wiring.
 | `Origo.SourceGeneration` | [Source generator](Origo.SourceGeneration/README.md) |
 | `Origo.GodotAdapter` | [Godot adapter](Origo.GodotAdapter/README.md) |
 | `Origo.ConsoleBridge` | [Console bridge](Origo.ConsoleBridge/README.md) |
+| `Origo.Testing` | [Testing infrastructure](Origo.Testing/README.md) |
 | `Origo.TestSupport` | [Test support](Origo.TestSupport/README.md) |
 
 SND is split across layers rather than owned by one directory:

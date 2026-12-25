@@ -1,0 +1,11 @@
+// Negative compile probe: copied into the Origo.Testing consumer project by
+// the smoke script. This must fail with CS0122 because OrigoRuntime is internal
+// to the kernel assembly embedded in Origo.Core.
+using Origo.Core.Runtime;
+
+namespace TestingPackageConsumer;
+
+internal static class KernelLeakProbe
+{
+    public static OrigoRuntime? Runtime;
+}

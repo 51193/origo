@@ -434,6 +434,7 @@ SUMMARY_DOCS = [
     ROOT / "docs" / "Origo.Core.Kernel" / "README.md",
     ROOT / "docs" / "Origo.GodotAdapter" / "README.md",
     ROOT / "docs" / "Origo.ConsoleBridge" / "README.md",
+    ROOT / "docs" / "Origo.Testing" / "README.md",
     ROOT / "docs" / "Origo.SourceGeneration" / "README.md",
 ]
 BANNED_SUMMARY_PATTERNS = (
