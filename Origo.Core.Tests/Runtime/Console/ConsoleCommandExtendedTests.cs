@@ -235,6 +235,98 @@ public class ConsoleCommandExtendedTests
         Assert.Contains(ConsoleMessages.InvalidArgumentCount, messages[0]);
     }
 
+    [Fact]
+    public void BlackboardCommands_ProgressAndSessionInactive_ReportErrorsWithoutThrowing()
+    {
+        var (runtime, input, _, messages) = CreateConsoleRuntime();
+
+        input.Enqueue("bb_get progress k");
+        input.Enqueue("bb_set progress k 1");
+        input.Enqueue("bb_keys progress");
+        input.Enqueue("bb_get session k");
+        input.Enqueue("bb_set session k 1");
+        input.Enqueue("bb_keys session");
+        input.Enqueue("bb_set system ok 1");
+
+        runtime.Console!.ProcessPending();
+
+        Assert.Equal(7, messages.Count);
+        for (var i = 0; i < 3; i++)
+            Assert.Contains("No active progress blackboard", messages[i]);
+        for (var i = 3; i < 6; i++)
+            Assert.Contains("No active foreground session blackboard", messages[i]);
+        Assert.Contains("[system] ok = 1", messages[6]);
+    }
+
+    [Fact]
+    public void BlackboardCommands_ProgressAndSessionLayers_ReadWriteListAndFailAfterShutdown()
+    {
+        var fs = new MemoryFileSystem();
+        fs.WriteAllText("/res/entry.json",
+            """{"main_menu_level":"start","levels":{"start":{"snd_scene":"/res/initial/levels/start/snd_scene.json"}}}""",
+            true);
+        fs.WriteAllText("/res/initial/levels/start/snd_scene.json", """[]""", true);
+        fs.WriteAllText("/res/initial/progress.json", """{"blackboard":{},"state_machines":{}}""", true);
+
+        var consoleInput = new ConsoleInputBuffer();
+        var consoleOutput = new ConsoleOutputChannel();
+
+        using var host = OrigoHost.Create(new OrigoHostOptions
+        {
+            Meta = new OrigoMeta("Test", "0.0.1", "Test"),
+            FileSystem = fs,
+            SaveRootPath = "/saves",
+            InitialSaveRootPath = "/res/initial",
+            EntryConfigPath = "/res/entry.json",
+            AutoDiscoverStrategies = false,
+            ConsoleInput = consoleInput,
+            ConsoleOutputChannel = consoleOutput
+        });
+
+        var messages = new List<string>();
+        host.Context.Runtime.SubscribeConsoleOutput(messages.Add);
+
+        host.Context.Bootstrap();
+        host.DriveFrame(0.016);
+        messages.Clear();
+
+        Assert.True(host.Context.Runtime.TrySubmitConsoleCommand("bb_set progress quest_stage 3"));
+        Assert.True(host.Context.Runtime.TrySubmitConsoleCommand("bb_get progress quest_stage"));
+        Assert.True(host.Context.Runtime.TrySubmitConsoleCommand("bb_keys progress"));
+        Assert.True(host.Context.Runtime.TrySubmitConsoleCommand("bb_set session turn_active true"));
+        Assert.True(host.Context.Runtime.TrySubmitConsoleCommand("bb_get session turn_active"));
+        Assert.True(host.Context.Runtime.TrySubmitConsoleCommand("bb_keys session"));
+        Assert.True(host.Context.Runtime.TrySubmitConsoleCommand("bb_set progress origo.session_topology tampered"));
+        Assert.True(host.Context.Runtime.TrySubmitConsoleCommand("bb_set system origo.active_save_id 001"));
+        host.DriveFrame(0.016);
+
+        Assert.Contains(messages, m => m.Contains("[progress] quest_stage = 3 (type: Int32)"));
+        Assert.Contains(messages, m => m.Contains("[progress] Keys") && m.Contains("quest_stage"));
+        Assert.Contains(messages, m => m.Contains("[session] turn_active = True (type: Boolean)"));
+        Assert.Contains(messages, m => m.Contains("[session] Keys") && m.Contains("turn_active"));
+        Assert.Contains(messages, m => m.Contains("reserved framework key 'origo.session_topology'"));
+        Assert.Contains(messages, m => m.Contains("reserved framework key 'origo.active_save_id'"));
+
+        var (pFound, pVal) = host.Context.State.ProgressBlackboard!.TryGet<int>("quest_stage");
+        Assert.True(pFound);
+        Assert.Equal(3, pVal);
+
+        var (sFound, sVal) = host.Runtime.SessionManager.ForegroundSession!.SessionBlackboard.TryGet<bool>("turn_active");
+        Assert.True(sFound);
+        Assert.True(sVal);
+
+        // After shutdown, progress and session blackboards are no longer active.
+        host.Context.Shutdown();
+        messages.Clear();
+
+        consoleInput.Enqueue("bb_get progress quest_stage");
+        consoleInput.Enqueue("bb_get session turn_active");
+        host.DriveFrame(0.016);
+
+        Assert.Contains(messages, m => m.Contains("No active progress blackboard"));
+        Assert.Contains(messages, m => m.Contains("No active foreground session blackboard"));
+    }
+
     // ── RegisterHandler ──
 
     [Fact]

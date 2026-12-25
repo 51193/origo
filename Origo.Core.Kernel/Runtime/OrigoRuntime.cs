@@ -36,6 +36,7 @@ internal sealed class OrigoRuntime : IOrigoRuntime
     private readonly ISndSceneHost _adapterSceneHost;
     private readonly RuntimeSessionManagerProxy _sessionManagerProxy;
     private Func<ISessionManagerFrameDriver> _sessionManagerProvider = static () => EmptySessionManager.Instance;
+    private Func<IBlackboard?> _progressBlackboardProvider = static () => null;
     private bool _isDrivingFrame;
 
     /// <summary>
@@ -178,6 +179,19 @@ internal sealed class OrigoRuntime : IOrigoRuntime
         ArgumentNullException.ThrowIfNull(provider);
         _sessionManagerProvider = provider;
     }
+
+    /// <summary>
+    ///     Injects a provider for the active progress run's blackboard.
+    ///     Returns <see langword="null" /> when no progress run is active.
+    ///     Injected by <see cref="Snd.SndContext" /> during construction.
+    /// </summary>
+    internal void SetProgressBlackboardProvider(Func<IBlackboard?> provider)
+    {
+        ArgumentNullException.ThrowIfNull(provider);
+        _progressBlackboardProvider = provider;
+    }
+
+    internal IBlackboard? ActiveProgressBlackboard => _progressBlackboardProvider();
 
     /// <summary>
     ///     Stable runtime-lifetime facade over the current progress run's session manager.

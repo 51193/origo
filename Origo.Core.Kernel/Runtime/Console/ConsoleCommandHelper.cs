@@ -29,13 +29,43 @@ internal static class ConsoleCommandHelper
         return true;
     }
 
-    public static IBlackboard ResolveBlackboardLayer(OrigoRuntime runtime, string layer)
+    public static bool TryResolveBlackboardLayer(
+        OrigoRuntime runtime,
+        string layer,
+        out IBlackboard? blackboard,
+        out string? errorMessage)
     {
-        return layer.Trim().ToLowerInvariant() switch
+        switch (layer.Trim().ToLowerInvariant())
         {
-            "system" => runtime.SystemBlackboard,
-            _ => throw new ArgumentException($"Unsupported blackboard layer '{layer}'. Expected 'system'.", nameof(layer))
-        };
+            case "system":
+                blackboard = runtime.SystemBlackboard;
+                errorMessage = null;
+                return true;
+            case "progress":
+                blackboard = runtime.ActiveProgressBlackboard;
+                if (blackboard is null)
+                {
+                    errorMessage = "No active progress blackboard.";
+                    return false;
+                }
+
+                errorMessage = null;
+                return true;
+            case "session":
+                blackboard = runtime.SessionManager.ForegroundSession?.SessionBlackboard;
+                if (blackboard is null)
+                {
+                    errorMessage = "No active foreground session blackboard.";
+                    return false;
+                }
+
+                errorMessage = null;
+                return true;
+            default:
+                blackboard = null;
+                errorMessage = $"Unsupported blackboard layer '{layer}'. Expected 'system', 'progress', or 'session'.";
+                return false;
+        }
     }
 
     public static bool TrySetDataPreservingExistingType(

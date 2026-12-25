@@ -134,6 +134,7 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
         _workflows = new SndContextWorkflows(this);
 
         Runtime.SetSessionManagerProvider(() => _progressRun?.SessionManagerFrameDriver ?? EmptySessionManager.Instance);
+        Runtime.SetProgressBlackboardProvider(() => _progressRun?.ProgressBlackboard);
 
         FileAccess = new SndContextFileAccess(DataSourceIo, MetaAccess, Runtime.SndWorld.ConverterRegistry);
         ArchiveFileAccess = new SndContextArchiveFileAccess(
