@@ -270,13 +270,15 @@ public class SessionDecouplingTests
 
     // ── Test strategies ───────────────────────────────────────────────
 
+    private static readonly AsyncLocal<List<string?>?> _observedMarkers = new();
+    private static readonly AsyncLocal<List<List<string>>?> _observedEntityNames = new();
+
     [StrategyIndex("test.bb_probe")]
     private sealed class BlackboardProbeStrategy : StateMachineStrategyBase
     {
-        private static readonly AsyncLocal<List<string?>?> _observedMarkers = new();
-        internal static List<string?>? ObservedMarkers { get => _observedMarkers.Value; set => _observedMarkers.Value = value; }
+        internal static List<string?>? ObservedMarkers => _observedMarkers.Value;
 
-        public static void Reset() => ObservedMarkers = [];
+        public static void Reset() => _observedMarkers.Value = [];
 
         public override void OnPushRuntime(StateMachineStrategyContext context, IStateMachineContext ctx)
         {
@@ -287,24 +289,23 @@ public class SessionDecouplingTests
                 if (found) marker = value;
             }
 
-            ObservedMarkers?.Add(marker);
+            _observedMarkers.Value?.Add(marker);
         }
     }
 
     [StrategyIndex("test.scene_probe")]
     private sealed class SceneAccessProbeStrategy : StateMachineStrategyBase
     {
-        private static readonly AsyncLocal<List<List<string>>?> _observedEntityNames = new();
-        internal static List<List<string>>? ObservedEntityNames { get => _observedEntityNames.Value; set => _observedEntityNames.Value = value; }
+        internal static List<List<string>>? ObservedEntityNames => _observedEntityNames.Value;
 
-        public static void Reset() => ObservedEntityNames = [];
+        public static void Reset() => _observedEntityNames.Value = [];
 
         public override void OnPushRuntime(StateMachineStrategyContext context, IStateMachineContext ctx)
         {
             var names = new List<string>();
             foreach (var entity in ctx.SceneAccess.GetEntities())
                 names.Add(entity.Name);
-            ObservedEntityNames?.Add(names);
+            _observedEntityNames.Value?.Add(names);
         }
     }
 

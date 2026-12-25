@@ -437,13 +437,13 @@ public class PlayStopPlayRoundTripTests
     };
 
     private const string _tickProbeIndex = "play_stop_play.tick_probe";
+    private static readonly AsyncLocal<HashSet<string>?> _tickProbeTicked = new();
 
     [StrategyIndex(_tickProbeIndex)]
     private sealed class TickProbeStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<HashSet<string>?> _ticked = new();
-        public static HashSet<string> Ticked => _ticked.Value ??= [];
-        public static void Reset() => _ticked.Value = [];
+        public static HashSet<string> Ticked => _tickProbeTicked.Value ??= [];
+        public static void Reset() => _tickProbeTicked.Value = [];
 
         public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) =>
             Ticked.Add(entity.OwningSession.LevelId);

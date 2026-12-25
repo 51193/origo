@@ -46,11 +46,6 @@ public sealed class WorldControlStrategy : ActiveStrategyBase
     public const string ActionCullAt = "cull_at";
     public const string ActionMutateAt = "mutate_at";
 
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true,
-    };
-
     /// <inheritdoc />
     public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input)
     {
@@ -317,11 +312,19 @@ public sealed class WorldControlStrategy : ActiveStrategyBase
             return direct;
         if (input is string json)
         {
-            var parsed = JsonSerializer.Deserialize<WorldControlCommand>(json, JsonOptions);
+            var parsed = JsonSerializer.Deserialize<WorldControlCommand>(json, WorldControlJsonOptions.Default);
             if (parsed is not null)
                 return parsed;
         }
 
         throw new ArgumentException("WorldControlStrategy expects a WorldControlCommand or JSON payload.", nameof(input));
     }
+}
+
+file static class WorldControlJsonOptions
+{
+    public static readonly JsonSerializerOptions Default = new()
+    {
+        PropertyNameCaseInsensitive = true,
+    };
 }

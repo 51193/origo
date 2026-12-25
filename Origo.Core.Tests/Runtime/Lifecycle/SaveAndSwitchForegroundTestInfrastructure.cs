@@ -66,38 +66,37 @@ internal static class SaveAndSwitchForegroundTestInfrastructure
 
     // ── Test strategy: performs FindByName during AfterSpawn/AfterLoad ──
 
+    private static readonly AsyncLocal<List<string>?> _findByNameEventSink = new();
+
     [StrategyIndex(FindByNameStrategyIndex)]
     public sealed class FindByNameStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<List<string>?> _eventSink = new();
-        private static List<string>? EventSink { get => _eventSink.Value; set => _eventSink.Value = value; }
-
-        public static void Bind(List<string> sink) => EventSink = sink;
+        public static void Bind(List<string> sink) => _findByNameEventSink.Value = sink;
 
         public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx)
         {
-            if (EventSink is null)
+            if (_findByNameEventSink.Value is not { } sink)
                 return;
 
             var self = entity.OwningSession.FindByName(entity.Name);
-            EventSink.Add($"{AfterSpawnEventPrefix}{entity.Name}:self={(self is not null ? "true" : "false")}");
+            sink.Add($"{AfterSpawnEventPrefix}{entity.Name}:self={(self is not null ? "true" : "false")}");
 
             foreach (var other in entity.OwningSession.GetEntities())
                 if (other.Name != entity.Name)
-                    EventSink.Add($"{AfterSpawnEventPrefix}{entity.Name}:sibling={other.Name}");
+                    sink.Add($"{AfterSpawnEventPrefix}{entity.Name}:sibling={other.Name}");
         }
 
         public override void AfterLoad(ISndEntity entity, IStrategyContext ctx)
         {
-            if (EventSink is null)
+            if (_findByNameEventSink.Value is not { } sink)
                 return;
 
             var self = entity.OwningSession.FindByName(entity.Name);
-            EventSink.Add($"{AfterLoadEventPrefix}{entity.Name}:self={(self is not null ? "true" : "false")}");
+            sink.Add($"{AfterLoadEventPrefix}{entity.Name}:self={(self is not null ? "true" : "false")}");
 
             foreach (var other in entity.OwningSession.GetEntities())
                 if (other.Name != entity.Name)
-                    EventSink.Add($"{AfterLoadEventPrefix}{entity.Name}:sibling={other.Name}");
+                    sink.Add($"{AfterLoadEventPrefix}{entity.Name}:sibling={other.Name}");
         }
     }
 }

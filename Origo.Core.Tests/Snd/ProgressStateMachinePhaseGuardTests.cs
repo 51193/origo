@@ -250,20 +250,34 @@ public class ProgressStateMachinePhaseGuardTests
     {
     }
 
+    private static readonly AsyncLocal<IStrategyContext?> _retainedRuntime = new();
+    private static readonly AsyncLocal<IStrategyContext?> _readingRuntime = new();
+    private static readonly AsyncLocal<IStrategyContext?> _cachingRuntime = new();
+    private static readonly AsyncLocal<IStateMachine?> _cachingMachine = new();
+    private static readonly AsyncLocal<IStrategyContext?> _quitMutationRuntime = new();
+    private static readonly AsyncLocal<string?> _quitMutationResult = new();
+    private static readonly AsyncLocal<IStrategyContext?> _containerMutationRuntime = new();
+    private static readonly AsyncLocal<IStrategyContext?> _machineMutationRuntime = new();
+    private static readonly AsyncLocal<IStateMachine?> _machineMutationMachine = new();
+    private static readonly AsyncLocal<string?> _observerMutationResult = new();
+    private static readonly AsyncLocal<string?> _quitSessionMutationResult = new();
+    private static readonly AsyncLocal<IStrategyContext?> _quitStateMachineSeedRuntime = new();
+    private static readonly AsyncLocal<string?> _quitStateMachinePopResult = new();
+    private static readonly AsyncLocal<ISessionRun?> _quitSessionStateMachineSeedSession = new();
+    private static readonly AsyncLocal<string?> _quitSessionStateMachinePopResult = new();
+
     [StrategyIndex("phase_guard.retained")]
     private sealed class RetainedRuntimeStrategy : LifecycleStrategyBase
     {
         public const string Index = "phase_guard.retained";
 
-        private static readonly AsyncLocal<IStrategyContext?> _runtime = new();
-
-        public static void Reset() => _runtime.Value = null;
+        public static void Reset() => _retainedRuntime.Value = null;
 
         public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) =>
-            _runtime.Value = ctx;
+            _retainedRuntime.Value = ctx;
 
         public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx) =>
-            _runtime.Value!.ProgressStateMachines!.CreateOrGet(_machineKey, _pushIndex, _popIndex);
+            _retainedRuntime.Value!.ProgressStateMachines!.CreateOrGet(_machineKey, _pushIndex, _popIndex);
     }
 
     [StrategyIndex("phase_guard.reader")]
@@ -271,19 +285,17 @@ public class ProgressStateMachinePhaseGuardTests
     {
         public const string Index = "phase_guard.reader";
 
-        private static readonly AsyncLocal<IStrategyContext?> _runtime = new();
-
-        public static void Reset() => _runtime.Value = null;
+        public static void Reset() => _readingRuntime.Value = null;
 
         public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
-            _runtime.Value = ctx;
+            _readingRuntime.Value = ctx;
             CreateProbeMachine(ctx);
         }
 
         public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx)
         {
-            var found = _runtime.Value!.ProgressStateMachines!.TryGet(_machineKey, out var machine);
+            var found = _readingRuntime.Value!.ProgressStateMachines!.TryGet(_machineKey, out var machine);
             entity.SetData("read_result", found && machine is not null ? "found" : "missing");
         }
     }
@@ -293,25 +305,22 @@ public class ProgressStateMachinePhaseGuardTests
     {
         public const string Index = "phase_guard.cacher";
 
-        private static readonly AsyncLocal<IStrategyContext?> _runtime = new();
-        private static readonly AsyncLocal<IStateMachine?> _machine = new();
-
         public static void Reset()
         {
-            _runtime.Value = null;
-            _machine.Value = null;
+            _cachingRuntime.Value = null;
+            _cachingMachine.Value = null;
         }
 
         public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
-            _runtime.Value = ctx;
+            _cachingRuntime.Value = ctx;
             CreateProbeMachine(ctx);
             if (ctx.ProgressStateMachines!.TryGet(_machineKey, out var machine))
-                _machine.Value = machine;
+                _cachingMachine.Value = machine;
         }
 
         public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx) =>
-            _machine.Value!.Push("blocked");
+            _cachingMachine.Value!.Push("blocked");
     }
 
     [StrategyIndex("phase_guard.quit")]
@@ -319,30 +328,27 @@ public class ProgressStateMachinePhaseGuardTests
     {
         public const string Index = "phase_guard.quit";
 
-        private static readonly AsyncLocal<IStrategyContext?> _runtime = new();
-        private static readonly AsyncLocal<string?> _result = new();
-
         public static void Reset()
         {
-            _runtime.Value = null;
-            _result.Value = null;
+            _quitMutationRuntime.Value = null;
+            _quitMutationResult.Value = null;
         }
 
-        public static string? Result => _result.Value;
+        public static string? Result => _quitMutationResult.Value;
 
         public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) =>
-            _runtime.Value = ctx;
+            _quitMutationRuntime.Value = ctx;
 
         public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx)
         {
             try
             {
-                _runtime.Value!.ProgressStateMachines!.CreateOrGet(_machineKey, _pushIndex, _popIndex);
-                _result.Value = "allowed";
+                _quitMutationRuntime.Value!.ProgressStateMachines!.CreateOrGet(_machineKey, _pushIndex, _popIndex);
+                _quitMutationResult.Value = "allowed";
             }
             catch (InvalidOperationException ex)
             {
-                _result.Value = ex.Message.Contains("Progress state machines cannot be mutated", StringComparison.Ordinal)
+                _quitMutationResult.Value = ex.Message.Contains("Progress state machines cannot be mutated", StringComparison.Ordinal)
                     ? "blocked"
                     : ex.Message;
             }
@@ -352,22 +358,20 @@ public class ProgressStateMachinePhaseGuardTests
     [StrategyIndex(_containerMutationIndex)]
     private sealed class ContainerMutationStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<IStrategyContext?> _runtime = new();
-
-        public static void Reset() => _runtime.Value = null;
+        public static void Reset() => _containerMutationRuntime.Value = null;
 
         public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
-            _runtime.Value = ctx;
+            _containerMutationRuntime.Value = ctx;
             CreateProbeMachine(ctx);
         }
 
         public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx)
         {
             var guarded = 0;
-            try { _runtime.Value!.ProgressStateMachines!.Remove(_machineKey); }
+            try { _containerMutationRuntime.Value!.ProgressStateMachines!.Remove(_machineKey); }
             catch (InvalidOperationException) { guarded++; }
-            try { _runtime.Value!.ProgressStateMachines!.Clear(); }
+            try { _containerMutationRuntime.Value!.ProgressStateMachines!.Clear(); }
             catch (InvalidOperationException) { guarded++; }
 
             entity.SetData("guarded_mutations", guarded);
@@ -377,22 +381,19 @@ public class ProgressStateMachinePhaseGuardTests
     [StrategyIndex(_machineMutationIndex)]
     private sealed class MachineMutationStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<IStrategyContext?> _runtime = new();
-        private static readonly AsyncLocal<IStateMachine?> _machine = new();
-
         public static void Reset()
         {
-            _runtime.Value = null;
-            _machine.Value = null;
+            _machineMutationRuntime.Value = null;
+            _machineMutationMachine.Value = null;
         }
 
         public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
-            _runtime.Value = ctx;
+            _machineMutationRuntime.Value = ctx;
             CreateProbeMachine(ctx);
             if (ctx.ProgressStateMachines!.TryGet(_machineKey, out var machine))
             {
-                _machine.Value = machine;
+                _machineMutationMachine.Value = machine;
                 if (machine!.Snapshot().Count == 0)
                     machine.Push("level");
             }
@@ -400,7 +401,7 @@ public class ProgressStateMachinePhaseGuardTests
 
         public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx)
         {
-            var machine = _machine.Value!;
+            var machine = _machineMutationMachine.Value!;
             var guarded = 0;
             try { machine.TryPopRuntime(out _); }
             catch (InvalidOperationException) { guarded++; }
@@ -418,22 +419,20 @@ public class ProgressStateMachinePhaseGuardTests
     [StrategyIndex(_observerMutationIndex)]
     private sealed class ObserverMutationStrategy : ObserverStrategyBase
     {
-        private static readonly AsyncLocal<string?> _result = new();
+        public static void Reset() => _observerMutationResult.Value = null;
 
-        public static void Reset() => _result.Value = null;
-
-        public static string? Result => _result.Value;
+        public static string? Result => _observerMutationResult.Value;
 
         public override void OnUnmounted(ISndEntity entity, IStrategyContext ctx, ISndEntity target)
         {
             try
             {
                 ctx.ProgressStateMachines!.CreateOrGet(_machineKey, _pushIndex, _popIndex);
-                _result.Value = "allowed";
+                _observerMutationResult.Value = "allowed";
             }
             catch (InvalidOperationException ex)
             {
-                _result.Value = ex.Message.Contains("Progress state machines cannot be mutated", StringComparison.Ordinal)
+                _observerMutationResult.Value = ex.Message.Contains("Progress state machines cannot be mutated", StringComparison.Ordinal)
                     ? "blocked"
                     : ex.Message;
             }
@@ -471,22 +470,20 @@ public class ProgressStateMachinePhaseGuardTests
     [StrategyIndex(_quitSessionMutationIndex)]
     private sealed class QuitSessionMutationStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<string?> _result = new();
+        public static void Reset() => _quitSessionMutationResult.Value = null;
 
-        public static void Reset() => _result.Value = null;
-
-        public static string? Result => _result.Value;
+        public static string? Result => _quitSessionMutationResult.Value;
 
         public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx)
         {
             try
             {
                 entity.OwningSession.SessionStateMachines.CreateOrGet(_machineKey, _pushIndex, _popIndex);
-                _result.Value = "allowed";
+                _quitSessionMutationResult.Value = "allowed";
             }
             catch (InvalidOperationException ex)
             {
-                _result.Value = ex.Message.Contains("Session state machines cannot be mutated", StringComparison.Ordinal)
+                _quitSessionMutationResult.Value = ex.Message.Contains("Session state machines cannot be mutated", StringComparison.Ordinal)
                     ? "blocked"
                     : ex.Message;
             }
@@ -524,13 +521,11 @@ public class ProgressStateMachinePhaseGuardTests
     [StrategyIndex(_quitStateMachineSeedIndex)]
     private sealed class QuitStateMachineSeedStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<IStrategyContext?> _runtime = new();
-
-        public static IStrategyContext? Runtime => _runtime.Value;
+        public static IStrategyContext? Runtime => _quitStateMachineSeedRuntime.Value;
 
         public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
-            _runtime.Value = ctx;
+            _quitStateMachineSeedRuntime.Value = ctx;
             var machine = ctx.ProgressStateMachines!.CreateOrGet(
                 "phase_guard.quit_state_machine", _pushIndex, _quitStateMachinePopIndex);
             if (machine.Snapshot().Count == 0)
@@ -541,11 +536,9 @@ public class ProgressStateMachinePhaseGuardTests
     [StrategyIndex(_quitStateMachinePopIndex)]
     private sealed class QuitStateMachinePopStrategy : StateMachineStrategyBase
     {
-        private static readonly AsyncLocal<string?> _result = new();
+        public static void Reset() => _quitStateMachinePopResult.Value = null;
 
-        public static void Reset() => _result.Value = null;
-
-        public static string? Result => _result.Value;
+        public static string? Result => _quitStateMachinePopResult.Value;
 
         public override void OnPopBeforeQuit(
             StateMachineStrategyContext context, IStateMachineContext ctx)
@@ -554,11 +547,11 @@ public class ProgressStateMachinePhaseGuardTests
             {
                 QuitStateMachineSeedStrategy.Runtime!.ProgressStateMachines!.CreateOrGet(
                     "phase_guard.quit_state_machine.second", _pushIndex, _quitStateMachinePopIndex);
-                _result.Value = "allowed";
+                _quitStateMachinePopResult.Value = "allowed";
             }
             catch (InvalidOperationException ex)
             {
-                _result.Value = ex.Message.Contains(
+                _quitStateMachinePopResult.Value = ex.Message.Contains(
                     "while a BeforeSave or BeforeQuit hook phase is active", StringComparison.Ordinal)
                     ? "blocked"
                     : ex.Message;
@@ -569,13 +562,11 @@ public class ProgressStateMachinePhaseGuardTests
     [StrategyIndex(_quitSessionStateMachineSeedIndex)]
     private sealed class QuitSessionStateMachineSeedStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<ISessionRun?> _session = new();
-
-        public static ISessionRun? Session => _session.Value;
+        public static ISessionRun? Session => _quitSessionStateMachineSeedSession.Value;
 
         public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
-            _session.Value = entity.OwningSession;
+            _quitSessionStateMachineSeedSession.Value = entity.OwningSession;
             var machine = entity.OwningSession.SessionStateMachines.CreateOrGet(
                 "phase_guard.quit_session_state_machine", _pushIndex, _quitSessionStateMachinePopIndex);
             if (machine.Snapshot().Count == 0)
@@ -586,11 +577,9 @@ public class ProgressStateMachinePhaseGuardTests
     [StrategyIndex(_quitSessionStateMachinePopIndex)]
     private sealed class QuitSessionStateMachinePopStrategy : StateMachineStrategyBase
     {
-        private static readonly AsyncLocal<string?> _result = new();
+        public static void Reset() => _quitSessionStateMachinePopResult.Value = null;
 
-        public static void Reset() => _result.Value = null;
-
-        public static string? Result => _result.Value;
+        public static string? Result => _quitSessionStateMachinePopResult.Value;
 
         public override void OnPopBeforeQuit(
             StateMachineStrategyContext context, IStateMachineContext ctx)
@@ -600,11 +589,11 @@ public class ProgressStateMachinePhaseGuardTests
                 QuitSessionStateMachineSeedStrategy.Session!.SessionStateMachines.CreateOrGet(
                     "phase_guard.quit_session_state_machine.second",
                     _pushIndex, _quitSessionStateMachinePopIndex);
-                _result.Value = "allowed";
+                _quitSessionStateMachinePopResult.Value = "allowed";
             }
             catch (InvalidOperationException ex)
             {
-                _result.Value = ex.Message.Contains(
+                _quitSessionStateMachinePopResult.Value = ex.Message.Contains(
                     "while a BeforeSave or BeforeQuit hook phase is active", StringComparison.Ordinal)
                     ? "blocked"
                     : ex.Message;

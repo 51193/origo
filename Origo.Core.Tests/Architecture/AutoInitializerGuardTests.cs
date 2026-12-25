@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Threading;
 using Origo.Core.Abstractions.Entity;
 using Origo.Core.Runtime;
 using Origo.Core.Snd;
@@ -19,7 +18,7 @@ public class AutoInitializerGuardTests
 
         var ex = Assert.Throws<InvalidOperationException>(() =>
             world.RegisterStrategy(() => new StatefulFieldAutoInitStrategy()));
-        Assert.Contains("invalid instance members", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("invalid members", ex.Message, StringComparison.Ordinal);
         // The guard must reject this strategy for its instance field, not for any other shape violation.
         Assert.Contains("_counter", ex.Message, StringComparison.Ordinal);
 
@@ -37,7 +36,7 @@ public class AutoInitializerGuardTests
 
         var ex = Assert.Throws<InvalidOperationException>(() =>
             world.RegisterStrategy(() => new PropertyStatefulAutoInitStrategy()));
-        Assert.Contains("invalid instance members", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("invalid members", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -84,9 +83,9 @@ public class AutoInitializerGuardTests
     private sealed class StatelessAutoInitStrategy : LifecycleStrategyBase
     {
         public const string IndexConst = "auto.init.stateless.local";
-        private static readonly AsyncLocal<int> _counter = new();
+        private static readonly string _tag = "stateless";
 
-        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) => _counter.Value++;
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) => _ = _tag;
     }
 
     [StrategyIndex(IndexConst)]

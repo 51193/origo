@@ -1,7 +1,4 @@
-using System.Collections.Generic;
-using System.Threading;
 using Origo.Core.Abstractions.Entity;
-using Origo.Core.Abstractions.StateMachine;
 using Origo.Core.Snd;
 using Origo.Core.Snd.Strategy;
 using Origo.Core.StateMachine;
@@ -29,26 +26,6 @@ public abstract class SharedEchoActiveStrategy : ActiveStrategyBase
     /// <inheritdoc/>
     public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input) =>
         input is int i ? i * 2 : input;
-}
-
-/// <summary>
-///     Lifecycle strategy that records BeforeDead calls into an AsyncLocal
-///     event list for isolated test assertions.
-/// </summary>
-public abstract class SharedKillProbeStrategy : LifecycleStrategyBase
-{
-    private static readonly AsyncLocal<List<string>?> _events = new();
-
-    /// <summary>Current test-local event list; assign before each test.</summary>
-    public static List<string>? Events
-    {
-        get => _events.Value;
-        set => _events.Value = value;
-    }
-
-    /// <inheritdoc/>
-    public override void BeforeDead(ISndEntity entity, IStrategyContext ctx) =>
-        Events?.Add("before_dead");
 }
 
 /// <summary>Lifecycle strategy whose hooks intentionally do nothing.</summary>

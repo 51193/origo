@@ -168,13 +168,12 @@ public class GodotSndManagerIntegrationTests
     }
 
     private const string _processRecordingIndex = "test.process_recording";
+    private static readonly AsyncLocal<int> _processCalls = new();
 
     [StrategyIndex(_processRecordingIndex)]
     private sealed class ProcessRecordingStrategy : LifecycleStrategyBase
     {
         public const string Index = _processRecordingIndex;
-
-        private static readonly AsyncLocal<int> _processCalls = new();
 
         public static int ProcessCalls => _processCalls.Value;
 

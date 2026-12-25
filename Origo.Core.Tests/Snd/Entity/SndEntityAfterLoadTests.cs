@@ -96,7 +96,7 @@ public class SndEntityAfterLoadTests
         var ctx = new SndContext(new SndContextParameters(runtime, io, metaAccess, pathResolver, "root", "initial", "entry.json"));
         var nodeFactory = new TestNodeFactory();
 
-        AfterLoadProbeAStrategy.Events = [];
+        _afterLoadEvents.Value = [];
 
         try
         {
@@ -117,28 +117,27 @@ public class SndEntityAfterLoadTests
             var entity = runtime.SndWorld.CreateEntity(nodeFactory, ctx.Hooks(), logger, observerTopology);
             ((IEntityLifecycle)entity).RecoverForLifecycle(meta); ((IEntityLifecycle)entity).FireAfterLoadHooks();
 
-            Assert.Equal(new[] { "afterload:a", "afterload:b" }, AfterLoadProbeAStrategy.Events);
+            Assert.Equal(new[] { "afterload:a", "afterload:b" }, _afterLoadEvents.Value);
         }
         finally
         {
-            AfterLoadProbeAStrategy.Events = null;
+            _afterLoadEvents.Value = null;
         }
     }
+
+    private static readonly AsyncLocal<List<string>?> _afterLoadEvents = new();
 
     [StrategyIndex(_aIndex)]
     private sealed class AfterLoadProbeAStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<List<string>?> _events = new();
-        public static List<string>? Events { get => _events.Value; set => _events.Value = value; }
-
-        public override void AfterLoad(ISndEntity entity, IStrategyContext ctx) => Events?.Add("afterload:a");
+        public override void AfterLoad(ISndEntity entity, IStrategyContext ctx) => _afterLoadEvents.Value?.Add("afterload:a");
     }
 
     [StrategyIndex(_bIndex)]
     private sealed class AfterLoadProbeBStrategy : LifecycleStrategyBase
     {
         public override void AfterLoad(ISndEntity entity, IStrategyContext ctx) =>
-            AfterLoadProbeAStrategy.Events?.Add("afterload:b");
+            _afterLoadEvents.Value?.Add("afterload:b");
     }
 
     [StrategyIndex("test.afterload.throwing")]

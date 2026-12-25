@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using Origo.Core.Abstractions.Entity;
 using Origo.Core.Snd;
 using Origo.Core.Snd.Metadata;
@@ -46,7 +47,7 @@ public class GameplaySessionSwitchAndConcurrencyTests
             .WithStrategy(() => new KillableTestStrategy())
             .Build();
 
-        KillableTestStrategy.Events = events;
+        _killableEvents.Value = events;
         try
         {
             var entity1 = harness.SpawnEntity("target_a", [TestStrategyIndices.Killable]);
@@ -63,7 +64,7 @@ public class GameplaySessionSwitchAndConcurrencyTests
         }
         finally
         {
-            KillableTestStrategy.Events = null;
+            _killableEvents.Value = null;
         }
     }
 
@@ -236,7 +237,7 @@ public class GameplaySessionSwitchAndConcurrencyTests
         bgSession.Spawn(bgMeta);
 
         var events = new List<string>();
-        KillableTestStrategy.Events = events;
+        _killableEvents.Value = events;
         try
         {
             bgSession.RequestKillEntity("bg_target");
@@ -250,7 +251,7 @@ public class GameplaySessionSwitchAndConcurrencyTests
         }
         finally
         {
-            KillableTestStrategy.Events = null;
+            _killableEvents.Value = null;
         }
     }
 
@@ -333,8 +334,14 @@ public class GameplaySessionSwitchAndConcurrencyTests
     [StrategyIndex(TestStrategyIndices.BlackboardMarker)]
     private sealed class BlackboardMarkerStrategy : SharedNoopLifecycleStrategy { }
 
+    private static readonly AsyncLocal<List<string>?> _killableEvents = new();
+
     [StrategyIndex(TestStrategyIndices.Killable)]
-    private sealed class KillableTestStrategy : SharedKillProbeStrategy { }
+    private sealed class KillableTestStrategy : LifecycleStrategyBase
+    {
+        public override void BeforeDead(ISndEntity entity, IStrategyContext ctx) =>
+            _killableEvents.Value?.Add("before_dead");
+    }
 
     [StrategyIndex(TestStrategyIndices.FrameCounter)]
     private sealed class FrameCounterStrategy : SharedFrameCounterStrategy { }

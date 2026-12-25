@@ -125,6 +125,13 @@ history. Sample gameplay/balance notes live under `samples/<Demo>/Docs/`.
     and `GetParentDirectory` declarations) and renames `Exists(string)` to
     `FileExists(string)` to match `IFileMetaAccess`, `ISndFileReadAccess`, and
     `ISndArchiveReadAccess`.
+- **BREAKING: Strict statelessness enforcement on strategy `static` members**:
+  - `SndStrategyPool.ValidateStrategyType` now rejects mutable `static` fields,
+    non-deeply-immutable `static readonly` fields, and writable `static`
+    properties on strategy types (allowing `const` and deeply immutable
+    `static readonly` fields such as `DataKey<T>` or `ImmutableArray<T>`).
+    Move session-scoped scratch buffers and caches to
+    `ISessionRun.SetRuntimeService` or `ISndEntity.SetTransient`.
 - **BREAKING: Strict lowercase, path-safe save and level IDs**:
   - Save IDs and level IDs must use lowercase ASCII letters, digits, `.`, `_`,
     and `-`, must not be dot-only or end with `.`, and must not end with

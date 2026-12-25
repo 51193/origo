@@ -138,43 +138,43 @@ public class BeforeSaveArchiveWriteWindowTests
         Assert.True(harness.FileSystem.FileExists("root/current/extra/guarded.json"));
     }
 
+    private static readonly AsyncLocal<IBeforeSaveContext?> _retainedReadContext = new();
+    private static readonly AsyncLocal<IBeforeSaveContext?> _guardedArchiveWriteContext = new();
+    private static readonly AsyncLocal<IBeforeSaveContext?> _retainedWriteContext = new();
+
     [StrategyIndex(_retainedReadIndex)]
     private sealed class RetainedReadStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<IBeforeSaveContext?> _retained = new();
-
-        public static void Reset() => _retained.Value = null;
+        public static void Reset() => _retainedReadContext.Value = null;
 
         public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx)
         {
-            _retained.Value = ctx;
+            _retainedReadContext.Value = ctx;
             ctx.ArchiveFiles.WriteFile("retained.json", DataSourceNode.CreateObject());
         }
 
         public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
-            if (_retained.Value is not { } retained)
+            if (_retainedReadContext.Value is not { } retained)
                 return;
 
             entity.SetData(
                 "retained_read",
                 retained.ArchiveFiles.FileExists("retained.json") ? "ok" : "missing");
-            _retained.Value = null;
+            _retainedReadContext.Value = null;
         }
     }
 
     [StrategyIndex(_guardedWriteIndex)]
     private sealed class GuardedArchiveWriteStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<IBeforeSaveContext?> _retained = new();
+        public static IBeforeSaveContext? Retained => _guardedArchiveWriteContext.Value;
 
-        public static IBeforeSaveContext? Retained => _retained.Value;
-
-        public static void Reset() => _retained.Value = null;
+        public static void Reset() => _guardedArchiveWriteContext.Value = null;
 
         public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx)
         {
-            _retained.Value = ctx;
+            _guardedArchiveWriteContext.Value = ctx;
             ctx.ArchiveFiles.WriteFile("guarded.json", DataSourceNode.CreateObject());
         }
     }
@@ -232,13 +232,11 @@ public class BeforeSaveArchiveWriteWindowTests
     [StrategyIndex(_retainedWriteIndex)]
     private sealed class RetainedWriteStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<IBeforeSaveContext?> _retained = new();
+        public static IBeforeSaveContext? Retained => _retainedWriteContext.Value;
 
-        public static IBeforeSaveContext? Retained => _retained.Value;
+        public static void Reset() => _retainedWriteContext.Value = null;
 
-        public static void Reset() => _retained.Value = null;
-
-        public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx) => _retained.Value = ctx;
+        public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx) => _retainedWriteContext.Value = ctx;
     }
 
     [StrategyIndex(_lateWriterIndex)]

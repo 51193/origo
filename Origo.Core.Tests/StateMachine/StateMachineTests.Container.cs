@@ -31,9 +31,9 @@ public partial class StateMachineTests
         pool.Register(() => new SmPopStrategy());
 
         var events = new List<string>();
-        SmPushStrategy.PushEvents = events;
-        SmPopStrategy.PopRemoveEvents = events;
-        SmPopStrategy.PopQuitEvents = events;
+        _smPushEvents.Value = events;
+        _smPopRemoveEvents.Value = events;
+        _smPopQuitEvents.Value = events;
 
         try
         {
@@ -77,9 +77,9 @@ public partial class StateMachineTests
         pool.Register(() => new SmPopStrategy());
 
         var events = new List<string>();
-        SmPushStrategy.PushEvents = events;
-        SmPopStrategy.PopRemoveEvents = events;
-        SmPopStrategy.PopQuitEvents = events;
+        _smPushEvents.Value = events;
+        _smPopRemoveEvents.Value = events;
+        _smPopQuitEvents.Value = events;
 
         try
         {
@@ -123,7 +123,7 @@ public partial class StateMachineTests
         pool.Register(() => new SmPopOrderProbeStrategy());
 
         var events = new List<string>();
-        SmPopOrderProbeStrategy.Events = events;
+        _smPopOrderProbeEvents.Value = events;
 
         try
         {
@@ -162,7 +162,7 @@ public partial class StateMachineTests
         pool.Register(() => new SmThrowOnTopQuitStrategy());
 
         var events = new List<string>();
-        SmThrowOnTopQuitStrategy.Events = events;
+        _smThrowOnTopQuitEvents.Value = events;
 
         try
         {
@@ -202,14 +202,14 @@ public partial class StateMachineTests
         pool.Register(() => new SmPushThenThrowOnQuitStrategy());
 
         var events = new List<string>();
-        SmPushThenThrowOnQuitStrategy.Events = events;
+        _smPushThenThrowEvents.Value = events;
         SmPushThenThrowOnQuitStrategy.Reset();
 
         try
         {
             var container = new StateMachineContainer(pool, ctx.StateMachineContext);
             var sm = container.CreateOrGet("fsm", "sm.push.test", "sm.pop.push_then_throw");
-            SmPushThenThrowOnQuitStrategy.Machine = sm;
+            _smPushThenThrowMachine.Value = sm;
             sm.Push("bottom");
             sm.Push("boom");
             Assert.Equal(["bottom", "boom"], sm.Snapshot());
@@ -247,14 +247,14 @@ public partial class StateMachineTests
         pool.Register(() => new SmPushThenReturnOnQuitStrategy());
 
         var events = new List<string>();
-        SmPushThenReturnOnQuitStrategy.Events = events;
+        _smPushThenReturnEvents.Value = events;
         SmPushThenReturnOnQuitStrategy.Reset();
 
         try
         {
             var container = new StateMachineContainer(pool, ctx.StateMachineContext);
             var sm = container.CreateOrGet("fsm", "sm.push.test", "sm.pop.push_then_return");
-            SmPushThenReturnOnQuitStrategy.Machine = sm;
+            _smPushThenReturnMachine.Value = sm;
             sm.Push("bottom");
             sm.Push("boom");
 
@@ -293,7 +293,7 @@ public partial class StateMachineTests
         pool.Register(() => new SmPopOrderProbeStrategy());
 
         var events = new List<string>();
-        SmPopOrderProbeStrategy.Events = events;
+        _smPopOrderProbeEvents.Value = events;
 
         try
         {
@@ -610,7 +610,7 @@ public partial class StateMachineTests
         pool.Register(() => new SmPushStrategy());
         pool.Register(() => new SmPopStrategy());
         var after = new List<string>();
-        SmPushStrategy.AfterLoadEvents = after;
+        _smAfterLoadEvents.Value = after;
         try
         {
             var c = new StateMachineContainer(pool, ctx.StateMachineContext);
@@ -644,7 +644,7 @@ public partial class StateMachineTests
         pool.Register(() => new SmThrowOnQuitStrategy());
         pool.Register(() => new SmPopOrderProbeStrategy());
         var events = new List<string>();
-        SmPopOrderProbeStrategy.Events = events;
+        _smPopOrderProbeEvents.Value = events;
         try
         {
             var container = new StateMachineContainer(pool, ctx.StateMachineContext);
@@ -802,11 +802,11 @@ public partial class StateMachineTests
         Assert.IsNotType<ISessionRun>(globalSceneAccess, exactMatch: false);
         Assert.IsNotType<IDisposable>(globalSceneAccess, exactMatch: false);
 
-        CaptureSceneAccessPushStrategy.Captured = null;
+        _capturedSceneAccess.Value = null;
         var sessionSm = progressRun.SessionManager.ForegroundSession!.SessionStateMachines
             .CreateOrGet("capture", "sm.capture_scene_access", "sm.pop.test");
         sessionSm.Push("s1");
-        var sessionSceneAccess = CaptureSceneAccessPushStrategy.Captured;
+        var sessionSceneAccess = _capturedSceneAccess.Value;
         Assert.NotNull(sessionSceneAccess);
         Assert.NotNull(sessionSceneAccess!.GetEntities());
         Assert.IsNotType<ISessionRun>(sessionSceneAccess, exactMatch: false);
@@ -818,14 +818,13 @@ public partial class StateMachineTests
         Assert.Throws<ObjectDisposedException>(() => _ = sessionSceneAccess.GetEntities());
     }
 
+    private static readonly AsyncLocal<ISndSceneReadAccess?> _capturedSceneAccess = new();
+
     [StrategyIndex("sm.capture_scene_access")]
     private sealed class CaptureSceneAccessPushStrategy : StateMachineStrategyBase
     {
-        private static readonly AsyncLocal<ISndSceneReadAccess?> _captured = new();
-        internal static ISndSceneReadAccess? Captured { get => _captured.Value; set => _captured.Value = value; }
-
         public override void OnPushRuntime(StateMachineStrategyContext context, IStateMachineContext ctx) =>
-            Captured = ctx.SceneAccess;
+            _capturedSceneAccess.Value = ctx.SceneAccess;
     }
 
     [StrategyIndex("sm.swap.push")]

@@ -476,10 +476,12 @@ public class SavePathPolicyContractTests
 
     // ── Test strategies ────────────────────────────────────────────────
 
+    private static readonly AsyncLocal<List<List<string>>?> _observedScenes = new();
+    private static readonly AsyncLocal<List<string?>?> _observedValues = new();
+
     [StrategyIndex("contract.scene_access")]
     private sealed class SceneContractStrategy : StateMachineStrategyBase
     {
-        private static readonly AsyncLocal<List<List<string>>?> _observedScenes = new();
         internal static List<List<string>>? ObservedScenes => _observedScenes.Value;
 
         public static void Reset() => _observedScenes.Value = [];
@@ -496,7 +498,6 @@ public class SavePathPolicyContractTests
     [StrategyIndex("contract.bb_access")]
     private sealed class BbContractStrategy : StateMachineStrategyBase
     {
-        private static readonly AsyncLocal<List<string?>?> _observedValues = new();
         internal static List<string?>? ObservedValues => _observedValues.Value;
 
         public static void Reset() => _observedValues.Value = [];

@@ -368,14 +368,17 @@ public class SndEntityFactoryRollbackTests
         }
     }
 
+    private static readonly AsyncLocal<List<string>?> _recordingObserverUnmountedTargets = new();
+    private static readonly AsyncLocal<int> _remountUnmountCount = new();
+    private static readonly AsyncLocal<int> _remountRemountCount = new();
+    private static readonly AsyncLocal<int> _remountRemountLimit = new();
+
     /// <summary>Observer whose unmount target names are recorded for assertions.</summary>
     [StrategyIndex(RecordingObserverIdx)]
     [ObserveData("hp")]
     private sealed class RecordingObserver : ObserverStrategyBase
     {
-        private static readonly AsyncLocal<List<string>?> _unmountedTargets = new();
-
-        public static List<string> UnmountedTargets => _unmountedTargets.Value ??= [];
+        public static List<string> UnmountedTargets => _recordingObserverUnmountedTargets.Value ??= [];
 
         public override void OnUnmounted(ISndEntity entity, IStrategyContext ctx, ISndEntity target) =>
             UnmountedTargets.Add(target.Name);
@@ -406,35 +409,27 @@ public class SndEntityFactoryRollbackTests
     [StrategyIndex(RemountObserverIdx)]
     private sealed class RemountOnUnmountObserver : ObserverStrategyBase
     {
-        private static readonly AsyncLocal<int> _unmountCount = new();
-        private static readonly AsyncLocal<int> _remountCount = new();
-        private static readonly AsyncLocal<int> _remountLimit = new();
-
-        public static int UnmountCount => _unmountCount.Value;
-        public static int RemountCount => _remountCount.Value;
+        public static int UnmountCount => _remountUnmountCount.Value;
+        public static int RemountCount => _remountRemountCount.Value;
 
         /// <summary>How many times this hook may remount; unset or zero means once.</summary>
-        public static int RemountLimit
-        {
-            get => _remountLimit.Value == 0 ? 1 : _remountLimit.Value;
-            set => _remountLimit.Value = value;
-        }
+        public static int RemountLimit => _remountRemountLimit.Value == 0 ? 1 : _remountRemountLimit.Value;
 
         public override void OnUnmounted(ISndEntity entity, IStrategyContext ctx, ISndEntity target)
         {
-            _unmountCount.Value++;
-            if (_remountCount.Value >= RemountLimit)
+            _remountUnmountCount.Value++;
+            if (_remountRemountCount.Value >= RemountLimit)
                 return;
 
-            _remountCount.Value++;
+            _remountRemountCount.Value++;
             entity.MountObserverStrategy(target, RemountObserverIdx);
         }
 
         public static void Reset()
         {
-            _unmountCount.Value = 0;
-            _remountCount.Value = 0;
-            _remountLimit.Value = 0;
+            _remountUnmountCount.Value = 0;
+            _remountRemountCount.Value = 0;
+            _remountRemountLimit.Value = 0;
         }
     }
 
@@ -730,7 +725,7 @@ public class SndEntityFactoryRollbackTests
         // not make rollback loop forever: incoming-binding cleanup is bounded
         // and the original spawn failure still propagates.
         RemountOnUnmountObserver.Reset();
-        RemountOnUnmountObserver.RemountLimit = int.MaxValue;
+        _remountRemountLimit.Value = int.MaxValue;
         var harness = GameplaySimulationHarness.Create()
             .WithStrategy(() => new MountRemountSiblingObserverStrategy())
             .WithStrategy(() => new ThrowingAfterSpawnStrategy())
@@ -759,7 +754,7 @@ public class SndEntityFactoryRollbackTests
         Assert.NotEmpty(survivorMeta.StrategyMetaData!.ObserverIndices);
         // Stop further remounts before SaveAndReload tears down E1: E2 is now
         // torn down, and ObserverTopology.Mount rejects mounting onto a torn-down target.
-        RemountOnUnmountObserver.RemountLimit = RemountOnUnmountObserver.RemountCount;
+        _remountRemountLimit.Value = RemountOnUnmountObserver.RemountCount;
         var reloadFailure = Assert.Throws<InvalidOperationException>(
             () => { _ = harness.SaveAndReload("remount_giveup_slot"); });
         Assert.Contains("no entity with that name exists", reloadFailure.Message, StringComparison.Ordinal);

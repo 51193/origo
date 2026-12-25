@@ -43,7 +43,7 @@ public class ObserverStrategyTests : IDisposable
 
         var ex = Assert.Throws<InvalidOperationException>(() =>
             world.RegisterStrategy(() => new StatefulObserver()));
-        Assert.Contains("invalid instance members", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("invalid members", ex.Message, StringComparison.Ordinal);
         // The guard must reject this observer for its instance field, not for any other shape violation.
         Assert.Contains("_counter", ex.Message, StringComparison.Ordinal);
 
@@ -940,12 +940,18 @@ public class ObserverStrategyTests : IDisposable
 
     // ── Test strategies ────────────────────────────────────────────────
 
+    private static readonly AsyncLocal<List<SelfWatchObserver.DataCall>> _selfWatchDataChangedCalls = new();
+    private static readonly AsyncLocal<List<string>> _multiKeyHpChangedCalls = new();
+    private static readonly AsyncLocal<List<string>> _multiKeyMpChangedCalls = new();
+    private static readonly AsyncLocal<List<MemoryObserver.MountCall>> _memoryMountedCalls = new();
+    private static readonly AsyncLocal<List<MemoryObserver.MountCall>> _memoryUnmountedCalls = new();
+    private static readonly AsyncLocal<List<string>> _throwOnMountDataChangedCalls = new();
+
     [StrategyIndex(_selfWatchIdx)]
     [ObserveData("character.hp")]
     private sealed class SelfWatchObserver : ObserverStrategyBase
     {
-        private static readonly AsyncLocal<List<DataCall>> _dataChangedCalls = new();
-        public static List<DataCall> DataChangedCalls => _dataChangedCalls.Value ??= [];
+        public static List<DataCall> DataChangedCalls => _selfWatchDataChangedCalls.Value ??= [];
 
         public override void OnDataChanged(ISndEntity entity, IStrategyContext ctx, ISndEntity target,
             string dataKey, TypedData oldValue, TypedData newValue)
@@ -975,10 +981,8 @@ public class ObserverStrategyTests : IDisposable
     [ObserveData("character.mp")]
     private sealed class MultiKeyObserver : ObserverStrategyBase
     {
-        private static readonly AsyncLocal<List<string>> _hpChangedCalls = new();
-        private static readonly AsyncLocal<List<string>> _mpChangedCalls = new();
-        public static List<string> HpChangedCalls => _hpChangedCalls.Value ??= [];
-        public static List<string> MpChangedCalls => _mpChangedCalls.Value ??= [];
+        public static List<string> HpChangedCalls => _multiKeyHpChangedCalls.Value ??= [];
+        public static List<string> MpChangedCalls => _multiKeyMpChangedCalls.Value ??= [];
 
         public override void OnDataChanged(ISndEntity entity, IStrategyContext ctx, ISndEntity target,
             string dataKey, TypedData oldValue, TypedData newValue)
@@ -998,10 +1002,8 @@ public class ObserverStrategyTests : IDisposable
     [StrategyIndex(_memoryObservedIdx)]
     private sealed class MemoryObserver : ObserverStrategyBase
     {
-        private static readonly AsyncLocal<List<MountCall>> _mountedCalls = new();
-        private static readonly AsyncLocal<List<MountCall>> _unmountedCalls = new();
-        public static List<MountCall> MountedCalls => _mountedCalls.Value ??= [];
-        public static List<MountCall> UnmountedCalls => _unmountedCalls.Value ??= [];
+        public static List<MountCall> MountedCalls => _memoryMountedCalls.Value ??= [];
+        public static List<MountCall> UnmountedCalls => _memoryUnmountedCalls.Value ??= [];
 
         public override void OnMounted(ISndEntity entity, IStrategyContext ctx, ISndEntity target) => MountedCalls.Add(new MountCall(entity, target));
 
@@ -1034,8 +1036,7 @@ public class ObserverStrategyTests : IDisposable
     [ObserveData("character.hp")]
     private sealed class ThrowOnMountObserver : ObserverStrategyBase
     {
-        private static readonly AsyncLocal<List<string>> _dataChangedCalls = new();
-        public static List<string> DataChangedCalls => _dataChangedCalls.Value ??= [];
+        public static List<string> DataChangedCalls => _throwOnMountDataChangedCalls.Value ??= [];
 
         public override void OnMounted(ISndEntity entity, IStrategyContext ctx, ISndEntity target) => throw new InvalidOperationException("OnMounted boom");
 

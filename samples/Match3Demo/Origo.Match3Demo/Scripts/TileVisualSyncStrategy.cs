@@ -37,9 +37,26 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
     private const string _microParticlesNodeName = "MicroParticles";
     private const string _gemPlinthNodeName = "GemPlinth3D";
     private const string _gemCrystalNodeName = "GemCrystalBody3D";
-    private static QuadMesh? _sharedGemShadowMesh;
-    private static StandardMaterial3D? _sharedGemShadowMat;
-    private static readonly System.Collections.Generic.Dictionary<string, StandardMaterial3D> _crystalBodyMatCache = new(StringComparer.Ordinal);
+
+    /// <summary>Session-scoped shared GPU mesh/material cache (never persisted to save data).</summary>
+    private sealed class TileVisualResourceCache
+    {
+        public QuadMesh? SharedGemShadowMesh { get; set; }
+        public StandardMaterial3D? SharedGemShadowMat { get; set; }
+        public System.Collections.Generic.Dictionary<string, StandardMaterial3D> CrystalBodyMatCache { get; } =
+            new(StringComparer.Ordinal);
+    }
+
+    private static TileVisualResourceCache GetOrCreateResourceCache(ISessionRun? session)
+    {
+        if (session is null)
+            return new TileVisualResourceCache();
+        if (session.TryGetRuntimeService<TileVisualResourceCache>(out var cache))
+            return cache;
+        cache = new TileVisualResourceCache();
+        session.SetRuntimeService(cache);
+        return cache;
+    }
 
     /// <summary>Session-scoped ephemeral drag preview state (never persisted to save data).</summary>
     private sealed class TileDragPreviewState
@@ -551,7 +568,7 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
         var appliedCell = root.HasMeta(_appliedCellSizeMeta) ? (float)root.GetMeta(_appliedCellSizeMeta) : -1f;
         if (appliedColor != color || appliedSpecial != (int)special || Mathf.Abs(appliedCell - cellSize) > 0.001f)
         {
-            EnsureGemPlinth3D(root, color, special, cellSize);
+            EnsureGemPlinth3D(root, GetOrCreateResourceCache(entity.OwningSession), color, special, cellSize);
             ApplyMedallionSprites(gemSprite, specialSprite, statusSprite, selectionRing, color, special, cellSize, tileSeed);
             root.SetMeta(_appliedColorMeta, color);
             root.SetMeta(_appliedSpecialMeta, (int)special);
@@ -582,11 +599,11 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
             isDragged ? 1f : selectProgress, clankTimer, physVel, animPhase, dt);
     }
 
-    private static void EnsureGemPlinth3D(Node3D root, int color, SpecialKind special, float cellSize)
+    private static void EnsureGemPlinth3D(Node3D root, TileVisualResourceCache resourceCache, int color, SpecialKind special, float cellSize)
     {
         // Grounded directional obsidian contact drop-shadow on the recessed board cell floor (visible in BOTH oblique 05 & overhead 06!).
-        _sharedGemShadowMesh ??= new QuadMesh { Size = new Vector2(1.04f, 1.04f) };
-        if (_sharedGemShadowMat is null)
+        resourceCache.SharedGemShadowMesh ??= new QuadMesh { Size = new Vector2(1.04f, 1.04f) };
+        if (resourceCache.SharedGemShadowMat is null)
         {
             const int sz = 64;
             var img = Image.CreateEmpty(sz, sz, false, Image.Format.Rgba8);
@@ -602,7 +619,7 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
                 }
             }
 
-            _sharedGemShadowMat = new StandardMaterial3D
+            resourceCache.SharedGemShadowMat = new StandardMaterial3D
             {
                 AlbedoTexture = ImageTexture.CreateFromImage(img),
                 Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
@@ -617,8 +634,8 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
             shadow = new MeshInstance3D
             {
                 Name = _gemPlinthNodeName,
-                Mesh = _sharedGemShadowMesh,
-                MaterialOverride = _sharedGemShadowMat,
+                Mesh = resourceCache.SharedGemShadowMesh,
+                MaterialOverride = resourceCache.SharedGemShadowMat,
                 Position = new Vector3(0.065f, -0.085f, -0.112f),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             };
@@ -647,16 +664,16 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
             : GemMeshLibrary.GetGemMesh(color == Match3Keys.BloodstoneColor ? 0 : color);
         // Volumetric 3D crystal prism strictly BELOW GemSprite (top peak Z <= 0.175 < GemSprite Z=0.205 -> 3D sidewalls in 05 + 100% crisp Style-B medallions in 05 & 06!)
         crystal.Position = new Vector3(0f, 0f, -0.025f);
-        crystal.MaterialOverride = GetCrystalSideMaterial(color, special);
+        crystal.MaterialOverride = GetCrystalSideMaterial(resourceCache, color, special);
         crystal.Scale = special == SpecialKind.ColorBomb
             ? new Vector3(s * 0.90f, s * 0.90f, s * 0.56f)
             : new Vector3(s * 0.95f, s * 0.95f, s * 0.64f);
     }
 
-    private static StandardMaterial3D GetCrystalSideMaterial(int colorIndex, SpecialKind special)
+    private static StandardMaterial3D GetCrystalSideMaterial(TileVisualResourceCache resourceCache, int colorIndex, SpecialKind special)
     {
         var key = special == SpecialKind.ColorBomb ? "cb" : $"c{colorIndex}_{(special != SpecialKind.None ? 1 : 0)}";
-        if (_crystalBodyMatCache.TryGetValue(key, out var cached))
+        if (resourceCache.CrystalBodyMatCache.TryGetValue(key, out var cached))
             return cached;
 
         StandardMaterial3D mat;
@@ -711,7 +728,7 @@ public sealed class TileVisualSyncStrategy : LifecycleStrategyBase
             };
         }
 
-        _crystalBodyMatCache[key] = mat;
+        resourceCache.CrystalBodyMatCache[key] = mat;
         return mat;
     }
 

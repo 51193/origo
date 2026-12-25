@@ -21,7 +21,7 @@ Shared test infrastructure for all Origo test projects. Provides engine-free tes
 | `Scene/TestSndSceneHost.cs` | `public` | In-memory `ISndSceneHost` with `DummySndEntity` and `ClearAllCount`; **aligned with production host contracts** (`GetEntities()` returns a non-downcastable snapshot and `RemoveEntity` throws `InvalidOperationException` on unknown entities) |
 | `Scene/StubSndSceneHost.cs` | `internal` | Zero-dependency stub host with `StubSndEntity` (data KV only; node access throws, strategy/observer calls no-op) for offline data-flow tests and `LevelBuilder` |
 | `Snd/LevelBuilder.cs` | `internal` | Offline fluent `LevelPayload` builder (`AddEntity` / `AddEntityFromTemplate` / `AddEntities` / `SetSessionData` → `Build()` or `Commit()` to `current/`) |
-| `Strategies/SharedTestStrategies.cs` & `TestStrategyIndices.cs` | `public` | Reusable abstract test strategy bases (`SharedFrameCounterStrategy`, `SharedEchoActiveStrategy`, `SharedKillProbeStrategy`, `SharedNoopLifecycleStrategy`, `SharedNoopStateMachineStrategy`) and deduplicated `test.*` index constants |
+| `Strategies/SharedTestStrategies.cs` & `TestStrategyIndices.cs` | `public` | Reusable abstract test strategy bases (`SharedFrameCounterStrategy`, `SharedEchoActiveStrategy`, `SharedNoopLifecycleStrategy`, `SharedNoopStateMachineStrategy`) and deduplicated `test.*` index constants |
 
 ## Design Decisions
 

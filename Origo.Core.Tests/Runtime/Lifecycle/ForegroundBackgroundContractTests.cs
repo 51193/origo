@@ -317,15 +317,15 @@ public class ForegroundBackgroundContractTests
 
     // ── Test strategies ───────────────────────────────────────────────
 
+    private static readonly AsyncLocal<List<string>?> _contractPushEvents = new();
+
     [StrategyIndex("contract.push")]
     private sealed class ContractPushStrategy : StateMachineStrategyBase
     {
-        private static readonly AsyncLocal<List<string>?> _events = new();
-
-        public static void Bind(List<string> events) => _events.Value = events;
+        public static void Bind(List<string> events) => _contractPushEvents.Value = events;
 
         public override void OnPushRuntime(StateMachineStrategyContext context, IStateMachineContext ctx) =>
-            _events.Value?.Add($"push:{context.BeforeTop ?? "null"}->{context.AfterTop ?? "null"}");
+            _contractPushEvents.Value?.Add($"push:{context.BeforeTop ?? "null"}->{context.AfterTop ?? "null"}");
     }
 
     [StrategyIndex("contract.pop")]

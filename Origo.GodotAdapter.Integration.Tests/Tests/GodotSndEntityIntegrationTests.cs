@@ -178,7 +178,7 @@ public class GodotSndEntityIntegrationTests
         harness.BindContext();
 
         Origo.Core.Abstractions.Entity.ISndEntity? observed = null;
-        IdentityProbeStrategy.OnAfterSpawnCallback = e => observed = e;
+        _identityProbeAfterSpawnCallback = e => observed = e;
         try
         {
             harness.SndWorld.RegisterStrategy(() => new IdentityProbeStrategy());
@@ -200,18 +200,19 @@ public class GodotSndEntityIntegrationTests
         }
         finally
         {
-            IdentityProbeStrategy.OnAfterSpawnCallback = null;
+            _identityProbeAfterSpawnCallback = null;
         }
     }
+
+    private static Action<Origo.Core.Abstractions.Entity.ISndEntity>? _identityProbeAfterSpawnCallback;
 
     [StrategyIndex("integration.facade_identity_probe")]
     private sealed class IdentityProbeStrategy : LifecycleStrategyBase
     {
         public const string Index = "integration.facade_identity_probe";
-        public static Action<Origo.Core.Abstractions.Entity.ISndEntity>? OnAfterSpawnCallback { get; set; }
 
         public override void AfterSpawn(Origo.Core.Abstractions.Entity.ISndEntity entity, IStrategyContext ctx) =>
-            OnAfterSpawnCallback?.Invoke(entity);
+            _identityProbeAfterSpawnCallback?.Invoke(entity);
     }
 }
 

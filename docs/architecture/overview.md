@@ -62,7 +62,7 @@ Strategy + Node + Data
 
 - Strategies are explicitly registered via `[StrategyIndex("xxx")]`
 - Missing index, null value, or type mismatch must throw an error
-- Strategies are validated for statelessness at registration time via reflection (mutable instance fields and writable instance properties are rejected; deeply immutable readonly fields are allowed)
+- Strategies are validated for statelessness at registration time via reflection (mutable instance/static fields, non-deeply-immutable `readonly`/`static readonly` fields, and writable instance/static properties are rejected; `const` and deeply immutable `readonly`/`static readonly` fields are allowed)
 - Strategies follow the complete registry partial order; topological candidates use index Ordinal order
 
 ## Session Model

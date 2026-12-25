@@ -37,12 +37,15 @@ public class StateMachineStrategyBaseTests
     private const string _smPushIdx = "test.sm.push";
     private const string _smPopIdx = "test.sm.pop";
 
+    private static readonly AsyncLocal<List<string>> _pushRuntimeCalls = new();
+    private static readonly AsyncLocal<List<string>> _pushAfterLoadCalls = new();
+    private static readonly AsyncLocal<List<string>> _popRuntimeCalls = new();
+    private static readonly AsyncLocal<List<string>> _popBeforeQuitCalls = new();
+
     [StrategyIndex(_smPushIdx)]
     private sealed class TrackingPushStrategy : StateMachineStrategyBase
     {
-        private static readonly AsyncLocal<List<string>> _pushRuntimeCalls = new();
         public static List<string> PushRuntimeCalls => _pushRuntimeCalls.Value ??= [];
-        private static readonly AsyncLocal<List<string>> _pushAfterLoadCalls = new();
         public static List<string> PushAfterLoadCalls => _pushAfterLoadCalls.Value ??= [];
 
         public override void OnPushRuntime(StateMachineStrategyContext context, IStateMachineContext ctx) => PushRuntimeCalls.Add(context.AfterTop ?? "");
@@ -53,9 +56,7 @@ public class StateMachineStrategyBaseTests
     [StrategyIndex(_smPopIdx)]
     private sealed class TrackingPopStrategy : StateMachineStrategyBase
     {
-        private static readonly AsyncLocal<List<string>> _popRuntimeCalls = new();
         public static List<string> PopRuntimeCalls => _popRuntimeCalls.Value ??= [];
-        private static readonly AsyncLocal<List<string>> _popBeforeQuitCalls = new();
         public static List<string> PopBeforeQuitCalls => _popBeforeQuitCalls.Value ??= [];
 
         public override void OnPopRuntime(StateMachineStrategyContext context, IStateMachineContext ctx) => PopRuntimeCalls.Add(context.BeforeTop ?? "");

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
 using Origo.Core.Abstractions.Entity;
 using Origo.Core.DataSource;
 using Origo.Core.Logging;
@@ -162,6 +164,52 @@ public class StrategyPoolTypeSafetyAndExtensionTests
         Assert.Contains("returned null", ex.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Register_StrategyWithMutableStaticField_Throws()
+    {
+        var pool = new SndStrategyPool(NullLogger.Instance);
+
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            pool.Register(() => new MutableStaticFieldStrategy()));
+        Assert.Contains("invalid members", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("_count", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Register_StrategyWithMutableStaticReadonlyReferenceField_Throws()
+    {
+        var pool = new SndStrategyPool(NullLogger.Instance);
+
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            pool.Register(() => new MutableStaticReadonlyListStrategy()));
+        Assert.Contains("invalid members", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("_items", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Register_StrategyWithWritableStaticProperty_Throws()
+    {
+        var pool = new SndStrategyPool(NullLogger.Instance);
+
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            pool.Register(() => new WritableStaticPropertyStrategy()));
+        Assert.Contains("invalid members", ex.Message, StringComparison.Ordinal);
+        Assert.Contains(nameof(WritableStaticPropertyStrategy.Value), ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Register_StrategyWithConstAndDeeplyImmutableStaticReadonlyFields_Succeeds()
+    {
+        var pool = new SndStrategyPool(NullLogger.Instance);
+
+        var ex = Record.Exception(() => pool.Register(() => new DeeplyImmutableStaticFieldsStrategy()));
+        Assert.Null(ex);
+
+        var strategy = pool.GetStrategy<LifecycleStrategyBase>(DeeplyImmutableStaticFieldsStrategy.IndexConst);
+        Assert.NotNull(strategy);
+        pool.ReleaseStrategy(DeeplyImmutableStaticFieldsStrategy.IndexConst);
+    }
+
     [StrategyIndex("pool.entity")]
     private sealed class PoolEntityStrategy : LifecycleStrategyBase
     {
@@ -176,6 +224,47 @@ public class StrategyPoolTypeSafetyAndExtensionTests
     private sealed class PoolActiveStrategy : ActiveStrategyBase
     {
         public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input) => null;
+    }
+
+    [StrategyIndex("pool.mutable_static_field")]
+    private sealed class MutableStaticFieldStrategy : LifecycleStrategyBase
+    {
+        private static int _count;
+
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) =>
+            entity.SetData("count", ++_count);
+    }
+
+    [StrategyIndex("pool.mutable_static_readonly_list")]
+    private sealed class MutableStaticReadonlyListStrategy : LifecycleStrategyBase
+    {
+        private static readonly List<int> _items = [];
+
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) => _items.Add(1);
+    }
+
+    [StrategyIndex("pool.writable_static_property")]
+    private sealed class WritableStaticPropertyStrategy : LifecycleStrategyBase
+    {
+        public static int Value { get; set; }
+
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) => Value++;
+    }
+
+    [StrategyIndex(IndexConst)]
+    private sealed class DeeplyImmutableStaticFieldsStrategy : LifecycleStrategyBase
+    {
+        public const string IndexConst = "pool.deeply_immutable_static";
+        private static readonly string _label = "immutable";
+        private static readonly DataKey<int> _hpKey = new("hp");
+        private static readonly ImmutableArray<string> _tags = ["alpha", "beta"];
+
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
+        {
+            _ = _label;
+            _ = _hpKey;
+            _ = _tags;
+        }
     }
 }
 

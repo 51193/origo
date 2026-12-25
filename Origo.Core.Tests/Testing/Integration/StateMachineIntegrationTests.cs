@@ -52,7 +52,7 @@ public class StateMachineIntegrationTests
             .WithStrategy(() => new HookRecordingStateMachineStrategy())
             .Build();
 
-        HookRecordingStateMachineStrategy.Events = events;
+        _hookRecordingEvents.Value = events;
         try
         {
             var sm = harness.GameSession.SessionStateMachines
@@ -68,7 +68,7 @@ public class StateMachineIntegrationTests
         }
         finally
         {
-            HookRecordingStateMachineStrategy.Events = null;
+            _hookRecordingEvents.Value = null;
         }
     }
 
@@ -80,7 +80,7 @@ public class StateMachineIntegrationTests
             .WithStrategy(() => new HookRecordingStateMachineStrategy())
             .Build();
 
-        HookRecordingStateMachineStrategy.Events = events;
+        _hookRecordingEvents.Value = events;
         try
         {
             var sm = harness.GameSession.SessionStateMachines
@@ -97,7 +97,7 @@ public class StateMachineIntegrationTests
         }
         finally
         {
-            HookRecordingStateMachineStrategy.Events = null;
+            _hookRecordingEvents.Value = null;
         }
     }
 
@@ -136,7 +136,7 @@ public class StateMachineIntegrationTests
             .WithStrategy(() => new HookRecordingStateMachineStrategy())
             .Build();
 
-        HookRecordingStateMachineStrategy.Events = events;
+        _hookRecordingEvents.Value = events;
         try
         {
             var sm = harness.GameSession.SessionStateMachines
@@ -152,7 +152,7 @@ public class StateMachineIntegrationTests
         }
         finally
         {
-            HookRecordingStateMachineStrategy.Events = null;
+            _hookRecordingEvents.Value = null;
         }
     }
 
@@ -164,7 +164,7 @@ public class StateMachineIntegrationTests
             .WithStrategy(() => new HookRecordingStateMachineStrategy())
             .Build();
 
-        HookRecordingStateMachineStrategy.Events = events;
+        _hookRecordingEvents.Value = events;
         try
         {
             var sm = harness.GameSession.SessionStateMachines
@@ -200,7 +200,7 @@ public class StateMachineIntegrationTests
         }
         finally
         {
-            HookRecordingStateMachineStrategy.Events = null;
+            _hookRecordingEvents.Value = null;
         }
     }
 
@@ -212,7 +212,7 @@ public class StateMachineIntegrationTests
             .WithStrategy(() => new HookRecordingStateMachineStrategy())
             .Build();
 
-        HookRecordingStateMachineStrategy.Events = events;
+        _hookRecordingEvents.Value = events;
         try
         {
             var sm = harness.GameSession.SessionStateMachines
@@ -232,7 +232,7 @@ public class StateMachineIntegrationTests
         }
         finally
         {
-            HookRecordingStateMachineStrategy.Events = null;
+            _hookRecordingEvents.Value = null;
         }
     }
 
@@ -244,7 +244,7 @@ public class StateMachineIntegrationTests
             .WithStrategy(() => new HookRecordingStateMachineStrategy())
             .Build();
 
-        HookRecordingStateMachineStrategy.Events = events;
+        _hookRecordingEvents.Value = events;
         try
         {
             var sm = harness.Context.StateFacet.ProgressStateMachines!
@@ -261,7 +261,7 @@ public class StateMachineIntegrationTests
         }
         finally
         {
-            HookRecordingStateMachineStrategy.Events = null;
+            _hookRecordingEvents.Value = null;
         }
     }
 
@@ -272,7 +272,7 @@ public class StateMachineIntegrationTests
         var harness = GameplaySimulationHarness.Create()
             .WithStrategy(() => new ProgressQuitSceneProbeStrategy())
             .Build();
-        ProgressQuitSceneProbeStrategy.Events = events;
+        _progressQuitSceneEvents.Value = events;
         try
         {
             var sm = harness.Context.StateFacet.ProgressStateMachines!
@@ -285,7 +285,7 @@ public class StateMachineIntegrationTests
         }
         finally
         {
-            ProgressQuitSceneProbeStrategy.Events = null;
+            _progressQuitSceneEvents.Value = null;
         }
     }
 
@@ -297,7 +297,7 @@ public class StateMachineIntegrationTests
             .WithStrategy(() => new HookRecordingStateMachineStrategy())
             .Build();
 
-        HookRecordingStateMachineStrategy.Events = events;
+        _hookRecordingEvents.Value = events;
         try
         {
             var smA = harness.GameSession.SessionStateMachines
@@ -336,7 +336,7 @@ public class StateMachineIntegrationTests
         }
         finally
         {
-            HookRecordingStateMachineStrategy.Events = null;
+            _hookRecordingEvents.Value = null;
         }
     }
 
@@ -349,7 +349,7 @@ public class StateMachineIntegrationTests
             .WithStrategy(() => new SmPushingLifecycleStrategy())
             .Build();
 
-        HookRecordingStateMachineStrategy.Events = events;
+        _hookRecordingEvents.Value = events;
         try
         {
             harness.SpawnEntity("sm_entity", ["test.int.sm.lifecycle_pusher"]);
@@ -364,7 +364,7 @@ public class StateMachineIntegrationTests
         }
         finally
         {
-            HookRecordingStateMachineStrategy.Events = null;
+            _hookRecordingEvents.Value = null;
         }
     }
 
@@ -391,28 +391,23 @@ public class StateMachineIntegrationTests
     [StrategyIndex("test.int.sm.push_tracker")]
     private sealed class PushTrackingStateMachineStrategy : SharedNoopStateMachineStrategy { }
 
+    private static readonly AsyncLocal<List<string>?> _hookRecordingEvents = new();
+    private static readonly AsyncLocal<List<string>?> _progressQuitSceneEvents = new();
+
     [StrategyIndex("test.int.sm.hook_recorder")]
     private sealed class HookRecordingStateMachineStrategy : StateMachineStrategyBase
     {
-        private static readonly AsyncLocal<List<string>?> _events = new();
-
-        public static List<string>? Events
-        {
-            get => _events.Value;
-            set => _events.Value = value;
-        }
-
         public override void OnPushRuntime(StateMachineStrategyContext context, IStateMachineContext ctx) =>
-            Events?.Add($"on_push_runtime:{context.AfterTop}");
+            _hookRecordingEvents.Value?.Add($"on_push_runtime:{context.AfterTop}");
 
         public override void OnPushAfterLoad(StateMachineStrategyContext context, IStateMachineContext ctx) =>
-            Events?.Add($"on_push_after_load:{context.AfterTop}");
+            _hookRecordingEvents.Value?.Add($"on_push_after_load:{context.AfterTop}");
 
         public override void OnPopRuntime(StateMachineStrategyContext context, IStateMachineContext ctx) =>
-            Events?.Add($"on_pop_runtime:{context.BeforeTop}");
+            _hookRecordingEvents.Value?.Add($"on_pop_runtime:{context.BeforeTop}");
 
         public override void OnPopBeforeQuit(StateMachineStrategyContext context, IStateMachineContext ctx) =>
-            Events?.Add($"on_pop_before_quit:{context.BeforeTop}");
+            _hookRecordingEvents.Value?.Add($"on_pop_before_quit:{context.BeforeTop}");
     }
 
     [StrategyIndex("test.int.sm.progress_topology_poison")]
@@ -425,24 +420,16 @@ public class StateMachineIntegrationTests
     [StrategyIndex("test.int.sm.progress_quit_scene")]
     private sealed class ProgressQuitSceneProbeStrategy : StateMachineStrategyBase
     {
-        private static readonly AsyncLocal<List<string>?> _events = new();
-
-        public static List<string>? Events
-        {
-            get => _events.Value;
-            set => _events.Value = value;
-        }
-
         public override void OnPopBeforeQuit(StateMachineStrategyContext context, IStateMachineContext ctx)
         {
             try
             {
                 _ = ctx.SceneAccess.GetEntities().Count;
-                Events?.Add("ok");
+                _progressQuitSceneEvents.Value?.Add("ok");
             }
             catch (Exception ex)
             {
-                Events?.Add($"fail:{ex.GetType().Name}");
+                _progressQuitSceneEvents.Value?.Add($"fail:{ex.GetType().Name}");
             }
         }
     }

@@ -78,34 +78,32 @@ internal static class DisposeSemanticsTestInfrastructure
             DataMetaData = new DataMetaData()
         };
 
+    private static readonly AsyncLocal<List<string>?> _beforeSaveSpyEvents = new();
+    private static readonly AsyncLocal<List<string>?> _beforeQuitSpyEvents = new();
+    private static readonly AsyncLocal<List<string>?> _sessionAccessQuitEvents = new();
+
     [StrategyIndex(BeforeSaveStrategyIndex)]
     public sealed class BeforeSaveSpyStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<List<string>?> _events = new();
-
-        public static void Bind(List<string> events) => _events.Value = events;
+        public static void Bind(List<string> events) => _beforeSaveSpyEvents.Value = events;
 
         public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx) =>
-            _events.Value?.Add($"BeforeSave:{entity.Name}");
+            _beforeSaveSpyEvents.Value?.Add($"BeforeSave:{entity.Name}");
     }
 
     [StrategyIndex(BeforeQuitStrategyIndex)]
     public sealed class BeforeQuitSpyStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<List<string>?> _events = new();
-
-        public static void Bind(List<string> events) => _events.Value = events;
+        public static void Bind(List<string> events) => _beforeQuitSpyEvents.Value = events;
 
         public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) =>
-            _events.Value?.Add($"BeforeQuit:{entity.Name}");
+            _beforeQuitSpyEvents.Value?.Add($"BeforeQuit:{entity.Name}");
     }
 
     [StrategyIndex(SessionAccessStrategyIndex)]
     public sealed class SessionAccessQuitStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<List<string>?> _events = new();
-
-        public static void Bind(List<string> events) => _events.Value = events;
+        public static void Bind(List<string> events) => _sessionAccessQuitEvents.Value = events;
 
         public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx)
         {
@@ -115,21 +113,21 @@ internal static class DisposeSemanticsTestInfrastructure
             try
             {
                 session.FindByName(entity.Name);
-                _events.Value?.Add("SceneHostAccess:OK");
+                _sessionAccessQuitEvents.Value?.Add("SceneHostAccess:OK");
             }
             catch (ObjectDisposedException)
             {
-                _events.Value?.Add("SceneHostAccess:DISPOSED");
+                _sessionAccessQuitEvents.Value?.Add("SceneHostAccess:DISPOSED");
             }
 
             try
             {
                 var _ = session.SessionBlackboard;
-                _events.Value?.Add("BlackboardAccess:OK");
+                _sessionAccessQuitEvents.Value?.Add("BlackboardAccess:OK");
             }
             catch (ObjectDisposedException)
             {
-                _events.Value?.Add("BlackboardAccess:DISPOSED");
+                _sessionAccessQuitEvents.Value?.Add("BlackboardAccess:DISPOSED");
             }
         }
     }

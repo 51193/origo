@@ -129,23 +129,23 @@ public class HookContextViewTests
         }
     }
 
+    private static readonly AsyncLocal<string?> _quitReadResult = new();
+
     [StrategyIndex(_quitReadIndex)]
     private sealed class QuitReadStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<string?> _result = new();
-
-        public static string? Result => _result.Value;
+        public static string? Result => _quitReadResult.Value;
 
         public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx)
         {
             using var node = ctx.Content.ReadFile("entry.json");
             using var archiveNode = ctx.ArchiveFiles.ReadFile("quit.json");
             var archiveTyped = ctx.ArchiveFiles.ReadObject<int>("quit.json");
-            _result.Value = node.Kind == DataSourceNodeKind.Map
-                            && ctx.Content.FileExists("entry.json")
-                            && archiveNode.As<int>() == 42
-                            && archiveTyped == 42
-                            && !ctx.ArchiveFiles.FileExists("missing.json")
+            _quitReadResult.Value = node.Kind == DataSourceNodeKind.Map
+                             && ctx.Content.FileExists("entry.json")
+                             && archiveNode.As<int>() == 42
+                             && archiveTyped == 42
+                             && !ctx.ArchiveFiles.FileExists("missing.json")
                 ? "ok"
                 : "failed";
         }

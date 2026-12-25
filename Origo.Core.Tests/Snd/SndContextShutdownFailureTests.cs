@@ -160,7 +160,7 @@ public class SndContextShutdownFailureTests
         // let a worker pass RequestSaveGame's pre-check, and verify the worker
         // cannot enqueue after the clear and leave pending work on the
         // terminal context.
-        BlockDiscardThenShutdownOnQuitStrategy.DiscardEntered.Reset();
+        _discardEntered.Reset();
         var fs = new MemoryFileSystem();
         var ctx = CreateEntryContext(fs);
         ctx.Runtime.SndWorld.RegisterStrategy(() => new BlockDiscardThenShutdownOnQuitStrategy());
@@ -177,7 +177,7 @@ public class SndContextShutdownFailureTests
         Exception? workerFailure = null;
         var worker = Task.Run(() =>
         {
-            if (!BlockDiscardThenShutdownOnQuitStrategy.DiscardEntered.Wait(
+            if (!_discardEntered.Wait(
                     TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken))
                 throw new InvalidOperationException("Test setup failed: discard callback did not run.");
             try
@@ -300,7 +300,7 @@ public class SndContextShutdownFailureTests
             "reentrant", NoopPushIndex, ShutdownPopIndex);
         machine.Push("armed");
         fs.SeedFile("root/current/reentrant_probe.txt", "probe");
-        ShutdownOnQuitPopStrategy.Context = ctx;
+        _shutdownOnQuitPopContext.Value = ctx;
 
         fs.BeforeDeleteDirectory = path =>
         {
@@ -320,7 +320,7 @@ public class SndContextShutdownFailureTests
         }
         finally
         {
-            ShutdownOnQuitPopStrategy.Context = null;
+            _shutdownOnQuitPopContext.Value = null;
         }
     }
 
@@ -420,13 +420,13 @@ public class SndContextShutdownFailureTests
         fs.SeedFile("root/current/level_level_a/session.json", "{}");
         fs.SeedFile("root/current/level_level_a/session_state_machines.json", """{"machines":[]}""");
 
-        TryShutdownOnAfterLoadStrategy.ShutdownRejection = null;
+        _tryShutdownAfterLoadRejection.Value = null;
         ((ISndContext)ctx).Persistence.Save.RequestSwitchForegroundLevel("level_a");
         ctx.FlushFrame();
 
         // The hook's shutdown request was rejected with the workflow guard, so
         // the switch completes and the run stays live.
-        var rejection = TryShutdownOnAfterLoadStrategy.ShutdownRejection;
+        var rejection = _tryShutdownAfterLoadRejection.Value;
         Assert.NotNull(rejection);
         Assert.Contains("lifecycle workflow", rejection!, StringComparison.Ordinal);
         var foreground = ctx.Runtime.SessionManager.ForegroundSession;
@@ -532,12 +532,14 @@ public class SndContextShutdownFailureTests
         }
     }
 
+    private static readonly ManualResetEventSlim _discardEntered = new(false);
+    private static readonly AsyncLocal<string?> _tryShutdownAfterLoadRejection = new();
+    private static readonly AsyncLocal<ISndContext?> _shutdownOnQuitPopContext = new();
+
     [StrategyIndex("shutdown.block_discard_then_shutdown")]
     private sealed class BlockDiscardThenShutdownOnQuitStrategy : LifecycleStrategyBase
     {
         public const string Index = "shutdown.block_discard_then_shutdown";
-
-        public static ManualResetEventSlim DiscardEntered { get; } = new(false);
 
         public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx)
         {
@@ -547,7 +549,7 @@ public class SndContextShutdownFailureTests
                 static () => { },
                 onDiscard: static () =>
                 {
-                    DiscardEntered.Set();
+                    _discardEntered.Set();
                     Thread.Sleep(400);
                 });
         }
@@ -576,14 +578,6 @@ public class SndContextShutdownFailureTests
     [StrategyIndex("shutdown.switch_after_load")]
     private sealed class TryShutdownOnAfterLoadStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<string?> _shutdownRejection = new();
-
-        public static string? ShutdownRejection
-        {
-            get => _shutdownRejection.Value;
-            set => _shutdownRejection.Value = value;
-        }
-
         public override void AfterLoad(ISndEntity entity, IStrategyContext ctx)
         {
             try
@@ -592,7 +586,7 @@ public class SndContextShutdownFailureTests
             }
             catch (InvalidOperationException ex)
             {
-                ShutdownRejection = ex.Message;
+                _tryShutdownAfterLoadRejection.Value = ex.Message;
             }
         }
     }
@@ -605,10 +599,8 @@ public class SndContextShutdownFailureTests
     [StrategyIndex(ShutdownPopIndex)]
     private sealed class ShutdownOnQuitPopStrategy : StateMachineStrategyBase
     {
-        public static ISndContext? Context;
-
         public override void OnPopBeforeQuit(StateMachineStrategyContext context, IStateMachineContext ctx) =>
-            Context?.Shutdown();
+            _shutdownOnQuitPopContext.Value?.Shutdown();
     }
 
     [StrategyIndex(ThrowOnQuitPopIndex)]

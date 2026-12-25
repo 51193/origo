@@ -605,11 +605,12 @@ public class SessionManagerTests
             throw new InvalidOperationException($"{entity.Name} boom");
     }
 
+    private static readonly AsyncLocal<List<string>> _processSpyCalls = new();
+
     [StrategyIndex(_processSpyIdx)]
     private sealed class ProcessSpyStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<List<string>> _processCalls = new();
-        public static List<string> ProcessCalls => _processCalls.Value ??= [];
+        public static List<string> ProcessCalls => _processSpyCalls.Value ??= [];
 
         public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) =>
             ProcessCalls.Add(entity.Name);

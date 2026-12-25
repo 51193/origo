@@ -35,7 +35,7 @@ public sealed class FrameworkCapabilityAdditionsTests
     public void SndDataAccess_RemoveContainsAndGetKeys_WorkAndNotifyObservers()
     {
         var events = new List<(string Key, TypedData OldVal, TypedData NewVal)>();
-        DataRemovalObserver.Sink = events;
+        _dataRemovalSink = events;
         try
         {
             var logger = new CapturingLogger();
@@ -80,7 +80,7 @@ public sealed class FrameworkCapabilityAdditionsTests
         }
         finally
         {
-            DataRemovalObserver.Sink = null;
+            _dataRemovalSink = null;
         }
     }
 
@@ -369,16 +369,16 @@ public sealed class FrameworkCapabilityAdditionsTests
             Entries.Add((level, tag, message));
     }
 
+    [ThreadStatic]
+    private static List<(string Key, TypedData OldVal, TypedData NewVal)>? _dataRemovalSink;
+
     [StrategyIndex("test.cap.removal_observer")]
     [ObserveData("tag")]
     private sealed class DataRemovalObserver : ObserverStrategyBase
     {
-        [ThreadStatic]
-        internal static List<(string Key, TypedData OldVal, TypedData NewVal)>? Sink;
-
         public override void OnDataChanged(ISndEntity entity, IStrategyContext ctx, ISndEntity target,
             string dataKey, TypedData oldValue, TypedData newValue)
-            => Sink?.Add((dataKey, oldValue, newValue));
+            => _dataRemovalSink?.Add((dataKey, oldValue, newValue));
     }
 
     [StrategyIndex("test.cap.noop")]
