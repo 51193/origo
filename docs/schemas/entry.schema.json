@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/51193/origo/docs/schemas/entry.schema.json",
+  "title": "Origo Entry Configuration",
+  "description": "Schema for Origo entry.json defining the main menu level and initial level scene paths.",
+  "type": "object",
+  "required": ["main_menu_level", "levels"],
+  "additionalProperties": true,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "main_menu_level": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[a-z0-9._-]*[a-z0-9_-]$",
+      "description": "Lowercase, path-safe level ID (not dot-only and not ending with '.') loaded during Bootstrap."
+    },
+    "levels": {
+      "type": "object",
+      "minProperties": 1,
+      "description": "Map of lowercase, path-safe level IDs to level descriptors.",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z0-9._-]*[a-z0-9_-]$": {
+          "type": "object",
+          "required": ["snd_scene"],
+          "additionalProperties": true,
+          "properties": {
+            "snd_scene": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S",
+              "description": "Path to the initial snd_scene.json for this level."
+            },
+            "type": {
+              "type": "string",
+              "description": "Optional game-defined level category (e.g. main_menu, gameplay)."
+            }
+          }
+        }
+      }
+    }
+  }
+}

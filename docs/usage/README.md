@@ -31,6 +31,7 @@ documents below for the framework API.
 | Write reusable game architecture | [Design Patterns](design-patterns.md) |
 | Have an agent work on runtime behavior | [Agent Reference](agent-reference.md) and [generated contract API](../generated/contract-api.md) |
 | Inspect the shell package consumer path | [Shell Package Consumer](shell-package-consumer.md) |
+| Validate JSON configs and templates | [Configuration JSON Schemas](../schemas/README.md) |
 | Develop on Windows | [Windows Development](windows-development.md) |
 
 ## Recommended paths

@@ -57,6 +57,7 @@ The framework does not require game code to duplicate its runtime wiring.
 | Performance baselines | [benchmarks/README](benchmarks/README.md) |
 | Generated shell contract API | [generated/contract-api](generated/contract-api.md) |
 | Generated documentation conventions | [generated/README](generated/README.md) |
+| Configuration JSON schemas | [schemas/README](schemas/README.md) |
 
 ## Project Module Index
 

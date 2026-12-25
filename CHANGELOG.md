@@ -23,6 +23,10 @@ history. Sample gameplay/balance notes live under `samples/<Demo>/Docs/`.
   - `IReadOnlyBlackboard` read-only blackboard contract implemented by
     `IBlackboard` and used by `SaveMetaBuildContext` so save-metadata
     contributors cannot downcast and mutate blackboards.
+  - `DataKey<T>` compile-time typed key descriptor with
+    `SndDataKeyExtensions` (`ISndDataAccess`) and `BlackboardDataKeyExtensions`
+    (`IReadOnlyBlackboard` / `IBlackboard`), plus JSON Schema definitions under
+    `docs/schemas/` for `entry.json`, `snd_scene.json`, and entity templates.
   - `ISndEntity` in-memory transient scratchpad (`SetTransient<T>`,
     `TryGetTransient<T>`, `RemoveTransient`), excluded from persistence and
     cleared on entity teardown.
