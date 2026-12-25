@@ -1,5 +1,4 @@
 using System;
-using Origo.Core.Abstractions.Blackboard;
 using Origo.Core.Abstractions.Console;
 
 namespace Origo.Core.Runtime.Console.CommandHandlers;
@@ -7,7 +6,7 @@ namespace Origo.Core.Runtime.Console.CommandHandlers;
 /// <summary>
 ///     <c>bb_keys</c> command: lists all keys in the given blackboard layer.
 ///     Usage: <c>bb_keys &lt;layer&gt;</c>
-///     layer: system
+///     layer: system | progress | session
 /// </summary>
 internal sealed class BlackboardKeysCommandHandler : ConsoleCommandHandlerBase
 {
@@ -20,7 +19,7 @@ internal sealed class BlackboardKeysCommandHandler : ConsoleCommandHandlerBase
     }
 
     public override string Name => "bb_keys";
-    public override string HelpText => "bb_keys <layer> — list all keys in the given blackboard layer. layer: system";
+    public override string HelpText => "bb_keys <layer> — list all keys in the given blackboard layer. layer: system | progress | session";
     public override int MinPositionalArgs => 1;
     public override int MaxPositionalArgs => 1;
 
@@ -31,18 +30,10 @@ internal sealed class BlackboardKeysCommandHandler : ConsoleCommandHandlerBase
     {
         var layer = invocation.PositionalArgs[0].Trim().ToLowerInvariant();
 
-        IBlackboard bb;
-        try
-        {
-            bb = ConsoleCommandHelper.ResolveBlackboardLayer(_runtime, layer);
-        }
-        catch (ArgumentException ex)
-        {
-            errorMessage = ex.Message;
+        if (!ConsoleCommandHelper.TryResolveBlackboardLayer(_runtime, layer, out var bb, out errorMessage))
             return false;
-        }
 
-        var keys = bb.GetKeys();
+        var keys = bb!.GetKeys();
         if (keys.Count == 0)
             outputChannel.Publish($"[{layer}] (empty)");
         else

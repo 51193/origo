@@ -12,9 +12,9 @@ Origo's built-in console command system. Supports executing commands through the
 | Command | Arguments | Description |
 |---------|-----------|-------------|
 | `help` | None | List all available commands with help text |
-| `bb_get` | `<layer> <key>` | Read blackboard key value. `layer`: system |
-| `bb_set` | `<layer> <key> <value>` | Write a value to the blackboard (auto-infers type) |
-| `bb_keys` | `<layer>` | List all keys of a blackboard layer |
+| `bb_get` | `<layer> <key>` | Read blackboard key value. `layer`: `system`, `progress`, or `session` |
+| `bb_set` | `<layer> <key> <value>` | Write a value to the blackboard (auto-infers type). `layer`: `system`, `progress`, or `session` |
+| `bb_keys` | `<layer>` | List all keys of a blackboard layer (`system`, `progress`, or `session`) |
 | `spawn` | `<name> <template>` | Spawn entity from template |
 | `spawn` | `name=<n> template=<t>` | Spawn entity from template (named arguments) |
 | `find_entity` | `<name>` | Find entity and show node info |
@@ -41,7 +41,7 @@ Origo's built-in console command system. Supports executing commands through the
 [system] core.player.health = 100 (type: Int32)
 ```
 
-Currently only the `system` layer is supported.
+Supported layers: `system`, `progress` (active progress run), and `session` (active foreground session). Requesting `progress` or `session` when no progress run or foreground session is active reports a command error instead of throwing.
 
 ### bb_set
 
@@ -50,7 +50,7 @@ Currently only the `system` layer is supported.
 [system] debug_mode = true
 ```
 
-Type inference rules: integer → Int32, integer beyond Int32 range → Int64, floating point → Single, true/false → Boolean, everything else → String.
+Type inference rules: integer → Int32, integer beyond Int32 range → Int64, floating point → Single, true/false → Boolean, everything else → String. Framework-reserved `origo.*` keys (such as `origo.session_topology` and `origo.active_save_id`) cannot be overwritten via `bb_set`.
 
 ### spawn
 

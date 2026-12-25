@@ -47,7 +47,8 @@ history. Sample gameplay/balance notes live under `samples/<Demo>/Docs/`.
     invocation support on `ActiveStrategyJsonBase<TInput>`.
   - `ConsoleCommandHandlerBase.AllowNamedArgs` opt-in property (default `false`,
     rejecting unexpected named-argument invocations while opt-in commands such
-    as `spawn` accept validated `key=value` arguments).
+    as `spawn` accept validated `key=value` arguments), and `progress` /
+    `session` blackboard layer support in `bb_get`, `bb_set`, and `bb_keys`.
   - NuGet shell packages (`Origo.Core.Contracts`, `Origo.Core`,
     `Origo.ConsoleBridge`, `Origo.GodotAdapter`) ship XML documentation files
     and expose transitive shell dependencies (`PrivateAssets="none"`).

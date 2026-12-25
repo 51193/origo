@@ -12,7 +12,7 @@ Concrete built-in console command handlers. All are `internal`, registered via `
 ```
 bb_get <layer> <key>
 ```
-Reads the key value from the given blackboard layer. Currently only `layer=system` is supported.
+Reads the key value from the given blackboard layer (`system`, `progress`, or `session`). Requesting `progress` or `session` before a progress run or foreground session is active returns a command error.
 
 ### bb_set
 
@@ -50,8 +50,8 @@ Synchronously deletes an inactive save slot and its `.tmp`/`.bak` remnants. The 
 
 ## Design Decisions
 
-### Why only bb_get/bb_set support system layer
-Early runtime phase; progress/session blackboards are null before flow/session starts.
+### Why `progress` and `session` layers resolve dynamically
+Progress and foreground-session blackboards are null before a progress run or session starts (and after `Shutdown`). Resolving them dynamically through `OrigoRuntime` providers lets `bb_get`/`bb_set`/`bb_keys` inspect live game state when active while returning a clear command error when inactive.
 
 ### Why bb_set auto-infers types
 Manual type specification would reduce debug efficiency. Auto-inference covers 95% of needs.

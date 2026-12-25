@@ -1,6 +1,6 @@
 using System;
-using Origo.Core.Abstractions.Blackboard;
 using Origo.Core.Abstractions.Console;
+using Origo.Core.Save;
 using Origo.Core.Utility;
 
 namespace Origo.Core.Runtime.Console.CommandHandlers;
@@ -8,8 +8,8 @@ namespace Origo.Core.Runtime.Console.CommandHandlers;
 /// <summary>
 ///     <c>bb_set</c> command: writes a string value to the blackboard.
 ///     Usage: <c>bb_set &lt;layer&gt; &lt;key&gt; &lt;value&gt;</c>
-///     layer: system
-///     The value type is automatically inferred: integer → Int32, float → Single, "true"/"false" → Boolean, other → String.
+///     layer: system | progress | session
+///     The value type is automatically inferred: integer → Int32 (or Int64 beyond Int32 range), float → Single, "true"/"false" → Boolean, other → String.
 /// </summary>
 internal sealed class BlackboardSetCommandHandler : ConsoleCommandHandlerBase
 {
@@ -22,7 +22,7 @@ internal sealed class BlackboardSetCommandHandler : ConsoleCommandHandlerBase
     }
 
     public override string Name => "bb_set";
-    public override string HelpText => "bb_set <layer> <key> <value> — write a value to the blackboard (type inferred automatically). layer: system";
+    public override string HelpText => "bb_set <layer> <key> <value> — write a value to the blackboard (type inferred automatically). layer: system | progress | session";
     public override int MinPositionalArgs => 3;
     public override int MaxPositionalArgs => 3;
 
@@ -41,18 +41,16 @@ internal sealed class BlackboardSetCommandHandler : ConsoleCommandHandlerBase
             return false;
         }
 
-        IBlackboard bb;
-        try
+        if (key.StartsWith(WellKnownKeys.FrameworkMetaKeyPrefix, StringComparison.OrdinalIgnoreCase))
         {
-            bb = ConsoleCommandHelper.ResolveBlackboardLayer(_runtime, layer);
-        }
-        catch (ArgumentException ex)
-        {
-            errorMessage = ex.Message;
+            errorMessage = $"Cannot overwrite reserved framework key '{key}' via bb_set.";
             return false;
         }
 
-        ValueInference.SetBlackboard(bb, key, raw);
+        if (!ConsoleCommandHelper.TryResolveBlackboardLayer(_runtime, layer, out var bb, out errorMessage))
+            return false;
+
+        ValueInference.SetBlackboard(bb!, key, raw);
 
         outputChannel.Publish($"[{layer}] {key} = {raw}");
         errorMessage = null;
