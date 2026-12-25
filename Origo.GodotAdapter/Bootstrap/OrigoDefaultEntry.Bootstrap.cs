@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Reflection;
 using Origo.Core;
 using Origo.Core.Kernel.Ports;
 using Origo.Core.Snd;
@@ -29,6 +31,15 @@ public partial class OrigoDefaultEntry
 
             RegisterConsoleCommandHandlers();
 
+            IReadOnlyList<Assembly>? additionalDiscoveryAssemblies = null;
+            if (AutoDiscoverStrategies)
+            {
+                var assemblies = GetAdditionalDiscoveryAssemblies()
+                    ?? throw new InvalidOperationException(
+                        "GetAdditionalDiscoveryAssemblies() must not return null.");
+                additionalDiscoveryAssemblies = [.. assemblies];
+            }
+
             var context = CreateSndContext(new OrigoHostOptions
             {
                 Meta = Runtime.Meta,
@@ -37,6 +48,7 @@ public partial class OrigoDefaultEntry
                 EntryConfigPath = ConfigPath,
                 AutoDiscoverStrategies = AutoDiscoverStrategies,
                 DiscoverySkipPrefixes = AutoDiscoverStrategies ? _godotSkipPrefixes : null,
+                AdditionalDiscoveryAssemblies = additionalDiscoveryAssemblies,
                 SceneAliasMapPath = SceneAliasMapPath,
                 SndTemplateMapPath = SndTemplateMapPath,
                 ConfigureConverters = RegisterCustomConverters,

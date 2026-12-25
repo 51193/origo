@@ -187,7 +187,10 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
 
         if (_parameters.AutoDiscoverStrategies)
             OrigoAutoInitializer.DiscoverAndRegisterStrategies(
-                Runtime.SndWorld, Runtime.Logger, _parameters.DiscoverySkipPrefixes);
+                Runtime.SndWorld,
+                Runtime.Logger,
+                _parameters.DiscoverySkipPrefixes,
+                _parameters.AdditionalDiscoveryAssemblies);
 
         Runtime.SndWorld.StrategyPool.SealRegistration();
 

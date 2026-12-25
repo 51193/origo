@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using Origo.Core.Abstractions.FileSystem;
 using Origo.Core.DataSource;
 using Origo.Core.Runtime;
@@ -88,6 +89,9 @@ internal sealed class SndContextParameters
 
     /// <summary>Assembly name prefixes to skip during automatic strategy discovery.</summary>
     public IReadOnlyList<string>? DiscoverySkipPrefixes { get; init; }
+
+    /// <summary>Additional assemblies guaranteed to be scanned during automatic strategy discovery.</summary>
+    public IReadOnlyList<Assembly>? AdditionalDiscoveryAssemblies { get; init; }
 
     /// <summary>Scene alias mapping file path. If set, it is automatically loaded during Bootstrap.</summary>
     public string? SceneAliasMapPath { get; init; }

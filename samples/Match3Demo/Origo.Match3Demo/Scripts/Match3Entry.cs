@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Reflection;
 using Godot;
 using Origo.Core.Save.Meta;
 using Origo.Core.Snd;
@@ -23,9 +24,6 @@ public partial class Match3Entry : OrigoDefaultEntry
     /// <inheritdoc />
     public override void _Ready()
     {
-        // Ensure Origo.Match3Demo.Logic is loaded into AppDomain before strategy auto-discovery.
-        _ = typeof(BoardControllerStrategy).Assembly;
-
         ConfigPath = "res://Origo/entry/entry.json";
         SceneAliasMapPath = "res://Origo/maps/scene_aliases.map";
         SndTemplateMapPath = "res://Origo/maps/snd_templates.map";
@@ -66,6 +64,10 @@ public partial class Match3Entry : OrigoDefaultEntry
         GemMeshLibrary.ClearCache();
         GothicCharacterFactory.ClearCache();
     }
+
+    /// <inheritdoc />
+    protected override IEnumerable<Assembly> GetAdditionalDiscoveryAssemblies() =>
+        [typeof(BoardControllerStrategy).Assembly];
 
     /// <inheritdoc />
     protected override void ConfigureSaveMetadataContributors(ISndContext context)

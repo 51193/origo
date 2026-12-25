@@ -39,6 +39,7 @@ internal static class HostContextParameters
         {
             AutoDiscoverStrategies = options.AutoDiscoverStrategies,
             DiscoverySkipPrefixes = options.DiscoverySkipPrefixes,
+            AdditionalDiscoveryAssemblies = options.AdditionalDiscoveryAssemblies,
             SceneAliasMapPath = options.SceneAliasMapPath,
             SndTemplateMapPath = options.SndTemplateMapPath,
             ConfigureConverters = options.ConfigureConverters,
