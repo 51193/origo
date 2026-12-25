@@ -53,10 +53,14 @@ public sealed partial class TypedDataGenerator
         sb.AppendLine("    {");
         sb.AppendLine("        public const byte Null = 0;");
 
+        byte maxHomeKind = 0;
         foreach (var t in types)
         {
+            if (t.KindValue > maxHomeKind) maxHomeKind = t.KindValue;
             sb.AppendLine($"        public const byte {t.KindIndex} = {t.KindValue};");
         }
+
+        sb.AppendLine($"        public const byte MaxHomeKind = {maxHomeKind};");
 
         sb.AppendLine("    }");
         sb.AppendLine("}");
@@ -129,7 +133,7 @@ public sealed partial class TypedDataGenerator
             sb.AppendLine($"    [MethodImpl(MethodImplOptions.AggressiveInlining)]");
             sb.AppendLine($"    internal readonly {returnType} {methodName}()");
             sb.AppendLine("    {");
-            sb.AppendLine($"        return {InlineTypeExprs.Unpack(t, "_inlineBits")};");
+            sb.AppendLine($"        return {InlineTypeExprs.Unpack(t, "_inline.Lo")};");
             sb.AppendLine("    }");
             sb.AppendLine();
         }
@@ -156,7 +160,7 @@ public sealed partial class TypedDataGenerator
             sb.AppendLine("    {");
             sb.AppendLine($"        if (_kind == KindMap.{t.KindIndex})");
             sb.AppendLine("        {");
-            sb.AppendLine($"            value = {InlineTypeExprs.Unpack(t, "_inlineBits")};");
+            sb.AppendLine($"            value = {InlineTypeExprs.Unpack(t, "_inline.Lo")};");
             sb.AppendLine("            return true;");
             sb.AppendLine("        }");
             sb.AppendLine($"        value = default;");
@@ -243,7 +247,7 @@ public sealed partial class TypedDataGenerator
         sb.AppendLine();
 
         sb.AppendLine("    [MethodImpl(MethodImplOptions.AggressiveInlining)]");
-        sb.AppendLine("    public static (long inlineBits, object? refValue) FromObject(byte kind, object value)");
+        sb.AppendLine("    public static (InlineBits16 inlineBits, object? refValue) FromObject(byte kind, object value)");
         sb.AppendLine("    {");
 
         sb.AppendLine("        switch (kind)");
@@ -252,15 +256,15 @@ public sealed partial class TypedDataGenerator
         foreach (var t in types)
         {
             if (t.IsReferenceType)
-                sb.AppendLine($"            case {t.KindValue}: return (0, ({t.ClrTypeName})value);");
+                sb.AppendLine($"            case {t.KindValue}: return (default, ({t.ClrTypeName})value);");
             else
-                sb.AppendLine($"            case {t.KindValue}: return ({InlineTypeExprs.FromObject(t)}, null);");
+                sb.AppendLine($"            case {t.KindValue}: return (new InlineBits16({InlineTypeExprs.FromObject(t)}), null);");
         }
 
         sb.AppendLine("        }");
         sb.AppendLine("        var result = TypedDataLayeredRegistry.ResolveFromObject(kind, value);");
         sb.AppendLine("        if (result.HasValue) return result.Value;");
-        sb.AppendLine("        return (0, value);");
+        sb.AppendLine("        return (default, value);");
         sb.AppendLine("    }");
 
         sb.AppendLine("}");

@@ -174,9 +174,9 @@ relying solely on `ReferenceEquals`.
 ```csharp
 public readonly partial struct TypedData : IEquatable<TypedData>
 {
-    internal byte _kind;          // 0=Null, 1=Int32, 2=Single, ...
-    internal long _inlineBits;    // Value types ≤ 8 bytes use inline storage
-    internal object? _ref;        // Reference types or large value types fallback
+    internal byte _kind;          // 0=Null, 1=Byte, ..., 5=Int32, ..., 128+=Adapter
+    internal InlineBits16 _inline; // Unmanaged value types ≤ 16 bytes use inline storage
+    internal object? _ref;        // Reference types or > 16-byte value types fallback
 
     public Type DataType { get; }    // e.g., typeof(int)
     public bool IsNull { get; }
@@ -189,7 +189,7 @@ public readonly partial struct TypedData : IEquatable<TypedData>
 }
 ```
 
-- **On write**: Generic `SetData<T>` inline-writes the value into `_inlineBits` via `TypedDataFactory<T>.Create(value)` (system types) or bridges into `_ref` via `TypedDataObjectConverter` (adapter-layer registered types), with zero boxing and zero heap allocation
+- **On write**: Generic `SetData<T>` inline-writes registered unmanaged value types ≤ 16 bytes directly into `_inline` via `TypedDataFactory<T>.Create(value)` (both Home primitives and Adapter types such as `Vector3`/`Color`/`Quaternion`), with zero boxing and zero heap allocation; larger value types and reference types store in `_ref`
 - **On read**: `TypedDataFactory<T>.TryExtract(td, out var value)` dispatches by discriminant; registered types use direct field reading or Kind checks, unregistered types fall back to `is T`
 - **On serialization**: The internal boxing accessor is used only at the serialization boundary; `TypedDataConverter` converts types to strings and maps bidirectionally via `TypeStringMapping`. The public `TypedData` surface intentionally exposes typed accessors (`TryGetInt32`, `TryGetString`, ...) instead of a boxing `Data` property, so consumer code should use `TryGetData<T>`/typed conversions.
 - **Multi-adapter support**: GodotAdapter registers its engine types via `[assembly: SndInlineTypes(startKind: 128, ...)]`; the runtime resolves Kind values through the `TypedDataLayeredRegistry` delegate chain. `TypedDataTypeMap.GetKindForType(typeof(Vector3))` returns a deterministic registered Kind, avoiding `is T` pattern matching

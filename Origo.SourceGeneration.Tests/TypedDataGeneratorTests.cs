@@ -46,36 +46,59 @@ public class TypedDataGeneratorTests
                 public SndInlineTypesAttribute(int startKind, params Type[] types) { Types = types; StartKind = startKind; }
             }
 
+            internal readonly struct InlineBits16
+            {
+                internal readonly long Lo;
+                internal readonly long Hi;
+                internal InlineBits16(long lo) { Lo = lo; Hi = 0; }
+                internal static bool CanInline<T>() =>
+                    typeof(T).IsValueType
+                    && !System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences<T>()
+                    && System.Runtime.CompilerServices.Unsafe.SizeOf<T>() <= 16;
+                internal static InlineBits16 FromValue<T>(T value) => default;
+                internal T ToValue<T>() => default!;
+            }
+
             internal static class TypedDataLayeredRegistry
             {
                 public static Func<Type, byte>[]? KindResolverHandlers => null;
                 public static byte ResolveKind(Type type) => 0;
                 public static object? ResolveToObject(TypedData td) => null;
-                public static (long inlineBits, object? refValue)? ResolveFromObject(byte kind, object value) => null;
+                public static (InlineBits16 inlineBits, object? refValue)? ResolveFromObject(byte kind, object value) => null;
                 public static void RegisterKindResolver(Func<Type, byte> resolver) { }
-                public static void RegisterFromObjectFallback(Func<byte, object, (long inlineBits, object? refValue)?> fallback) { }
+                public static void RegisterFromObjectFallback(Func<byte, object, (InlineBits16 inlineBits, object? refValue)?> fallback) { }
                 public static void RegisterToObjectFallback(Func<TypedData, object?> fallback) { }
+                public static void RegisterEqualsFallback(Func<TypedData, TypedData, bool?> fallback) { }
+                public static void RegisterGetHashCodeFallback(Func<TypedData, int?> fallback) { }
             }
 
             public readonly partial struct TypedData
             {
                 internal static readonly Type?[] KindTypeMap = new Type?[256];
+                internal static readonly bool[] KindInlineMap = new bool[256];
                 public const byte UnregisteredKind = 255;
                 internal readonly byte _kind;
-                internal readonly long _inlineBits;
+                internal readonly InlineBits16 _inline;
                 internal readonly object? _ref;
                 internal TypedData(byte kind, long inlineBits, object? refValue)
                 {
                     _kind = kind;
-                    _inlineBits = inlineBits;
+                    _inline = new InlineBits16(inlineBits);
                     _ref = refValue;
                 }
-                internal static void RegisterKind(byte kind, Type type)
+                internal TypedData(byte kind, InlineBits16 inline, object? refValue)
+                {
+                    _kind = kind;
+                    _inline = inline;
+                    _ref = refValue;
+                }
+                internal static void RegisterKind(byte kind, Type type, bool isInline = false)
                 {
                     if (kind == 0) return;
                     if (kind == UnregisteredKind) throw new ArgumentOutOfRangeException(nameof(kind));
                     ArgumentNullException.ThrowIfNull(type);
                     KindTypeMap[kind] = type;
+                    if (isInline) KindInlineMap[kind] = true;
                 }
             }
         }
@@ -234,17 +257,16 @@ public class TypedDataGeneratorTests
         var text = output.AllGeneratedText;
         Assert.Contains("namespace Origo.Core.Snd.Metadata;", text);
         Assert.Contains("internal static class TypedDataLayeredExtensions", text);
-        // Non-system value type: read through _ref with a type check.
-        Assert.Contains("public static global::StubVec3 AsStubVec3(this TypedData td)", text);
-        Assert.Contains("return (global::StubVec3)td._ref!;", text);
-        Assert.Contains("if (td._kind == 128 && td._ref is global::StubVec3 v)", text);
+        // Non-system value type: uses 16-byte inline storage when eligible, _ref otherwise.
+        Assert.Contains("public static global::StubVec3 AsStubVec3(this TypedData td) => AsValue<global::StubVec3>(td);", text);
+        Assert.Contains("public static bool TryGetStubVec3(this TypedData td, out global::StubVec3 value) => TryGetValue(td, 128, out value);", text);
         // Reference type: nullable cast of _ref.
         Assert.Contains("public static global::StubRef? AsStubRef(this TypedData td)", text);
         Assert.Contains("return (global::StubRef?)td._ref;", text);
         // Converter + kind + typemap module initializers.
-        Assert.Contains("TypedData.RegisterKind(128, typeof(global::StubVec3));", text);
-        Assert.Contains("case 128: return (0, EnsureType<global::StubVec3>(value));", text);
-        Assert.Contains("case 128: return td._ref;", text);
+        Assert.Contains("TypedData.RegisterKind(128, typeof(global::StubVec3), InlineBits16.CanInline<global::StubVec3>());", text);
+        Assert.Contains("case 128: return FromObjectValue<global::StubVec3>(value);", text);
+        Assert.Contains("case 128: return ToObjectValue<global::StubVec3>(td);", text);
         Assert.Contains("if (type == typeof(global::StubVec3)) return 128;", text);
     }
 
@@ -291,7 +313,7 @@ public class TypedDataGeneratorTests
         Assert.Empty(output.CompileErrors);
 
         var text = output.AllGeneratedText;
-        Assert.Contains("TypedData.RegisterKind(128, typeof(global::StubVec3));", text);
+        Assert.Contains("TypedData.RegisterKind(128, typeof(global::StubVec3), InlineBits16.CanInline<global::StubVec3>());", text);
         Assert.Contains("TypedData.RegisterKind(129, typeof(global::StubRef));", text);
     }
 
@@ -317,7 +339,7 @@ public class TypedDataGeneratorTests
     {
         var text = RunAdapter(_adapterTypes).AllGeneratedText;
 
-        Assert.Contains("TypedData.RegisterKind(128, typeof(global::StubVec3));", text);
+        Assert.Contains("TypedData.RegisterKind(128, typeof(global::StubVec3), InlineBits16.CanInline<global::StubVec3>());", text);
         Assert.Contains("TypedData.RegisterKind(129, typeof(global::StubRef));", text);
     }
 
@@ -1061,7 +1083,7 @@ public class TypedDataGeneratorTests
         var text = RunHome(
             "[assembly: Origo.Core.Snd.Metadata.SndInlineTypes(typeof(string))]").AllGeneratedText;
 
-        Assert.Contains("case 1: return (0, (string)value);", text);
+        Assert.Contains("case 1: return (default, (string)value);", text);
     }
 
     [Fact]
@@ -1074,6 +1096,32 @@ public class TypedDataGeneratorTests
         Assert.Contains("System.Threading.Volatile.Read(ref _adapterKindCache)", homeText);
         Assert.Contains("System.Threading.Volatile.Write(ref _adapterKindCache", homeText);
         Assert.Contains("System.Threading.Volatile.Read(ref TypedData.KindTypeMap[source._kind])", homeText);
+    }
+
+    [Fact]
+    public void Adapter_SingleModuleInitializer_PublishesInStrictOrder()
+    {
+        var text = RunAdapter(_adapterTypes).AllGeneratedText;
+
+        var initCount = text.Split("[ModuleInitializer]").Length - 1;
+        Assert.Equal(1, initCount);
+
+        var kindIdx = text.IndexOf("TypedDataAdapterKindRegistration.RegisterKinds();", System.StringComparison.Ordinal);
+        var convIdx = text.IndexOf("TypedDataAdapterConverterRegistration.RegisterConverters();", System.StringComparison.Ordinal);
+        var mapIdx = text.IndexOf("TypedDataAdapterTypeMapRegistration.RegisterTypeMap();", System.StringComparison.Ordinal);
+        Assert.True(kindIdx >= 0 && convIdx > kindIdx && mapIdx > convIdx);
+    }
+
+    [Fact]
+    public void ReservedMaxHomeKindName_ReportsORIGOSG005()
+    {
+        var source = """
+            [assembly: Origo.Core.Snd.Metadata.SndInlineTypes(typeof(MaxHomeKind))]
+            public sealed class MaxHomeKind { }
+            """;
+        var output = RunHome(source);
+
+        Assert.True(output.HasGeneratorDiagnostic("ORIGOSG005"));
     }
 
     [Fact]

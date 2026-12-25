@@ -13,6 +13,11 @@ history. Sample gameplay/balance notes live under `samples/<Demo>/Docs/`.
 ### Added
 
 - **0.2.0 Shell Contracts & Runtime Capabilities**:
+  - Expanded `TypedData` inline storage to a contiguous 16-byte unmanaged
+    payload (`InlineBits16`, 32-byte struct) with a JIT-constant zero-boxing
+    fast path in `TypedDataFactory<T>`, eliminating heap boxing on registered
+    ≤ 16-byte engine value types (`Vector2`, `Vector2I`, `Vector3`, `Vector3I`,
+    `Vector4`, `Quaternion`, `Color`, `Rect2`, `Rect2I`, `Plane`).
   - `Origo.Testing` standalone shell-only NuGet package providing
     `OrigoTestHost`, `OrigoTestHostBuilder`, `InMemoryFileSystem`,
     `TestLogger`, `TestConsoleInput`, and `TestConsoleOutput` for

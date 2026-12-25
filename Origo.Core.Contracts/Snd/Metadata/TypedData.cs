@@ -1,17 +1,61 @@
 using System;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Threading;
 
 namespace Origo.Core.Snd.Metadata;
 
 /// <summary>
-///     Tagged-union struct for zero-boxing storage of registered value types.
+///     Contiguous, 8-byte-aligned 16-byte unmanaged inline payload stored inside
+///     <see cref="TypedData" />. Using a dedicated sequential struct guarantees
+///     bytes 0..15 stay contiguous even though <see cref="TypedData" /> carries
+///     a managed reference (<c>_ref</c>) and therefore uses <see cref="LayoutKind.Auto" />.
+/// </summary>
+[StructLayout(LayoutKind.Sequential, Size = ByteSize)]
+internal readonly struct InlineBits16
+{
+    internal const int ByteSize = 16;
+
+    internal readonly long Lo;
+    internal readonly long Hi;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal InlineBits16(long lo)
+    {
+        Lo = lo;
+        Hi = 0;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static bool CanInline<T>() =>
+        typeof(T).IsValueType
+        && !RuntimeHelpers.IsReferenceOrContainsReferences<T>()
+        && Unsafe.SizeOf<T>() <= ByteSize;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static InlineBits16 FromValue<T>(T value)
+    {
+        InlineBits16 storage = default;
+        Unsafe.WriteUnaligned(ref Unsafe.As<InlineBits16, byte>(ref storage), value);
+        return storage;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal T ToValue<T>() =>
+        Unsafe.ReadUnaligned<T>(ref Unsafe.As<InlineBits16, byte>(ref Unsafe.AsRef(in this)));
+}
+
+/// <summary>
+///     Tagged-union struct for zero-boxing storage of registered value types
+///     up to 16 bytes (including 64-bit primitives and 16-byte engine structs
+///     such as <c>Vector3</c>, <c>Quaternion</c>, <c>Color</c>, and <c>Rect2</c>).
 ///     The Source Generator reads <see cref="SndInlineTypesAttribute" /> and
 ///     generates type-specific constructors, accessors, and factory methods.
 /// </summary>
 public readonly partial struct TypedData : IEquatable<TypedData>
 {
     internal static readonly Type?[] KindTypeMap = new Type?[256];
+    internal static readonly bool[] KindInlineMap = new bool[256];
 
     /// <summary>
     ///     The reserved kind sentinel for type-erased (unregistered) values.
@@ -21,13 +65,22 @@ public readonly partial struct TypedData : IEquatable<TypedData>
     public const byte UnregisteredKind = 255;
 
     internal readonly byte _kind;
-    internal readonly long _inlineBits;
+    internal readonly InlineBits16 _inline;
     internal readonly object? _ref;
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal TypedData(byte kind, long inlineBits, object? refValue)
     {
         _kind = kind;
-        _inlineBits = inlineBits;
+        _inline = new InlineBits16(inlineBits);
+        _ref = refValue;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal TypedData(byte kind, InlineBits16 inline, object? refValue)
+    {
+        _kind = kind;
+        _inline = inline;
         _ref = refValue;
     }
 
@@ -77,6 +130,11 @@ public readonly partial struct TypedData : IEquatable<TypedData>
     /// <param name="kind">The kind byte to register. Kind 0 (null sentinel) is
     ///     ignored; kind <see cref="UnregisteredKind" /> is rejected.</param>
     /// <param name="type">The CLR type to map to <paramref name="kind" />.</param>
+    /// <param name="isInline">
+    ///     Whether the registered value type is stored inline in <see cref="InlineBits16" />
+    ///     with adapter <c>ToObject</c>/<c>FromObject</c>/<c>Equals</c>/<c>GetHashCode</c>
+    ///     handlers registered.
+    /// </param>
     /// <exception cref="ArgumentNullException">
     ///     Thrown if <paramref name="type" /> is null.
     /// </exception>
@@ -89,7 +147,7 @@ public readonly partial struct TypedData : IEquatable<TypedData>
     ///     type.
     /// </exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static void RegisterKind(byte kind, Type type)
+    internal static void RegisterKind(byte kind, Type type, bool isInline = false)
     {
         if (kind == 0) return;
         if (kind == UnregisteredKind)
@@ -102,11 +160,14 @@ public readonly partial struct TypedData : IEquatable<TypedData>
                 $"TypedData kind {kind} is already registered to '{existing.FullName}'; " +
                 $"cannot register '{type.FullName}' to the same kind. " +
                 "Adapter layers must use non-overlapping kind ranges (see SndInlineTypesAttribute StartKind).");
+        if (isInline)
+            Volatile.Write(ref KindInlineMap[kind], true);
     }
 
     /// <summary>
-    ///     Value equality: same kind, and equal reference values or equal
-    ///     inline bits (with IEEE-754 signed zeros normalized).
+    ///     Value equality: same kind, and equal reference values, equal home
+    ///     inline bits (with IEEE-754 signed zeros and NaN normalized), or
+    ///     adapter-defined value equality for inline adapter structs.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool Equals(TypedData other)
@@ -115,16 +176,27 @@ public readonly partial struct TypedData : IEquatable<TypedData>
         if (_kind == 0) return true;
         if (_ref is not null || other._ref is not null)
             return Equals(_ref, other._ref);
-        return CanonicalizeInlineBits(_kind, _inlineBits) == CanonicalizeInlineBits(other._kind, other._inlineBits);
+        if (_kind <= KindMap.MaxHomeKind)
+            return CanonicalizeInlineBits(_kind, _inline.Lo) == CanonicalizeInlineBits(other._kind, other._inline.Lo);
+        return TypedDataLayeredRegistry.ResolveEquals(this, other)
+            ?? (_inline.Lo == other._inline.Lo && _inline.Hi == other._inline.Hi);
     }
 
     /// <summary>Value equality against another boxed <see cref="TypedData" />.</summary>
     public override bool Equals(object? obj) =>
         obj is TypedData other && Equals(other);
 
-    /// <summary>Combined hash of the kind, inline bits, and reference value.</summary>
-    public override int GetHashCode() =>
-        HashCode.Combine(_kind, CanonicalizeInlineBits(_kind, _inlineBits), _ref);
+    /// <summary>Combined hash of the kind, inline payload, and reference value.</summary>
+    public override int GetHashCode()
+    {
+        if (_kind == 0)
+            return HashCode.Combine((byte)0, 0L, (object?)null);
+        if (_ref is not null || _kind <= KindMap.MaxHomeKind)
+            return HashCode.Combine(_kind, CanonicalizeInlineBits(_kind, _inline.Lo), _ref);
+        if (TypedDataLayeredRegistry.TryResolveGetHashCode(this, out var adapterHash))
+            return adapterHash;
+        return HashCode.Combine(_kind, _inline.Lo, _inline.Hi);
+    }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static long CanonicalizeInlineBits(byte kind, long bits)

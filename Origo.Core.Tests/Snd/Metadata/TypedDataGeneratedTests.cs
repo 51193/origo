@@ -309,7 +309,8 @@ public class TypedDataGeneratedTests
         var guid = new Guid("0f9e8d7c-6b5a-4938-8271-605f4e3d2c1b");
 
         var (inlineBits, refValue) = TypedDataObjectConverter.FromObject(203, guid);
-        Assert.Equal(0L, inlineBits);
+        Assert.Equal(0L, inlineBits.Lo);
+        Assert.Equal(0L, inlineBits.Hi);
         Assert.Equal(guid, refValue);
     }
 
@@ -412,10 +413,10 @@ public class TypedDataGeneratedTests
     {
         TypedDataLayeredRegistry.RegisterFromObjectFallback((k, v) => null);
         TypedDataLayeredRegistry.RegisterFromObjectFallback((k, v) =>
-            k == 211 ? ((long inlineBits, object? refValue)?)(42L, null) : null);
+            k == 211 ? ((InlineBits16 inlineBits, object? refValue)?)(new InlineBits16(42L), null) : null);
 
         var (inlineBits, refValue) = TypedDataObjectConverter.FromObject(211, "ignored");
-        Assert.Equal(42L, inlineBits);
+        Assert.Equal(42L, inlineBits.Lo);
         Assert.Null(refValue);
     }
 

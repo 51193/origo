@@ -21,6 +21,8 @@ public sealed partial class TypedDataGenerator
 
         GenerateAdapterExtensionMethods(sb, types);
         sb.AppendLine();
+        GenerateAdapterModuleInitializer(sb);
+        sb.AppendLine();
         GenerateAdapterKindRegistration(sb, types);
         sb.AppendLine();
         GenerateAdapterConverterRegistration(sb, types);
@@ -30,17 +32,39 @@ public sealed partial class TypedDataGenerator
         context.AddSource("TypedData.g.cs", sb.ToString());
     }
 
-    private static void GenerateAdapterKindRegistration(SourceBuilder sb, List<InlineTypeInfo> types)
+    private static void GenerateAdapterModuleInitializer(SourceBuilder sb)
     {
-        sb.AppendLine("internal static class TypedDataAdapterKindRegistration");
+        // Single [ModuleInitializer] guarantees strict publication order:
+        // 1. RegisterKind populates KindTypeMap & KindInlineMap,
+        // 2. RegisterConverters installs FromObject/ToObject/Equals/GetHashCode,
+        // 3. RegisterTypeMap publishes KindResolverHandlers via Volatile.Write last
+        //    so concurrent readers observing a non-zero adapter kind always see the
+        //    matching KindInlineMap flag and converter handlers.
+        sb.AppendLine("internal static class TypedDataAdapterRegistration");
         sb.AppendLine("{");
         sb.AppendLine("    [ModuleInitializer]");
         sb.AppendLine("    internal static void Initialize()");
         sb.AppendLine("    {");
+        sb.AppendLine("        TypedDataAdapterKindRegistration.RegisterKinds();");
+        sb.AppendLine("        TypedDataAdapterConverterRegistration.RegisterConverters();");
+        sb.AppendLine("        TypedDataAdapterTypeMapRegistration.RegisterTypeMap();");
+        sb.AppendLine("    }");
+        sb.AppendLine("}");
+    }
+
+    private static void GenerateAdapterKindRegistration(SourceBuilder sb, List<InlineTypeInfo> types)
+    {
+        sb.AppendLine("internal static class TypedDataAdapterKindRegistration");
+        sb.AppendLine("{");
+        sb.AppendLine("    internal static void RegisterKinds()");
+        sb.AppendLine("    {");
 
         foreach (var t in types)
         {
-            sb.AppendLine($"        TypedData.RegisterKind({t.KindValue}, typeof({t.ClrTypeName}));");
+            if (t.IsReferenceType)
+                sb.AppendLine($"        TypedData.RegisterKind({t.KindValue}, typeof({t.ClrTypeName}));");
+            else
+                sb.AppendLine($"        TypedData.RegisterKind({t.KindValue}, typeof({t.ClrTypeName}), InlineBits16.CanInline<{t.ClrTypeName}>());");
         }
 
         sb.AppendLine("    }");
@@ -51,11 +75,12 @@ public sealed partial class TypedDataGenerator
     {
         sb.AppendLine("internal static class TypedDataAdapterConverterRegistration");
         sb.AppendLine("{");
-        sb.AppendLine("    [ModuleInitializer]");
-        sb.AppendLine("    internal static void Initialize()");
+        sb.AppendLine("    internal static void RegisterConverters()");
         sb.AppendLine("    {");
         sb.AppendLine("        TypedDataLayeredRegistry.RegisterFromObjectFallback(AdapterFromObject);");
         sb.AppendLine("        TypedDataLayeredRegistry.RegisterToObjectFallback(AdapterToObject);");
+        sb.AppendLine("        TypedDataLayeredRegistry.RegisterEqualsFallback(AdapterEquals);");
+        sb.AppendLine("        TypedDataLayeredRegistry.RegisterGetHashCodeFallback(AdapterGetHashCode);");
         sb.AppendLine("    }");
         sb.AppendLine();
 
@@ -69,14 +94,39 @@ public sealed partial class TypedDataGenerator
         sb.AppendLine("        throw new InvalidCastException($\"Cannot convert {(value is null ? \"null\" : $\"value of type '{value.GetType()}'\")} to '{typeof(T)}'.\");");
         sb.AppendLine("    }");
         sb.AppendLine();
-        sb.AppendLine("    private static (long inlineBits, object? refValue)? AdapterFromObject(byte kind, object value)");
+        if (types.Any(t => !t.IsReferenceType))
+        {
+            sb.AppendLine("    [MethodImpl(MethodImplOptions.AggressiveInlining)]");
+            sb.AppendLine("    private static (InlineBits16 inlineBits, object? refValue) FromObjectValue<T>(object value) where T : struct");
+            sb.AppendLine("    {");
+            sb.AppendLine("        var checkedValue = EnsureType<T>(value)!;");
+            sb.AppendLine("        return InlineBits16.CanInline<T>() ? (InlineBits16.FromValue((T)checkedValue), null) : (default, checkedValue);");
+            sb.AppendLine("    }");
+            sb.AppendLine();
+            sb.AppendLine("    [MethodImpl(MethodImplOptions.AggressiveInlining)]");
+            sb.AppendLine("    private static object? ToObjectValue<T>(TypedData td) where T : struct =>");
+            sb.AppendLine("        InlineBits16.CanInline<T>() ? (object)td._inline.ToValue<T>() : td._ref;");
+            sb.AppendLine();
+            sb.AppendLine("    [MethodImpl(MethodImplOptions.AggressiveInlining)]");
+            sb.AppendLine("    private static bool EqualsValue<T>(TypedData a, TypedData b) where T : struct =>");
+            sb.AppendLine("        InlineBits16.CanInline<T>() ? global::System.Collections.Generic.EqualityComparer<T>.Default.Equals(a._inline.ToValue<T>(), b._inline.ToValue<T>()) : object.Equals(a._ref, b._ref);");
+            sb.AppendLine();
+            sb.AppendLine("    [MethodImpl(MethodImplOptions.AggressiveInlining)]");
+            sb.AppendLine("    private static int GetHashCodeValue<T>(TypedData td) where T : struct =>");
+            sb.AppendLine("        InlineBits16.CanInline<T>() ? HashCode.Combine(td._kind, global::System.Collections.Generic.EqualityComparer<T>.Default.GetHashCode(td._inline.ToValue<T>())) : HashCode.Combine(td._kind, td._ref);");
+            sb.AppendLine();
+        }
+        sb.AppendLine("    private static (InlineBits16 inlineBits, object? refValue)? AdapterFromObject(byte kind, object value)");
         sb.AppendLine("    {");
         sb.AppendLine("        switch (kind)");
         sb.AppendLine("        {");
 
         foreach (var t in types)
         {
-            sb.AppendLine($"            case {t.KindValue}: return (0, EnsureType<{t.ClrTypeName}>(value));");
+            if (t.IsReferenceType)
+                sb.AppendLine($"            case {t.KindValue}: return (default, EnsureType<{t.ClrTypeName}>(value));");
+            else
+                sb.AppendLine($"            case {t.KindValue}: return FromObjectValue<{t.ClrTypeName}>(value);");
         }
 
         sb.AppendLine("            default: return null;");
@@ -91,7 +141,46 @@ public sealed partial class TypedDataGenerator
 
         foreach (var t in types)
         {
-            sb.AppendLine($"            case {t.KindValue}: return td._ref;");
+            if (t.IsReferenceType)
+                sb.AppendLine($"            case {t.KindValue}: return td._ref;");
+            else
+                sb.AppendLine($"            case {t.KindValue}: return ToObjectValue<{t.ClrTypeName}>(td);");
+        }
+
+        sb.AppendLine("            default: return null;");
+        sb.AppendLine("        }");
+        sb.AppendLine("    }");
+        sb.AppendLine();
+
+        sb.AppendLine("    private static bool? AdapterEquals(TypedData a, TypedData b)");
+        sb.AppendLine("    {");
+        sb.AppendLine("        switch (a._kind)");
+        sb.AppendLine("        {");
+
+        foreach (var t in types)
+        {
+            if (t.IsReferenceType)
+                sb.AppendLine($"            case {t.KindValue}: return object.Equals(a._ref, b._ref);");
+            else
+                sb.AppendLine($"            case {t.KindValue}: return EqualsValue<{t.ClrTypeName}>(a, b);");
+        }
+
+        sb.AppendLine("            default: return null;");
+        sb.AppendLine("        }");
+        sb.AppendLine("    }");
+        sb.AppendLine();
+
+        sb.AppendLine("    private static int? AdapterGetHashCode(TypedData td)");
+        sb.AppendLine("    {");
+        sb.AppendLine("        switch (td._kind)");
+        sb.AppendLine("        {");
+
+        foreach (var t in types)
+        {
+            if (t.IsReferenceType)
+                sb.AppendLine($"            case {t.KindValue}: return HashCode.Combine(td._kind, td._ref);");
+            else
+                sb.AppendLine($"            case {t.KindValue}: return GetHashCodeValue<{t.ClrTypeName}>(td);");
         }
 
         sb.AppendLine("            default: return null;");
@@ -104,8 +193,7 @@ public sealed partial class TypedDataGenerator
     {
         sb.AppendLine("internal static class TypedDataAdapterTypeMapRegistration");
         sb.AppendLine("{");
-        sb.AppendLine("    [ModuleInitializer]");
-        sb.AppendLine("    internal static void Initialize()");
+        sb.AppendLine("    internal static void RegisterTypeMap()");
         sb.AppendLine("    {");
         sb.AppendLine("        TypedDataLayeredRegistry.RegisterKindResolver(ResolveKind);");
         sb.AppendLine("    }");
@@ -162,26 +250,34 @@ public sealed partial class TypedDataGenerator
             sb.AppendLine();
         }
 
-        foreach (var t in valueTypes)
+        if (valueTypes.Count > 0)
         {
-            sb.AppendLine($"    [MethodImpl(MethodImplOptions.AggressiveInlining)]");
-            sb.AppendLine($"    public static {t.ClrTypeName} As{t.KindIndex}(this TypedData td)");
-            sb.AppendLine("    {");
-            sb.AppendLine($"        return ({t.ClrTypeName})td._ref!;");
-            sb.AppendLine("    }");
+            sb.AppendLine("    [MethodImpl(MethodImplOptions.AggressiveInlining)]");
+            sb.AppendLine("    private static T AsValue<T>(TypedData td) where T : struct =>");
+            sb.AppendLine("        InlineBits16.CanInline<T>() ? td._inline.ToValue<T>() : (T)td._ref!;");
             sb.AppendLine();
-
-            sb.AppendLine($"    [MethodImpl(MethodImplOptions.AggressiveInlining)]");
-            sb.AppendLine($"    public static bool TryGet{t.KindIndex}(this TypedData td, out {t.ClrTypeName} value)");
+            sb.AppendLine("    [MethodImpl(MethodImplOptions.AggressiveInlining)]");
+            sb.AppendLine("    private static bool TryGetValue<T>(TypedData td, byte kind, out T value) where T : struct");
             sb.AppendLine("    {");
-            sb.AppendLine($"        if (td._kind == {t.KindValue} && td._ref is {t.ClrTypeName} v)");
+            sb.AppendLine("        if (td._kind == kind)");
             sb.AppendLine("        {");
-            sb.AppendLine("            value = v;");
-            sb.AppendLine("            return true;");
+            sb.AppendLine("            if (InlineBits16.CanInline<T>()) { value = td._inline.ToValue<T>(); return true; }");
+            sb.AppendLine("            if (td._ref is T v) { value = v; return true; }");
             sb.AppendLine("        }");
             sb.AppendLine("        value = default;");
             sb.AppendLine("        return false;");
             sb.AppendLine("    }");
+            sb.AppendLine();
+        }
+
+        foreach (var t in valueTypes)
+        {
+            sb.AppendLine($"    [MethodImpl(MethodImplOptions.AggressiveInlining)]");
+            sb.AppendLine($"    public static {t.ClrTypeName} As{t.KindIndex}(this TypedData td) => AsValue<{t.ClrTypeName}>(td);");
+            sb.AppendLine();
+
+            sb.AppendLine($"    [MethodImpl(MethodImplOptions.AggressiveInlining)]");
+            sb.AppendLine($"    public static bool TryGet{t.KindIndex}(this TypedData td, out {t.ClrTypeName} value) => TryGetValue(td, {t.KindValue}, out value);");
             sb.AppendLine();
         }
 

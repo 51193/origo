@@ -73,6 +73,8 @@ public sealed partial class TypedDataGenerator
         sb.AppendLine("        var kind = GetCachedAdapterKind();");
         sb.AppendLine("        if (kind != 0)");
         sb.AppendLine("        {");
+        sb.AppendLine("            if (InlineBits16.CanInline<T>() && System.Threading.Volatile.Read(ref TypedData.KindInlineMap[kind]))");
+        sb.AppendLine("                return new TypedData(kind, InlineBits16.FromValue(value), null);");
         sb.AppendLine("            var result = TypedDataObjectConverter.FromObject(kind, value!);");
         sb.AppendLine("            return new TypedData(kind, result.inlineBits, result.refValue);");
         sb.AppendLine("        }");
@@ -118,7 +120,7 @@ public sealed partial class TypedDataGenerator
             else
             {
                 var localType = t.ClrTypeName;
-                sb.AppendLine($"                {localType} local = {InlineTypeExprs.Unpack(t, "source._inlineBits")};");
+                sb.AppendLine($"                {localType} local = {InlineTypeExprs.Unpack(t, "source._inline.Lo")};");
                 sb.AppendLine($"                value = Unsafe.As<{localType}, T>(ref local);");
                 sb.AppendLine("                return true;");
             }
@@ -134,6 +136,15 @@ public sealed partial class TypedDataGenerator
             sb.AppendLine("        }");
         }
 
+        sb.AppendLine("        if (InlineBits16.CanInline<T>())");
+        sb.AppendLine("        {");
+        sb.AppendLine("            var adapterKind = GetCachedAdapterKind();");
+        sb.AppendLine("            if (adapterKind != 0 && source._kind == adapterKind && System.Threading.Volatile.Read(ref TypedData.KindInlineMap[adapterKind]))");
+        sb.AppendLine("            {");
+        sb.AppendLine("                value = source._inline.ToValue<T>();");
+        sb.AppendLine("                return true;");
+        sb.AppendLine("            }");
+        sb.AppendLine("        }");
         sb.AppendLine("        if (source._ref is T directRef) { value = directRef; return true; }");
         sb.AppendLine("        if (source._ref is null && source._kind != 0 && source._kind != TypedData.UnregisteredKind)");
         sb.AppendLine("        {");
