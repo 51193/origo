@@ -105,7 +105,7 @@ State any inapplicable step in the commit message. **Partial completion is forbi
 ## 3. Test Requirements
 
 - **New public API**: behavior tests. **Bug fix**: red-first real-path regression test (see [META-TEST.md](docs/Origo.Core.Tests/META-TEST.md)). **Behavior change**: update existing tests. **Refactoring**: existing tests pass.
-- Coverlet enforces ≥ 90% minimum line coverage per assembly across all 5 measured projects in `scripts/bash/test.sh` (which also runs sample tests). `scripts/bash/godot-test.sh` runs Godot integration tests and demo headless smokes.
+- Coverlet enforces ≥ 90% minimum line coverage per assembly across all 6 measured projects in `scripts/bash/test.sh` (which also runs sample tests). `scripts/bash/godot-test.sh` runs Godot integration tests and demo headless smokes.
 
 ## 4. Changelog & Documentation Alignment
 

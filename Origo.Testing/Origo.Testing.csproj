@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <Description>Origo Testing — shell-only in-memory test host, file system, logger, and console harness for testing Origo strategies and runtime workflows.</Description>
+        <PackageTags>origo;testing;test;harness;snd;strategy;dotnet</PackageTags>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <None Include="..\README.md" Pack="true" PackagePath="\" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Origo.Core\Origo.Core.csproj" PrivateAssets="none"/>
+    </ItemGroup>
+
+</Project>

@@ -1244,3 +1244,112 @@ public static class Origo.GodotAdapter.SndEntityNodeExtensions
 public static Godot.Node? GetNativeNode(this Origo.Core.Abstractions.Node.INodeHandle handle)
 public static TNode? GetNodeFromSnd<TNode>(this Origo.Core.Abstractions.Entity.ISndEntity entity, string name) where TNode : Godot.Node
 ```
+
+## Origo.Testing
+
+### `Origo.Testing.InMemoryFileSystem`
+
+```csharp
+public sealed class Origo.Testing.InMemoryFileSystem : Origo.Core.Abstractions.FileSystem.IFileSystem, Origo.Core.Abstractions.FileSystem.IPathResolver
+public bool DirectoryExists(string path)
+public bool FileExists(string path)
+public InMemoryFileSystem()
+public string CombinePath(string basePath, string relativePath)
+public string GetParentDirectory(string path)
+public string ReadAllText(string path)
+public System.Collections.Generic.IEnumerable<string> EnumerateDirectories(string directoryPath)
+public System.Collections.Generic.IEnumerable<string> EnumerateFiles(string directoryPath, string searchPattern, bool recursive)
+public System.Collections.Generic.IReadOnlyList<string> SnapshotFilePaths()
+public void Copy(string sourcePath, string destinationPath, bool overwrite)
+public void CreateDirectory(string directoryPath)
+public void Delete(string path)
+public void DeleteDirectory(string directoryPath)
+public void Rename(string sourcePath, string destinationPath)
+public void SeedFile(string path, string content)
+public void WriteAllText(string path, string content, bool overwrite)
+```
+
+### `Origo.Testing.OrigoTestHost`
+
+```csharp
+public sealed class Origo.Testing.OrigoTestHost : Origo.Core.Abstractions.Runtime.IOrigoFrameDriver, System.IDisposable
+public Origo.Core.Abstractions.Lifecycle.ISessionRun? ForegroundSession { get; }
+public Origo.Core.Abstractions.Runtime.IOrigoRuntime Runtime { get; }
+public Origo.Core.OrigoHost Host { get; }
+public Origo.Core.Snd.ISndContext Context { get; }
+public Origo.Testing.InMemoryFileSystem FileSystem { get; }
+public Origo.Testing.TestConsoleInput? ConsoleInput { get; }
+public Origo.Testing.TestConsoleOutput? ConsoleOutput { get; }
+public Origo.Testing.TestLogger Logger { get; }
+public static Origo.Testing.OrigoTestHostBuilder CreateBuilder()
+public void Bootstrap()
+public void Dispose()
+public void DriveFrame(double delta = 0.016666666666666666)
+public void DriveFrames(int count, double delta = 0.016666666666666666)
+public void SubmitConsoleCommand(string commandLine, bool driveFrame = true, double delta = 0.016666666666666666)
+```
+
+### `Origo.Testing.OrigoTestHostBuilder`
+
+```csharp
+public sealed class Origo.Testing.OrigoTestHostBuilder
+public Origo.Testing.OrigoTestHost Build()
+public Origo.Testing.OrigoTestHost BuildAndBootstrap(int initialFrames = 1, double frameDelta = 0.016666666666666666)
+public Origo.Testing.OrigoTestHostBuilder WithAutoDiscoverStrategies(bool enabled = true)
+public Origo.Testing.OrigoTestHostBuilder WithConsole()
+public Origo.Testing.OrigoTestHostBuilder WithConsoleCommandHandler(Origo.Core.Runtime.Console.IConsoleCommandHandler handler)
+public Origo.Testing.OrigoTestHostBuilder WithConverters(System.Action<Origo.Core.DataSource.DataSourceConverterRegistry> configure)
+public Origo.Testing.OrigoTestHostBuilder WithDiscoverySkipPrefixes(System.Collections.Generic.IReadOnlyList<string> prefixes)
+public Origo.Testing.OrigoTestHostBuilder WithEntryConfigPath(string path)
+public Origo.Testing.OrigoTestHostBuilder WithFile(string path, string content)
+public Origo.Testing.OrigoTestHostBuilder WithInitialSaveRootPath(string path)
+public Origo.Testing.OrigoTestHostBuilder WithLevel(string levelId, System.Collections.Generic.IEnumerable<Origo.Core.Snd.Metadata.SndMetaData> entities, string? scenePath = null)
+public Origo.Testing.OrigoTestHostBuilder WithLevelJson(string levelId, string sndSceneJson, string? scenePath = null)
+public Origo.Testing.OrigoTestHostBuilder WithMainMenuLevel(string levelId)
+public Origo.Testing.OrigoTestHostBuilder WithMeta(Origo.Core.OrigoMeta meta)
+public Origo.Testing.OrigoTestHostBuilder WithSaveRootPath(string path)
+public Origo.Testing.OrigoTestHostBuilder WithSceneAliasMapPath(string path)
+public Origo.Testing.OrigoTestHostBuilder WithSndTemplateMapPath(string path)
+public Origo.Testing.OrigoTestHostBuilder WithStartupRegistry(System.Action<Origo.Core.Serialization.TypeStringMapping, Origo.Core.DataSource.DataSourceConverterRegistry> configure)
+public Origo.Testing.OrigoTestHostBuilder WithStrategy<TStrategy>() where TStrategy : Origo.Core.Snd.Strategy.BaseStrategy, new()
+public Origo.Testing.OrigoTestHostBuilder WithStrategy<TStrategy>(System.Func<TStrategy> factory) where TStrategy : Origo.Core.Snd.Strategy.BaseStrategy
+public Origo.Testing.OrigoTestHostBuilder WithTemplate(string templateKey, Origo.Core.Snd.Metadata.SndMetaData template)
+public OrigoTestHostBuilder()
+```
+
+### `Origo.Testing.TestConsoleInput`
+
+```csharp
+public sealed class Origo.Testing.TestConsoleInput : Origo.Core.Abstractions.Console.IConsoleInputSource
+public bool TryDequeueCommand([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? line)
+public int PendingCount { get; }
+public TestConsoleInput()
+public void Clear()
+public void Enqueue(string line)
+```
+
+### `Origo.Testing.TestConsoleOutput`
+
+```csharp
+public sealed class Origo.Testing.TestConsoleOutput : Origo.Core.Abstractions.Console.IConsoleOutputChannel
+public bool Unsubscribe(long subscriptionId)
+public long Subscribe(System.Action<string> listener)
+public System.Collections.Generic.IReadOnlyList<string> SnapshotLines()
+public TestConsoleOutput()
+public void ClearLines()
+public void Publish(string line)
+```
+
+### `Origo.Testing.TestLogger`
+
+```csharp
+public sealed class Origo.Testing.TestLogger : Origo.Core.Abstractions.Logging.ILogger
+public Origo.Core.Abstractions.Logging.LogLevel MinimumLevel { get; set; }
+public System.Collections.Generic.IReadOnlyList<string> SnapshotDebugs()
+public System.Collections.Generic.IReadOnlyList<string> SnapshotErrors()
+public System.Collections.Generic.IReadOnlyList<string> SnapshotInfos()
+public System.Collections.Generic.IReadOnlyList<string> SnapshotWarnings()
+public TestLogger()
+public void Clear()
+public void Log(Origo.Core.Abstractions.Logging.LogLevel level, string tag, string message)
+```

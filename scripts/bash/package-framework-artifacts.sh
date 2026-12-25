@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Bundle the four framework NuGet packages and nuget.config into a zip and a
+# Bundle the five framework NuGet packages and nuget.config into a zip and a
 # tar.gz. Consumers download the complete archive instead of loose packages.
 set -euo pipefail
 
@@ -29,6 +29,7 @@ packages=(
     "Origo.Core.${VERSION}.nupkg"
     "Origo.Core.Contracts.${VERSION}.nupkg"
     "Origo.GodotAdapter.${VERSION}.nupkg"
+    "Origo.Testing.${VERSION}.nupkg"
 )
 for package in "${packages[@]}"; do
     if [[ ! -f "${ARTIFACTS_DIR}/${package}" ]]; then

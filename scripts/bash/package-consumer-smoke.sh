@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Shell-only package consumer smoke test.
 #
-# Packs the four Origo shell packages into a fresh local feed, copies
+# Packs the five Origo shell packages into a fresh local feed, copies
 # the tracked fixtures to isolated temporary directories with no repository
 # project references, restores them through package restore only against an
 # isolated NuGet package cache, builds with warnings as errors, proves kernel
@@ -62,13 +62,14 @@ CONSUMER_DIR="$WORK/consumer"
 PROBE_DIR="$WORK/kernel-probe"
 CORE_CONSUMER_DIR="$WORK/core-consumer"
 CONSOLE_CONSUMER_DIR="$WORK/console-consumer"
+TESTING_CONSUMER_DIR="$WORK/testing-consumer"
 ISOLATED_PACKAGES="$WORK/packages"
 cleanup() {
     rm -rf "$WORK"
 }
 trap cleanup EXIT
 
-mkdir -p "$FEED" "$CONSUMER_DIR" "$PROBE_DIR" "$CORE_CONSUMER_DIR" "$CONSOLE_CONSUMER_DIR" "$ISOLATED_PACKAGES"
+mkdir -p "$FEED" "$CONSUMER_DIR" "$PROBE_DIR" "$CORE_CONSUMER_DIR" "$CONSOLE_CONSUMER_DIR" "$TESTING_CONSUMER_DIR" "$ISOLATED_PACKAGES"
 
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo " Shell-only package consumer smoke"
@@ -80,6 +81,7 @@ dotnet pack Origo.Core.Contracts/Origo.Core.Contracts.csproj --configuration Rel
 dotnet pack Origo.Core/Origo.Core.csproj --configuration Release --output "$FEED" >/dev/null
 dotnet pack Origo.GodotAdapter/Origo.GodotAdapter.csproj --configuration Release --output "$FEED" >/dev/null
 dotnet pack Origo.ConsoleBridge/Origo.ConsoleBridge.csproj --configuration Release --output "$FEED" >/dev/null
+dotnet pack Origo.Testing/Origo.Testing.csproj --configuration Release --output "$FEED" >/dev/null
 
 # Normalize paths for Windows .NET tools when running under Git Bash/MSYS.
 to_native_path() {
@@ -128,7 +130,7 @@ origo_python scripts/python/normalize_package_dependencies.py "$FEED" "$VERSION"
 # Exercise the release artifact validator against the same freshly packed
 # feed, so normal CI and local runs cover exact identities, shell/kernel
 # pairing, dependency direction, analyzer assets, and kernel isolation. The
-# validator is the only place the required four-package set and the analyzer
+# validator is the only place the required five-package set and the analyzer
 # asset are asserted; the smoke does not repeat them, so those checks cannot
 # drift between the two scripts.
 bash scripts/bash/validate-release-packages.sh "$FEED" "$VERSION"
@@ -137,6 +139,7 @@ cp -R tools/ShellPackageConsumer/. "$CONSUMER_DIR/"
 cp -R tools/ShellPackageConsumer/. "$PROBE_DIR/"
 cp -R tools/CorePackageConsumer/. "$CORE_CONSUMER_DIR/"
 cp -R tools/ConsoleBridgePackageConsumer/. "$CONSOLE_CONSUMER_DIR/"
+cp -R tools/TestingPackageConsumer/. "$TESTING_CONSUMER_DIR/"
 
 NATIVE_FEED="$(to_native_path "$FEED")"
 cat > "$CONSUMER_DIR/nuget.config" <<NUGET_CONFIG
@@ -152,6 +155,7 @@ NUGET_CONFIG
 cp "$CONSUMER_DIR/nuget.config" "$PROBE_DIR/nuget.config"
 cp "$CONSUMER_DIR/nuget.config" "$CORE_CONSUMER_DIR/nuget.config"
 cp "$CONSUMER_DIR/nuget.config" "$CONSOLE_CONSUMER_DIR/nuget.config"
+cp "$CONSUMER_DIR/nuget.config" "$TESTING_CONSUMER_DIR/nuget.config"
 
 grep -q "<ProjectReference" "$CONSUMER_DIR/OrigoShellPackageConsumer.csproj" \
     && FAIL "consumer fixture must not contain a ProjectReference."
@@ -159,6 +163,8 @@ grep -q "<ProjectReference" "$CORE_CONSUMER_DIR/OrigoCorePackageConsumer.csproj"
     && FAIL "Core-only consumer fixture must not contain a ProjectReference."
 grep -q "<ProjectReference" "$CONSOLE_CONSUMER_DIR/OrigoConsoleBridgePackageConsumer.csproj" \
     && FAIL "ConsoleBridge consumer fixture must not contain a ProjectReference."
+grep -q "<ProjectReference" "$TESTING_CONSUMER_DIR/OrigoTestingPackageConsumer.csproj" \
+    && FAIL "Testing consumer fixture must not contain a ProjectReference."
 
 # The local feed must be the only source of Origo packages. An ambient global
 # package cache can contain the same package id/version from an earlier build,
@@ -273,7 +279,7 @@ for package in Origo.Core Origo.Core.Contracts; do
     grep -Fq "\"$package/" "$CORE_ASSETS" \
         || FAIL "Core-only consumer restore did not resolve $package."
 done
-for package in Origo.GodotAdapter Origo.ConsoleBridge GodotSharp; do
+for package in Origo.GodotAdapter Origo.ConsoleBridge Origo.Testing GodotSharp; do
     if grep -Fq "\"$package/" "$CORE_ASSETS"; then
         FAIL "Core-only consumer unexpectedly resolved $package."
     fi
@@ -335,6 +341,59 @@ fi
 if ! grep -q "CS0122" <<<"$CORE_PROBE_OUTPUT"; then
     echo "$CORE_PROBE_OUTPUT" | tail -20
     FAIL "Core-only kernel leak probe failed without the expected CS0122 diagnostic (kernel assembly present but internal)."
+fi
+
+# Testing package fixture: references only Origo.Testing and exercises
+# OrigoTestHost end-to-end without Godot, ConsoleBridge, or xUnit dependencies.
+(cd "$TESTING_CONSUMER_DIR" && dotnet restore OrigoTestingPackageConsumer.csproj \
+    -p:OrigoShellPackageVersion="$VERSION" >/dev/null)
+
+TESTING_ASSETS=$(find_first_file "$TESTING_CONSUMER_DIR" -path "*/obj/project.assets.json")
+[[ -n "$TESTING_ASSETS" ]] || FAIL "Testing consumer restore did not produce project.assets.json."
+assert_assets_use_isolated_cache "$TESTING_ASSETS" "$NUGET_PACKAGES" "Testing consumer restore"
+for package in Origo.Testing Origo.Core Origo.Core.Contracts; do
+    grep -Fq "\"$package/" "$TESTING_ASSETS" \
+        || FAIL "Testing consumer restore did not resolve $package."
+done
+for package in Origo.GodotAdapter Origo.ConsoleBridge GodotSharp xunit; do
+    if grep -Fqi "\"$package" "$TESTING_ASSETS"; then
+        FAIL "Testing consumer unexpectedly resolved $package."
+    fi
+done
+
+(cd "$TESTING_CONSUMER_DIR" && dotnet build OrigoTestingPackageConsumer.csproj \
+    --no-restore --configuration Release -warnaserror \
+    -p:OrigoShellPackageVersion="$VERSION" >/dev/null)
+
+set +e
+TESTING_STARTUP_OUTPUT=$(cd "$TESTING_CONSUMER_DIR" && dotnet run \
+    --project OrigoTestingPackageConsumer.csproj \
+    --configuration Release --no-build --no-restore 2>&1)
+TESTING_EXIT=$?
+set -e
+if [[ $TESTING_EXIT -ne 0 ]]; then
+    echo "$TESTING_STARTUP_OUTPUT" | tail -30
+    FAIL "Testing consumer exited with $TESTING_EXIT."
+fi
+if ! grep -q "TESTING_PACKAGE_CONSUMER_OK" <<<"$TESTING_STARTUP_OUTPUT"; then
+    echo "$TESTING_STARTUP_OUTPUT" | tail -30
+    FAIL "Testing consumer did not print TESTING_PACKAGE_CONSUMER_OK."
+fi
+echo "$TESTING_STARTUP_OUTPUT" | grep "TESTING_PACKAGE_CONSUMER_OK"
+
+cp "$TESTING_CONSUMER_DIR/KernelLeakProbe.cs.template" "$TESTING_CONSUMER_DIR/KernelLeakProbe.cs"
+set +e
+TESTING_PROBE_OUTPUT=$(cd "$TESTING_CONSUMER_DIR" && dotnet build OrigoTestingPackageConsumer.csproj \
+    --no-restore --configuration Release -warnaserror \
+    -p:OrigoShellPackageVersion="$VERSION" 2>&1)
+TESTING_PROBE_EXIT=$?
+set -e
+if [[ $TESTING_PROBE_EXIT -eq 0 ]]; then
+    FAIL "Testing kernel leak probe unexpectedly succeeded; kernel compile assets leaked through Origo.Testing."
+fi
+if ! grep -q "CS0122" <<<"$TESTING_PROBE_OUTPUT"; then
+    echo "$TESTING_PROBE_OUTPUT" | tail -20
+    FAIL "Testing kernel leak probe failed without the expected CS0122 diagnostic (kernel assembly present but internal)."
 fi
 
 GODOT_BIN=$(bash scripts/bash/download-godot.sh)

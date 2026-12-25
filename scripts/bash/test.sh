@@ -22,7 +22,7 @@ print_coverage_banner() {
   echo "══════════════════════════════════════════════════════════════════════"
   echo " Origo LINE COVERAGE GATES (enforced in CI and local runs)"
   echo " ────────────────────────────────────────────────────────────────────"
-  echo " • Tool: Coverlet (coverlet.msbuild) on the five measured test projects"
+  echo " • Tool: Coverlet (coverlet.msbuild) on the six measured test projects"
   echo " • Measured-project configuration (CollectCoverage/Threshold/Include) is pinned below"
   echo " • Unified threshold: >= 90% line coverage across the measured projects"
   echo " • If coverage is below threshold, 'dotnet test' fails with a Coverlet error."
@@ -47,6 +47,7 @@ MEASURED_COVERAGE_PROJECTS=(
   "Origo.Core.Tests/Origo.Core.Tests.csproj|<Include>[Origo.Core]*,[Origo.Core.Contracts]*,[Origo.Core.Kernel]*</Include>|<ExcludeByFile>**/Runtime/OrigoAutoInitializer.cs,**/*.g.cs</ExcludeByFile>"
   "Origo.GodotAdapter.Tests/Origo.GodotAdapter.Tests.csproj|<Include>[Origo.GodotAdapter]*</Include>|<ExcludeByFile>**/Godot.SourceGenerators/**,**/Snd/GodotSndManager.cs,**/Snd/GodotSndEntity.cs,**/Snd/GodotNodeHandle.cs,**/Snd/GodotPackedSceneNodeFactory.cs,**/FileSystem/GodotFileOperations.cs,**/FileSystem/GodotDirectoryOperations.cs,**/FileSystem/GodotFileSystem.cs,**/Bootstrap/OrigoAutoHost.cs,**/Bootstrap/OrigoDefaultEntry.cs,**/Bootstrap/OrigoDefaultEntry.Bootstrap.cs,**/Console/CameraViewCommandHandler.cs</ExcludeByFile>"
   "Origo.ConsoleBridge.Tests/Origo.ConsoleBridge.Tests.csproj|<Include>[Origo.ConsoleBridge]*</Include>|"
+  "Origo.Testing.Tests/Origo.Testing.Tests.csproj|<Include>[Origo.Testing]*</Include>|"
   "Origo.SourceGeneration.Tests/Origo.SourceGeneration.Tests.csproj|<Include>[Origo.SourceGeneration]*</Include>|"
   "tools/ApiInventoryTool.Tests/ApiInventoryTool.Tests.csproj|<Include>[ApiInventoryTool]*</Include>|"
 )

@@ -29,6 +29,7 @@ expected = {
     "Origo.Core",
     "Origo.GodotAdapter",
     "Origo.ConsoleBridge",
+    "Origo.Testing",
 }
 failures = []
 
@@ -94,6 +95,7 @@ pairing = {
     "Origo.ConsoleBridge": {"Origo.Core.Contracts": version},
     "Origo.Core": {"Origo.Core.Contracts": version},
     "Origo.GodotAdapter": {"Origo.Core": version, "GodotSharp": godot_sdk_version},
+    "Origo.Testing": {"Origo.Core": version},
 }
 # Mirror NuGet.LibraryModel.LibraryIncludeFlags / LibraryIncludeFlagUtils.GetFlags:
 # 7 bits (Runtime, Compile, Build, Native, ContentFiles, Analyzers, BuildTransitive);
@@ -179,6 +181,7 @@ expected_origo_dependencies = {
     "Origo.Core": {"Origo.Core.Contracts"},
     "Origo.GodotAdapter": {"Origo.Core"},
     "Origo.ConsoleBridge": {"Origo.Core.Contracts"},
+    "Origo.Testing": {"Origo.Core"},
 }
 for package_id, expected_deps in expected_origo_dependencies.items():
     if package_id not in packages:
@@ -217,7 +220,7 @@ if "Origo.Core.Contracts" in packages:
             failures.append("Origo.Core.Contracts is missing analyzers/dotnet/cs/Origo.SourceGeneration.dll")
 
 kernel_members = {}
-for shell_package in ("Origo.Core", "Origo.GodotAdapter", "Origo.ConsoleBridge"):
+for shell_package in ("Origo.Core", "Origo.GodotAdapter", "Origo.ConsoleBridge", "Origo.Testing"):
     if shell_package not in packages:
         continue
     with zipfile.ZipFile(packages[shell_package][0]) as package:
@@ -228,7 +231,7 @@ for shell_package in ("Origo.Core", "Origo.GodotAdapter", "Origo.ConsoleBridge")
 core_kernel = kernel_members.get("Origo.Core", [])
 if "Origo.Core" in packages and not any(n.startswith("lib/") and n.count("/") >= 2 for n in core_kernel):
     failures.append("Origo.Core: kernel implementation assembly is not embedded in lib/.")
-for shell_package in ("Origo.GodotAdapter", "Origo.ConsoleBridge"):
+for shell_package in ("Origo.GodotAdapter", "Origo.ConsoleBridge", "Origo.Testing"):
     if kernel_members.get(shell_package):
         failures.append(
             f"{shell_package}: kernel implementation assembly embedded: "

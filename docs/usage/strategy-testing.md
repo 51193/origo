@@ -5,7 +5,14 @@
 
 ## Overview
 
-`StrategyTestScenario` is a repository test-support facility for strategy isolation testing (`Origo.Core.Tests/TestSupport`). It is not part of the published shell packages, so external package consumers should test their strategies through their own test harness or the package-consumer integration path described in [Shell Package Consumer](shell-package-consumer.md). Within this repository, it tests all lifecycle behaviors of a single strategy without starting a full runtime.
+External package consumers should install the published [`Origo.Testing`](../Origo.Testing/README.md)
+package (`OrigoTestHost`, `OrigoTestHostBuilder`, `InMemoryFileSystem`, `TestLogger`,
+`TestConsoleInput`, and `TestConsoleOutput`) to run deterministic, disk-free strategy,
+persistence, template, and console tests strictly through the public shell API.
+
+Within this repository, `StrategyTestScenario` (`Origo.Core.Tests/TestSupport`) is an
+additional internal white-box facility for testing single-strategy lifecycle hooks in
+isolation without starting a full runtime.
 
 ## EntityStrategy Testing
 
