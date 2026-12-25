@@ -2,9 +2,10 @@
 
 > [↑ Back to Usage Documentation](README.md)
 
-What Origo provides, by capability area. The framework goal is an RPG
-Maker-style division of labour: describe game content and scenes, and let the
-framework own orchestration and persistence.
+What Origo provides, by capability area. Origo focuses on runtime kernel
+ownership: game code describes state, scenes, and stateless strategies while
+the kernel owns deterministic frame orchestration, sessions, strict
+persistence, and console observability.
 
 The [Evolution Demo](../../samples/EvolutionDemo/Origo.EvolutionDemo/README.md) is the
 reference consumer; its runtime needs are confirmed against this list,

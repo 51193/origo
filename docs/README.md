@@ -1,9 +1,9 @@
 # Origo Manual
 
-This is the entry point to the Origo documentation. Origo is a lightweight,
-engine-agnostic C# game framework whose goal is an RPG Maker-style workflow:
-define game content and scenes, and let the framework own orchestration and
-persistence.
+This is the entry point to the Origo documentation. Origo is a deterministic,
+persistence-first, engine-agnostic C# game runtime kernel: define game state,
+scenes, and stateless strategies, and let the kernel own orchestration,
+sessions, persistence, and runtime observability.
 
 ## Choose a path
 
