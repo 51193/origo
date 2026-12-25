@@ -54,7 +54,7 @@ internal sealed class SaveFileHandle
         // user://). Normalize both sides before the prefix check so a Windows
         // host's backslash paths are not silently treated as "not under the
         // save root" (which would embed the absolute path in a snapshot).
-        var normalizedFull = NormalizeSeparators(fullPath);
+        var normalizedFull = SavePathLayout.NormalizeSeparatorsAndScheme(fullPath);
         var baseDir = NormalizeRoot(SaveRootPath);
         var basePrefix = baseDir.EndsWith("://", StringComparison.Ordinal)
             ? baseDir
@@ -63,7 +63,7 @@ internal sealed class SaveFileHandle
         // case-insensitive; a configured root's casing need not match the
         // enumerator's casing. Other roots (including scheme roots used on
         // Linux/macOS) stay ordinal so a genuinely different path is rejected.
-        var comparison = IsDriveOrUncRoot(baseDir)
+        var comparison = SavePathLayout.IsDriveOrUncRoot(baseDir)
             ? StringComparison.OrdinalIgnoreCase
             : StringComparison.Ordinal;
 
@@ -82,32 +82,12 @@ internal sealed class SaveFileHandle
             "Snapshot enumeration must only return paths below the configured save root.");
     }
 
-    private static bool IsDriveOrUncRoot(string path) =>
-        path.StartsWith("//", StringComparison.Ordinal)
-        || (path.Length >= 2 && char.IsAsciiLetter(path[0]) && path[1] == ':');
-
     private static string NormalizeRoot(string path)
     {
-        var normalized = NormalizeSeparators(path);
+        var normalized = SavePathLayout.NormalizeSeparatorsAndScheme(path);
         return normalized.EndsWith("://", StringComparison.Ordinal)
             ? normalized
             : normalized.TrimEnd('/');
-    }
-
-    private static string NormalizeSeparators(string path)
-    {
-        var normalized = path.Replace('\\', '/');
-        var schemeIndex = normalized.IndexOf("://", StringComparison.Ordinal);
-        if (schemeIndex < 0)
-            return normalized;
-
-        // Godot's directory enumerator adds a third slash when the root is an
-        // exact scheme root ("user://" + "/" + file); collapse extra leading
-        // slashes after the scheme so both the combine path and the enumerated
-        // path compare as "user://current/...".
-        var schemeRoot = normalized[..(schemeIndex + 3)];
-        var rest = normalized[(schemeIndex + 3)..].TrimStart('/');
-        return rest.Length == 0 ? schemeRoot : $"{schemeRoot}{rest}";
     }
 
     public static string GetLeafDirectoryName(string path)

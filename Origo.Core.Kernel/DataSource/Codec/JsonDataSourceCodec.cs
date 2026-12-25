@@ -23,7 +23,7 @@ internal sealed class JsonDataSourceCodec(bool writeIndented = true) : IDataSour
         WriteNode(writer, node, []);
         writer.Flush();
 
-        return Encoding.UTF8.GetString(stream.ToArray());
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
     }
 
     private static DataSourceNode ExpandOneLevel(string rawText)
