@@ -76,18 +76,18 @@ internal static class InventoryComparer
         var baselineAssemblies = baseline.Assemblies.ToDictionary(a => a.Name, StringComparer.Ordinal);
         var currentAssemblies = current.Assemblies.ToDictionary(a => a.Name, StringComparer.Ordinal);
 
-        foreach (var name in baselineAssemblies.Keys.Except(currentAssemblies.Keys, StringComparer.Ordinal).Order())
+        foreach (var name in baselineAssemblies.Keys.Except(currentAssemblies.Keys, StringComparer.Ordinal).Order(StringComparer.Ordinal))
             changes.Add($"assembly removed: {name}");
-        foreach (var name in currentAssemblies.Keys.Except(baselineAssemblies.Keys, StringComparer.Ordinal).Order())
+        foreach (var name in currentAssemblies.Keys.Except(baselineAssemblies.Keys, StringComparer.Ordinal).Order(StringComparer.Ordinal))
             changes.Add($"assembly added: {name}");
 
-        foreach (var name in baselineAssemblies.Keys.Intersect(currentAssemblies.Keys, StringComparer.Ordinal).Order())
+        foreach (var name in baselineAssemblies.Keys.Intersect(currentAssemblies.Keys, StringComparer.Ordinal).Order(StringComparer.Ordinal))
         {
             var before = baselineAssemblies[name].Api.ToHashSet(StringComparer.Ordinal);
             var after = currentAssemblies[name].Api.ToHashSet(StringComparer.Ordinal);
-            foreach (var line in before.Except(after, StringComparer.Ordinal).Order())
+            foreach (var line in before.Except(after, StringComparer.Ordinal).Order(StringComparer.Ordinal))
                 changes.Add($"{name}: removed or changed API: {line}");
-            foreach (var line in after.Except(before, StringComparer.Ordinal).Order())
+            foreach (var line in after.Except(before, StringComparer.Ordinal).Order(StringComparer.Ordinal))
                 changes.Add($"{name}: added API: {line}");
         }
 

@@ -38,8 +38,8 @@ public sealed class ConsoleBridgeServer : IDisposable
     private readonly CancellationTokenSource _cts = new();
 
     private TcpListener? _listener;
-    private int _outputSendTimeoutMs = 500;
-    private int _maxInputLineLength = 65536;
+    private int _outputSendTimeoutMs;
+    private int _maxInputLineLength;
     private long _outputSubId;
     private int _started;
     private int _droppedLineCount;
@@ -162,6 +162,12 @@ public sealed class ConsoleBridgeServer : IDisposable
         listener?.Dispose();
         if (outputSubId != 0)
             _output.Unsubscribe(outputSubId);
+
+        lock (_writerLock)
+        {
+            _pendingOutput.Clear();
+            _droppedLineCount = 0;
+        }
 
         // Only dispose the CTS once the accept loop has actually stopped.
         // Disposing it while the loop is still running makes the task
@@ -343,54 +349,9 @@ public sealed class ConsoleBridgeServer : IDisposable
         }
     }
 
-    private async Task<string?> ReadLineBoundedAsync(StreamReader reader, CancellationToken ct)
-    {
-        var builder = new StringBuilder();
-        var one = new char[1];
-        while (true)
-        {
-            var read = await reader.ReadAsync(one.AsMemory(0, 1), ct).ConfigureAwait(false);
-            if (read == 0)
-            {
-                if (builder.Length > 0)
-                {
-                    // Commands are framed by CR/LF, so a line is dispatched only
-                    // after its terminator. Dropping the unterminated remainder
-                    // keeps a half-sent command (client crash, Ctrl-D before
-                    // Enter, truncated write) from executing as if submitted.
-                    _logger.Log(LogLevel.Warning, nameof(ConsoleBridgeServer),
-                        new LogMessageBuilder()
-                            .AddContext("discardedCharacters", builder.Length)
-                            .Build("Console input connection closed with an unterminated line; discarding it instead of executing it."));
-                }
-
-                return null;
-            }
-
-            var ch = one[0];
-            if (ch == '\r' || ch == '\n')
-                // A lone CR must dispatch immediately; Peek would block on a
-                // TCP stream until another byte arrives. With CRLF the LF is
-                // read as an empty line on the next call and ignored by the
-                // input buffer.
-                return builder.ToString();
-
-            if (builder.Length >= _maxInputLineLength)
-            {
-                _logger.Log(LogLevel.Warning, nameof(ConsoleBridgeServer),
-                    new LogMessageBuilder().Build(
-                        $"Console input line exceeded the configured {_maxInputLineLength}-character limit; closing the connection."));
-                return null;
-            }
-
-            builder.Append(ch);
-        }
-    }
-
     private async Task HandleConnectionAsync(TcpClient client, CancellationToken ct)
     {
         NetworkStream? stream = null;
-        StreamReader? reader = null;
         StreamWriter? writer = null;
         Channel<byte>? outputSignal = null;
         CancellationTokenSource? connCts = null;
@@ -403,11 +364,7 @@ public sealed class ConsoleBridgeServer : IDisposable
             // connection is detached so the single slot is freed.
             client.Client.SendTimeout = _outputSendTimeoutMs;
             stream = client.GetStream();
-            // Disable BOM auto-detection on the reader so Telnet IAC negotiation
-            // bytes (such as 0xFF 0xFE = IAC DONT) cannot switch the stream to
-            // UTF-16LE, and emit UTF-8 without a BOM on the writer.
-            reader = new StreamReader(stream, _utf8NoBom, detectEncodingFromByteOrderMarks: false,
-                bufferSize: 1024, leaveOpen: true);
+            var lineReader = new ConnectionLineReader(stream, _maxInputLineLength, _logger);
             writer = new StreamWriter(stream, _utf8NoBom,
                 bufferSize: 1024, leaveOpen: true)
             {
@@ -533,7 +490,7 @@ public sealed class ConsoleBridgeServer : IDisposable
                 string? line;
                 try
                 {
-                    line = await ReadLineBoundedAsync(reader, connCt).ConfigureAwait(false);
+                    line = await lineReader.ReadLineAsync(connCt).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)
                 {
@@ -623,7 +580,6 @@ public sealed class ConsoleBridgeServer : IDisposable
                     // Expected when tearing down an already-detached or reset peer.
                 }
 
-                reader?.Dispose();
                 stream?.Dispose();
                 client.Close();
             }
@@ -775,5 +731,153 @@ public sealed class ConsoleBridgeServer : IDisposable
     private bool IsDisposeRequested()
     {
         return Volatile.Read(ref _disposeRequested) != 0;
+    }
+
+    private enum TelnetState
+    {
+        Data,
+        Iac,
+        Option,
+        Subnegotiation,
+        SubnegotiationIac
+    }
+
+    /// <summary>
+    ///     Reads CR/LF-framed UTF-8 lines from a TCP stream while stripping RFC 854
+    ///     Telnet IAC negotiation sequences (WILL/WONT/DO/DONT, SB..SE, and 2-byte
+    ///     commands) so standard telnet clients do not corrupt the first command.
+    /// </summary>
+    private sealed class ConnectionLineReader(NetworkStream stream, int maxLineLength, ILogger logger)
+    {
+        private readonly byte[] _buffer = new byte[256];
+        private readonly char[] _charBuffer = new char[2];
+        private readonly Decoder _decoder = _utf8NoBom.GetDecoder();
+        private int _offset;
+        private int _count;
+        private TelnetState _telnetState = TelnetState.Data;
+        private int _subnegotiationBytes;
+
+        public async Task<string?> ReadLineAsync(CancellationToken ct)
+        {
+            var builder = new StringBuilder();
+            while (true)
+            {
+                if (_offset >= _count)
+                {
+                    _count = await stream.ReadAsync(_buffer.AsMemory(), ct).ConfigureAwait(false);
+                    _offset = 0;
+                    if (_count == 0)
+                    {
+                        if (builder.Length > 0)
+                        {
+                            // Commands are framed by CR/LF, so a line is dispatched only
+                            // after its terminator. Dropping the unterminated remainder
+                            // keeps a half-sent command from executing as if submitted.
+                            logger.Log(LogLevel.Warning, nameof(ConsoleBridgeServer),
+                                new LogMessageBuilder()
+                                    .AddContext("discardedCharacters", builder.Length)
+                                    .Build("Console input connection closed with an unterminated line; discarding it instead of executing it."));
+                        }
+
+                        return null;
+                    }
+                }
+
+                while (_offset < _count)
+                {
+                    var b = _buffer[_offset++];
+                    if (ConsumeTelnetByte(b, out var exceededLimit))
+                    {
+                        if (exceededLimit)
+                        {
+                            logger.Log(LogLevel.Warning, nameof(ConsoleBridgeServer),
+                                new LogMessageBuilder().Build(
+                                    $"Telnet subnegotiation exceeded the configured {maxLineLength}-byte limit; closing the connection."));
+                            return null;
+                        }
+
+                        continue;
+                    }
+
+                    var charCount = _decoder.GetChars(_buffer.AsSpan(_offset - 1, 1), _charBuffer, flush: false);
+                    for (var i = 0; i < charCount; i++)
+                    {
+                        var ch = _charBuffer[i];
+                        if (ch == '\r' || ch == '\n')
+                            // A lone CR must dispatch immediately; with CRLF the LF is
+                            // read as an empty line on the next call and ignored.
+                            return builder.ToString();
+
+                        if (builder.Length >= maxLineLength)
+                        {
+                            logger.Log(LogLevel.Warning, nameof(ConsoleBridgeServer),
+                                new LogMessageBuilder().Build(
+                                    $"Console input line exceeded the configured {maxLineLength}-character limit; closing the connection."));
+                            return null;
+                        }
+
+                        builder.Append(ch);
+                    }
+                }
+            }
+        }
+
+        private bool ConsumeTelnetByte(byte b, out bool exceededLimit)
+        {
+            exceededLimit = false;
+            switch (_telnetState)
+            {
+                case TelnetState.Data:
+                    if (b == 0xFF)
+                    {
+                        _telnetState = TelnetState.Iac;
+                        return true;
+                    }
+                    return false;
+
+                case TelnetState.Iac:
+                    if (b is 0xFB or 0xFC or 0xFD or 0xFE)
+                        _telnetState = TelnetState.Option;
+                    else if (b == 0xFA)
+                    {
+                        _telnetState = TelnetState.Subnegotiation;
+                        _subnegotiationBytes = 0;
+                    }
+                    else
+                        _telnetState = TelnetState.Data;
+                    return true;
+
+                case TelnetState.Option:
+                    _telnetState = TelnetState.Data;
+                    return true;
+
+                case TelnetState.Subnegotiation:
+                    if (b == 0xFF)
+                        _telnetState = TelnetState.SubnegotiationIac;
+                    else if (++_subnegotiationBytes > maxLineLength)
+                        exceededLimit = true;
+                    return true;
+
+                case TelnetState.SubnegotiationIac:
+                    if (b == 0xF0)
+                    {
+                        _telnetState = TelnetState.Data;
+                    }
+                    else
+                    {
+                        // RFC 854 escapes literal 0xFF inside SB..SE as IAC IAC;
+                        // transition back to Subnegotiation and count the byte so
+                        // repeated 0xFF cannot bypass the subnegotiation limit.
+                        _telnetState = TelnetState.Subnegotiation;
+                        if (++_subnegotiationBytes > maxLineLength)
+                            exceededLimit = true;
+                    }
+                    return true;
+
+                default:
+                    _telnetState = TelnetState.Data;
+                    return false;
+            }
+        }
     }
 }

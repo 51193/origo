@@ -369,6 +369,10 @@ if ! grep -q "CONTENT_CONSUMER_OK" <<<"$STARTUP_OUTPUT"; then
     echo "$STARTUP_OUTPUT" | tail -30
     FAIL "consumer startup did not exercise the Content facet."
 fi
+if grep -Eq 'ObjectDB instances were leaked|ObjectDB instances? leaked at exit|resources still in use at exit|RID allocations.*were leaked at exit|[0-9]+ RIDs? of type .* (was|were) leaked|Leaked unsafe reference to (deleted )?object' <<<"$STARTUP_OUTPUT"; then
+    echo "$STARTUP_OUTPUT" | grep -E -A10 'ObjectDB|resources still in use|RID allocations|RIDs? of type|Leaked instance|Leaked unsafe reference' >&2 || true
+    FAIL "consumer startup reported leaked Godot ObjectDB/resource/RID instances."
+fi
 
 echo "$STARTUP_OUTPUT" | grep "DEMO_CONSUMER_OK"
 echo "$STARTUP_OUTPUT" | grep "CONTENT_CONSUMER_OK"

@@ -217,12 +217,14 @@ history. Sample gameplay/balance notes live under `samples/<Demo>/Docs/`.
     and frame-thread output blocking races (offloading live socket writes from
     `OnConsoleOutput` to a per-connection background writer), disabled
     `ReuseAddress` on Windows, bounded wake-connect timeouts,
-    used UTF-8 without BOM, replayed backlog without blocking publishers
-    (re-queuing unsent lines in FIFO order, checking cancellation per line, and
-    disconnecting slow clients on replay-budget abort), and reset `ActualPort`
-    on rollback/dispose.
+    used UTF-8 without BOM, stripped RFC 854 Telnet IAC negotiation bytes on
+    input, replayed backlog without blocking publishers (re-queuing unsent lines
+    in FIFO order, checking cancellation per line, and disconnecting slow
+    clients on replay-budget abort), cleared pending output on dispose, and
+    reset `ActualPort` on rollback/dispose.
   - Fixed Godot entity dual-identity so strategies and scene hosts share the
-    same entity identity, isolated strategy release from entity teardown during
+    same entity identity, guarded adapter console command handlers against
+    freed `GodotSndEntity` nodes (`GodotObject.IsInstanceValid`), isolated strategy release from entity teardown during
     partial load rollback, handled `NotificationWMCloseRequest` in
     `OrigoDefaultEntry` (respecting `AutoAcceptQuit`), guarded `OrigoAutoHost`
     double-ready, validated Godot node handles on construction and

@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
+using Godot;
 using Origo.Core.Abstractions.Console;
 using Origo.Core.Abstractions.Runtime;
 using Origo.Core.Runtime.Console;
@@ -54,6 +55,13 @@ public abstract class CommandHandlerBase : ConsoleCommandHandlerBase
         {
             godotEntity = null;
             errorMessage = $"Entity '{entityName}' is not a Godot entity.";
+            return false;
+        }
+
+        if (!GodotObject.IsInstanceValid(resolved))
+        {
+            godotEntity = null;
+            errorMessage = $"Entity '{entityName}' node is no longer valid.";
             return false;
         }
 

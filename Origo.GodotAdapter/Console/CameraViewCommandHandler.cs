@@ -67,7 +67,7 @@ internal sealed class CameraViewCommandHandler(IOrigoRuntime runtime) : CommandH
 
         foreach (var entity in entities)
         {
-            if (entity is not GodotSndEntity godotEntity)
+            if (entity is not GodotSndEntity godotEntity || !GodotObject.IsInstanceValid(godotEntity))
                 continue;
 
             godotEntityCount++;
