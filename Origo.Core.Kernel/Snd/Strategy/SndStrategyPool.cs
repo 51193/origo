@@ -246,6 +246,9 @@ internal sealed class SndStrategyPool
 
     private static bool IsDeeplyImmutableType(Type type, HashSet<Type> visiting)
     {
+        if (type == typeof(nint) || type == typeof(nuint))
+            return false;
+
         if (type.IsPrimitive || type.IsEnum)
             return true;
 

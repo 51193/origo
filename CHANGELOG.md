@@ -191,8 +191,10 @@ history. Sample gameplay/balance notes live under `samples/<Demo>/Docs/`.
     `SceneAccess` against disposed sessions, released remaining observer
     topology bindings on `RemoveAllEntities()`, aggregated multiple
     `StateMachineContainer` dispose failures, forwarded the adapter logger to
-    `ConsoleOutputChannel`, and prevented failed bootstrap
-    followed by manual entry load from marking `IsBootstrapCompleted`.
+    `ConsoleOutputChannel`, rejected `nint`/`nuint` fields in
+    `SndStrategyPool.ValidateStrategyType`, scoped generated adapter `TypedData`
+    registration helpers to `Origo.Core.Snd.Metadata`, and prevented failed
+    bootstrap followed by manual entry load from marking `IsBootstrapCompleted`.
   - Hardened save/load orchestration and storage: pre-validated save payloads
     (metadata presence, scene aliases, registered strategy/observer/state-machine
     indices, observer target names, topology tokens, blank keys, and null

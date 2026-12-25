@@ -15,7 +15,8 @@ public sealed partial class TypedDataGenerator
         sb.AppendLine();
         sb.AppendLine("using System;");
         sb.AppendLine("using System.Runtime.CompilerServices;");
-        sb.AppendLine("using Origo.Core.Snd.Metadata;");
+        sb.AppendLine();
+        sb.AppendLine("namespace Origo.Core.Snd.Metadata;");
         sb.AppendLine();
 
         GenerateAdapterExtensionMethods(sb, types);
