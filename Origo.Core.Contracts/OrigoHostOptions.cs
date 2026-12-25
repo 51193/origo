@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using Origo.Core.Abstractions.Console;
 using Origo.Core.Abstractions.FileSystem;
 using Origo.Core.Abstractions.Logging;
@@ -43,6 +44,13 @@ public sealed class OrigoHostOptions
 
     /// <summary>Optional assembly simple-name prefixes skipped during strategy discovery.</summary>
     public IReadOnlyList<string>? DiscoverySkipPrefixes { get; init; }
+
+    /// <summary>
+    ///     Optional additional assemblies guaranteed to be scanned during
+    ///     automatic strategy discovery even if not yet loaded into the
+    ///     <see cref="AppDomain" /> or matched by a skip prefix.
+    /// </summary>
+    public IReadOnlyList<Assembly>? AdditionalDiscoveryAssemblies { get; init; }
 
     /// <summary>Optional scene alias mapping file path.</summary>
     public string? SceneAliasMapPath { get; init; }

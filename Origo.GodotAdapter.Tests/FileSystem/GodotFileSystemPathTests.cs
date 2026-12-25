@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Reflection;
 using Origo.GodotAdapter.FileSystem;
 using Xunit;
 
@@ -8,19 +7,11 @@ namespace Origo.GodotAdapter.Tests;
 
 public class GodotFileSystemPathTests
 {
-    private static readonly MethodInfo _canonicalizePathMethod =
-        typeof(GodotFileOperations).GetMethod("CanonicalizePath", BindingFlags.NonPublic | BindingFlags.Static)
-        ?? throw new InvalidOperationException("GodotFileOperations.CanonicalizePath not found.");
-
-    private static readonly MethodInfo _areSameCaseInsensitiveFileMethod =
-        typeof(GodotFileOperations).GetMethod("AreSameCaseInsensitiveFile", BindingFlags.NonPublic | BindingFlags.Static)
-        ?? throw new InvalidOperationException("GodotFileOperations.AreSameCaseInsensitiveFile not found.");
-
     private static string InvokeCanonicalizePath(string path) =>
-        (string)_canonicalizePathMethod.Invoke(null, [path])!;
+        GodotPathCanonicalizer.CanonicalizePath(path);
 
     private static bool InvokeAreSameCaseInsensitiveFile(string canonSrc, string canonDst) =>
-        (bool)_areSameCaseInsensitiveFileMethod.Invoke(null, [canonSrc, canonDst])!;
+        GodotPathCanonicalizer.AreSameCaseInsensitiveFile(canonSrc, canonDst);
 
     [Fact]
     public void GodotFileSystem_CombinePath_UsesHelperRules()

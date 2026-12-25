@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Reflection;
 using Godot;
 using Origo.Core.Abstractions.Runtime;
 using Origo.Core.DataSource;
@@ -112,6 +114,15 @@ public partial class OrigoDefaultEntry : OrigoAutoHost
 
         base._ExitTree();
     }
+
+    /// <summary>
+    ///     Returns additional assemblies that must be scanned during automatic
+    ///     strategy discovery even if the CLR has not loaded them into the
+    ///     current <see cref="AppDomain" /> yet (for example, a separate pure-C#
+    ///     gameplay logic assembly). Override in subclasses instead of touching
+    ///     strategy types imperatively in <see cref="_Ready" />.
+    /// </summary>
+    protected virtual IEnumerable<Assembly> GetAdditionalDiscoveryAssemblies() => [];
 
     /// <summary>
     ///     Custom type converter registration hook. Called during

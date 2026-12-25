@@ -39,10 +39,26 @@ internal static class OrigoAutoInitializer
     public static int DiscoverAndRegisterStrategies(
         SndWorld world,
         ILogger logger,
-        IEnumerable<string>? additionalSkipPrefixes = null)
+        IEnumerable<string>? additionalSkipPrefixes = null,
+        IEnumerable<Assembly>? additionalAssemblies = null)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(logger);
+
+        List<Assembly>? validatedAdditional = null;
+        if (additionalAssemblies is not null)
+        {
+            validatedAdditional = [];
+            foreach (var assembly in additionalAssemblies)
+            {
+                if (assembly is null)
+                    throw new ArgumentException(
+                        "Additional discovery assemblies cannot contain null.",
+                        nameof(additionalAssemblies));
+                validatedAdditional.Add(assembly);
+            }
+        }
+
         var watch = Stopwatch.StartNew();
 
         var baseType = typeof(BaseStrategy);
@@ -53,13 +69,30 @@ internal static class OrigoAutoInitializer
             ? [.. _defaultSkipPrefixes, .. additionalSkipPrefixes]
             : _defaultSkipPrefixes;
 
+        var scannedAssemblies = new HashSet<Assembly>();
+        var scannedModuleIds = new HashSet<Guid>();
         foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
         {
             if (ShouldSkipAssembly(assembly, skipPrefixes))
                 continue;
 
+            if (!TryMarkScanned(assembly, scannedAssemblies, scannedModuleIds))
+                continue;
+
             var types = GetAssemblyTypes(assembly, logger);
             registered += RegisterStrategyTypes(types, baseType, pool, logger, watch);
+        }
+
+        if (validatedAdditional is not null)
+        {
+            foreach (var assembly in validatedAdditional)
+            {
+                if (!TryMarkScanned(assembly, scannedAssemblies, scannedModuleIds))
+                    continue;
+
+                var types = GetAssemblyTypes(assembly, logger);
+                registered += RegisterStrategyTypes(types, baseType, pool, logger, watch);
+            }
         }
 
         watch.Stop();
@@ -68,6 +101,18 @@ internal static class OrigoAutoInitializer
             .Build("Strategy auto-discovery complete."));
 
         return registered;
+    }
+
+    private static bool TryMarkScanned(
+        Assembly assembly,
+        HashSet<Assembly> scannedAssemblies,
+        HashSet<Guid> scannedModuleIds)
+    {
+        if (!scannedAssemblies.Add(assembly))
+            return false;
+
+        var mvid = assembly.ManifestModule.ModuleVersionId;
+        return mvid == Guid.Empty || scannedModuleIds.Add(mvid);
     }
 
     /// <summary>

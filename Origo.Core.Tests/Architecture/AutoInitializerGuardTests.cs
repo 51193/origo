@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
+using System.Reflection.Emit;
 using Origo.Core.Abstractions.Entity;
 using Origo.Core.Runtime;
 using Origo.Core.Snd;
@@ -113,6 +115,80 @@ public class AutoInitializerGuardTests
         var world = TestFactory.CreateSndWorld(logger: logger);
         var n = OrigoAutoInitializer.DiscoverAndRegisterStrategies(world, logger, ["Origo.Core.Tests"]);
         Assert.Equal(0, n);
+    }
+
+    [Fact]
+    public void DiscoverAndRegisterStrategies_AdditionalAssemblies_ScansDeduplicatesOverridesSkipAndFailsFastOnNull()
+    {
+        // Prefix with "System." so _defaultSkipPrefixes automatically skips this dynamic
+        // assembly in all other tests (zero AppDomain cross-test pollution).
+        var assemblyName = $"System.OrigoDynDisc_{Guid.NewGuid():N}";
+        var strategyIndex = $"dyn.strategy.{Guid.NewGuid():N}";
+        var dynAssembly = EmitStatelessStrategyAssembly(assemblyName, strategyIndex);
+
+        // 1. Default skip prefixes skip the dynamic assembly when additionalAssemblies is omitted.
+        var logger = new TestLogger();
+        var worldSkipped = TestFactory.CreateSndWorld(logger: logger);
+        var skippedCount = OrigoAutoInitializer.DiscoverAndRegisterStrategies(
+            worldSkipped, logger, ["Origo.Core.Tests"]);
+        Assert.Equal(0, skippedCount);
+        Assert.False(worldSkipped.StrategyPool.IsRegistered(strategyIndex));
+
+        // 2. Null element in additionalAssemblies fails fast BEFORE mutating StrategyPool.
+        var worldNull = TestFactory.CreateSndWorld(logger: logger);
+        Assert.Throws<ArgumentException>(() =>
+            OrigoAutoInitializer.DiscoverAndRegisterStrategies(
+                worldNull, logger, ["Origo.Core.Tests"], [dynAssembly, null!]));
+        Assert.False(worldNull.StrategyPool.IsRegistered(strategyIndex));
+
+        // 3. Passing [dynAssembly, dynAssembly] overrides skipPrefixes and deduplicates cleanly.
+        var worldAdditional = TestFactory.CreateSndWorld(logger: logger);
+        var additionalCount = OrigoAutoInitializer.DiscoverAndRegisterStrategies(
+            worldAdditional, logger, ["Origo.Core.Tests"], [dynAssembly, dynAssembly]);
+        Assert.Equal(1, additionalCount);
+        Assert.True(worldAdditional.StrategyPool.IsRegistered(strategyIndex));
+
+        // 4. Passing an already-loaded non-skipped assembly alongside dynAssembly does not double-register.
+        var worldNoDouble = TestFactory.CreateSndWorld(logger: logger);
+        var noDoubleCount = OrigoAutoInitializer.DiscoverAndRegisterStrategies(
+            worldNoDouble, logger, ["Origo.Core.Tests"], [typeof(Origo.Core.OrigoHost).Assembly, dynAssembly]);
+        Assert.Equal(1, noDoubleCount);
+        Assert.True(worldNoDouble.StrategyPool.IsRegistered(strategyIndex));
+
+        // 5. End-to-end OrigoHostOptions.AdditionalDiscoveryAssemblies -> Bootstrap() wiring.
+        var fs = new MemoryFileSystem();
+        fs.WriteAllText("entry.json",
+            "{ \"levels\": { \"main_menu\": { \"snd_scene\": \"main_menu.json\" } }, \"main_menu_level\": \"main_menu\" }",
+            overwrite: true);
+        fs.WriteAllText("main_menu.json", "[]", overwrite: true);
+        using var host = Origo.Core.OrigoHost.Create(new Origo.Core.OrigoHostOptions
+        {
+            Meta = new Origo.Core.OrigoMeta("Test", "0.1.0", "banner"),
+            FileSystem = fs,
+            AutoDiscoverStrategies = true,
+            DiscoverySkipPrefixes = ["Origo.Core.Tests"],
+            AdditionalDiscoveryAssemblies = [dynAssembly],
+        });
+        host.Bootstrap();
+        host.DriveFrame(0.016);
+        var entity = host.Runtime.SessionManager.ForegroundSession!.Spawn(
+            new SndMetaFluentBuilder("DynHostProbe").AddLifecycleStrategy(strategyIndex).Build());
+        Assert.NotNull(entity);
+    }
+
+    private static Assembly EmitStatelessStrategyAssembly(string assemblyName, string strategyIndex)
+    {
+        var asmBuilder = AssemblyBuilder.DefineDynamicAssembly(
+            new AssemblyName(assemblyName), AssemblyBuilderAccess.Run);
+        var modBuilder = asmBuilder.DefineDynamicModule("MainModule");
+        var typeBuilder = modBuilder.DefineType(
+            $"{assemblyName}.DynamicTestStrategy",
+            TypeAttributes.Public | TypeAttributes.Sealed | TypeAttributes.Class,
+            typeof(LifecycleStrategyBase));
+        var attrCtor = typeof(StrategyIndexAttribute).GetConstructor([typeof(string)])!;
+        typeBuilder.SetCustomAttribute(new CustomAttributeBuilder(attrCtor, [strategyIndex]));
+        typeBuilder.CreateType();
+        return asmBuilder;
     }
 
     [Fact]

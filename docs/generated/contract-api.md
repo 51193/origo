@@ -641,6 +641,7 @@ public string? SndTemplateMapPath { get; init; }
 public System.Action<Origo.Core.DataSource.DataSourceConverterRegistry>? ConfigureConverters { get; init; }
 public System.Action<Origo.Core.Serialization.TypeStringMapping, Origo.Core.DataSource.DataSourceConverterRegistry>? ConfigureStartupRegistry { get; init; }
 public System.Collections.Generic.IReadOnlyList<string>? DiscoverySkipPrefixes { get; init; }
+public System.Collections.Generic.IReadOnlyList<System.Reflection.Assembly>? AdditionalDiscoveryAssemblies { get; init; }
 ```
 
 ### `Origo.Core.OrigoMeta`
@@ -1138,6 +1139,7 @@ protected override bool InvokeGodotClassMethod(in Godot.NativeInterop.godot_stri
 protected override bool SetGodotClassPropertyValue(in Godot.NativeInterop.godot_string_name name, in Godot.NativeInterop.godot_variant value)
 protected override void RestoreGodotObjectData(Godot.Bridge.GodotSerializationInfo info)
 protected override void SaveGodotObjectData(Godot.Bridge.GodotSerializationInfo info)
+protected virtual System.Collections.Generic.IEnumerable<System.Reflection.Assembly> GetAdditionalDiscoveryAssemblies()
 protected virtual void ConfigureSaveMetadataContributors(Origo.Core.Snd.ISndContext context)
 protected virtual void ConfigureStrategies(Origo.Core.Abstractions.Runtime.ISndWorldAccess world)
 protected virtual void RegisterCustomConverters(Origo.Core.DataSource.DataSourceConverterRegistry registry)
