@@ -6,6 +6,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading;
+using System.Threading.Channels;
 using System.Threading.Tasks;
 using Origo.Core.Abstractions.Console;
 using Origo.Core.Abstractions.Logging;
@@ -42,8 +43,7 @@ public sealed class ConsoleBridgeServer : IDisposable
     private long _outputSubId;
     private int _started;
     private int _droppedLineCount;
-    private StreamWriter? _writer;
-    private TcpClient? _client;
+    private Channel<byte>? _outputSignal;
     private bool _detachRequested;
     private int _disposeRequested;
     private Task? _acceptTask;
@@ -96,15 +96,18 @@ public sealed class ConsoleBridgeServer : IDisposable
             // AcceptTcpClientAsync; a pending accept is woken separately below.
             _cts.Cancel();
 
-            // Do not dispose the writer here: it wraps the same NetworkStream the
-            // connection handler owns. _cts.Cancel() already unblocks the handler's
-            // ReadLineAsync, and its finally block closes the stream/client once, in
-            // order (a graceful FIN). Disposing the shared stream from this thread as
-            // well would race that teardown and can reset the connection (RST).
+            // Do not dispose the stream here: the connection handler owns the
+            // NetworkStream and its reader/writer. _cts.Cancel() unblocks the
+            // read/write loops, and its finally block closes the stream/client
+            // once in order (a graceful FIN).
+            Channel<byte>? outputSignal;
             lock (_writerLock)
             {
-                _writer = null;
+                outputSignal = _outputSignal;
+                _outputSignal = null;
             }
+
+            outputSignal?.Writer.TryComplete();
 
             listener = _listener;
             acceptTask = _acceptTask;
@@ -244,49 +247,20 @@ public sealed class ConsoleBridgeServer : IDisposable
 
     private void OnConsoleOutput(string line)
     {
-        string? detachFailureMessage = null;
+        Channel<byte>? signal;
         lock (_writerLock)
         {
-            if (_writer is not null)
+            if (_pendingOutput.Count >= _maxPendingOutputLines)
             {
-                try
-                {
-                    _writer.WriteLine(line);
-                }
-                catch (Exception ex) when (ex is IOException or ObjectDisposedException or SocketException)
-                {
-                    // Clear _writer and close the client BEFORE logging outside
-                    // _writerLock so a logger wired back into the console output
-                    // channel cannot re-enter OnConsoleOutput on the dead writer
-                    // or invert lock ordering.
-                    detachFailureMessage = ex.Message;
-                    _writer = null;
-                    _detachRequested = true;
-                    _client?.Close();
-                    if (_pendingOutput.Count >= _maxPendingOutputLines)
-                    {
-                        _pendingOutput.Dequeue();
-                        _droppedLineCount++;
-                    }
+                _pendingOutput.Dequeue();
+                _droppedLineCount++;
+            }
 
-                    _pendingOutput.Enqueue(line);
-                }
-            }
-            else
-            {
-                if (_pendingOutput.Count >= _maxPendingOutputLines)
-                {
-                    _pendingOutput.Dequeue();
-                    _droppedLineCount++;
-                }
-                _pendingOutput.Enqueue(line);
-            }
+            _pendingOutput.Enqueue(line);
+            signal = _outputSignal;
         }
 
-        if (detachFailureMessage is not null)
-            _logger.Log(LogLevel.Warning, nameof(ConsoleBridgeServer),
-                new LogMessageBuilder()
-                    .Build($"Output write failed; connection considered dead and detached: {detachFailureMessage}"));
+        signal?.Writer.TryWrite(0);
     }
 
     private async Task AcceptLoopAsync(TcpListener listener, CancellationToken ct)
@@ -418,12 +392,15 @@ public sealed class ConsoleBridgeServer : IDisposable
         NetworkStream? stream = null;
         StreamReader? reader = null;
         StreamWriter? writer = null;
+        Channel<byte>? outputSignal = null;
+        CancellationTokenSource? connCts = null;
+        Task? writeTask = null;
         try
         {
-            // A bounded send timeout keeps output writes (which run on the
-            // game frame thread) from stalling forever on a client that stops
-            // reading: once the TCP send buffer stays full past the timeout,
-            // the write fails and the connection is detached.
+            // A bounded send timeout keeps background output writes from
+            // stalling forever on a client that stops reading: once the TCP
+            // send buffer stays full past the timeout, the write fails and the
+            // connection is detached so the single slot is freed.
             client.Client.SendTimeout = _outputSendTimeoutMs;
             stream = client.GetStream();
             // Disable BOM auto-detection on the reader so Telnet IAC negotiation
@@ -458,11 +435,17 @@ public sealed class ConsoleBridgeServer : IDisposable
 
                     if (_droppedLineCount == 0 && _pendingOutput.Count == 0)
                     {
-                        // Backlog is fully drained: publish _writer atomically so
-                        // live OnConsoleOutput writes strictly after all backlog
-                        // lines without blocking the game main thread during replay.
-                        _writer = writer;
-                        _client = client;
+                        // Backlog is fully drained: publish the wake signal
+                        // atomically so live OnConsoleOutput enqueues strictly
+                        // after all replayed lines and drains on the background
+                        // writer task without ever blocking the publisher thread.
+                        outputSignal = Channel.CreateBounded<byte>(new BoundedChannelOptions(1)
+                        {
+                            SingleReader = true,
+                            SingleWriter = false,
+                            FullMode = BoundedChannelFullMode.DropWrite
+                        });
+                        _outputSignal = outputSignal;
                         break;
                     }
 
@@ -541,12 +524,16 @@ public sealed class ConsoleBridgeServer : IDisposable
             if (detachedDuringFlush || cancelledBeforeBind)
                 return;
 
-            while (!ct.IsCancellationRequested)
+            connCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            var connCt = connCts.Token;
+            writeTask = Task.Run(() => WriteLoopAsync(writer, client, outputSignal!, connCt), CancellationToken.None);
+
+            while (!connCt.IsCancellationRequested)
             {
                 string? line;
                 try
                 {
-                    line = await ReadLineBoundedAsync(reader, ct).ConfigureAwait(false);
+                    line = await ReadLineBoundedAsync(reader, connCt).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)
                 {
@@ -578,28 +565,153 @@ public sealed class ConsoleBridgeServer : IDisposable
         }
         finally
         {
-            // Clear _writer under _writerLock BEFORE disposing writer/reader/
-            // stream/client so OnConsoleOutput on the game frame thread can
-            // never invoke WriteLine concurrently with StreamWriter.Dispose.
+            // Detach the wake signal and wait for the background writer task
+            // BEFORE disposing writer/reader/stream/client so WriteLoopAsync
+            // never races StreamWriter.Dispose. Wrap the wait in try/finally so
+            // cleanup and _detachRequested reset always execute even if
+            // WriteLoopAsync faults unexpectedly.
             lock (_writerLock)
             {
-                _writer = null;
-                _client = null;
-                _detachRequested = false;
+                if (ReferenceEquals(_outputSignal, outputSignal))
+                    _outputSignal = null;
             }
+
+            outputSignal?.Writer.TryComplete();
+            connCts?.Cancel();
 
             try
             {
-                writer?.Dispose();
+                if (writeTask is not null)
+                {
+                    // On server shutdown, if WriteLoopAsync is blocked in a
+                    // synchronous socket send to a stalled peer with a large
+                    // OutputSendTimeoutMs, close the client after a brief grace
+                    // window so Dispose() stays well within _disposeJoinTimeoutMs.
+                    if ((ct.IsCancellationRequested || IsDisposeRequested()) && !writeTask.IsCompleted)
+                    {
+                        var finished = await Task.WhenAny(writeTask, Task.Delay(50, CancellationToken.None))
+                            .ConfigureAwait(false);
+                        if (!ReferenceEquals(finished, writeTask))
+                            client.Close();
+                    }
+
+                    try
+                    {
+                        await writeTask.ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        // Expected during connection teardown.
+                    }
+                }
             }
-            catch (Exception ex) when (ex is IOException or ObjectDisposedException or SocketException)
+            finally
             {
-                // Expected when tearing down an already-detached or reset peer.
+                connCts?.Dispose();
+
+                lock (_writerLock)
+                {
+                    _detachRequested = false;
+                }
+
+                try
+                {
+                    writer?.Dispose();
+                }
+                catch (Exception ex) when (ex is IOException or ObjectDisposedException or SocketException)
+                {
+                    // Expected when tearing down an already-detached or reset peer.
+                }
+
+                reader?.Dispose();
+                stream?.Dispose();
+                client.Close();
+            }
+        }
+    }
+
+    private async Task WriteLoopAsync(
+        StreamWriter writer,
+        TcpClient client,
+        Channel<byte> signal,
+        CancellationToken ct)
+    {
+        var batch = new List<string>();
+        while (await signal.Reader.WaitToReadAsync(ct).ConfigureAwait(false))
+        {
+            while (signal.Reader.TryRead(out _))
+            {
             }
 
-            reader?.Dispose();
-            stream?.Dispose();
-            client.Close();
+            while (!ct.IsCancellationRequested && !IsDisposeRequested())
+            {
+                int droppedToReport;
+                batch.Clear();
+                lock (_writerLock)
+                {
+                    if (_droppedLineCount == 0 && _pendingOutput.Count == 0)
+                        break;
+
+                    droppedToReport = _droppedLineCount;
+                    _droppedLineCount = 0;
+                    while (_pendingOutput.Count > 0)
+                        batch.Add(_pendingOutput.Dequeue());
+                }
+
+                var warningSent = droppedToReport == 0;
+                var writtenCount = 0;
+                string? detachFailureMessage = null;
+                try
+                {
+                    if (droppedToReport > 0)
+                    {
+                        if (ct.IsCancellationRequested || IsDisposeRequested())
+                            break;
+                        writer.WriteLine(
+                            $"[ConsoleBridge] Warning: {droppedToReport} output line(s) were dropped due to buffer overflow.");
+                        warningSent = true;
+                    }
+
+                    for (; writtenCount < batch.Count; writtenCount++)
+                    {
+                        if (ct.IsCancellationRequested || IsDisposeRequested())
+                            break;
+                        writer.WriteLine(batch[writtenCount]);
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or ObjectDisposedException or SocketException)
+                {
+                    if (!ct.IsCancellationRequested && !IsDisposeRequested())
+                        detachFailureMessage = ex.Message;
+                }
+
+                if (detachFailureMessage is not null || ct.IsCancellationRequested || IsDisposeRequested())
+                {
+                    var preserveDropped = !warningSent || (batch.Count > 0 && writtenCount == 0);
+                    if (detachFailureMessage is not null)
+                    {
+                        lock (_writerLock)
+                        {
+                            if (ReferenceEquals(_outputSignal, signal))
+                                _outputSignal = null;
+                            _detachRequested = true;
+                        }
+
+                        signal.Writer.TryComplete();
+                        RequeueUnsentBacklog(preserveDropped ? droppedToReport : 0, batch, writtenCount);
+                        client.Close();
+                        _logger.Log(LogLevel.Warning, nameof(ConsoleBridgeServer),
+                            new LogMessageBuilder().Build(
+                                $"Output write failed; connection considered dead and detached: {detachFailureMessage}"));
+                    }
+                    else
+                    {
+                        RequeueUnsentBacklog(preserveDropped ? droppedToReport : 0, batch, writtenCount);
+                    }
+
+                    return;
+                }
+            }
         }
     }
 

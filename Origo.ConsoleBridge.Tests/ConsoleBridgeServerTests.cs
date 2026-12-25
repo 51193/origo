@@ -627,7 +627,7 @@ public class ConsoleBridgeServerTests
             }
 
             // The client stops reading; a large publish now fills the send
-            // buffer and the frame-thread write fails on the send timeout.
+            // buffer and the background writer fails on the send timeout.
             var longLine = new string('x', 64 * 1024);
             for (var i = 0; i < 1000; i++)
                 output.Publish($"line {i}: {longLine}");
@@ -752,6 +752,62 @@ public class ConsoleBridgeServerTests
             Assert.True(replayedLineCount > 100,
                 "at least the tail of the backlog must survive for the next connection");
             Assert.Equal(lineCount, firstClientLineCount + replayedLineCount);
+        }
+        finally
+        {
+            server.Dispose();
+        }
+    }
+
+    [Fact]
+    public void EstablishedNonReadingClient_DoesNotBlockPublisherThread()
+    {
+        var input = new ConsoleInputBuffer();
+        var output = new ConsoleOutputChannel();
+        var logger = new TestLogger();
+        var server = new ConsoleBridgeServer(
+            input, output,
+            new ConsoleBridgeOptions { Port = 0, OutputSendTimeoutMs = 500 }, logger);
+        server.Start();
+
+        try
+        {
+            using var deadClient = new TcpClient { ReceiveBufferSize = 1024 };
+            deadClient.Connect(IPAddress.Loopback, server.ActualPort);
+
+            // Confirm the connection is established and live output is flowing.
+            using var deadReader = new StreamReader(deadClient.GetStream());
+            output.Publish("probe_established");
+            Assert.Equal("probe_established",
+                ConsoleBridgeTestInfrastructure.ReadLineWithTimeout(
+                    deadReader, ConsoleBridgeTestInfrastructure.OutputTimeoutMs));
+
+            // Stop reading on deadClient and flood large payloads from the publisher thread.
+            // Pre-build lines outside the timed window so GC allocations are not measured.
+            var payload = new string('X', 64 * 1024);
+            var lines = new string[1000];
+            for (var i = 0; i < lines.Length; i++)
+                lines[i] = $"flood_{i}_{payload}";
+
+            var maxPublishMs = 0L;
+            var sw = new Stopwatch();
+            for (var i = 0; i < lines.Length; i++)
+            {
+                sw.Restart();
+                output.Publish(lines[i]);
+                sw.Stop();
+                if (sw.ElapsedMilliseconds > maxPublishMs)
+                    maxPublishMs = sw.ElapsedMilliseconds;
+            }
+
+            Assert.True(maxPublishMs < 150,
+                $"Publisher thread stalled for {maxPublishMs} ms (OutputSendTimeoutMs=500); output writes must not block the publisher.");
+
+            // The background writer still detaches the stalled client within the timeout.
+            Assert.True(ConsoleBridgeTestInfrastructure.SpinUntil(
+                    () => logger.SnapshotWarnings().Any(w => w.Contains("detached", StringComparison.Ordinal)),
+                    timeoutMs: 5000),
+                "Background writer should detach the non-reading client after OutputSendTimeoutMs.");
         }
         finally
         {

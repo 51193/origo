@@ -202,8 +202,10 @@ history. Sample gameplay/balance notes live under `samples/<Demo>/Docs/`.
     error-bearing generic outer types), rejected C# keyword and reserved BCL
     kind names, and made generated adapter checks null-safe for reference types.
 - **ConsoleBridge & GodotAdapter**:
-  - Eliminated `ConsoleBridgeServer` disconnect/write and `Start()`/`Dispose()`
-    races, disabled `ReuseAddress` on Windows, bounded wake-connect timeouts,
+  - Eliminated `ConsoleBridgeServer` disconnect/write, `Start()`/`Dispose()`,
+    and frame-thread output blocking races (offloading live socket writes from
+    `OnConsoleOutput` to a per-connection background writer), disabled
+    `ReuseAddress` on Windows, bounded wake-connect timeouts,
     used UTF-8 without BOM, replayed backlog without blocking publishers
     (re-queuing unsent lines in FIFO order, checking cancellation per line, and
     disconnecting slow clients on replay-budget abort), and reset `ActualPort`
