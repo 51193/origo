@@ -104,11 +104,33 @@ long Subscribe(System.Action<string> listener)
 void Publish(string line)
 ```
 
+### `Origo.Core.Abstractions.Entity.IReadOnlySndDataAccess`
+
+```csharp
+public interface Origo.Core.Abstractions.Entity.IReadOnlySndDataAccess
+(bool found, T? value) TryGetData<T>(string name)
+bool ContainsData(string name)
+System.Collections.Generic.IReadOnlyCollection<string> GetDataKeys()
+T GetData<T>(string name) where T : notnull
+```
+
+### `Origo.Core.Abstractions.Entity.IReadOnlySndEntity`
+
+```csharp
+public interface Origo.Core.Abstractions.Entity.IReadOnlySndEntity : Origo.Core.Abstractions.Entity.IReadOnlySndDataAccess
+bool HasActiveStrategy(string index)
+bool HasObserverStrategy(Origo.Core.Abstractions.Entity.IReadOnlySndEntity target, string observerIndex)
+bool HasStrategy(string index)
+bool IsPendingKill { get; }
+bool TryGetTransient<T>(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out T? value)
+string Name { get; }
+System.Collections.Generic.IReadOnlyCollection<string> GetNodeNames()
+```
+
 ### `Origo.Core.Abstractions.Entity.ISndActiveStrategyAccess`
 
 ```csharp
 public interface Origo.Core.Abstractions.Entity.ISndActiveStrategyAccess
-bool HasActiveStrategy(string index)
 object? InvokeStrategy(string strategyIndex, object? input = null)
 void AddActiveStrategy(string index)
 void RemoveActiveStrategy(string index)
@@ -117,24 +139,17 @@ void RemoveActiveStrategy(string index)
 ### `Origo.Core.Abstractions.Entity.ISndDataAccess`
 
 ```csharp
-public interface Origo.Core.Abstractions.Entity.ISndDataAccess
-(bool found, T? value) TryGetData<T>(string name)
-bool ContainsData(string name)
+public interface Origo.Core.Abstractions.Entity.ISndDataAccess : Origo.Core.Abstractions.Entity.IReadOnlySndDataAccess
 bool RemoveData(string name)
-System.Collections.Generic.IReadOnlyCollection<string> GetDataKeys()
-T GetData<T>(string name) where T : notnull
 void SetData<T>(string name, T value)
 ```
 
 ### `Origo.Core.Abstractions.Entity.ISndEntity`
 
 ```csharp
-public interface Origo.Core.Abstractions.Entity.ISndEntity : Origo.Core.Abstractions.Entity.ISndActiveStrategyAccess, Origo.Core.Abstractions.Entity.ISndDataAccess, Origo.Core.Abstractions.Entity.ISndNodeAccess, Origo.Core.Abstractions.Entity.ISndObserverStrategyAccess, Origo.Core.Abstractions.Entity.ISndStrategyAccess
-bool IsPendingKill { get; }
+public interface Origo.Core.Abstractions.Entity.ISndEntity : Origo.Core.Abstractions.Entity.IReadOnlySndDataAccess, Origo.Core.Abstractions.Entity.IReadOnlySndEntity, Origo.Core.Abstractions.Entity.ISndActiveStrategyAccess, Origo.Core.Abstractions.Entity.ISndDataAccess, Origo.Core.Abstractions.Entity.ISndNodeAccess, Origo.Core.Abstractions.Entity.ISndObserverStrategyAccess, Origo.Core.Abstractions.Entity.ISndStrategyAccess
 bool RemoveTransient(string key)
-bool TryGetTransient<T>(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out T? value)
 Origo.Core.Abstractions.Lifecycle.ISessionRun OwningSession { get; }
-string Name { get; }
 void SetTransient<T>(string key, T value) where T : notnull
 ```
 
@@ -143,14 +158,12 @@ void SetTransient<T>(string key, T value) where T : notnull
 ```csharp
 public interface Origo.Core.Abstractions.Entity.ISndNodeAccess
 Origo.Core.Abstractions.Node.INodeHandle GetNode(string name)
-System.Collections.Generic.IReadOnlyCollection<string> GetNodeNames()
 ```
 
 ### `Origo.Core.Abstractions.Entity.ISndObserverStrategyAccess`
 
 ```csharp
 public interface Origo.Core.Abstractions.Entity.ISndObserverStrategyAccess
-bool HasObserverStrategy(Origo.Core.Abstractions.Entity.ISndEntity target, string observerIndex)
 void MountObserverStrategy(Origo.Core.Abstractions.Entity.ISndEntity target, string observerIndex)
 void UnmountObserverStrategy(Origo.Core.Abstractions.Entity.ISndEntity target, string observerIndex)
 ```
@@ -159,7 +172,6 @@ void UnmountObserverStrategy(Origo.Core.Abstractions.Entity.ISndEntity target, s
 
 ```csharp
 public interface Origo.Core.Abstractions.Entity.ISndStrategyAccess
-bool HasStrategy(string index)
 void AddStrategy(string index)
 void RemoveStrategy(string index)
 ```
@@ -168,21 +180,19 @@ void RemoveStrategy(string index)
 
 ```csharp
 public static class Origo.Core.Abstractions.Entity.SndDataKeyExtensions
-public static bool ContainsData<T>(this Origo.Core.Abstractions.Entity.ISndDataAccess data, Origo.Core.DataKey<T> key)
+public static bool ContainsData<T>(this Origo.Core.Abstractions.Entity.IReadOnlySndDataAccess data, Origo.Core.DataKey<T> key)
 public static bool RemoveData<T>(this Origo.Core.Abstractions.Entity.ISndDataAccess data, Origo.Core.DataKey<T> key)
-public static bool TryGetData<T>(this Origo.Core.Abstractions.Entity.ISndDataAccess data, Origo.Core.DataKey<T> key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out T? value)
-public static T GetData<T>(this Origo.Core.Abstractions.Entity.ISndDataAccess data, Origo.Core.DataKey<T> key) where T : notnull
+public static bool TryGetData<T>(this Origo.Core.Abstractions.Entity.IReadOnlySndDataAccess data, Origo.Core.DataKey<T> key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out T? value)
+public static T GetData<T>(this Origo.Core.Abstractions.Entity.IReadOnlySndDataAccess data, Origo.Core.DataKey<T> key) where T : notnull
 public static void SetData<T>(this Origo.Core.Abstractions.Entity.ISndDataAccess data, Origo.Core.DataKey<T> key, T value)
 ```
 
 ### `Origo.Core.Abstractions.FileSystem.IFileSystem`
 
 ```csharp
-public interface Origo.Core.Abstractions.FileSystem.IFileSystem
+public interface Origo.Core.Abstractions.FileSystem.IFileSystem : Origo.Core.Abstractions.FileSystem.IPathResolver
 bool DirectoryExists(string path)
-bool Exists(string path)
-string CombinePath(string basePath, string relativePath)
-string GetParentDirectory(string path)
+bool FileExists(string path)
 string ReadAllText(string path)
 System.Collections.Generic.IEnumerable<string> EnumerateDirectories(string directoryPath)
 System.Collections.Generic.IEnumerable<string> EnumerateFiles(string directoryPath, string searchPattern, bool recursive)
@@ -220,15 +230,19 @@ void DestroySession(string key)
 ### `Origo.Core.Abstractions.Lifecycle.ISessionRun`
 
 ```csharp
-public interface Origo.Core.Abstractions.Lifecycle.ISessionRun : Origo.Core.Abstractions.Scene.ISndSceneReadAccess
+public interface Origo.Core.Abstractions.Lifecycle.ISessionRun
 bool IsFrontSession { get; }
 bool RemoveRuntimeService<TService>() where TService : class
 bool TryGetRuntimeService<TService>([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out TService? service) where TService : class
 Origo.Core.Abstractions.Blackboard.IBlackboard SessionBlackboard { get; }
 Origo.Core.Abstractions.Entity.ISndEntity Spawn(Origo.Core.Snd.Metadata.SndMetaData meta)
+Origo.Core.Abstractions.Entity.ISndEntity? FindByName(string name)
 Origo.Core.Abstractions.Lifecycle.ISessionManager SessionManager { get; }
 Origo.Core.Abstractions.StateMachine.IStateMachineContainer SessionStateMachines { get; }
 string LevelId { get; }
+System.Collections.Generic.IReadOnlyCollection<Origo.Core.Abstractions.Entity.ISndEntity> GetEntities()
+System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByData<T>(string dataKey, T expectedValue)
+System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByStrategy(string strategyIndex)
 void RequestKillEntity(string entityName)
 void RequestSpawn(Origo.Core.Snd.Metadata.SndMetaData meta)
 void RequestSpawnMany(params Origo.Core.Snd.Metadata.SndMetaData[] metaList)
@@ -317,10 +331,10 @@ void RegisterTypeMappings(System.Action<Origo.Core.Serialization.TypeStringMappi
 
 ```csharp
 public interface Origo.Core.Abstractions.Scene.ISndSceneReadAccess
-Origo.Core.Abstractions.Entity.ISndEntity? FindByName(string name)
-System.Collections.Generic.IReadOnlyCollection<Origo.Core.Abstractions.Entity.ISndEntity> GetEntities()
-System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByData<T>(string dataKey, T expectedValue)
-System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByStrategy(string strategyIndex)
+Origo.Core.Abstractions.Entity.IReadOnlySndEntity? FindByName(string name)
+System.Collections.Generic.IReadOnlyCollection<Origo.Core.Abstractions.Entity.IReadOnlySndEntity> GetEntities()
+System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.IReadOnlySndEntity> FindByData<T>(string dataKey, T expectedValue)
+System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.IReadOnlySndEntity> FindByStrategy(string strategyIndex)
 ```
 
 ### `Origo.Core.Abstractions.Snd.ISndArchiveFileAccess`
@@ -1182,9 +1196,9 @@ protected Origo.Core.Abstractions.Runtime.IOrigoRuntime Runtime { get; }
 ### `Origo.GodotAdapter.FileSystem.GodotFileSystem`
 
 ```csharp
-public sealed class Origo.GodotAdapter.FileSystem.GodotFileSystem : Origo.Core.Abstractions.FileSystem.IFileSystem
+public sealed class Origo.GodotAdapter.FileSystem.GodotFileSystem : Origo.Core.Abstractions.FileSystem.IFileSystem, Origo.Core.Abstractions.FileSystem.IPathResolver
 public bool DirectoryExists(string path)
-public bool Exists(string path)
+public bool FileExists(string path)
 public GodotFileSystem()
 public string CombinePath(string basePath, string relativePath)
 public string GetParentDirectory(string path)

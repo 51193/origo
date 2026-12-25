@@ -69,8 +69,8 @@ public class GodotFileSystemIntegrationTests
 
         _fs.Rename(source, destination);
 
-        IntegrationTestRunner.Assert(!_fs.Exists(source), $"Source '{source}' should not exist after rename.");
-        IntegrationTestRunner.Assert(_fs.Exists(destination), $"Destination '{destination}' should exist after rename.");
+        IntegrationTestRunner.Assert(!_fs.FileExists(source), $"Source '{source}' should not exist after rename.");
+        IntegrationTestRunner.Assert(_fs.FileExists(destination), $"Destination '{destination}' should exist after rename.");
         IntegrationTestRunner.AssertEqual("renamed", _fs.ReadAllText(destination), nameof(destination));
         _fs.Delete(destination);
     }
@@ -98,6 +98,6 @@ public class GodotFileSystemIntegrationTests
         _fs.WriteAllText(path, "temp", overwrite: true);
 
         _fs.Delete(path);
-        IntegrationTestRunner.Assert(!_fs.Exists(path), $"File '{path}' should not exist after delete.");
+        IntegrationTestRunner.Assert(!_fs.FileExists(path), $"File '{path}' should not exist after delete.");
     }
 }

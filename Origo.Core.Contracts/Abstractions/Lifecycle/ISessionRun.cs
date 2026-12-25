@@ -11,13 +11,30 @@ namespace Origo.Core.Abstractions.Lifecycle;
 
 /// <summary>
 ///     Session-level runtime facade for a single level.
-///     Inherits <see cref="ISndSceneReadAccess" /> for entity queries and adds
-///     spawn/kill orchestration, the session blackboard, state machines,
-///     non-serialized runtime services, and cross-session access through
-///     <see cref="SessionManager" />.
+///     Provides mutable entity queries, spawn/kill orchestration, the session
+///     blackboard, state machines, non-serialized runtime services, and
+///     cross-session access through <see cref="SessionManager" />.
 /// </summary>
-public interface ISessionRun : ISndSceneReadAccess
+public interface ISessionRun
 {
+    /// <summary>Gets a snapshot of all currently alive entities in the session.</summary>
+    IReadOnlyCollection<ISndEntity> GetEntities();
+
+    /// <summary>Looks up an entity by its stable name; returns null when not found.</summary>
+    ISndEntity? FindByName(string name);
+
+    /// <summary>
+    ///     Finds all entities whose typed data entry for <paramref name="dataKey" />
+    ///     equals <paramref name="expectedValue" />.
+    /// </summary>
+    IReadOnlyList<ISndEntity> FindByData<T>(string dataKey, T expectedValue);
+
+    /// <summary>
+    ///     Finds all entities that currently have the lifecycle strategy
+    ///     <paramref name="strategyIndex" /> mounted.
+    /// </summary>
+    IReadOnlyList<ISndEntity> FindByStrategy(string strategyIndex);
+
     /// <summary>Session-scoped blackboard, isolated from other sessions.</summary>
     IBlackboard SessionBlackboard { get; }
 

@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Threading;
 using Origo.Core.Abstractions.Entity;
+using Origo.Core.Abstractions.FileSystem;
 using Origo.Core.Abstractions.Lifecycle;
 using Origo.Core.Abstractions.Runtime;
 using Origo.Core.Abstractions.Scene;
@@ -29,11 +30,18 @@ public sealed class ContractHardeningTests
     [Fact]
     public void Contracts_020Closure_InterfaceHierarchyAndSingleAccessPaths()
     {
-        // ISessionRun inherits ISndSceneReadAccess without duplicating members.
-        Assert.True(typeof(ISndSceneReadAccess).IsAssignableFrom(typeof(ISessionRun)));
-        Assert.Null(typeof(ISessionRun).GetMethod(
-            nameof(ISndSceneReadAccess.FindByName),
-            BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly));
+        // ISndSceneReadAccess returns compile-time IReadOnlySndEntity views;
+        // ISessionRun exposes mutable ISndEntity queries without inheriting ISndSceneReadAccess.
+        Assert.False(typeof(ISndSceneReadAccess).IsAssignableFrom(typeof(ISessionRun)));
+        Assert.Equal(
+            typeof(IReadOnlySndEntity),
+            typeof(ISndSceneReadAccess).GetMethod(nameof(ISndSceneReadAccess.FindByName))!.ReturnType);
+        Assert.Equal(
+            typeof(ISndEntity),
+            typeof(ISessionRun).GetMethod(nameof(ISessionRun.FindByName))!.ReturnType);
+        Assert.True(typeof(IReadOnlySndEntity).IsAssignableFrom(typeof(ISndEntity)));
+        Assert.True(typeof(IReadOnlySndDataAccess).IsAssignableFrom(typeof(ISndDataAccess)));
+        Assert.True(typeof(IPathResolver).IsAssignableFrom(typeof(IFileSystem)));
 
         // IStateMachine keeps load-flush and quit-pop framework-internal.
         Assert.Null(typeof(IStateMachine).GetMethod(
@@ -45,13 +53,13 @@ public sealed class ContractHardeningTests
         Assert.Null(typeof(ISndWorldAccess).GetMethod("CloneMetaData"));
         Assert.Null(typeof(ISndWorldAccess).GetMethod("ResolveTemplate"));
 
-        // ISndObserverStrategyAccess uses entity-target overloads only plus HasObserverStrategy.
+        // ISndObserverStrategyAccess uses entity-target overloads only; HasObserverStrategy lives on IReadOnlySndEntity.
         Assert.Null(typeof(ISndObserverStrategyAccess).GetMethod(
             nameof(ISndObserverStrategyAccess.MountObserverStrategy), [typeof(string), typeof(string)]));
         Assert.Null(typeof(ISndObserverStrategyAccess).GetMethod(
             nameof(ISndObserverStrategyAccess.UnmountObserverStrategy), [typeof(string), typeof(string)]));
-        Assert.NotNull(typeof(ISndObserverStrategyAccess).GetMethod(
-            nameof(ISndObserverStrategyAccess.HasObserverStrategy), [typeof(ISndEntity), typeof(string)]));
+        Assert.NotNull(typeof(IReadOnlySndEntity).GetMethod(
+            nameof(IReadOnlySndEntity.HasObserverStrategy), [typeof(IReadOnlySndEntity), typeof(string)]));
 
         // Host persistence exposes neutral ISndArchiveFileAccess, shared with IBeforeSaveContext.
         Assert.Equal(
@@ -502,7 +510,7 @@ public sealed class ContractHardeningTests
 
         // Renaming a file must not falsely register the destination file as a directory.
         fs.Rename("a/file.txt", "a/renamed.txt");
-        Assert.True(fs.Exists("a/renamed.txt"));
+        Assert.True(fs.FileExists("a/renamed.txt"));
         Assert.False(fs.DirectoryExists("a/renamed.txt"));
     }
 

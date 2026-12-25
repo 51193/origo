@@ -13,12 +13,12 @@ public class MemoryFileSystemTests
         var fs = new MemoryFileSystem();
 
         fs.WriteAllText("test/file.txt", "content", false);
-        Assert.True(fs.Exists("test/file.txt"));
+        Assert.True(fs.FileExists("test/file.txt"));
         Assert.Equal("content", fs.ReadAllText("test/file.txt"));
         Assert.True(fs.DirectoryExists("test"));
 
         fs.Delete("test/file.txt");
-        Assert.False(fs.Exists("test/file.txt"));
+        Assert.False(fs.FileExists("test/file.txt"));
     }
 
     [Fact]
@@ -52,8 +52,8 @@ public class MemoryFileSystemTests
 
         fs.Rename("old", "new");
 
-        Assert.True(fs.Exists("new/file.txt"));
-        Assert.False(fs.Exists("old/file.txt"));
+        Assert.True(fs.FileExists("new/file.txt"));
+        Assert.False(fs.FileExists("old/file.txt"));
     }
 
     [Fact]
@@ -65,8 +65,8 @@ public class MemoryFileSystemTests
 
         fs.DeleteDirectory("dir");
 
-        Assert.False(fs.Exists("dir/a.txt"));
-        Assert.False(fs.Exists("dir/sub/b.txt"));
+        Assert.False(fs.FileExists("dir/a.txt"));
+        Assert.False(fs.FileExists("dir/sub/b.txt"));
         Assert.False(fs.DirectoryExists("dir"));
     }
 
@@ -161,7 +161,7 @@ public class MemoryFileSystemTests
         var fs = new MemoryFileSystem();
         fs.WriteAllText("solo.txt", "x", false);
         fs.Rename("solo.txt", "moved.txt");
-        Assert.False(fs.Exists("solo.txt"));
+        Assert.False(fs.FileExists("solo.txt"));
         Assert.Equal("x", fs.ReadAllText("moved.txt"));
     }
 }

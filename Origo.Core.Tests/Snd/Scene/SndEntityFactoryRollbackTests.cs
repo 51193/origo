@@ -543,7 +543,7 @@ public class SndEntityFactoryRollbackTests
         public IReadOnlyCollection<string> GetDataKeys() => [];
         public void MountObserverStrategy(ISndEntity target, string observerIndex) => throw new NotSupportedException();
         public void UnmountObserverStrategy(ISndEntity target, string observerIndex) => throw new NotSupportedException();
-        public bool HasObserverStrategy(ISndEntity target, string observerIndex) => false;
+        public bool HasObserverStrategy(IReadOnlySndEntity target, string observerIndex) => false;
         public INodeHandle GetNode(string name) => throw new NotSupportedException();
         public IReadOnlyCollection<string> GetNodeNames() => [];
         public void AddStrategy(string index) => throw new NotSupportedException();
@@ -696,7 +696,7 @@ public class SndEntityFactoryRollbackTests
         public IReadOnlyCollection<string> GetDataKeys() => [];
         public void MountObserverStrategy(ISndEntity target, string observerIndex) => throw new NotSupportedException();
         public void UnmountObserverStrategy(ISndEntity target, string observerIndex) => throw new NotSupportedException();
-        public bool HasObserverStrategy(ISndEntity target, string observerIndex) => false;
+        public bool HasObserverStrategy(IReadOnlySndEntity target, string observerIndex) => false;
         public INodeHandle GetNode(string name) => throw new NotSupportedException();
         public IReadOnlyCollection<string> GetNodeNames() => [];
         public void AddStrategy(string index) => throw new NotSupportedException();

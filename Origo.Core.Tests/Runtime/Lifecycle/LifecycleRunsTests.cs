@@ -169,9 +169,9 @@ public class LifecycleRunsTests
         Assert.True(foundTopology);
         Assert.Equal("__foreground__=b=false", topology);
 
-        Assert.True(fs.Exists("root/current/progress.json"));
-        Assert.True(fs.Exists("root/current/progress_state_machines.json"));
-        Assert.True(fs.Exists("root/current/level_a/session_state_machines.json"));
+        Assert.True(fs.FileExists("root/current/progress.json"));
+        Assert.True(fs.FileExists("root/current/progress_state_machines.json"));
+        Assert.True(fs.FileExists("root/current/level_a/session_state_machines.json"));
     }
 
     [Fact]
@@ -207,8 +207,8 @@ public class LifecycleRunsTests
         Assert.True(foundTopology);
         Assert.Equal("__foreground__=b=false", topology);
 
-        Assert.True(fs.Exists("root/current/progress.json"));
-        Assert.True(fs.Exists("root/current/progress_state_machines.json"));
+        Assert.True(fs.FileExists("root/current/progress.json"));
+        Assert.True(fs.FileExists("root/current/progress_state_machines.json"));
     }
 
     [Fact]
@@ -276,7 +276,7 @@ public class LifecycleRunsTests
         sndContext.Save.RequestSaveGame("roundtrip_001");
         sndContext.FlushFrame();
 
-        Assert.True(fs.Exists("root/save_roundtrip_001/level_level1/session.json"));
+        Assert.True(fs.FileExists("root/save_roundtrip_001/level_level1/session.json"));
 
         var (found, value) = fg.SessionBlackboard.TryGet<int>("score");
         Assert.True(found);

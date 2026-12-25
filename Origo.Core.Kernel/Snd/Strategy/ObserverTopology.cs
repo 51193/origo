@@ -460,7 +460,7 @@ internal sealed class ObserverTopology
         }
     }
 
-    internal bool HasBinding(ISndEntity observer, ISndEntity target, string observerIndex)
+    internal bool HasBinding(ISndEntity observer, IReadOnlySndEntity target, string observerIndex)
     {
         ArgumentNullException.ThrowIfNull(observer);
         ArgumentNullException.ThrowIfNull(target);

@@ -105,7 +105,7 @@ public class SaveStorageAndPayloadTests
 
         SaveStorageFacade.WriteSavePayloadToCurrentThenSnapshot(handle, payload, "001", logger);
 
-        Assert.False(fs.Exists(fs.CombinePath("root", markerRel)),
+        Assert.False(fs.FileExists(fs.CombinePath("root", markerRel)),
             "The retry must clear the leftover write-in-progress marker.");
         Assert.True(fs.DirectoryExists("root/save_001"), "The retry must complete the snapshot.");
     }
@@ -128,8 +128,8 @@ public class SaveStorageAndPayloadTests
         Assert.Throws<InvalidOperationException>(() =>
             SaveStorageFacade.WriteLevelPayloadOnly(handle, SavePathLayout.GetCurrentDirectory(), level));
 
-        Assert.False(fs.Exists("root/current/level_lvl/snd_scene.json"));
-        Assert.False(fs.Exists("root/current/level_lvl/session.json"));
+        Assert.False(fs.FileExists("root/current/level_lvl/snd_scene.json"));
+        Assert.False(fs.FileExists("root/current/level_lvl/session.json"));
     }
 
     [Fact]
@@ -540,7 +540,7 @@ public class SaveStorageAndPayloadTests
             try
             {
                 Assert.Throws<InvalidOperationException>(() => service.WriteSavePayloadToCurrent(payload));
-                Assert.False(fs.Exists("root/current/.write_in_progress"));
+                Assert.False(fs.FileExists("root/current/.write_in_progress"));
                 Assert.Equal("""{"sentinel":true}""", fs.ReadAllText("root/current/progress.json"));
             }
             finally
@@ -824,8 +824,8 @@ public class SaveStorageAndPayloadTests
         SaveStorageFacade.WriteSavePayloadToCurrentThenSnapshot(
             handle, TestFactory.CreateMinimalPayload("001", "default"), "001", new TestLogger());
 
-        Assert.False(fs.Exists("root/save_001/.write_in_progress"));
-        Assert.True(fs.Exists("root/save_001/extra/.write_in_progress"));
+        Assert.False(fs.FileExists("root/save_001/.write_in_progress"));
+        Assert.True(fs.FileExists("root/save_001/extra/.write_in_progress"));
         Assert.Equal("user data", fs.ReadAllText("root/save_001/extra/.write_in_progress"));
     }
 
@@ -848,7 +848,7 @@ public class SaveStorageAndPayloadTests
                 handle, CreateFullPayloadForRenameTest(), "001", logger));
 
         Assert.NotEmpty(logger.Errors);
-        Assert.True(fs.Exists("root/current/progress.json"));
+        Assert.True(fs.FileExists("root/current/progress.json"));
         Assert.False(fs.DirectoryExists("root/save_001"));
     }
 
@@ -1030,7 +1030,7 @@ public class SaveStorageAndPayloadTests
         SaveStorageFacade.DeleteSave(handle, "slot");
 
         Assert.False(fs.DirectoryExists("root/save_slot"));
-        Assert.True(fs.Exists("root/current/progress.json"));
+        Assert.True(fs.FileExists("root/current/progress.json"));
     }
 
     [Fact]
@@ -1201,10 +1201,10 @@ public class SaveStorageAndPayloadTests
         Assert.False(fs.DirectoryExists("root/save_001.tmp"));
 
         // Final save directory has all four files.
-        Assert.True(fs.Exists("root/save_001/progress.json"));
-        Assert.True(fs.Exists("root/save_001/progress_state_machines.json"));
-        Assert.True(fs.Exists("root/save_001/level_default/snd_scene.json"));
-        Assert.True(fs.Exists("root/save_001/level_default/session.json"));
+        Assert.True(fs.FileExists("root/save_001/progress.json"));
+        Assert.True(fs.FileExists("root/save_001/progress_state_machines.json"));
+        Assert.True(fs.FileExists("root/save_001/level_default/snd_scene.json"));
+        Assert.True(fs.FileExists("root/save_001/level_default/session.json"));
 
         // Content must match the originals.
         Assert.Equal("{}", fs.ReadAllText("root/save_001/progress.json"));
@@ -1263,7 +1263,7 @@ public class SaveStorageAndPayloadTests
 
         // Payload completeness is validated before any write, so current/ must
         // not contain a partially-written progress file.
-        Assert.False(fs.Exists("root/current/progress.json"));
+        Assert.False(fs.FileExists("root/current/progress.json"));
     }
 
     [Fact]
@@ -1558,10 +1558,10 @@ public class SaveStorageAndPayloadTests
             SaveStorageFacade.WriteSavePayloadToCurrentThenSnapshot(handle, payload, "new", logger));
 
         Assert.NotEmpty(logger.Errors);
-        Assert.True(fs.Exists("root/current/progress.json"));
+        Assert.True(fs.FileExists("root/current/progress.json"));
         Assert.Contains("marker", fs.ReadAllText("root/current/progress.json"), StringComparison.Ordinal);
         var markerRel = SavePathLayout.GetWriteInProgressMarker(SavePathLayout.GetCurrentDirectory());
-        Assert.True(fs.Exists(fs.CombinePath("root", markerRel)));
+        Assert.True(fs.FileExists(fs.CombinePath("root", markerRel)));
         Assert.False(fs.DirectoryExists("root/save_new"));
     }
 
@@ -1665,7 +1665,7 @@ public class SaveStorageAndPayloadTests
     {
         private readonly MemoryFileSystem _inner = new();
 
-        public bool Exists(string path) => _inner.Exists(path);
+        public bool FileExists(string path) => _inner.FileExists(path);
 
         public bool DirectoryExists(string path) => _inner.DirectoryExists(path);
 
@@ -1805,7 +1805,7 @@ public class SaveStorageAndPayloadTests
 
         public bool FailBackupRollbackRename { get; set; }
 
-        public bool Exists(string path) => _inner.Exists(path);
+        public bool FileExists(string path) => _inner.FileExists(path);
 
         public bool DirectoryExists(string path) => _inner.DirectoryExists(path);
 
@@ -1862,7 +1862,7 @@ public class SaveStorageAndPayloadTests
         private readonly string _failTargetSubstring = failTargetSubstring;
         private readonly MemoryFileSystem _inner = new();
 
-        public bool Exists(string path) => _inner.Exists(path);
+        public bool FileExists(string path) => _inner.FileExists(path);
 
         public bool DirectoryExists(string path) => _inner.DirectoryExists(path);
 

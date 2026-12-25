@@ -23,7 +23,7 @@ public class DisposeSemanticsTestsProgressRun
         var progressRun = ctx.EnsureProgressRun();
         progressRun.Dispose();
 
-        Assert.False(fs.Exists("root/current/progress.json"));
+        Assert.False(fs.FileExists("root/current/progress.json"));
     }
 
     [Fact]
@@ -35,12 +35,12 @@ public class DisposeSemanticsTestsProgressRun
         ctx.Save.RequestSaveGame("temp");
         ctx.FlushFrame();
 
-        Assert.True(fs.Exists("root/current/progress.json"));
+        Assert.True(fs.FileExists("root/current/progress.json"));
 
         progressRun.Dispose();
 
-        Assert.False(fs.Exists("root/current/progress.json"));
-        Assert.False(fs.Exists("root/current/progress_state_machines.json"));
+        Assert.False(fs.FileExists("root/current/progress.json"));
+        Assert.False(fs.FileExists("root/current/progress_state_machines.json"));
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public class DisposeSemanticsTestsProgressRun
         var progressRun = ctx.EnsureProgressRun();
         progressRun.Dispose();
 
-        Assert.False(fs.Exists("root/current/progress.json"));
+        Assert.False(fs.FileExists("root/current/progress.json"));
     }
 
     [Fact]
@@ -63,12 +63,12 @@ public class DisposeSemanticsTestsProgressRun
         ctx.ArchiveFileAccess.WriteFile(
             "lifecycle-cleanup.json",
             DataSourceNode.CreateObject().Add("state", DataSourceNode.CreateString("persisted")));
-        Assert.True(fs.Exists("root/current/extra/lifecycle-cleanup.json"),
+        Assert.True(fs.FileExists("root/current/extra/lifecycle-cleanup.json"),
             "The archive write must land in the current extra/ directory before disposal.");
 
         progressRun.Dispose();
 
-        Assert.False(fs.Exists("root/current/extra/lifecycle-cleanup.json"),
+        Assert.False(fs.FileExists("root/current/extra/lifecycle-cleanup.json"),
             "ProgressRun disposal must remove extra/ files written to current/.");
         Assert.False(fs.DirectoryExists("root/current/extra"),
             "ProgressRun disposal must remove the current extra/ directory.");

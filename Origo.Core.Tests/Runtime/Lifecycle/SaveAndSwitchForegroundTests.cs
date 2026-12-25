@@ -33,8 +33,8 @@ public class SaveAndSwitchForegroundTests
         ctx.Save.RequestSaveGame("topology_test");
         ctx.FlushFrame();
 
-        Assert.True(fs.Exists("root/current/progress.json"));
-        Assert.True(fs.Exists("root/current/progress_state_machines.json"));
+        Assert.True(fs.FileExists("root/current/progress.json"));
+        Assert.True(fs.FileExists("root/current/progress_state_machines.json"));
 
         var (found, topology) = ctx.StateFacet.ProgressBlackboard!
             .TryGet<string>(WellKnownKeys.SessionTopology);
@@ -177,9 +177,9 @@ public class SaveAndSwitchForegroundTests
         ctx.Save.RequestSaveGameAuto();
         ctx.FlushFrame();
 
-        Assert.True(fs.Exists("root/current/level_game/snd_scene.json"));
-        Assert.True(fs.Exists("root/current/level_game/session.json"));
-        Assert.True(fs.Exists("root/current/level_game/session_state_machines.json"));
+        Assert.True(fs.FileExists("root/current/level_game/snd_scene.json"));
+        Assert.True(fs.FileExists("root/current/level_game/session.json"));
+        Assert.True(fs.FileExists("root/current/level_game/session_state_machines.json"));
 
         ctx.Runtime.SessionManager.DestroySession("bg");
         ctx.Save.RequestSwitchForegroundLevel("game");
@@ -360,9 +360,9 @@ public class SaveAndSwitchForegroundTests
         ctx.Save.RequestSwitchForegroundLevel("new");
         ctx.FlushFrame();
 
-        Assert.True(fs.Exists("root/current/level_test_level/snd_scene.json"));
-        Assert.True(fs.Exists("root/current/level_test_level/session.json"));
-        Assert.True(fs.Exists("root/current/level_test_level/session_state_machines.json"));
+        Assert.True(fs.FileExists("root/current/level_test_level/snd_scene.json"));
+        Assert.True(fs.FileExists("root/current/level_test_level/session.json"));
+        Assert.True(fs.FileExists("root/current/level_test_level/session_state_machines.json"));
     }
 
     // ── Background session unchanged during switch ──────────────────────
@@ -529,13 +529,13 @@ public class SaveAndSwitchForegroundTests
         ctx.FlushFrame();
 
         // Explicit PersistForegroundLevelState before ResetForeground writes old fg data
-        Assert.True(fs.Exists("root/current/level_test_level/snd_scene.json"));
-        Assert.True(fs.Exists("root/current/level_test_level/session.json"));
-        Assert.True(fs.Exists("root/current/level_test_level/session_state_machines.json"));
+        Assert.True(fs.FileExists("root/current/level_test_level/snd_scene.json"));
+        Assert.True(fs.FileExists("root/current/level_test_level/session.json"));
+        Assert.True(fs.FileExists("root/current/level_test_level/session_state_machines.json"));
 
         // Progress files are also written
-        Assert.True(fs.Exists("root/current/progress.json"));
-        Assert.True(fs.Exists("root/current/progress_state_machines.json"));
+        Assert.True(fs.FileExists("root/current/progress.json"));
+        Assert.True(fs.FileExists("root/current/progress_state_machines.json"));
     }
 
     [Fact]
@@ -557,9 +557,9 @@ public class SaveAndSwitchForegroundTests
         ctx.FlushFrame();
 
         // Background session's level data is NOT auto-persisted by SwitchForeground
-        Assert.False(fs.Exists("root/current/level_bg_level/snd_scene.json"));
-        Assert.False(fs.Exists("root/current/level_bg_level/session.json"));
-        Assert.False(fs.Exists("root/current/level_bg_level/session_state_machines.json"));
+        Assert.False(fs.FileExists("root/current/level_bg_level/snd_scene.json"));
+        Assert.False(fs.FileExists("root/current/level_bg_level/session.json"));
+        Assert.False(fs.FileExists("root/current/level_bg_level/session_state_machines.json"));
     }
 
     [Fact]
@@ -584,9 +584,9 @@ public class SaveAndSwitchForegroundTests
         ctx.Save.RequestSwitchForegroundLevel("new");
         ctx.FlushFrame();
 
-        Assert.True(fs.Exists("root/current/level_bg_level/snd_scene.json"));
-        Assert.True(fs.Exists("root/current/level_bg_level/session.json"));
-        Assert.True(fs.Exists("root/current/level_bg_level/session_state_machines.json"));
+        Assert.True(fs.FileExists("root/current/level_bg_level/snd_scene.json"));
+        Assert.True(fs.FileExists("root/current/level_bg_level/session.json"));
+        Assert.True(fs.FileExists("root/current/level_bg_level/session_state_machines.json"));
     }
 
     // ── BuildSavePayload collision detection ────────────────────────────
@@ -858,12 +858,12 @@ public class SaveAndSwitchForegroundTests
         ctx.Save.RequestSwitchForegroundLevel("game");
         ctx.FlushFrame();
 
-        Assert.True(fs.Exists("root/current/progress.json"));
-        Assert.True(fs.Exists("root/current/progress_state_machines.json"));
+        Assert.True(fs.FileExists("root/current/progress.json"));
+        Assert.True(fs.FileExists("root/current/progress_state_machines.json"));
 
-        Assert.True(fs.Exists("root/current/level_game/snd_scene.json"));
-        Assert.True(fs.Exists("root/current/level_game/session.json"));
-        Assert.True(fs.Exists("root/current/level_game/session_state_machines.json"));
+        Assert.True(fs.FileExists("root/current/level_game/snd_scene.json"));
+        Assert.True(fs.FileExists("root/current/level_game/session.json"));
+        Assert.True(fs.FileExists("root/current/level_game/session_state_machines.json"));
     }
 
     [Fact]

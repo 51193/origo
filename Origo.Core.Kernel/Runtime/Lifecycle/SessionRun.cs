@@ -987,18 +987,42 @@ internal sealed class SessionRun : ISessionRun, IDisposable
 
     /// <summary>
     ///     Narrow read-only scene projection bound to this session's lifetime
-    ///     without exposing <see cref="ISessionRun" /> or <see cref="IDisposable" />.
+    ///     without exposing <see cref="ISessionRun" />, <see cref="IDisposable" />,
+    ///     or mutable <see cref="ISndEntity" /> references.
     /// </summary>
     private sealed class SessionSceneReadAccess(SessionRun owner) : ISndSceneReadAccess
     {
-        public ISndEntity? FindByName(string name) => owner.FindByName(name);
+        public IReadOnlySndEntity? FindByName(string name)
+        {
+            var entity = owner.FindByName(name);
+            return entity is null ? null : Save.Meta.ReadOnlySceneAccess.Wrap(entity);
+        }
 
-        public IReadOnlyCollection<ISndEntity> GetEntities() => owner.GetEntities();
+        public IReadOnlyCollection<IReadOnlySndEntity> GetEntities()
+        {
+            var entities = owner.GetEntities();
+            var wrapped = new List<IReadOnlySndEntity>(entities.Count);
+            foreach (var entity in entities)
+                wrapped.Add(Save.Meta.ReadOnlySceneAccess.Wrap(entity));
+            return wrapped;
+        }
 
-        public IReadOnlyList<ISndEntity> FindByData<T>(string dataKey, T expectedValue) =>
-            owner.FindByData(dataKey, expectedValue);
+        public IReadOnlyList<IReadOnlySndEntity> FindByData<T>(string dataKey, T expectedValue)
+        {
+            var matches = owner.FindByData(dataKey, expectedValue);
+            var wrapped = new List<IReadOnlySndEntity>(matches.Count);
+            foreach (var entity in matches)
+                wrapped.Add(Save.Meta.ReadOnlySceneAccess.Wrap(entity));
+            return wrapped;
+        }
 
-        public IReadOnlyList<ISndEntity> FindByStrategy(string strategyIndex) =>
-            owner.FindByStrategy(strategyIndex);
+        public IReadOnlyList<IReadOnlySndEntity> FindByStrategy(string strategyIndex)
+        {
+            var matches = owner.FindByStrategy(strategyIndex);
+            var wrapped = new List<IReadOnlySndEntity>(matches.Count);
+            foreach (var entity in matches)
+                wrapped.Add(Save.Meta.ReadOnlySceneAccess.Wrap(entity));
+            return wrapped;
+        }
     }
 }

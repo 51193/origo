@@ -14,10 +14,20 @@ namespace Origo.TestSupport;
 ///     instances and mirrors the production scene-host contracts relevant to
 ///     tests (snapshot reads, append-only recovery, strict removal).
 /// </summary>
-public sealed class TestSndSceneHost : ISndSceneHost
+public sealed class TestSndSceneHost : ISndSceneHost, ISndSceneReadAccess
 {
     private readonly List<ISndEntity> _entities = [];
     private readonly List<SndMetaData> _metaList = [];
+
+    IReadOnlyCollection<IReadOnlySndEntity> ISndSceneReadAccess.GetEntities() => [.. _entities];
+
+    IReadOnlySndEntity? ISndSceneReadAccess.FindByName(string name) => FindByName(name);
+
+    IReadOnlyList<IReadOnlySndEntity> ISndSceneReadAccess.FindByData<T>(string dataKey, T expectedValue) =>
+        [.. FindByData(dataKey, expectedValue)];
+
+    IReadOnlyList<IReadOnlySndEntity> ISndSceneReadAccess.FindByStrategy(string strategyIndex) =>
+        [.. FindByStrategy(strategyIndex)];
 
     /// <summary>Number of times <see cref="RemoveAllEntities" /> has been called.</summary>
     public int ClearAllCount { get; private set; }
@@ -196,7 +206,7 @@ public sealed class DummySndEntity : ISndEntity
     /// <inheritdoc/>
     public void UnmountObserverStrategy(ISndEntity target, string observerIndex) { }
     /// <inheritdoc/>
-    public bool HasObserverStrategy(ISndEntity target, string observerIndex) => false;
+    public bool HasObserverStrategy(IReadOnlySndEntity target, string observerIndex) => false;
 
     /// <inheritdoc/>
     public INodeHandle GetNode(string name) => throw new InvalidOperationException($"Node '{name}' not found.");

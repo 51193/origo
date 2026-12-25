@@ -30,9 +30,9 @@ public class DisposeSemanticsTestsSessionRun
         progressRun.PersistProgress();
         bg.Dispose();
 
-        Assert.False(fs.Exists("root/current/level_bg_level/snd_scene.json"));
-        Assert.False(fs.Exists("root/current/level_bg_level/session.json"));
-        Assert.False(fs.Exists("root/current/level_bg_level/session_state_machines.json"));
+        Assert.False(fs.FileExists("root/current/level_bg_level/snd_scene.json"));
+        Assert.False(fs.FileExists("root/current/level_bg_level/session.json"));
+        Assert.False(fs.FileExists("root/current/level_bg_level/session_state_machines.json"));
     }
 
     [Fact]
@@ -87,9 +87,9 @@ public class DisposeSemanticsTestsSessionRun
         ctx.Save.RequestSaveGame("explicit1");
         ctx.FlushFrame();
 
-        Assert.True(fs.Exists("root/save_explicit1/level_bg_level/snd_scene.json"));
-        Assert.True(fs.Exists("root/save_explicit1/level_bg_level/session.json"));
-        Assert.True(fs.Exists("root/save_explicit1/level_bg_level/session_state_machines.json"));
+        Assert.True(fs.FileExists("root/save_explicit1/level_bg_level/snd_scene.json"));
+        Assert.True(fs.FileExists("root/save_explicit1/level_bg_level/session.json"));
+        Assert.True(fs.FileExists("root/save_explicit1/level_bg_level/session_state_machines.json"));
 
         bg.Dispose();
     }
@@ -158,7 +158,7 @@ public class DisposeSemanticsTestsSessionRun
         ctx.Save.RequestSaveGame("after_dispose_save");
         ctx.FlushFrame();
 
-        Assert.False(fs.Exists("root/save_after_dispose_save/level_bg_level/snd_scene.json"));
+        Assert.False(fs.FileExists("root/save_after_dispose_save/level_bg_level/snd_scene.json"));
     }
 
     [Fact]
@@ -174,7 +174,7 @@ public class DisposeSemanticsTestsSessionRun
         ctx.Save.RequestSaveGame("exclude_disposed");
         ctx.FlushFrame();
 
-        Assert.False(fs.Exists("root/save_exclude_disposed/level_bg_level/snd_scene.json"));
+        Assert.False(fs.FileExists("root/save_exclude_disposed/level_bg_level/snd_scene.json"));
     }
 
     [Fact]

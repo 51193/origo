@@ -26,7 +26,7 @@ public sealed class MemoryFileSystem : IFileSystem
     public void SeedFile(string path, string content) => WriteAllText(path, content, overwrite: true);
 
     /// <inheritdoc />
-    public bool Exists(string path)
+    public bool FileExists(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
         return _files.ContainsKey(Normalize(path));

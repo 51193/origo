@@ -250,7 +250,7 @@ public class CoreArchitectureGuardrailTests
         ctx.Save.RequestSaveGame("slot_01");
         ctx.FlushFrame();
 
-        Assert.True(fs.Exists("root/save_slot_01/progress.json"));
+        Assert.True(fs.FileExists("root/save_slot_01/progress.json"));
     }
 
     [Fact]

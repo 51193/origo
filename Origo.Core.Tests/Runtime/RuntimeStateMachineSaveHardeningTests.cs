@@ -161,14 +161,14 @@ public sealed class RuntimeStateMachineSaveHardeningTests
 
         var bb = new PersistentBlackboard(meta, path, "/saves/system.json", io, registry, new Origo.Core.Blackboard.Blackboard());
         bb.SetValue("k", 1);
-        Assert.True(fs.Exists("/saves/system.json"));
+        Assert.True(fs.FileExists("/saves/system.json"));
 
         meta.FailNextRenameTarget = "/saves/system.json";
         Assert.Throws<InvalidOperationException>(() => bb.SetValue("k", 2));
 
         // Original file must be restored from backup rather than left missing on disk.
-        Assert.True(fs.Exists("/saves/system.json"));
-        Assert.False(fs.Exists("/saves/system.json.bak.json"));
+        Assert.True(fs.FileExists("/saves/system.json"));
+        Assert.False(fs.FileExists("/saves/system.json.bak.json"));
     }
 
     private sealed class FailRenameMetaAccess(IFileMetaAccess inner) : IFileMetaAccess

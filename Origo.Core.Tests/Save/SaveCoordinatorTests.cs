@@ -163,10 +163,10 @@ public class SaveCoordinatorTests
         public IReadOnlyList<SndMetaData> BuildMetaList() =>
             [];
         public void RecoverFromMetaList(IEnumerable<SndMetaData> metaList) { }
-        public IReadOnlyCollection<ISndEntity> GetEntities() => [];
-        public ISndEntity? FindByName(string name) => null;
-        public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByData<T>(string dataKey, T expectedValue) => [];
-        public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByStrategy(string strategyIndex) => [];
+        public IReadOnlyCollection<IReadOnlySndEntity> GetEntities() => [];
+        public IReadOnlySndEntity? FindByName(string name) => null;
+        public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.IReadOnlySndEntity> FindByData<T>(string dataKey, T expectedValue) => [];
+        public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.IReadOnlySndEntity> FindByStrategy(string strategyIndex) => [];
     }
 
     private static (IFileMetaAccess MetaAccess, IDataSourceIoGateway DataSourceIo, IPathResolver PathResolver)

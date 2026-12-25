@@ -15,7 +15,7 @@ namespace Origo.Core.Snd.Strategy;
 ///             properties are rejected when the strategy is registered, so runtime state
 ///             cannot be stored on the strategy instance. Mutable state on the entity side
 ///             must be stored in the entity's Data
-///             (via <see cref="ISndDataAccess.SetData{T}" /> / <see cref="ISndDataAccess.GetData{T}" />).
+///             (via <see cref="ISndDataAccess.SetData{T}" /> / <see cref="IReadOnlySndDataAccess.GetData{T}" />).
 ///             A readonly instance field is allowed only when the value it holds is deeply
 ///             immutable for the strategy's lifetime (for example an injected logger); a
 ///             readonly field that exposes mutable state is still shared state and is a bug.

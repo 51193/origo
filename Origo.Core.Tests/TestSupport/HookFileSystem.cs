@@ -20,7 +20,7 @@ internal sealed class HookFileSystem(
             if (!string.IsNullOrEmpty(parent) && !inner.DirectoryExists(parent))
                 throw new DirectoryNotFoundException($"Parent directory does not exist: '{parent}'.");
         });
-    public bool Exists(string path) => inner.Exists(path);
+    public bool FileExists(string path) => inner.FileExists(path);
     public bool DirectoryExists(string path) => inner.DirectoryExists(path);
     public string ReadAllText(string path) => inner.ReadAllText(path);
 

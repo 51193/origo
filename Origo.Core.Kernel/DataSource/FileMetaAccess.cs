@@ -18,7 +18,7 @@ internal sealed class FileMetaAccess(IFileSystem fileSystem) : IFileMetaAccess
     {
         if (string.IsNullOrWhiteSpace(path))
             throw new ArgumentException("DataSource file path cannot be null or whitespace.", nameof(path));
-        return _fileSystem.Exists(path);
+        return _fileSystem.FileExists(path);
     }
 
     /// <inheritdoc/>

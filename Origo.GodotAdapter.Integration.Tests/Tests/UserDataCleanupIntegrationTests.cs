@@ -30,13 +30,13 @@ public class UserDataCleanupIntegrationTests
         IntegrationTestRunner.CleanupTestUserData();
 
         IntegrationTestRunner.Assert(
-            !fs.Exists("user://test_saves/current/.write_in_progress"),
+            !fs.FileExists("user://test_saves/current/.write_in_progress"),
             "write-in-progress marker should be removed by cleanup");
         IntegrationTestRunner.Assert(
-            !fs.Exists("user://entry.json"),
+            !fs.FileExists("user://entry.json"),
             "root-level test artifacts should be removed by cleanup");
         IntegrationTestRunner.Assert(
-            !fs.Exists("user://main_menu.json"),
+            !fs.FileExists("user://main_menu.json"),
             "root-level test artifacts should be removed by cleanup");
     }
 
@@ -52,10 +52,10 @@ public class UserDataCleanupIntegrationTests
         IntegrationTestRunner.CleanupTestUserData();
 
         IntegrationTestRunner.Assert(
-            !fs.Exists("user://test_dir_leftover/sub/a.txt"),
+            !fs.FileExists("user://test_dir_leftover/sub/a.txt"),
             "test_-prefixed directory contents should be removed by cleanup");
         IntegrationTestRunner.Assert(
-            !fs.Exists("user://integration_test_leftover.txt"),
+            !fs.FileExists("user://integration_test_leftover.txt"),
             "integration_test_-prefixed files should be removed by cleanup");
         IntegrationTestRunner.Assert(
             !fs.DirectoryExists("user://test_dir_leftover"),
@@ -76,10 +76,10 @@ public class UserDataCleanupIntegrationTests
             IntegrationTestRunner.CleanupTestUserData();
 
             IntegrationTestRunner.Assert(
-                fs.Exists("user://keep_dir/keep.txt"),
+                fs.FileExists("user://keep_dir/keep.txt"),
                 "non-test directories must survive cleanup");
             IntegrationTestRunner.Assert(
-                fs.Exists("user://keep_root.txt"),
+                fs.FileExists("user://keep_root.txt"),
                 "non-test files must survive cleanup");
         }
         finally

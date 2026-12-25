@@ -17,8 +17,25 @@ namespace Origo.Core.Abstractions.Scene;
 ///         the Core layer.
 ///     </para>
 /// </summary>
-internal interface ISndSceneHost : ISndSceneAccess, ISndSceneReadAccess
+internal interface ISndSceneHost : ISndSceneAccess
 {
+    /// <summary>Gets a snapshot of all currently alive entities in the scene.</summary>
+    IReadOnlyCollection<ISndEntity> GetEntities();
+
+    /// <summary>Looks up an entity by its stable name; returns null when not found.</summary>
+    ISndEntity? FindByName(string name);
+
+    /// <summary>
+    ///     Finds all entities whose typed data entry for <paramref name="dataKey" />
+    ///     equals <paramref name="expectedValue" />.
+    /// </summary>
+    IReadOnlyList<ISndEntity> FindByData<T>(string dataKey, T expectedValue);
+
+    /// <summary>
+    ///     Finds all entities that currently have the lifecycle strategy
+    ///     <paramref name="strategyIndex" /> mounted.
+    /// </summary>
+    IReadOnlyList<ISndEntity> FindByStrategy(string strategyIndex);
     /// <summary>
     ///     Create an entity in the scene from metadata, restoring data,
     ///     strategies, and nodes into memory.

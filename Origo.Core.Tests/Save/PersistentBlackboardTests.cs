@@ -62,8 +62,8 @@ public class PersistentBlackboardTests
         var board = new PersistentBlackboard(metaAccess, pathResolver, path, dataSourceIo, registry, new Blackboard.Blackboard());
         board.SetValue("k", 42);
 
-        Assert.False(fs.Exists(path + ".tmp.json"), "Temp file should be cleaned up after successful atomic write.");
-        Assert.True(fs.Exists(path));
+        Assert.False(fs.FileExists(path + ".tmp.json"), "Temp file should be cleaned up after successful atomic write.");
+        Assert.True(fs.FileExists(path));
     }
 
     [Fact]
@@ -94,12 +94,12 @@ public class PersistentBlackboardTests
 
         fs.WriteAllText(tmpPath, "{}", true);
 
-        Assert.True(fs.Exists(tmpPath));
+        Assert.True(fs.FileExists(tmpPath));
 
         var board = new PersistentBlackboard(metaAccess, pathResolver, path, dataSourceIo, registry, new Blackboard.Blackboard());
         board.LoadFromDisk();
 
-        Assert.False(fs.Exists(tmpPath), "Stale temp file should be deleted on load.");
+        Assert.False(fs.FileExists(tmpPath), "Stale temp file should be deleted on load.");
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public class PersistentBlackboardTests
         board.SetValue("k", 1);
         board.SetValue("k", 2);
 
-        Assert.False(fs.Exists(path + ".bak.json"), "Backup file should be deleted after a successful write.");
+        Assert.False(fs.FileExists(path + ".bak.json"), "Backup file should be deleted after a successful write.");
     }
 
     [Fact]
@@ -129,13 +129,13 @@ public class PersistentBlackboardTests
         board.SetValue("k", 42);
 
         fs.Rename(path, path + ".bak.json");
-        Assert.False(fs.Exists(path));
+        Assert.False(fs.FileExists(path));
 
         var recovered = new PersistentBlackboard(metaAccess, pathResolver, path, dataSourceIo, registry, new Blackboard.Blackboard());
         recovered.LoadFromDisk();
 
-        Assert.True(fs.Exists(path), "Primary file should be restored from the backup.");
-        Assert.False(fs.Exists(path + ".bak.json"), "Backup should be consumed by recovery.");
+        Assert.True(fs.FileExists(path), "Primary file should be restored from the backup.");
+        Assert.False(fs.FileExists(path + ".bak.json"), "Backup should be consumed by recovery.");
         var (found, v) = recovered.TryGet<int>("k");
         Assert.True(found);
         Assert.Equal(42, v);

@@ -81,16 +81,16 @@ public class PersistenceHardeningTests
 
         storage.WriteSavePayloadToCurrentThenSnapshot(
             TestFactory.CreateMinimalPayload("001", "default"), "001", logger);
-        Assert.True(fs.Exists("root/current/.payload.sha"));
+        Assert.True(fs.FileExists("root/current/.payload.sha"));
 
         storage.WriteProgressOnlyToCurrent(
             TestFactory.NodeFromJson("""{"origo.session_topology":{"type":"String","data":"__foreground__=default=false"}}"""),
             TestFactory.NodeFromJson("""{"machines":[]}"""));
-        Assert.False(fs.Exists("root/current/.payload.sha"));
+        Assert.False(fs.FileExists("root/current/.payload.sha"));
 
         storage.WriteSavePayloadToCurrentThenSnapshot(
             TestFactory.CreateMinimalPayload("001", "default"), "001", logger);
-        Assert.True(fs.Exists("root/current/.payload.sha"));
+        Assert.True(fs.FileExists("root/current/.payload.sha"));
 
         storage.WriteLevelPayloadOnlyToCurrent(new LevelPayload
         {
@@ -99,7 +99,7 @@ public class PersistenceHardeningTests
             SessionNode = TestFactory.NodeFromJson("{}"),
             SessionStateMachinesNode = TestFactory.NodeFromJson("""{"machines":[]}""")
         });
-        Assert.False(fs.Exists("root/current/.payload.sha"));
+        Assert.False(fs.FileExists("root/current/.payload.sha"));
     }
 
     [Fact]
@@ -247,8 +247,8 @@ public class PersistenceHardeningTests
         Assert.Contains("BEFORE_SAVE_BOOM", ex.Message, StringComparison.Ordinal);
 
         // existing.json must be restored to v=1 and partial.json must be rolled back.
-        Assert.False(harness.FileSystem.Exists("root/current/extra/partial.json"));
-        Assert.True(harness.FileSystem.Exists("root/current/extra/existing.json"));
+        Assert.False(harness.FileSystem.FileExists("root/current/extra/partial.json"));
+        Assert.True(harness.FileSystem.FileExists("root/current/extra/existing.json"));
         using var restored = ((ISndContext)harness.Context).Persistence.ArchiveFileAccess.ReadFile("existing.json");
         Assert.Equal(1, restored["v"].As<int>());
         Assert.False(harness.FileSystem.DirectoryExists("root/.extra_save_tx_bak"));
@@ -297,8 +297,8 @@ public class PersistenceHardeningTests
 
         // Snapshot committed AND current/extra/ must match the snapshot (v=999, partial.json present)
         // rather than rolling back current/extra/ to stale pre-save state.
-        Assert.True(innerFs.Exists("root/save_post_commit_sys_fail/extra/partial.json"));
-        Assert.True(innerFs.Exists("root/current/extra/partial.json"));
+        Assert.True(innerFs.FileExists("root/save_post_commit_sys_fail/extra/partial.json"));
+        Assert.True(innerFs.FileExists("root/current/extra/partial.json"));
         using var currentExtra = host.Context.Persistence.ArchiveFileAccess.ReadFile("existing.json");
         Assert.Equal(999, currentExtra["v"].As<int>());
         Assert.False(innerFs.DirectoryExists("root/.extra_save_tx_bak"));
@@ -346,8 +346,8 @@ public class PersistenceHardeningTests
 
         storage.RestoreExtraFilesFromSnapshot("001");
 
-        Assert.False(fs.Exists("root/current/extra/stale.json"));
-        Assert.True(fs.Exists("root/current/extra/fresh.json"));
+        Assert.False(fs.FileExists("root/current/extra/stale.json"));
+        Assert.True(fs.FileExists("root/current/extra/fresh.json"));
 
         // Snapshot with NO extra/ directory must still clear current/extra/.
         fs.CreateDirectory("root/save_002");
@@ -443,7 +443,7 @@ public class PersistenceHardeningTests
         fs.SeedFile(path + ".bak.json", "{}");
         var reloaded = new PersistentBlackboard(meta, pathResolver, path, io, registry, new Blackboard.Blackboard());
         reloaded.LoadFromDisk();
-        Assert.False(fs.Exists(path + ".bak.json"));
+        Assert.False(fs.FileExists(path + ".bak.json"));
     }
 
     [Fact]
@@ -479,11 +479,11 @@ public class PersistenceHardeningTests
             handle, TestFactory.CreateMinimalPayload("001", "default"), "001", logger);
 
         // Legacy level stays in current/ for migration, but is NOT copied into save_001.
-        Assert.True(fs.Exists("root/current/level_Legacy/snd_scene.json"));
-        Assert.False(fs.Exists("root/save_001/level_Legacy/snd_scene.json"));
-        Assert.False(fs.Exists("root/save_001/extra/.DS_Store"));
-        Assert.False(fs.Exists("root/save_001/extra/Thumbs.db"));
-        Assert.True(fs.Exists("root/save_001/extra/data.json"));
+        Assert.True(fs.FileExists("root/current/level_Legacy/snd_scene.json"));
+        Assert.False(fs.FileExists("root/save_001/level_Legacy/snd_scene.json"));
+        Assert.False(fs.FileExists("root/save_001/extra/.DS_Store"));
+        Assert.False(fs.FileExists("root/save_001/extra/Thumbs.db"));
+        Assert.True(fs.FileExists("root/save_001/extra/data.json"));
 
         // The new snapshot must be cleanly readable.
         var readBack = SaveStorageFacade.ReadSavePayloadFromSnapshot(handle, "001", "default");
@@ -755,7 +755,7 @@ public class PersistenceHardeningTests
         // When rollback Rename fails, .extra_save_tx_bak is the ONLY intact pre-save copy
         // of current/extra/ and MUST be preserved rather than deleted in finally.
         Assert.True(inner.DirectoryExists("root/.extra_save_tx_bak"));
-        Assert.True(inner.Exists("root/.extra_save_tx_bak/existing.json"));
+        Assert.True(inner.FileExists("root/.extra_save_tx_bak/existing.json"));
 
         // When the transient lock clears and the user retries saving (without the throwing
         // strategy), ExtraDirectoryTransaction.Begin must restore the preserved backup
@@ -771,7 +771,7 @@ public class PersistenceHardeningTests
         Assert.True(ctx.ArchiveFileAccess.FileExists("existing.json"));
         using var recovered = ctx.ArchiveFileAccess.ReadFile("existing.json");
         Assert.Equal(1, recovered["v"].As<int>());
-        Assert.True(inner.Exists("root/save_slot_recovered_extra/extra/existing.json"));
+        Assert.True(inner.FileExists("root/save_slot_recovered_extra/extra/existing.json"));
     }
 
     [Fact]
@@ -901,7 +901,7 @@ public class PersistenceHardeningTests
 
         // Unmarked leftover .extra_save_tx_bak remains on disk without any rollback marker.
         Assert.True(inner.DirectoryExists("root/.extra_save_tx_bak"));
-        Assert.False(inner.Exists("root/.extra_save_tx_rollback"));
+        Assert.False(inner.FileExists("root/.extra_save_tx_rollback"));
 
         // Case A: Even if current/extra is removed (without DeleteCurrentDirectory), the next save
         // must treat unmarked .extra_save_tx_bak as stale post-commit garbage — NEVER resurrect v=1!
@@ -909,7 +909,7 @@ public class PersistenceHardeningTests
         ctx.Save.RequestSaveGame("slot_no_extra");
         ctx.FlushFrame();
         Assert.False(ctx.ArchiveFileAccess.FileExists("existing.json"));
-        Assert.False(inner.Exists("root/save_slot_no_extra/extra/existing.json"));
+        Assert.False(inner.FileExists("root/save_slot_no_extra/extra/existing.json"));
         Assert.False(inner.DirectoryExists("root/.extra_save_tx_bak"));
 
         // Case B: Leave an unmarked backup AND a rollback marker, then load a fresh main-menu entry
@@ -919,7 +919,7 @@ public class PersistenceHardeningTests
         ctx.Lifecycle.RequestLoadMainMenuEntrySave();
         ctx.FlushFrame();
         Assert.False(inner.DirectoryExists("root/.extra_save_tx_bak"));
-        Assert.False(inner.Exists("root/.extra_save_tx_rollback"));
+        Assert.False(inner.FileExists("root/.extra_save_tx_rollback"));
         Assert.False(ctx.ArchiveFileAccess.FileExists("leaked.json"));
     }
 
@@ -953,14 +953,14 @@ public class PersistenceHardeningTests
         failExtraDelete = false;
 
         // Rollback marker and intact backup must be preserved.
-        Assert.True(inner.Exists("root/.extra_save_tx_rollback"));
+        Assert.True(inner.FileExists("root/.extra_save_tx_rollback"));
         Assert.True(inner.DirectoryExists("root/.extra_save_tx_bak"));
 
         // Reading through ArchiveFileAccess BEFORE any retry save must recover intact v=1 and clear partial.json!
         using var recovered = ctx.ArchiveFileAccess.ReadFile("existing.json");
         Assert.Equal(1, recovered["v"].As<int>());
         Assert.False(ctx.ArchiveFileAccess.FileExists("partial.json"));
-        Assert.False(inner.Exists("root/.extra_save_tx_rollback"));
+        Assert.False(inner.FileExists("root/.extra_save_tx_rollback"));
         Assert.False(inner.DirectoryExists("root/.extra_save_tx_bak"));
 
         // Mode 2 ("delete"): current/extra did NOT exist initially; BeforeSave creates files and throws,
@@ -971,10 +971,10 @@ public class PersistenceHardeningTests
         Assert.Throws<InvalidOperationException>(() => ctx.FlushFrame());
         failExtraDelete = false;
 
-        Assert.True(inner.Exists("root/.extra_save_tx_rollback"));
+        Assert.True(inner.FileExists("root/.extra_save_tx_rollback"));
         Assert.False(ctx.ArchiveFileAccess.FileExists("partial.json"));
         Assert.False(ctx.ArchiveFileAccess.FileExists("existing.json"));
-        Assert.False(inner.Exists("root/.extra_save_tx_rollback"));
+        Assert.False(inner.FileExists("root/.extra_save_tx_rollback"));
     }
 
     [Fact]
@@ -1048,7 +1048,7 @@ public class PersistenceHardeningTests
 
         // Failure happened BEFORE writing .write_in_progress, so current/ has no stuck write marker
         // and BeforeSave extra/ mutations were cleanly rolled back!
-        Assert.False(fs.Exists("root/current/.write_in_progress"));
+        Assert.False(fs.FileExists("root/current/.write_in_progress"));
         Assert.False(ctx.ArchiveFileAccess.FileExists("partial.json"));
         using var restored = ctx.ArchiveFileAccess.ReadFile("existing.json");
         Assert.Equal(1, restored["v"].As<int>());
@@ -1078,7 +1078,7 @@ public class PersistenceHardeningTests
         failBakDelete = false;
 
         // Post-commit .bak deletion failure must NOT leave current/.write_in_progress stuck or fail the save.
-        Assert.False(inner.Exists("root/current/.write_in_progress"));
+        Assert.False(inner.FileExists("root/current/.write_in_progress"));
         Assert.True(((ISndContext)ctx).Runtime.IsPersistenceIdle);
 
         // Reloading the overwritten slot reads the newly committed round=2.
@@ -1185,7 +1185,7 @@ public class PersistenceHardeningTests
 
         using (var intact = ctx.ArchiveFileAccess.ReadFile("existing.json"))
             Assert.Equal(1, intact["v"].As<int>());
-        Assert.False(fs.Exists("root/.extra_save_tx_rollback"));
+        Assert.False(fs.FileExists("root/.extra_save_tx_rollback"));
 
         // 2. Corrupt or empty rollback marker must fail fast WITHOUT deleting current/extra/ or .extra_save_tx_bak/.
         fs.SeedFile("root/current/extra/torn.json", """{"v":999}""");
@@ -1194,14 +1194,14 @@ public class PersistenceHardeningTests
 
         var corruptEx = Assert.Throws<InvalidOperationException>(() => ctx.ArchiveFileAccess.ReadFile("existing.json"));
         Assert.Contains("Corrupt extra-directory rollback marker", corruptEx.Message, StringComparison.Ordinal);
-        Assert.True(fs.Exists("root/current/extra/torn.json"));
-        Assert.True(fs.Exists("root/.extra_save_tx_bak/existing.json"));
-        Assert.True(fs.Exists("root/.extra_save_tx_rollback"));
+        Assert.True(fs.FileExists("root/current/extra/torn.json"));
+        Assert.True(fs.FileExists("root/.extra_save_tx_bak/existing.json"));
+        Assert.True(fs.FileExists("root/.extra_save_tx_rollback"));
 
         // Empty marker also fails fast and preserves files.
         fs.SeedFile("root/.extra_save_tx_rollback", "");
         Assert.Throws<InvalidOperationException>(() => ctx.ArchiveFileAccess.FileExists("existing.json"));
-        Assert.True(fs.Exists("root/.extra_save_tx_bak/existing.json"));
+        Assert.True(fs.FileExists("root/.extra_save_tx_bak/existing.json"));
 
         // 3. RestoreExtraFilesFromSnapshot clears stale rollback marker + backup so restored slot files survive.
         fs.Delete("root/.extra_save_tx_rollback");
@@ -1215,7 +1215,7 @@ public class PersistenceHardeningTests
         fs.SeedFile("root/.extra_save_tx_rollback", "restore");
         ctx.StorageService.RestoreExtraFilesFromSnapshot("slot_b");
 
-        Assert.False(fs.Exists("root/.extra_save_tx_rollback"));
+        Assert.False(fs.FileExists("root/.extra_save_tx_rollback"));
         Assert.False(fs.DirectoryExists("root/.extra_save_tx_bak"));
         using (var restoredB = ctx.ArchiveFileAccess.ReadFile("slot_b.json"))
             Assert.Equal(77, restoredB["v"].As<int>());
@@ -1226,9 +1226,9 @@ public class PersistenceHardeningTests
         fs.SeedFile("root/.extra_save_tx_bak/clean.json", """{"v":5}""");
         fs.SeedFile("root/.extra_save_tx_rollback", "restore");
         ctx.StorageService.SnapshotCurrentToSave("direct_snap");
-        Assert.True(fs.Exists("root/save_direct_snap/extra/clean.json"));
-        Assert.False(fs.Exists("root/save_direct_snap/extra/torn_only.json"));
-        Assert.False(fs.Exists("root/.extra_save_tx_rollback"));
+        Assert.True(fs.FileExists("root/save_direct_snap/extra/clean.json"));
+        Assert.False(fs.FileExists("root/save_direct_snap/extra/torn_only.json"));
+        Assert.False(fs.FileExists("root/.extra_save_tx_rollback"));
     }
 
     [Fact]
@@ -1306,7 +1306,7 @@ public class PersistenceHardeningTests
         {
             if (!failContributor)
                 return new Dictionary<string, string>();
-            markerSeenDuringSave = inner.Exists("root/.extra_save_tx_rollback");
+            markerSeenDuringSave = inner.FileExists("root/.extra_save_tx_rollback");
             blockAllWritesAndDeletes = true;
             throw new InvalidOperationException("META_BOOM_DISK_FULL");
         });
@@ -1317,14 +1317,14 @@ public class PersistenceHardeningTests
 
         // Marker must already have been journaled BEFORE Rollback() attempted any disk write.
         Assert.True(markerSeenDuringSave);
-        Assert.True(inner.Exists("root/.extra_save_tx_rollback"));
+        Assert.True(inner.FileExists("root/.extra_save_tx_rollback"));
         Assert.True(inner.DirectoryExists("root/.extra_save_tx_bak"));
 
         // After fault clears, ArchiveFileAccess must NOT serve torn 999 / partial.json; it must recover v=1.
         using (var restored = ctx.ArchiveFileAccess.ReadFile("existing.json"))
             Assert.Equal(1, restored["v"].As<int>());
         Assert.False(ctx.ArchiveFileAccess.FileExists("partial.json"));
-        Assert.False(inner.Exists("root/.extra_save_tx_rollback"));
+        Assert.False(inner.FileExists("root/.extra_save_tx_rollback"));
         Assert.False(inner.DirectoryExists("root/.extra_save_tx_bak"));
 
         // Mode 2 ("delete"): current/extra/ does NOT exist before save; BeforeSave creates files, then disk fills up.
@@ -1335,18 +1335,18 @@ public class PersistenceHardeningTests
         blockAllWritesAndDeletes = false;
 
         Assert.True(markerSeenDuringSave);
-        Assert.True(inner.Exists("root/.extra_save_tx_rollback"));
+        Assert.True(inner.FileExists("root/.extra_save_tx_rollback"));
 
         // After fault clears, ArchiveFileAccess must recover by deleting the torn current/extra/ directory.
         Assert.False(ctx.ArchiveFileAccess.FileExists("partial.json"));
         Assert.False(ctx.ArchiveFileAccess.FileExists("existing.json"));
-        Assert.False(inner.Exists("root/.extra_save_tx_rollback"));
+        Assert.False(inner.FileExists("root/.extra_save_tx_rollback"));
 
         // Subsequent clean save succeeds and leaves no stray transaction artifacts.
         failContributor = false;
         ctx.Save.RequestSaveGame("clean_after_recovery");
         ctx.FlushFrame();
-        Assert.False(inner.Exists("root/.extra_save_tx_rollback"));
+        Assert.False(inner.FileExists("root/.extra_save_tx_rollback"));
         Assert.False(inner.DirectoryExists("root/.extra_save_tx_bak"));
     }
 
@@ -1360,8 +1360,8 @@ public class PersistenceHardeningTests
         ctx.Save.RequestSaveGame("baseline_slot");
         ctx.FlushFrame();
 
-        Assert.False(fs.Exists("root/current/.write_in_progress"));
-        Assert.True(fs.Exists("root/current/.payload.sha"));
+        Assert.False(fs.FileExists("root/current/.write_in_progress"));
+        Assert.True(fs.FileExists("root/current/.payload.sha"));
         var originalProgress = fs.ReadAllText("root/current/progress.json");
 
         static SaveGamePayload BuildInvalidLevelPayload(string badLevelId) => new()
@@ -1386,8 +1386,8 @@ public class PersistenceHardeningTests
         using (var payload = DisposablePayload(BuildInvalidLevelPayload("Town")))
             Assert.Throws<ArgumentException>(() => ctx.StorageService.WriteSavePayloadToCurrent(payload.Value));
 
-        Assert.False(fs.Exists("root/current/.write_in_progress"));
-        Assert.True(fs.Exists("root/current/.payload.sha"));
+        Assert.False(fs.FileExists("root/current/.write_in_progress"));
+        Assert.True(fs.FileExists("root/current/.payload.sha"));
         Assert.Equal(originalProgress, fs.ReadAllText("root/current/progress.json"));
 
         // 2. WriteSavePayloadToCurrentThenSnapshot with trailing-dot LevelId must also fail BEFORE touching current/.
@@ -1395,8 +1395,8 @@ public class PersistenceHardeningTests
             Assert.Throws<ArgumentException>(() =>
                 ctx.StorageService.WriteSavePayloadToCurrentThenSnapshot(payload.Value, "slot_bad_lvl", new TestLogger()));
 
-        Assert.False(fs.Exists("root/current/.write_in_progress"));
-        Assert.True(fs.Exists("root/current/.payload.sha"));
+        Assert.False(fs.FileExists("root/current/.write_in_progress"));
+        Assert.True(fs.FileExists("root/current/.payload.sha"));
         Assert.Equal(originalProgress, fs.ReadAllText("root/current/progress.json"));
 
         // 3. WriteLevelPayloadOnlyToCurrent with uppercase LevelId must also fail BEFORE touching current/.
@@ -1418,8 +1418,8 @@ public class PersistenceHardeningTests
             badLevel.SessionStateMachinesNode.Dispose();
         }
 
-        Assert.False(fs.Exists("root/current/.write_in_progress"));
-        Assert.True(fs.Exists("root/current/.payload.sha"));
+        Assert.False(fs.FileExists("root/current/.write_in_progress"));
+        Assert.True(fs.FileExists("root/current/.payload.sha"));
     }
 
     [Fact]
@@ -1454,9 +1454,9 @@ public class PersistenceHardeningTests
             SavePayloadDisposal.Dispose(invalidPayload);
         }
 
-        Assert.True(fs.Exists("root/.extra_save_tx_rollback"));
-        Assert.True(fs.Exists("root/.extra_save_tx_bak/existing.json"));
-        Assert.True(fs.Exists("root/current/extra/torn.json"));
+        Assert.True(fs.FileExists("root/.extra_save_tx_rollback"));
+        Assert.True(fs.FileExists("root/.extra_save_tx_bak/existing.json"));
+        Assert.True(fs.FileExists("root/current/extra/torn.json"));
     }
 
     [Fact]
@@ -1477,7 +1477,7 @@ public class PersistenceHardeningTests
         ctx.Save.RequestSaveGame("idem_extra_slot");
         ctx.FlushFrame();
 
-        Assert.False(fs.Exists("root/.extra_save_tx_rollback"));
+        Assert.False(fs.FileExists("root/.extra_save_tx_rollback"));
         Assert.False(fs.DirectoryExists("root/.extra_save_tx_bak"));
         using (var saved = ctx.ArchiveFileAccess.ReadFile("existing.json"))
             Assert.Equal(2, saved["v"].As<int>());
@@ -1487,7 +1487,7 @@ public class PersistenceHardeningTests
         ctx.Save.RequestSaveGame("idem_extra_slot");
         ctx.FlushFrame();
 
-        Assert.False(fs.Exists("root/.extra_save_tx_rollback"));
+        Assert.False(fs.FileExists("root/.extra_save_tx_rollback"));
         Assert.False(fs.DirectoryExists("root/.extra_save_tx_bak"));
         using var stillSaved = ctx.ArchiveFileAccess.ReadFile("existing.json");
         Assert.Equal(2, stillSaved["v"].As<int>());
@@ -1533,12 +1533,12 @@ public class PersistenceHardeningTests
 
             // Save MUST NOT have falsely succeeded / fired SaveCompleted while rollback marker stayed armed.
             Assert.Equal(0, saveCompletedCount);
-            Assert.True(inner.Exists("root/.extra_save_tx_rollback"));
+            Assert.True(inner.FileExists("root/.extra_save_tx_rollback"));
 
             // Once fault clears, ArchiveFileAccess cleanly recovers the pre-save v=1 rather than corrupting state.
             using var recovered = ctx.ArchiveFileAccess.ReadFile("existing.json");
             Assert.Equal(1, recovered["v"].As<int>());
-            Assert.False(inner.Exists("root/.extra_save_tx_rollback"));
+            Assert.False(inner.FileExists("root/.extra_save_tx_rollback"));
             Assert.False(inner.DirectoryExists("root/.extra_save_tx_bak"));
         }
         finally
@@ -1578,7 +1578,7 @@ public class PersistenceHardeningTests
         failPartialMarkerWrite = false;
 
         // Truncated 0-byte rollback marker must have been cleaned up so ArchiveFileAccess is not poisoned.
-        Assert.False(inner.Exists("root/.extra_save_tx_rollback"));
+        Assert.False(inner.FileExists("root/.extra_save_tx_rollback"));
         Assert.False(inner.DirectoryExists("root/current/extra"));
         Assert.False(ctx.ArchiveFileAccess.FileExists("partial.json"));
     }
@@ -1615,8 +1615,8 @@ public class PersistenceHardeningTests
             {
                 Assert.Throws<ArgumentException>(() =>
                     SaveStorageFacade.WriteSavePayloadToCurrentThenSnapshot(handle, payload, badSaveId, new TestLogger()));
-                Assert.False(fs.Exists("root/current/.write_in_progress"));
-                Assert.False(fs.Exists("root/current/progress.json"));
+                Assert.False(fs.FileExists("root/current/.write_in_progress"));
+                Assert.False(fs.FileExists("root/current/progress.json"));
             }
         }
         finally

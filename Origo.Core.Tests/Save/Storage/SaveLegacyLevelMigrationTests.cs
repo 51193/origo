@@ -35,7 +35,7 @@ public class SaveLegacyLevelMigrationTests
         // its current/ directory stay intact with no partial restore or marker.
         Assert.NotNull(ctx.Runtime.SessionManager.ForegroundSession);
         Assert.True(fs.DirectoryExists("root/current"));
-        Assert.False(fs.Exists("root/current/.write_in_progress"));
+        Assert.False(fs.FileExists("root/current/.write_in_progress"));
 
         // Documented migration: rename the directory to the lowercase id and
         // rewrite the persisted topology level id to match.
@@ -216,9 +216,9 @@ public class SaveLegacyLevelMigrationTests
         var session = Assert.IsType<ISessionRun>(
             ctx.Runtime.SessionManager.ForegroundSession, exactMatch: false);
         Assert.Equal(expectedLevelId, session.LevelId);
-        Assert.True(fs.Exists("root/current/progress.json"));
-        Assert.True(fs.Exists($"root/current/level_{expectedLevelId}/snd_scene.json"));
-        Assert.True(fs.Exists($"root/current/level_{expectedLevelId}/session.json"));
-        Assert.False(fs.Exists("root/current/.write_in_progress"));
+        Assert.True(fs.FileExists("root/current/progress.json"));
+        Assert.True(fs.FileExists($"root/current/level_{expectedLevelId}/snd_scene.json"));
+        Assert.True(fs.FileExists($"root/current/level_{expectedLevelId}/session.json"));
+        Assert.False(fs.FileExists("root/current/.write_in_progress"));
     }
 }

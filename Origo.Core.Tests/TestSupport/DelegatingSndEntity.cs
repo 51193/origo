@@ -79,7 +79,7 @@ internal sealed class DelegatingSndEntity : ISndEntity, ISndEntityRawSubscriptio
 
     public void UnmountObserverStrategy(ISndEntity target, string observerIndex) => _inner.UnmountObserverStrategy(target, observerIndex);
 
-    public bool HasObserverStrategy(ISndEntity target, string observerIndex) => _inner.HasObserverStrategy(target, observerIndex);
+    public bool HasObserverStrategy(IReadOnlySndEntity target, string observerIndex) => _inner.HasObserverStrategy(target, observerIndex);
 
     void ISndEntityRawSubscription.SubscribeDataRaw(string name, Action<ISndEntity, TypedData, TypedData> callback,
         Func<ISndEntity, TypedData, TypedData, bool>? filter)

@@ -4,14 +4,14 @@ namespace Origo.Core.Abstractions.FileSystem;
 
 /// <summary>
 ///     Abstract file system access interface that abstracts away platform-
-///     and engine-specific APIs. Path operations (combining, parent directory
-///     lookup, etc.) are also handled by the implementation to correctly
-///     process engine virtual paths (e.g., Godot's res://, user://).
+///     and engine-specific APIs. Inherits <see cref="IPathResolver" /> for
+///     platform-correct path combining and parent directory lookup across
+///     engine virtual paths (e.g., Godot's res://, user://).
 /// </summary>
-public interface IFileSystem
+public interface IFileSystem : IPathResolver
 {
     /// <summary>Checks whether a file exists at the given path.</summary>
-    bool Exists(string path);
+    bool FileExists(string path);
 
     /// <summary>Checks whether a directory exists at the given path.</summary>
     bool DirectoryExists(string path);
@@ -36,17 +36,6 @@ public interface IFileSystem
     ///     does not exist.
     /// </summary>
     void Delete(string path);
-
-    /// <summary>
-    ///     Combine a base path and a relative path using platform-appropriate
-    ///     separators.
-    /// </summary>
-    string CombinePath(string basePath, string relativePath);
-
-    /// <summary>
-    ///     Get the parent directory path of the specified path.
-    /// </summary>
-    string GetParentDirectory(string path);
 
     /// <summary>
     ///     Enumerate immediate subdirectories under the specified directory,
