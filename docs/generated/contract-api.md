@@ -56,6 +56,16 @@ public void DriveFrame(double delta)
 
 ## Origo.Core.Contracts
 
+### `Origo.Core.Abstractions.Blackboard.BlackboardDataKeyExtensions`
+
+```csharp
+public static class Origo.Core.Abstractions.Blackboard.BlackboardDataKeyExtensions
+public static bool ContainsKey<T>(this Origo.Core.Abstractions.Blackboard.IReadOnlyBlackboard blackboard, Origo.Core.DataKey<T> key)
+public static bool Remove<T>(this Origo.Core.Abstractions.Blackboard.IBlackboard blackboard, Origo.Core.DataKey<T> key)
+public static bool TryGet<T>(this Origo.Core.Abstractions.Blackboard.IReadOnlyBlackboard blackboard, Origo.Core.DataKey<T> key, out T? value)
+public static void SetValue<T>(this Origo.Core.Abstractions.Blackboard.IBlackboard blackboard, Origo.Core.DataKey<T> key, T value)
+```
+
 ### `Origo.Core.Abstractions.Blackboard.IBlackboard`
 
 ```csharp
@@ -152,6 +162,17 @@ public interface Origo.Core.Abstractions.Entity.ISndStrategyAccess
 bool HasStrategy(string index)
 void AddStrategy(string index)
 void RemoveStrategy(string index)
+```
+
+### `Origo.Core.Abstractions.Entity.SndDataKeyExtensions`
+
+```csharp
+public static class Origo.Core.Abstractions.Entity.SndDataKeyExtensions
+public static bool ContainsData<T>(this Origo.Core.Abstractions.Entity.ISndDataAccess data, Origo.Core.DataKey<T> key)
+public static bool RemoveData<T>(this Origo.Core.Abstractions.Entity.ISndDataAccess data, Origo.Core.DataKey<T> key)
+public static bool TryGetData<T>(this Origo.Core.Abstractions.Entity.ISndDataAccess data, Origo.Core.DataKey<T> key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out T? value)
+public static T GetData<T>(this Origo.Core.Abstractions.Entity.ISndDataAccess data, Origo.Core.DataKey<T> key) where T : notnull
+public static void SetData<T>(this Origo.Core.Abstractions.Entity.ISndDataAccess data, Origo.Core.DataKey<T> key, T value)
 ```
 
 ### `Origo.Core.Abstractions.FileSystem.IFileSystem`
@@ -449,6 +470,20 @@ public System.Collections.Generic.IReadOnlyDictionary<string, Origo.Core.Snd.Met
 public void Clear()
 public void DeserializeAll(System.Collections.Generic.IReadOnlyDictionary<string, Origo.Core.Snd.Metadata.TypedData> data)
 public void SetValue<T>(string key, T value)
+```
+
+### `Origo.Core.DataKey<T>`
+
+```csharp
+public readonly struct Origo.Core.DataKey<T> : System.IEquatable<Origo.Core.DataKey<T>>
+public bool Equals(Origo.Core.DataKey<T> other)
+public DataKey(string name)
+public override bool Equals(object obj)
+public override int GetHashCode()
+public override string ToString()
+public static bool operator !=(Origo.Core.DataKey<T> left, Origo.Core.DataKey<T> right)
+public static bool operator ==(Origo.Core.DataKey<T> left, Origo.Core.DataKey<T> right)
+public string Name { get; }
 ```
 
 ### `Origo.Core.DataSource.DataSourceConverter<T>`

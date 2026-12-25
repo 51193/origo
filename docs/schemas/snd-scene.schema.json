@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/51193/origo/docs/schemas/snd-scene.schema.json",
+  "title": "Origo SND Scene",
+  "description": "Schema for Origo snd_scene.json (array of full SND entity definitions or template-reference shorthands).",
+  "type": "array",
+  "items": {
+    "oneOf": [
+      {
+        "$ref": "snd-template.schema.json"
+      },
+      {
+        "type": "object",
+        "required": ["sndName", "templateKey"],
+        "additionalProperties": false,
+        "properties": {
+          "sndName": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Logical name assigned to the cloned entity."
+          },
+          "templateKey": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Registered template alias key from snd_templates.map."
+          }
+        }
+      }
+    ]
+  }
+}
