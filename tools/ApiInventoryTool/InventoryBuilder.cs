@@ -270,13 +270,21 @@ internal static class InventoryBuilder
             AddMember(api, errors, forbidden, member);
     }
 
+    private static bool IsMemberShellAccessible(ISymbol member)
+    {
+        var containingTypeIsSealed = member.ContainingType?.IsSealed == true;
+        return containingTypeIsSealed
+            ? member.DeclaredAccessibility == Accessibility.Public
+            : IsShellAccessibility(member.DeclaredAccessibility);
+    }
+
     private static void AddMember(
         SortedSet<string> api,
         List<string> errors,
         HashSet<string> forbidden,
         ISymbol member)
     {
-        if (!IsShellAccessibility(member.DeclaredAccessibility))
+        if (!IsMemberShellAccessible(member))
             return;
         if (member.IsImplicitlyDeclared)
             return;
@@ -596,9 +604,9 @@ internal static class InventoryBuilder
 
     private static IEnumerable<string> GetAccessorVisibility(IPropertySymbol property)
     {
-        if (property.GetMethod is not null && IsShellAccessibility(property.GetMethod.DeclaredAccessibility))
+        if (property.GetMethod is not null && IsMemberShellAccessible(property.GetMethod))
             yield return $"get:{GetAccessibility(property.GetMethod.DeclaredAccessibility)}";
-        if (property.SetMethod is not null && IsShellAccessibility(property.SetMethod.DeclaredAccessibility))
+        if (property.SetMethod is not null && IsMemberShellAccessible(property.SetMethod))
         {
             var setter = property.SetMethod.IsInitOnly ? "init" : "set";
             yield return $"{setter}:{GetAccessibility(property.SetMethod.DeclaredAccessibility)}";

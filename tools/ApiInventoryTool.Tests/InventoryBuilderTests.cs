@@ -236,6 +236,45 @@ public class InventoryBuilderTests
     }
 
     [Fact]
+    public void Build_SealedClassProtectedInternalMember_IsExcludedFromShellApi()
+    {
+        var directory = TestAssemblyEmitter.CreateDirectory();
+        try
+        {
+            var path = TestAssemblyEmitter.Emit(directory, "Sample.SealedApi",
+                """
+                namespace Sample
+                {
+                    public sealed class SealedHost
+                    {
+                        public void PublicMethod() { }
+                        protected internal void InternalOnlyOnSealed() { }
+                        protected internal int InternalPropOnSealed => 1;
+                        public int PublicWithProtectedInternalSet { get; protected internal set; }
+                    }
+                }
+                """);
+
+            var result = InventoryBuilder.Build(
+                [new AssemblyInput("Sample.SealedApi", path)],
+                [directory],
+                []);
+
+            Assert.True(result.Succeeded, string.Join('\n', result.Errors));
+            var api = result.Document!.Assemblies.Single().Api;
+            Assert.Contains(api, line => line.Contains("PublicMethod", StringComparison.Ordinal));
+            Assert.DoesNotContain(api, line => line.Contains("InternalOnlyOnSealed", StringComparison.Ordinal));
+            Assert.DoesNotContain(api, line => line.Contains("InternalPropOnSealed", StringComparison.Ordinal));
+            var propLine = Assert.Single(api, line => line.Contains("PublicWithProtectedInternalSet", StringComparison.Ordinal));
+            Assert.DoesNotContain("set:", propLine, StringComparison.Ordinal);
+        }
+        finally
+        {
+            TestAssemblyEmitter.TryDelete(directory);
+        }
+    }
+
+    [Fact]
     public void Build_ReportsForbiddenMemberKinds()
     {
         var directory = TestAssemblyEmitter.CreateDirectory();

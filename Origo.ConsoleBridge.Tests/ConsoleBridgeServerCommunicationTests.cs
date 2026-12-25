@@ -268,6 +268,55 @@ public class ConsoleBridgeServerCommunicationTests
     }
 
     [Fact]
+    public void TelnetIacNegotiationPrefix_IsStrippedFromFirstCommand()
+    {
+        var (server, (input, _)) = ConsoleBridgeTestInfrastructure.CreateStartedServer();
+        var port = server.ActualPort;
+
+        using var client = new TcpClient();
+        client.Connect(IPAddress.Loopback, port);
+        var stream = client.GetStream();
+
+        // Standard Telnet IAC negotiation: DO TERMINAL-TYPE (FF FD 18),
+        // WILL NAWS (FF FB 1F), subnegotiation (FF FA 18 00 FF F0), then "help\r\n".
+        byte[] payload =
+        [
+            0xFF, 0xFD, 0x18,
+            0xFF, 0xFB, 0x1F,
+            0xFF, 0xFA, 0x18, 0x00, 0xFF, 0xF0,
+            (byte)'h', (byte)'e', (byte)'l', (byte)'p', (byte)'\r', (byte)'\n'
+        ];
+        stream.Write(payload, 0, payload.Length);
+        stream.Flush();
+
+        string? cmd = null;
+        var ok = ConsoleBridgeTestInfrastructure.SpinUntil(
+            () => input.TryDequeueCommand(out cmd),
+            ConsoleBridgeTestInfrastructure.CommandTimeoutMs);
+        Assert.True(ok, "Expected command after Telnet IAC negotiation bytes.");
+        Assert.Equal("help", cmd);
+
+        // Escaped IAC IAC (FF FF) followed by literal 0xF0 inside SB..SE must NOT
+        // terminate subnegotiation early.
+        byte[] escapedSubneg =
+        [
+            0xFF, 0xFA, 0x18, 0xFF, 0xFF, 0xF0, (byte)'x', (byte)'y', 0xFF, 0xF0,
+            (byte)'p', (byte)'i', (byte)'n', (byte)'g', (byte)'\r', (byte)'\n'
+        ];
+        stream.Write(escapedSubneg, 0, escapedSubneg.Length);
+        stream.Flush();
+
+        string? cmd2 = null;
+        var ok2 = ConsoleBridgeTestInfrastructure.SpinUntil(
+            () => input.TryDequeueCommand(out cmd2),
+            ConsoleBridgeTestInfrastructure.CommandTimeoutMs);
+        Assert.True(ok2, "Expected command after escaped IAC IAC inside subnegotiation.");
+        Assert.Equal("ping", cmd2);
+
+        server.Dispose();
+    }
+
+    [Fact]
     public void BlankLines_AreNotEnqueued()
     {
         var (server, (input, _)) = ConsoleBridgeTestInfrastructure.CreateStartedServer();
