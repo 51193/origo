@@ -58,7 +58,26 @@ public class GodotTypedDataGeneratedCoverageTests
 
             Assert.Equal(value.GetType(), td.DataType);
             Assert.Equal(value, TypedDataObjectConverter.ToObject(td));
+            Assert.True(td.Equals(new TypedData(kind, inlineBits, refValue)));
+            Assert.Equal(td.GetHashCode(), new TypedData(kind, inlineBits, refValue).GetHashCode());
+
+            // Also cover null-ref equality/hash fallback for boxed >16B kinds.
+            if (!TypedData.KindInlineMap[kind])
+            {
+                var nullBoxed = new TypedData(kind, 0, null);
+                Assert.True(nullBoxed.Equals(new TypedData(kind, 0, null)));
+                Assert.Equal(nullBoxed.GetHashCode(), new TypedData(kind, 0, null).GetHashCode());
+            }
         }
+
+        // Unregistered adapter kind hits default fallback in AdapterEquals / AdapterGetHashCode.
+        var unknownA = new TypedData(250, 0, null);
+        var unknownB = new TypedData(250, 0, null);
+        Assert.True(unknownA.Equals(unknownB));
+        Assert.Equal(unknownA.GetHashCode(), unknownB.GetHashCode());
+
+        // Mismatched runtime type fails fast in EnsureType<T>.
+        Assert.Throws<InvalidCastException>(() => TypedDataObjectConverter.FromObject(130, "not-a-vector3"));
     }
 
     [Fact]
@@ -68,7 +87,8 @@ public class GodotTypedDataGeneratedCoverageTests
         {
             _ = kind;
             var (inlineBits, refValue) = TypedDataObjectConverter.FromObject(250, value);
-            Assert.Equal(0, inlineBits);
+            Assert.Equal(0L, inlineBits.Lo);
+            Assert.Equal(0L, inlineBits.Hi);
             Assert.Same(value, refValue);
         }
     }
@@ -89,7 +109,8 @@ public class GodotTypedDataGeneratedCoverageTests
     {
         foreach (var (kind, value) in AllTypes())
         {
-            var td = new TypedData(kind, 0, value);
+            var (inlineBits, refValue) = TypedDataObjectConverter.FromObject(kind, value);
+            var td = new TypedData(kind, inlineBits, refValue);
 
             Assert.Equal(value, As(td));
             Assert.True(TryGet(td, out var got));
@@ -98,11 +119,14 @@ public class GodotTypedDataGeneratedCoverageTests
     }
 
     [Fact]
-    public void Accessors_TryGet_RefTypeMismatch_Fails()
+    public void Accessors_TryGet_RefTypeMismatch_FailsForBoxedTypes()
     {
         foreach (var (kind, value) in AllTypes())
         {
             _ = value;
+            if (TypedData.KindInlineMap[kind])
+                continue;
+
             var td = new TypedData(kind, 0, "not-a-godot-value");
 
             Assert.False(TryGet(td, out _));

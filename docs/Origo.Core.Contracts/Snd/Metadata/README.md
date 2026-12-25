@@ -13,16 +13,16 @@ The data model for SND entity metadata. These models are pure data containers wi
 ```csharp
 public readonly partial struct TypedData : IEquatable<TypedData>
 {
-    internal readonly byte _kind;   // Type discriminant value (0 = Null)
-    internal readonly long _inlineBits;    // Value type inline storage (≤ 8 bytes)
-    internal readonly object? _ref;        // Reference type or large value type fallback
+    internal readonly byte _kind;          // Type discriminant value (0 = Null)
+    internal readonly InlineBits16 _inline; // Contiguous 16-byte inline payload (≤ 16-byte unmanaged value types)
+    internal readonly object? _ref;        // Reference type or > 16-byte value type fallback
 
     public Type DataType { get; }
     public bool IsNull { get; }
 }
 ```
 
-The core type-preserving inline storage mechanism of the SND system. Value types (`int`, `float`, `bool`, etc.) are stored directly in the struct's `_inlineBits` field, with zero boxing and zero heap allocation. Reference types (`string`) are stored in the `_ref` field with no additional wrapping.
+The core type-preserving inline storage mechanism of the SND system. Registered unmanaged value types up to 16 bytes — both Home primitives (`int`, `float`, `double`, `bool`, etc.) and Adapter value types (`Vector2`, `Vector3`, `Vector4`, `Quaternion`, `Color`, `Rect2`, `Plane`, etc.) — are stored directly in the struct's contiguous 16-byte `_inline` payload with zero boxing and zero heap allocation. Reference types (`string`) and value types larger than 16 bytes (`Basis`, `Transform2D`, `Transform3D`, `Aabb`) are stored in the `_ref` field.
 
 `TypedData` is a partial struct enhanced by a Source Generator — compile-time generated code provides strongly-typed `TryGetXxx` accessors for each registered type (`TryGetSingle(out v)`, `TryGetString(out string?)`, etc.) and explicit conversion operators for the primitive kinds. The generated `TypedDataFactory<T>` and the `AsXxx()` accessors are `internal` framework plumbing that consumers cannot call. See [Origo.SourceGeneration](../../../Origo.SourceGeneration/README.md).
 
@@ -30,7 +30,7 @@ Type discrimination is implemented via the `_kind` field. Discriminant value `0`
 
 `TypedData.RegisterKind(byte kind, Type type)` allows adapter layers to register their own types into the global `KindTypeMap[256]` via `[ModuleInitializer]`. Core primitive types and GodotAdapter engine types reside in distinct, non-overlapping Kind ranges with no conflict.
 
-At serialization boundaries (during deserialization), construction occurs through internal pipelines of `TypedDataConverter.Read()`, `TypedDataTypeMap.GetKindForType`, and `TypedDataObjectConverter.FromObject`. Registered types go through inline storage; unregistered types and adapter-layer types fall back to `_ref`. `TypedDataLayeredRegistry` provides a chained callback mechanism, enabling adapter-layer conversion logic to be inserted into `TypedDataObjectConverter.ToObject` / `FromObject` switch dispatch.
+At serialization boundaries (during deserialization), construction occurs through internal pipelines of `TypedDataConverter.Read()`, `TypedDataTypeMap.GetKindForType`, and `TypedDataObjectConverter.FromObject`. Registered unmanaged value types ≤ 16 bytes go through `_inline`; larger value types and reference types go through `_ref`. `TypedDataLayeredRegistry` provides a chained callback mechanism for adapter-layer `FromObject` / `ToObject` / `Equals` / `GetHashCode` dispatch.
 
 ### TypedData Access Modes and Recommended Usage
 

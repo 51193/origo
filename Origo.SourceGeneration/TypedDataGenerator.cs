@@ -493,6 +493,7 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
         // of these identifiers would emit a duplicate member or CS0542.
         const string reservedNullKindName = "Null";
         const string reservedKindMapClassName = "KindMap";
+        const string reservedMaxHomeKindName = "MaxHomeKind";
         var firstTypeByKindName = new Dictionary<string, InlineTypeInfo>(StringComparer.Ordinal);
         var collidingKindNames = new HashSet<string>(StringComparer.Ordinal);
 
@@ -501,6 +502,7 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
             if (t.KindIndex is null) continue;
             if (string.Equals(t.KindIndex, reservedNullKindName, StringComparison.Ordinal)
                 || string.Equals(t.KindIndex, reservedKindMapClassName, StringComparison.Ordinal)
+                || string.Equals(t.KindIndex, reservedMaxHomeKindName, StringComparison.Ordinal)
                 || firstTypeByKindName.ContainsKey(t.KindIndex))
                 collidingKindNames.Add(t.KindIndex);
             else
@@ -525,6 +527,13 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
                     diagnostics.Add(Diagnostic.Create(
                         _kindNameCollision, t.Location?.ToLocation() ?? Location.None,
                         t.DisplayName, "the generated KindMap container", kindName));
+            }
+            else if (string.Equals(kindName, reservedMaxHomeKindName, StringComparison.Ordinal))
+            {
+                foreach (var t in colliding)
+                    diagnostics.Add(Diagnostic.Create(
+                        _kindNameCollision, t.Location?.ToLocation() ?? Location.None,
+                        t.DisplayName, "the reserved KindMap.MaxHomeKind constant", kindName));
             }
             else
             {

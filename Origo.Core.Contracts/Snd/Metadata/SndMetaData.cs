@@ -78,7 +78,7 @@ public sealed class SndMetaData
         var clonedRef = CloneReferenceValue(value._ref, ref visited);
         return ReferenceEquals(clonedRef, value._ref)
             ? value
-            : new TypedData(value._kind, value._inlineBits, clonedRef);
+            : new TypedData(value._kind, value._inline, clonedRef);
     }
 
     private static object CloneReferenceValue(object source, ref Dictionary<object, object>? visited)
@@ -106,7 +106,7 @@ public sealed class SndMetaData
         var clonedRef = CloneReferenceValue(value._ref, ref visited);
         return ReferenceEquals(clonedRef, value._ref)
             ? originalBox
-            : new TypedData(value._kind, value._inlineBits, clonedRef);
+            : new TypedData(value._kind, value._inline, clonedRef);
     }
 
     private static Array CloneArray(Array source, ref Dictionary<object, object>? visited)

@@ -28,14 +28,18 @@ public class TypedDataTests
         // cached invocation arrays, so the reset must clear those too or a
         // stale adapter callback survives across tests.
         TypedDataLayeredRegistry.RegisterKindResolver(static _ => 201);
-        TypedDataLayeredRegistry.RegisterFromObjectFallback(static (_, _) => (42L, null));
+        TypedDataLayeredRegistry.RegisterFromObjectFallback(static (_, _) => (new InlineBits16(42L), null));
         TypedDataLayeredRegistry.RegisterToObjectFallback(static _ => "stale");
+        TypedDataLayeredRegistry.RegisterEqualsFallback(static (_, _) => true);
+        TypedDataLayeredRegistry.RegisterGetHashCodeFallback(static _ => 123);
 
         TypedDataTestSupport.ResetKindRegistry();
 
         Assert.Equal(0, TypedDataLayeredRegistry.ResolveKind(typeof(DateTime)));
         Assert.Null(TypedDataLayeredRegistry.ResolveFromObject(211, new object()));
         Assert.Null(TypedDataLayeredRegistry.ResolveToObject(default));
+        Assert.Null(TypedDataLayeredRegistry.ResolveEquals(default, default));
+        Assert.False(TypedDataLayeredRegistry.TryResolveGetHashCode(default, out _));
     }
 
     [Fact]

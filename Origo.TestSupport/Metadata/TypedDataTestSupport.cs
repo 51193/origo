@@ -51,15 +51,44 @@ internal static class TypedDataTestSupport
         ?? throw new InvalidOperationException(
             "TypedDataLayeredRegistry._toObjectHandlers not found; update the test-support reset.");
 
+    private static readonly FieldInfo _equalsChainField =
+        typeof(TypedDataLayeredRegistry).GetField(
+            "_equalsChain", BindingFlags.NonPublic | BindingFlags.Static)
+        ?? throw new InvalidOperationException(
+            "TypedDataLayeredRegistry._equalsChain not found; update the test-support reset.");
+
+    private static readonly FieldInfo _equalsHandlersField =
+        typeof(TypedDataLayeredRegistry).GetField(
+            "_equalsHandlers", BindingFlags.NonPublic | BindingFlags.Static)
+        ?? throw new InvalidOperationException(
+            "TypedDataLayeredRegistry._equalsHandlers not found; update the test-support reset.");
+
+    private static readonly FieldInfo _getHashCodeChainField =
+        typeof(TypedDataLayeredRegistry).GetField(
+            "_getHashCodeChain", BindingFlags.NonPublic | BindingFlags.Static)
+        ?? throw new InvalidOperationException(
+            "TypedDataLayeredRegistry._getHashCodeChain not found; update the test-support reset.");
+
+    private static readonly FieldInfo _getHashCodeHandlersField =
+        typeof(TypedDataLayeredRegistry).GetField(
+            "_getHashCodeHandlers", BindingFlags.NonPublic | BindingFlags.Static)
+        ?? throw new InvalidOperationException(
+            "TypedDataLayeredRegistry._getHashCodeHandlers not found; update the test-support reset.");
+
     internal static void ResetKindRegistry()
     {
         Array.Clear(TypedData.KindTypeMap, 0, TypedData.KindTypeMap.Length);
+        Array.Clear(TypedData.KindInlineMap, 0, TypedData.KindInlineMap.Length);
         _kindResolverChainField.SetValue(null, null);
         _fromObjectChainField.SetValue(null, null);
         _toObjectChainField.SetValue(null, null);
+        _equalsChainField.SetValue(null, null);
+        _getHashCodeChainField.SetValue(null, null);
         _kindResolverHandlersField.SetValue(null, null);
         _fromObjectHandlersField.SetValue(null, null);
         _toObjectHandlersField.SetValue(null, null);
+        _equalsHandlersField.SetValue(null, null);
+        _getHashCodeHandlersField.SetValue(null, null);
         TypedDataHomeKindRegistration.Initialize();
     }
 }

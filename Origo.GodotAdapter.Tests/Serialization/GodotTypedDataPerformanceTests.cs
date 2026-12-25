@@ -145,9 +145,11 @@ public class GodotTypedDataPerformanceTests(ITestOutputHelper output)
                     fallback.Elapsed, fallback.Allocated)
             ]);
 
-        var (_, refReg) = TypedDataObjectConverter.FromObject(137, v);
+        var (inlineReg, refReg) = TypedDataObjectConverter.FromObject(137, v);
         var (_, refUnreg) = TypedDataObjectConverter.FromObject(TypedData.UnregisteredKind, v);
-        Assert.Equal(refReg, refUnreg);
+        Assert.Null(refReg);
+        Assert.Equal(v, inlineReg.ToValue<Color>());
+        Assert.Equal(v, refUnreg);
     }
 
     [Fact]

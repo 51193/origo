@@ -55,7 +55,7 @@ public class GodotTypedDataLayeredTests
     public void Godot_Vector2_FromObject_RoundTrip()
     {
         var v = new Vector2(1.5f, 3.0f);
-        var td = new TypedData(128, 0, v);
+        var td = TypedData.From(v);
 
         Assert.Equal(typeof(Vector2), td.DataType);
         Assert.Equal(v, TypedDataObjectConverter.ToObject(td));
@@ -65,7 +65,7 @@ public class GodotTypedDataLayeredTests
     public void Godot_Vector3_FromObject_RoundTrip()
     {
         var v = new Vector3(1.0f, 2.0f, 3.0f);
-        var td = new TypedData(130, 0, v);
+        var td = TypedData.From(v);
 
         Assert.Equal(typeof(Vector3), td.DataType);
         Assert.Equal(v, TypedDataObjectConverter.ToObject(td));
@@ -75,7 +75,7 @@ public class GodotTypedDataLayeredTests
     public void Godot_Color_FromObject_RoundTrip()
     {
         var c = new Color(0.1f, 0.2f, 0.3f, 0.4f);
-        var td = new TypedData(137, 0, c);
+        var td = TypedData.From(c);
 
         Assert.Equal(typeof(Color), td.DataType);
         Assert.Equal(c, TypedDataObjectConverter.ToObject(td));
@@ -85,7 +85,7 @@ public class GodotTypedDataLayeredTests
     public void Godot_Vector2_Extension_TryGet()
     {
         var v = new Vector2(5.0f, 7.0f);
-        var td = new TypedData(128, 0, v);
+        var td = TypedData.From(v);
 
         Assert.True(td.TryGetVector2(out var result));
         Assert.Equal(v, result);
@@ -95,7 +95,7 @@ public class GodotTypedDataLayeredTests
     public void Godot_Vector3_Extension_TryGet()
     {
         var v = new Vector3(1.0f, 2.0f, 3.0f);
-        var td = new TypedData(130, 0, v);
+        var td = TypedData.From(v);
 
         Assert.True(td.TryGetVector3(out var result));
         Assert.Equal(v, result);
@@ -105,7 +105,7 @@ public class GodotTypedDataLayeredTests
     public void Godot_Color_Extension_TryGet()
     {
         var c = new Color(0.5f, 0.6f, 0.7f, 0.8f);
-        var td = new TypedData(137, 0, c);
+        var td = TypedData.From(c);
 
         Assert.True(td.TryGetColor(out var result));
         Assert.Equal(c, result);
@@ -115,7 +115,7 @@ public class GodotTypedDataLayeredTests
     public void Godot_Type_WrongKind_ReturnsFalse()
     {
         var v = new Vector2(1.0f, 2.0f);
-        var td = new TypedData(128, 0, v);
+        var td = TypedData.From(v);
 
         Assert.False(td.TryGetVector3(out _));
         Assert.False(td.TryGetColor(out _));
@@ -158,7 +158,7 @@ public class GodotTypedDataLayeredTests
     public void DataType_ForGodotType_ReturnsCorrectType()
     {
         var v = new Vector3(1, 2, 3);
-        var td = new TypedData(130, 0, v);
+        var td = TypedData.From(v);
 
         Assert.Equal(typeof(Vector3), td.DataType);
     }
@@ -167,7 +167,7 @@ public class GodotTypedDataLayeredTests
     public void Data_ForGodotType_ReturnsUnboxedValue()
     {
         var c = new Color(0.1f, 0.2f, 0.3f, 0.4f);
-        var td = new TypedData(137, 0, c);
+        var td = TypedData.From(c);
 
         Assert.Equal(c, TypedDataObjectConverter.ToObject(td));
     }
@@ -176,7 +176,7 @@ public class GodotTypedDataLayeredTests
     public void AsXxx_ForGodotType_Works()
     {
         var v = new Vector2(3.5f, 7.0f);
-        var td = new TypedData(128, 0, v);
+        var td = TypedData.From(v);
 
         Assert.Equal(v, td.AsVector2());
     }
@@ -188,26 +188,37 @@ public class GodotTypedDataLayeredTests
         AssertRoundTrip(Vector2I.One, td => td.TryGetVector2I(out var v) ? v : default);
         AssertRoundTrip(new Vector3(1, 2, 3), td => td.TryGetVector3(out var v) ? v : default);
         AssertRoundTrip(new Vector3I(1, 2, 3), td => td.TryGetVector3I(out var v) ? v : default);
+        AssertRoundTrip(new Vector4(1, 2, 3, 4), td => td.TryGetVector4(out var v) ? v : default);
+        AssertRoundTrip(new Quaternion(0, 0, 0, 1), td => td.TryGetQuaternion(out var v) ? v : default);
         AssertRoundTrip(new Color(0.1f, 0.2f, 0.3f), td => td.TryGetColor(out var v) ? v : default);
         AssertRoundTrip(new Rect2(1, 2, 3, 4), td => td.TryGetRect2(out var v) ? v : default);
         AssertRoundTrip(new Rect2I(1, 2, 3, 4), td => td.TryGetRect2I(out var v) ? v : default);
+        AssertRoundTrip(new Plane(1, 0, 0, 5), td => td.TryGetPlane(out var v) ? v : default);
+        AssertRoundTrip(Transform2D.Identity, td => td.TryGetTransform2D(out var v) ? v : default);
+        AssertRoundTrip(Transform3D.Identity, td => td.TryGetTransform3D(out var v) ? v : default);
+        AssertRoundTrip(Basis.Identity, td => td.TryGetBasis(out var v) ? v : default);
+        AssertRoundTrip(new Aabb(Vector3.Zero, Vector3.One), td => td.TryGetAabb(out var v) ? v : default);
     }
 
     [Fact]
-    public void GodotType_Null_PreservesDataType()
+    public void GodotType_ZeroInlineBits_ReturnsDefaultValue_AndBoxedNullReturnsNull()
     {
-        var td = new TypedData(130, 0, null);
+        var inlineZero = new TypedData(130, 0, null);
+        Assert.Equal(typeof(Vector3), inlineZero.DataType);
+        Assert.Equal(Vector3.Zero, TypedDataObjectConverter.ToObject(inlineZero));
 
-        Assert.Equal(typeof(Vector3), td.DataType);
-        Assert.Null(TypedDataObjectConverter.ToObject(td));
+        var boxedNull = new TypedData(136, 0, null);
+        Assert.Equal(typeof(Transform3D), boxedNull.DataType);
+        Assert.Null(TypedDataObjectConverter.ToObject(boxedNull));
     }
 
     [Fact]
     public void GodotType_ObjectConverter_ToObject_UsesFallback()
     {
         var v = new Vector3(5, 6, 7);
-        var td = new TypedData(130, 0, v);
+        var td = TypedData.From(v);
 
+        Assert.Null(td._ref);
         var obj = TypedDataObjectConverter.ToObject(td);
         Assert.True(obj is Vector3);
         Assert.Equal(v, (Vector3)obj!);
@@ -219,8 +230,8 @@ public class GodotTypedDataLayeredTests
         var v = new Vector3(8, 9, 10);
 
         var (inlineBits, refValue) = TypedDataObjectConverter.FromObject(130, v);
-        Assert.Equal(0L, inlineBits);
-        Assert.Equal(v, refValue);
+        Assert.Null(refValue);
+        Assert.Equal(v, inlineBits.ToValue<Vector3>());
     }
 
     [Fact]
@@ -237,8 +248,7 @@ public class GodotTypedDataLayeredTests
 
     private static void AssertRoundTrip<T>(T value, Func<TypedData, T?> extractor) where T : struct
     {
-        var kind = TypedDataTypeMap.GetKindForType(typeof(T));
-        var td = new TypedData(kind, 0, value);
+        var td = TypedData.From(value);
         var extracted = extractor(td);
         Assert.True(extracted.HasValue, $"Failed to extract {typeof(T).Name}");
         Assert.Equal(value, extracted.Value);

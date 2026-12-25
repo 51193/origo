@@ -28,7 +28,7 @@ The Source Generator detects at compile time whether the current assembly is the
 | Mode | Applicable Assembly | Generated Content |
 |------|-----------|---------|
 | **Home** | Origo.Core.Contracts | `partial struct TypedData`'s KindMap, AsXxx/TryGetXxx methods, explicit operators; `TypedDataTypeMap`, `TypedDataObjectConverter`, `TypedDataFactory<T>`; `[ModuleInitializer]` KindTypeMap registration |
-| **Adapter** | Origo.GodotAdapter (currently the only supported adapter layer) | Extension methods (`AsXxx` / `TryGetXxx`); `[ModuleInitializer]` KindTypeMap + KindResolver + FromObject/ToObject conversion bridges. The adapter assembly must be in Origo.Core.Contracts's `InternalsVisibleTo` whitelist; otherwise ORIGOSG007 is reported and no code is generated |
+| **Adapter** | Origo.GodotAdapter (currently the only supported adapter layer) | Extension methods (`AsXxx` / `TryGetXxx`); single ordered `[ModuleInitializer]` registering KindTypeMap/KindInlineMap, FromObject/ToObject/Equals/GetHashCode bridges, and KindResolver. The adapter assembly must be in Origo.Core.Contracts's `InternalsVisibleTo` whitelist; otherwise ORIGOSG007 is reported and no code is generated |
 
 ### Home Mode Generated Content
 
@@ -46,10 +46,11 @@ The Source Generator detects at compile time whether the current assembly is the
 
 | Category | Generated Content | Notes |
 |---------|---------|------|
-| **Extension methods** | `TypedDataLayeredExtensions` static class (`internal`) | `this TypedData` extension methods: `TryGetVector3`, `AsVector3`, etc., reading adapter-layer types through `_ref` (non-system value type size cannot be determined at compile time, see below). Consistent with the home assembly's internal `AsXxx`, the whole class is `internal` — unguarded read paths are not exposed to business code, which reads via `ISndEntity.TryGetData<T>` or `TryGetXxx` |
-| **Kind registration** | `TypedDataAdapterKindRegistration` + `[ModuleInitializer]` | Calls `TypedData.RegisterKind(startKind + i, typeof(T))` |
-| **Conversion bridges** | `TypedDataAdapterConverterRegistration` + `[ModuleInitializer]` | Calls `TypedDataLayeredRegistry.RegisterFromObjectFallback` / `RegisterToObjectFallback` |
-| **Type resolution** | `TypedDataAdapterTypeMapRegistration` + `[ModuleInitializer]` | Calls `TypedDataLayeredRegistry.RegisterKindResolver`, providing a `Type → kind` if-else chain |
+| **Extension methods** | `TypedDataLayeredExtensions` static class (`internal`) | `this TypedData` extension methods: `TryGetVector3`, `AsVector3`, etc., unpacking ≤ 16-byte unmanaged structs directly from `_inline` via JIT-constant `InlineBits16.CanInline<T>()` and reading larger/reference types from `_ref`. Consistent with the home assembly's internal `AsXxx`, the whole class is `internal` — unguarded read paths are not exposed to business code, which reads via `ISndEntity.TryGetData<T>` or `TryGetXxx` |
+| **Module initializer** | `TypedDataAdapterRegistration` + `[ModuleInitializer]` | Single initializer enforcing strict publication order: `RegisterKinds` → `RegisterConverters` → `RegisterTypeMap` |
+| **Kind registration** | `TypedDataAdapterKindRegistration` | Calls `TypedData.RegisterKind(startKind + i, typeof(T), InlineBits16.CanInline<T>())` |
+| **Conversion bridges** | `TypedDataAdapterConverterRegistration` | Registers `FromObject`, `ToObject`, `Equals`, and `GetHashCode` fallbacks on `TypedDataLayeredRegistry` |
+| **Type resolution** | `TypedDataAdapterTypeMapRegistration` | Calls `TypedDataLayeredRegistry.RegisterKindResolver` last (release fence), providing a `Type → kind` if-else chain |
 
 ### Kind Value Segmentation
 
@@ -64,13 +65,13 @@ Kind values are `byte`s, with each layer's starting value controlled by `SndInli
 
 ### Type Inlining Strategy
 
-There are only two storage paths: system primitive value types in the home assembly go into `_inlineBits`, everything else goes into `_ref`.
+`TypedData` stores a contiguous 16-byte unmanaged payload (`InlineBits16 _inline`, total struct size 32 bytes) alongside `_kind` and `_ref`. Eligibility for inline adapter value types is evaluated at JIT time via `InlineBits16.CanInline<T>()` (`typeof(T).IsValueType && !RuntimeHelpers.IsReferenceOrContainsReferences<T>() && Unsafe.SizeOf<T>() <= 16`), so the JIT folds the decision to a compile-time constant per closed generic type regardless of platform or Godot `real_t` precision.
 
 | Type | Storage | Notes |
-|------|---------|------|
-| System primitive value types declared in the home (Origo.Core.Contracts) assembly (`byte`/`sbyte`/`short`/`ushort`/`int`/`uint`/`long`/`ulong`/`float`/`double`/`bool`/`char`) | Inlined in `_inlineBits : long` field | Zero heap allocation, zero boxing; inlining limited to home assembly |
-| Reference types (`string`) | Stored in `_ref : object?` field | Built-in KindMap fallback |
-| Adapter-registered types (non-system value types) | Stored in `_ref : object?` field | Non-system value type size cannot be reliably determined at compile time, fall back to `_ref` |
+|------|---------|-------|
+| System primitive value types declared in the home (Origo.Core.Contracts) assembly (`byte`/`sbyte`/`short`/`ushort`/`int`/`uint`/`long`/`ulong`/`float`/`double`/`bool`/`char`) | Inlined in `_inline.Lo` (first 8 bytes of `InlineBits16`) | Zero heap allocation, zero boxing; explicit operators generated in Home |
+| Adapter-registered unmanaged value types ≤ 16 bytes (e.g. `Vector2`, `Vector2I`, `Vector3`, `Vector3I`, `Vector4`, `Quaternion`, `Color`, `Rect2`, `Rect2I`, `Plane`) | Inlined in `_inline` (`InlineBits16`) | Zero heap allocation, zero boxing on `Create`, `TryExtract`, `TryGetXxx`, `Equals`, and `GetHashCode` |
+| Reference types (`string`) and adapter value types > 16 bytes or containing GC references (`Basis`, `Transform2D`, `Transform3D`, `Aabb`) | Stored in `_ref : object?` field | Kind-guarded dispatch without `is T` on registered paths |
 | Unregistered types | `_ref : object?` fallback | Kind=`TypedData.UnregisteredKind`, restored through `TypedDataObjectConverter.FromObject` during deserialization |
 
 > Discriminator `0` is fixed as the `Null` sentinel value (`default(TypedData)`). Inlining candidates are determined precisely by a `SpecialType` whitelist (the system primitive value types enumerated in the first row of the table above), not by type display name matching.
@@ -125,12 +126,14 @@ Located in `Origo.Core.Snd.Metadata`, provides a chained callback registration m
 | Registration Method | Registered Delegate Shape | Called From |
 |---------|--------------|------------|
 | `RegisterKindResolver(Func<Type, byte>)` | `Type → kind`, returns 0 for not handled | `TypedDataTypeMap.GetKindForType` |
-| `RegisterFromObjectFallback(Func<byte, object, (long, object?)?>)` | `(kind, value) → (inlineBits, refValue)?`, returns null for not handled | `TypedDataObjectConverter.FromObject` |
+| `RegisterFromObjectFallback(Func<byte, object, (InlineBits16, object?)?>)` | `(kind, value) → (inlineBits, refValue)?`, returns null for not handled | `TypedDataObjectConverter.FromObject` |
 | `RegisterToObjectFallback(Func<TypedData, object?>)` | `TypedData → object?`, returns null for not handled | `TypedDataObjectConverter.ToObject` |
+| `RegisterEqualsFallback(Func<TypedData, TypedData, bool?>)` | `(a, b) → bool?`, returns null for not handled | `TypedData.Equals` (inline adapter kinds) |
+| `RegisterGetHashCodeFallback(Func<TypedData, int?>)` | `TypedData → int?`, returns null for not handled | `TypedData.GetHashCode` (inline adapter kinds) |
 
 ### TypedData.RegisterKind
 
-`TypedData` provides the `internal static void RegisterKind(byte kind, Type type)` method, allowing external assemblies (via `InternalsVisibleTo`) to write kind → Type mappings into the global `KindTypeMap[256]` array. Each layer's `[ModuleInitializer]` calls this method in assembly load order. Validation rules: Kind `0` (Null sentinel) is ignored; Kind `255` (`UnregisteredKind` sentinel) is rejected with `ArgumentOutOfRangeException`; a null type throws `ArgumentNullException`; registering a different type to an already-occupied kind throws `InvalidOperationException` (idempotent re-registration of the same type is allowed).
+`TypedData` provides the `internal static void RegisterKind(byte kind, Type type, bool isInline = false)` method, allowing external assemblies (via `InternalsVisibleTo`) to write kind → Type and inline-eligibility mappings into `KindTypeMap[256]` and `KindInlineMap[256]`. Each layer's `[ModuleInitializer]` calls this method before registering its kind resolver. Validation rules: Kind `0` (Null sentinel) is ignored; Kind `255` (`UnregisteredKind` sentinel) is rejected with `ArgumentOutOfRangeException`; a null type throws `ArgumentNullException`; registering a different type to an already-occupied kind throws `InvalidOperationException` (idempotent re-registration of the same type is allowed).
 
 ## Design Decisions
 
@@ -142,9 +145,9 @@ Single centralized generation would require the SG to scan all downstream adapte
 
 `static TypedData()` can only exist once; adapter layers cannot append `KindTypeMap` entries. `ModuleInitializer` allows multiple assemblies to each register their own Kind mappings, executing in assembly load order (Core before GodotAdapter).
 
-### Why adapter layer types go through _ref instead of _inlineBits
+### Why adapter inline eligibility uses JIT-constant `InlineBits16.CanInline<T>()`
 
-Adapter layer types (such as Godot's `Vector3`, `Color`) are externally defined non-system value types whose actual byte sizes cannot be reliably inferred at source generation time. Safety strategy: types registered by adapter layers uniformly go through the `_ref` path; the Kind discriminator still guarantees fast dispatch for `DataType` lookups and `TryGet` calls.
+External engine value types (such as Godot's `Vector3`, `Color`, `Transform3D`) can change size across engine builds (for example `real_t = float` vs `real_t = double`), so the Source Generator does not hardcode byte sizes at Roslyn compile time. Instead, `InlineBits16.CanInline<T>()` checks `typeof(T).IsValueType && !RuntimeHelpers.IsReferenceOrContainsReferences<T>() && Unsafe.SizeOf<T>() <= 16`, which RyuJIT folds to a compile-time constant per closed generic type. Qualifying structs (such as `Vector2`, `Vector3`, `Vector4`, `Quaternion`, `Color`, `Rect2`, `Plane` on standard `float` builds) store inline with zero heap allocation, while larger or reference-containing structs automatically use `_ref`.
 
 ### Why out-of-range registration is an error, not a silent degradation
 
