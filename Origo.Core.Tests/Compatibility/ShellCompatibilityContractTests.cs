@@ -40,7 +40,7 @@ public class ShellCompatibilityContractTests
     public void ShellEntry_LifecycleOrdering_IsPreservedThroughSaveLoad()
     {
         var events = new List<string>();
-        LifecycleProbeStrategy.Events = events;
+        LifecycleProbeState.Events = events;
         try
         {
             var host = CreateHost(new MemoryFileSystem());
@@ -87,7 +87,7 @@ public class ShellCompatibilityContractTests
         }
         finally
         {
-            LifecycleProbeStrategy.Events = null;
+            LifecycleProbeState.Events = null;
         }
     }
 
@@ -95,7 +95,7 @@ public class ShellCompatibilityContractTests
     public void ShellEntry_ObserverRecovery_IsPreservedThroughSaveLoad()
     {
         var events = new List<string>();
-        ObserverProbeStrategy.Events = events;
+        ObserverProbeState.Events = events;
         try
         {
             var host = CreateHost(new MemoryFileSystem());
@@ -135,7 +135,7 @@ public class ShellCompatibilityContractTests
         }
         finally
         {
-            ObserverProbeStrategy.Events = null;
+            ObserverProbeState.Events = null;
         }
     }
 
@@ -172,7 +172,7 @@ public class ShellCompatibilityContractTests
             .AddLifecycleStrategy(ShutdownOnQuitStrategy.Index)
             .Build());
 
-        ShutdownOnQuitStrategy.Context = host.Context;
+        ShutdownOnQuitProbeState.Context = host.Context;
         host.Context.Persistence.Lifecycle.RequestLoadMainMenuEntrySave();
 
         Assert.Throws<InvalidOperationException>(() => host.DriveFrame(0.016));
@@ -206,7 +206,7 @@ public class ShellCompatibilityContractTests
     public void ShellEntry_SessionStateTransitions_ArePreserved()
     {
         var events = new List<string>();
-        LifecycleProbeStrategy.Events = events;
+        LifecycleProbeState.Events = events;
         try
         {
             var host = CreateHost(new MemoryFileSystem());
@@ -227,7 +227,7 @@ public class ShellCompatibilityContractTests
         }
         finally
         {
-            LifecycleProbeStrategy.Events = null;
+            LifecycleProbeState.Events = null;
         }
     }
 
@@ -244,11 +244,8 @@ public class ShellCompatibilityContractTests
     }
 }
 
-[StrategyIndex(Index)]
-internal sealed class LifecycleProbeStrategy : LifecycleStrategyBase
+internal static class LifecycleProbeState
 {
-    internal const string Index = "compat.lifecycle.probe";
-
     private static readonly System.Threading.AsyncLocal<List<string>?> _events = new();
 
     internal static List<string>? Events
@@ -256,6 +253,12 @@ internal sealed class LifecycleProbeStrategy : LifecycleStrategyBase
         get => _events.Value;
         set => _events.Value = value;
     }
+}
+
+[StrategyIndex(Index)]
+internal sealed class LifecycleProbeStrategy : LifecycleStrategyBase
+{
+    internal const string Index = "compat.lifecycle.probe";
 
     public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx) => Add("after_spawn", entity);
     public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) => Add("process", entity);
@@ -265,7 +268,18 @@ internal sealed class LifecycleProbeStrategy : LifecycleStrategyBase
     public override void BeforeDead(ISndEntity entity, IStrategyContext ctx) => Add("before_dead", entity);
 
     private static void Add(string phase, ISndEntity entity) =>
-        Events?.Add($"{phase}:{entity.Name}");
+        LifecycleProbeState.Events?.Add($"{phase}:{entity.Name}");
+}
+
+internal static class ObserverProbeState
+{
+    private static readonly System.Threading.AsyncLocal<List<string>?> _events = new();
+
+    internal static List<string>? Events
+    {
+        get => _events.Value;
+        set => _events.Value = value;
+    }
 }
 
 [StrategyIndex(Index)]
@@ -274,23 +288,15 @@ internal sealed class ObserverProbeStrategy : ObserverStrategyBase
 {
     internal const string Index = "compat.observer.probe";
 
-    private static readonly System.Threading.AsyncLocal<List<string>?> _events = new();
-
-    internal static List<string>? Events
-    {
-        get => _events.Value;
-        set => _events.Value = value;
-    }
-
     public override void OnMounted(ISndEntity entity, IStrategyContext ctx, ISndEntity target) =>
-        Events?.Add($"on_mounted:{target.Name}");
+        ObserverProbeState.Events?.Add($"on_mounted:{target.Name}");
 
     public override void OnDataChanged(ISndEntity entity, IStrategyContext ctx, ISndEntity target,
         string dataKey, TypedData oldValue, TypedData newValue) =>
-        Events?.Add($"on_data_changed:{target.Name}:{dataKey}");
+        ObserverProbeState.Events?.Add($"on_data_changed:{target.Name}:{dataKey}");
 
     public override void OnUnmounted(ISndEntity entity, IStrategyContext ctx, ISndEntity target) =>
-        Events?.Add($"on_unmounted:{target.Name}");
+        ObserverProbeState.Events?.Add($"on_unmounted:{target.Name}");
 }
 
 [StrategyIndex(Index)]
@@ -299,12 +305,15 @@ internal sealed class LateProbeStrategy : LifecycleStrategyBase
     internal const string Index = "compat.lifecycle.late";
 }
 
+internal static class ShutdownOnQuitProbeState
+{
+    internal static ISndContext? Context { get; set; }
+}
+
 [StrategyIndex(Index)]
 internal sealed class ShutdownOnQuitStrategy : LifecycleStrategyBase
 {
     internal const string Index = "compat.shutdown.probe";
 
-    internal static ISndContext? Context { get; set; }
-
-    public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) => Context?.Shutdown();
+    public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) => ShutdownOnQuitProbeState.Context?.Shutdown();
 }

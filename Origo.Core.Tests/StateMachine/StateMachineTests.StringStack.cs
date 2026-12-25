@@ -57,9 +57,9 @@ public partial class StateMachineTests
         pool.Register(() => new SmPopStrategy());
 
         var events = new List<string>();
-        SmPushStrategy.PushEvents = events;
-        SmPopStrategy.PopRemoveEvents = events;
-        SmPopStrategy.PopQuitEvents = events;
+        _smPushEvents.Value = events;
+        _smPopRemoveEvents.Value = events;
+        _smPopQuitEvents.Value = events;
 
         try
         {
@@ -122,9 +122,9 @@ public partial class StateMachineTests
         pool.Register(() => new SmPopStrategy());
 
         var events = new List<string>();
-        SmPushStrategy.PushEvents = events;
-        SmPopStrategy.PopRemoveEvents = events;
-        SmPopStrategy.PopQuitEvents = events;
+        _smPushEvents.Value = events;
+        _smPopRemoveEvents.Value = events;
+        _smPopQuitEvents.Value = events;
 
         try
         {
@@ -173,7 +173,7 @@ public partial class StateMachineTests
         pool.Register(() => new SmPopStrategy());
 
         var events = new List<string>();
-        SmPushStrategy.AfterLoadEvents = events;
+        _smAfterLoadEvents.Value = events;
 
         try
         {

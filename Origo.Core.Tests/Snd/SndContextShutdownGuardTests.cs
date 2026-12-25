@@ -104,19 +104,22 @@ public class SndContextShutdownGuardTests
         return host;
     }
 
+    private static readonly AsyncLocal<bool> _shutdownOnProcessArmed = new();
+    private static readonly AsyncLocal<bool> _shutdownOnBeforeDeadArmed = new();
+    private static readonly AsyncLocal<int> _shutdownOnBeforeDeadQuitCount = new();
+
     [StrategyIndex("shutdown.guard.process")]
     private sealed class ShutdownOnProcessStrategy : LifecycleStrategyBase
     {
         public const string Index = "shutdown.guard.process";
-        private static readonly AsyncLocal<bool> _armed = new();
 
-        public static void Arm() => _armed.Value = true;
+        public static void Arm() => _shutdownOnProcessArmed.Value = true;
 
         public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
-            if (!_armed.Value)
+            if (!_shutdownOnProcessArmed.Value)
                 return;
-            _armed.Value = false;
+            _shutdownOnProcessArmed.Value = false;
             ShutdownTestContext.Require().Shutdown();
         }
     }
@@ -125,28 +128,26 @@ public class SndContextShutdownGuardTests
     private sealed class ShutdownOnBeforeDeadStrategy : LifecycleStrategyBase
     {
         public const string Index = "shutdown.guard.before_dead";
-        private static readonly AsyncLocal<bool> _armed = new();
-        private static readonly AsyncLocal<int> _beforeQuitCount = new();
 
-        public static int BeforeQuitCount => _beforeQuitCount.Value;
+        public static int BeforeQuitCount => _shutdownOnBeforeDeadQuitCount.Value;
 
-        public static void Arm() => _armed.Value = true;
+        public static void Arm() => _shutdownOnBeforeDeadArmed.Value = true;
 
         public static void Reset()
         {
-            _armed.Value = false;
-            _beforeQuitCount.Value = 0;
+            _shutdownOnBeforeDeadArmed.Value = false;
+            _shutdownOnBeforeDeadQuitCount.Value = 0;
         }
 
         public override void BeforeDead(ISndEntity entity, IStrategyContext ctx)
         {
-            if (!_armed.Value)
+            if (!_shutdownOnBeforeDeadArmed.Value)
                 return;
-            _armed.Value = false;
+            _shutdownOnBeforeDeadArmed.Value = false;
             ShutdownTestContext.Require().Shutdown();
         }
 
-        public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) => _beforeQuitCount.Value++;
+        public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) => _shutdownOnBeforeDeadQuitCount.Value++;
     }
 
     [StrategyIndex("shutdown.guard.after_spawn")]

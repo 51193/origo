@@ -117,12 +117,12 @@ public class LifecycleStrategyBaseTests
         var session = ctx.Runtime.SessionManager.ForegroundSession!;
         session.Spawn(CreateMeta("E", [_killSelfIdx, _processCalledIdx]));
         KillSelfRecordingStrategy.ProcessCalls.Clear();
-        ProcessCalledStrategy.Called = false;
+        _processCalledFlag.Value = false;
 
         ((IOrigoFrameDriver)ctx.Runtime).DriveFrame(0.016);
 
         Assert.Single(KillSelfRecordingStrategy.ProcessCalls);
-        Assert.True(ProcessCalledStrategy.Called);
+        Assert.True(_processCalledFlag.Value);
     }
 
     private const string _killSelfIdx = "test.kill_self";
@@ -141,7 +141,7 @@ public class LifecycleStrategyBaseTests
     [Fact]
     public void AddStrategy_WhenAfterAddThrows_RollsBackInsertionAndPoolReference()
     {
-        ThrowOnAddStrategy.ProcessCalls = 0;
+        _throwOnAddProcessCalls.Value = 0;
         var (_, ctx) = CreateHost(w => w.RegisterStrategy(() => new ThrowOnAddStrategy()));
         var session = ctx.Runtime.SessionManager.ForegroundSession!;
         var entity = session.Spawn(CreateMeta("E"));
@@ -151,7 +151,7 @@ public class LifecycleStrategyBaseTests
         // The rolled-back strategy must not run during Process; it would if it
         // had been left half-attached to the entity's strategy list.
         ((IOrigoFrameDriver)ctx.Runtime).DriveFrame(0.016);
-        Assert.Equal(0, ThrowOnAddStrategy.ProcessCalls);
+        Assert.Equal(0, _throwOnAddProcessCalls.Value);
     }
 
     private const string _selfRemoveThenThrowIdx = "test.self_remove_then_throw";
@@ -200,15 +200,18 @@ public class LifecycleStrategyBaseTests
 
     private const string _throwOnAddIdx = "test.throw_on_add";
 
+    private static readonly AsyncLocal<int> _throwOnAddProcessCalls = new();
+    private static readonly AsyncLocal<List<string>> _killSelfProcessCalls = new();
+    private static readonly AsyncLocal<bool> _processCalledFlag = new();
+    private static readonly AsyncLocal<bool> _nestedChildProcessed = new();
+    private static readonly AsyncLocal<bool> _markerProcessed = new();
+
     [StrategyIndex(_throwOnAddIdx)]
     private sealed class ThrowOnAddStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<int> _processCalls = new();
-        public static int ProcessCalls { get => _processCalls.Value; set => _processCalls.Value = value; }
-
         public override void AfterAdd(ISndEntity entity, IStrategyContext ctx) => throw new InvalidOperationException("AfterAdd boom");
 
-        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) => ProcessCalls++;
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) => _throwOnAddProcessCalls.Value++;
     }
 
     private sealed class TestLifecycleStrategy : LifecycleStrategyBase
@@ -233,8 +236,7 @@ public class LifecycleStrategyBaseTests
     [StrategyIndex(_killSelfIdx)]
     private sealed class KillSelfRecordingStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<List<string>> _processCalls = new();
-        public static List<string> ProcessCalls => _processCalls.Value ??= [];
+        public static List<string> ProcessCalls => _killSelfProcessCalls.Value ??= [];
 
         public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
@@ -246,10 +248,7 @@ public class LifecycleStrategyBaseTests
     [StrategyIndex(_processCalledIdx)]
     private sealed class ProcessCalledStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<bool> _called = new();
-        public static bool Called { get => _called.Value; set => _called.Value = value; }
-
-        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) => Called = true;
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) => _processCalledFlag.Value = true;
     }
 
     private static (FullMemorySndSceneHost host, SndContext ctx) CreateHost(Action<SndWorld> configureWorld)
@@ -309,8 +308,6 @@ public class LifecycleStrategyBaseTests
     [StrategyIndex(_nestedSpawnOnceIdx)]
     private sealed class NestedSpawnOnceStrategy : LifecycleStrategyBase
     {
-        public static bool ChildProcessed { get; set; }
-
         public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
             // The child stops after one generation: on the pre-fix host it is
@@ -320,7 +317,7 @@ public class LifecycleStrategyBaseTests
             // Process result instead.
             if (entity.Name == "child")
             {
-                ChildProcessed = true;
+                _nestedChildProcessed.Value = true;
                 return;
             }
 
@@ -331,10 +328,8 @@ public class LifecycleStrategyBaseTests
     [StrategyIndex(_markerIdx)]
     private sealed class MarkerStrategy : LifecycleStrategyBase
     {
-        public static bool Processed { get; set; }
-
         public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
-            => Processed = true;
+            => _markerProcessed.Value = true;
     }
 
     [StrategyIndex(_balancedMutationIdx)]
@@ -364,7 +359,7 @@ public class LifecycleStrategyBaseTests
         // must not be processed by the same ProcessAll call. With the live
         // count as the loop bound, a nested spawner would keep the loop alive
         // until the spawned entity itself stopped spawning.
-        NestedSpawnOnceStrategy.ChildProcessed = false;
+        _nestedChildProcessed.Value = false;
         var (host, ctx) = CreateHost(w => w.RegisterStrategy(() => new NestedSpawnOnceStrategy()));
         var session = ctx.Runtime.SessionManager.ForegroundSession!;
         session.Spawn(CreateMeta("parent", [_nestedSpawnOnceIdx]));
@@ -372,7 +367,7 @@ public class LifecycleStrategyBaseTests
         var ex = Assert.Throws<InvalidOperationException>(() => host.ProcessAll(0.016));
 
         Assert.Contains("modified during ProcessAll", ex.Message, StringComparison.Ordinal);
-        Assert.False(NestedSpawnOnceStrategy.ChildProcessed,
+        Assert.False(_nestedChildProcessed.Value,
             "an entity spawned during ProcessAll must not be processed in the same frame");
     }
 
@@ -389,7 +384,7 @@ public class LifecycleStrategyBaseTests
         var session = ctx.Runtime.SessionManager.ForegroundSession!;
         session.Spawn(CreateMeta("A", [_balancedMutationIdx]));
         session.Spawn(CreateMeta("B"));
-        MarkerStrategy.Processed = false;
+        _markerProcessed.Value = false;
         _processMutation = () =>
         {
             host.RemoveEntity("B");
@@ -400,7 +395,7 @@ public class LifecycleStrategyBaseTests
         {
             var ex = Assert.Throws<InvalidOperationException>(() => host.ProcessAll(0.016));
             Assert.Contains("modified during ProcessAll", ex.Message, StringComparison.Ordinal);
-            Assert.False(MarkerStrategy.Processed,
+            Assert.False(_markerProcessed.Value,
                 "the mutation must be detected before a later or spawned entity is processed");
         }
         finally

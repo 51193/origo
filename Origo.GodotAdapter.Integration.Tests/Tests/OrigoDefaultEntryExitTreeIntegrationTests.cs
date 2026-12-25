@@ -28,7 +28,7 @@ public partial class OrigoDefaultEntryExitTreeIntegrationTests : IDeferredTestFi
     public void Setup()
     {
         _frame = 0;
-        BeforeQuitProbeStrategy.BeforeQuitCalls = 0;
+        _beforeQuitCalls = 0;
         _entry = new ProbeEntry { Name = "EntryExitProbe" };
     }
 
@@ -56,13 +56,13 @@ public partial class OrigoDefaultEntryExitTreeIntegrationTests : IDeferredTestFi
         });
 
         IntegrationTestRunner.Assert(
-            BeforeQuitProbeStrategy.BeforeQuitCalls == 0,
+            _beforeQuitCalls == 0,
             "BeforeQuit must not run before the entry leaves the tree");
 
         IntegrationTestRunner.FreeNode(entry);
 
         IntegrationTestRunner.Assert(
-            BeforeQuitProbeStrategy.BeforeQuitCalls == 1,
+            _beforeQuitCalls == 1,
             "normal entry exit must run the foreground entity BeforeQuit hook exactly once");
     }
 
@@ -91,7 +91,7 @@ public partial class OrigoDefaultEntryExitTreeIntegrationTests : IDeferredTestFi
             entry.Notification((int)Node.NotificationWMCloseRequest);
 
             IntegrationTestRunner.Assert(
-                BeforeQuitProbeStrategy.BeforeQuitCalls == 0,
+                _beforeQuitCalls == 0,
                 "BeforeQuit must not fire on WM close request when AutoAcceptQuit is false.");
             IntegrationTestRunner.AssertNotNull(
                 entry.Runtime.SessionManager.ForegroundSession,
@@ -128,7 +128,7 @@ public partial class OrigoDefaultEntryExitTreeIntegrationTests : IDeferredTestFi
             entry.Notification((int)Node.NotificationWMCloseRequest);
 
             IntegrationTestRunner.Assert(
-                BeforeQuitProbeStrategy.BeforeQuitCalls == 1,
+                _beforeQuitCalls == 1,
                 "BeforeQuit must fire once on WM close request when AutoAcceptQuit is true.");
             IntegrationTestRunner.Assert(
                 entry.Runtime.SessionManager.ForegroundSession is null,
@@ -137,7 +137,7 @@ public partial class OrigoDefaultEntryExitTreeIntegrationTests : IDeferredTestFi
             // Subsequent _ExitTree cleanup must stay idempotent and not replay BeforeQuit.
             IntegrationTestRunner.FreeNode(entry);
             IntegrationTestRunner.Assert(
-                BeforeQuitProbeStrategy.BeforeQuitCalls == 1,
+                _beforeQuitCalls == 1,
                 "_ExitTree after WM close shutdown must not replay BeforeQuit.");
         }
         finally
@@ -152,7 +152,7 @@ public partial class OrigoDefaultEntryExitTreeIntegrationTests : IDeferredTestFi
             IntegrationTestRunner.FreeNode(_entry);
 
         _entry = null;
-        BeforeQuitProbeStrategy.BeforeQuitCalls = 0;
+        _beforeQuitCalls = 0;
         GC.SuppressFinalize(this);
     }
 
@@ -173,11 +173,11 @@ public partial class OrigoDefaultEntryExitTreeIntegrationTests : IDeferredTestFi
             world.RegisterStrategy(() => new BeforeQuitProbeStrategy());
     }
 
+    private static int _beforeQuitCalls;
+
     [StrategyIndex(_probeIndex)]
     private sealed class BeforeQuitProbeStrategy : LifecycleStrategyBase
     {
-        public static int BeforeQuitCalls;
-
-        public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) => BeforeQuitCalls++;
+        public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) => _beforeQuitCalls++;
     }
 }

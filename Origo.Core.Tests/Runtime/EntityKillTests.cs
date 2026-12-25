@@ -28,20 +28,20 @@ public class EntityKillTests
         var session = ctx.Runtime.SessionManager.ForegroundSession!;
         SpawnEntity(session, "E");
 
-        KillProbeStrategy.Events = [];
+        _killProbeEvents.Value = [];
         try
         {
             session.RequestKillEntity("E");
             Assert.True(session.FindByName("E")!.IsPendingKill);
-            Assert.DoesNotContain("before_dead", KillProbeStrategy.Events); // deferred: not triggered yet
+            Assert.DoesNotContain("before_dead", _killProbeEvents.Value); // deferred: not triggered yet
 
             ((ISessionManagerFrameDriver)ctx.Runtime.SessionManager).KillPendingAllSessions();
-            Assert.Contains("before_dead", KillProbeStrategy.Events);
+            Assert.Contains("before_dead", _killProbeEvents.Value);
             Assert.Null(session.FindByName("E"));
         }
         finally
         {
-            KillProbeStrategy.Events = null;
+            _killProbeEvents.Value = null;
         }
     }
 
@@ -153,18 +153,18 @@ public class EntityKillTests
         var session = ctx.Runtime.SessionManager.ForegroundSession!;
         SpawnEntity(session, "E");
 
-        KillProbeStrategy.Events = [];
+        _killProbeEvents.Value = [];
         try
         {
             session.RequestKillEntity("E");
             ((ISessionManagerFrameDriver)ctx.Runtime.SessionManager).KillPendingAllSessions();
 
-            Assert.Contains("before_dead", KillProbeStrategy.Events);
+            Assert.Contains("before_dead", _killProbeEvents.Value);
             Assert.Null(host.FindByName("E"));
         }
         finally
         {
-            KillProbeStrategy.Events = null;
+            _killProbeEvents.Value = null;
         }
     }
 
@@ -182,7 +182,7 @@ public class EntityKillTests
         SpawnEntityWithThrowingBeforeDead(session, "A");
         SpawnEntity(session, "B");
 
-        KillProbeStrategy.Events = [];
+        _killProbeEvents.Value = [];
         try
         {
             session.RequestKillEntity("A");
@@ -194,11 +194,11 @@ public class EntityKillTests
 
             Assert.Null(host.FindByName("A"));
             Assert.Null(host.FindByName("B"));
-            Assert.Contains("before_dead", KillProbeStrategy.Events);
+            Assert.Contains("before_dead", _killProbeEvents.Value);
         }
         finally
         {
-            KillProbeStrategy.Events = null;
+            _killProbeEvents.Value = null;
         }
     }
 
@@ -224,7 +224,7 @@ public class EntityKillTests
         SpawnEntity(session, "B");
         var events = new List<string>();
 
-        KillProbeStrategy.Events = [];
+        _killProbeEvents.Value = [];
         try
         {
             ctx.RuntimeFacet.EnqueueBusinessDeferred(() =>
@@ -244,11 +244,11 @@ public class EntityKillTests
             Assert.Equal("business:mark_a", events[0]);
             Assert.Equal("business:mark_b", events[1]);
             Assert.Equal("business:after_marks", events[2]);
-            Assert.Contains("before_dead", KillProbeStrategy.Events);
+            Assert.Contains("before_dead", _killProbeEvents.Value);
         }
         finally
         {
-            KillProbeStrategy.Events = null;
+            _killProbeEvents.Value = null;
         }
     }
 
@@ -378,7 +378,7 @@ public class EntityKillTests
     public void ClearAll_TriggersBeforeQuit()
     {
         var events = new List<string>();
-        QuitProbeStrategy.Events = events;
+        _quitProbeEvents.Value = events;
         var logger = new TestLogger();
         var host = new FullMemorySndSceneHost(logger);
         var world = TestFactory.CreateSndWorld(logger: logger);
@@ -419,7 +419,7 @@ public class EntityKillTests
         }
         finally
         {
-            QuitProbeStrategy.Events = null;
+            _quitProbeEvents.Value = null;
         }
     }
 
@@ -640,13 +640,13 @@ public class EntityKillTests
             output);
     }
 
+    private static readonly AsyncLocal<List<string>?> _killProbeEvents = new();
+    private static readonly AsyncLocal<List<string>?> _quitProbeEvents = new();
+
     [StrategyIndex("kill.test.lifecycle")]
     private sealed class KillProbeStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<List<string>?> _events = new();
-        public static List<string>? Events { get => _events.Value; set => _events.Value = value; }
-
-        public override void BeforeDead(ISndEntity entity, IStrategyContext ctx) => Events?.Add("before_dead");
+        public override void BeforeDead(ISndEntity entity, IStrategyContext ctx) => _killProbeEvents.Value?.Add("before_dead");
     }
 
     [StrategyIndex("kill.test.throw_before_dead")]
@@ -659,9 +659,6 @@ public class EntityKillTests
     [StrategyIndex("quit.test.probe")]
     private sealed class QuitProbeStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<List<string>?> _events = new();
-        public static List<string>? Events { get => _events.Value; set => _events.Value = value; }
-
-        public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) => Events?.Add("before_quit");
+        public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) => _quitProbeEvents.Value?.Add("before_quit");
     }
 }

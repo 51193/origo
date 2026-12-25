@@ -50,7 +50,7 @@ internal sealed class SndStrategyPool
         ValidateStrategyType(strategyType, out var invalidMembers);
         if (invalidMembers.Length > 0)
             throw new InvalidOperationException(
-                $"Strategy type '{strategyType.FullName}' declares invalid instance members ({invalidMembers}); " +
+                $"Strategy type '{strategyType.FullName}' declares invalid members ({invalidMembers}); " +
                 "shared pooled strategies must be stateless.");
         var attribute = ResolveRequiredAttribute(strategyType);
         var index = attribute.Index;
@@ -222,18 +222,18 @@ internal sealed class SndStrategyPool
         while (current is not null && current != baseType && current != typeof(object))
         {
             var fields = current.GetFields(
-                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+                BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
             foreach (var field in fields)
             {
-                if (field.IsStatic)
+                if (field.IsLiteral)
                     continue;
                 if (!field.IsInitOnly || !IsDeeplyImmutableType(field.FieldType, []))
                     names.Add($"{current.Name}.{field.Name}");
             }
 
             var writableProperties = current.GetProperties(
-                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
-                .Where(p => p.SetMethod is { IsStatic: false } setter && !IsInitOnlySetter(setter))
+                    BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
+                .Where(p => p.SetMethod is { } setter && !IsInitOnlySetter(setter))
                 .Select(p => $"{current.Name}.{p.Name}");
             names.AddRange(writableProperties);
 

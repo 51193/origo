@@ -323,7 +323,7 @@ public class ActiveStrategyTests
 
         var ex = Assert.Throws<InvalidOperationException>(() =>
             world.RegisterStrategy(() => new StatefulActiveStrategy()));
-        Assert.Contains("invalid instance members", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("invalid members", ex.Message, StringComparison.Ordinal);
         Assert.Contains("_counter", ex.Message, StringComparison.Ordinal);
     }
 

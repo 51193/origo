@@ -1012,46 +1012,47 @@ public class BackgroundSessionTests
 
     // ── Test strategy implementations ─────────────────────────────────
 
+    private static readonly AsyncLocal<List<string>?> _trackingEvents = new();
+    private static readonly AsyncLocal<List<string>?> _beforeSaveWriterEvents = new();
+    private static readonly AsyncLocal<Action?> _processCounterOnProcess = new();
+    private static readonly AsyncLocal<List<string>?> _sessionContextSeen = new();
+
     [StrategyIndex(_trackingStrategyIndex)]
     private sealed class TrackingStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<List<string>?> _events = new();
-
-        public static void Bind(List<string> events) => _events.Value = events;
+        public static void Bind(List<string> events) => _trackingEvents.Value = events;
 
         public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx) =>
-            _events.Value?.Add($"AfterSpawn:{entity.Name}");
+            _trackingEvents.Value?.Add($"AfterSpawn:{entity.Name}");
 
         public override void AfterLoad(ISndEntity entity, IStrategyContext ctx) =>
-            _events.Value?.Add($"AfterLoad:{entity.Name}");
+            _trackingEvents.Value?.Add($"AfterLoad:{entity.Name}");
 
         public override void AfterAdd(ISndEntity entity, IStrategyContext ctx) =>
-            _events.Value?.Add($"AfterAdd:{entity.Name}");
+            _trackingEvents.Value?.Add($"AfterAdd:{entity.Name}");
 
         public override void BeforeRemove(ISndEntity entity, IStrategyContext ctx) =>
-            _events.Value?.Add($"BeforeRemove:{entity.Name}");
+            _trackingEvents.Value?.Add($"BeforeRemove:{entity.Name}");
 
         public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx) =>
-            _events.Value?.Add($"BeforeSave:{entity.Name}");
+            _trackingEvents.Value?.Add($"BeforeSave:{entity.Name}");
 
         public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) =>
-            _events.Value?.Add($"BeforeQuit:{entity.Name}");
+            _trackingEvents.Value?.Add($"BeforeQuit:{entity.Name}");
 
         public override void BeforeDead(ISndEntity entity, IStrategyContext ctx) =>
-            _events.Value?.Add($"BeforeDead:{entity.Name}");
+            _trackingEvents.Value?.Add($"BeforeDead:{entity.Name}");
     }
 
     [StrategyIndex(_beforeSaveWriterStrategyIndex)]
     private sealed class BeforeSaveDataWriterStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<List<string>?> _events = new();
-
-        public static void Bind(List<string> events) => _events.Value = events;
+        public static void Bind(List<string> events) => _beforeSaveWriterEvents.Value = events;
 
         public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx)
         {
             entity.SetData("flushed_flag", true);
-            _events.Value?.Add($"BeforeSaveWrite:{entity.Name}");
+            _beforeSaveWriterEvents.Value?.Add($"BeforeSaveWrite:{entity.Name}");
         }
     }
 
@@ -1083,21 +1084,17 @@ public class BackgroundSessionTests
     [StrategyIndex(_processStrategyIndex)]
     private sealed class ProcessCounterStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<Action?> _onProcess = new();
-
-        public static void Bind(Action onProcess) => _onProcess.Value = onProcess;
+        public static void Bind(Action onProcess) => _processCounterOnProcess.Value = onProcess;
 
         public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) =>
-            _onProcess.Value?.Invoke();
+            _processCounterOnProcess.Value?.Invoke();
     }
 
     [StrategyIndex(_sessionContextStrategyIndex)]
     private sealed class SessionContextSpyStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<List<string>?> _seen = new();
+        public static void Bind(List<string> seen) => _sessionContextSeen.Value = seen;
 
-        public static void Bind(List<string> seen) => _seen.Value = seen;
-
-        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) => _seen.Value?.Add(entity.OwningSession.LevelId);
+        public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) => _sessionContextSeen.Value?.Add(entity.OwningSession.LevelId);
     }
 }

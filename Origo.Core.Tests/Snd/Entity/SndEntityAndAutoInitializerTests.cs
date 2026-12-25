@@ -201,13 +201,14 @@ public class SndEntityAndAutoInitializerTests
             "res://entry/entry.json"));
     }
 
+    private static readonly AsyncLocal<List<string>?> _lifecycleEventSink = new();
+
     [StrategyIndex(_lifecycleStrategyIndex)]
     private sealed class LifecycleStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<List<string>?> _eventSink = new();
-        private static List<string>? EventSink => _eventSink.Value;
+        private static List<string>? EventSink => _lifecycleEventSink.Value;
 
-        public static void Bind(List<string> events) => _eventSink.Value = events;
+        public static void Bind(List<string> events) => _lifecycleEventSink.Value = events;
 
         public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx) => EventSink?.Add("AfterSpawn");
 

@@ -234,44 +234,42 @@ public class SwitchForegroundCleanupTests
             DataMetaData = new DataMetaData()
         };
 
+    private static readonly AsyncLocal<List<string>?> _beforeQuitSpyEvents = new();
+    private static readonly AsyncLocal<List<string>?> _observerSpyEvents = new();
+    private static readonly AsyncLocal<int> _archiveWriteSpyWrites = new();
+
     [StrategyIndex(BeforeQuitIdx)]
     private sealed class BeforeQuitSpyStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<List<string>?> _events = new();
-
-        public static void Bind(List<string> events) => _events.Value = events;
+        public static void Bind(List<string> events) => _beforeQuitSpyEvents.Value = events;
 
         public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) =>
-            _events.Value?.Add($"BeforeQuit:{entity.Name}");
+            _beforeQuitSpyEvents.Value?.Add($"BeforeQuit:{entity.Name}");
     }
 
     [StrategyIndex(ObserverIdx)]
     [ObserveData("target.hp")]
     private sealed class ObserverSpyStrategy : ObserverStrategyBase
     {
-        private static readonly AsyncLocal<List<string>?> _events = new();
-
-        public static void Bind(List<string> events) => _events.Value = events;
+        public static void Bind(List<string> events) => _observerSpyEvents.Value = events;
 
         public override void OnMounted(ISndEntity entity, IStrategyContext ctx, ISndEntity target) =>
-            _events.Value?.Add($"OnMounted:{entity.Name}->{target.Name}");
+            _observerSpyEvents.Value?.Add($"OnMounted:{entity.Name}->{target.Name}");
 
         public override void OnUnmounted(ISndEntity entity, IStrategyContext ctx, ISndEntity target) =>
-            _events.Value?.Add($"OnUnmounted:{entity.Name}->{target.Name}");
+            _observerSpyEvents.Value?.Add($"OnUnmounted:{entity.Name}->{target.Name}");
     }
 
     [StrategyIndex(ArchiveWriteIdx)]
     private sealed class ArchiveWriteSpyStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<int> _writes = new();
+        public static int Writes => _archiveWriteSpyWrites.Value;
 
-        public static int Writes => _writes.Value;
-
-        public static void Reset() => _writes.Value = 0;
+        public static void Reset() => _archiveWriteSpyWrites.Value = 0;
 
         public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx)
         {
-            _writes.Value++;
+            _archiveWriteSpyWrites.Value++;
             ctx.ArchiveFiles.WriteFile("switch.json", DataSourceNode.CreateObject());
         }
     }

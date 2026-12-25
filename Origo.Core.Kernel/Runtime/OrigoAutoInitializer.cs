@@ -187,7 +187,7 @@ internal static class OrigoAutoInitializer
             if (!SndStrategyPool.ValidateStrategyType(type, out var invalidMembers))
             {
                 var ex = new InvalidOperationException(
-                    $"Strategy type '{type.FullName}' declares invalid instance members ({invalidMembers}); " +
+                    $"Strategy type '{type.FullName}' declares invalid members ({invalidMembers}); " +
                     "shared pooled strategies must be stateless.");
                 logger.Log(LogLevel.Error, _logTag, new LogMessageBuilder()
                     .Build($"Strategy state validation failed: {ex.Message}"));

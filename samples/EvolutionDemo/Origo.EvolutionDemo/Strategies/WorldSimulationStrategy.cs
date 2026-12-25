@@ -29,15 +29,29 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
     {
         public Dictionary<string, (PhenotypeV4 Phenotype, CompiledBrainV4 Brain, bool HasSpikePort)> Entries { get; } =
             new(StringComparer.Ordinal);
+
+        /// <summary>
+        ///     Session-scoped per-creature spike-target buffer. Consumed
+        ///     synchronously per tick to avoid per-creature list allocations
+        ///     without sharing mutable static state across sessions.
+        /// </summary>
+        public List<SpikeTargetV4> SpikeTargetScratch { get; } = [];
+
+        public DemoActionEffectState ActionStateScratch { get; } = new();
     }
 
-    /// <summary>
-    ///     Reused per-creature spike-target buffer. The plan consumes it
-    ///     synchronously, so one buffer per tick is safe and avoids a fresh list
-    ///     allocation for every creature.
-    /// </summary>
-    private static readonly List<SpikeTargetV4> SpikeTargetScratch = [];
-    private static readonly DemoActionEffectState ActionStateScratch = new();
+    private static SessionBrainCache GetOrCreateBrainCache(ISessionRun? session)
+    {
+        if (session is null)
+            return new SessionBrainCache();
+        if (!session.TryGetRuntimeService<SessionBrainCache>(out var brainCache))
+        {
+            brainCache = new SessionBrainCache();
+            session.SetRuntimeService(brainCache);
+        }
+
+        return brainCache;
+    }
 
     /// <inheritdoc/>
     public override void AfterSpawn(ISndEntity entity, IStrategyContext ctx)
@@ -664,23 +678,25 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
             actionBuffer[(int)ActionKindV4.Sprint] = sprintDrive;
             if (sprintDrive > 0.4f)
                 sprintActions++;
-            ActionStateScratch.Position = new System.Numerics.Vector2(creature.X, creature.Y);
-            ActionStateScratch.Heading = creature.Heading;
-            ActionStateScratch.MoveSpeed = creature.MoveSpeed;
-            ActionStateScratch.TurnSpeed = creature.TurnSpeed;
-            ActionStateScratch.DeltaSeconds = tickDt;
-            ActionStateScratch.MoveSpeedMultiplier = 1f;
-            ActionStateScratch.AimDrive = aimDrive;
-            ActionStateScratch.SpikeRange = creature.SpikeRadius;
-            ActionStateScratch.SpikeBattery = creature.SpikeBattery;
-            ActionStateScratch.SpikeCount = creature.SpikeCount;
-            ActionStateScratch.SpikeSpread = creature.SpikeSpread;
-            ActionStateScratch.SpikeJitter = creature.SpikeJitter;
-            ActionStateScratch.Random = rng;
-            ActionStateScratch.SpikePlan = null;
+            var scratch = GetOrCreateBrainCache(entity.OwningSession);
+            var actionStateScratch = scratch.ActionStateScratch;
+            actionStateScratch.Position = new System.Numerics.Vector2(creature.X, creature.Y);
+            actionStateScratch.Heading = creature.Heading;
+            actionStateScratch.MoveSpeed = creature.MoveSpeed;
+            actionStateScratch.TurnSpeed = creature.TurnSpeed;
+            actionStateScratch.DeltaSeconds = tickDt;
+            actionStateScratch.MoveSpeedMultiplier = 1f;
+            actionStateScratch.AimDrive = aimDrive;
+            actionStateScratch.SpikeRange = creature.SpikeRadius;
+            actionStateScratch.SpikeBattery = creature.SpikeBattery;
+            actionStateScratch.SpikeCount = creature.SpikeCount;
+            actionStateScratch.SpikeSpread = creature.SpikeSpread;
+            actionStateScratch.SpikeJitter = creature.SpikeJitter;
+            actionStateScratch.Random = rng;
+            actionStateScratch.SpikePlan = null;
             var targetStart = profiler.Enabled ? GC.GetAllocatedBytesForCurrentThread() : 0L;
             var targetTick = profiler.Enabled ? System.Diagnostics.Stopwatch.GetTimestamp() : 0L;
-            var spikeTargets = SpikeTargetScratch;
+            var spikeTargets = scratch.SpikeTargetScratch;
             spikeTargets.Clear();
 
             // The plan itself rejects out-of-range or out-of-cone candidates, but
@@ -731,10 +747,10 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
                 markerTicks[3] += System.Diagnostics.Stopwatch.GetElapsedTime(targetTick).TotalMilliseconds;
                 markerAlloc[3] += GC.GetAllocatedBytesForCurrentThread() - targetStart;
             }
-            ActionStateScratch.SpikeTargets = spikeTargets;
-            DemoActionEffectRegistry.Apply(brainPhenotype, actionBuffer, ActionStateScratch);
-            var heading = ActionStateScratch.Heading;
-            var position = new NumericsVector2(ActionStateScratch.Position.X, ActionStateScratch.Position.Y);
+            actionStateScratch.SpikeTargets = spikeTargets;
+            DemoActionEffectRegistry.Apply(brainPhenotype, actionBuffer, actionStateScratch);
+            var heading = actionStateScratch.Heading;
+            var position = new NumericsVector2(actionStateScratch.Position.X, actionStateScratch.Position.Y);
 
             var bodyLimit = Tuning.PondRadius - creature.BodyRadius;
             if (position.LengthSquared() > bodyLimit * bodyLimit)
@@ -848,7 +864,7 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
             }
 
             var spikeCooldown = Math.Max(0f, creature.SpikeCooldown - tickDt);
-            var shotPlan = ActionStateScratch.SpikePlan;
+            var shotPlan = actionStateScratch.SpikePlan;
             if (shotPlan is not null
                 && energy >= shotPlan.Cost
                 && spikeCooldown <= 0f)
@@ -1236,11 +1252,7 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
         ISessionRun session,
         string bodyGenome)
     {
-        if (!session.TryGetRuntimeService<SessionBrainCache>(out var brainCache))
-        {
-            brainCache = new SessionBrainCache();
-            session.SetRuntimeService(brainCache);
-        }
+        var brainCache = GetOrCreateBrainCache(session);
 
         var entries = brainCache.Entries;
         if (entries.TryGetValue(bodyGenome, out var cached))

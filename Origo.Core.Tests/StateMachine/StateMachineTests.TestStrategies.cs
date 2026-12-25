@@ -9,48 +9,51 @@ namespace Origo.Core.Tests;
 
 public partial class StateMachineTests
 {
+    private static readonly AsyncLocal<List<string>?> _smPushEvents = new();
+    private static readonly AsyncLocal<List<string>?> _smAfterLoadEvents = new();
+    private static readonly AsyncLocal<List<string>?> _smPopRemoveEvents = new();
+    private static readonly AsyncLocal<List<string>?> _smPopQuitEvents = new();
+    private static readonly AsyncLocal<List<string>?> _smPopOrderProbeEvents = new();
+    private static readonly AsyncLocal<List<string>?> _smThrowOnTopQuitEvents = new();
+    private static readonly AsyncLocal<List<string>?> _smPushThenThrowEvents = new();
+    private static readonly AsyncLocal<bool?> _smPushThenThrowPushed = new();
+    private static readonly AsyncLocal<StackStateMachine?> _smPushThenThrowMachine = new();
+    private static readonly AsyncLocal<List<string>?> _smPushThenReturnEvents = new();
+    private static readonly AsyncLocal<bool?> _smPushThenReturnPushed = new();
+    private static readonly AsyncLocal<StackStateMachine?> _smPushThenReturnMachine = new();
+
     private static void ResetStrategyHooks()
     {
-        SmPushStrategy.PushEvents = null;
-        SmPushStrategy.AfterLoadEvents = null;
-        SmPopStrategy.PopRemoveEvents = null;
-        SmPopStrategy.PopQuitEvents = null;
-        SmPopOrderProbeStrategy.Events = null;
-        SmThrowOnTopQuitStrategy.Events = null;
-        SmPushThenThrowOnQuitStrategy.Events = null;
+        _smPushEvents.Value = null;
+        _smAfterLoadEvents.Value = null;
+        _smPopRemoveEvents.Value = null;
+        _smPopQuitEvents.Value = null;
+        _smPopOrderProbeEvents.Value = null;
+        _smThrowOnTopQuitEvents.Value = null;
+        _smPushThenThrowEvents.Value = null;
         SmPushThenThrowOnQuitStrategy.Reset();
-        SmPushThenReturnOnQuitStrategy.Events = null;
+        _smPushThenReturnEvents.Value = null;
         SmPushThenReturnOnQuitStrategy.Reset();
     }
 
     [StrategyIndex("sm.push.test")]
     private sealed class SmPushStrategy : StateMachineStrategyBase
     {
-        private static readonly AsyncLocal<List<string>?> _pushEvents = new();
-        public static List<string>? PushEvents { get => _pushEvents.Value; set => _pushEvents.Value = value; }
-        private static readonly AsyncLocal<List<string>?> _afterLoadEvents = new();
-        public static List<string>? AfterLoadEvents { get => _afterLoadEvents.Value; set => _afterLoadEvents.Value = value; }
-
         public override void OnPushRuntime(StateMachineStrategyContext context, IStateMachineContext ctx) =>
-            PushEvents?.Add($"push:runtime:{context.BeforeTop ?? "null"}->{context.AfterTop ?? "null"}");
+            _smPushEvents.Value?.Add($"push:runtime:{context.BeforeTop ?? "null"}->{context.AfterTop ?? "null"}");
 
         public override void OnPushAfterLoad(StateMachineStrategyContext context, IStateMachineContext ctx) =>
-            AfterLoadEvents?.Add($"push:afterload:{context.BeforeTop ?? "null"}->{context.AfterTop ?? "null"}");
+            _smAfterLoadEvents.Value?.Add($"push:afterload:{context.BeforeTop ?? "null"}->{context.AfterTop ?? "null"}");
     }
 
     [StrategyIndex("sm.pop.test")]
     private sealed class SmPopStrategy : StateMachineStrategyBase
     {
-        private static readonly AsyncLocal<List<string>?> _popRemoveEvents = new();
-        public static List<string>? PopRemoveEvents { get => _popRemoveEvents.Value; set => _popRemoveEvents.Value = value; }
-        private static readonly AsyncLocal<List<string>?> _popQuitEvents = new();
-        public static List<string>? PopQuitEvents { get => _popQuitEvents.Value; set => _popQuitEvents.Value = value; }
-
         public override void OnPopRuntime(StateMachineStrategyContext context, IStateMachineContext ctx) =>
-            PopRemoveEvents?.Add($"pop:runtime:{context.BeforeTop ?? "null"}->{context.AfterTop ?? "null"}");
+            _smPopRemoveEvents.Value?.Add($"pop:runtime:{context.BeforeTop ?? "null"}->{context.AfterTop ?? "null"}");
 
         public override void OnPopBeforeQuit(StateMachineStrategyContext context, IStateMachineContext ctx) =>
-            PopQuitEvents?.Add($"pop:beforeQuit:{context.BeforeTop ?? "null"}->{context.AfterTop ?? "null"}");
+            _smPopQuitEvents.Value?.Add($"pop:beforeQuit:{context.BeforeTop ?? "null"}->{context.AfterTop ?? "null"}");
     }
 
     [StrategyIndex("sm.pop.throw")]
@@ -63,11 +66,8 @@ public partial class StateMachineTests
     [StrategyIndex("sm.pop.orderprobe")]
     private sealed class SmPopOrderProbeStrategy : StateMachineStrategyBase
     {
-        private static readonly AsyncLocal<List<string>?> _events = new();
-        public static List<string>? Events { get => _events.Value; set => _events.Value = value; }
-
         public override void OnPopBeforeQuit(StateMachineStrategyContext context, IStateMachineContext ctx) =>
-            Events?.Add(context.MachineKey);
+            _smPopOrderProbeEvents.Value?.Add(context.MachineKey);
     }
 
     /// <summary>
@@ -78,12 +78,9 @@ public partial class StateMachineTests
     [StrategyIndex("sm.pop.throw_on_top")]
     private sealed class SmThrowOnTopQuitStrategy : StateMachineStrategyBase
     {
-        private static readonly AsyncLocal<List<string>?> _events = new();
-        public static List<string>? Events { get => _events.Value; set => _events.Value = value; }
-
         public override void OnPopBeforeQuit(StateMachineStrategyContext context, IStateMachineContext ctx)
         {
-            Events?.Add($"quit:{context.BeforeTop ?? "null"}->{context.AfterTop ?? "null"}");
+            _smThrowOnTopQuitEvents.Value?.Add($"quit:{context.BeforeTop ?? "null"}->{context.AfterTop ?? "null"}");
             if (context.BeforeTop == "boom")
                 throw new InvalidOperationException("quit hook failure on top level");
         }
@@ -99,28 +96,21 @@ public partial class StateMachineTests
     [StrategyIndex("sm.pop.push_then_throw")]
     private sealed class SmPushThenThrowOnQuitStrategy : StateMachineStrategyBase
     {
-        private static readonly AsyncLocal<List<string>?> _events = new();
-        private static readonly AsyncLocal<bool?> _pushed = new();
-
-        public static StackStateMachine? Machine { get; set; }
-
-        public static List<string>? Events { get => _events.Value; set => _events.Value = value; }
-
         public override void OnPopBeforeQuit(StateMachineStrategyContext context, IStateMachineContext ctx)
         {
-            Events?.Add($"quit:{context.BeforeTop ?? "null"}->{context.AfterTop ?? "null"}");
-            if (context.BeforeTop != "boom" || _pushed.Value == true)
+            _smPushThenThrowEvents.Value?.Add($"quit:{context.BeforeTop ?? "null"}->{context.AfterTop ?? "null"}");
+            if (context.BeforeTop != "boom" || _smPushThenThrowPushed.Value == true)
                 return;
 
-            _pushed.Value = true;
-            Machine!.Push("extra");
+            _smPushThenThrowPushed.Value = true;
+            _smPushThenThrowMachine.Value!.Push("extra");
             throw new InvalidOperationException("quit hook pushed a level then threw");
         }
 
         public static void Reset()
         {
-            Machine = null;
-            _pushed.Value = false;
+            _smPushThenThrowMachine.Value = null;
+            _smPushThenThrowPushed.Value = false;
         }
     }
 
@@ -134,27 +124,20 @@ public partial class StateMachineTests
     [StrategyIndex("sm.pop.push_then_return")]
     private sealed class SmPushThenReturnOnQuitStrategy : StateMachineStrategyBase
     {
-        private static readonly AsyncLocal<List<string>?> _events = new();
-        private static readonly AsyncLocal<bool?> _pushed = new();
-
-        public static StackStateMachine? Machine { get; set; }
-
-        public static List<string>? Events { get => _events.Value; set => _events.Value = value; }
-
         public override void OnPopBeforeQuit(StateMachineStrategyContext context, IStateMachineContext ctx)
         {
-            Events?.Add($"quit:{context.BeforeTop ?? "null"}->{context.AfterTop ?? "null"}");
-            if (context.BeforeTop != "boom" || _pushed.Value == true)
+            _smPushThenReturnEvents.Value?.Add($"quit:{context.BeforeTop ?? "null"}->{context.AfterTop ?? "null"}");
+            if (context.BeforeTop != "boom" || _smPushThenReturnPushed.Value == true)
                 return;
 
-            _pushed.Value = true;
-            Machine!.Push("extra");
+            _smPushThenReturnPushed.Value = true;
+            _smPushThenReturnMachine.Value!.Push("extra");
         }
 
         public static void Reset()
         {
-            Machine = null;
-            _pushed.Value = false;
+            _smPushThenReturnMachine.Value = null;
+            _smPushThenReturnPushed.Value = false;
         }
     }
 }

@@ -61,11 +61,27 @@ public class SndEntityLifecycleBatchTests
             DataMetaData = new DataMetaData()
         };
 
+    private static readonly AsyncLocal<List<string>> _probeEvents = new();
+    private static readonly AsyncLocal<List<string>> _crossRefEvents = new();
+    private static readonly AsyncLocal<string[]> _crossRefTargetNames = new();
+    private static readonly AsyncLocal<ISndSceneHost?> _crossRefHost = new();
+    private static readonly AsyncLocal<List<string>> _queryActiveEvents = new();
+    private static readonly AsyncLocal<string> _queryActiveInvokeTarget = new();
+    private static readonly AsyncLocal<string> _queryActiveInvokeIndex = new();
+    private static readonly AsyncLocal<ISndSceneHost?> _queryActiveHost = new();
+    private static readonly AsyncLocal<List<string>?> _spEvents = new();
+    private static readonly AsyncLocal<int> _subCount = new();
+    private static readonly AsyncLocal<List<string>> _subscribeEvents = new();
+    private static readonly AsyncLocal<ISndSceneHost?> _subscribeHost = new();
+    private static readonly AsyncLocal<List<(string Name, double Delta)>> _processRecordingCalls = new();
+    private static readonly AsyncLocal<List<string>> _addDuringProcessCalls = new();
+    private static readonly AsyncLocal<List<string>> _selfRemoveCalls = new();
+    private static readonly AsyncLocal<List<string>> _removeSelfDuringProcessCalls = new();
+
     [StrategyIndex(_probeIdx)]
     private sealed class ProbeStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<List<string>> _events = new();
-        public static List<string> Events => _events.Value ??= [];
+        public static List<string> Events => _probeEvents.Value ??= [];
 
         public override void AfterLoad(ISndEntity entity, IStrategyContext ctx) => Events.Add($"after_load:{entity.Name}");
 
@@ -81,12 +97,9 @@ public class SndEntityLifecycleBatchTests
     [StrategyIndex(_crossRefIdx)]
     private sealed class CrossRefStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<List<string>> _events = new();
-        public static List<string> Events => _events.Value ??= [];
-        private static readonly AsyncLocal<string[]> _targetNames = new();
-        public static string[] TargetNames { get => _targetNames.Value ?? []; set => _targetNames.Value = value; }
-        private static readonly AsyncLocal<ISndSceneHost?> _host = new();
-        public static ISndSceneHost? Host { get => _host.Value; set => _host.Value = value; }
+        public static List<string> Events => _crossRefEvents.Value ??= [];
+        public static string[] TargetNames => _crossRefTargetNames.Value ?? [];
+        public static ISndSceneHost? Host => _crossRefHost.Value;
 
         public override void AfterLoad(ISndEntity entity, IStrategyContext ctx)
         {
@@ -140,14 +153,10 @@ public class SndEntityLifecycleBatchTests
     [StrategyIndex(_activeQueryIdx)]
     private sealed class QueryActiveProxy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<List<string>> _events = new();
-        public static List<string> Events => _events.Value ??= [];
-        private static readonly AsyncLocal<string> _invokeTarget = new();
-        public static string InvokeTarget { get => _invokeTarget.Value ?? string.Empty; set => _invokeTarget.Value = value; }
-        private static readonly AsyncLocal<string> _invokeIndex = new();
-        public static string InvokeIndex { get => _invokeIndex.Value ?? string.Empty; set => _invokeIndex.Value = value; }
-        private static readonly AsyncLocal<ISndSceneHost?> _host = new();
-        public static ISndSceneHost? Host { get => _host.Value; set => _host.Value = value; }
+        public static List<string> Events => _queryActiveEvents.Value ??= [];
+        public static string InvokeTarget => _queryActiveInvokeTarget.Value ?? string.Empty;
+        public static string InvokeIndex => _queryActiveInvokeIndex.Value ?? string.Empty;
+        public static ISndSceneHost? Host => _queryActiveHost.Value;
 
         private static void TryInvoke(ISndEntity entity)
         {
@@ -178,15 +187,14 @@ public class SndEntityLifecycleBatchTests
     [StrategyIndex(_p50Idx, Before = new[] { _p100Idx })]
     private sealed class SP50 : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<List<string>?> _spEvents = new();
-        public static List<string>? Events { get => _spEvents.Value; set => _spEvents.Value = value; }
+        public static List<string>? Events => _spEvents.Value;
         public override void AfterLoad(ISndEntity entity, IStrategyContext ctx) => Events?.Add("p50:" + entity.Name);
     }
 
     [StrategyIndex(_p100Idx)]
     private sealed class SP100 : LifecycleStrategyBase
     {
-        public static List<string>? Events { get => SP50.Events; set => SP50.Events = value; }
+        public static List<string>? Events => _spEvents.Value;
         public override void AfterLoad(ISndEntity entity, IStrategyContext ctx) => Events?.Add("p100:" + entity.Name);
     }
 
@@ -197,15 +205,11 @@ public class SndEntityLifecycleBatchTests
             throw new InvalidOperationException("simulated hook failure");
     }
 
-    private static readonly AsyncLocal<int> _subCount = new();
-
     [StrategyIndex("batch.subscribe")]
     private sealed class SubscribeStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<List<string>> _events = new();
-        public static List<string> Events => _events.Value ??= [];
-        private static readonly AsyncLocal<ISndSceneHost?> _host = new();
-        public static ISndSceneHost? Host { get => _host.Value; set => _host.Value = value; }
+        public static List<string> Events => _subscribeEvents.Value ??= [];
+        public static ISndSceneHost? Host => _subscribeHost.Value;
 
         public override void AfterLoad(ISndEntity entity, IStrategyContext ctx)
         {
@@ -227,8 +231,7 @@ public class SndEntityLifecycleBatchTests
     [StrategyIndex(_perfProcessIdx)]
     private sealed class ProcessRecordingStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<List<(string Name, double Delta)>> _processCalls = new();
-        public static List<(string Name, double Delta)> ProcessCalls => _processCalls.Value ??= [];
+        public static List<(string Name, double Delta)> ProcessCalls => _processRecordingCalls.Value ??= [];
 
         public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) => ProcessCalls.Add((entity.Name, delta));
     }
@@ -236,8 +239,7 @@ public class SndEntityLifecycleBatchTests
     [StrategyIndex(_addDuringProcessIdx)]
     private sealed class AddDuringProcessStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<List<string>> _processCalls = new();
-        public static List<string> ProcessCalls => _processCalls.Value ??= [];
+        public static List<string> ProcessCalls => _addDuringProcessCalls.Value ??= [];
 
         public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
@@ -249,8 +251,7 @@ public class SndEntityLifecycleBatchTests
     [StrategyIndex(_selfRemoveIdx)]
     private sealed class SelfRemoveRecordingStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<List<string>> _processCalls = new();
-        public static List<string> ProcessCalls => _processCalls.Value ??= [];
+        public static List<string> ProcessCalls => _selfRemoveCalls.Value ??= [];
 
         public override void Process(ISndEntity entity, double delta, IStrategyContext ctx) => ProcessCalls.Add($"self_remove:{entity.Name}");
     }
@@ -258,8 +259,7 @@ public class SndEntityLifecycleBatchTests
     [StrategyIndex("batch.perf.remove_self")]
     private sealed class RemoveSelfDuringProcessStrategy : LifecycleStrategyBase
     {
-        private static readonly AsyncLocal<List<string>> _processCalls = new();
-        public static List<string> ProcessCalls => _processCalls.Value ??= [];
+        public static List<string> ProcessCalls => _removeSelfDuringProcessCalls.Value ??= [];
 
         public override void Process(ISndEntity entity, double delta, IStrategyContext ctx)
         {
@@ -296,10 +296,10 @@ public class SndEntityLifecycleBatchTests
     public void BatchLoad_CrossEntity_FindByName_SucceedsRegardlessOfOrder()
     {
         CrossRefStrategy.Events.Clear();
-        CrossRefStrategy.TargetNames = ["A", "B", "C", "D"];
-        CrossRefStrategy.Host = null;
+        _crossRefTargetNames.Value = ["A", "B", "C", "D"];
+        _crossRefHost.Value = null;
         var host = CreateHost(w => { w.RegisterStrategy(() => new CrossRefStrategy()); });
-        CrossRefStrategy.Host = host;
+        _crossRefHost.Value = host;
 
         host.RecoverFromMetaList(
         [
@@ -324,15 +324,15 @@ public class SndEntityLifecycleBatchTests
     public void BatchLoad_Self_ActiveStrategyAvailableDuringAfterLoad()
     {
         QueryActiveProxy.Events.Clear();
-        QueryActiveProxy.InvokeTarget = "Self";
-        QueryActiveProxy.InvokeIndex = "batch.active.simple";
-        QueryActiveProxy.Host = null;
+        _queryActiveInvokeTarget.Value = "Self";
+        _queryActiveInvokeIndex.Value = "batch.active.simple";
+        _queryActiveHost.Value = null;
         var host = CreateHost(w =>
         {
             w.RegisterStrategy(() => new QueryActiveProxy());
             w.RegisterStrategy(() => new SimpleActiveStrategy());
         });
-        QueryActiveProxy.Host = host;
+        _queryActiveHost.Value = host;
 
         host.RecoverFromMetaList(
         [
@@ -352,16 +352,16 @@ public class SndEntityLifecycleBatchTests
     {
         QueryActiveProxy.Events.Clear();
         ProbeStrategy.Events.Clear();
-        QueryActiveProxy.InvokeTarget = "Peer";
-        QueryActiveProxy.InvokeIndex = "batch.active.simple";
-        QueryActiveProxy.Host = null;
+        _queryActiveInvokeTarget.Value = "Peer";
+        _queryActiveInvokeIndex.Value = "batch.active.simple";
+        _queryActiveHost.Value = null;
         var host = CreateHost(w =>
         {
             w.RegisterStrategy(() => new QueryActiveProxy());
             w.RegisterStrategy(() => new SimpleActiveStrategy());
             w.RegisterStrategy(() => new ProbeStrategy());
         });
-        QueryActiveProxy.Host = host;
+        _queryActiveHost.Value = host;
 
         host.RecoverFromMetaList(
         [
@@ -382,13 +382,13 @@ public class SndEntityLifecycleBatchTests
     {
         _subCount.Value = 0;
         SubscribeStrategy.Events.Clear();
-        SubscribeStrategy.Host = null;
+        _subscribeHost.Value = null;
         var host = CreateHost(w =>
         {
             w.RegisterStrategy(() => new SubscribeStrategy());
             w.RegisterStrategy(() => new ProbeStrategy());
         });
-        SubscribeStrategy.Host = host;
+        _subscribeHost.Value = host;
 
         host.RecoverFromMetaList(
         [
@@ -433,16 +433,16 @@ public class SndEntityLifecycleBatchTests
     {
         QueryActiveProxy.Events.Clear();
         ProbeStrategy.Events.Clear();
-        QueryActiveProxy.InvokeTarget = "Peer";
-        QueryActiveProxy.InvokeIndex = "batch.active.simple";
-        QueryActiveProxy.Host = null;
+        _queryActiveInvokeTarget.Value = "Peer";
+        _queryActiveInvokeIndex.Value = "batch.active.simple";
+        _queryActiveHost.Value = null;
         var host = CreateHost(w =>
         {
             w.RegisterStrategy(() => new QueryActiveProxy());
             w.RegisterStrategy(() => new SimpleActiveStrategy());
             w.RegisterStrategy(() => new ProbeStrategy());
         });
-        QueryActiveProxy.Host = host;
+        _queryActiveHost.Value = host;
 
         var se1 = host.CreateEntity(CreateMeta("A", [_activeQueryIdx]));
         var se2 = host.CreateEntity(CreateMeta("Peer", [_probeIdx],
@@ -547,14 +547,14 @@ public class SndEntityLifecycleBatchTests
     public void BatchQuit_CrossEntity_FindByNameSucceedsDuringBeforeQuit()
     {
         CrossRefStrategy.Events.Clear();
-        CrossRefStrategy.TargetNames = ["B"];
-        CrossRefStrategy.Host = null;
+        _crossRefTargetNames.Value = ["B"];
+        _crossRefHost.Value = null;
         var host3 = CreateHost(w =>
         {
             w.RegisterStrategy(() => new CrossRefStrategy());
             w.RegisterStrategy(() => new ProbeStrategy());
         });
-        CrossRefStrategy.Host = host3;
+        _crossRefHost.Value = host3;
 
         host3.RecoverFromMetaList(
         [
@@ -608,15 +608,15 @@ public class SndEntityLifecycleBatchTests
     public void BatchDead_CrossEntity_FindByNameSucceedsDuringBeforeDead()
     {
         CrossRefStrategy.Events.Clear();
-        CrossRefStrategy.TargetNames = ["B"];
-        CrossRefStrategy.Host = null;
+        _crossRefTargetNames.Value = ["B"];
+        _crossRefHost.Value = null;
         ProbeStrategy.Events.Clear();
         var host4 = CreateHost(w =>
         {
             w.RegisterStrategy(() => new CrossRefStrategy());
             w.RegisterStrategy(() => new ProbeStrategy());
         });
-        CrossRefStrategy.Host = host4;
+        _crossRefHost.Value = host4;
 
         host4.RecoverFromMetaList(
         [
@@ -641,8 +641,7 @@ public class SndEntityLifecycleBatchTests
     public void BatchLoad_StrategyOrderingWithinEntity_Preserved()
     {
         var merged = new List<string>();
-        SP50.Events = merged;
-        SP100.Events = merged;
+        _spEvents.Value = merged;
 
         var host = CreateHost(w =>
         {
@@ -696,9 +695,9 @@ public class SndEntityLifecycleBatchTests
     public void Spawn_ActiveStrategyAvailableDuringAfterSpawn()
     {
         QueryActiveProxy.Events.Clear();
-        QueryActiveProxy.InvokeTarget = "SelfSpawn";
-        QueryActiveProxy.InvokeIndex = "batch.active.simple";
-        QueryActiveProxy.Host = null;
+        _queryActiveInvokeTarget.Value = "SelfSpawn";
+        _queryActiveInvokeIndex.Value = "batch.active.simple";
+        _queryActiveHost.Value = null;
 
         var world = TestFactory.CreateSndWorld();
         world.RegisterStrategy(() => new QueryActiveProxy());
@@ -717,7 +716,7 @@ public class SndEntityLifecycleBatchTests
         var ctx = new SndContext(new SndContextParameters(runtime, io, metaAccess, pathResolver, "root", "res://initial",
             "res://entry/entry.json"));
         host.BindContext(ctx);
-        QueryActiveProxy.Host = host;
+        _queryActiveHost.Value = host;
 
         var entity = host.CreateEntity(CreateMeta("SelfSpawn", [_activeQueryIdx],
             ["batch.active.simple"]));
@@ -730,9 +729,9 @@ public class SndEntityLifecycleBatchTests
     public void Load_ActiveStrategyAvailableDuringAfterLoad()
     {
         QueryActiveProxy.Events.Clear();
-        QueryActiveProxy.InvokeTarget = "SelfLoad";
-        QueryActiveProxy.InvokeIndex = "batch.active.simple";
-        QueryActiveProxy.Host = null;
+        _queryActiveInvokeTarget.Value = "SelfLoad";
+        _queryActiveInvokeIndex.Value = "batch.active.simple";
+        _queryActiveHost.Value = null;
 
         var world = TestFactory.CreateSndWorld();
         world.RegisterStrategy(() => new QueryActiveProxy());
@@ -751,7 +750,7 @@ public class SndEntityLifecycleBatchTests
         var ctx = new SndContext(new SndContextParameters(runtime, io, metaAccess, pathResolver, "root", "res://initial",
             "res://entry/entry.json"));
         host.BindContext(ctx);
-        QueryActiveProxy.Host = host;
+        _queryActiveHost.Value = host;
 
         host.RecoverFromMetaList(
         [
@@ -1020,10 +1019,10 @@ public class SndEntityLifecycleBatchTests
     public void SndEntityFactory_SpawnMany_EntitiesVisibleDuringAfterSpawn()
     {
         CrossRefStrategy.Events.Clear();
-        CrossRefStrategy.Host = null;
+        _crossRefHost.Value = null;
         var host = CreateHost(w => { w.RegisterStrategy(() => new CrossRefStrategy()); });
-        CrossRefStrategy.Host = host;
-        CrossRefStrategy.TargetNames = ["A", "B"];
+        _crossRefHost.Value = host;
+        _crossRefTargetNames.Value = ["A", "B"];
 
         SndEntityFactory.SpawnMany(host,
             CreateMeta("A", [_crossRefIdx]),

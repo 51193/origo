@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using Origo.Core.Abstractions.Entity;
 using Origo.Core.Snd;
 using Origo.Core.Snd.Metadata;
@@ -127,7 +128,7 @@ public class GameplayIntegrationTests
             .WithStrategy(() => new KillProbeIntegrationStrategy())
             .Build();
 
-        KillProbeIntegrationStrategy.Events = events;
+        _killProbeEvents.Value = events;
         try
         {
             var entity = harness.SpawnEntity("victim", [TestStrategyIndices.KillProbeInt]);
@@ -142,7 +143,7 @@ public class GameplayIntegrationTests
         }
         finally
         {
-            KillProbeIntegrationStrategy.Events = null;
+            _killProbeEvents.Value = null;
         }
     }
 
@@ -242,8 +243,14 @@ public class GameplayIntegrationTests
             ctx.EnqueueBusinessDeferred(() => entity.SetData("deferred_ran", true));
     }
 
+    private static readonly AsyncLocal<List<string>?> _killProbeEvents = new();
+
     [StrategyIndex(TestStrategyIndices.KillProbeInt)]
-    private sealed class KillProbeIntegrationStrategy : SharedKillProbeStrategy { }
+    private sealed class KillProbeIntegrationStrategy : LifecycleStrategyBase
+    {
+        public override void BeforeDead(ISndEntity entity, IStrategyContext ctx) =>
+            _killProbeEvents.Value?.Add("before_dead");
+    }
 
     [StrategyIndex(TestStrategyIndices.HpObserverInt)]
     [ObserveData("hp")]

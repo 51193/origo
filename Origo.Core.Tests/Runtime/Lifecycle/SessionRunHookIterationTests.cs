@@ -175,14 +175,14 @@ public class SessionRunHookIterationTests
             entity.OwningSession.Spawn(CreateMeta("B", NormalIdx));
     }
 
+    private static int _infiniteSpawnCounter;
+
     [StrategyIndex(InfiniteSpawnIdx)]
     private sealed class InfiniteSpawnStrategy : LifecycleStrategyBase
     {
-        private static int _spawnCounter;
-
         public override void BeforeQuit(ISndEntity entity, IBeforeQuitContext ctx) =>
             entity.OwningSession.Spawn(
-                CreateMeta($"B{Interlocked.Increment(ref _spawnCounter)}", InfiniteSpawnIdx));
+                CreateMeta($"B{Interlocked.Increment(ref _infiniteSpawnCounter)}", InfiniteSpawnIdx));
     }
 
     [StrategyIndex(NormalIdx)]
