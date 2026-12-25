@@ -22,9 +22,9 @@ public sealed class DataSourceNode : IDisposable
     // changes from the save idempotency check.
     private static readonly UTF8Encoding _strictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
-    private readonly List<DataSourceNode> _arrayChildren = [];
-    private readonly Dictionary<string, DataSourceNode> _objectChildren = new(StringComparer.Ordinal);
-    private readonly List<string> _orderedKeys = [];
+    private List<DataSourceNode>? _arrayChildren;
+    private Dictionary<string, DataSourceNode>? _objectChildren;
+    private List<string>? _orderedKeys;
     private bool _disposed;
     private bool _expanded;
     private Func<string, DataSourceNode>? _expander;
@@ -82,7 +82,7 @@ public sealed class DataSourceNode : IDisposable
             EnsureExpanded();
             ArgumentNullException.ThrowIfNull(key);
             ThrowIfNotKind(DataSourceNodeKind.Map, "index by key on");
-            if (_objectChildren.TryGetValue(key, out var child))
+            if (_objectChildren is not null && _objectChildren.TryGetValue(key, out var child))
                 return child;
             throw new KeyNotFoundException($"Key '{key}' not found in DataSourceNode.");
         }
@@ -101,7 +101,7 @@ public sealed class DataSourceNode : IDisposable
             if (_kind != DataSourceNodeKind.Map)
                 throw new InvalidOperationException(
                     $"Cannot enumerate keys of a {_kind} DataSourceNode; expected Map.");
-            return _orderedKeys.AsReadOnly();
+            return _orderedKeys is null ? [] : _orderedKeys.AsReadOnly();
         }
     }
 
@@ -114,6 +114,8 @@ public sealed class DataSourceNode : IDisposable
         {
             EnsureExpanded();
             ThrowIfNotKind(DataSourceNodeKind.Array, "index by integer on");
+            if (_arrayChildren is null)
+                throw new ArgumentOutOfRangeException(nameof(index));
             return _arrayChildren[index];
         }
     }
@@ -126,7 +128,7 @@ public sealed class DataSourceNode : IDisposable
         {
             EnsureExpanded();
             ThrowIfNotKind(DataSourceNodeKind.Array, "count elements of");
-            return _arrayChildren.Count;
+            return _arrayChildren?.Count ?? 0;
         }
     }
 
@@ -141,7 +143,7 @@ public sealed class DataSourceNode : IDisposable
         {
             EnsureExpanded();
             ThrowIfNotKind(DataSourceNodeKind.Array, "enumerate elements of");
-            return _arrayChildren.AsReadOnly();
+            return _arrayChildren is null ? [] : _arrayChildren.AsReadOnly();
         }
     }
 
@@ -153,6 +155,15 @@ public sealed class DataSourceNode : IDisposable
     {
         if (_disposed) return;
 
+        if (_arrayChildren is null && _objectChildren is null)
+        {
+            _disposed = true;
+            _rawText = null;
+            _expander = null;
+            _value = null;
+            return;
+        }
+
         var stack = new Stack<DataSourceNode>();
         stack.Push(this);
         while (stack.Count > 0)
@@ -161,14 +172,24 @@ public sealed class DataSourceNode : IDisposable
             if (node._disposed) continue;
             node._disposed = true;
 
-            foreach (var child in node._arrayChildren)
-                stack.Push(child);
-            node._arrayChildren.Clear();
+            if (node._arrayChildren is not null)
+            {
+                foreach (var child in node._arrayChildren)
+                    stack.Push(child);
+                node._arrayChildren.Clear();
+                node._arrayChildren = null;
+            }
 
-            foreach (var child in node._objectChildren.Values)
-                stack.Push(child);
-            node._objectChildren.Clear();
-            node._orderedKeys.Clear();
+            if (node._objectChildren is not null)
+            {
+                foreach (var child in node._objectChildren.Values)
+                    stack.Push(child);
+                node._objectChildren.Clear();
+                node._objectChildren = null;
+            }
+
+            node._orderedKeys?.Clear();
+            node._orderedKeys = null;
 
             node._rawText = null;
             node._expander = null;
@@ -183,6 +204,12 @@ public sealed class DataSourceNode : IDisposable
         EnsureExpanded();
         ArgumentNullException.ThrowIfNull(key);
         ThrowIfNotKind(DataSourceNodeKind.Map, "look up keys on");
+        if (_objectChildren is null)
+        {
+            node = null;
+            return false;
+        }
+
         return _objectChildren.TryGetValue(key, out node);
     }
 
@@ -193,7 +220,7 @@ public sealed class DataSourceNode : IDisposable
         EnsureExpanded();
         ArgumentNullException.ThrowIfNull(key);
         ThrowIfNotKind(DataSourceNodeKind.Map, "check keys on");
-        return _objectChildren.ContainsKey(key);
+        return _objectChildren is not null && _objectChildren.ContainsKey(key);
     }
 
     // ── Value access ──
@@ -435,6 +462,8 @@ public sealed class DataSourceNode : IDisposable
                 $"Cannot add a child to a {_kind} DataSourceNode: children are " +
                 "only representable on Map nodes. Use CreateObject() for object " +
                 "trees or the single-argument Add overload on array nodes.");
+        _objectChildren ??= new Dictionary<string, DataSourceNode>(StringComparer.Ordinal);
+        _orderedKeys ??= [];
         if (!_objectChildren.ContainsKey(key))
             _orderedKeys.Add(key);
         _objectChildren[key] = child;
@@ -457,6 +486,7 @@ public sealed class DataSourceNode : IDisposable
                 $"Cannot append a child to a {_kind} DataSourceNode: children are " +
                 "only representable on Array nodes. Use CreateArray() for array " +
                 "trees or the keyed Add overload on map nodes.");
+        _arrayChildren ??= [];
         _arrayChildren.Add(child);
         return this;
     }
@@ -578,7 +608,7 @@ public sealed class DataSourceNode : IDisposable
 
             node.EnsureExpanded();
             stack.Push((node, true));
-            if (node._kind == DataSourceNodeKind.Map)
+            if (node._kind == DataSourceNodeKind.Map && node._orderedKeys is not null && node._objectChildren is not null)
             {
                 for (var i = node._orderedKeys.Count - 1; i >= 0; i--)
                 {
@@ -588,7 +618,7 @@ public sealed class DataSourceNode : IDisposable
                     stack.Push((child, false));
                 }
             }
-            else if (node._kind == DataSourceNodeKind.Array)
+            else if (node._kind == DataSourceNodeKind.Array && node._arrayChildren is not null)
             {
                 for (var i = node._arrayChildren.Count - 1; i >= 0; i--)
                 {
@@ -605,11 +635,15 @@ public sealed class DataSourceNode : IDisposable
         {
             resultMap[node] = node._kind switch
             {
-                DataSourceNodeKind.Map => "O{" + string.Join(",",
-                    node._orderedKeys.OrderBy(k => k, StringComparer.Ordinal)
-                        .Select(k => EscapeCanonicalKey(k) + "=" + resultMap[node._objectChildren[k]])) + "}",
-                DataSourceNodeKind.Array => "A[" + string.Join(",",
-                    node._arrayChildren.Select(c => resultMap[c])) + "]",
+                DataSourceNodeKind.Map => node._orderedKeys is { Count: > 0 } && node._objectChildren is not null
+                    ? "O{" + string.Join(",",
+                        node._orderedKeys.OrderBy(k => k, StringComparer.Ordinal)
+                            .Select(k => EscapeCanonicalKey(k) + "=" + resultMap[node._objectChildren[k]])) + "}"
+                    : "O{}",
+                DataSourceNodeKind.Array => node._arrayChildren is { Count: > 0 }
+                    ? "A[" + string.Join(",",
+                        node._arrayChildren.Select(c => resultMap[c])) + "]"
+                    : "A[]",
                 DataSourceNodeKind.Text => "S\"" + EscapeCanonical(node._value) + "\"",
                 DataSourceNodeKind.Number => "N" + node._value,
                 DataSourceNodeKind.Bool => "B" + node._value,
@@ -620,12 +654,12 @@ public sealed class DataSourceNode : IDisposable
             // Release child strings once their last parent has consumed them.
             // Keeping every postorder string alive is quadratic in depth for a
             // linear tree (the 10k-depth regression otherwise peaks near 1.6 GB).
-            if (node._kind == DataSourceNodeKind.Map)
+            if (node._kind == DataSourceNodeKind.Map && node._orderedKeys is not null && node._objectChildren is not null)
             {
                 foreach (var key in node._orderedKeys)
                     ReleaseChild(node._objectChildren[key], resultMap, parentUseCount);
             }
-            else if (node._kind == DataSourceNodeKind.Array)
+            else if (node._kind == DataSourceNodeKind.Array && node._arrayChildren is not null)
             {
                 foreach (var child in node._arrayChildren)
                     ReleaseChild(child, resultMap, parentUseCount);
@@ -696,32 +730,29 @@ public sealed class DataSourceNode : IDisposable
         if (ReferenceEquals(expanded, this))
             throw new InvalidOperationException("Lazy DataSourceNode expander cannot return the same node instance.");
         expanded.EnsureExpanded();
-        var nextOrderedKeys = new List<string>(expanded._orderedKeys.Count);
-        var nextObjectChildren =
-            new Dictionary<string, DataSourceNode>(expanded._orderedKeys.Count, StringComparer.Ordinal);
-        var nextArrayChildren = new List<DataSourceNode>(expanded._arrayChildren.Count);
-
-        foreach (var key in expanded._orderedKeys)
+        List<string>? nextOrderedKeys = null;
+        Dictionary<string, DataSourceNode>? nextObjectChildren = null;
+        if (expanded._orderedKeys is { Count: > 0 } && expanded._objectChildren is not null)
         {
-            nextObjectChildren[key] = expanded._objectChildren[key];
-            nextOrderedKeys.Add(key);
+            nextOrderedKeys = new List<string>(expanded._orderedKeys.Count);
+            nextObjectChildren =
+                new Dictionary<string, DataSourceNode>(expanded._orderedKeys.Count, StringComparer.Ordinal);
+            foreach (var key in expanded._orderedKeys)
+            {
+                nextObjectChildren[key] = expanded._objectChildren[key];
+                nextOrderedKeys.Add(key);
+            }
         }
 
-        nextArrayChildren.AddRange(expanded._arrayChildren);
+        List<DataSourceNode>? nextArrayChildren = null;
+        if (expanded._arrayChildren is { Count: > 0 })
+            nextArrayChildren = [.. expanded._arrayChildren];
 
         _kind = expanded._kind;
         _value = expanded._value;
-        _objectChildren.Clear();
-        _orderedKeys.Clear();
-        _arrayChildren.Clear();
-
-        foreach (var key in nextOrderedKeys)
-        {
-            _objectChildren[key] = nextObjectChildren[key];
-            _orderedKeys.Add(key);
-        }
-
-        _arrayChildren.AddRange(nextArrayChildren);
+        _objectChildren = nextObjectChildren;
+        _orderedKeys = nextOrderedKeys;
+        _arrayChildren = nextArrayChildren;
 
         // Mark expanded only after all state has been committed successfully.
         _expanded = true;
