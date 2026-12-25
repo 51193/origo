@@ -622,4 +622,89 @@ public class DataSourceTests
         // to Dictionary (whose stable name is not registered).
         _ = restored.SerializeAll();
     }
+
+    // ── 30. Lazy child storage for scalar and empty container nodes ──
+
+    [Fact]
+    public void EmptyObjectAndArray_BehaveConsistentlyWithoutChildAllocations()
+    {
+        using var emptyMap = DataSourceNode.CreateObject();
+        Assert.Empty(emptyMap.Keys);
+        Assert.False(emptyMap.ContainsKey("missing"));
+        Assert.False(emptyMap.TryGetValue("missing", out var missingNode));
+        Assert.Null(missingNode);
+        Assert.Throws<KeyNotFoundException>(() => _ = emptyMap["missing"]);
+
+        using var emptyArray = DataSourceNode.CreateArray();
+        Assert.Equal(0, emptyArray.Count);
+        Assert.Empty(emptyArray.Elements);
+        Assert.Throws<ArgumentOutOfRangeException>(() => _ = emptyArray[0]);
+
+        using var lazyEmptyMap = DataSourceNode.CreateLazy("{}", _ => DataSourceNode.CreateObject());
+        Assert.Equal(emptyMap.ComputeSha256Hash(), lazyEmptyMap.ComputeSha256Hash());
+
+        using var lazyEmptyArray = DataSourceNode.CreateLazy("[]", _ => DataSourceNode.CreateArray());
+        Assert.Equal(emptyArray.ComputeSha256Hash(), lazyEmptyArray.ComputeSha256Hash());
+
+        // Empty-to-populated transition after reading empty views.
+        emptyMap.Add("added", DataSourceNode.CreateNumber(7));
+        Assert.Single(emptyMap.Keys);
+        Assert.Equal(7, emptyMap["added"].As<int>());
+
+        emptyArray.Add(DataSourceNode.CreateString("item"));
+        Assert.Equal(1, emptyArray.Count);
+        Assert.Equal("item", emptyArray[0].AsString());
+    }
+
+    [Fact]
+    public void EmptyContainers_AndPopulatedLazyNodes_DisposeCleanly()
+    {
+        var emptyMap = DataSourceNode.CreateObject();
+        emptyMap.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => _ = emptyMap.Keys);
+
+        var emptyArray = DataSourceNode.CreateArray();
+        emptyArray.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => _ = emptyArray.Count);
+
+        var mapChild = DataSourceNode.CreateString("v");
+        var lazyPopulatedMap = DataSourceNode.CreateLazy(
+            "{\"k\":\"v\"}",
+            _ => DataSourceNode.CreateObject().Add("k", mapChild));
+        Assert.Equal("v", lazyPopulatedMap["k"].AsString());
+        lazyPopulatedMap.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => _ = mapChild.Kind);
+
+        var arrayChild = DataSourceNode.CreateNumber(9);
+        var lazyPopulatedArray = DataSourceNode.CreateLazy(
+            "[9]",
+            _ => DataSourceNode.CreateArray().Add(arrayChild));
+        Assert.Equal(9, lazyPopulatedArray[0].As<int>());
+        lazyPopulatedArray.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => _ = arrayChild.Kind);
+    }
+
+    [Fact]
+    public void ScalarNodes_DoNotAllocateChildCollections()
+    {
+        // Warm up JIT and static state for the exact factory under measurement.
+        using (var warmup = DataSourceNode.CreateBoolean(true))
+        {
+            _ = warmup.As<bool>();
+        }
+
+        const int count = 1000;
+        var nodes = new DataSourceNode[count];
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < count; i++)
+            nodes[i] = DataSourceNode.CreateBoolean(true);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // Each scalar DataSourceNode should only allocate the node instance itself
+        // (well under 128 B/node) rather than eagerly allocating List + Dictionary + List.
+        Assert.InRange(allocated / count, 1, 128);
+
+        foreach (var node in nodes)
+            node.Dispose();
+    }
 }

@@ -111,7 +111,8 @@ history. Sample gameplay/balance notes live under `samples/<Demo>/Docs/`.
     reserved `.tmp` / `.bak` suffixes; legacy mixed-case or trailing-period
     directories fail fast on load with actionable rename instructions.
 - **Performance**: Added O(1) entity name indices across memory and Godot scene
-  hosts, O(1) duplicate-key checks in `DataSourceNode.Add`, `PackedScene`
+  hosts, O(1) duplicate-key checks in `DataSourceNode.Add`, lazy child-collection
+  allocation in `DataSourceNode`, `PackedScene`
   caching across spawns in `Origo.GodotAdapter`, a single-subscriber fast path
   for entity data observers, and direct reference extraction with volatile
   per-type adapter kind caches in generated `TypedData` factories.
