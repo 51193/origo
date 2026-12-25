@@ -107,8 +107,8 @@ history. Sample gameplay/balance notes live under `samples/<Demo>/Docs/`.
     (`MountObserverStrategy(ISndEntity, string)` and
     `UnmountObserverStrategy(ISndEntity, string)` are the sole overloads,
     paired with `HasObserverStrategy(ISndEntity, string)`).
-  - `ISessionRun` inherits `ISndSceneReadAccess` and replaces
-    `GetSessionStateMachines()` with `SessionStateMachines`.
+  - `ISessionRun` replaces `GetSessionStateMachines()` with
+    `SessionStateMachines`.
   - Moved framework-only `IStateMachine.TryPopOnQuit` and `FlushAfterLoad` to
     `internal`, unified `IReadOnlySndDataAccess.TryGetData<T>` (`bool TryGetData<T>(string name, [NotNullWhen(true)] out T? value)`)
     and `IReadOnlyBlackboard.TryGet<T>` (`bool TryGet<T>(string key, out T? value)`)
