@@ -232,6 +232,7 @@ public class TypedDataGeneratorTests
         Assert.Empty(output.CompileErrors);
 
         var text = output.AllGeneratedText;
+        Assert.Contains("namespace Origo.Core.Snd.Metadata;", text);
         Assert.Contains("internal static class TypedDataLayeredExtensions", text);
         // Non-system value type: read through _ref with a type check.
         Assert.Contains("public static global::StubVec3 AsStubVec3(this TypedData td)", text);

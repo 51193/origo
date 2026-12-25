@@ -233,8 +233,20 @@ public sealed class SndReentrancyAndPoolHardeningTests
         Assert.False(SndStrategyPool.ValidateStrategyType(typeof(ReadonlyImmutableBuilderStrategy), out var builderMembers));
         Assert.Contains("_builder", builderMembers, StringComparison.Ordinal);
 
+        Assert.False(SndStrategyPool.ValidateStrategyType(typeof(ReadonlyNativeIntStrategy), out var nintMembers));
+        Assert.Contains("_ptr", nintMembers, StringComparison.Ordinal);
+        Assert.Contains("_uptr", nintMembers, StringComparison.Ordinal);
+
         Assert.True(SndStrategyPool.ValidateStrategyType(typeof(ReadonlyImmutableStrategy), out var validMembers));
         Assert.Equal(string.Empty, validMembers);
+    }
+
+    [StrategyIndex("test.invalid.readonly_native_int")]
+    private sealed class ReadonlyNativeIntStrategy : LifecycleStrategyBase
+    {
+        private readonly nint _ptr = IntPtr.Zero;
+        private static readonly nuint _uptr = UIntPtr.Zero;
+        public (nint, nuint) Touch() => (_ptr, _uptr);
     }
 
     [Fact]
