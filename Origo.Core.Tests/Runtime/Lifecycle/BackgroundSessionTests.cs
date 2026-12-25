@@ -329,9 +329,9 @@ public class BackgroundSessionTests
         ctx.Save.RequestSaveGame("persist_dungeon");
         ctx.FlushFrame();
 
-        Assert.True(fs.Exists("root/save_persist_dungeon/level_dungeon/snd_scene.json"));
-        Assert.True(fs.Exists("root/save_persist_dungeon/level_dungeon/session.json"));
-        Assert.True(fs.Exists("root/save_persist_dungeon/level_dungeon/session_state_machines.json"));
+        Assert.True(fs.FileExists("root/save_persist_dungeon/level_dungeon/snd_scene.json"));
+        Assert.True(fs.FileExists("root/save_persist_dungeon/level_dungeon/session.json"));
+        Assert.True(fs.FileExists("root/save_persist_dungeon/level_dungeon/session_state_machines.json"));
     }
 
     // ── Dispose ───────────────────────────────────────────────────────
@@ -421,9 +421,9 @@ public class BackgroundSessionTests
         Assert.Contains("BeforeSave:guard_02", events);
 
         // Verify files exist on shared file system.
-        Assert.True(fs.Exists("root/save_full_workflow_save/level_generated_level/snd_scene.json"));
-        Assert.True(fs.Exists("root/save_full_workflow_save/level_generated_level/session.json"));
-        Assert.True(fs.Exists("root/save_full_workflow_save/level_generated_level/session_state_machines.json"));
+        Assert.True(fs.FileExists("root/save_full_workflow_save/level_generated_level/snd_scene.json"));
+        Assert.True(fs.FileExists("root/save_full_workflow_save/level_generated_level/session.json"));
+        Assert.True(fs.FileExists("root/save_full_workflow_save/level_generated_level/session_state_machines.json"));
     }
 
     // ── Foreground BeforeSave on full save (regression: hooks used to be skipped) ──
@@ -449,7 +449,7 @@ public class BackgroundSessionTests
         ctx.Save.RequestSaveGame("fg_before_save");
         ctx.FlushFrame();
 
-        Assert.True(fs.Exists("root/save_fg_before_save/level_test_level/snd_scene.json"));
+        Assert.True(fs.FileExists("root/save_fg_before_save/level_test_level/snd_scene.json"));
         Assert.Contains("BeforeSave:hero_01", events);
     }
 
@@ -511,7 +511,7 @@ public class BackgroundSessionTests
         var ex = Assert.Throws<InvalidOperationException>(() => ctx.FlushFrame());
         Assert.Contains("BeforeSave hooks", ex.Message);
 
-        Assert.False(fs.Exists("root/save_fg_before_save_session_create/progress.json"));
+        Assert.False(fs.FileExists("root/save_fg_before_save_session_create/progress.json"));
         Assert.False(ctx.Runtime.SessionManager.Contains("hook_background_session"));
     }
 
@@ -529,7 +529,7 @@ public class BackgroundSessionTests
         var ex = Assert.Throws<InvalidOperationException>(() => ctx.FlushFrame());
         Assert.Contains("BeforeSave hooks", ex.Message);
 
-        Assert.False(fs.Exists("root/save_fg_before_save_session_destroy/progress.json"));
+        Assert.False(fs.FileExists("root/save_fg_before_save_session_destroy/progress.json"));
         Assert.NotNull(ctx.Runtime.SessionManager.ForegroundSession);
     }
 
@@ -547,9 +547,9 @@ public class BackgroundSessionTests
         ctx.Save.RequestSaveGame("ser_test");
         ctx.FlushFrame();
 
-        Assert.True(fs.Exists("root/save_ser_test/level_bg_level/snd_scene.json"));
-        Assert.True(fs.Exists("root/save_ser_test/level_bg_level/session.json"));
-        Assert.True(fs.Exists("root/save_ser_test/level_bg_level/session_state_machines.json"));
+        Assert.True(fs.FileExists("root/save_ser_test/level_bg_level/snd_scene.json"));
+        Assert.True(fs.FileExists("root/save_ser_test/level_bg_level/session.json"));
+        Assert.True(fs.FileExists("root/save_ser_test/level_bg_level/session_state_machines.json"));
 
         var sndJson = fs.ReadAllText("root/save_ser_test/level_bg_level/snd_scene.json");
         var sessionJson = fs.ReadAllText("root/save_ser_test/level_bg_level/session.json");
@@ -576,8 +576,8 @@ public class BackgroundSessionTests
         ctx.Save.RequestSaveGame("src_save");
         ctx.FlushFrame();
 
-        Assert.True(fs.Exists("root/save_src_save/level_src_level/session.json"));
-        Assert.True(fs.Exists("root/save_src_save/level_src_level/snd_scene.json"));
+        Assert.True(fs.FileExists("root/save_src_save/level_src_level/session.json"));
+        Assert.True(fs.FileExists("root/save_src_save/level_src_level/snd_scene.json"));
     }
 
     [Fact]
@@ -593,8 +593,8 @@ public class BackgroundSessionTests
         ctx.Save.RequestSaveGame("roundtrip");
         ctx.FlushFrame();
 
-        Assert.True(fs.Exists("root/save_roundtrip/level_bg/snd_scene.json"));
-        Assert.True(fs.Exists("root/save_roundtrip/level_bg/session.json"));
+        Assert.True(fs.FileExists("root/save_roundtrip/level_bg/snd_scene.json"));
+        Assert.True(fs.FileExists("root/save_roundtrip/level_bg/session.json"));
         Assert.NotNull(bg.FindByName("unit_a"));
         Assert.NotNull(bg.FindByName("unit_b"));
         var (found, value) = bg.SessionBlackboard.TryGet<int>("score");
@@ -613,7 +613,7 @@ public class BackgroundSessionTests
         ctx.Save.RequestSaveGame("after_dispose");
         ctx.FlushFrame();
 
-        Assert.False(fs.Exists("root/save_after_dispose/level_bg/snd_scene.json"));
+        Assert.False(fs.FileExists("root/save_after_dispose/level_bg/snd_scene.json"));
     }
 
     [Fact]
@@ -628,7 +628,7 @@ public class BackgroundSessionTests
         ctx.Save.RequestSaveGame("after_dispose2");
         ctx.FlushFrame();
 
-        Assert.False(fs.Exists("root/save_after_dispose2/level_bg/snd_scene.json"));
+        Assert.False(fs.FileExists("root/save_after_dispose2/level_bg/snd_scene.json"));
     }
 
     // ── Background session load from payload ───────────────────────────
@@ -650,7 +650,7 @@ public class BackgroundSessionTests
         ctx.Save.RequestSaveGame("load_sess");
         ctx.FlushFrame();
 
-        Assert.True(fs.Exists("root/save_load_sess/level_src/session.json"));
+        Assert.True(fs.FileExists("root/save_load_sess/level_src/session.json"));
         Assert.NotNull(source.FindByName("npc_a"));
         var (found, value) = source.SessionBlackboard.TryGet<string>("difficulty");
         Assert.True(found);

@@ -133,13 +133,13 @@ public partial class DemoEntry : OrigoDefaultEntry
         return metadata;
     }
 
-    private static float ReadFloat(ISndEntity entity, string key)
+    private static float ReadFloat(IReadOnlySndEntity entity, string key)
     {
         var (found, value) = entity.TryGetData<float>(key);
         return found ? value : 0f;
     }
 
-    private static int ReadInt(ISndEntity entity, string key)
+    private static int ReadInt(IReadOnlySndEntity entity, string key)
     {
         var (found, value) = entity.TryGetData<int>(key);
         return found ? value : 0;

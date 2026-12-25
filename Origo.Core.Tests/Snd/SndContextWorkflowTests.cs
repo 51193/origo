@@ -422,7 +422,7 @@ public class SndContextWorkflowTests
         ctx.Save.RequestSaveGame("slot_01");
         ctx.FlushFrame();
 
-        Assert.True(fs.Exists("root/save_slot_01/progress.json"));
+        Assert.True(fs.FileExists("root/save_slot_01/progress.json"));
         var (found, saveId) = ctx.StateFacet.SystemBlackboard.TryGet<string>(WellKnownKeys.ActiveSaveId);
         Assert.True(found);
         Assert.Equal("slot_01", saveId);
@@ -452,7 +452,7 @@ public class SndContextWorkflowTests
         var effectiveId = ctx.Save.RequestSaveGameAuto("my_auto");
         Assert.Equal("my_auto", effectiveId);
         ctx.FlushFrame();
-        Assert.True(fs.Exists("root/save_my_auto/progress.json"));
+        Assert.True(fs.FileExists("root/save_my_auto/progress.json"));
     }
 
     [Fact]
@@ -688,7 +688,7 @@ public class SndContextWorkflowTests
         ctx.Lifecycle.RequestLoadInitialSave();
         ctx.FlushFrame();
 
-        Assert.True(fs.Exists("root/current/extra/seed.json"),
+        Assert.True(fs.FileExists("root/current/extra/seed.json"),
             "Initial-save extra/ files must be restored into current/extra/ by the initial-load workflow.");
     }
 

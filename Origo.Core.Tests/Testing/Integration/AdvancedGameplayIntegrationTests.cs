@@ -203,7 +203,7 @@ public class AdvancedGameplayIntegrationTests
 
         var saveId = harness.SaveAndReload("multi_entity_save");
 
-        Assert.True(harness.FileSystem.Exists($"root/save_{saveId}/progress.json"));
+        Assert.True(harness.FileSystem.FileExists($"root/save_{saveId}/progress.json"));
 
         var gameSession = harness.Context.Runtime.SessionManager.TryGet("game");
         Assert.NotNull(gameSession);

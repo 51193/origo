@@ -197,7 +197,7 @@ internal sealed class StubSndEntity : ISndEntity, ISndEntityRawSubscription
     /// <inheritdoc/>
     public void UnmountObserverStrategy(Origo.Core.Abstractions.Entity.ISndEntity target, string observerIndex) { }
     /// <inheritdoc/>
-    public bool HasObserverStrategy(Origo.Core.Abstractions.Entity.ISndEntity target, string observerIndex) => false;
+    public bool HasObserverStrategy(Origo.Core.Abstractions.Entity.IReadOnlySndEntity target, string observerIndex) => false;
 
     /// <inheritdoc/>
     public INodeHandle GetNode(string name)

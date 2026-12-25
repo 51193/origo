@@ -95,7 +95,7 @@ internal partial class GodotSndEntity : Node, ISndEntity, IEntityLifecycle, ISnd
 
     internal string StableName { get; private set; } = string.Empty;
 
-    string ISndEntity.Name => StableName;
+    string IReadOnlySndEntity.Name => StableName;
 
     /// <inheritdoc/>
     public void SetData<T>(string name, T value) => Entity.SetData(name, value);
@@ -122,7 +122,7 @@ internal partial class GodotSndEntity : Node, ISndEntity, IEntityLifecycle, ISnd
     public void UnmountObserverStrategy(ISndEntity target, string observerIndex) => Entity.UnmountObserverStrategy(target, observerIndex);
 
     /// <inheritdoc/>
-    public bool HasObserverStrategy(ISndEntity target, string observerIndex) => Entity.HasObserverStrategy(target, observerIndex);
+    public bool HasObserverStrategy(IReadOnlySndEntity target, string observerIndex) => Entity.HasObserverStrategy(target, observerIndex);
 
     void ISndEntityRawSubscription.SubscribeDataRaw(string name, Action<ISndEntity, TypedData, TypedData> callback,
         Func<ISndEntity, TypedData, TypedData, bool>? filter) => ((ISndEntityRawSubscription)Entity).SubscribeDataRaw(name, callback, filter);

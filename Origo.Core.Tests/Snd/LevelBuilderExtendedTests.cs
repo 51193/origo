@@ -61,7 +61,7 @@ public class LevelBuilderExtendedTests
 
         var payload = builder.Commit();
         Assert.Equal("lvl1", payload.LevelId);
-        Assert.True(fs.Exists("root/current/level_lvl1/snd_scene.json"));
+        Assert.True(fs.FileExists("root/current/level_lvl1/snd_scene.json"));
     }
 
     [Fact]

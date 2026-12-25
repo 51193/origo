@@ -192,11 +192,11 @@ public class SessionDecouplingTests
         // so level directory becomes "custom_current/custom_level_dungeon/".
         var expectedSndScene =
             $"root/{customPolicy.GetLevelSndSceneFile(customPolicy.GetLevelDirectory(customPolicy.GetCurrentDirectory(), "dungeon"))}";
-        Assert.True(fs.Exists(expectedSndScene),
+        Assert.True(fs.FileExists(expectedSndScene),
             $"Expected file at '{expectedSndScene}' to exist (custom path policy should change layout).");
 
         // Also verify that the default (non-custom) path does NOT contain the file.
-        Assert.False(fs.Exists("root/current/level_dungeon/snd_scene.json"),
+        Assert.False(fs.FileExists("root/current/level_dungeon/snd_scene.json"),
             "File should NOT be at default path when custom path policy is injected.");
     }
 
@@ -223,7 +223,7 @@ public class SessionDecouplingTests
         Assert.Equal("my_level", trackingStorage.LastWrittenPayload!.LevelId);
 
         // Also verify the file actually landed on disk via the inner real service.
-        Assert.True(fs.Exists("root/current/level_my_level/snd_scene.json"));
+        Assert.True(fs.FileExists("root/current/level_my_level/snd_scene.json"));
     }
 
     // ── Helpers ────────────────────────────────────────────────────────

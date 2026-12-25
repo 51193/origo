@@ -39,8 +39,8 @@ public class StaleLevelDirectoryCleanupTests
         ctx.FlushFrame();
 
         // Both live sessions' levels are persisted.
-        Assert.True(fs.Exists("root/current/level_level_a/snd_scene.json"));
-        Assert.True(fs.Exists("root/current/level_level_b/snd_scene.json"));
+        Assert.True(fs.FileExists("root/current/level_level_a/snd_scene.json"));
+        Assert.True(fs.FileExists("root/current/level_level_b/snd_scene.json"));
 
         ctx.Runtime.SessionManager.DestroySession("bg");
 
@@ -49,10 +49,10 @@ public class StaleLevelDirectoryCleanupTests
 
         // The destroyed session's level is no longer part of the payload and
         // must not survive in current/ or leak into the new snapshot.
-        Assert.True(fs.Exists("root/current/level_level_a/snd_scene.json"));
-        Assert.True(fs.Exists("root/save_002/level_level_a/snd_scene.json"));
-        Assert.False(fs.Exists("root/current/level_level_b/snd_scene.json"));
-        Assert.False(fs.Exists("root/save_002/level_level_b/snd_scene.json"));
+        Assert.True(fs.FileExists("root/current/level_level_a/snd_scene.json"));
+        Assert.True(fs.FileExists("root/save_002/level_level_a/snd_scene.json"));
+        Assert.False(fs.FileExists("root/current/level_level_b/snd_scene.json"));
+        Assert.False(fs.FileExists("root/save_002/level_level_b/snd_scene.json"));
     }
 
     private static (SndContext ctx, MemoryFileSystem fs) CreateContext()

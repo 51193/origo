@@ -57,19 +57,7 @@ public class SaveMetaBuildContextTests
         Assert.False(hero.HasObserverStrategy(hero, "missing"));
         Assert.True(hero.TryGetTransient<int>("scratch", out var scratch));
         Assert.Equal(7, scratch);
-
-        Assert.Throws<InvalidOperationException>(() => hero.SetData("hp", 99));
-        Assert.Throws<InvalidOperationException>(() => hero.RemoveData("hp"));
-        Assert.Throws<InvalidOperationException>(() => hero.AddStrategy("s"));
-        Assert.Throws<InvalidOperationException>(() => hero.RemoveStrategy("s"));
-        Assert.Throws<InvalidOperationException>(() => hero.AddActiveStrategy("a"));
-        Assert.Throws<InvalidOperationException>(() => hero.RemoveActiveStrategy("a"));
-        Assert.Throws<InvalidOperationException>(() => hero.InvokeStrategy("a"));
-        Assert.Throws<InvalidOperationException>(() => hero.SetTransient("scratch", 9));
-        Assert.Throws<InvalidOperationException>(() => hero.RemoveTransient("scratch"));
-        Assert.Throws<InvalidOperationException>(() => hero.MountObserverStrategy(hero, "o"));
-        Assert.Throws<InvalidOperationException>(() => hero.UnmountObserverStrategy(hero, "o"));
-        Assert.Throws<InvalidOperationException>(() => _ = hero.OwningSession);
+        Assert.IsNotType<Origo.Core.Abstractions.Entity.ISndEntity>(hero, exactMatch: false);
 
         Assert.Single(ctx.SceneAccess.GetEntities());
         Assert.Single(ctx.SceneAccess.FindByData("hp", 42));

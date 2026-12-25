@@ -368,14 +368,12 @@ public sealed class SndHardeningTests
 
         var pool = ((SndWorld)host.Runtime.SndWorld).StrategyPool;
 
-        // 1. ReadOnlySndEntity (wrapped by ReadOnlySceneAccess) implements only ISndEntity, not ISndEntityRawSubscription.
-        var readOnlyScene = new Origo.Core.Save.Meta.ReadOnlySceneAccess(fg);
+        // 1. ReadOnlySndEntity (wrapped by ReadOnlySceneAccess) is compile-time IReadOnlySndEntity and cannot be downcast to ISndEntity.
+        var readOnlyScene = new Origo.Core.Save.Meta.ReadOnlySceneAccess(((SessionRun)fg).ReadOnlySceneAccess);
         var readOnlyTarget = readOnlyScene.FindByName("Target")!;
-        var readOnlyEx = Assert.Throws<InvalidOperationException>(() =>
-            live.MountObserverStrategy(readOnlyTarget, "test.r3.zero_key_observer"));
-        Assert.Contains("ISndEntityRawSubscription", readOnlyEx.Message, StringComparison.Ordinal);
+        Assert.IsNotType<ISndEntity>(readOnlyTarget, exactMatch: false);
 
-        // 2. Plain DummySndEntity (also non-ISndEntityRawSubscription) must fail fast without leaking pool refcount.
+        // 2. Plain DummySndEntity (non-ISndEntityRawSubscription) must fail fast without leaking pool refcount.
         var dummyTarget = new DummySndEntity("DummyTarget");
         var dummyEx = Assert.Throws<InvalidOperationException>(() =>
             live.MountObserverStrategy(dummyTarget, "test.r3.zero_key_observer"));
@@ -662,7 +660,7 @@ public sealed class SndHardeningTests
         public bool RemoveTransient(string key) => false;
         public void MountObserverStrategy(ISndEntity target, string observerIndex) => throw new NotSupportedException();
         public void UnmountObserverStrategy(ISndEntity target, string observerIndex) => throw new NotSupportedException();
-        public bool HasObserverStrategy(ISndEntity target, string observerIndex) => false;
+        public bool HasObserverStrategy(IReadOnlySndEntity target, string observerIndex) => false;
         void IEntityLifecycle.RecoverForLifecycle(SndMetaData metaData) { }
         void IEntityLifecycle.FireAfterSpawnHooks() { }
         void IEntityLifecycle.FireAfterLoadHooks() { }
@@ -707,7 +705,7 @@ public sealed class SndHardeningTests
         public bool RemoveTransient(string key) => throw new NotSupportedException();
         public void MountObserverStrategy(ISndEntity target, string observerIndex) => throw new NotSupportedException();
         public void UnmountObserverStrategy(ISndEntity target, string observerIndex) => throw new NotSupportedException();
-        public bool HasObserverStrategy(ISndEntity target, string observerIndex) => throw new NotSupportedException();
+        public bool HasObserverStrategy(IReadOnlySndEntity target, string observerIndex) => throw new NotSupportedException();
         void ISndEntityRawSubscription.SubscribeDataRaw(string key, Action<ISndEntity, TypedData, TypedData> callback, Func<ISndEntity, TypedData, TypedData, bool>? filter) => throw new NotSupportedException();
         void ISndEntityRawSubscription.UnsubscribeDataRaw(string key, Action<ISndEntity, TypedData, TypedData> callback) => throw new NotSupportedException();
         void IEntityLifecycle.RecoverForLifecycle(SndMetaData metaData) => throw new NotSupportedException();

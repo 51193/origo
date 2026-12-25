@@ -84,7 +84,7 @@ public class SndContextFileAccessTests
 
         AsFileAccess(ctx).WriteFile("output/data.json", node);
 
-        Assert.True(fs.Exists("output/data.json"));
+        Assert.True(fs.FileExists("output/data.json"));
         var readBack = AsFileAccess(ctx).ReadFile("output/data.json");
         Assert.Equal("test", readBack["name"].AsString());
         Assert.Equal(42, readBack["value"].As<int>());
@@ -193,7 +193,7 @@ public class SndContextFileAccessTests
 
         AsFileAccess(ctx).WriteObject("output/typed.json", 123);
 
-        Assert.True(fs.Exists("output/typed.json"));
+        Assert.True(fs.FileExists("output/typed.json"));
         var readBack = AsFileAccess(ctx).ReadObject<int>("output/typed.json");
         Assert.Equal(123, readBack);
     }

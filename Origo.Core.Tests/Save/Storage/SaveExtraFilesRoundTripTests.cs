@@ -34,8 +34,8 @@ public class SaveExtraFilesRoundTripTests
 
         SaveStorageFacade.CopyDirectoryFromSnapshot(handle, "001", "extra");
 
-        Assert.True(fs.Exists("root/current/extra/config.json"));
-        Assert.True(fs.Exists("root/current/extra/data.txt"));
+        Assert.True(fs.FileExists("root/current/extra/config.json"));
+        Assert.True(fs.FileExists("root/current/extra/data.txt"));
         Assert.Equal("""{"key":"value"}""", fs.ReadAllText("root/current/extra/config.json"));
         Assert.Equal("hello world", fs.ReadAllText("root/current/extra/data.txt"));
     }
@@ -52,8 +52,8 @@ public class SaveExtraFilesRoundTripTests
 
         SaveStorageFacade.CopyDirectoryFromSnapshot(handle, "001", "extra");
 
-        Assert.True(fs.Exists("root/current/extra/nested/a.json"));
-        Assert.True(fs.Exists("root/current/extra/nested/deep/b.json"));
+        Assert.True(fs.FileExists("root/current/extra/nested/a.json"));
+        Assert.True(fs.FileExists("root/current/extra/nested/deep/b.json"));
         Assert.Equal("1", fs.ReadAllText("root/current/extra/nested/a.json"));
         Assert.Equal("2", fs.ReadAllText("root/current/extra/nested/deep/b.json"));
     }
@@ -137,8 +137,8 @@ public class SaveExtraFilesRoundTripTests
 
         destination.RestoreExtraFilesFromSnapshot(source, "000");
 
-        Assert.True(fs.Exists("root/current/extra/config.json"));
-        Assert.True(fs.Exists("root/current/extra/nested/data.txt"));
+        Assert.True(fs.FileExists("root/current/extra/config.json"));
+        Assert.True(fs.FileExists("root/current/extra/nested/data.txt"));
         Assert.Equal("""{"key":"value"}""", fs.ReadAllText("root/current/extra/config.json"));
         Assert.Equal("hello", fs.ReadAllText("root/current/extra/nested/data.txt"));
     }
@@ -209,8 +209,8 @@ public class SaveExtraFilesRoundTripTests
         ctx.Save.RequestSaveGame("slot_01");
         ctx.FlushFrame();
 
-        Assert.True(fs.Exists("root/save_slot_01/extra/state.json"), "state.json should be in snapshot");
-        Assert.True(fs.Exists("root/save_slot_01/extra/sequence.json"), "sequence.json should be in snapshot");
+        Assert.True(fs.FileExists("root/save_slot_01/extra/state.json"), "state.json should be in snapshot");
+        Assert.True(fs.FileExists("root/save_slot_01/extra/sequence.json"), "sequence.json should be in snapshot");
 
         ctx.Save.RequestLoadGame("slot_01");
         ctx.FlushFrame();
@@ -238,7 +238,7 @@ public class SaveExtraFilesRoundTripTests
         ctx.Save.RequestSaveGame("slot_01");
         ctx.FlushFrame();
 
-        Assert.True(fs.Exists("root/save_slot_01/extra/sub/dir/file.json"));
+        Assert.True(fs.FileExists("root/save_slot_01/extra/sub/dir/file.json"));
 
         ctx.Save.RequestLoadGame("slot_01");
         ctx.FlushFrame();
@@ -349,7 +349,7 @@ public class SaveExtraFilesRoundTripTests
         ctx.Save.RequestSaveGame("slot_01");
         ctx.FlushFrame();
 
-        Assert.True(fs.Exists("root/save_slot_01/extra/temp.json"));
+        Assert.True(fs.FileExists("root/save_slot_01/extra/temp.json"));
 
         ctx.Save.RequestLoadGame("slot_01");
         ctx.FlushFrame();
@@ -393,7 +393,7 @@ public class SaveExtraFilesRoundTripTests
         ctx.Save.RequestSaveGame("slot_01");
         ctx.FlushFrame();
 
-        Assert.False(fs.Exists("root/save_slot_01/extra/remove_me.json"));
+        Assert.False(fs.FileExists("root/save_slot_01/extra/remove_me.json"));
     }
 
     // ── Combined payload + extra/ hash unit tests ────────────────────
@@ -497,8 +497,8 @@ public class SaveExtraFilesRoundTripTests
 
         service.RestoreExtraFilesFromSnapshot("001");
 
-        Assert.True(fs.Exists("root/current/archive/config.json"));
-        Assert.False(fs.Exists("root/current/extra/config.json"));
+        Assert.True(fs.FileExists("root/current/archive/config.json"));
+        Assert.False(fs.FileExists("root/current/extra/config.json"));
     }
 
     [Fact]

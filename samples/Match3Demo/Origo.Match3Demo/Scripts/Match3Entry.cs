@@ -90,7 +90,7 @@ public partial class Match3Entry : OrigoDefaultEntry
         return metadata;
     }
 
-    private static int ReadInt(Origo.Core.Abstractions.Entity.ISndEntity entity, string key)
+    private static int ReadInt(Origo.Core.Abstractions.Entity.IReadOnlySndEntity entity, string key)
     {
         var (found, value) = entity.TryGetData<int>(key);
         return found ? value : 0;

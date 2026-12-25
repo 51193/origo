@@ -36,8 +36,8 @@ public class BeforeSaveArchiveWriteWindowTests
         harness.Context.Save.RequestSaveGame("direct_save");
         harness.Context.FlushFrame();
 
-        Assert.True(harness.FileSystem.Exists("root/save_direct_save/extra/during.json"));
-        Assert.True(harness.FileSystem.Exists("root/current/extra/during.json"));
+        Assert.True(harness.FileSystem.FileExists("root/save_direct_save/extra/during.json"));
+        Assert.True(harness.FileSystem.FileExists("root/current/extra/during.json"));
     }
 
     [Fact]
@@ -56,8 +56,8 @@ public class BeforeSaveArchiveWriteWindowTests
         // BeforeSave guard; the retained view must fail fast.
         var ex = Assert.Throws<InvalidOperationException>(() => harness.Context.FlushFrame());
         Assert.Contains("BeforeSave hook", ex.Message, StringComparison.Ordinal);
-        Assert.False(harness.FileSystem.Exists("root/current/extra/late.json"));
-        Assert.False(harness.FileSystem.Exists("root/save_deferred_save/extra/late.json"));
+        Assert.False(harness.FileSystem.FileExists("root/current/extra/late.json"));
+        Assert.False(harness.FileSystem.FileExists("root/save_deferred_save/extra/late.json"));
     }
 
     [StrategyIndex(_directWriteIndex)]
@@ -91,8 +91,8 @@ public class BeforeSaveArchiveWriteWindowTests
         harness.Context.Save.RequestSaveGame("bg_save");
         harness.Context.FlushFrame();
 
-        Assert.True(harness.FileSystem.Exists("root/save_bg_save/extra/during.json"));
-        Assert.True(harness.FileSystem.Exists("root/current/extra/during.json"));
+        Assert.True(harness.FileSystem.FileExists("root/save_bg_save/extra/during.json"));
+        Assert.True(harness.FileSystem.FileExists("root/current/extra/during.json"));
     }
 
     [Fact]
@@ -106,7 +106,7 @@ public class BeforeSaveArchiveWriteWindowTests
 
         harness.Context.Save.RequestSaveGame("retained_save");
         harness.Context.FlushFrame();
-        Assert.True(harness.FileSystem.Exists("root/save_retained_save/extra/retained.json"));
+        Assert.True(harness.FileSystem.FileExists("root/save_retained_save/extra/retained.json"));
 
         // The write window is closed, but reads stay available through the
         // retained BeforeSave view.
@@ -125,7 +125,7 @@ public class BeforeSaveArchiveWriteWindowTests
 
         harness.Context.Save.RequestSaveGame("guarded_save");
         harness.Context.FlushFrame();
-        Assert.True(harness.FileSystem.Exists("root/save_guarded_save/extra/guarded.json"));
+        Assert.True(harness.FileSystem.FileExists("root/save_guarded_save/extra/guarded.json"));
 
         var retained = GuardedArchiveWriteStrategy.Retained
                        ?? throw new InvalidOperationException("No retained BeforeSave view.");
@@ -135,7 +135,7 @@ public class BeforeSaveArchiveWriteWindowTests
         var deleteEx = Assert.Throws<InvalidOperationException>(() =>
             retained.ArchiveFiles.DeleteFile("guarded.json"));
         Assert.Contains("BeforeSave hook", deleteEx.Message, StringComparison.Ordinal);
-        Assert.True(harness.FileSystem.Exists("root/current/extra/guarded.json"));
+        Assert.True(harness.FileSystem.FileExists("root/current/extra/guarded.json"));
     }
 
     [StrategyIndex(_retainedReadIndex)]
@@ -199,7 +199,7 @@ public class BeforeSaveArchiveWriteWindowTests
         harness.Context.Save.RequestSaveGame("second_save");
         var ex = Assert.Throws<InvalidOperationException>(() => harness.Context.FlushFrame());
         Assert.Contains("BeforeSave hook", ex.Message, StringComparison.Ordinal);
-        Assert.False(harness.FileSystem.Exists("root/save_second_save/extra/stale.json"));
+        Assert.False(harness.FileSystem.FileExists("root/save_second_save/extra/stale.json"));
     }
 
     [Fact]
@@ -225,8 +225,8 @@ public class BeforeSaveArchiveWriteWindowTests
         harness.Context.FlushFrame();
 
         Assert.Equal("ok", harness.GetEntityData<string>("capability_probe", "capability_result"));
-        Assert.True(harness.FileSystem.Exists("root/save_capability_save/extra/typed.json"));
-        Assert.False(harness.FileSystem.Exists("root/save_capability_save/extra/during.json"));
+        Assert.True(harness.FileSystem.FileExists("root/save_capability_save/extra/typed.json"));
+        Assert.False(harness.FileSystem.FileExists("root/save_capability_save/extra/during.json"));
     }
 
     [StrategyIndex(_retainedWriteIndex)]

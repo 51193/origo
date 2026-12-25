@@ -43,7 +43,7 @@ public class SaveFormatVersionTests
         var (fs, _) = CreateSavedGame("ver_slot");
 
         var metaPath = "root/save_ver_slot/meta.map";
-        Assert.True(fs.Exists(metaPath), "meta.map should exist");
+        Assert.True(fs.FileExists(metaPath), "meta.map should exist");
         var metaText = fs.ReadAllText(metaPath);
         Assert.Contains("origo.format_version", metaText);
         Assert.Contains(SaveGamePayload.CurrentFormatVersion.ToString(CultureInfo.InvariantCulture), metaText);

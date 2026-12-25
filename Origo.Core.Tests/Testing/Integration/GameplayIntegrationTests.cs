@@ -109,8 +109,8 @@ public class GameplayIntegrationTests
         var saveId = harness.Context.Save.RequestSaveGameAuto("gameplay_save");
         harness.Context.FlushFrame();
 
-        Assert.True(harness.FileSystem.Exists($"root/save_{saveId}/progress.json"));
-        Assert.True(harness.FileSystem.Exists($"root/save_{saveId}/level_game_level/snd_scene.json"));
+        Assert.True(harness.FileSystem.FileExists($"root/save_{saveId}/progress.json"));
+        Assert.True(harness.FileSystem.FileExists($"root/save_{saveId}/level_game_level/snd_scene.json"));
 
         var count = harness.GetEntityData<int>("player", "count");
         Assert.Equal(5, count);
@@ -160,7 +160,7 @@ public class GameplayIntegrationTests
 
         var saveId = harness.SaveAndReload("roundtrip_test");
 
-        Assert.True(harness.FileSystem.Exists($"root/save_{saveId}/progress.json"));
+        Assert.True(harness.FileSystem.FileExists($"root/save_{saveId}/progress.json"));
 
         var gameSession = harness.Context.Runtime.SessionManager.TryGet("game");
         Assert.NotNull(gameSession);

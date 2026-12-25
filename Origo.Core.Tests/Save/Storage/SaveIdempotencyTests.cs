@@ -152,8 +152,8 @@ public class SaveIdempotencyTests
         Assert.Contains("UTF-16", ex.Message, StringComparison.Ordinal);
         Assert.False(fs.DirectoryExists("root/current"));
         Assert.False(fs.DirectoryExists("root/save_001"));
-        Assert.False(fs.Exists("root/current/.payload.sha"));
-        Assert.False(fs.Exists("root/save_001/.payload.sha"));
+        Assert.False(fs.FileExists("root/current/.payload.sha"));
+        Assert.False(fs.FileExists("root/save_001/.payload.sha"));
     }
 
     [Fact]
@@ -203,7 +203,7 @@ public class SaveIdempotencyTests
 
         var shaRel = policy.GetPayloadShaFile(policy.GetCurrentDirectory());
         var shaAbs = fs.CombinePath("root", shaRel);
-        Assert.True(fs.Exists(shaAbs));
+        Assert.True(fs.FileExists(shaAbs));
         var hash = fs.ReadAllText(shaAbs);
         Assert.Equal(SavePayloadWriter.ComputePayloadHash(payload), hash);
     }
@@ -226,8 +226,8 @@ public class SaveIdempotencyTests
             policy.GetPayloadShaFile(policy.GetCurrentDirectory()));
         var existingShaAbs = fs.CombinePath("root",
             policy.GetPayloadShaFile(policy.GetSaveDirectory("001")));
-        Assert.True(fs.Exists(currentShaAbs));
-        Assert.True(fs.Exists(existingShaAbs));
+        Assert.True(fs.FileExists(currentShaAbs));
+        Assert.True(fs.FileExists(existingShaAbs));
 
         // Seed a sentinel file inside the snapshot directory and clear logs:
         // a full rewrite replaces save_001/ cleanly (removing the sentinel), so
@@ -240,7 +240,7 @@ public class SaveIdempotencyTests
         // Second write with same content — should skip (using fresh payload to avoid node mutation).
         SaveStorageFacade.WriteSavePayloadToCurrentThenSnapshot(handle, CreateMinimalPayload("001", "default"), "001", logger);
 
-        Assert.True(fs.Exists(sentinelAbs));
+        Assert.True(fs.FileExists(sentinelAbs));
         Assert.Contains(logger.Infos, msg => msg.Contains("Idempotent save skip", StringComparison.Ordinal));
     }
 
@@ -259,7 +259,7 @@ public class SaveIdempotencyTests
         SaveStorageFacade.WriteSavePayloadToCurrentThenSnapshot(handle, CreateMinimalPayload("001", "default"), "001", logger);
 
         Assert.True(fs.DirectoryExists(fs.CombinePath("root", policy.GetCurrentDirectory())));
-        Assert.True(fs.Exists(fs.CombinePath("root", policy.GetPayloadShaFile(policy.GetCurrentDirectory()))));
+        Assert.True(fs.FileExists(fs.CombinePath("root", policy.GetPayloadShaFile(policy.GetCurrentDirectory()))));
     }
 
     [Fact]
@@ -311,13 +311,13 @@ public class SaveIdempotencyTests
         fs.SeedFile(fs.CombinePath("root", policy.GetProgressFile(policy.GetSaveDirectory("001"))), "{}");
 
         var shaAbs = fs.CombinePath("root", policy.GetPayloadShaFile(policy.GetSaveDirectory("001")));
-        Assert.False(fs.Exists(shaAbs));
+        Assert.False(fs.FileExists(shaAbs));
 
         var payload = CreateMinimalPayload("001", "default");
         SaveStorageFacade.WriteSavePayloadToCurrentThenSnapshot(handle, payload, "001", logger);
 
         // .payload.sha must have been created in snapshot.
-        Assert.True(fs.Exists(shaAbs));
+        Assert.True(fs.FileExists(shaAbs));
     }
 
     [Fact]
@@ -417,7 +417,7 @@ public class SaveIdempotencyTests
 
         var snapshotShaAbs = fs.CombinePath("root",
             policy.GetPayloadShaFile(policy.GetSaveDirectory("001")));
-        Assert.True(fs.Exists(snapshotShaAbs));
+        Assert.True(fs.FileExists(snapshotShaAbs));
         Assert.Equal("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
             fs.ReadAllText(snapshotShaAbs));
     }
@@ -459,7 +459,7 @@ public class SaveIdempotencyTests
 
         // Current should exist and marker should be gone.
         Assert.True(fs.DirectoryExists(fs.CombinePath("root", policy.GetCurrentDirectory())));
-        Assert.False(fs.Exists(fs.CombinePath("root",
+        Assert.False(fs.FileExists(fs.CombinePath("root",
             policy.GetWriteInProgressMarker(policy.GetCurrentDirectory()))));
     }
 
@@ -525,7 +525,7 @@ public class SaveIdempotencyTests
         SaveStorageFacade.WriteSavePayloadToCurrentThenSnapshot(handle, CreateMinimalPayload("001", "default"), "001", logger);
 
         // Snapshot must be unchanged and sentinel preserved.
-        Assert.True(fs.Exists(snapshotSentinel));
+        Assert.True(fs.FileExists(snapshotSentinel));
         var progressAfter = fs.ReadAllText(
             fs.CombinePath("root", policy.GetProgressFile(snapshotRel)));
         Assert.Equal(origProgress, progressAfter);
@@ -577,7 +577,7 @@ public class SaveIdempotencyTests
         private readonly MemoryFileSystem _inner = inner;
         private readonly string _throwOnReadPath = throwOnReadPath;
 
-        public bool Exists(string path) => _inner.Exists(path);
+        public bool FileExists(string path) => _inner.FileExists(path);
         public bool DirectoryExists(string path) => _inner.DirectoryExists(path);
 
         public string ReadAllText(string path)

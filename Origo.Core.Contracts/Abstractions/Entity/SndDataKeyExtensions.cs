@@ -26,7 +26,7 @@ public static class SndDataKeyExtensions
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="data" /> is null.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="key" /> has a null or whitespace name.</exception>
     public static bool TryGetData<T>(
-        this ISndDataAccess data,
+        this IReadOnlySndDataAccess data,
         DataKey<T> key,
         [NotNullWhen(true)] out T? value)
     {
@@ -47,7 +47,7 @@ public static class SndDataKeyExtensions
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="data" /> is null.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="key" /> has a null or whitespace name.</exception>
     /// <exception cref="InvalidOperationException">Thrown when the key is missing or has a different type.</exception>
-    public static T GetData<T>(this ISndDataAccess data, DataKey<T> key) where T : notnull
+    public static T GetData<T>(this IReadOnlySndDataAccess data, DataKey<T> key) where T : notnull
     {
         ArgumentNullException.ThrowIfNull(data);
         ArgumentException.ThrowIfNullOrWhiteSpace(key.Name, nameof(key));
@@ -67,7 +67,7 @@ public static class SndDataKeyExtensions
     /// <summary>Returns whether a data entry exists for <paramref name="key" />.</summary>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="data" /> is null.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="key" /> has a null or whitespace name.</exception>
-    public static bool ContainsData<T>(this ISndDataAccess data, DataKey<T> key)
+    public static bool ContainsData<T>(this IReadOnlySndDataAccess data, DataKey<T> key)
     {
         ArgumentNullException.ThrowIfNull(data);
         ArgumentException.ThrowIfNullOrWhiteSpace(key.Name, nameof(key));

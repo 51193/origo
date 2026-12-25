@@ -454,7 +454,7 @@ public partial class IntegrationTestRunner : Node
     {
         if (fs.DirectoryExists(path))
             fs.DeleteDirectory(path);
-        else if (fs.Exists(path))
+        else if (fs.FileExists(path))
             fs.Delete(path);
     }
 

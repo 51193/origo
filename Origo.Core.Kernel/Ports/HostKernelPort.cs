@@ -80,7 +80,7 @@ internal sealed class HostUnavailableFileSystem : IFileSystem
     {
     }
 
-    public bool Exists(string path) => throw Unavailable();
+    public bool FileExists(string path) => throw Unavailable();
 
     public bool DirectoryExists(string path) => throw Unavailable();
 

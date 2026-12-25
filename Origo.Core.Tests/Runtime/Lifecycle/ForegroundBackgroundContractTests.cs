@@ -78,8 +78,8 @@ public class ForegroundBackgroundContractTests
         ctx.Save.RequestSaveGame("format_test");
         ctx.FlushFrame();
 
-        Assert.True(fs.Exists("root/save_format_test/level_default/session.json"));
-        Assert.True(fs.Exists("root/save_format_test/level_bg/session.json"));
+        Assert.True(fs.FileExists("root/save_format_test/level_default/session.json"));
+        Assert.True(fs.FileExists("root/save_format_test/level_bg/session.json"));
 
         ctx.Runtime.SessionManager.DestroySession("bg");
         ctx.SetProgressRun(null);
@@ -115,7 +115,7 @@ public class ForegroundBackgroundContractTests
 
         ctx.Save.RequestSaveGame("load_test");
         ctx.FlushFrame();
-        Assert.True(fs.Exists("root/save_load_test/progress.json"));
+        Assert.True(fs.FileExists("root/save_load_test/progress.json"));
 
         var (fgFound, fgVal) = fg.SessionBlackboard.TryGet<int>("shared_key");
         var (bgFound, bgVal) = bg.SessionBlackboard.TryGet<int>("shared_key");
@@ -231,8 +231,8 @@ public class ForegroundBackgroundContractTests
         ctx.Save.RequestSaveGame("persist_test");
         ctx.FlushFrame();
 
-        Assert.True(fs.Exists($"root/save_persist_test/level_{fg.LevelId}/session.json"));
-        Assert.True(fs.Exists("root/save_persist_test/level_bg/session.json"));
+        Assert.True(fs.FileExists($"root/save_persist_test/level_{fg.LevelId}/session.json"));
+        Assert.True(fs.FileExists("root/save_persist_test/level_bg/session.json"));
     }
 
     // ── 7. 接口统一使用契约 ────────────────────────────────────────────
@@ -258,8 +258,8 @@ public class ForegroundBackgroundContractTests
         ctx.Save.RequestSaveGame("unified_test");
         ctx.FlushFrame();
 
-        Assert.True(fs.Exists($"root/save_unified_test/level_{fg.LevelId}/session.json"));
-        Assert.True(fs.Exists("root/save_unified_test/level_bg/session.json"));
+        Assert.True(fs.FileExists($"root/save_unified_test/level_{fg.LevelId}/session.json"));
+        Assert.True(fs.FileExists("root/save_unified_test/level_bg/session.json"));
     }
 
     [Fact]
@@ -274,7 +274,7 @@ public class ForegroundBackgroundContractTests
         ctx.Save.RequestSaveGame("rttest");
         ctx.FlushFrame();
 
-        Assert.True(fs.Exists("root/save_rttest/progress.json"));
+        Assert.True(fs.FileExists("root/save_rttest/progress.json"));
         Assert.NotNull(ctx.Runtime.SessionManager.TryGet("bg1"));
 
         var loadedFg = (SessionRun?)ctx.Runtime.SessionManager.ForegroundSession;

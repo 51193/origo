@@ -70,7 +70,7 @@ public class SndEntityNodeExtensionsIntegrationTests
         public bool RemoveTransient(string key) => false;
         public void MountObserverStrategy(ISndEntity target, string observerIndex) { }
         public void UnmountObserverStrategy(ISndEntity target, string observerIndex) { }
-        public bool HasObserverStrategy(ISndEntity target, string observerIndex) => false;
+        public bool HasObserverStrategy(IReadOnlySndEntity target, string observerIndex) => false;
         public string Name => name;
         public bool IsPendingKill => false;
         public Origo.Core.Abstractions.Lifecycle.ISessionRun OwningSession => null!;

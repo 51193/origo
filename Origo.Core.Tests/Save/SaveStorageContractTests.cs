@@ -30,8 +30,8 @@ public class SaveStorageContractTests
         ctx.StorageService.WriteSavePayloadToCurrent(
             BuildPayload("test_level", "slot"));
 
-        Assert.True(fs.Exists("root/current/progress.json"));
-        Assert.False(fs.Exists("root/current/.write_in_progress"));
+        Assert.True(fs.FileExists("root/current/progress.json"));
+        Assert.False(fs.FileExists("root/current/.write_in_progress"));
     }
 
     [Fact]
@@ -75,9 +75,9 @@ public class SaveStorageContractTests
             BuildNode("""{"origo.session_topology":{"type":"String","data":"__foreground__=test_level=false"}}"""),
             BuildNode("""{"machines":[]}"""));
 
-        Assert.False(fs.Exists("root/current/.write_in_progress"));
-        Assert.True(fs.Exists("root/current/progress.json"));
-        Assert.True(fs.Exists("root/current/progress_state_machines.json"));
+        Assert.False(fs.FileExists("root/current/.write_in_progress"));
+        Assert.True(fs.FileExists("root/current/progress.json"));
+        Assert.True(fs.FileExists("root/current/progress_state_machines.json"));
     }
 
     [Fact]
@@ -93,7 +93,7 @@ public class SaveStorageContractTests
                 BuildNode("""{"origo.session_topology":{"type":"String","data":"__foreground__=test_level=false"}}"""),
                 BuildNode("""{"machines":[]}""")));
 
-        Assert.True(fs.Exists("root/current/.write_in_progress"));
+        Assert.True(fs.FileExists("root/current/.write_in_progress"));
         Assert.Throws<InvalidOperationException>(() =>
             storage.TryReadLevelPayloadFromCurrent("test_level"));
     }
@@ -105,7 +105,7 @@ public class SaveStorageContractTests
 
         ctx.StorageService.WriteLevelPayloadOnlyToCurrent(BuildLevelPayload("checkpoint_level"));
 
-        Assert.False(fs.Exists("root/current/.write_in_progress"));
+        Assert.False(fs.FileExists("root/current/.write_in_progress"));
         Assert.NotNull(ctx.StorageService.TryReadLevelPayloadFromCurrent("checkpoint_level"));
     }
 
@@ -124,7 +124,7 @@ public class SaveStorageContractTests
         };
         Assert.Throws<InvalidOperationException>(() =>
             ctx.StorageService.WriteLevelPayloadOnlyToCurrent(invalidPayload));
-        Assert.False(cleanFs.Exists("root/current/.write_in_progress"));
+        Assert.False(cleanFs.FileExists("root/current/.write_in_progress"));
 
         // A real mid-write I/O failure AFTER planting .write_in_progress must
         // leave the marker on disk so readers reject the half-written directory.
@@ -135,7 +135,7 @@ public class SaveStorageContractTests
         Assert.Throws<IOException>(() =>
             storage.WriteLevelPayloadOnlyToCurrent(BuildLevelPayload("broken_level")));
 
-        Assert.True(fs.Exists("root/current/.write_in_progress"));
+        Assert.True(fs.FileExists("root/current/.write_in_progress"));
         Assert.Throws<InvalidOperationException>(() =>
             storage.TryReadLevelPayloadFromCurrent("broken_level"));
     }
@@ -146,7 +146,7 @@ public class SaveStorageContractTests
         var (ctx, fs) = CreateForegroundContext();
         var markerAbs = "root/current/.write_in_progress";
         fs.SeedFile(markerAbs, "sentinel");
-        var progressExistedBefore = fs.Exists("root/current/progress.json");
+        var progressExistedBefore = fs.FileExists("root/current/progress.json");
 
         var ex = Assert.Throws<InvalidOperationException>(() =>
             ctx.StorageService.WriteProgressOnlyToCurrent(
@@ -155,7 +155,7 @@ public class SaveStorageContractTests
 
         Assert.Contains("write-in-progress", ex.Message, StringComparison.Ordinal);
         Assert.Equal("sentinel", fs.ReadAllText(markerAbs));
-        Assert.Equal(progressExistedBefore, fs.Exists("root/current/progress.json"));
+        Assert.Equal(progressExistedBefore, fs.FileExists("root/current/progress.json"));
     }
 
     [Fact]
@@ -171,7 +171,7 @@ public class SaveStorageContractTests
 
         Assert.Throws<IOException>(() =>
             storage.WriteLevelPayloadOnlyToCurrent(BuildLevelPayload("level_b")));
-        Assert.True(fs.Exists(markerAbs));
+        Assert.True(fs.FileExists(markerAbs));
         var markerAfterFailure = fs.ReadAllText(markerAbs);
 
         var ex = Assert.Throws<InvalidOperationException>(() =>
@@ -179,7 +179,7 @@ public class SaveStorageContractTests
 
         Assert.Contains("write-in-progress", ex.Message, StringComparison.Ordinal);
         Assert.Equal(markerAfterFailure, fs.ReadAllText(markerAbs));
-        Assert.False(fs.Exists("root/current/level_a/snd_scene.json"));
+        Assert.False(fs.FileExists("root/current/level_a/snd_scene.json"));
     }
 
     // ── 关卡三件套完整性契约 ──────────────────────────────────────────
@@ -280,11 +280,11 @@ public class SaveStorageContractTests
         ctx.StorageService.WriteSavePayloadToCurrent(
             BuildPayload("test_level", "full_save"));
 
-        Assert.True(fs.Exists("root/current/progress.json"));
-        Assert.True(fs.Exists("root/current/progress_state_machines.json"));
-        Assert.True(fs.Exists("root/current/level_test_level/snd_scene.json"));
-        Assert.True(fs.Exists("root/current/level_test_level/session.json"));
-        Assert.True(fs.Exists("root/current/level_test_level/session_state_machines.json"));
+        Assert.True(fs.FileExists("root/current/progress.json"));
+        Assert.True(fs.FileExists("root/current/progress_state_machines.json"));
+        Assert.True(fs.FileExists("root/current/level_test_level/snd_scene.json"));
+        Assert.True(fs.FileExists("root/current/level_test_level/session.json"));
+        Assert.True(fs.FileExists("root/current/level_test_level/session_state_machines.json"));
     }
 
     [Fact]
@@ -298,8 +298,8 @@ public class SaveStorageContractTests
         ctx.StorageService.WriteSavePayloadToCurrentThenSnapshot(
             payload, "snap_save", NullLogger.Instance);
 
-        Assert.True(fs.Exists("root/save_snap_save/progress.json"));
-        Assert.True(fs.Exists("root/save_snap_save/level_test_level/snd_scene.json"));
+        Assert.True(fs.FileExists("root/save_snap_save/progress.json"));
+        Assert.True(fs.FileExists("root/save_snap_save/level_test_level/snd_scene.json"));
     }
 
     [Fact]
@@ -334,8 +334,8 @@ public class SaveStorageContractTests
 
         ctx.StorageService.SnapshotCurrentToSave("snapped");
 
-        Assert.True(fs.Exists("root/save_snapped/progress.json"));
-        Assert.True(fs.Exists("root/save_snapped/level_test_level/snd_scene.json"));
+        Assert.True(fs.FileExists("root/save_snapped/progress.json"));
+        Assert.True(fs.FileExists("root/save_snapped/level_test_level/snd_scene.json"));
     }
 
     // ── SaveGamePayload 构建校验 ─────────────────────────────────────
@@ -350,8 +350,8 @@ public class SaveStorageContractTests
 
         ctx.StorageService.WriteSavePayloadToCurrent(payload);
 
-        Assert.True(fs.Exists("root/current/progress.json"));
-        Assert.True(fs.Exists("root/current/level_test_level/snd_scene.json"));
+        Assert.True(fs.FileExists("root/current/progress.json"));
+        Assert.True(fs.FileExists("root/current/level_test_level/snd_scene.json"));
     }
 
     [Fact]
@@ -364,7 +364,7 @@ public class SaveStorageContractTests
 
         ctx.StorageService.WriteSavePayloadToCurrent(payload);
 
-        Assert.True(fs.Exists("root/current/progress.json"));
+        Assert.True(fs.FileExists("root/current/progress.json"));
     }
 
     // ── meta.map 元数据 ────────────────────────────────────────────
@@ -385,7 +385,7 @@ public class SaveStorageContractTests
         ctx.StorageService.WriteSavePayloadToCurrentThenSnapshot(
             payload, "meta_save", NullLogger.Instance);
 
-        Assert.True(fs.Exists("root/save_meta_save/meta.map"));
+        Assert.True(fs.FileExists("root/save_meta_save/meta.map"));
         var metaContent = fs.ReadAllText("root/save_meta_save/meta.map");
         Assert.Contains("play_time: 2h30m", metaContent);
         Assert.Contains("player_name: Alice", metaContent);
@@ -405,7 +405,7 @@ public class SaveStorageContractTests
 
         // Current format is still v1: a no-metadata v1 save may omit meta.map,
         // and the reader maps the missing marker to format version 1.
-        Assert.False(fs.Exists("root/save_no_meta_save/meta.map"));
+        Assert.False(fs.FileExists("root/save_no_meta_save/meta.map"));
     }
 
     // ── 路径策略 ────────────────────────────────────────────────────
@@ -439,8 +439,8 @@ public class SaveStorageContractTests
 
         storageService.WriteSavePayloadToCurrentThenSnapshot(payload, "test_save", NullLogger.Instance);
 
-        Assert.True(fs.Exists("custom_root/custom_current/custom_progress.json"));
-        Assert.True(fs.Exists("custom_root/custom_saves/test_save/custom_progress.json"));
+        Assert.True(fs.FileExists("custom_root/custom_current/custom_progress.json"));
+        Assert.True(fs.FileExists("custom_root/custom_saves/test_save/custom_progress.json"));
     }
 
     [Fact]
@@ -484,11 +484,11 @@ public class SaveStorageContractTests
         ctx.StorageService.WriteSavePayloadToCurrent(
             BuildPayload("test_level", "tmp_save"));
 
-        Assert.True(fs.Exists("root/current/progress.json"));
+        Assert.True(fs.FileExists("root/current/progress.json"));
 
         ctx.StorageService.DeleteCurrentDirectory();
 
-        Assert.False(fs.Exists("root/current/progress.json"));
+        Assert.False(fs.FileExists("root/current/progress.json"));
     }
 
     [Fact]
@@ -513,10 +513,10 @@ public class SaveStorageContractTests
             BuildPayload("test_level", "stale_test"));
 
         fs.SeedFile("root/current/.write_in_progress", "");
-        Assert.True(fs.Exists("root/current/.write_in_progress"));
+        Assert.True(fs.FileExists("root/current/.write_in_progress"));
 
         ctx.StorageService.DeleteCurrentDirectory();
-        Assert.False(fs.Exists("root/current/.write_in_progress"));
+        Assert.False(fs.FileExists("root/current/.write_in_progress"));
 
         ctx.StateFacet.ProgressBlackboard!.SetValue(WellKnownKeys.SessionTopology,
             @"__foreground__=test_level=false");
@@ -545,8 +545,8 @@ public class SaveStorageContractTests
         ctx.StorageService.WriteSavePayloadToCurrent(
             BuildPayload("test_level", "recovery_test"));
 
-        Assert.False(fs.Exists("root/current/.write_in_progress"));
-        Assert.True(fs.Exists("root/current/progress.json"));
+        Assert.False(fs.FileExists("root/current/.write_in_progress"));
+        Assert.True(fs.FileExists("root/current/progress.json"));
 
         var payload = ReadFromCurrent(fs, "slot", "test_level");
         Assert.NotNull(payload);
@@ -682,7 +682,7 @@ public class SaveStorageContractTests
             inner.WriteAllText(path, content, overwrite);
         }
 
-        public bool Exists(string path) => inner.Exists(path);
+        public bool FileExists(string path) => inner.FileExists(path);
 
         public bool DirectoryExists(string path) => inner.DirectoryExists(path);
 

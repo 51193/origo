@@ -12,20 +12,20 @@ namespace Origo.Core.Abstractions.Scene;
 public interface ISndSceneReadAccess
 {
     /// <summary>Gets a snapshot of all currently alive entities in the scene.</summary>
-    IReadOnlyCollection<ISndEntity> GetEntities();
+    IReadOnlyCollection<IReadOnlySndEntity> GetEntities();
 
     /// <summary>Looks up an entity by its stable name; returns null when not found.</summary>
-    ISndEntity? FindByName(string name);
+    IReadOnlySndEntity? FindByName(string name);
 
     /// <summary>
     ///     Finds all entities whose typed data entry for <paramref name="dataKey" />
     ///     equals <paramref name="expectedValue" />.
     /// </summary>
-    IReadOnlyList<ISndEntity> FindByData<T>(string dataKey, T expectedValue);
+    IReadOnlyList<IReadOnlySndEntity> FindByData<T>(string dataKey, T expectedValue);
 
     /// <summary>
     ///     Finds all entities that currently have the lifecycle strategy
     ///     <paramref name="strategyIndex" /> mounted.
     /// </summary>
-    IReadOnlyList<ISndEntity> FindByStrategy(string strategyIndex);
+    IReadOnlyList<IReadOnlySndEntity> FindByStrategy(string strategyIndex);
 }

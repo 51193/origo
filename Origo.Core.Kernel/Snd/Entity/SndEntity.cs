@@ -130,8 +130,8 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
         _observerTopology.Unmount(_self, target, observerIndex);
     }
 
-    /// <inheritdoc cref="ISndObserverStrategyAccess.HasObserverStrategy(ISndEntity, string)"/>
-    public bool HasObserverStrategy(ISndEntity target, string observerIndex)
+    /// <inheritdoc cref="IReadOnlySndEntity.HasObserverStrategy(IReadOnlySndEntity, string)"/>
+    public bool HasObserverStrategy(IReadOnlySndEntity target, string observerIndex)
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentException.ThrowIfNullOrWhiteSpace(observerIndex);
@@ -145,7 +145,7 @@ internal sealed class SndEntity : ISndEntity, IEntityLifecycle, ISndEntityRawSub
         return _nodeHost.GetNode(name);
     }
 
-    /// <inheritdoc cref="ISndNodeAccess.GetNodeNames"/>
+    /// <inheritdoc cref="IReadOnlySndEntity.GetNodeNames"/>
     public IReadOnlyCollection<string> GetNodeNames() => _nodeHost.GetNodeNames();
 
     /// <inheritdoc cref="ISndStrategyAccess.AddStrategy"/>

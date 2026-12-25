@@ -14,7 +14,7 @@ namespace Origo.GodotAdapter.FileSystem;
 public sealed class GodotFileSystem : IFileSystem
 {
     /// <summary>Checks whether a file exists at the given virtual path.</summary>
-    public bool Exists(string path) => GodotFileOperations.Exists(path);
+    public bool FileExists(string path) => GodotFileOperations.Exists(path);
 
     /// <summary>Checks whether a directory exists at the given virtual path.</summary>
     public bool DirectoryExists(string path)

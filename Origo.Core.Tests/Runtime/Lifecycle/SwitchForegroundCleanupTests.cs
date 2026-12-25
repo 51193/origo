@@ -73,7 +73,7 @@ public class SwitchForegroundCleanupTests
         ctx.FlushFrame();
 
         Assert.True(ArchiveWriteSpyStrategy.Writes > 0, "the outgoing foreground BeforeSave hook did not run");
-        Assert.True(fs.Exists("root/current/extra/switch.json"));
+        Assert.True(fs.FileExists("root/current/extra/switch.json"));
     }
 
     [Fact]

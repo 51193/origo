@@ -61,7 +61,7 @@ public class PersistenceCommandHandlerTests
 
         ctx.FlushFrame();
 
-        Assert.True(fs.Exists("root/save_cmd_slot/progress.json"));
+        Assert.True(fs.FileExists("root/save_cmd_slot/progress.json"));
     }
 
     [Fact]

@@ -455,7 +455,7 @@ internal sealed class MinimalTestEntity : ISndEntity
 
     public void MountObserverStrategy(Origo.Core.Abstractions.Entity.ISndEntity target, string observerIndex) { }
     public void UnmountObserverStrategy(Origo.Core.Abstractions.Entity.ISndEntity target, string observerIndex) { }
-    public bool HasObserverStrategy(Origo.Core.Abstractions.Entity.ISndEntity target, string observerIndex) => false;
+    public bool HasObserverStrategy(Origo.Core.Abstractions.Entity.IReadOnlySndEntity target, string observerIndex) => false;
 
     public INodeHandle GetNode(string name) =>
         throw new NotSupportedException("GetNode is not supported in strategy unit tests.");

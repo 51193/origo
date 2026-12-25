@@ -38,9 +38,9 @@ public class MemoryFileSystemAdditionalTests
     {
         var fs = new MemoryFileSystem();
         fs.SeedFile("file.txt", "data");
-        Assert.True(fs.Exists("file.txt"));
+        Assert.True(fs.FileExists("file.txt"));
         fs.Delete("file.txt");
-        Assert.False(fs.Exists("file.txt"));
+        Assert.False(fs.FileExists("file.txt"));
     }
 
     [Fact]
@@ -78,10 +78,10 @@ public class MemoryFileSystemAdditionalTests
 
         fs.Rename("src", "dst");
 
-        Assert.False(fs.Exists("src/a.txt"));
-        Assert.False(fs.Exists("src/sub/b.txt"));
-        Assert.True(fs.Exists("dst/a.txt"));
-        Assert.True(fs.Exists("dst/sub/b.txt"));
+        Assert.False(fs.FileExists("src/a.txt"));
+        Assert.False(fs.FileExists("src/sub/b.txt"));
+        Assert.True(fs.FileExists("dst/a.txt"));
+        Assert.True(fs.FileExists("dst/sub/b.txt"));
         Assert.Equal("hello", fs.ReadAllText("dst/a.txt"));
         Assert.Equal("world", fs.ReadAllText("dst/sub/b.txt"));
     }
@@ -98,8 +98,8 @@ public class MemoryFileSystemAdditionalTests
 
         fs.DeleteDirectory("dir");
 
-        Assert.False(fs.Exists("dir/a.txt"));
-        Assert.False(fs.Exists("dir/sub/b.txt"));
+        Assert.False(fs.FileExists("dir/a.txt"));
+        Assert.False(fs.FileExists("dir/sub/b.txt"));
         Assert.False(fs.DirectoryExists("dir"));
         Assert.False(fs.DirectoryExists("dir/empty"));
     }

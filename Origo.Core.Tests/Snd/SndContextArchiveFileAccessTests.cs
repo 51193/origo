@@ -85,7 +85,7 @@ public class SndContextArchiveFileAccessTests
 
         AsFileAccess(ctx).WriteFile("output.json", node);
 
-        Assert.True(fs.Exists("root/current/extra/output.json"));
+        Assert.True(fs.FileExists("root/current/extra/output.json"));
         var readBack = AsFileAccess(ctx).ReadFile("output.json");
         Assert.Equal("test", readBack["name"].AsString());
         Assert.Equal(42, readBack["value"].As<int>());
@@ -130,7 +130,7 @@ public class SndContextArchiveFileAccessTests
 
         AsFileAccess(ctx).WriteFile("array.json", arr);
 
-        Assert.True(fs.Exists("root/current/extra/array.json"));
+        Assert.True(fs.FileExists("root/current/extra/array.json"));
         var readBack = AsFileAccess(ctx).ReadFile("array.json");
         Assert.Equal(3, readBack.Count);
         Assert.Equal("a", readBack[0].AsString());
@@ -147,7 +147,7 @@ public class SndContextArchiveFileAccessTests
 
         AsFileAccess(ctx).WriteFile("a/b/c/data.json", node);
 
-        Assert.True(fs.Exists("root/current/extra/a/b/c/data.json"));
+        Assert.True(fs.FileExists("root/current/extra/a/b/c/data.json"));
         var readBack = AsFileAccess(ctx).ReadFile("a/b/c/data.json");
         Assert.Equal("nested", readBack["deep"].AsString());
     }
@@ -315,7 +315,7 @@ public class SndContextArchiveFileAccessTests
 
         AsFileAccess(ctx).DeleteFile("data.json");
 
-        Assert.False(fs.Exists("root/current/extra/data.json"));
+        Assert.False(fs.FileExists("root/current/extra/data.json"));
     }
 
     [Fact]
@@ -490,7 +490,7 @@ public class SndContextArchiveFileAccessTests
         ctx.Save.RequestSaveGame("slot_01");
         ctx.FlushFrame();
 
-        Assert.True(fs.Exists("root/save_slot_01/extra/game_state.json"));
+        Assert.True(fs.FileExists("root/save_slot_01/extra/game_state.json"));
 
         ctx.Save.RequestLoadGame("slot_01");
         ctx.FlushFrame();

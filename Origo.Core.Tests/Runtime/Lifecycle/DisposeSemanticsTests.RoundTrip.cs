@@ -28,8 +28,8 @@ public class DisposeSemanticsTestsRoundTrip
         ctx.Save.RequestSaveGame("test_001");
         ctx.FlushFrame();
 
-        Assert.True(fs.Exists("root/save_test_001/progress.json"));
-        Assert.True(fs.Exists("root/save_test_001/level_test_level/snd_scene.json"));
+        Assert.True(fs.FileExists("root/save_test_001/progress.json"));
+        Assert.True(fs.FileExists("root/save_test_001/level_test_level/snd_scene.json"));
 
         ctx.EnsureProgressRun().Dispose();
         ctx.SetProgressRun(null);
@@ -156,9 +156,9 @@ public class DisposeSemanticsTestsRoundTrip
         ctx.Save.RequestSwitchForegroundLevel("game");
         ctx.FlushFrame();
 
-        Assert.True(fs.Exists("root/current/level_test_level/snd_scene.json"));
-        Assert.True(fs.Exists("root/current/level_test_level/session.json"));
-        Assert.True(fs.Exists("root/current/level_test_level/session_state_machines.json"));
+        Assert.True(fs.FileExists("root/current/level_test_level/snd_scene.json"));
+        Assert.True(fs.FileExists("root/current/level_test_level/session.json"));
+        Assert.True(fs.FileExists("root/current/level_test_level/session_state_machines.json"));
     }
 
     [Fact]

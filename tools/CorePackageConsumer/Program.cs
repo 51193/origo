@@ -86,7 +86,7 @@ return 0;
 internal sealed class LocalFileSystem : IFileSystem
 {
     /// <inheritdoc/>
-    public bool Exists(string path) => File.Exists(path);
+    public bool FileExists(string path) => File.Exists(path);
 
     /// <inheritdoc/>
     public bool DirectoryExists(string path) => Directory.Exists(path);

@@ -135,36 +135,14 @@ public class SaveMetaMergerTests
             _func(context);
     }
 
-    private sealed class NullSceneHost : ISndSceneHost
+    private sealed class NullSceneHost : ISndSceneReadAccess
     {
-        public IReadOnlyList<SndMetaData> BuildMetaList() => [];
+        public IReadOnlyCollection<IReadOnlySndEntity> GetEntities() => [];
 
-        public void RecoverFromMetaList(IEnumerable<SndMetaData> metaList)
-        {
-        }
+        public IReadOnlySndEntity? FindByName(string name) => null;
 
-        public void RemoveAllEntities()
-        {
-        }
+        public IReadOnlyList<IReadOnlySndEntity> FindByData<T>(string dataKey, T expectedValue) => [];
 
-        public ISndEntity CreateEntity(SndMetaData metaData) => throw new NotSupportedException();
-
-        public IReadOnlyCollection<ISndEntity> GetEntities() => [];
-
-        public ISndEntity? FindByName(string name) => null;
-        public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByData<T>(string dataKey, T expectedValue) => [];
-        public System.Collections.Generic.IReadOnlyList<Origo.Core.Abstractions.Entity.ISndEntity> FindByStrategy(string strategyIndex) => [];
-
-        public void ProcessAll(double delta)
-        {
-        }
-
-        public void RemoveEntity(string name)
-        {
-        }
-
-        public void RequestKillEntity(string name)
-        {
-        }
+        public IReadOnlyList<IReadOnlySndEntity> FindByStrategy(string strategyIndex) => [];
     }
 }

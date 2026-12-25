@@ -110,6 +110,21 @@ history. Sample gameplay/balance notes live under `samples/<Demo>/Docs/`.
   - `ISndDataAccess.TryGetData<T>` unified on tuple form; removed redundant
     `bool TryGetData<T>(string name, out T? value)` overload to match
     `IBlackboard.TryGet<T>` (`var (found, value) = entity.TryGetData<T>(key)`).
+- **BREAKING: Compile-time read-only entity views (`IReadOnlySndEntity` & `IReadOnlySndDataAccess`)**:
+  - Added `IReadOnlySndDataAccess` (base of `ISndDataAccess`) and
+    `IReadOnlySndEntity` (base of `ISndEntity`), and updated
+    `ISndSceneReadAccess` to return `IReadOnlySndEntity` instead of mutable
+    `ISndEntity` (so `SaveMetaBuildContext` and `IStateMachineContext.SceneAccess`
+    enforce read-only access at compile time without runtime-throwing proxies).
+    `ISessionRun` now declares its mutable `ISndEntity` query methods directly
+    without inheriting `ISndSceneReadAccess`; `HasObserverStrategy` moved to
+    `IReadOnlySndEntity` accepting `IReadOnlySndEntity`; `SndDataKeyExtensions`
+    read helpers accept `IReadOnlySndDataAccess`.
+- **BREAKING: Unified `IFileSystem` with `IPathResolver` and `FileExists`**:
+  - `IFileSystem` now inherits `IPathResolver` (removing duplicate `CombinePath`
+    and `GetParentDirectory` declarations) and renames `Exists(string)` to
+    `FileExists(string)` to match `IFileMetaAccess`, `ISndFileReadAccess`, and
+    `ISndArchiveReadAccess`.
 - **BREAKING: Strict lowercase, path-safe save and level IDs**:
   - Save IDs and level IDs must use lowercase ASCII letters, digits, `.`, `_`,
     and `-`, must not be dot-only or end with `.`, and must not end with

@@ -250,7 +250,7 @@ public class SaveMetaContributorRegistrationTests
             Assert.Equal(content, afterContent);
         }
 
-        Assert.False(fs.Exists("root/current/.write_in_progress"));
+        Assert.False(fs.FileExists("root/current/.write_in_progress"));
         Assert.False(fs.DirectoryExists("root/save_invalid_meta_slot"));
     }
 

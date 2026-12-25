@@ -60,9 +60,9 @@ public class SavePathPolicyContractTests
         // Assert: file must be at the custom policy path, NOT the default SavePathLayout path.
         var expectedDir = customPolicy.GetLevelDirectory(currentDir, "testlvl");
         var expectedFile = $"root/{customPolicy.GetLevelSndSceneFile(expectedDir)}";
-        Assert.True(fs.Exists(expectedFile),
+        Assert.True(fs.FileExists(expectedFile),
             $"Expected custom-policy file at '{expectedFile}' to exist.");
-        Assert.False(fs.Exists("root/current/level_testlvl/snd_scene.json"),
+        Assert.False(fs.FileExists("root/current/level_testlvl/snd_scene.json"),
             "File should NOT exist at default path when custom path policy is injected.");
     }
 
@@ -99,7 +99,7 @@ public class SavePathPolicyContractTests
         // Assert
         var expectedDir = customPolicy.GetLevelDirectory(currentDir, "initlvl");
         var expectedFile = $"res://initial/{customPolicy.GetLevelSndSceneFile(expectedDir)}";
-        Assert.True(fs.Exists(expectedFile),
+        Assert.True(fs.FileExists(expectedFile),
             $"Expected initial storage custom-policy file at '{expectedFile}' to exist.");
     }
 
@@ -131,7 +131,7 @@ public class SavePathPolicyContractTests
         // Assert
         var expectedDir = customPolicy.GetLevelDirectory(currentDir, "faclvl");
         var expectedFile = $"root/{customPolicy.GetLevelSndSceneFile(expectedDir)}";
-        Assert.True(fs.Exists(expectedFile),
+        Assert.True(fs.FileExists(expectedFile),
             $"Expected SystemRuntime-created storage to use custom policy; file at '{expectedFile}'.");
     }
 
@@ -207,7 +207,7 @@ public class SavePathPolicyContractTests
         // Files should be at custom-policy current path
         var currentRel = policy.GetCurrentDirectory();
         var levelDir = policy.GetLevelDirectory(currentRel, "default");
-        Assert.True(fs.Exists($"root/{policy.GetLevelSndSceneFile(levelDir)}"),
+        Assert.True(fs.FileExists($"root/{policy.GetLevelSndSceneFile(levelDir)}"),
             "Level SND scene should be at custom-policy current path.");
 
         // Snapshot should be at custom-policy save path
@@ -238,7 +238,7 @@ public class SavePathPolicyContractTests
         var saveRel = policy.GetSaveDirectory("snap1");
         Assert.True(fs.DirectoryExists($"root/{saveRel}"),
             $"Snapshot should exist at 'root/{saveRel}'.");
-        Assert.True(fs.Exists($"root/{saveRel}/data.txt"),
+        Assert.True(fs.FileExists($"root/{saveRel}/data.txt"),
             "Snapshot should contain the copied file.");
     }
 
@@ -255,7 +255,7 @@ public class SavePathPolicyContractTests
 
         var currentRel = policy.GetCurrentDirectory();
         var progressRel = policy.GetProgressFile(currentRel);
-        Assert.True(fs.Exists($"root/{progressRel}"),
+        Assert.True(fs.FileExists($"root/{progressRel}"),
             $"Progress file should be at custom-policy path 'root/{progressRel}'.");
     }
 

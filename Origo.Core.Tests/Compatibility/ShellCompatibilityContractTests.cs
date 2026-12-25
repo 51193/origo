@@ -150,7 +150,7 @@ public class ShellCompatibilityContractTests
         host.DriveFrame(0.016);
 
         Assert.True(host.Context.Persistence.Lifecycle.HasContinueData(), "the first host must persist a continue target");
-        Assert.True(fileSystem.Exists("root/system.json"), "the system blackboard must be written under the save root");
+        Assert.True(fileSystem.FileExists("root/system.json"), "the system blackboard must be written under the save root");
 
         var restarted = CreateHost(fileSystem);
         restarted.Bootstrap();

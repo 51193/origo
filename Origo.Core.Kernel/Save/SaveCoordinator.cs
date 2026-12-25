@@ -52,7 +52,7 @@ internal sealed class SaveCoordinator
             fgSession.LevelId,
             _progressBlackboard,
             fgSession.SessionBlackboard,
-            ((SessionRun)fgSession).SceneHost);
+            ((SessionRun)fgSession).ReadOnlySceneAccess);
     }
 
     internal SaveGamePayload BuildSavePayload(

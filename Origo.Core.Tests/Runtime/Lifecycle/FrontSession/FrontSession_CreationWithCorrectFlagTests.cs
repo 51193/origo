@@ -33,7 +33,7 @@ public class FrontSession_CreationWithCorrectFlagTests
         ctx.Save.RequestSaveGame("fg_test");
         ctx.FlushFrame();
 
-        Assert.True(fs.Exists("root/save_fg_test/progress.json"));
+        Assert.True(fs.FileExists("root/save_fg_test/progress.json"));
         Assert.True(ctx.Runtime.SessionManager.ForegroundSession!.IsFrontSession);
     }
 
