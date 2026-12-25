@@ -540,17 +540,24 @@ public class PersistenceHardeningTests
             }
         });
         var (ctx, _) = CreateContext(fs);
+        ctx.Runtime.SndWorld.RegisterStrategy(() => new BeforeSaveWriteExtraStrategy());
         ctx.Lifecycle.RequestLoadMainMenuEntrySave();
         ctx.FlushFrame();
 
-        ctx.ArchiveFileAccess.WriteFile("note.json", DataSourceNode.CreateObject().Add("v", DataSourceNode.CreateNumber(1)));
+        ctx.ArchiveFileAccess.WriteFile("existing.json", DataSourceNode.CreateObject().Add("v", DataSourceNode.CreateNumber(1)));
+        ctx.Runtime.SessionManager.ForegroundSession!.Spawn(
+            new SndMetaFluentBuilder("writer").AddLifecycleStrategy(_beforeSaveWriteExtraIndex).Build());
+
         ctx.Save.RequestSaveGame("slot_fail_begin");
         var ex = Assert.Throws<IOException>(() => ctx.FlushFrame());
         Assert.Contains("simulated extra backup copy failure", ex.Message, StringComparison.Ordinal);
 
-        // Context must NOT be deadlocked in Workflow phase and partial backup must be cleaned up.
+        // Context must NOT be deadlocked in Workflow phase, partial backup must be cleaned up,
+        // and current/extra/ must remain untouched (v=1).
         Assert.True(((ISndContext)ctx).Runtime.IsPersistenceIdle);
         Assert.False(inner.DirectoryExists("root/.extra_save_tx_bak"));
+        using (var intact = ctx.ArchiveFileAccess.ReadFile("existing.json"))
+            Assert.Equal(1, intact["v"].As<int>());
 
         // A subsequent save must succeed cleanly.
         ctx.Save.RequestSaveGame("slot_after_begin_fail");
@@ -889,15 +896,21 @@ public class PersistenceHardeningTests
                 throw new IOException("transient post-commit backup lock");
         });
         var (ctx, _) = CreateContext(fs);
+        ctx.Runtime.SndWorld.RegisterStrategy(() => new BeforeSaveWriteExtraStrategy());
         ctx.Lifecycle.RequestLoadMainMenuEntrySave();
         ctx.FlushFrame();
 
-        // Save #1 with existing.json (v=1), but fail post-commit deletion of .extra_save_tx_bak.
+        // Save #1 with existing.json (v=1) and a BeforeSave extra/ writer so lazy backup runs,
+        // then fail post-commit deletion of .extra_save_tx_bak.
         ctx.ArchiveFileAccess.WriteFile("existing.json", DataSourceNode.CreateObject().Add("v", DataSourceNode.CreateNumber(1)));
+        var writer = ctx.Runtime.SessionManager.ForegroundSession!.Spawn(
+            new SndMetaFluentBuilder("writer").AddLifecycleStrategy(_beforeSaveWriteExtraIndex).Build());
         failBackupDelete = true;
         ctx.Save.RequestSaveGame("slot_one");
         ctx.FlushFrame();
         failBackupDelete = false;
+        ctx.Runtime.SessionManager.ForegroundSession.RequestKillEntity(writer.Name);
+        ctx.FlushFrame();
 
         // Unmarked leftover .extra_save_tx_bak remains on disk without any rollback marker.
         Assert.True(inner.DirectoryExists("root/.extra_save_tx_bak"));
@@ -1622,6 +1635,77 @@ public class PersistenceHardeningTests
         finally
         {
             SavePayloadDisposal.Dispose(payload);
+        }
+    }
+
+    [Fact]
+    public void ExtraDirectoryTransaction_UntouchedExtra_SkipsBackupAndRollbackMarker()
+    {
+        var inner = new MemoryFileSystem();
+        var copiedToBackup = false;
+        var wroteRollbackMarker = false;
+        var fs = new HookFileSystem(
+            inner,
+            onCopy: (_, dst) =>
+            {
+                if (dst.Contains(".extra_save_tx_bak", StringComparison.Ordinal))
+                    copiedToBackup = true;
+            },
+            onWriteAllText: path =>
+            {
+                if (path.EndsWith(".extra_save_tx_rollback", StringComparison.Ordinal))
+                    wroteRollbackMarker = true;
+            });
+        var (ctx, _) = CreateContext(fs);
+        ctx.Lifecycle.RequestLoadMainMenuEntrySave();
+        ctx.FlushFrame();
+
+        ctx.ArchiveFileAccess.WriteFile("existing.json", DataSourceNode.CreateObject().Add("v", DataSourceNode.CreateNumber(7)));
+
+        // Save with no BeforeSave archive mutations: must NOT copy extra/ to backup or write rollback marker.
+        ctx.Save.RequestSaveGame("slot_untouched_extra");
+        ctx.FlushFrame();
+
+        Assert.False(copiedToBackup);
+        Assert.False(wroteRollbackMarker);
+        Assert.False(inner.DirectoryExists("root/.extra_save_tx_bak"));
+        Assert.False(inner.FileExists("root/.extra_save_tx_rollback"));
+        using var saved = ctx.ArchiveFileAccess.ReadFile("existing.json");
+        Assert.Equal(7, saved["v"].As<int>());
+    }
+
+    [Fact]
+    public void ExtraDirectoryTransaction_BeforeSaveDeleteFile_TriggersLazyBackupAndRollsBackOnFailure()
+    {
+        var inner = new MemoryFileSystem();
+        var (ctx, _) = CreateContext(inner);
+        ctx.Runtime.SndWorld.RegisterStrategy(() => new BeforeSaveDeleteExtraThenThrowStrategy());
+        ctx.Lifecycle.RequestLoadMainMenuEntrySave();
+        ctx.FlushFrame();
+
+        ctx.ArchiveFileAccess.WriteFile("existing.json", DataSourceNode.CreateObject().Add("v", DataSourceNode.CreateNumber(42)));
+        ctx.Runtime.SessionManager.ForegroundSession!.Spawn(
+            new SndMetaFluentBuilder("deleter").AddLifecycleStrategy("test.persist.before_save_delete_extra_throw").Build());
+
+        ctx.Save.RequestSaveGame("slot_delete_rollback");
+        Assert.Throws<InvalidOperationException>(() => ctx.FlushFrame());
+
+        // DeleteFile inside BeforeSave must have triggered lazy backup before deleting,
+        // so rollback restores existing.json with v=42.
+        Assert.True(ctx.ArchiveFileAccess.FileExists("existing.json"));
+        using var restored = ctx.ArchiveFileAccess.ReadFile("existing.json");
+        Assert.Equal(42, restored["v"].As<int>());
+        Assert.False(inner.DirectoryExists("root/.extra_save_tx_bak"));
+        Assert.False(inner.FileExists("root/.extra_save_tx_rollback"));
+    }
+
+    [StrategyIndex("test.persist.before_save_delete_extra_throw")]
+    private sealed class BeforeSaveDeleteExtraThenThrowStrategy : LifecycleStrategyBase
+    {
+        public override void BeforeSave(ISndEntity entity, IBeforeSaveContext ctx)
+        {
+            ctx.ArchiveFiles.DeleteFile("existing.json");
+            throw new InvalidOperationException("BEFORE_SAVE_DELETE_BOOM");
         }
     }
 

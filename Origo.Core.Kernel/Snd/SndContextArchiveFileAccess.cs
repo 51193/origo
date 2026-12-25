@@ -88,6 +88,7 @@ internal sealed class SndContextArchiveFileAccess(
         var absPath = ResolveExtraPath(normalized);
         if (!metaAccess.FileExists(absPath))
             throw new InvalidOperationException($"File not found in archive: '{relativePath}'.");
+        _beforeExtraWrite?.Invoke();
         metaAccess.Delete(absPath);
     }
 

@@ -38,7 +38,8 @@ internal static class HostKernelPort
         var systemBlackboard = HostConstruction.CreateSystemBlackboard(
             options.FileSystem,
             services,
-            systemBlackboardPath);
+            systemBlackboardPath,
+            options.Logger);
         var runtime = HostConstruction.CreateRuntime(
             options,
             sceneHost,

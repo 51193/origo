@@ -3,7 +3,9 @@ using System;
 using System.Collections.Generic;
 using Origo.Core.Abstractions.Blackboard;
 using Origo.Core.Abstractions.FileSystem;
+using Origo.Core.Abstractions.Logging;
 using Origo.Core.DataSource;
+using Origo.Core.Logging;
 using Origo.Core.Save.Storage;
 using Origo.Core.Snd.Metadata;
 
@@ -23,6 +25,7 @@ internal sealed class PersistentBlackboard : IBlackboard
     private readonly IBlackboard _inner;
     private readonly Lock _lock = new();
     private readonly DataSourceConverterRegistry _registry;
+    private readonly ILogger _logger;
 
     /// <summary>
     ///     Creates a persistent blackboard instance, wrapping the specified
@@ -34,7 +37,8 @@ internal sealed class PersistentBlackboard : IBlackboard
         string filePath,
         IDataSourceIoGateway dataSourceIo,
         DataSourceConverterRegistry registry,
-        IBlackboard inner)
+        IBlackboard inner,
+        ILogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(metaAccess);
         _metaAccess = metaAccess;
@@ -49,6 +53,7 @@ internal sealed class PersistentBlackboard : IBlackboard
         _registry = registry;
         ArgumentNullException.ThrowIfNull(inner);
         _inner = inner;
+        _logger = logger ?? NullLogger.Instance;
     }
 
     /// <summary>
@@ -154,15 +159,13 @@ internal sealed class PersistentBlackboard : IBlackboard
     {
         var snapshot = _inner.SerializeAll();
         mutate();
-        var committed = false;
         try
         {
-            Persist(out committed);
+            Persist();
         }
         catch
         {
-            if (!committed)
-                _inner.DeserializeAll(snapshot);
+            _inner.DeserializeAll(snapshot);
             throw;
         }
     }
@@ -211,9 +214,8 @@ internal sealed class PersistentBlackboard : IBlackboard
         }
     }
 
-    private void Persist(out bool committed)
+    private void Persist()
     {
-        committed = false;
         var data = _inner.SerializeAll();
         using var node = _registry.Write<IReadOnlyDictionary<string, TypedData>>(data);
 
@@ -236,7 +238,6 @@ internal sealed class PersistentBlackboard : IBlackboard
         try
         {
             _metaAccess.Rename(tempPath, _filePath);
-            committed = true;
         }
         catch
         {
@@ -267,7 +268,21 @@ internal sealed class PersistentBlackboard : IBlackboard
             throw;
         }
 
-        if (_metaAccess.FileExists(backupPath))
-            _metaAccess.Delete(backupPath);
+        // The atomic rename above has already committed the new state to disk.
+        // Removing the stale backup is best-effort (matching SaveAtomicWriter):
+        // a transient lock must not fail a committed mutation, and the next
+        // Persist() or LoadFromDisk() cleans up any leftover .bak.json.
+        try
+        {
+            if (_metaAccess.FileExists(backupPath))
+                _metaAccess.Delete(backupPath);
+        }
+        catch (Exception ex)
+        {
+            _logger.Log(LogLevel.Warning, nameof(PersistentBlackboard),
+                new LogMessageBuilder()
+                    .AddContext("backupPath", backupPath)
+                    .Build($"Failed to delete post-commit backup file after atomic rename: {ex.Message}"));
+        }
     }
 }

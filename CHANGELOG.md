@@ -198,11 +198,13 @@ history. Sample gameplay/balance notes live under `samples/<Demo>/Docs/`.
     indices, observer target names, topology tokens, blank keys, and null
     registered references) and main-menu entry configs before tearing down the
     active run; ran `ISaveMetaContributor` instances after `BeforeSave` hooks;
-    journaled `extra/` archive-file rollback across `BeforeSave` failures and
+    journaled `extra/` archive-file rollback lazily on first `BeforeSave`
+    write/delete (avoiding eager `extra/` backup copies when untouched) and
     cleaned up transaction artifacts on `current/` reset or snapshot restore;
     kept `.write_in_progress` continuous across `current/` payload writes,
     `.payload.sha` updates, and snapshot swaps (after pre-write validation) with
-    best-effort post-commit `.bak` cleanup; verified both `current/` and
+    best-effort post-commit `.bak` cleanup (including `PersistentBlackboard`
+    `.bak.json` cleanup); verified both `current/` and
     snapshot `.payload.sha` before idempotent skip (invalidated on partial
     checkpoints); enforced exact `..` path-segment checks, case-isolated
     `.bak`/`.tmp` recovery/deletion, stale `extra/` pruning on restore,
