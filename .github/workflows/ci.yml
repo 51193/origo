@@ -35,34 +35,24 @@ jobs:
   bash-build-and-test:
     strategy:
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
       fail-fast: false
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
-      - name: Skip Windows heavy suite on routine PRs
-        if: matrix.os == 'windows-latest' && github.event_name == 'pull_request'
-        shell: bash
-        run: echo "Routine PRs run the Linux verification tier; the full Windows suite runs on main pushes and workflow_dispatch."
-
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        if: matrix.os == 'ubuntu-latest' || github.event_name != 'pull_request'
 
       - uses: ./.github/actions/setup-env
-        if: matrix.os == 'ubuntu-latest' || github.event_name != 'pull_request'
 
       - name: Format check
-        if: matrix.os == 'ubuntu-latest' || github.event_name != 'pull_request'
         shell: bash
         run: bash scripts/bash/format.sh
 
       - name: Shell API baseline gate
-        if: matrix.os == 'ubuntu-latest' || github.event_name != 'pull_request'
         shell: bash
         run: bash scripts/bash/api-inventory.sh
 
       - name: Build, tests, and line coverage gates (>= 90%)
-        if: matrix.os == 'ubuntu-latest' || github.event_name != 'pull_request'
         shell: bash
         run: bash scripts/bash/test.sh
 
