@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Origo.Core.Abstractions.Snd;
 using Origo.Core.Blackboard;
 using Origo.Core.DataSource;
+using Origo.Core.Save.Storage;
 using Origo.Core.Snd;
 using Xunit;
 
@@ -148,6 +150,55 @@ public class SndContextArchiveFileAccessTests
         Assert.True(fs.Exists("root/current/extra/a/b/c/data.json"));
         var readBack = AsFileAccess(ctx).ReadFile("a/b/c/data.json");
         Assert.Equal("nested", readBack["deep"].AsString());
+    }
+
+    [Fact]
+    public void WriteFile_BackslashRelativePath_NormalizesToForwardSlashOnDisk()
+    {
+        var inner = new MemoryFileSystem();
+        var writtenPaths = new List<string>();
+        var fs = new HookFileSystem(inner, onWriteAllText: writtenPaths.Add);
+        var dataSourceIo = DataSourceFactory.CreateDefaultIoGateway(fs);
+        var metaAccess = DataSourceFactory.CreateFileMetaAccess(fs);
+        var pathResolver = DataSourceFactory.CreatePathResolver(fs);
+        var registry = new DataSourceConverterRegistry();
+        var access = new SndContextArchiveFileAccess(
+            dataSourceIo, metaAccess, registry, pathResolver, "root", new DefaultSavePathPolicy());
+        using var node = DataSourceNode.CreateObject()
+            .Add("nested", DataSourceNode.CreateString("ok"));
+
+        access.WriteFile("sub\\data.json", node);
+
+        Assert.Equal(["root/current/extra/sub/data.json"], writtenPaths);
+        Assert.True(access.FileExists("sub/data.json"));
+        Assert.True(access.FileExists("sub\\data.json"));
+        using var readSlash = access.ReadFile("sub/data.json");
+        using var readBackslash = access.ReadFile("sub\\data.json");
+        Assert.Equal("ok", readSlash["nested"].AsString());
+        Assert.Equal("ok", readBackslash["nested"].AsString());
+    }
+
+    [Fact]
+    public void EnterExtraTransaction_Reentrant_Throws()
+    {
+        var fs = new MemoryFileSystem();
+        var access = new SndContextArchiveFileAccess(
+            DataSourceFactory.CreateDefaultIoGateway(fs),
+            DataSourceFactory.CreateFileMetaAccess(fs),
+            new DataSourceConverterRegistry(),
+            DataSourceFactory.CreatePathResolver(fs),
+            "root",
+            new DefaultSavePathPolicy());
+
+        access.EnterExtraTransaction(null);
+        try
+        {
+            Assert.Throws<InvalidOperationException>(() => access.EnterExtraTransaction(null));
+        }
+        finally
+        {
+            access.ExitExtraTransaction();
+        }
     }
 
     // ── Correct path: FileExists ──

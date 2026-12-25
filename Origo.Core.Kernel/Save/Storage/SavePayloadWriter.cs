@@ -72,6 +72,33 @@ internal static class SavePayloadWriter
             SavePathLayout.ValidateLevelId(level.Key, nameof(payload));
             ValidateLevelPayloadNodes(level.Value);
         }
+
+        ValidateCustomMeta(payload.CustomMeta);
+    }
+
+    private static void ValidateCustomMeta(IReadOnlyDictionary<string, string>? customMeta)
+    {
+        if (customMeta is null)
+            return;
+
+        foreach (var pair in customMeta)
+        {
+            if (pair.Key is null)
+                throw new InvalidOperationException("Save custom metadata key cannot be null.");
+            if (pair.Key.StartsWith(WellKnownKeys.FrameworkMetaKeyPrefix, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException(
+                    $"Save custom metadata key '{pair.Key}' uses reserved framework prefix " +
+                    $"'{WellKnownKeys.FrameworkMetaKeyPrefix}'.");
+            if (MapTextFormat.FindKeyError(pair.Key) is { } keyError)
+                throw new InvalidOperationException(
+                    $"Invalid save custom metadata key '{pair.Key}': {keyError}.");
+            if (pair.Value is null)
+                throw new InvalidOperationException(
+                    $"Save custom metadata value for key '{pair.Key}' cannot be null.");
+            if (MapTextFormat.FindValueError(pair.Value) is { } valueError)
+                throw new InvalidOperationException(
+                    $"Invalid save custom metadata value for key '{pair.Key}': {valueError}.");
+        }
     }
 
     private static void WriteProgressFilesToCurrent(
@@ -98,7 +125,8 @@ internal static class SavePayloadWriter
         var markerRel = handle.PathPolicy.GetWriteInProgressMarker(currentRel);
         var markerAbs = handle.GetAbsolutePath(markerRel);
         handle.MetaAccess.CreateDirectory(handle.GetAbsolutePath(currentRel));
-        handle.IoGateway.WriteTree(markerAbs, DataSourceNode.CreateString(""));
+        using var markerNode = DataSourceNode.CreateString("");
+        handle.IoGateway.WriteTree(markerAbs, markerNode);
         return markerAbs;
     }
 
@@ -205,8 +233,34 @@ internal static class SavePayloadWriter
         string currentRel,
         IEnumerable<string> liveLevelIds)
     {
+        var currentAbs = handle.GetAbsolutePath(currentRel);
+        if (!handle.MetaAccess.DirectoryExists(currentAbs))
+            return;
+
+        List<string>? existingLevels = null;
+        foreach (var dirAbs in handle.MetaAccess.EnumerateDirectories(currentAbs))
+        {
+            if (handle.PathPolicy.TryGetLevelIdFromDirectory(dirAbs) is { } existing)
+                (existingLevels ??= []).Add(existing);
+        }
+
+        if (existingLevels is null)
+            return;
+
         foreach (var levelId in liveLevelIds)
-            EnsureNoCaseVariantLevelDirectory(handle, currentRel, levelId);
+        {
+            foreach (var existing in existingLevels)
+            {
+                if (string.Equals(existing, levelId, StringComparison.Ordinal)
+                    || !string.Equals(existing, levelId, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                throw new InvalidOperationException(
+                    $"Legacy level directory '{existing}' differs only by case from '{levelId}'. " +
+                    "Rename the legacy level directory to lowercase before saving; " +
+                    "mixed-case level ids alias the same directory on case-insensitive file systems.");
+            }
+        }
     }
 
     private static void PruneStaleLevelDirectories(
@@ -321,7 +375,7 @@ internal static class SavePayloadWriter
             return;
         }
 
-        var mapNode = BuildStringMapNode(customMeta);
+        using var mapNode = BuildStringMapNode(customMeta);
         mapNode.Add(SaveGamePayload.FormatVersionMetaKey,
             DataSourceNode.CreateString(SaveGamePayload.CurrentFormatVersion.ToString(
                 System.Globalization.CultureInfo.InvariantCulture)));

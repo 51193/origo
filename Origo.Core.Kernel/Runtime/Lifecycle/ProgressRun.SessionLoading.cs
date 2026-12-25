@@ -554,7 +554,7 @@ internal sealed partial class ProgressRun
                 if (ex is InvalidOperationException)
                     throw;
                 throw new InvalidOperationException(
-                    $"Target level '{levelId}' has invalid {fileName} (empty).", ex);
+                    $"Target level '{levelId}' has invalid {fileName}: {ex.Message}", ex);
             }
         }
 

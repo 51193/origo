@@ -23,6 +23,8 @@ internal static class MapTextFormat
             return "an empty key cannot be read back";
         if (!Utf16Text.IsWellFormed(key))
             return "the key contains an unpaired UTF-16 surrogate, which the encoder cannot write losslessly";
+        if (key[0] == '\uFEFF')
+            return "a leading UTF-8 BOM (U+FEFF) would be stripped by the strict decoder";
         if (!string.Equals(key, key.Trim(), StringComparison.Ordinal))
             return "leading or trailing whitespace would be removed by the strict decoder";
         if (key.StartsWith('#'))

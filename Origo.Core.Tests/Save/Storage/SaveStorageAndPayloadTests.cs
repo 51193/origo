@@ -500,6 +500,57 @@ public class SaveStorageAndPayloadTests
     }
 
     [Fact]
+    public void DefaultSaveStorageService_WriteSavePayloadToCurrent_InvalidCustomMeta_FailsBeforeWritingCurrent()
+    {
+        var fs = new MemoryFileSystem();
+        var (metaAccess, dataSourceIo, pathResolver) = CreateGateways(fs);
+        var service = new DefaultSaveStorageService(metaAccess, dataSourceIo, pathResolver, "root");
+        fs.SeedFile("root/current/progress.json", """{"sentinel":true}""");
+
+        static SaveGamePayload BuildPayload(IReadOnlyDictionary<string, string> customMeta) => new()
+        {
+            SaveId = "slot1",
+            ActiveLevelId = "default",
+            ProgressNode = TestFactory.NodeFromJson("{}"),
+            ProgressStateMachinesNode = TestFactory.NodeFromJson("""{"machines":[]}"""),
+            CustomMeta = customMeta,
+            Levels = new Dictionary<string, LevelPayload>
+            {
+                ["default"] = new()
+                {
+                    LevelId = "default",
+                    SndSceneNode = TestFactory.NodeFromJson("[]"),
+                    SessionNode = TestFactory.NodeFromJson("{}"),
+                    SessionStateMachinesNode = TestFactory.NodeFromJson("""{"machines":[]}""")
+                }
+            }
+        };
+
+        var invalidMaps = new IReadOnlyDictionary<string, string>[]
+        {
+            new Dictionary<string, string> { ["bad:key"] = "v" },
+            new Dictionary<string, string> { ["k"] = "bad\nval" },
+            new Dictionary<string, string> { ["k"] = null! },
+            new Dictionary<string, string> { ["origo.format_version"] = "99" }
+        };
+
+        foreach (var customMeta in invalidMaps)
+        {
+            var payload = BuildPayload(customMeta);
+            try
+            {
+                Assert.Throws<InvalidOperationException>(() => service.WriteSavePayloadToCurrent(payload));
+                Assert.False(fs.Exists("root/current/.write_in_progress"));
+                Assert.Equal("""{"sentinel":true}""", fs.ReadAllText("root/current/progress.json"));
+            }
+            finally
+            {
+                SavePayloadDisposal.Dispose(payload);
+            }
+        }
+    }
+
+    [Fact]
     public void SaveStorageFacade_ReadProgressFromSnapshot_LegacyLevelInOnlyBackup_ThrowsMigrationError()
     {
         var fs = new MemoryFileSystem();

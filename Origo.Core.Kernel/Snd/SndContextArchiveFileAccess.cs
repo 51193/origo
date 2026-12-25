@@ -20,36 +20,36 @@ internal sealed class SndContextArchiveFileAccess(
     string saveRootPath,
     ISavePathPolicy savePathPolicy) : ISndArchiveFileAccess
 {
-    private int _activeExtraTxDepth;
+    private bool _extraTxActive;
     private Action? _beforeExtraWrite;
 
     internal void EnterExtraTransaction(Action? beforeExtraWrite)
     {
-        _activeExtraTxDepth++;
+        if (_extraTxActive)
+            throw new InvalidOperationException("Cannot nest extra-directory save transactions.");
+        _extraTxActive = true;
         _beforeExtraWrite = beforeExtraWrite;
     }
 
     internal void ExitExtraTransaction()
     {
-        if (_activeExtraTxDepth > 0)
-            _activeExtraTxDepth--;
-        if (_activeExtraTxDepth == 0)
-            _beforeExtraWrite = null;
+        _extraTxActive = false;
+        _beforeExtraWrite = null;
     }
 
     /// <inheritdoc/>
     public DataSourceNode ReadFile(string relativePath)
     {
-        RejectPathTraversal(relativePath);
-        return dataSourceIo.ReadTree(ResolveExtraPath(relativePath));
+        var normalized = RejectPathTraversal(relativePath);
+        return dataSourceIo.ReadTree(ResolveExtraPath(normalized));
     }
 
     /// <inheritdoc/>
     public void WriteFile(string relativePath, DataSourceNode node, bool overwrite = true)
     {
-        RejectPathTraversal(relativePath);
+        var normalized = RejectPathTraversal(relativePath);
         ArgumentNullException.ThrowIfNull(node);
-        var absPath = ResolveExtraPath(relativePath);
+        var absPath = ResolveExtraPath(normalized);
         _beforeExtraWrite?.Invoke();
         EnsureParentDirectory(absPath);
         dataSourceIo.WriteTree(absPath, node, overwrite);
@@ -58,24 +58,24 @@ internal sealed class SndContextArchiveFileAccess(
     /// <inheritdoc/>
     public bool FileExists(string relativePath)
     {
-        RejectPathTraversal(relativePath);
-        return metaAccess.FileExists(ResolveExtraPath(relativePath));
+        var normalized = RejectPathTraversal(relativePath);
+        return metaAccess.FileExists(ResolveExtraPath(normalized));
     }
 
     /// <inheritdoc/>
     public T ReadObject<T>(string relativePath)
     {
-        RejectPathTraversal(relativePath);
-        using var node = dataSourceIo.ReadTree(ResolveExtraPath(relativePath));
+        var normalized = RejectPathTraversal(relativePath);
+        using var node = dataSourceIo.ReadTree(ResolveExtraPath(normalized));
         return converterRegistry.Read<T>(node);
     }
 
     /// <inheritdoc/>
     public void WriteObject<T>(string relativePath, T value, bool overwrite = true)
     {
-        RejectPathTraversal(relativePath);
+        var normalized = RejectPathTraversal(relativePath);
         using var node = converterRegistry.Write(value);
-        var absPath = ResolveExtraPath(relativePath);
+        var absPath = ResolveExtraPath(normalized);
         _beforeExtraWrite?.Invoke();
         EnsureParentDirectory(absPath);
         dataSourceIo.WriteTree(absPath, node, overwrite);
@@ -84,8 +84,8 @@ internal sealed class SndContextArchiveFileAccess(
     /// <inheritdoc/>
     public void DeleteFile(string relativePath)
     {
-        RejectPathTraversal(relativePath);
-        var absPath = ResolveExtraPath(relativePath);
+        var normalized = RejectPathTraversal(relativePath);
+        var absPath = ResolveExtraPath(normalized);
         if (!metaAccess.FileExists(absPath))
             throw new InvalidOperationException($"File not found in archive: '{relativePath}'.");
         metaAccess.Delete(absPath);
@@ -98,7 +98,7 @@ internal sealed class SndContextArchiveFileAccess(
             metaAccess.CreateDirectory(parentDir);
     }
 
-    private static void RejectPathTraversal(string path)
+    private static string RejectPathTraversal(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         if (path.Contains('\0', StringComparison.Ordinal))
@@ -123,16 +123,18 @@ internal sealed class SndContextArchiveFileAccess(
             if (segment is "." or "..")
                 throw new ArgumentException("Path traversal '.' or '..' is not allowed.", nameof(path));
         }
+
+        return normalized;
     }
 
-    private string ResolveExtraPath(string relativePath)
+    private string ResolveExtraPath(string normalizedRelativePath)
     {
-        if (_activeExtraTxDepth == 0)
+        if (!_extraTxActive)
             DefaultSaveStorageService.RecoverPendingExtraRollback(
                 dataSourceIo, metaAccess, pathResolver, saveRootPath, savePathPolicy);
         var currentRel = savePathPolicy.GetCurrentDirectory();
         var extraRel = savePathPolicy.GetExtraDirectory(currentRel);
-        var fileRel = SavePathLayout.Combine(extraRel, relativePath);
+        var fileRel = SavePathLayout.Combine(extraRel, normalizedRelativePath);
         return pathResolver.CombinePath(saveRootPath, fileRel);
     }
 }

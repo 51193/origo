@@ -294,17 +294,21 @@ internal static class SavePathLayout
             $"Path '{fullPath}' does not start with expected prefix '{prefix}'.");
     }
 
-    private static bool IsDriveOrUncRoot(string path) =>
+    internal static bool IsDriveOrUncRoot(string path) =>
         path.StartsWith("//", StringComparison.Ordinal)
         || (path.Length >= 2 && char.IsAsciiLetter(path[0]) && path[1] == ':');
 
-    private static string NormalizeSeparatorsAndScheme(string path)
+    internal static string NormalizeSeparatorsAndScheme(string path)
     {
         var normalized = path.Replace('\\', '/');
         var schemeIndex = normalized.IndexOf("://", StringComparison.Ordinal);
         if (schemeIndex < 0)
             return normalized;
 
+        // Godot's directory enumerator adds a third slash when the root is an
+        // exact scheme root ("user://" + "/" + file); collapse extra leading
+        // slashes after the scheme so both the combine path and the enumerated
+        // path compare as "user://current/...".
         var schemeRoot = normalized[..(schemeIndex + 3)];
         var rest = normalized[(schemeIndex + 3)..].TrimStart('/');
         return rest.Length == 0 ? schemeRoot : $"{schemeRoot}{rest}";

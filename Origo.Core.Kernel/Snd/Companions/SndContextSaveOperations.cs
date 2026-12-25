@@ -380,9 +380,10 @@ internal sealed class SndContextSaveOperations(SndContext owner) : ISndSaveOpera
                     // so a crash or disk-full error during Rollback() still leaves the
                     // recovery marker durably paired with the intact backup.
                     handle.EnsureParentDirectory(DefaultSaveStorageService.ExtraSaveTxRollbackMarkerName);
+                    using var restoreMarker = DataSourceNode.CreateString("restore");
                     handle.IoGateway.WriteTree(
                         rollbackMarkerAbs,
-                        DataSourceNode.CreateString("restore"),
+                        restoreMarker,
                         overwrite: true);
                     markerWritten = true;
                 }
@@ -433,9 +434,10 @@ internal sealed class SndContextSaveOperations(SndContext owner) : ISndSaveOpera
             try
             {
                 _handle.EnsureParentDirectory(DefaultSaveStorageService.ExtraSaveTxRollbackMarkerName);
+                using var deleteMarker = DataSourceNode.CreateString("delete");
                 _handle.IoGateway.WriteTree(
                     _rollbackMarkerAbs,
-                    DataSourceNode.CreateString("delete"),
+                    deleteMarker,
                     overwrite: true);
                 _markerWritten = true;
             }
@@ -509,9 +511,10 @@ internal sealed class SndContextSaveOperations(SndContext owner) : ISndSaveOpera
                     if (!_handle.MetaAccess.FileExists(_rollbackMarkerAbs))
                     {
                         _handle.EnsureParentDirectory(DefaultSaveStorageService.ExtraSaveTxRollbackMarkerName);
+                        using var fallbackMarker = DataSourceNode.CreateString(_hadExtraDirectory ? "restore" : "delete");
                         _handle.IoGateway.WriteTree(
                             _rollbackMarkerAbs,
-                            DataSourceNode.CreateString(_hadExtraDirectory ? "restore" : "delete"),
+                            fallbackMarker,
                             overwrite: true);
                     }
 

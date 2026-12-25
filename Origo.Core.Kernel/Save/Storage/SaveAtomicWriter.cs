@@ -267,11 +267,17 @@ internal static class SaveAtomicWriter
 
         var files = handle.MetaAccess.EnumerateFiles(dirAbs, "*", true)
             .Where(f => !IsOsMetadataFile(f))
+            .Select(fileAbs =>
+            {
+                var relFromRoot = handle.GetRelativePath(fileAbs);
+                var relFromDir = SavePathLayout.StripPathPrefix(relFromRoot, dirRel);
+                return (RelFromDir: relFromDir, FileAbs: fileAbs);
+            })
             .ToList();
         if (files.Count == 0)
             return string.Empty;
 
-        files.Sort(StringComparer.Ordinal);
+        files.Sort((left, right) => StringComparer.Ordinal.Compare(left.RelFromDir, right.RelFromDir));
 
         using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
 
@@ -287,11 +293,8 @@ internal static class SaveAtomicWriter
         BinaryPrimitives.WriteInt32LittleEndian(fileCountBytes, files.Count);
         sha.AppendData(fileCountBytes);
 
-        foreach (var fileAbs in files)
+        foreach (var (relFromDir, fileAbs) in files)
         {
-            var relFromRoot = handle.GetRelativePath(fileAbs);
-            var relFromDir = SavePathLayout.StripPathPrefix(relFromRoot, dirRel);
-
             AppendLengthPrefixed(sha, Encoding.UTF8.GetBytes(relFromDir));
             try
             {
@@ -340,6 +343,7 @@ internal static class SaveAtomicWriter
         var shaRel = handle.PathPolicy.GetPayloadShaFile(currentRel);
         var shaAbs = handle.GetAbsolutePath(shaRel);
         handle.EnsureParentDirectory(shaRel);
-        handle.IoGateway.WriteTree(shaAbs, DataSourceNode.CreateString(hash), true);
+        using var hashNode = DataSourceNode.CreateString(hash);
+        handle.IoGateway.WriteTree(shaAbs, hashNode, true);
     }
 }

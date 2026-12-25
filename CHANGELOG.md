@@ -169,10 +169,14 @@ history. Sample gameplay/balance notes live under `samples/<Demo>/Docs/`.
     checkpoints); enforced exact `..` path-segment checks, case-isolated
     `.bak`/`.tmp` recovery/deletion, stale `extra/` pruning on restore,
     post-commit-aware system-blackboard rollback on write failures, duplicate/blank
-    entity-name rejection in memory scene hosts, and deterministic ordinal
-    background-session ordering.
+    entity-name rejection in memory scene hosts, deterministic ordinal
+    background-session ordering, backslash normalization in `extra/` archive
+    paths, pre-write `CustomMeta` validation before planting
+    `.write_in_progress`, and canonical relative-path sorting for `extra/`
+    side-directory hashes.
   - Hardened codecs, converters, state machines, and console parsing: stripped
-    UTF-8 BOM and emitted deterministic LF endings, rejected duplicate JSON
+    UTF-8 BOM (and rejected leading-BOM `.map` keys on encode) and emitted
+    deterministic LF endings, rejected duplicate JSON
     object keys and explicit `null` collection/map fields, reported 1-based line
     numbers in `.map` parsing, preserved whitespace in data-source I/O suffix
     options, skipped OS metadata and unmigrated legacy level directories during

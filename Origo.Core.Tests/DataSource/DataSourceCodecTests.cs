@@ -229,6 +229,16 @@ public class DataSourceCodecTests
     }
 
     [Fact]
+    public void MapCodec_Encode_LeadingBomKey_Throws()
+    {
+        var codec = TestFactory.CreateMapCodec();
+
+        using var node = DataSourceNode.CreateObject()
+            .Add("\uFEFFname", DataSourceNode.CreateString("value"));
+        Assert.Throws<InvalidOperationException>(() => codec.Encode(node));
+    }
+
+    [Fact]
     public void RawTextCodec_Encode_UnpairedSurrogate_Throws()
     {
         var codec = new RawStringDataSourceCodec();
