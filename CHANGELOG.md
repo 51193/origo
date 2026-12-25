@@ -115,8 +115,13 @@ history. Sample gameplay/balance notes live under `samples/<Demo>/Docs/`.
   hosts, O(1) duplicate-key checks in `DataSourceNode.Add`, lazy child-collection
   allocation in `DataSourceNode`, `PackedScene`
   caching across spawns in `Origo.GodotAdapter`, a single-subscriber fast path
-  for entity data observers, and direct reference extraction with volatile
-  per-type adapter kind caches in generated `TypedData` factories.
+  for entity data observers, direct reference extraction with volatile per-type
+  adapter kind caches and zero-boxing mismatch extraction in generated
+  `TypedData` factories, streaming `IncrementalHash` SHA-256 hashing in
+  `DataSourceNode`, thread-safe cached fallback lookup in
+  `DataSourceConverterRegistry`, symbol-compared incremental extraction in
+  `Origo.SourceGeneration`, and removed the bundled `Microsoft.Bcl.HashCode.dll`
+  analyzer dependency from `Origo.Core.Contracts`.
 
 ### Removed
 

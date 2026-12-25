@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 
 namespace Origo.Core.DataSource;
@@ -9,12 +10,14 @@ namespace Origo.Core.DataSource;
 public sealed class DataSourceConverterRegistry
 {
     private readonly Dictionary<Type, DataSourceConverterBase> _converters = [];
+    private readonly ConcurrentDictionary<Type, DataSourceConverterBase> _fallbackCache = new();
 
     /// <summary>Registers a converter for type <typeparamref name="T" />, replacing any previous registration.</summary>
     public void Register<T>(DataSourceConverter<T> converter)
     {
         ArgumentNullException.ThrowIfNull(converter);
         _converters[typeof(T)] = converter;
+        _fallbackCache.Clear();
     }
 
     /// <summary>Gets the converter registered for type <typeparamref name="T" />.</summary>
@@ -120,9 +123,15 @@ public sealed class DataSourceConverterRegistry
         if (_converters.TryGetValue(type, out var converter))
             return converter;
 
+        if (_fallbackCache.TryGetValue(type, out converter))
+            return converter;
+
         for (var t = type.BaseType; t is not null; t = t.BaseType)
             if (_converters.TryGetValue(t, out converter))
+            {
+                _fallbackCache[type] = converter;
                 return converter;
+            }
 
         DataSourceConverterBase? matchedConverter = null;
         Type? matchedInterface = null;
@@ -144,7 +153,10 @@ public sealed class DataSourceConverterRegistry
         }
 
         if (matchedConverter is not null)
+        {
+            _fallbackCache[type] = matchedConverter;
             return matchedConverter;
+        }
 
         throw new InvalidOperationException(
             $"No DataSourceConverter registered for type '{type.FullName}'.");
