@@ -97,7 +97,7 @@ and related facilities** to understand the collaboration contracts.
 4. **Changelog alignment** — update `CHANGELOG.md` `[Unreleased]` for user-observable changes per §4.
 5. **Documentation** — update affected English docs and run `bash scripts/bash/docs.sh generate` when shell APIs change (§5).
 6. **Commit** — source, tests, Changelog, and docs together.
-7. **Post-commit full CI** — run `bash scripts/bash/ci.sh` (lint-scripts → format → API baseline → test → benchmark → Godot → package consumer smoke). Fix/amend, then rerun.
+7. **Post-commit verification** — choose verification depth based on change scope and confidence: run targeted checks (`bash scripts/bash/check.sh affected`, `scripts/bash/format.sh`, `scripts/bash/api-inventory.sh`, or affected test suites) for routine PRs, or full `bash scripts/bash/ci.sh` (lint-scripts → format → API baseline → test → benchmark → Godot → package consumer smoke) for cross-cutting changes and before cutting a release. Fix/amend, then rerun.
 8. **Commit lint** — run `bash scripts/bash/lint-commits.sh` (repeated by `.githooks/pre-push`).
 
 State any inapplicable step in the commit message. **Partial completion is forbidden.**

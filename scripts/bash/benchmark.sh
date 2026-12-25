@@ -16,9 +16,11 @@
 # (scripts/bash/ci.sh on a developer machine): ops/s depends on CPU frequency scaling
 # and tiered-JIT state, and even allocation counts vary across machines/runtime
 # builds because JIT inlining decisions change per-instruction allocation.
-# GitHub Actions runners are random VMs with fresh machine ids, so on CI the
-# comparison is skipped entirely and the step acts as a smoke test. On the
-# baseline machine, a failed throughput comparison triggers one automatic full
+# GitHub Actions runners are random VMs with fresh machine ids: throughput and
+# non-zero allocation ratios are skipped on a machine mismatch, while
+# deterministic zero-allocation invariants (baseline alloc == 0 B) and missing
+# metric checks are enforced on every machine including CI. On the baseline
+# machine, a failed throughput comparison triggers one automatic full
 # rerun; only a throughput regression that fails both attempts is reported,
 # which filters transient CPU/GC/JIT noise without hiding deterministic
 # regressions. Allocation-only failures fail immediately.
@@ -51,9 +53,9 @@ done
 MACHINE_ID="$(cat /etc/machine-id 2>/dev/null || hostname || echo unknown)"
 
 # Run failure and comparison failure are tracked independently: the python
-# comparison may legitimately pass (e.g. on a non-baseline machine where all
-# gates are skipped) while a benchmark project failed to build or run. A
-# failed benchmark run must never be masked by a passing comparison.
+# comparison may pass on a non-baseline machine (where throughput and non-zero
+# allocation ratios are skipped) while a benchmark project failed to build or
+# run. A failed benchmark run must never be masked by a passing comparison.
 RUN_EXIT_CODE=0
 COMPARE_EXIT_CODE=0
 RUN_LOG="$(mktemp)"
@@ -162,19 +164,18 @@ machine_id = sys.argv[5]
 current = json.load(open(current_path))
 baseline = json.load(open(baseline_path))
 
-# Regression gates only apply on the machine the baseline was captured on.
-# CI runners are random machines: neither throughput (CPU frequency scaling,
-# tiered JIT state) nor allocation (JIT inlining/GC behavior varies per
-# machine and runtime build) is comparable across machines, so every gate is
-# skipped on a machine mismatch. Local runs of scripts/bash/ci.sh on the
-# baseline machine get the full gate.
+# Throughput and non-zero allocation ratio gates only apply on the machine
+# the baseline was captured on (CI runners have fresh machine ids and varying
+# CPU/JIT profiles). Deterministic zero-allocation invariants (baseline == 0 B)
+# and missing-metric checks are enforced on every machine, including CI.
 same_machine = baseline.get("machine_id") == machine_id
 if not same_machine:
     print(f"  Baseline machine '{baseline.get('machine_id')}' != current '{machine_id}':")
-    print("  regression gates SKIPPED (metrics are not comparable across machines);")
-    print("  benchmark run still acts as a smoke test.")
+    print("  throughput and non-zero allocation ratio gates SKIPPED across machines;")
+    print("  zero-allocation invariants (0 B baseline) and missing-metric gates still enforced.")
 
 fails = []
+alloc_regressed_any = False
 throughput_regressed = False
 skipped = 0
 # Metrics present in the baseline but absent from the current run mean a
@@ -193,17 +194,19 @@ for key, cur in sorted(current.items()):
         skipped += 1
         print(f"  NEW metric (no baseline): {key}")
         continue
-    if not same_machine:
-        continue
     if base["alloc"] == 0:
         # A zero baseline with any positive current allocation is a
-        # regression by definition (something now allocates where nothing
-        # did before); the ratio would otherwise collapse to 1.0 and hide it.
-        alloc_regressed = cur["alloc"] > 0
-    else:
-        alloc_regressed = cur["alloc"] / base["alloc"] > 1.0 + alloc_th
-    if alloc_regressed:
-        fails.append(f"  FAIL allocation: {key} {cur['alloc']} B vs baseline {base['alloc']} B")
+        # deterministic regression on every machine (including CI): something
+        # now allocates where nothing did before.
+        if cur["alloc"] > 0:
+            alloc_regressed_any = True
+            fails.append(f"  FAIL allocation: {key} {cur['alloc']} B vs baseline {base['alloc']} B")
+    elif same_machine:
+        if cur["alloc"] / base["alloc"] > 1.0 + alloc_th:
+            alloc_regressed_any = True
+            fails.append(f"  FAIL allocation: {key} {cur['alloc']} B vs baseline {base['alloc']} B")
+    if not same_machine:
+        continue
     kind = key.split("|", 1)[0]
     if kind in THROUGHPUT_GATED_KINDS:
         # A zero throughput baseline is not comparable; keep the metric
@@ -241,7 +244,7 @@ if fails:
     # immediately because allocation counts are deterministic in this suite.
     # A missing metric is deterministic too (the benchmark is gone), so it
     # never enters the throughput retry path.
-    if missing:
+    if missing or alloc_regressed_any:
         sys.exit(1)
     sys.exit(2 if throughput_regressed else 1)
 
