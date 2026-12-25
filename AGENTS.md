@@ -98,7 +98,7 @@ and related facilities** to understand the collaboration contracts.
 5. **Documentation** — update affected English docs and run `bash scripts/bash/docs.sh generate` when shell APIs change (§5).
 6. **Commit** — source, tests, Changelog, and docs together.
 7. **Post-commit verification** — choose verification depth based on change scope and confidence: run targeted checks (`bash scripts/bash/check.sh affected`, `scripts/bash/format.sh`, `scripts/bash/api-inventory.sh`, or affected test suites) for routine PRs, or full `bash scripts/bash/ci.sh` (lint-scripts → format → API baseline → test → benchmark → Godot → package consumer smoke) for cross-cutting changes and before cutting a release. Fix/amend, then rerun.
-8. **Commit lint** — run `bash scripts/bash/lint-commits.sh` (repeated by `.githooks/pre-push`).
+8. **Commit & PR lint** — run `bash scripts/bash/lint-commits.sh` (repeated by `.githooks/pre-push`). When opening a PR, follow the thematic sequential PR cadence and explicit `pr-body-lint` rules (title ≤ 64 chars to leave room for ` (#<number>)`, every prose/bullet body line ≤ 72 chars) in [docs/review-process.md](docs/review-process.md).
 
 State any inapplicable step in the commit message. **Partial completion is forbidden.**
 
