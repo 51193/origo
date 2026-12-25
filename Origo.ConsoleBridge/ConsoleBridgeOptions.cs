@@ -16,12 +16,11 @@ public sealed class ConsoleBridgeOptions
 
     /// <summary>
     ///     The maximum time (milliseconds) a single console output write may
-    ///     block before the connection is considered dead and detached.
-    ///     Output writes run on the game frame thread; a client that stops
-    ///     reading would otherwise fill the TCP send buffer and stall the
-    ///     frame loop indefinitely. Undelivered lines are buffered and
-    ///     replayed to the next connection. Defaults to
-    ///     <see cref="DefaultOutputSendTimeoutMs" />.
+    ///     block on the background writer task before the connection is
+    ///     considered dead and detached. A client that stops reading would
+    ///     otherwise occupy the single connection slot indefinitely.
+    ///     Undelivered lines are buffered and replayed to the next connection.
+    ///     Defaults to <see cref="DefaultOutputSendTimeoutMs" />.
     /// </summary>
     public int OutputSendTimeoutMs { get; set; } = DefaultOutputSendTimeoutMs;
 

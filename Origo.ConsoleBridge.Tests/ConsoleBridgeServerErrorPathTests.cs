@@ -6,6 +6,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
 using System.Threading;
+using System.Threading.Channels;
 using System.Threading.Tasks;
 using Origo.Core.Abstractions.Console;
 using Origo.Core.Runtime.Console;
@@ -386,28 +387,39 @@ public class ConsoleBridgeServerErrorPathTests
     // ── Output-side isolation (regression: RST during Publish crashed the caller) ──
 
     [Fact]
-    public void OnConsoleOutput_BrokenWriter_DoesNotThrowToCaller()
+    public async Task OnConsoleOutput_BrokenWriter_DoesNotThrowToCaller()
     {
         var logger = new TestLogger();
         var server = new ConsoleBridgeServer(new ConsoleInputBuffer(), new ConsoleOutputChannel(), logger: logger);
 
         // Simulate a connection whose client stream died (RST) while the
-        // handler thread is still inside its read loop: the writer targets
-        // a stream whose writes always throw.
-        var brokenWriter = new StreamWriter(new ThrowingWriteStream()) { AutoFlush = true };
+        // background writer loop drains published lines onto a broken stream.
+        using var brokenWriter = new StreamWriter(new ThrowingWriteStream()) { AutoFlush = true };
+        using var dummyClient = new TcpClient();
+        var signal = Channel.CreateBounded<byte>(new BoundedChannelOptions(1)
+        {
+            SingleReader = true,
+            SingleWriter = false,
+            FullMode = BoundedChannelFullMode.DropWrite
+        });
 
-        var writerField = typeof(ConsoleBridgeServer)
-            .GetField("_writer", BindingFlags.NonPublic | BindingFlags.Instance)!;
-        writerField.SetValue(server, brokenWriter);
+        var signalField = typeof(ConsoleBridgeServer)
+            .GetField("_outputSignal", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        signalField.SetValue(server, signal);
 
-        var onOutputField = typeof(ConsoleBridgeServer)
+        var onOutputMethod = typeof(ConsoleBridgeServer)
             .GetMethod("OnConsoleOutput", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var writeLoopMethod = typeof(ConsoleBridgeServer)
+            .GetMethod("WriteLoopAsync", BindingFlags.NonPublic | BindingFlags.Instance)!;
+
+        var writeTask = (Task)writeLoopMethod.Invoke(
+            server, [brokenWriter, dummyClient, signal, CancellationToken.None])!;
 
         for (var i = 0; i < 5; i++)
         {
             try
             {
-                onOutputField.Invoke(server, ["burst_line_" + i]);
+                onOutputMethod.Invoke(server, ["burst_line_" + i]);
             }
             catch (TargetInvocationException ex)
             {
@@ -415,8 +427,10 @@ public class ConsoleBridgeServerErrorPathTests
             }
         }
 
-        Assert.Null(writerField.GetValue(server));
-        Assert.Contains(logger.Warnings,
+        await writeTask.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.Null(signalField.GetValue(server));
+        Assert.Contains(logger.SnapshotWarnings(),
             w => w.Contains(nameof(ConsoleBridgeServer)) && w.Contains("write"));
     }
 
@@ -430,18 +444,18 @@ public class ConsoleBridgeServerErrorPathTests
         server.Start();
         var port = server.ActualPort;
 
-        // Connect but keep the client open: the handler accepts and blocks in
-        // its read loop holding the writer. Wait until it is inside the
-        // connection (writer non-null) — a fixed sleep could race the accept
-        // and leave the publish buffering without ever touching the client.
+        // Connect but keep the client open: the handler accepts and publishes
+        // the live wake signal once backlog replay finishes. Wait until it is
+        // live (_outputSignal non-null) so the publish exercises the active
+        // connection path.
         using (var client = new TcpClient())
         {
             client.Connect(IPAddress.Loopback, port);
 
-            var writerField = typeof(ConsoleBridgeServer)
-                .GetField("_writer", BindingFlags.NonPublic | BindingFlags.Instance)!;
+            var signalField = typeof(ConsoleBridgeServer)
+                .GetField("_outputSignal", BindingFlags.NonPublic | BindingFlags.Instance)!;
             Assert.True(ConsoleBridgeTestInfrastructure.SpinUntil(
-                () => writerField.GetValue(server) is not null,
+                () => signalField.GetValue(server) is not null,
                 ConsoleBridgeTestInfrastructure.CommandTimeoutMs),
                 "Server should have accepted the connection before publish.");
 
