@@ -384,6 +384,71 @@ public class ConsoleBridgeServerErrorPathTests
         server.Dispose();
     }
 
+    [Theory]
+    [InlineData(SocketError.ConnectionReset, true)]
+    [InlineData(SocketError.ConnectionAborted, true)]
+    [InlineData(SocketError.OperationAborted, false)]
+    [InlineData(SocketError.InvalidArgument, false)]
+    public void IsTransientPeerAcceptError_DistinguishesPeerResetFromListenerFault(
+        SocketError error, bool expectedTransient)
+    {
+        var method = typeof(ConsoleBridgeServer)
+            .GetMethod("IsTransientPeerAcceptError", BindingFlags.NonPublic | BindingFlags.Static)!;
+
+        var result = (bool)method.Invoke(null, [new SocketException((int)error)])!;
+        Assert.Equal(expectedTransient, result);
+    }
+
+    [Fact]
+    public void IsTransientPeerAcceptError_ReturnsFalseForNonSocketException()
+    {
+        var method = typeof(ConsoleBridgeServer)
+            .GetMethod("IsTransientPeerAcceptError", BindingFlags.NonPublic | BindingFlags.Static)!;
+
+        var result = (bool)method.Invoke(null, [new InvalidOperationException("listener fault")])!;
+        Assert.False(result);
+    }
+
+    [Fact]
+    public async Task AcceptLoop_RapidPeerResetBurst_KeepsListenerAliveForNextClient()
+    {
+        var logger = new TestLogger();
+        var input = new ConsoleInputBuffer();
+        var output = new ConsoleOutputChannel();
+        var server = new ConsoleBridgeServer(
+            input,
+            output,
+            new ConsoleBridgeOptions { Port = 0 },
+            logger);
+        server.Start();
+        var port = server.ActualPort;
+        try
+        {
+            for (var i = 0; i < 12; i++)
+            {
+                using var client = new TcpClient();
+                await client.ConnectAsync(IPAddress.Loopback, port, TestContext.Current.CancellationToken);
+                client.Client.Close(0);
+            }
+
+            Assert.Equal(port, server.ActualPort);
+            Assert.Empty(logger.Errors);
+
+            using var survivor = new TcpClient();
+            await survivor.ConnectAsync(IPAddress.Loopback, port, TestContext.Current.CancellationToken);
+            using var writer = new StreamWriter(survivor.GetStream()) { AutoFlush = true };
+            await writer.WriteLineAsync("after_rst_burst");
+
+            Assert.True(ConsoleBridgeTestInfrastructure.SpinUntil(
+                () => input.TryDequeueCommand(out var line) && line == "after_rst_burst",
+                ConsoleBridgeTestInfrastructure.CommandTimeoutMs));
+        }
+        finally
+        {
+            server.Dispose();
+        }
+    }
+
     // ── Output-side isolation (regression: RST during Publish crashed the caller) ──
 
     [Fact]

@@ -269,7 +269,9 @@ history. Sample gameplay/balance notes live under `samples/<Demo>/Docs/`.
     used UTF-8 without BOM, stripped RFC 854 Telnet IAC negotiation bytes on
     input, replayed backlog without blocking publishers (re-queuing unsent lines
     in FIFO order, checking cancellation per line, and disconnecting slow
-    clients on replay-budget abort), cleared pending output on dispose, and
+    clients on replay-budget abort), treated pre-accept peer
+    `ConnectionReset`/`ConnectionAborted` errors as warnings instead of
+    stopping the listener, cleared pending output on dispose, and
     reset `ActualPort` on rollback/dispose.
   - Fixed Godot entity dual-identity so strategies and scene hosts share the
     same entity identity, guarded adapter console command handlers against

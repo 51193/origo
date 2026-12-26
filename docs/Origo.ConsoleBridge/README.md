@@ -83,7 +83,7 @@ The `OnConsoleOutput` callback remains a synchronous `Action<string>` (keeping `
 
 ### Exception propagation strategy (fail-fast)
 
-`ConsoleBridgeServer` does not swallow I/O exceptions for silent degradation, but distinguishes fault levels: connection-level exceptions (client disconnect, read I/O errors) are isolated and logged as `Warning` (with the full stack trace) before the server continues accepting; a non-cancellation system-level socket error in the accept loop is logged as `Error` and stops the listener (to be restarted by the host process); `Dispose` checks the accept task state and logs an `Error` instead of swallowing a fault. A failed `Start` (e.g. port in use) rolls back its internal state, so the same instance can be retried once the cause is resolved.
+`ConsoleBridgeServer` does not swallow I/O exceptions for silent degradation, but distinguishes fault levels: connection-level exceptions (client disconnect, read I/O errors, and pre-accept peer resets/aborts such as Windows `ConnectionReset`/`ConnectionAborted`) are isolated and logged as `Warning` before the server continues accepting; a non-cancellation system-level socket error in the accept loop is logged as `Error` and stops the listener (to be restarted by the host process); `Dispose` checks the accept task state and logs an `Error` instead of swallowing a fault. A failed `Start` (e.g. port in use) rolls back its internal state, so the same instance can be retried once the cause is resolved.
 
 ### Output buffer overflow
 
