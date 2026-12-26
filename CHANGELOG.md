@@ -151,6 +151,11 @@ history. Sample gameplay/balance notes live under `samples/<Demo>/Docs/`.
     and `-`, must not be dot-only or end with `.`, and must not end with
     reserved `.tmp` / `.bak` suffixes; legacy mixed-case or trailing-period
     directories fail fast on load with actionable rename instructions.
+- **BREAKING: Godot upgraded to 4.8.0**:
+  - `Origo.GodotAdapter` now builds against `Godot.NET.Sdk/4.8.0` and ships a
+    `GodotSharp` 4.8.0 dependency (with `.NET 10` SDK `10.0.405`). Downstream
+    Godot projects must upgrade their `Godot.NET.Sdk` pin and Godot mono
+    runtime to `4.8.0` (`4.8-stable`).
 - **Performance**: Added O(1) entity name indices across memory and Godot scene
   hosts, O(1) duplicate-key checks in `DataSourceNode.Add`, lazy child-collection
   allocation in `DataSourceNode`, `PackedScene`

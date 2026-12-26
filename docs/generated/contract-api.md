@@ -1084,10 +1084,6 @@ public class Origo.GodotAdapter.Bootstrap.OrigoAutoHost : Godot.Node
 protected Origo.Core.Abstractions.FileSystem.IPathResolver SharedPathResolver { get; }
 protected Origo.Core.DataSource.IDataSourceIoGateway SharedDataSourceIo { get; }
 protected Origo.Core.DataSource.IFileMetaAccess SharedMetaAccess { get; }
-protected override bool GetGodotClassPropertyValue(in Godot.NativeInterop.godot_string_name name, out Godot.NativeInterop.godot_variant value)
-protected override bool HasGodotClassMethod(in Godot.NativeInterop.godot_string_name method)
-protected override bool InvokeGodotClassMethod(in Godot.NativeInterop.godot_string_name method, Godot.NativeInterop.NativeVariantPtrArgs args, out Godot.NativeInterop.godot_variant ret)
-protected override bool SetGodotClassPropertyValue(in Godot.NativeInterop.godot_string_name name, in Godot.NativeInterop.godot_variant value)
 protected override void RestoreGodotObjectData(Godot.Bridge.GodotSerializationInfo info)
 protected override void SaveGodotObjectData(Godot.Bridge.GodotSerializationInfo info)
 protected virtual void ConfigureStartupRegistry(Origo.Core.Serialization.TypeStringMapping typeMapping, Origo.Core.DataSource.DataSourceConverterRegistry converterRegistry)
@@ -1099,6 +1095,16 @@ public OrigoAutoHost()
 public override void _Process(double delta)
 public override void _Ready()
 public string SystemBlackboardSaveRoot { get; set; }
+```
+
+### `Origo.GodotAdapter.Bootstrap.OrigoAutoHost.GodotInternal`
+
+```csharp
+protected internal static class Origo.GodotAdapter.Bootstrap.OrigoAutoHost.GodotInternal
+public static void GetGodotClassTrampolines(Godot.Bridge.TrampolineCollectors collectors, Godot.Bridge.TrampolineCollectionOptions options)
+public static void GetGodotMethodTrampolines(Godot.Bridge.MethodTrampolineCollector collector)
+public static void GetGodotPropertyTrampolines(Godot.Bridge.PropertyTrampolineCollector collector)
+public static void GetGodotRaiseSignalTrampolines(Godot.Bridge.RaiseSignalTrampolineCollector collector)
 ```
 
 ### `Origo.GodotAdapter.Bootstrap.OrigoAutoHost.MethodName`
@@ -1133,10 +1139,6 @@ public SignalName()
 
 ```csharp
 public class Origo.GodotAdapter.Bootstrap.OrigoDefaultEntry : Origo.GodotAdapter.Bootstrap.OrigoAutoHost
-protected override bool GetGodotClassPropertyValue(in Godot.NativeInterop.godot_string_name name, out Godot.NativeInterop.godot_variant value)
-protected override bool HasGodotClassMethod(in Godot.NativeInterop.godot_string_name method)
-protected override bool InvokeGodotClassMethod(in Godot.NativeInterop.godot_string_name method, Godot.NativeInterop.NativeVariantPtrArgs args, out Godot.NativeInterop.godot_variant ret)
-protected override bool SetGodotClassPropertyValue(in Godot.NativeInterop.godot_string_name name, in Godot.NativeInterop.godot_variant value)
 protected override void RestoreGodotObjectData(Godot.Bridge.GodotSerializationInfo info)
 protected override void SaveGodotObjectData(Godot.Bridge.GodotSerializationInfo info)
 protected virtual System.Collections.Generic.IEnumerable<System.Reflection.Assembly> GetAdditionalDiscoveryAssemblies()
@@ -1154,6 +1156,16 @@ public string InitialSaveRootPath { get; set; }
 public string SaveRootPath { get; set; }
 public string SceneAliasMapPath { get; set; }
 public string SndTemplateMapPath { get; set; }
+```
+
+### `Origo.GodotAdapter.Bootstrap.OrigoDefaultEntry.GodotInternal`
+
+```csharp
+protected internal static class Origo.GodotAdapter.Bootstrap.OrigoDefaultEntry.GodotInternal
+public static void GetGodotClassTrampolines(Godot.Bridge.TrampolineCollectors collectors, Godot.Bridge.TrampolineCollectionOptions options)
+public static void GetGodotMethodTrampolines(Godot.Bridge.MethodTrampolineCollector collector)
+public static void GetGodotPropertyTrampolines(Godot.Bridge.PropertyTrampolineCollector collector)
+public static void GetGodotRaiseSignalTrampolines(Godot.Bridge.RaiseSignalTrampolineCollector collector)
 ```
 
 ### `Origo.GodotAdapter.Bootstrap.OrigoDefaultEntry.MethodName`

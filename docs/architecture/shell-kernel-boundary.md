@@ -159,7 +159,7 @@ backward-compatibility shims or deprecation layers are maintained:
   versions so restore cannot silently combine mismatched packages, and the
   kernel implementation assembly inside `Origo.Core` exports no public types.
 - **SDK pairing**: Origo targets .NET 10 (pinned by `global.json`) and
-  `Godot.NET.Sdk` 4.7.2.
+  `Godot.NET.Sdk` 4.8.0.
 
 ## Kernel-shell port rules
 

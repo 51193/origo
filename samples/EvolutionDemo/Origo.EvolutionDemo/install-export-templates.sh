@@ -6,7 +6,8 @@ ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 cd "$ROOT"
 
 VERSION="$(bash scripts/bash/download-godot.sh --print-version)"
-TEMPLATE_VERSION="${VERSION}.stable.mono"
+RELEASE_VERSION="${VERSION%.0}"
+TEMPLATE_VERSION="${RELEASE_VERSION}.stable.mono"
 TEMPLATE_DIR="${HOME}/.local/share/godot/export_templates/${TEMPLATE_VERSION}"
 if [[ -f "${TEMPLATE_DIR}/linux_release.x86_64" \
     && -f "${TEMPLATE_DIR}/windows_release_x86_64.exe" \
@@ -15,7 +16,7 @@ if [[ -f "${TEMPLATE_DIR}/linux_release.x86_64" \
     exit 0
 fi
 
-ARCHIVE="Godot_v${VERSION}-stable_mono_export_templates.tpz"
+ARCHIVE="Godot_v${RELEASE_VERSION}-stable_mono_export_templates.tpz"
 CHECKSUMS="${ROOT}/samples/EvolutionDemo/Origo.EvolutionDemo/export-templates.sha512"
 if [[ ! -f "$CHECKSUMS" ]]; then
     echo "ERROR: missing pinned export-template checksums: $CHECKSUMS" >&2
@@ -31,7 +32,7 @@ if ! command -v sha512sum >/dev/null 2>&1 && ! command -v shasum >/dev/null 2>&1
     echo "ERROR: sha512sum or shasum is required to verify export templates." >&2
     exit 1
 fi
-URL="https://github.com/godotengine/godot-builds/releases/download/${VERSION}-stable/${ARCHIVE}"
+URL="https://github.com/godotengine/godot-builds/releases/download/${RELEASE_VERSION}-stable/${ARCHIVE}"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 echo "Downloading Godot mono export templates: ${URL}"

@@ -10,7 +10,7 @@ cd "$ROOT"
 CSPROJ="$ROOT/Origo.GodotAdapter/Origo.GodotAdapter.csproj"
 GODOT_CACHE_DIR="$ROOT/.godot_binary"
 
-# Print the Godot.NET.Sdk version pinned in a csproj, e.g. "4.7.2".
+# Print the Godot.NET.Sdk version pinned in a csproj, e.g. "4.8.0".
 # This is the only pin parser in the repository: the integration-test and
 # package-consumer projects ask this script for the adapter (authority) version
 # through --print-version instead of repeating the sed, so the pins cannot be
@@ -45,6 +45,9 @@ if [[ "${1:-}" == "--print-version" ]]; then
 fi
 
 VERSION=$(godot_sdk_version "$CSPROJ")
+# Godot omits the trailing ".0" from release tags and archive names for
+# minor releases (e.g. Godot.NET.Sdk 4.8.0 -> release 4.8-stable).
+RELEASE_VERSION="${VERSION%.0}"
 
 echo "Godot.NET.Sdk version: $VERSION" >&2
 
@@ -62,7 +65,15 @@ case "$(uname -s)" in
         fi
         ;;
     Darwin)
-        PLATFORM="macos.universal"
+        ARCH=$(uname -m)
+        if [[ "$ARCH" == "arm64" ]]; then
+            PLATFORM="macos.arm64"
+        elif [[ "$ARCH" == "x86_64" ]]; then
+            PLATFORM="macos.x86_64"
+        else
+            echo "ERROR: Unsupported macOS architecture: $ARCH" >&2
+            exit 1
+        fi
         ;;
     CYGWIN*|MINGW*|MSYS*)
         PLATFORM="win64"
@@ -73,8 +84,8 @@ case "$(uname -s)" in
         ;;
 esac
 
-ARCHIVE="Godot_v${VERSION}-stable_mono_${PLATFORM}.zip"
-DOWNLOAD_URL="https://github.com/godotengine/godot-builds/releases/download/${VERSION}-stable/${ARCHIVE}"
+ARCHIVE="Godot_v${RELEASE_VERSION}-stable_mono_${PLATFORM}.zip"
+DOWNLOAD_URL="https://github.com/godotengine/godot-builds/releases/download/${RELEASE_VERSION}-stable/${ARCHIVE}"
 EXTRACT_DIR="${GODOT_CACHE_DIR}/${VERSION}"
 
 find_godot_binary() {
