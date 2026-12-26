@@ -106,13 +106,6 @@ internal static class HostConstruction
             consoleInput,
             consoleOutputChannel);
     }
-
-    /// <summary>Creates the SND context over services constructed by this helper.</summary>
-    internal static SndContext CreateContext(SndContextParameters parameters)
-    {
-        ArgumentNullException.ThrowIfNull(parameters);
-        return new SndContext(parameters);
-    }
 }
 
 /// <summary>Kernel services created once per host construction.</summary>

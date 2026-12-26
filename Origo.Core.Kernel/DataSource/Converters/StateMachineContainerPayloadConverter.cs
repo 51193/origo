@@ -13,7 +13,7 @@ internal sealed class StateMachineContainerPayloadConverter
             throw new InvalidOperationException(
                 $"State machine payload must be a JSON object ({{ \"machines\": [...] }}), but found {node.Kind}.");
 
-        if (!node.TryGetValue("machines", out var machinesNode) || machinesNode is null || machinesNode.IsNull)
+        if (!node.TryGetValue("machines", out var machinesNode) || machinesNode.IsNull)
             throw new InvalidOperationException(
                 "State machine payload is missing the required 'machines' array.");
 
@@ -33,17 +33,17 @@ internal sealed class StateMachineContainerPayloadConverter
             // The identity fields are always written by the framework; a
             // payload missing them is corrupt and must fail the strict read
             // instead of silently producing empty-key state machine entries.
-            if (!element.TryGetValue("key", out var keyNode) || keyNode is null || keyNode.IsNull)
+            if (!element.TryGetValue("key", out var keyNode) || keyNode.IsNull)
                 throw new InvalidOperationException(
                     "State machine payload entry is missing the required 'key' string.");
             entry.Key = keyNode.AsString();
 
-            if (!element.TryGetValue("pushIndex", out var pushNode) || pushNode is null || pushNode.IsNull)
+            if (!element.TryGetValue("pushIndex", out var pushNode) || pushNode.IsNull)
                 throw new InvalidOperationException(
                     "State machine payload entry is missing the required 'pushIndex' string.");
             entry.PushIndex = pushNode.AsString();
 
-            if (!element.TryGetValue("popIndex", out var popNode) || popNode is null || popNode.IsNull)
+            if (!element.TryGetValue("popIndex", out var popNode) || popNode.IsNull)
                 throw new InvalidOperationException(
                     "State machine payload entry is missing the required 'popIndex' string.");
             entry.PopIndex = popNode.AsString();

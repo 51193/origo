@@ -25,8 +25,8 @@ internal sealed class SndMappings
     /// <summary>JSON key for entity display name in meta list shorthand entries.</summary>
     private const string _sndNameField = "sndName";
 
-    private readonly Dictionary<string, string> _sceneAliases = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, string> _templatePaths = new(StringComparer.Ordinal);
+    private Dictionary<string, string> _sceneAliases = new(StringComparer.Ordinal);
+    private Dictionary<string, string> _templatePaths = new(StringComparer.Ordinal);
     private SndTemplateResolver? _templateResolver;
 
     /// <summary>
@@ -43,21 +43,7 @@ internal sealed class SndMappings
         if (string.IsNullOrWhiteSpace(mapFilePath))
             throw new ArgumentException("Scene alias map file path cannot be null or whitespace.", nameof(mapFilePath));
 
-        using var node = dataSourceIo.ReadTree(mapFilePath);
-        var loaded = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var key in node.Keys)
-        {
-            var valueNode = node[key];
-            if (valueNode.IsNull)
-                throw new InvalidOperationException(
-                    $"Scene alias map '{mapFilePath}' has a null value for key '{key}'; " +
-                    "remove the key or give it a string value.");
-            loaded[key] = valueNode.AsString();
-        }
-
-        _sceneAliases.Clear();
-        foreach (var (key, value) in loaded)
-            _sceneAliases[key] = value;
+        _sceneAliases = ReadStringMap(dataSourceIo, mapFilePath, "Scene alias map");
         logger.Log(LogLevel.Info, nameof(SndMappings),
             new LogMessageBuilder().AddContext("filePath", mapFilePath)
                 .Build($"Loaded {_sceneAliases.Count} scene resource aliases."));
@@ -101,6 +87,23 @@ internal sealed class SndMappings
             throw new ArgumentException("Snd template alias map file path cannot be null or whitespace.",
                 nameof(mapFilePath));
 
+        var loaded = ReadStringMap(dataSourceIo, mapFilePath, "Template alias map");
+
+        var sndMetaConverter = registry.Get<SndMetaData>();
+        var resolver = new SndTemplateResolver(dataSourceIo, sndMetaConverter, loaded);
+
+        _templatePaths = loaded;
+        _templateResolver = resolver;
+        logger.Log(LogLevel.Info, nameof(SndMappings),
+            new LogMessageBuilder().AddContext("filePath", mapFilePath)
+                .Build($"Loaded {_templatePaths.Count} Snd templates."));
+    }
+
+    private static Dictionary<string, string> ReadStringMap(
+        IDataSourceIoGateway dataSourceIo,
+        string mapFilePath,
+        string mapKind)
+    {
         using var node = dataSourceIo.ReadTree(mapFilePath);
         var loaded = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var key in node.Keys)
@@ -108,21 +111,12 @@ internal sealed class SndMappings
             var valueNode = node[key];
             if (valueNode.IsNull)
                 throw new InvalidOperationException(
-                    $"Template alias map '{mapFilePath}' has a null value for key '{key}'; " +
+                    $"{mapKind} '{mapFilePath}' has a null value for key '{key}'; " +
                     "remove the key or give it a string value.");
             loaded[key] = valueNode.AsString();
         }
 
-        var sndMetaConverter = registry.Get<SndMetaData>();
-        var resolver = new SndTemplateResolver(dataSourceIo, sndMetaConverter, loaded);
-
-        _templatePaths.Clear();
-        foreach (var (key, value) in loaded)
-            _templatePaths[key] = value;
-        _templateResolver = resolver;
-        logger.Log(LogLevel.Info, nameof(SndMappings),
-            new LogMessageBuilder().AddContext("filePath", mapFilePath)
-                .Build($"Loaded {_templatePaths.Count} Snd templates."));
+        return loaded;
     }
 
     /// <summary>Checks whether a template with the given alias is currently loaded.</summary>
@@ -182,13 +176,14 @@ internal sealed class SndMappings
         var sndMetaConverter = registry.Get<SndMetaData>();
 
         foreach (var item in root.Elements)
-            if (item.Kind == DataSourceNodeKind.Map && item.ContainsKey(_templateKeyField))
+            if (item.Kind == DataSourceNodeKind.Map
+                && item.TryGetValue(_templateKeyField, out var templateKeyNode))
             {
-                var templateKey = item[_templateKeyField].AsString();
+                var templateKey = templateKeyNode.AsString();
                 if (string.IsNullOrWhiteSpace(templateKey))
                     throw new InvalidOperationException($"Config entry has an empty '{_templateKeyField}'.");
 
-                var sndName = item.TryGetValue(_sndNameField, out var sndNameNode) && sndNameNode is not null
+                var sndName = item.TryGetValue(_sndNameField, out var sndNameNode)
                     ? sndNameNode.AsString()
                     : string.Empty;
 

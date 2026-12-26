@@ -159,28 +159,14 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
         foreach (var ctorArg in attr.ConstructorArguments)
         {
             ct.ThrowIfCancellationRequested();
-            if (ctorArg.IsNull)
+            if (ctorArg.IsNull || (ctorArg.Kind == TypedConstantKind.Array && ctorArg.Values.IsDefault))
             {
-                if (!hasNullElement)
-                {
-                    hasNullElement = true;
-                    firstNullElementLocation = attrLocation;
-                }
+                hasNullElement = true;
                 continue;
             }
 
             if (ctorArg.Kind == TypedConstantKind.Array)
             {
-                if (ctorArg.Values.IsDefault)
-                {
-                    if (!hasNullElement)
-                    {
-                        hasNullElement = true;
-                        firstNullElementLocation = attrLocation;
-                    }
-                    continue;
-                }
-
                 foreach (var element in ctorArg.Values)
                 {
                     ct.ThrowIfCancellationRequested();
@@ -194,14 +180,16 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
                             continue;
                         result.Add(CreateTypeInfo(typeSymbol, assignedKind, attrLocation));
                     }
-                    else if (!hasNullElement)
+                    else
                     {
                         hasNullElement = true;
-                        firstNullElementLocation = attrLocation;
                     }
                 }
             }
         }
+
+        if (hasNullElement)
+            firstNullElementLocation = attrLocation;
 
         return result;
     }
@@ -243,7 +231,7 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
 
     private static InlineTypeInfo CreateTypeInfo(ITypeSymbol typeSymbol, int rawKind, LocationInfo? location)
     {
-        var kindName = GenerateKindName(typeSymbol);
+        var kindName = SanitizeKindName(typeSymbol.Name);
         var clrName = typeSymbol.ToDisplayString(_emittedTypeFormat);
         var displayName = typeSymbol.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
 
@@ -255,22 +243,26 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
             ClrTypeName = clrName,
             DisplayName = displayName,
             IsReferenceType = typeSymbol.IsReferenceType,
-            IsRefLikeType = typeSymbol.IsRefLikeType,
-            IsStatic = typeSymbol is INamedTypeSymbol { IsStatic: true },
-            IsUnboundGenericType = typeSymbol is INamedTypeSymbol { IsUnboundGenericType: true },
-            IsNullableValueType = typeSymbol is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T },
-            IsVoid = typeSymbol.SpecialType == SpecialType.System_Void,
-            IsTypedReference = typeSymbol.SpecialType == SpecialType.System_TypedReference,
+            IsUnsupported = typeSymbol.SpecialType is SpecialType.System_Void or SpecialType.System_TypedReference
+                || typeSymbol.IsRefLikeType
+                || typeSymbol is INamedTypeSymbol
+                {
+                    IsStatic: true
+                } or INamedTypeSymbol
+                {
+                    IsUnboundGenericType: true
+                } or INamedTypeSymbol
+                {
+                    OriginalDefinition.SpecialType: SpecialType.System_Nullable_T
+                },
             SpecialType = typeSymbol.SpecialType,
             FitsInline = IsInlineCandidate(typeSymbol),
             Location = location
         };
     }
 
-    private static bool IsInlineCandidate(ITypeSymbol type)
-    {
-        if (type.IsReferenceType) return false;
-        return type.SpecialType switch
+    private static bool IsInlineCandidate(ITypeSymbol type) =>
+        type.SpecialType switch
         {
             SpecialType.System_Byte
                 or SpecialType.System_SByte
@@ -286,29 +278,6 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
                 or SpecialType.System_Char => true,
             _ => false
         };
-    }
-
-    private static string GenerateKindName(ITypeSymbol type)
-    {
-        var full = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-        return full switch
-        {
-            "global::System.Byte" => "Byte",
-            "global::System.SByte" => "SByte",
-            "global::System.Int16" => "Int16",
-            "global::System.UInt16" => "UInt16",
-            "global::System.Int32" => "Int32",
-            "global::System.UInt32" => "UInt32",
-            "global::System.Int64" => "Int64",
-            "global::System.UInt64" => "UInt64",
-            "global::System.Single" => "Single",
-            "global::System.Double" => "Double",
-            "global::System.Boolean" => "Boolean",
-            "global::System.Char" => "Char",
-            "global::System.String" => "String",
-            _ => SanitizeKindName(type.Name)
-        };
-    }
 
     private static string SanitizeKindName(string name) =>
         name.Replace(".", "_").Replace("<", "").Replace(">", "").Replace("?", "").Replace("[]", "Array");
@@ -378,7 +347,7 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
 
         foreach (var t in allTypes)
         {
-            if (IsUnsupportedGeneratedType(t))
+            if (t.IsUnsupported)
             {
                 diagnostics.Add(Diagnostic.Create(
                     _unsupportedAdapterType, t.Location?.ToLocation() ?? Location.None, t.DisplayName));
@@ -418,14 +387,6 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
 
         return valid;
     }
-
-    private static bool IsUnsupportedGeneratedType(InlineTypeInfo type) =>
-        type.IsVoid
-        || type.IsTypedReference
-        || type.IsRefLikeType
-        || type.IsStatic
-        || type.IsUnboundGenericType
-        || type.IsNullableValueType;
 
     private static List<InlineTypeInfo> RejectKindCollisions(
         List<InlineTypeInfo> types, List<Diagnostic> diagnostics)
@@ -494,19 +455,16 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
         const string reservedNullKindName = "Null";
         const string reservedKindMapClassName = "KindMap";
         const string reservedMaxHomeKindName = "MaxHomeKind";
-        var firstTypeByKindName = new Dictionary<string, InlineTypeInfo>(StringComparer.Ordinal);
+        var seenKindNames = new HashSet<string>(StringComparer.Ordinal);
         var collidingKindNames = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (var t in types)
         {
-            if (t.KindIndex is null) continue;
             if (string.Equals(t.KindIndex, reservedNullKindName, StringComparison.Ordinal)
                 || string.Equals(t.KindIndex, reservedKindMapClassName, StringComparison.Ordinal)
                 || string.Equals(t.KindIndex, reservedMaxHomeKindName, StringComparison.Ordinal)
-                || firstTypeByKindName.ContainsKey(t.KindIndex))
+                || !seenKindNames.Add(t.KindIndex))
                 collidingKindNames.Add(t.KindIndex);
-            else
-                firstTypeByKindName[t.KindIndex] = t;
         }
 
         foreach (var kindName in collidingKindNames)
@@ -549,7 +507,7 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
         var result = new List<InlineTypeInfo>();
         foreach (var t in types)
         {
-            if (t.KindIndex is not null && collidingKindNames.Contains(t.KindIndex)) continue;
+            if (collidingKindNames.Contains(t.KindIndex)) continue;
             result.Add(t);
         }
 
@@ -600,12 +558,6 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
 
         foreach (var t in types)
         {
-            if (t.KindIndex is null)
-            {
-                result.Add(t);
-                continue;
-            }
-
             if (!SyntaxFacts.IsValidIdentifier(t.KindIndex)
                 || SyntaxFacts.GetKeywordKind(t.KindIndex) != SyntaxKind.None)
             {
@@ -767,12 +719,7 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
                         || !string.Equals(tx.ClrTypeName, ty.ClrTypeName, StringComparison.Ordinal)
                         || !string.Equals(tx.DisplayName, ty.DisplayName, StringComparison.Ordinal)
                         || tx.IsReferenceType != ty.IsReferenceType
-                        || tx.IsRefLikeType != ty.IsRefLikeType
-                        || tx.IsStatic != ty.IsStatic
-                        || tx.IsUnboundGenericType != ty.IsUnboundGenericType
-                        || tx.IsNullableValueType != ty.IsNullableValueType
-                        || tx.IsVoid != ty.IsVoid
-                        || tx.IsTypedReference != ty.IsTypedReference
+                        || tx.IsUnsupported != ty.IsUnsupported
                         || tx.SpecialType != ty.SpecialType
                         || tx.FitsInline != ty.FitsInline
                         || (compareLocations && !Equals(tx.Location, ty.Location)))
@@ -808,12 +755,7 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
                     hash.Add(t.ClrTypeName);
                     hash.Add(t.DisplayName);
                     hash.Add(t.IsReferenceType);
-                    hash.Add(t.IsRefLikeType);
-                    hash.Add(t.IsStatic);
-                    hash.Add(t.IsUnboundGenericType);
-                    hash.Add(t.IsNullableValueType);
-                    hash.Add(t.IsVoid);
-                    hash.Add(t.IsTypedReference);
+                    hash.Add(t.IsUnsupported);
                     hash.Add(t.SpecialType);
                     hash.Add(t.FitsInline);
                     if (compareLocations)
@@ -833,18 +775,13 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
 
     private sealed record InlineTypeInfo
     {
-        public string? KindIndex { get; set; }
+        public string KindIndex { get; set; } = string.Empty;
         public int RawKind { get; set; }
         public byte KindValue { get; set; }
         public string ClrTypeName { get; set; } = string.Empty;
         public string DisplayName { get; set; } = string.Empty;
         public bool IsReferenceType { get; set; }
-        public bool IsRefLikeType { get; set; }
-        public bool IsStatic { get; set; }
-        public bool IsUnboundGenericType { get; set; }
-        public bool IsNullableValueType { get; set; }
-        public bool IsVoid { get; set; }
-        public bool IsTypedReference { get; set; }
+        public bool IsUnsupported { get; set; }
         public SpecialType SpecialType { get; set; }
         public bool FitsInline { get; set; }
         public LocationInfo? Location { get; set; }
@@ -887,23 +824,7 @@ public sealed partial class TypedDataGenerator : IIncrementalGenerator
             };
 
         /// <summary>Expression converting a boxed <c>value</c> operand to inline bits.</summary>
-        public static string FromObject(InlineTypeInfo t) =>
-            t.SpecialType switch
-            {
-                SpecialType.System_Single => "BitConverter.SingleToInt32Bits((float)value)",
-                SpecialType.System_Double => "BitConverter.DoubleToInt64Bits((double)value)",
-                SpecialType.System_Boolean => "(bool)value ? 1 : 0",
-                SpecialType.System_Byte => "(long)(byte)value",
-                SpecialType.System_SByte => "(long)(sbyte)value",
-                SpecialType.System_Int16 => "(long)(short)value",
-                SpecialType.System_UInt16 => "(long)(ushort)value",
-                SpecialType.System_Int32 => "(long)(int)value",
-                SpecialType.System_UInt32 => "unchecked((long)(uint)value)",
-                SpecialType.System_Int64 => "(long)value",
-                SpecialType.System_UInt64 => "unchecked((long)(ulong)value)",
-                SpecialType.System_Char => "(long)(char)value",
-                _ => "(long)value"
-            };
+        public static string FromObject(InlineTypeInfo t) => Pack(t, $"({t.ClrTypeName})value");
 
         /// <summary>Expression reinterpreting a generic <c>value</c> as the target local type.</summary>
         public static string FactoryExtractExpr(InlineTypeInfo t) =>

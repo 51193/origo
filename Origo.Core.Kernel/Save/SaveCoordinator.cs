@@ -44,16 +44,13 @@ internal sealed class SaveCoordinator
         _progressRuntime = progressRuntime;
     }
 
-    private SaveMetaBuildContext BuildSaveMetaContext(string saveId)
-    {
-        var fgSession = RequireForegroundSession();
-        return new SaveMetaBuildContext(
+    private SaveMetaBuildContext BuildSaveMetaContext(string saveId, ISessionRun fgSession) =>
+        new(
             saveId,
             fgSession.LevelId,
             _progressBlackboard,
             fgSession.SessionBlackboard,
             ((SessionRun)fgSession).ReadOnlySceneAccess);
-    }
 
     internal SaveGamePayload BuildSavePayload(
         string newSaveId,
@@ -91,7 +88,7 @@ internal sealed class SaveCoordinator
         // Serialize background sessions before the progress payload: a
         // background BeforeSave hook's progress blackboard writes must be
         // captured by the progress serialization below.
-        Dictionary<string, LevelPayload>? bgPayloads = null;
+        IReadOnlyDictionary<string, LevelPayload>? bgPayloads = null;
         SaveGamePayload? payload = null;
         DataSourceNode? progressSmNode = null;
         DataSourceNode? sessionSmNode = null;
@@ -99,8 +96,7 @@ internal sealed class SaveCoordinator
         {
             try
             {
-                bgPayloads = new Dictionary<string, LevelPayload>(
-                    _sessionManager.SerializeBackgroundSessions(), StringComparer.Ordinal);
+                bgPayloads = _sessionManager.SerializeBackgroundSessions();
             }
             catch
             {
@@ -123,7 +119,7 @@ internal sealed class SaveCoordinator
             IReadOnlyDictionary<string, string>? mergedMeta = null;
             if (contributors is not null)
             {
-                var metaContext = BuildSaveMetaContext(newSaveId);
+                var metaContext = BuildSaveMetaContext(newSaveId, fgSession);
                 mergedMeta = SaveMetaMerger.Merge(contributors, in metaContext);
             }
 
@@ -239,7 +235,7 @@ internal sealed class SaveCoordinator
     private static void AppendBackgroundPayloads(
         SaveGamePayload payload,
         IReadOnlyList<KeyValuePair<string, ISessionRun>> bgSessions,
-        Dictionary<string, LevelPayload> bgPayloads)
+        IReadOnlyDictionary<string, LevelPayload> bgPayloads)
     {
         foreach (var kvp in bgSessions)
         {
@@ -249,14 +245,12 @@ internal sealed class SaveCoordinator
                     "session snapshot and payload serialization. Destroy sessions only through " +
                     "the session manager, and do not mutate sessions during a save.");
 
-            if (payload.Levels.ContainsKey(kvp.Value.LevelId))
+            if (!payload.Levels.TryAdd(kvp.Value.LevelId, bgPayload))
                 throw new InvalidOperationException(
                     $"Cannot persist background session '{kvp.Key}': " +
                     $"levelId '{kvp.Value.LevelId}' is already present in the save payload " +
                     "(another session already manages this level). " +
                     "Destroy the conflicting session or use a different levelId.");
-
-            payload.Levels[kvp.Value.LevelId] = bgPayload;
         }
     }
 }

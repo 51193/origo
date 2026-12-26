@@ -123,59 +123,26 @@ public sealed class SndMetaFluentBuilder
     }
 
     /// <summary>Sets an <see cref="int" /> data value under the given key.</summary>
-    public SndMetaFluentBuilder SetInt(string key, int value)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        EnsureDataMetaData();
-        _meta.DataMetaData!.Pairs[key] = (TypedData)value;
-        return this;
-    }
+    public SndMetaFluentBuilder SetInt(string key, int value) => SetTypedData(key, (TypedData)value);
 
     /// <summary>Sets a <see cref="float" /> data value under the given key.</summary>
-    public SndMetaFluentBuilder SetFloat(string key, float value)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        EnsureDataMetaData();
-        _meta.DataMetaData!.Pairs[key] = (TypedData)value;
-        return this;
-    }
+    public SndMetaFluentBuilder SetFloat(string key, float value) => SetTypedData(key, (TypedData)value);
 
     /// <summary>Sets a <see cref="double" /> data value under the given key.</summary>
-    public SndMetaFluentBuilder SetDouble(string key, double value)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        EnsureDataMetaData();
-        _meta.DataMetaData!.Pairs[key] = (TypedData)value;
-        return this;
-    }
+    public SndMetaFluentBuilder SetDouble(string key, double value) => SetTypedData(key, (TypedData)value);
 
     /// <summary>Sets a <see cref="long" /> data value under the given key.</summary>
-    public SndMetaFluentBuilder SetLong(string key, long value)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        EnsureDataMetaData();
-        _meta.DataMetaData!.Pairs[key] = (TypedData)value;
-        return this;
-    }
+    public SndMetaFluentBuilder SetLong(string key, long value) => SetTypedData(key, (TypedData)value);
 
     /// <summary>Sets a <see cref="bool" /> data value under the given key.</summary>
-    public SndMetaFluentBuilder SetBool(string key, bool value)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        EnsureDataMetaData();
-        _meta.DataMetaData!.Pairs[key] = (TypedData)value;
-        return this;
-    }
+    public SndMetaFluentBuilder SetBool(string key, bool value) => SetTypedData(key, (TypedData)value);
 
     /// <summary>Sets a <see cref="string" /> data value under the given key.</summary>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="value" /> is null.</exception>
     public SndMetaFluentBuilder SetString(string key, string value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        EnsureDataMetaData();
-        _meta.DataMetaData!.Pairs[key] = new TypedData(TypedData.KindMap.String, 0, value);
-        return this;
+        return SetTypedData(key, new TypedData(TypedData.KindMap.String, 0, value));
     }
 
     /// <summary>Sets a raw <see cref="byte" /> array data value under the given key.</summary>
@@ -183,10 +150,7 @@ public sealed class SndMetaFluentBuilder
     public SndMetaFluentBuilder SetBytes(string key, byte[] value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        EnsureDataMetaData();
-        _meta.DataMetaData!.Pairs[key] = TypedData.From(value);
-        return this;
+        return SetTypedData(key, TypedData.From(value));
     }
 
     /// <summary>
@@ -199,12 +163,7 @@ public sealed class SndMetaFluentBuilder
     public SndMetaFluentBuilder SetData<T>(string key, T value)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        if (value is null)
-            throw new ArgumentNullException(nameof(value));
-        var typed = TypedData.From(value);
-        EnsureDataMetaData();
-        _meta.DataMetaData!.Pairs[key] = typed;
-        return this;
+        return SetTypedData(key, TypedData.From(value));
     }
 
     /// <summary>Returns the fully-built <see cref="SndMetaData" />.</summary>
@@ -227,5 +186,10 @@ public sealed class SndMetaFluentBuilder
         };
     }
 
-    private void EnsureDataMetaData() => _meta.DataMetaData ??= new DataMetaData();
+    private SndMetaFluentBuilder SetTypedData(string key, TypedData value)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        (_meta.DataMetaData ??= new DataMetaData()).Pairs[key] = value;
+        return this;
+    }
 }

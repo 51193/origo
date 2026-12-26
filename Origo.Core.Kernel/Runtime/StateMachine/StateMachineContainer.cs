@@ -68,10 +68,9 @@ internal sealed class StateMachineContainer : IStateMachineContainer
     public void Remove(string machineKey)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(machineKey);
-        if (!_machines.TryGetValue(machineKey, out var sm))
+        if (!_machines.Remove(machineKey, out var sm))
             throw new InvalidOperationException(
                 $"State machine '{machineKey}' does not exist in the container.");
-        _machines.Remove(machineKey);
         _machineOrder.Remove(machineKey);
         sm.Dispose();
     }
@@ -84,24 +83,11 @@ internal sealed class StateMachineContainer : IStateMachineContainer
     /// </summary>
     public void Clear()
     {
-        List<Exception>? failures = null;
-        foreach (var sm in _machines.Values)
-        {
-            try
-            {
-                sm.Dispose();
-            }
-            catch (Exception ex)
-            {
-                failures ??= [];
-                failures.Add(ex);
-            }
-        }
-
+        var oldMachines = _machines.Values.ToArray();
         _machines.Clear();
         _machineOrder.Clear();
 
-        ThrowDisposeFailures(failures);
+        ThrowDisposeFailures(DisposeMachines(oldMachines));
     }
 
     /// <summary>Executes <see cref="StackStateMachine.FlushAfterLoad" /> for all state machines in insertion order after loading.</summary>
@@ -287,7 +273,6 @@ internal sealed class StateMachineContainer : IStateMachineContainer
     {
         var newOrder = new List<string>(payload.Machines.Count);
         var newMachines = new Dictionary<string, StackStateMachine>(payload.Machines.Count, StringComparer.Ordinal);
-        var seen = new HashSet<string>(StringComparer.Ordinal);
 
         try
         {
@@ -297,7 +282,7 @@ internal sealed class StateMachineContainer : IStateMachineContainer
                     throw new InvalidOperationException("StateMachineEntry cannot be null.");
                 if (string.IsNullOrWhiteSpace(entry.Key))
                     throw new InvalidOperationException("StateMachineEntry key is required.");
-                if (!seen.Add(entry.Key))
+                if (newMachines.ContainsKey(entry.Key))
                     throw new InvalidOperationException($"Duplicate state machine key '{entry.Key}' in payload.");
                 if (string.IsNullOrWhiteSpace(entry.PushIndex))
                     throw new InvalidOperationException($"StateMachineEntry '{entry.Key}' missing push index.");
@@ -340,7 +325,7 @@ internal sealed class StateMachineContainer : IStateMachineContainer
         List<string> newOrder,
         Dictionary<string, StackStateMachine> newMachines)
     {
-        var oldMachines = new Dictionary<string, StackStateMachine>(_machines, StringComparer.Ordinal);
+        var oldMachines = _machines.Values.ToArray();
         _machines.Clear();
         _machineOrder.Clear();
 
@@ -350,8 +335,13 @@ internal sealed class StateMachineContainer : IStateMachineContainer
             _machines[key] = newMachines[key];
         }
 
+        ThrowDisposeFailures(DisposeMachines(oldMachines));
+    }
+
+    private static List<Exception>? DisposeMachines(IEnumerable<StackStateMachine> machines)
+    {
         List<Exception>? failures = null;
-        foreach (var sm in oldMachines.Values)
+        foreach (var sm in machines)
         {
             try
             {
@@ -364,7 +354,7 @@ internal sealed class StateMachineContainer : IStateMachineContainer
             }
         }
 
-        ThrowDisposeFailures(failures);
+        return failures;
     }
 
     private static void ThrowDisposeFailures(List<Exception>? failures)

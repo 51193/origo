@@ -84,15 +84,12 @@ internal sealed partial class ProgressRun
                 foreach (var descriptor in topology)
                     MountSessionFromDescriptor(payload, descriptor);
 
-                _ = _owner._sessionManager.ForegroundSession
-                         ?? throw new InvalidOperationException("No active foreground session after topology restore.");
-
                 // Re-solidify the topology from the live session set. The
                 // foreground mount is finalized before background sessions are
                 // mounted, so the intermediate value would otherwise be
                 // foreground-only; the blackboard must always hold the complete,
                 // recoverable snapshot of the current runtime state.
-                WriteForegroundTopology(_owner.RequireForegroundSession().LevelId);
+                WriteForegroundTopology();
                 _owner.EnsureActiveLevelInvariant();
 
                 // Replay progress-level stacks exactly once, after the payload has
@@ -104,7 +101,7 @@ internal sealed partial class ProgressRun
                 // Progress-level OnPushAfterLoad hooks can write progress blackboard
                 // keys; SessionTopology is framework-owned, so reassert the live
                 // topology after those hooks so a hook cannot poison the next save.
-                WriteForegroundTopology(_owner.RequireForegroundSession().LevelId);
+                WriteForegroundTopology();
                 _owner.EnsureActiveLevelInvariant();
             }
             catch (Exception ex)
@@ -239,7 +236,7 @@ internal sealed partial class ProgressRun
                     _owner._sessionManager.CreateBackgroundSession(backgroundKey, oldLevelId, syncProcess: true);
                     createdBackground = true;
                     _owner._sessionManager.LoadSessionFromPayload(backgroundKey, oldPayload);
-                    WriteForegroundTopology(newLevelId);
+                    WriteForegroundTopology();
                 }
                 catch
                 {
@@ -267,7 +264,7 @@ internal sealed partial class ProgressRun
                     {
                         if (_owner._sessionManager.ForegroundSession is not null)
                         {
-                            WriteForegroundTopology(newLevelId);
+                            WriteForegroundTopology();
                             _owner._sessionManager.NotifyForegroundReady();
                         }
                     }
@@ -343,9 +340,9 @@ internal sealed partial class ProgressRun
             // writing back a stale entry pointing to the destroyed background.
             if (destroyedTargetKey is not null
                 && !_owner._sessionManager.Contains(destroyedTargetKey)
-                && _owner._sessionManager.ForegroundSession is { } liveForeground)
+                && _owner._sessionManager.ForegroundSession is not null)
             {
-                WriteForegroundTopology(liveForeground.LevelId);
+                WriteForegroundTopology();
                 return;
             }
 
@@ -364,7 +361,7 @@ internal sealed partial class ProgressRun
             context?.BeginSwitchTeardown();
             try
             {
-                ResetForeground(true);
+                ResetForeground();
             }
             finally
             {
@@ -462,7 +459,7 @@ internal sealed partial class ProgressRun
                 _owner._sessionManager.ClearAdapterScene();
 
             var session = _owner._sessionManager.CreateForegroundFromPayload(levelId, levelPayload, announce: false);
-            return FinalizeForegroundMount(levelId, session, writeTopology, announce);
+            return FinalizeForegroundMount(session, writeTopology, announce);
         }
 
         private ISessionRun MountEmptyForeground(string levelId, bool writeTopology, bool announce)
@@ -474,26 +471,22 @@ internal sealed partial class ProgressRun
                 _owner._sessionManager.ClearAdapterScene();
 
             var session = _owner._sessionManager.CreateForegroundSession(levelId, announce: false);
-            return FinalizeForegroundMount(levelId, session, writeTopology, announce);
+            return FinalizeForegroundMount(session, writeTopology, announce);
         }
 
         private ISessionRun FinalizeForegroundMount(
-            string levelId, ISessionRun session, bool writeTopology, bool announce)
+            ISessionRun session, bool writeTopology, bool announce)
         {
             if (writeTopology)
-                WriteForegroundTopology(levelId);
+                WriteForegroundTopology();
             if (announce)
                 _owner._sessionManager.NotifyForegroundReady();
             return session;
         }
 
-        private void WriteForegroundTopology(string levelId)
-        {
-            ValidateLevelId(levelId, nameof(levelId), "Level id cannot be null or whitespace.");
-
+        private void WriteForegroundTopology() =>
             _owner.ProgressBlackboard.SetValue(WellKnownKeys.SessionTopology,
                 SessionTopologyCodec.Join(_owner.BuildSessionTopology()));
-        }
 
         private void FlushStateMachinesAfterSceneReady() =>
             // Only the progress-level container is flushed here. The
@@ -503,7 +496,7 @@ internal sealed partial class ProgressRun
             // again would re-fire OnPushAfterLoad on every payload load.
             _owner.ProgressScope.StateMachines.FlushAllAfterLoad();
 
-        private void ResetForeground(bool clearScene)
+        private void ResetForeground()
         {
             // Destroy first: SessionRun.Dispose is the single orchestrated
             // teardown path for the old foreground (BeforeQuit hooks, observer
@@ -515,8 +508,7 @@ internal sealed partial class ProgressRun
             // host regardless; ClearAdapterScene below covers the case where
             // no foreground session existed at all.
             _owner._sessionManager.DestroyForeground();
-            if (clearScene)
-                _owner._sessionManager.ClearAdapterScene();
+            _owner._sessionManager.ClearAdapterScene();
         }
 
         private static void ValidateLevelId(string levelId, string paramName, string message)
@@ -562,46 +554,20 @@ internal sealed partial class ProgressRun
             SaveGamePayload payload,
             SessionTopologyCodec.SessionDescriptor descriptor)
         {
+            var levelPayload = payload.Levels[descriptor.LevelId];
             if (string.Equals(descriptor.Key, ISessionManager.ForegroundKey, StringComparison.Ordinal))
             {
                 // The topology was deserialized from the progress payload and is
                 // already complete; the foreground mount must not overwrite it
                 // before background sessions have mounted. The full topology is
                 // re-solidified once after the mount loop in LoadFromPayload.
-                if (payload.Levels.TryGetValue(descriptor.LevelId, out var fgPayload))
-                {
-                    MountForegroundFromPayload(descriptor.LevelId, fgPayload, writeTopology: false, announce: false);
-                }
-                else
-                {
-                    // A topology that references a foreground level with no
-                    // payload is inconsistent save data, matching the background
-                    // path: silently mounting an empty foreground would lose the
-                    // level's state on the next save.
-                    throw new InvalidOperationException(
-                        $"Missing level '{descriptor.LevelId}' for the foreground session. " +
-                        "The save topology is inconsistent and cannot be recovered.");
-                }
-
+                MountForegroundFromPayload(descriptor.LevelId, levelPayload, writeTopology: false, announce: false);
                 return;
             }
 
             _owner._sessionManager.CreateBackgroundSession(
                 descriptor.Key, descriptor.LevelId, descriptor.SyncProcess);
-            if (payload.Levels.TryGetValue(descriptor.LevelId, out var bgPayload))
-            {
-                _owner._sessionManager.LoadSessionFromPayload(descriptor.Key, bgPayload);
-            }
-            else
-            {
-                // A topology that references a background level with no
-                // payload is inconsistent save data (the foreground path fails
-                // the same way at the disk layer). Mounting an empty session
-                // would silently lose the level's state on the next save.
-                throw new InvalidOperationException(
-                    $"Missing level '{descriptor.LevelId}' for background session '{descriptor.Key}'. " +
-                    "The save topology is inconsistent and cannot be recovered.");
-            }
+            _owner._sessionManager.LoadSessionFromPayload(descriptor.Key, levelPayload);
         }
 
         private static List<SessionTopologyCodec.SessionDescriptor> ParseSessionTopology(Blackboard.Blackboard blackboard)

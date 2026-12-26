@@ -152,7 +152,7 @@ internal partial class GodotSndManager
     {
         if (_collection.Count == 0)
             return;
-        _collection.ProcessAll(delta, _runtimeDepsBound ? SharedWorld.StrategyPool.GetLifecyclePhases() : null);
+        _collection.ProcessAll(delta, SharedWorld.StrategyPool.GetLifecyclePhases());
     }
 
     /// <inheritdoc/>

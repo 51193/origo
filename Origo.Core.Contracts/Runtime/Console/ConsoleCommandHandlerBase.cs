@@ -38,15 +38,11 @@ public abstract class ConsoleCommandHandlerBase : IConsoleCommandHandler
         ArgumentNullException.ThrowIfNull(invocation);
         ArgumentNullException.ThrowIfNull(outputChannel);
 
-        if (!AllowNamedArgs && invocation.NamedArgs.Count > 0)
-        {
-            errorMessage = $"{ConsoleMessages.InvalidArgumentCount} {HelpText}";
-            return false;
-        }
-
         var count = invocation.PositionalArgs.Count;
 
-        if (count < MinPositionalArgs || (MaxPositionalArgs >= 0 && count > MaxPositionalArgs))
+        if ((!AllowNamedArgs && invocation.NamedArgs.Count > 0)
+            || count < MinPositionalArgs
+            || (MaxPositionalArgs >= 0 && count > MaxPositionalArgs))
         {
             errorMessage = $"{ConsoleMessages.InvalidArgumentCount} {HelpText}";
             return false;

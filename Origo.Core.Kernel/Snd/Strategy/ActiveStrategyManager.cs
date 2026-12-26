@@ -51,8 +51,7 @@ internal sealed class ActiveStrategyManager
             throw new ArgumentException("Strategy index cannot be null or whitespace.", nameof(index));
         if (_active.ContainsKey(index))
             throw new InvalidOperationException($"Active strategy '{index}' is already attached.");
-        if (!TryAcquire(index))
-            throw new InvalidOperationException($"Strategy '{index}' is not an ActiveStrategyBase.");
+        AcquireOrThrow(index);
     }
 
     /// <summary>
@@ -88,19 +87,6 @@ internal sealed class ActiveStrategyManager
         foreach (var index in _active.Keys)
             _pool.ReleaseStrategy(index);
         _active.Clear();
-    }
-
-    private bool TryAcquire(string index)
-    {
-        var strategy = _pool.GetStrategy<BaseStrategy>(index);
-        if (strategy is ActiveStrategyBase active)
-        {
-            _active[index] = active;
-            return true;
-        }
-
-        _pool.ReleaseStrategy(index);
-        return false;
     }
 
     private void AcquireOrThrow(string index)

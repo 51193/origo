@@ -117,7 +117,7 @@ internal sealed class SndWorld : ISndWorldAccess
             return false;
         }
 
-        metaData = CloneMetaData(resolved);
+        metaData = resolved.DeepClone();
         return true;
     }
 
@@ -126,17 +126,7 @@ internal sealed class SndWorld : ISndWorldAccess
     ///     deep clone so callers may freely mutate the returned metadata
     ///     without polluting the template cache.
     /// </summary>
-    public SndMetaData ResolveTemplate(string templateAlias) => CloneMetaData(Mappings.ResolveTemplate(templateAlias));
-
-    /// <summary>
-    ///     Creates a deep copy of SND metadata. Used by template resolution
-    ///     so callers can mutate the returned metadata freely.
-    /// </summary>
-    public static SndMetaData CloneMetaData(SndMetaData meta)
-    {
-        ArgumentNullException.ThrowIfNull(meta);
-        return meta.DeepClone();
-    }
+    public SndMetaData ResolveTemplate(string templateAlias) => Mappings.ResolveTemplate(templateAlias).DeepClone();
 
     /// <summary>Loads scene alias mappings from the given map file.</summary>
     internal void LoadSceneAliases(string mapFilePath, ILogger logger) =>
@@ -174,11 +164,8 @@ internal sealed class SndWorld : ISndWorldAccess
         SndHookContexts contexts,
         ILogger logger,
         ObserverTopology observerTopology,
-        Origo.Core.Abstractions.Entity.ISndEntity? selfFacade = null)
-    {
-        ArgumentNullException.ThrowIfNull(logger);
-        return new SndEntity(nodeFactory, StrategyPool, Mappings.ResolveSceneAlias, contexts, logger, observerTopology, selfFacade);
-    }
+        Origo.Core.Abstractions.Entity.ISndEntity? selfFacade = null) =>
+        new(nodeFactory, StrategyPool, Mappings.ResolveSceneAlias, contexts, logger, observerTopology, selfFacade);
 
     /// <summary>Serializes a single entity metadata into a data source node.</summary>
     public DataSourceNode WriteMetaNode(SndMetaData meta) => ConverterRegistry.Write(meta);

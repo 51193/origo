@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using Origo.Core;
-using Origo.Core.Kernel.Ports;
 using Origo.Core.Snd;
 using Origo.GodotAdapter.Console;
 
@@ -69,8 +68,8 @@ public partial class OrigoDefaultEntry
 
     private void RegisterConsoleCommandHandlers()
     {
-        RegisterConsoleCommandHandler(new PressButtonCommandHandler(Runtime));
-        RegisterConsoleCommandHandler(new TreeDebugCommandHandler(Runtime));
-        RegisterConsoleCommandHandler(new CameraViewCommandHandler(Runtime));
+        Runtime.RegisterConsoleCommandHandler(new PressButtonCommandHandler(Runtime));
+        Runtime.RegisterConsoleCommandHandler(new TreeDebugCommandHandler(Runtime));
+        Runtime.RegisterConsoleCommandHandler(new CameraViewCommandHandler(Runtime));
     }
 }

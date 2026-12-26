@@ -33,12 +33,6 @@ internal static class ConsoleCommandParser
         if (!TryTokenize(line, out var tokens, out error))
             return false;
 
-        if (tokens.Count == 0)
-        {
-            error = "Empty command.";
-            return false;
-        }
-
         var command = tokens[0].Text;
         if (string.IsNullOrWhiteSpace(command))
         {
@@ -90,14 +84,12 @@ internal static class ConsoleCommandParser
 
             var key = t[..eq];
             var value = t[(eq + 1)..];
-            if (named.ContainsKey(key))
+            if (!named.TryAdd(key, value))
             {
                 invocation = null;
                 error = $"Duplicate named argument '{key}'. Each argument may be specified only once.";
                 return false;
             }
-
-            named[key] = value;
         }
 
         invocation = new CommandInvocation

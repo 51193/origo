@@ -9,10 +9,6 @@ Core triggers basic node behavior (visibility, freeing) through `INodeHandle`
 and creates node instances through `INodeFactory`; neither exposes concrete
 engine node types.
 
-The node container interface `INodeHost` is a Core-internal orchestration
-contract and remains in
-[Origo.Core.Kernel/Abstractions/Node](../../../Origo.Core.Kernel/Abstractions/Node/README.md).
-
 ## Design Decisions
 
 ### Why INodeHandle does not expose native node objects

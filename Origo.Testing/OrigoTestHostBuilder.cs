@@ -281,8 +281,7 @@ public sealed class OrigoTestHostBuilder
         try
         {
             testHost.Bootstrap();
-            if (initialFrames > 0)
-                testHost.DriveFrames(initialFrames, frameDelta);
+            testHost.DriveFrames(initialFrames, frameDelta);
             return testHost;
         }
         catch
@@ -322,7 +321,7 @@ public sealed class OrigoTestHostBuilder
             }
             else
             {
-                fileSystem.SeedFile(registration.ScenePath, registration.RawJson ?? "[]");
+                fileSystem.SeedFile(registration.ScenePath, registration.RawJson!);
             }
 
             var entry = DataSourceNode.CreateObject()

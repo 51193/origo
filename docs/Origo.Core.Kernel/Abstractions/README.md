@@ -11,7 +11,6 @@ Kernel-internal implementation contracts used by the runtime, SND, and adapter b
 | Sub-Module | Capability | Details |
 |-----------|-----------|---------|
 | [Entity](Entity/README.md) | Internal SND entity lifecycle contract | `IEntityLifecycle` (internal); public entity role interfaces live in Contracts |
-| [Node](Node/README.md) | Internal node container contract | `INodeHost` (internal); `INodeFactory` / `INodeHandle` live in Contracts |
 | [Scene](Scene/README.md) | Internal SND scene orchestration contracts | `ISndSceneAccess` / `ISndSceneHost` / `IOwningSessionBindable` (internal); the read-only contract lives in Contracts |
 
 > Public entity, session, scene, state-machine, SND companion, and leaf contracts
@@ -48,7 +47,7 @@ IStateMachine ⟷ IStateMachineContext ⟷ IStateMachineContainer
 - **Interface Segregation**: Large interfaces are split into small interfaces; consumers depend only on what they need (e.g., a strategy depends only on `ISndDataAccess`, not `ISndNodeAccess`)
 - **Platform-agnostic**: All interfaces use only `System.*` types (`object` replaces `Godot.Node`)
 - **public whitelist**: Do not expose interfaces preemptively for "maybe useful in the future"; every public interface must have a clear cross-assembly consumer
-- **internal implementation interfaces**: e.g., `INodeHost` is internal, used only within Core
+- **internal implementation interfaces**: e.g., `IEntityLifecycle` and `ISndSceneHost` are internal, used only within Core and adapter bridges
 
 ## This Layer's Files
 

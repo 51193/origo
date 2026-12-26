@@ -175,14 +175,11 @@ internal sealed class SndStrategyPool
     {
         foreach (var (index, count) in _refCounts)
         {
-            if (count > 0)
-            {
-                _logger.Log(LogLevel.Warning, nameof(SndStrategyPool),
-                    new LogMessageBuilder()
-                        .AddContext("strategyIndex", index)
-                        .AddContext("refCount", count)
-                        .Build("Strategy leak detected — non-zero reference count at teardown."));
-            }
+            _logger.Log(LogLevel.Warning, nameof(SndStrategyPool),
+                new LogMessageBuilder()
+                    .AddContext("strategyIndex", index)
+                    .AddContext("refCount", count)
+                    .Build("Strategy leak detected — non-zero reference count at teardown."));
         }
     }
 

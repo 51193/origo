@@ -148,38 +148,10 @@ internal static class SaveStorageFacade
         if (!handle.MetaAccess.DirectoryExists(handle.SaveRootPath))
             return;
 
-        var realRel = handle.PathPolicy.GetSaveDirectory(saveId);
-        var realAbs = handle.GetAbsolutePath(realRel);
-        if (handle.MetaAccess.DirectoryExists(realAbs))
-            return;
-
         handle.PathPolicy.EnumerateInterruptedSnapshots(
             handle.MetaAccess, handle.SaveRootPath).TryGetValue(saveId, out var policyBackupRel);
 
-        var candidates = FindMatchingBackupCandidates(handle, saveId, policyBackupRel);
-        (string BackupRel, SnapshotInspection Inspection)? legacyCandidate = null;
-
-        foreach (var backupRel in candidates)
-        {
-            var backupAbs = handle.GetAbsolutePath(backupRel);
-            if (!handle.MetaAccess.DirectoryExists(backupAbs))
-                continue;
-
-            var inspection = InspectSnapshot(handle, backupRel);
-            if (inspection.Completeness == SnapshotCompleteness.Complete)
-            {
-                handle.MetaAccess.Rename(backupAbs, realAbs);
-                return;
-            }
-
-            if (inspection.Completeness == SnapshotCompleteness.InvalidLevelDirectories && legacyCandidate is null)
-                legacyCandidate = (backupRel, inspection);
-        }
-
-        if (legacyCandidate is { } legacy)
-            throw SavePayloadReader.CreateLegacyLevelDirectoryException(
-                $"the interrupted backup '{legacy.BackupRel}' of save '{saveId}'",
-                legacy.Inspection.InvalidLevelDirectories);
+        RecoverInterruptedSnapshotCore(handle, saveId, policyBackupRel, throwOnLegacyLevelDirectories: true);
     }
 
     /// <summary>
@@ -190,25 +162,44 @@ internal static class SaveStorageFacade
     private static void RecoverInterruptedSnapshot(
         SaveFileHandle handle,
         string saveId,
-        string backupRel)
+        string backupRel) =>
+        RecoverInterruptedSnapshotCore(handle, saveId, backupRel, throwOnLegacyLevelDirectories: false);
+
+    private static void RecoverInterruptedSnapshotCore(
+        SaveFileHandle handle,
+        string saveId,
+        string? policyBackupRel,
+        bool throwOnLegacyLevelDirectories)
     {
         var realRel = handle.PathPolicy.GetSaveDirectory(saveId);
         var realAbs = handle.GetAbsolutePath(realRel);
         if (handle.MetaAccess.DirectoryExists(realAbs))
             return;
 
-        foreach (var candidateRel in FindMatchingBackupCandidates(handle, saveId, backupRel))
+        (string BackupRel, SnapshotInspection Inspection)? legacyCandidate = null;
+        foreach (var candidateRel in FindMatchingBackupCandidates(handle, saveId, policyBackupRel))
         {
             var backupAbs = handle.GetAbsolutePath(candidateRel);
             if (!handle.MetaAccess.DirectoryExists(backupAbs))
                 continue;
 
-            if (InspectSnapshot(handle, candidateRel).Completeness == SnapshotCompleteness.Complete)
+            var inspection = InspectSnapshot(handle, candidateRel);
+            if (inspection.Completeness == SnapshotCompleteness.Complete)
             {
                 handle.MetaAccess.Rename(backupAbs, realAbs);
                 return;
             }
+
+            if (throwOnLegacyLevelDirectories
+                && inspection.Completeness == SnapshotCompleteness.InvalidLevelDirectories
+                && legacyCandidate is null)
+                legacyCandidate = (candidateRel, inspection);
         }
+
+        if (legacyCandidate is { } legacy)
+            throw SavePayloadReader.CreateLegacyLevelDirectoryException(
+                $"the interrupted backup '{legacy.BackupRel}' of save '{saveId}'",
+                legacy.Inspection.InvalidLevelDirectories);
     }
 
     private static bool HasSnapshotRootFiles(SaveFileHandle handle, string snapshotRel)
@@ -343,8 +334,7 @@ internal static class SaveStorageFacade
             var saveRel = handle.PathPolicy.GetSaveDirectory(id);
             var metaRel = handle.PathPolicy.GetCustomMetaFile(saveRel);
             var metaAbs = handle.GetAbsolutePath(metaRel);
-            var rawMeta = SavePayloadReader.ReadOptionalStringMap(handle, metaAbs) ??
-                          new Dictionary<string, string>();
+            var rawMeta = SavePayloadReader.ReadOptionalStringMap(handle, metaAbs);
 
             // Framework-reserved keys (the origo. namespace, e.g. the format
             // version) are internal bookkeeping and are not display metadata.
@@ -465,6 +455,7 @@ internal static class SaveStorageFacade
         Action? onWriteStarted = null)
     {
         wroteToCurrent = false;
+        ArgumentNullException.ThrowIfNull(handle);
         ArgumentNullException.ThrowIfNull(logger);
         ValidateWriteTargetAndPayload(payload, newSaveId);
 
@@ -501,18 +492,6 @@ internal static class SaveStorageFacade
                 .SetElapsedMs(watch.Elapsed.TotalMilliseconds)
                 .Build($"Save payload written and snapshotted for '{newSaveId}'."));
     }
-
-    public static void WriteLevelPayloadOnly(
-        SaveFileHandle handle,
-        string baseDirectoryRel,
-        LevelPayload levelPayload,
-        bool overwrite = true) => SavePayloadWriter.WriteLevelPayloadOnly(handle, baseDirectoryRel, levelPayload, overwrite);
-
-    public static SaveGamePayload ReadSavePayloadFromCurrent(
-        SaveFileHandle handle,
-        string saveId,
-        string activeLevelId,
-        ILogger? logger = null) => SavePayloadReader.ReadFromCurrent(handle, saveId, activeLevelId, logger);
 
     public static SaveGamePayload ReadSavePayloadFromSnapshot(
         SaveFileHandle handle,
@@ -620,33 +599,6 @@ internal static class SaveStorageFacade
                 .SetElapsedMs(watch.Elapsed.TotalMilliseconds)
                 .Build($"Snapshot completed from current/ to save '{newSaveId}'."));
     }
-
-    /// <summary>
-    ///     Copy a subdirectory from a save snapshot into the corresponding
-    ///     location under current/. Silently returns if the source
-    ///     directory does not exist.
-    /// </summary>
-    public static void CopyDirectoryFromSnapshot(
-        SaveFileHandle handle,
-        string saveId,
-        string relativeDirName) =>
-        CopyDirectoryFromSnapshot(handle, saveId, relativeDirName, handle);
-
-    /// <summary>
-    ///     Copy a subdirectory from a snapshot owned by
-    ///     <paramref name="sourceHandle" /> into the current/ directory owned
-    ///     by <paramref name="destinationHandle" />. The two handles may use
-    ///     different roots and path policies; source-relative paths are
-    ///     computed with the source handle and destination paths with the
-    ///     destination handle. Silently returns when the source directory
-    ///     does not exist.
-    /// </summary>
-    public static void CopyDirectoryFromSnapshot(
-        SaveFileHandle sourceHandle,
-        string saveId,
-        string relativeDirName,
-        SaveFileHandle destinationHandle) =>
-        CopyDirectoryFromSnapshot(sourceHandle, saveId, relativeDirName, destinationHandle, relativeDirName);
 
     /// <summary>
     ///     Copy a source-relative subdirectory from a snapshot into a

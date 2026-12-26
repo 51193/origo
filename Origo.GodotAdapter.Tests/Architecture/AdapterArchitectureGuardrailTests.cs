@@ -183,35 +183,26 @@ public class CommandHandlerBaseVisibilityTests
 public class GodotSndEntityLifecycleVisibilityTests
 {
     [Fact]
-    public void GodotSndEntity_LifecycleMethods_ShouldBeInternal()
+    public void GodotSndEntity_LifecycleMethods_ShouldNotBePublic()
     {
         var type = typeof(GodotSndEntity);
-        var lifecycleMethods = new[]
-        {
-            nameof(GodotSndEntity.ProcessSnd)
-        };
+        Assert.Null(type.GetMethod("ProcessSnd", BindingFlags.Instance | BindingFlags.Public));
 
-        foreach (var methodName in lifecycleMethods)
-        {
-            var method = type.GetMethod(methodName,
-                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-            Assert.NotNull(method);
-            Assert.False(method!.IsPublic,
-                $"GodotSndEntity.{methodName} must be internal: lifecycle orchestration is driven " +
-                "by Core (ISessionRun / SndEntityFactory), not through adapter node casts.");
-        }
+        var explicitImpl = type.GetMethod(
+            "Origo.GodotAdapter.Snd.ISndEntityFacade.ProcessSnd",
+            BindingFlags.Instance | BindingFlags.NonPublic);
+        Assert.NotNull(explicitImpl);
     }
 
     [Fact]
-    public void GodotSndEntity_GetNodeFromSnd_ShouldRemainPublic()
+    public void SndEntityNodeExtensions_GetNodeFromSnd_ShouldRemainPublic()
     {
-        var method = typeof(GodotSndEntity).GetMethod(
-            nameof(GodotSndEntity.GetNodeFromSnd),
-            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        var method = typeof(SndEntityNodeExtensions).GetMethod(
+            nameof(SndEntityNodeExtensions.GetNodeFromSnd),
+            BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
         Assert.NotNull(method);
         Assert.True(method!.IsPublic,
-            "GetNodeFromSnd<TNode> is the documented adapter-layer convenience API " +
-            "(used by SndEntityNodeExtensions) and must stay public.");
+            "SndEntityNodeExtensions.GetNodeFromSnd<TNode> is the documented adapter-layer convenience API and must stay public.");
     }
 }
 

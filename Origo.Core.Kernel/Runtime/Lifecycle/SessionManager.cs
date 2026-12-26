@@ -253,28 +253,12 @@ internal sealed class SessionManager : ISessionManagerFrameDriver
     }
 
     /// <inheritdoc />
-    public void KillPendingAllSessions()
-    {
-        EnterSessionOperation();
-        try
-        {
-            var keys = EnumerateDeterministicKeys(includeForeground: true, foregroundFirst: true);
-            foreach (var key in keys)
-            {
-                if (!_sessions.TryGetValue(key, out var mounted))
-                    continue;
-
-                mounted.Session.KillPending();
-            }
-        }
-        finally
-        {
-            ExitSessionOperation();
-        }
-    }
+    public void KillPendingAllSessions() => RunAcrossAllSessions(static s => s.KillPending());
 
     /// <inheritdoc />
-    public void SpawnPendingAllSessions()
+    public void SpawnPendingAllSessions() => RunAcrossAllSessions(static s => s.SpawnPending());
+
+    private void RunAcrossAllSessions(Action<SessionRun> action)
     {
         EnterSessionOperation();
         try
@@ -285,7 +269,7 @@ internal sealed class SessionManager : ISessionManagerFrameDriver
                 if (!_sessions.TryGetValue(key, out var mounted))
                     continue;
 
-                mounted.Session.SpawnPending();
+                action(mounted.Session);
             }
         }
         finally
@@ -351,8 +335,6 @@ internal sealed class SessionManager : ISessionManagerFrameDriver
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ThrowIfSessionSetMutationForbidden();
-        if (string.IsNullOrWhiteSpace(levelId))
-            throw new ArgumentException("Level id cannot be null or whitespace.", nameof(levelId));
 
         ValidateLevelIdUnique(levelId, ISessionManager.ForegroundKey);
 
@@ -503,9 +485,6 @@ internal sealed class SessionManager : ISessionManagerFrameDriver
 
     private SessionRun CreateBackgroundSessionCore(string levelId)
     {
-        if (string.IsNullOrWhiteSpace(levelId))
-            throw new ArgumentException("Level id cannot be null or whitespace.");
-
         var sceneHost = new FullMemorySndSceneHost(_managerRuntime.Logger);
         sceneHost.BindWorld(_managerRuntime.SndWorld);
         sceneHost.BindContext(_managerRuntime.SndContext);
@@ -553,9 +532,6 @@ internal sealed class SessionManager : ISessionManagerFrameDriver
 
     private void MountInternal(string key, SessionRun session, bool syncProcess)
     {
-        if (string.IsNullOrWhiteSpace(key))
-            throw new ArgumentException("Session key cannot be null or whitespace.", nameof(key));
-
         var watch = Stopwatch.StartNew();
 
         // Mounting is append-only: foreground replacement is performed by

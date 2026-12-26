@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Origo.Core.Abstractions.Entity;
 using Origo.Core.Abstractions.Logging;
 using Origo.Core.Abstractions.Scene;
@@ -22,8 +21,8 @@ namespace Origo.Core.Snd.Scene;
 internal sealed class FullMemorySndSceneHost
     : ISndSceneHost, ISndContextAttachableSceneHost, IObserverTopologyHost, IOwningSessionBindable
 {
-    private readonly List<MemoryEntityEntry> _entries = [];
-    private readonly Dictionary<string, MemoryEntityEntry> _entriesByName = new(StringComparer.Ordinal);
+    private readonly List<SndEntity> _entities = [];
+    private readonly Dictionary<string, SndEntity> _entitiesByName = new(StringComparer.Ordinal);
     private readonly ILogger _logger;
     private readonly NullNodeFactory _nodeFactory = new();
     private int _mutationVersion;
@@ -71,12 +70,12 @@ internal sealed class FullMemorySndSceneHost
     }
 
     /// <inheritdoc/>
-    public IReadOnlyCollection<ISndEntity> GetEntities() => [.. _entries.Select(e => (ISndEntity)e.Entity)];
+    public IReadOnlyCollection<ISndEntity> GetEntities() => [.. _entities];
 
     /// <inheritdoc/>
     public ISndEntity? FindByName(string name)
     {
-        return _entriesByName.TryGetValue(name, out var entry) ? entry.Entity : null;
+        return _entitiesByName.TryGetValue(name, out var entity) ? entity : null;
     }
 
     /// <inheritdoc/>
@@ -85,10 +84,10 @@ internal sealed class FullMemorySndSceneHost
         ArgumentException.ThrowIfNullOrWhiteSpace(dataKey);
         var result = new List<ISndEntity>();
         var comparer = EqualityComparer<T>.Default;
-        foreach (var entry in _entries)
+        foreach (var entity in _entities)
         {
-            if (entry.Entity.TryGetData<T>(dataKey, out var actual) && comparer.Equals(actual, expectedValue))
-                result.Add(entry.Entity);
+            if (entity.TryGetData<T>(dataKey, out var actual) && comparer.Equals(actual, expectedValue))
+                result.Add(entity);
         }
 
         return result;
@@ -99,10 +98,10 @@ internal sealed class FullMemorySndSceneHost
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(strategyIndex);
         var result = new List<ISndEntity>();
-        foreach (var entry in _entries)
+        foreach (var entity in _entities)
         {
-            if (entry.Entity.HasStrategy(strategyIndex))
-                result.Add(entry.Entity);
+            if (entity.HasStrategy(strategyIndex))
+                result.Add(entity);
         }
 
         return result;
@@ -110,9 +109,9 @@ internal sealed class FullMemorySndSceneHost
 
     public IReadOnlyList<SndMetaData> BuildMetaList()
     {
-        var list = new List<SndMetaData>(_entries.Count);
-        foreach (var entry in _entries)
-            list.Add(((IEntityLifecycle)entry.Entity).BuildMetaData());
+        var list = new List<SndMetaData>(_entities.Count);
+        foreach (var entity in _entities)
+            list.Add(((IEntityLifecycle)entity).BuildMetaData());
         return list;
     }
 
@@ -134,11 +133,11 @@ internal sealed class FullMemorySndSceneHost
         {
             foreach (var entity in staged)
             {
-                if (_entriesByName.TryGetValue(entity.Name, out var removedEntry)
-                    && ReferenceEquals(removedEntry.Entity, entity))
+                if (_entitiesByName.TryGetValue(entity.Name, out var removedEntity)
+                    && ReferenceEquals(removedEntity, entity))
                 {
-                    _entriesByName.Remove(entity.Name);
-                    _entries.Remove(removedEntry);
+                    _entitiesByName.Remove(entity.Name);
+                    _entities.Remove(entity);
                     _mutationVersion++;
                 }
 
@@ -173,30 +172,30 @@ internal sealed class FullMemorySndSceneHost
         }
         finally
         {
-            _entries.Clear();
-            _entriesByName.Clear();
+            _entities.Clear();
+            _entitiesByName.Clear();
             _mutationVersion++;
         }
     }
 
     public void RemoveEntity(string name)
     {
-        if (!_entriesByName.Remove(name, out var entry))
+        if (!_entitiesByName.Remove(name, out var entity))
             throw new InvalidOperationException($"No entity with name '{name}'.");
 
-        _entries.Remove(entry);
+        _entities.Remove(entity);
         _mutationVersion++;
     }
 
     public void RequestKillEntity(string name)
     {
-        if (!_entriesByName.TryGetValue(name, out var entry))
+        if (!_entitiesByName.TryGetValue(name, out var entity))
             throw new InvalidOperationException($"No entity with name '{name}'.");
 
-        if (entry.Entity.IsPendingKill)
+        if (entity.IsPendingKill)
             throw new InvalidOperationException($"Entity '{name}' is already pending kill.");
 
-        entry.Entity.IsPendingKill = true;
+        entity.IsPendingKill = true;
     }
 
     public void ProcessAll(double delta)
@@ -205,7 +204,7 @@ internal sealed class FullMemorySndSceneHost
         // documented caller contract); a strategy that mutates the host
         // would otherwise silently skip entities. Detect the violation
         // instead of failing silently.
-        var initialCount = _entries.Count;
+        var initialCount = _entities.Count;
         if (initialCount == 0)
             return;
 
@@ -216,7 +215,7 @@ internal sealed class FullMemorySndSceneHost
             for (var i = 0; i < initialCount; i++)
             {
                 ThrowIfMutatedDuringProcess(mutationVersion);
-                _entries[i].Entity.Process(delta);
+                _entities[i].Process(delta);
             }
         }
         else
@@ -227,7 +226,7 @@ internal sealed class FullMemorySndSceneHost
                 for (var i = 0; i < initialCount; i++)
                 {
                     ThrowIfMutatedDuringProcess(mutationVersion);
-                    _entries[i].Entity.ProcessPhase(delta, phase);
+                    _entities[i].ProcessPhase(delta, phase);
                 }
             }
         }
@@ -259,15 +258,14 @@ internal sealed class FullMemorySndSceneHost
         ArgumentNullException.ThrowIfNull(metaData);
         if (string.IsNullOrWhiteSpace(metaData.Name))
             throw new ArgumentException("SndMetaData 'name' cannot be empty.", nameof(metaData));
-        if (_entriesByName.ContainsKey(metaData.Name))
+        if (_entitiesByName.ContainsKey(metaData.Name))
             throw new InvalidOperationException(
                 $"An entity named '{metaData.Name}' already exists in this scene host.");
 
         var entity = _world!.CreateEntity(_nodeFactory, _hookContexts!.Value, _logger, _observerTopology!);
         entity.Name = metaData.Name;
-        var entry = new MemoryEntityEntry(entity);
-        _entriesByName.Add(entity.Name, entry);
-        _entries.Add(entry);
+        _entitiesByName.Add(entity.Name, entity);
+        _entities.Add(entity);
         _mutationVersion++;
         try
         {
@@ -278,9 +276,9 @@ internal sealed class FullMemorySndSceneHost
             // Fail-fast is not enough: a failed recovery must not leave a
             // half-initialized entity behind (FindByName would surface it and
             // its strategy references would leak). Roll back before rethrowing.
-            _entries.Remove(entry);
-            if (_entriesByName.TryGetValue(entity.Name, out var current) && ReferenceEquals(current, entry))
-                _entriesByName.Remove(entity.Name);
+            _entities.Remove(entity);
+            if (_entitiesByName.TryGetValue(entity.Name, out var current) && ReferenceEquals(current, entity))
+                _entitiesByName.Remove(entity.Name);
             _mutationVersion++;
             try
             {
@@ -322,10 +320,5 @@ internal sealed class FullMemorySndSceneHost
         if (_hookContexts is null)
             throw new InvalidOperationException(
                 "Strategy hook contexts are not bound. Call BindContext before spawning or loading entities.");
-    }
-
-    private sealed class MemoryEntityEntry(SndEntity entity)
-    {
-        public SndEntity Entity { get; } = entity;
     }
 }

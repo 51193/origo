@@ -33,11 +33,14 @@ internal sealed class DataObserverManager
     {
         if (!_subscriptions.TryGetValue(name, out var list)) return;
 
-        foreach (var subscription in list)
-            if (subscription.Callback == callback)
-                subscription.Removed = true;
-
-        list.RemoveAll(s => s.Callback == callback);
+        for (var i = list.Count - 1; i >= 0; i--)
+        {
+            if (list[i].Callback == callback)
+            {
+                list[i].Removed = true;
+                list.RemoveAt(i);
+            }
+        }
         if (list.Count == 0) _subscriptions.Remove(name);
     }
 
@@ -59,7 +62,6 @@ internal sealed class DataObserverManager
         if (list.Count == 1)
         {
             var single = list[0];
-            if (single.Removed) return;
             if (single.Filter is not null && !single.Filter(oldValue, newValue)) return;
             single.Callback(oldValue, newValue);
             return;

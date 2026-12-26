@@ -39,7 +39,7 @@ public class SaveStorageAndPayloadTests
         };
 
         WritePayloadWithPayloadSha(handle, payload);
-        var loaded = SaveStorageFacade.ReadSavePayloadFromCurrent(handle, "001", "default");
+        var loaded = SavePayloadReader.ReadFromCurrent(handle, "001", "default");
 
         Assert.Equal("001", loaded.SaveId);
         Assert.Equal("default", loaded.ActiveLevelId);
@@ -126,7 +126,7 @@ public class SaveStorageAndPayloadTests
         };
 
         Assert.Throws<InvalidOperationException>(() =>
-            SaveStorageFacade.WriteLevelPayloadOnly(handle, SavePathLayout.GetCurrentDirectory(), level));
+            SavePayloadWriter.WriteLevelPayloadOnly(handle, SavePathLayout.GetCurrentDirectory(), level));
 
         Assert.False(fs.FileExists("root/current/level_lvl/snd_scene.json"));
         Assert.False(fs.FileExists("root/current/level_lvl/session.json"));
@@ -1126,7 +1126,7 @@ public class SaveStorageAndPayloadTests
         fs.SeedFile(sessionSmAbs, """{"machines":[]}""");
 
         Assert.Throws<InvalidOperationException>(() =>
-            SaveStorageFacade.ReadSavePayloadFromCurrent(handle, "001", "default"));
+            SavePayloadReader.ReadFromCurrent(handle, "001", "default"));
     }
 
     [Fact]
@@ -1150,7 +1150,7 @@ public class SaveStorageAndPayloadTests
         fs.SeedFile(sessionAbs, "{}");
 
         Assert.Throws<InvalidOperationException>(() =>
-            SaveStorageFacade.ReadSavePayloadFromCurrent(handle, "001", "default"));
+            SavePayloadReader.ReadFromCurrent(handle, "001", "default"));
     }
 
     [Fact]
@@ -1348,7 +1348,7 @@ public class SaveStorageAndPayloadTests
         fs.SeedFile(fs.CombinePath(root, SavePathLayout.GetLevelSndSceneFile(levelDir)), "[]");
 
         var ex = Assert.Throws<InvalidOperationException>(() =>
-            SaveStorageFacade.ReadSavePayloadFromCurrent(handle, "001", "default"));
+            SavePayloadReader.ReadFromCurrent(handle, "001", "default"));
         Assert.Contains("session.json", ex.Message, StringComparison.Ordinal);
     }
 
@@ -1374,7 +1374,7 @@ public class SaveStorageAndPayloadTests
         fs.SeedFile(fs.CombinePath(root, SavePathLayout.GetLevelSessionFile(bgDir)), "{}");
 
         var ex = Assert.Throws<InvalidOperationException>(() =>
-            SaveStorageFacade.ReadSavePayloadFromCurrent(handle, "001", "default"));
+            SavePayloadReader.ReadFromCurrent(handle, "001", "default"));
         Assert.Contains("session_state_machines.json", ex.Message, StringComparison.Ordinal);
         Assert.Contains("bg", ex.Message, StringComparison.Ordinal);
     }
@@ -1449,7 +1449,7 @@ public class SaveStorageAndPayloadTests
         fs.SeedFile(fs.CombinePath(root, SavePathLayout.GetWriteInProgressMarker(currentRel)), string.Empty);
 
         var ex = Assert.Throws<InvalidOperationException>(() =>
-            SaveStorageFacade.ReadSavePayloadFromCurrent(handle, "001", "default"));
+            SavePayloadReader.ReadFromCurrent(handle, "001", "default"));
         Assert.Contains("write-in-progress marker", ex.Message, StringComparison.Ordinal);
     }
 

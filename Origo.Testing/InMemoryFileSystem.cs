@@ -17,12 +17,8 @@ public sealed class InMemoryFileSystem : IFileSystem
     private readonly Dictionary<string, string> _files = new(StringComparer.Ordinal);
 
     /// <summary>Writes or overwrites a file, creating any missing parent directories.</summary>
-    public void SeedFile(string path, string content)
-    {
-        ArgumentNullException.ThrowIfNull(path);
-        ArgumentNullException.ThrowIfNull(content);
+    public void SeedFile(string path, string content) =>
         WriteAllText(path, content, overwrite: true);
-    }
 
     /// <summary>Returns a snapshot of all currently stored file paths in ordinal order.</summary>
     public IReadOnlyList<string> SnapshotFilePaths()
@@ -100,7 +96,7 @@ public sealed class InMemoryFileSystem : IFileSystem
     {
         var normalized = Normalize(directoryPath).TrimEnd('/');
         var prefix = normalized + "/";
-        foreach (var file in _files.Keys.ToArray())
+        foreach (var file in _files.Keys)
         {
             if (!file.StartsWith(prefix, StringComparison.Ordinal))
                 continue;
@@ -128,7 +124,7 @@ public sealed class InMemoryFileSystem : IFileSystem
             return;
 
         _directories.Add(normalized);
-        EnsureParents(normalized + "/placeholder");
+        EnsureParents(normalized);
     }
 
     /// <inheritdoc />
@@ -181,7 +177,7 @@ public sealed class InMemoryFileSystem : IFileSystem
                 children.Add(prefix + rest);
         }
 
-        foreach (var file in _files.Keys.ToArray())
+        foreach (var file in _files.Keys)
         {
             if (!file.StartsWith(prefix, StringComparison.Ordinal))
                 continue;
@@ -265,13 +261,12 @@ public sealed class InMemoryFileSystem : IFileSystem
 
     private static string Normalize(string path) => path.Replace('\\', '/').Trim();
 
-    private void EnsureParents(string filePath)
+    private void EnsureParents(string normalizedPath)
     {
-        var normalized = Normalize(filePath);
-        var index = normalized.LastIndexOf('/');
+        var index = normalizedPath.LastIndexOf('/');
         while (index > 0)
         {
-            var dir = normalized[..index];
+            var dir = normalizedPath[..index];
             _directories.Add(dir);
             index = dir.LastIndexOf('/');
         }

@@ -217,8 +217,6 @@ public sealed partial class TypedDataGenerator
         var refTypes = types.Where(t => t.IsReferenceType).ToList();
         var valueTypes = types.Where(t => !t.IsReferenceType).ToList();
 
-        if (refTypes.Count == 0 && valueTypes.Count == 0) return;
-
         // Internal: the adapter accessors mirror the home assembly's internal
         // AsXxx methods — they are unguarded (no kind check), so exposing them
         // publicly would let business code read a wrong type's bits or throw

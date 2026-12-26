@@ -42,7 +42,6 @@ internal sealed class JsonDataSourceCodec(bool writeIndented = true) : IDataSour
             JsonValueKind.Number => DataSourceNode.CreateNumber(root.GetRawText()),
             JsonValueKind.True => DataSourceNode.CreateBoolean(true),
             JsonValueKind.False => DataSourceNode.CreateBoolean(false),
-            JsonValueKind.Null => DataSourceNode.CreateNull(),
             _ => DataSourceNode.CreateNull()
         };
     }

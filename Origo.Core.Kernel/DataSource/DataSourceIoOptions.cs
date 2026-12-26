@@ -11,8 +11,6 @@ internal sealed class DataSourceIoOptions
 {
     private readonly Dictionary<string, DataSourceCodecKind> _suffixToCodec = new(StringComparer.OrdinalIgnoreCase);
 
-    public IReadOnlyDictionary<string, DataSourceCodecKind> SuffixToCodec => _suffixToCodec;
-
     public DataSourceIoOptions RegisterSuffix(string suffix, DataSourceCodecKind codecKind)
     {
         ArgumentNullException.ThrowIfNull(suffix);

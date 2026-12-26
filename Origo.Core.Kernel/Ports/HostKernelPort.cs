@@ -49,7 +49,7 @@ internal static class HostKernelPort
             options.ConsoleOutputChannel);
         sceneHost.BindWorld(runtime.SndWorld);
 
-        var context = HostConstruction.CreateContext(
+        var context = new SndContext(
             HostContextParameters.Create(
                 runtime,
                 services.DataSourceIo,

@@ -37,7 +37,6 @@ internal sealed class ProgressRuntime
         AdapterSceneHost = systemRuntime.AdapterSceneHost;
         StateMachineContext = stateMachineContext;
         SndContext = sndContext;
-        SavePathPolicy = systemRuntime.SavePathPolicy;
         NotifyForegroundSessionChanged = systemRuntime.Runtime.NotifyForegroundSessionChanged;
         RuntimeSessionManager = systemRuntime.Runtime.SessionManager;
     }
@@ -48,7 +47,6 @@ internal sealed class ProgressRuntime
     internal ISndSceneHost AdapterSceneHost { get; }
     internal IStateMachineContext StateMachineContext { get; }
     internal ISndContext SndContext { get; }
-    internal ISavePathPolicy SavePathPolicy { get; }
     internal ForegroundChangedNotifier NotifyForegroundSessionChanged { get; }
     internal ISessionManager RuntimeSessionManager { get; }
 
