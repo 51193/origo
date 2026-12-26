@@ -6,10 +6,10 @@
 
 The Origo framework follows these core design constraints:
 
-- **Platform-agnostic**: Core has zero engine dependencies; all I/O goes through `IDataSourceIoGateway` + `IFileMetaAccess` + `IPathResolver` (with `IFileSystem` as an adapter/host-provided implementation detail)
+- **Engine-agnostic**: Core has zero engine dependencies; all I/O goes through `IDataSourceIoGateway` + `IFileMetaAccess` + `IPathResolver` (with `IFileSystem` as an adapter/host-provided implementation detail)
 - **Adapter-layer isolation**: The adapter layer only provides capability encapsulation and bridging; it must not fire strategy hooks or manage strategy lifecycles
 - **Interface Segregation (ISP)**: `ISndContext` exposes capabilities through typed companion properties; `ISessionRun` returns an abstract `IStateMachineContainer`
-- **Unidirectional dependency**: `Origo.GodotAdapter` → `Origo.Core` → `Origo.Core.Kernel` → `Origo.Core.Contracts`, with `Origo.ConsoleBridge` → `Origo.Core.Contracts`; reverse is strictly forbidden
+- **Unidirectional dependency**: `Origo.GodotAdapter` → `Origo.Core` → `Origo.Core.Kernel` → `Origo.Core.Contracts`, with `Origo.Testing` → `Origo.Core` and `Origo.ConsoleBridge` → `Origo.Core.Contracts`; reverse is strictly forbidden
 - **public whitelist**: Every public interface must have a clear cross-assembly consumer
 - **Strategy as first-class citizen**: Strategies receive capability-scoped hook contexts (`IStrategyContext`, `IBeforeSaveContext`, `IBeforeQuitContext`) that expose game state, deferred work, and read-only content, while persistence/lifecycle orchestration stays on the host/UI facade
 - **Single-threaded frame model**: One frame = one logical atomic boundary
@@ -17,7 +17,7 @@ The Origo framework follows these core design constraints:
 
 ## Project Design
 
-Origo is a **deterministic, persistence-first, engine-agnostic C# game runtime kernel** using the SND (Strategy + Node + Data) entity model. It ships as the packages `Origo.Core.Contracts` (stable consumer contracts), `Origo.Core` (consumer shell with the kernel implementation assembly inside it), `Origo.GodotAdapter` (Godot 4.7.2 adapter layer), and `Origo.ConsoleBridge` (TCP remote console bridge); [Project Structure](#project-structure) lists their directories.
+Origo is a **deterministic, persistence-first, engine-agnostic C# game runtime kernel** using the SND (Strategy + Node + Data) entity model. It ships as five shell packages: `Origo.Core.Contracts` (stable consumer contracts), `Origo.Core` (consumer shell with the kernel implementation assembly inside it), `Origo.GodotAdapter` (Godot 4.7.2 adapter layer), `Origo.ConsoleBridge` (TCP remote console bridge), and `Origo.Testing` (shell-only in-memory test host and doubles); [Project Structure](#project-structure) lists their directories.
 
 ## Four-Layer Runtime
 
@@ -216,6 +216,13 @@ Origo.GodotAdapter/   # Godot adapter layer
 └── Snd/              # Godot entities + manager + node factory
 
 Origo.ConsoleBridge/  # TCP remote console
+
+Origo.Testing/        # Consumer shell testing infrastructure
+├── OrigoTestHost.cs         # Disposable in-memory test host over OrigoHost
+├── OrigoTestHostBuilder.cs  # Fluent builder for levels, templates, strategies, console
+├── InMemoryFileSystem.cs    # Disk-free IFileSystem implementation
+├── TestLogger.cs            # Thread-safe structured log collector
+└── TestConsole*.cs          # In-memory console input/output doubles
 ```
 
 ## Testing Strategy
