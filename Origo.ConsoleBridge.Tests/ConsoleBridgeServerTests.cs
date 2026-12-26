@@ -626,6 +626,25 @@ public class ConsoleBridgeServerTests
                     seedReader, ConsoleBridgeTestInfrastructure.OutputTimeoutMs));
             }
 
+            // Confirm the server exited the initial flush loop and entered
+            // the live read/write loops before publishing the flood; otherwise
+            // the flood can race into the initial flush loop and log an initial
+            // flush warning instead of "Output write failed".
+            using (var seedWriter = new StreamWriter(
+                       deadClient.GetStream(),
+                       new System.Text.UTF8Encoding(false),
+                       1024,
+                       leaveOpen: true)
+            { AutoFlush = true })
+            {
+                await seedWriter.WriteLineAsync("established");
+            }
+
+            Assert.True(ConsoleBridgeTestInfrastructure.SpinUntil(
+                () => input.TryDequeueCommand(out var cmd) && cmd == "established",
+                ConsoleBridgeTestInfrastructure.CommandTimeoutMs),
+                "the server must enter the read loop after the initial flush");
+
             // The client stops reading; a large publish now fills the send
             // buffer and the background writer fails on the send timeout.
             var longLine = new string('x', 64 * 1024);
