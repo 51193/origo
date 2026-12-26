@@ -20,11 +20,11 @@ Read procedure docs **on demand** when the task touches their scope:
 
 | Task scope | Required authority |
 |------------|--------------------|
-| Authoring/updating docs, commit/PR text, SDK bootstrap, or `_origo_local/` | [docs/META.md](docs/META.md) |
-| Writing/updating tests, test doubles, or `InternalsVisibleTo` | [docs/Origo.Core.Tests/META-TEST.md](docs/Origo.Core.Tests/META-TEST.md) |
+| Authoring/updating docs, commit messages, branch naming, SDK bootstrap, or `_origo_local/` | [docs/META.md](docs/META.md) |
+| Writing/updating tests, layered test checks (`check.sh`), test doubles, or `InternalsVisibleTo` | [docs/Origo.Core.Tests/META-TEST.md](docs/Origo.Core.Tests/META-TEST.md) |
 | Editing `CHANGELOG.md`, version stamps, or cutting a release | [docs/release-process.md](docs/release-process.md) |
-| Running a review round, blind audit, or opening/merging a PR | [docs/review-process.md](docs/review-process.md) |
-| Building gameplay or sample demos on Origo shell contracts | [docs/usage/agent-reference.md](docs/usage/agent-reference.md), [docs/generated/contract-api.md](docs/generated/contract-api.md), and `samples/<Demo>/Docs/` |
+| Opening, editing, reviewing, or merging a PR (incl. `pr-body-lint`) | [docs/review-process.md](docs/review-process.md) and [PULL_REQUEST_TEMPLATE.md](PULL_REQUEST_TEMPLATE.md) |
+| Building gameplay or sample demos on Origo shell contracts | [docs/usage/agent-reference.md](docs/usage/agent-reference.md), [docs/generated/contract-api.md](docs/generated/contract-api.md), and `samples/<Demo>/Origo.<Demo>/Docs/` |
 
 ## 1. Core Principles
 
@@ -77,7 +77,7 @@ and related facilities** to understand the collaboration contracts.
 
 - `docs/` is an English manual focused on architectural boundaries, collaboration contracts, and `Why / Why not` design decisions. `docs/generated/contract-api.md` owns public shell signatures and C# source owns test inventories — never duplicate them in hand-written tables.
 - Every `public`/`protected` type/member has an English `<summary>` (or `<inheritdoc />`). Non-English XML comments on public API are defects.
-- Demo playtest/balance docs live under `samples/<Demo>/Docs/`, not `docs/`.
+- Demo playtest/balance docs live under `samples/<Demo>/Origo.<Demo>/Docs/`, not `docs/`.
 
 ### 1.8 Git History Awareness
 
@@ -87,25 +87,40 @@ and related facilities** to understand the collaboration contracts.
 ### 1.9 Dependency Updates & Environment Bootstrap
 
 - Version-coupled packages (`xunit.v3`*, `Microsoft.CodeAnalysis.*` with `global.json`) move together per `.github/dependabot.yml`.
-- `global.json` is authoritative; never downgrade it. Use `bash scripts/bash/install-dotnet.sh` and `scripts/bash/download-godot.sh` (details and branch naming `<type>/<creator>/<MMDD>/<purpose>` in [docs/META.md](docs/META.md)).
+- `global.json` is authoritative; never downgrade it. Use `bash scripts/bash/install-dotnet.sh` and `scripts/bash/download-godot.sh` (details in [docs/META.md](docs/META.md#environment-bootstrap)).
 
 ## 2. Development Loop (Mandatory Order)
 
-1. **Develop source** — satisfy §0/§1; prune any newly redundant code/docs (§1.3).
+1. **Branch & develop source** — work on a valid branch (`bash scripts/bash/work-identity.sh new ...` / `validate`); satisfy §0/§1 and prune any newly redundant code/docs (§1.3).
 2. **Extend/adapt tests** — behavior tests for new public API; red-first real-path regression for bug fixes (§3); sync behavior-change tests.
 3. **Iterate with tests** — `bash scripts/bash/check.sh quick` or `affected`; before commit run `bash scripts/bash/test.sh`.
 4. **Changelog alignment** — update `CHANGELOG.md` `[Unreleased]` for user-observable changes per §4.
-5. **Documentation** — update affected English docs and run `bash scripts/bash/docs.sh generate` when shell APIs change (§5).
+5. **Documentation** — update affected English docs, and run `bash scripts/bash/api-inventory.sh generate` + `bash scripts/bash/docs.sh generate` when shell APIs change (§4).
 6. **Commit** — source, tests, Changelog, and docs together.
-7. **Post-commit verification** — choose verification depth based on change scope and confidence: run targeted checks (`bash scripts/bash/check.sh affected`, `scripts/bash/format.sh`, `scripts/bash/api-inventory.sh`, or affected test suites) for routine PRs, or full `bash scripts/bash/ci.sh` (lint-scripts → format → API baseline → test → benchmark → Godot → package consumer smoke) for cross-cutting changes and before cutting a release. Fix/amend, then rerun.
-8. **Commit & PR lint** — run `bash scripts/bash/lint-commits.sh` (repeated by `.githooks/pre-push`). When opening a PR, follow the thematic sequential PR cadence and explicit `pr-body-lint` rules (title ≤ 64 chars to leave room for ` (#<number>)`, every prose/bullet body line ≤ 72 chars) in [docs/review-process.md](docs/review-process.md).
+7. **Post-commit verification** — choose verification depth based on change scope and confidence: run targeted checks (`bash scripts/bash/check.sh affected`, `scripts/bash/format.sh`, `scripts/bash/api-inventory.sh`, `scripts/bash/lint-scripts.sh`, `scripts/bash/godot-test.sh`, or affected test suites) for routine PRs, or full `bash scripts/bash/ci.sh` (lint-scripts → format → API baseline → test → benchmark → Godot → package consumer smoke) for cross-cutting changes and before cutting a release. Fix/amend, then rerun.
+8. **Commit & PR lint** — run `bash scripts/bash/lint-commits.sh` (repeated by `.githooks/pre-push`). Before running `gh pr create` or `gh pr edit`, follow [docs/review-process.md §1.1](docs/review-process.md#11-pr-title--body-lint-rules-pr-body-lint) and [PULL_REQUEST_TEMPLATE.md](PULL_REQUEST_TEMPLATE.md), and verify locally with `bash scripts/bash/lint-pr-body.sh --title "<title>" --body-file <file>` (Conventional Commit title ≤ 64 chars with no trailing `.`, every non-exempt body line ≤ 72 chars).
 
 State any inapplicable step in the commit message. **Partial completion is forbidden.**
+
+### Action → Local Gate Quick Reference
+
+Run the matching local gate **before** the remote action:
+
+| Trigger / Action | Mandatory local gate command | Authority |
+|------------------|------------------------------|-----------|
+| Create or validate a work branch | `bash scripts/bash/work-identity.sh new ...` / `validate` | [META §Branch](docs/META.md#branch-and-worktree-naming) |
+| Iterate on C# code / tests | `bash scripts/bash/check.sh quick` or `affected`, then `bash scripts/bash/test.sh` | [META-TEST §7](docs/Origo.Core.Tests/META-TEST.md#7-layered-test-checks-checksh) |
+| Format & dead-code check | `bash scripts/bash/format.sh` | §1.6 |
+| Change public shell API | `bash scripts/bash/api-inventory.sh generate` && `bash scripts/bash/docs.sh generate` | §4 |
+| Edit docs, links, scripts, or workflows | `bash scripts/bash/docs.sh check` && `bash scripts/bash/lint-scripts.sh` | [META](docs/META.md) |
+| Before `git push` | `bash scripts/bash/lint-commits.sh` | [META §Commit](docs/META.md#git-commit-message-format) |
+| Before `gh pr create` / `gh pr edit` | `bash scripts/bash/lint-pr-body.sh --title "<title>" --body-file <file>` | [review-process §1.1](docs/review-process.md#11-pr-title--body-lint-rules-pr-body-lint) |
+| Cross-cutting change or pre-release | `bash scripts/bash/ci.sh` (+ `bash scripts/bash/release-check.sh x.y.z`) | [release-process](docs/release-process.md) |
 
 ## 3. Test Requirements
 
 - **New public API**: behavior tests. **Bug fix**: red-first real-path regression test (see [META-TEST.md](docs/Origo.Core.Tests/META-TEST.md)). **Behavior change**: update existing tests. **Refactoring**: existing tests pass.
-- Coverlet enforces ≥ 90% minimum line coverage per assembly across all 6 measured projects in `scripts/bash/test.sh` (which also runs sample tests). `scripts/bash/godot-test.sh` runs Godot integration tests and demo headless smokes.
+- Coverlet enforces ≥ 90% minimum line coverage per assembly across all measured projects pinned in `scripts/bash/test.sh` (which also runs sample tests). `scripts/bash/godot-test.sh` runs Godot integration tests and demo headless smokes.
 
 ## 4. Changelog & Documentation Alignment
 

@@ -178,12 +178,14 @@ Interface declarations, member signatures, package ownership, and overloads:
 
 - A bug fix needs a real-path regression test; a behavior change updates the
   affected docs and Changelog.
-- Run the layer-appropriate tests first, then the full local gate.
+- Run the layer-appropriate tests first, then verification proportionate to
+  change scope (`check.sh affected` for routine PRs, `ci.sh` for cross-cutting
+  changes or releases).
 - Do not claim a UI or gameplay behavior from headless projection alone.
 - Do not add public surface for test convenience.
 - Framework changes follow the [Review and Pull-Request
   Process](../review-process.md): P1/P2 review findings and their fixes are
-  independently blind-audited, delivery uses one module or one cohesive behavior per pull request,
+  independently blind-audited, delivery uses cohesive thematic pull requests,
   and fixes expand tests around the changed behavior.
 
 See [Strategy Testing](strategy-testing.md), [Strategy Lifecycle](strategy-lifecycle.md),

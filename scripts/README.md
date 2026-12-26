@@ -45,9 +45,10 @@ Rules:
 | `api-inventory.sh` | Shell API baseline verification and generation |
 | `benchmark.sh` | Benchmark tests and baseline comparison |
 | `godot-test.sh` | Godot headless integration tests plus Evolution Demo and Match-3 Demo headless smokes |
-| `package-consumer-smoke.sh` | Packed-package consumer adoption smoke (Core-only, Godot, ConsoleBridge) |
+| `package-consumer-smoke.sh` | Packed-package consumer adoption smoke (Core-only, Godot, ConsoleBridge, Testing) |
 | `lint-scripts.sh` | ShellCheck, Python syntax, workflow YAML, workflow guards, and script self-tests |
 | `lint-commits.sh` | Conventional Commit message lint |
+| `lint-pr-body.sh` | Local PR title/body lint for squash commit messages |
 | `install-dotnet.sh` | Install the `global.json` SDK (uses `dotnet-install.ps1` on Windows/Git Bash) |
 | `dotnet-env.sh` | Source-only SDK selection and `global.json` validation |
 | `python-env.sh` | Source-only Python 3.10+ resolver (`ORIGO_PYTHON`, `py -3`, `python`, `python3`) |
@@ -56,8 +57,8 @@ Rules:
 | `release-check.sh` | Local release preflight in a temporary detached worktree |
 | `verify-release.sh` | Release metadata verification (version stamps, Changelog, analyzer releases) |
 | `verify-release-provenance.sh` | Tag ancestry and release-commit provenance |
-| `validate-release-packages.sh` | Validate the four-package release set, exact ranges, analyzer, and kernel isolation |
-| `package-framework-artifacts.sh` | Bundle the four framework `.nupkg` files, `nuget.config`, and `SHA256SUMS` into `.zip` and `.tar.gz` |
+| `validate-release-packages.sh` | Validate the five-package release set, exact ranges, analyzer, and kernel isolation |
+| `package-framework-artifacts.sh` | Bundle the five framework `.nupkg` files, `nuget.config`, and `SHA256SUMS` into `.zip` and `.tar.gz` |
 | `validate-release-artifacts.sh` | Validate the exact 12 release archive asset names before publishing |
 | `validate-release-source.sh` | Validate the release source archive |
 | `work-identity.sh` | Branch/worktree identity validation and creation |

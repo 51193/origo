@@ -1,5 +1,7 @@
 # Origo Test Authoring & Maintenance Rules
 
+> [↑ Back to Origo Manual](../README.md) · [↔ Core Tests](README.md)
+
 > Authoritative rules for test structure, `InternalsVisibleTo`, dead-code
 > enforcement, static-state isolation, and red-first regression tests.
 > C# source owns `[Fact]`/`[Theory]` inventories — do **not** mirror test
@@ -77,6 +79,22 @@ Every bug fix must follow the red-first regression protocol:
 - Put reusable fakes (`MemoryFileSystem`, `TestSndSceneHost`, `StubSndSceneHost`,
   `TestLogger`, `LevelBuilder`) in `Origo.TestSupport` rather than copying them
   across test projects.
-- All six measured test projects import `Directory.Test.props`, which pins
-  Coverlet `<Threshold>90</Threshold>`, `<ThresholdType>line</ThresholdType>`,
-  and `<ThresholdStat>minimum</ThresholdStat>` (verified by `scripts/bash/test.sh`).
+- All measured test projects pinned in `scripts/bash/test.sh` import
+  `Directory.Test.props`, which pins Coverlet `<Threshold>90</Threshold>`,
+  `<ThresholdType>line</ThresholdType>`, and `<ThresholdStat>minimum</ThresholdStat>`.
+
+## 7. Layered Test Checks (`check.sh`)
+
+Use `bash scripts/bash/check.sh` in `plan`, `quick`, `affected`, or `full` mode:
+
+- **`quick`**: requires explicit `--project` and `--filter` (excluding
+  `Benchmark`), disables Coverlet (`-p:CollectCoverage=false`), reports
+  `coverage: not-measured`, and fails explicitly if `0` tests execute.
+- **`affected`**: computes reverse dependency closure over the MSBuild-evaluated
+  project graph (including analyzer/source-generator edges) plus Godot assets,
+  running full non-Benchmark suites with their ≥ 90% minimum Coverlet gates.
+- **`full`**: runs `ci.sh` followed by commit lint. Repository-wide contract
+  files (`Directory.Build.props`, `Directory.Packages.props`,
+  `Directory.Test.props`, `global.json`, `Origo.sln`, `.editorconfig`,
+  `AGENTS.md`, `scripts/`, `.github/`), `docs/` changes, unknown paths, empty
+  selections, and stale plan fingerprints stop `affected` and require `full`.

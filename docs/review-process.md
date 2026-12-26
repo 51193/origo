@@ -1,5 +1,7 @@
 # Origo Review, Audit, and Pull Request Process
 
+> [↑ Back to Origo Manual](README.md)
+
 > Detailed procedure for review rounds, blind audits, and PR merges.
 > Core rules live in [AGENTS.md](../AGENTS.md); issue labels live in
 > [docs/agents/triage-labels.md](agents/triage-labels.md).
@@ -51,10 +53,13 @@ enforces these rules on every PR via `scripts/python/lint-pr-body.py`
 - **Body exemptions**: only blank lines, lines inside fenced code blocks
   (`` ``` ``), Markdown table rows starting with `|`, and lines whose
   trimmed text starts with `http://` or `https://` are exempt from the
-  72-character check.
-- **Verify locally before opening/editing a PR**: keep titles ≤ 64
-  characters and hard-wrap all prose/bullet lines to ≤ 72 characters so
-  `pr-body-lint` passes on the first push.
+  72-character check. Prose or bullet lines containing inline links or
+  backticks are **not** exempt.
+- **Verify locally before opening/editing a PR**: draft the PR body using
+  [PULL_REQUEST_TEMPLATE.md](../PULL_REQUEST_TEMPLATE.md) and run
+  `bash scripts/bash/lint-pr-body.sh --title "<title>" --body-file <file>`
+  before `gh pr create` or `gh pr edit` so `pr-body-lint` passes on the
+  first push.
 
 ## 2. Severity Levels & Independent Blind Audit
 
@@ -72,24 +77,27 @@ require repeating a full blind audit unless conflict resolution altered logic.
 
 ## 3. Verification Before Merge
 
-1. Run local verification proportionate to the change scope and confidence:
-   targeted checks (`scripts/bash/check.sh affected`, `scripts/bash/format.sh`,
-   `scripts/bash/api-inventory.sh`, and affected test suites) for routine PRs,
-   or full `bash scripts/bash/ci.sh` for cross-cutting changes and before any
-   release.
-2. Run `bash scripts/bash/lint-commits.sh` to verify commit subjects/bodies.
+1. Run local verification proportionate to the change scope and confidence per
+   [AGENTS.md — Development Loop](../AGENTS.md#2-development-loop-mandatory-order)
+   (including `scripts/bash/lint-scripts.sh` for docs/scripts/branch validation
+   and `scripts/bash/godot-test.sh` when Godot integration is affected).
+2. Run `bash scripts/bash/lint-commits.sh` to verify commit subjects/bodies,
+   and run `bash scripts/bash/lint-pr-body.sh --title "<title>" --body-file <file>`
+   before opening or editing the PR.
 3. Wait for all required GitHub Actions checks (`bash-lint`,
-   `bash-build-and-test`, `godot-integration-tests`, `pr-body-lint`, `CodeQL`)
-   to pass before squash-merging and deleting the branch. Routine PRs run the
-   lightweight Linux CI tier (lint, format, API baseline, full tests + ≥ 90%
-   coverage, and Godot headless integration); pushes to `main` and manual
-   dispatches run the full cross-platform CI matrix (adding Windows,
-   benchmarks with cross-machine 0 B allocation gates, and package consumer
-   smoke), and the Release workflow runs the complete release verification
-   suite on Ubuntu.
+   `bash-build-and-test`, `godot-integration-tests`, `pr-body-lint`, and
+   CodeQL `analyze`) to pass before squash-merging and deleting the branch.
+   Routine PRs run the lightweight Linux CI tier (lint, format, API baseline,
+   full tests + ≥ 90% coverage, and Godot headless integration); pushes to
+   `main` and manual dispatches run the full cross-platform CI matrix (adding
+   Windows, benchmarks with cross-machine 0 B allocation gates, and package
+   consumer smoke), and the Release workflow runs the complete release
+   verification suite on Ubuntu.
 
 ## 4. Deferred Findings
 
 Never use PR descriptions as a backlog. Track deferred P2/P3 items as GitHub
-Issues using [docs/agents/issue-tracker.md](agents/issue-tracker.md) and
-[docs/agents/triage-labels.md](agents/triage-labels.md).
+Issues using [docs/agents/issue-tracker.md](agents/issue-tracker.md) and the
+state/category labels in [docs/agents/triage-labels.md](agents/triage-labels.md)
+(`bug` for incorrect behavior; `tech-debt` for confirmed pre-existing findings
+whose behavior is correct but whose remediation costs more than its return).

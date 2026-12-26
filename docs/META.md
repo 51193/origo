@@ -1,4 +1,4 @@
-# Documentation Maintenance Meta-Instructions
+# Repository Meta-Instructions (Docs, Git, Bootstrap & Buffer)
 
 > [↑ Back to Origo Manual](README.md)
 
@@ -16,15 +16,15 @@ Do not duplicate full public signature tables or per-`[Fact]` test method tables
 
 ## Shell Boundary Note
 
-`Origo.Core`, `Origo.Core.Contracts`, `Origo.GodotAdapter`, and `Origo.ConsoleBridge` form the public shell surface tracked in `tools/ApiInventoryTool/shell-api-baseline.json`; `Origo.Core.Kernel` is the internal implementation assembly embedded inside `Origo.Core` and exports no public types. While Origo is pre-1.0, breaking shell changes are made cleanly without compatibility shims and recorded in `CHANGELOG.md` prefixed with `BREAKING:`. See [shell-kernel-boundary](architecture/shell-kernel-boundary.md), [shell-api-baseline](architecture/shell-api-baseline.md), and [release-process](release-process.md).
+`Origo.Core`, `Origo.Core.Contracts`, `Origo.GodotAdapter`, `Origo.ConsoleBridge`, and `Origo.Testing` form the public shell surface tracked in `tools/ApiInventoryTool/shell-api-baseline.json`; `Origo.Core.Kernel` is the internal implementation assembly embedded inside `Origo.Core` and exports no public types. While Origo is pre-1.0, breaking shell changes are made cleanly without compatibility shims and recorded in `CHANGELOG.md` prefixed with `BREAKING:`. See [shell-kernel-boundary](architecture/shell-kernel-boundary.md), [shell-api-baseline](architecture/shell-api-baseline.md), and [release-process](release-process.md).
 
 ## Framework vs Sample Demo Documentation
 
-`docs/` is the framework manual. A playable sample demo keeps a separate documentation set under `samples/<Demo>/Docs/`:
+`docs/` is the framework manual. A playable sample demo keeps a separate documentation set under `samples/<Demo>/Origo.<Demo>/Docs/`:
 
 - **Framework docs** (`docs/`) describe architecture, subsystem contracts, `Why / Why not` design decisions, consumer usage, test infrastructure, and release/review processes.
-- **Sample demo docs** (`samples/<Demo>/Docs/`) describe the game as a design artifact (**Problem → Thinking → Decision → Result**): player experience, playtest methods, balance decisions, representative player strategies, and archived baselines.
-- `docs/` may link to a sample's docs, but must not absorb its design prose, playtest records, or balance baselines. A sample-only change updates `samples/<Demo>/Docs/`, not `docs/`.
+- **Sample demo docs** (`samples/<Demo>/Origo.<Demo>/Docs/`) describe the game as a design artifact (**Problem → Thinking → Decision → Result**): player experience, playtest methods, balance decisions, representative player strategies, and archived baselines.
+- `docs/` may link to a sample's docs, but must not absorb its design prose, playtest records, or balance baselines. A sample-only change updates `samples/<Demo>/Origo.<Demo>/Docs/`, not `docs/`.
 
 ## Writing Principles
 
@@ -56,7 +56,7 @@ English documentation is the single maintained language for `docs/`. Every narra
 3. **Design decision, lifecycle/ordering invariant, or collaboration contract change** → update the `Design Decisions` or contract section of the owning subsystem entry (or `docs/architecture/`).
 4. **Config key, host option, or console command change** → update the relevant subsystem entry and `docs/usage/`.
 5. **Test harness, support double, coverage exclusion/threshold, `InternalsVisibleTo` rule, or Godot `IntegrationTestRunner` class count change** → update `docs/Origo.*.Tests/README.md`, `META-TEST.md`, `docs/Origo.TestSupport/README.md`, or `docs/benchmarks/README.md`.
-6. **Sample demo gameplay, content, playtest, or player-model change** → update `samples/<Demo>/Docs/` and refresh its archived baseline.
+6. **Sample demo gameplay, content, playtest, or player-model change** → update `samples/<Demo>/Origo.<Demo>/Docs/` and refresh its archived baseline.
 7. **Process or meta-rule change** → [AGENTS.md](../AGENTS.md) wins on conflict; update `AGENTS.md`, this file, [release-process.md](release-process.md), or [review-process.md](review-process.md) together without hard-coding `AGENTS.md` section numbers here.
 
 ### Situations NOT Requiring Documentation Update
@@ -68,7 +68,7 @@ English documentation is the single maintained language for `docs/`. Every narra
 
 All non-merge commits must follow Conventional Commits. Merge commits are exempt because Git/GitHub generates their subjects and bodies; `scripts/bash/lint-commits.sh` lints only non-merge commits. Enable repository hooks once per clone with `git config core.hooksPath .githooks`; `.githooks/pre-push` runs `scripts/bash/lint-commits.sh` across every branch range being pushed (valid type, ≤ 72-character subject, no trailing period, and body lines ≤ 72 characters). Dependabot-authored commits are skipped because Dependabot supports only the `.github/dependabot.yml` `chore(deps)` prefix and generates body lines exceeding 72 characters; human-authored commits in the same branch remain checked.
 
-GitHub squash merge uses the pull-request title and body as the commit message. The `pr-body-lint` CI workflow runs `scripts/python/lint-pr-body.py` from `origin/main` on pull-request events to enforce a Conventional Commit title (allowing GitHub's ` (#number)` suffix) and ≤ 72-character prose lines (excluding fenced code blocks, table rows, and single-URL lines).
+GitHub squash merge uses the pull-request title (with ` (#<number>)` appended and counted toward the 72-character subject limit) and body as the commit message. The authoritative PR title/body lint rules (`pr-body-lint`) and local verification command (`bash scripts/bash/lint-pr-body.sh`) are owned by [review-process.md §1.1](review-process.md#11-pr-title--body-lint-rules-pr-body-lint).
 
 ### Basic Format
 
@@ -110,15 +110,7 @@ Work branches use `<type>/<creator>/<MMDD>/<purpose>`; sibling worktrees use `<r
 
 ## Pull Requests and Review Units
 
-Pull-request scope, blind audit, remediation, evidence, and merge rules are owned by [review-process.md](review-process.md). PR titles and squash bodies follow §Git Commit Message Format above.
-
-## Layered Test Checks
-
-Use `bash scripts/bash/check.sh` in `plan`, `quick`, `affected`, or `full` mode:
-
-- **`quick`**: requires explicit `--project` and `--filter` (excluding `Benchmark`), disables Coverlet (`-p:CollectCoverage=false`), reports `coverage: not-measured`, and fails explicitly if `0` tests execute.
-- **`affected`**: computes reverse dependency closure over the MSBuild-evaluated project graph (including analyzer/source-generator edges) plus shared impact contracts (`Directory.Build.props`, `Directory.Packages.props`, `Directory.Test.props`, `global.json`, `Origo.sln`, `.editorconfig`, `AGENTS.md`, `scripts/`, `.github/`, and Godot assets), running full non-Benchmark suites with their ≥ 90% minimum Coverlet gates.
-- **`full`**: runs `ci.sh` followed by commit lint. Unknown paths, empty selections, stale plan fingerprints, and `docs/` changes stop and require `full`.
+Pull-request scope, PR title/body lint (`pr-body-lint`), blind audit, remediation, evidence, and merge rules are owned by [review-process.md](review-process.md) (see [§1.1](review-process.md#11-pr-title--body-lint-rules-pr-body-lint) for the ≤ 64-character PR title rule and `bash scripts/bash/lint-pr-body.sh`).
 
 ## Directory Structure Conventions
 
@@ -139,11 +131,12 @@ docs/                                     # Framework manual root
 ├── Origo.GodotAdapter/                   # Subsystem design docs for the Godot 4 adapter
 ├── Origo.ConsoleBridge/                  # Loopback TCP console bridge design doc
 ├── Origo.SourceGeneration/               # Incremental generator design and pipeline analysis
+├── Origo.Testing/                        # Consumer test-kit and harness design doc
 ├── Origo.TestSupport/                    # Consolidated test-support infrastructure and rationale
 └── Origo.*.Tests/                        # Per-project test strategy, coverage boundaries, and META-TEST
 ```
 
-Playable consumer demos and their local analysis/logic suites live under `samples/` (with game design/playtest docs under `samples/<Demo>/Docs/`); internal repository verification tools (`ApiInventoryTool` and package-consumer fixtures) live under `tools/`.
+Playable consumer demos and their local analysis/logic suites live under `samples/` (with game design/playtest docs under `samples/<Demo>/Origo.<Demo>/Docs/`); internal repository verification tools (`ApiInventoryTool` and package-consumer fixtures) live under `tools/`.
 
 ## Environment Bootstrap
 
