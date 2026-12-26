@@ -186,12 +186,21 @@ internal sealed class PersistentBlackboard : IBlackboard
                 _metaAccess.Delete(tempPath);
 
             var backupPath = _filePath + _backupSuffix;
-            if (!_metaAccess.FileExists(_filePath) && _metaAccess.FileExists(backupPath))
-                _metaAccess.Rename(backupPath, _filePath);
-            else if (_metaAccess.FileExists(_filePath) && _metaAccess.FileExists(backupPath))
-                _metaAccess.Delete(backupPath);
+            var fileExists = _metaAccess.FileExists(_filePath);
+            if (_metaAccess.FileExists(backupPath))
+            {
+                if (fileExists)
+                {
+                    _metaAccess.Delete(backupPath);
+                }
+                else
+                {
+                    _metaAccess.Rename(backupPath, _filePath);
+                    fileExists = true;
+                }
+            }
 
-            if (!_metaAccess.FileExists(_filePath))
+            if (!fileExists)
                 return;
 
             try

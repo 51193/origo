@@ -40,13 +40,21 @@ internal sealed class StrategyMetaDataConverter : DataSourceConverter<StrategyMe
                         "The save data is corrupt and cannot be recovered.");
 
                 var binding = new StrategyMetaData.ObserverBinding();
-                if (element.Keys.Count() != 1)
+                var keyCount = 0;
+                string? targetKey = null;
+                foreach (var key in element.Keys)
+                {
+                    targetKey ??= key;
+                    keyCount++;
+                }
+
+                if (keyCount != 1)
                     throw new InvalidOperationException(
                         $"observer_indices entries must contain exactly one target key " +
-                        $"(\"{{ \\\"target\\\": [...] }}\"), but found {element.Keys.Count()} keys. " +
+                        $"(\"{{ \\\"target\\\": [...] }}\"), but found {keyCount} keys. " +
                         "The save data is corrupt and cannot be recovered.");
 
-                binding.Target = element.Keys.First();
+                binding.Target = targetKey!;
                 if (string.IsNullOrWhiteSpace(binding.Target))
                     throw new InvalidOperationException(
                         "Strategy metadata observer_indices contains an entry with an empty target. " +

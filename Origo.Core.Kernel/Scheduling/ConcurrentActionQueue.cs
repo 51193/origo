@@ -133,7 +133,7 @@ internal class ConcurrentActionQueue
             _actionQueue = [];
         }
 
-        var failures = InvokeDiscard(discarded);
+        var failures = InvokeDiscardForRange(discarded, 0);
         if (failures.Count == 0)
             return;
         if (failures.Count == 1)
@@ -150,7 +150,7 @@ internal class ConcurrentActionQueue
         {
             try
             {
-                InvokeDiscard(batch[i]);
+                batch[i].OnDiscard?.Invoke();
             }
             catch (Exception ex)
             {
@@ -160,26 +160,6 @@ internal class ConcurrentActionQueue
 
         return failures;
     }
-
-    private static List<Exception> InvokeDiscard(List<QueuedAction> items)
-    {
-        var failures = new List<Exception>();
-        foreach (var item in items)
-        {
-            try
-            {
-                InvokeDiscard(item);
-            }
-            catch (Exception ex)
-            {
-                failures.Add(ex);
-            }
-        }
-
-        return failures;
-    }
-
-    private static void InvokeDiscard(QueuedAction item) => item.OnDiscard?.Invoke();
 
     private readonly record struct QueuedAction(Action Action, Action? OnDiscard);
 }

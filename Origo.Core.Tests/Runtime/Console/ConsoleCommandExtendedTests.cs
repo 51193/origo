@@ -352,18 +352,6 @@ public class ConsoleCommandExtendedTests
         Assert.Contains("ping", allOutput);
     }
 
-    // ── GetRegisteredNames ──
-
-    [Fact]
-    public void GetRegisteredNames_ReturnsSortedNames()
-    {
-        var router = new ConsoleCommandRouter();
-        router.Register(new TestPingHandler());
-
-        var names = router.GetRegisteredNames();
-        Assert.Contains("ping", names);
-    }
-
     // ── ConsoleCommandHandlerBase argument validation ──
 
     [Fact]

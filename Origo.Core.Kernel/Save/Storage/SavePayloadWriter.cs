@@ -28,13 +28,9 @@ internal static class SavePayloadWriter
         bool overwrite = true)
     {
         ArgumentNullException.ThrowIfNull(handle);
-        SaveFileHandle.ValidateRootPath(handle.SaveRootPath, nameof(handle.SaveRootPath),
-            "Save root path cannot be null or whitespace.");
         ValidateStrictProgressPayload(progressNode, progressStateMachinesNode);
 
         var currentRel = handle.PathPolicy.GetCurrentDirectory();
-        var currentAbs = handle.GetAbsolutePath(currentRel);
-        handle.MetaAccess.CreateDirectory(currentAbs);
         ThrowIfInterruptedWriteMarkerExists(handle, currentRel);
 
         var markerAbs = WriteCheckpointMarker(handle, currentRel);
@@ -165,13 +161,9 @@ internal static class SavePayloadWriter
         ArgumentNullException.ThrowIfNull(handle);
         ArgumentNullException.ThrowIfNull(payload);
 
-        SaveFileHandle.ValidateRootPath(handle.SaveRootPath, nameof(handle.SaveRootPath),
-            "Save root path cannot be null or whitespace.");
         ValidatePayload(payload);
 
         var currentRel = handle.PathPolicy.GetCurrentDirectory();
-        var currentAbs = handle.GetAbsolutePath(currentRel);
-        handle.MetaAccess.CreateDirectory(currentAbs);
         EnsureNoCaseVariantLevelDirectories(handle, currentRel, payload.Levels.Keys);
 
         var markerAbs = WriteCheckpointMarker(handle, currentRel);
@@ -207,26 +199,8 @@ internal static class SavePayloadWriter
     internal static void EnsureNoCaseVariantLevelDirectory(
         SaveFileHandle handle,
         string currentRel,
-        string levelId)
-    {
-        var currentAbs = handle.GetAbsolutePath(currentRel);
-        if (!handle.MetaAccess.DirectoryExists(currentAbs))
-            return;
-
-        foreach (var dirAbs in handle.MetaAccess.EnumerateDirectories(currentAbs))
-        {
-            var existing = handle.PathPolicy.TryGetLevelIdFromDirectory(dirAbs);
-            if (existing is null
-                || string.Equals(existing, levelId, StringComparison.Ordinal)
-                || !string.Equals(existing, levelId, StringComparison.OrdinalIgnoreCase))
-                continue;
-
-            throw new InvalidOperationException(
-                $"Legacy level directory '{existing}' differs only by case from '{levelId}'. " +
-                "Rename the legacy level directory to lowercase before saving; " +
-                "mixed-case level ids alias the same directory on case-insensitive file systems.");
-        }
-    }
+        string levelId) =>
+        EnsureNoCaseVariantLevelDirectories(handle, currentRel, [levelId]);
 
     private static void EnsureNoCaseVariantLevelDirectories(
         SaveFileHandle handle,
@@ -278,17 +252,11 @@ internal static class SavePayloadWriter
             if (levelId is null || liveLevels.ContainsKey(levelId))
                 continue;
 
-            try
-            {
-                SavePathLayout.ValidateLevelId(levelId, nameof(levelId));
-            }
-            catch (ArgumentException)
-            {
+            if (!SavePathLayout.IsValidLevelId(levelId))
                 // A legacy mixed-case/trailing-dot level directory is not a
                 // stale level of the new identity set; leave it for an
                 // explicit migration instead of deleting its data.
                 continue;
-            }
 
             handle.MetaAccess.DeleteDirectory(dirAbs);
         }

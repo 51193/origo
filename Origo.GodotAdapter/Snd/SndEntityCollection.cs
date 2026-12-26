@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.ExceptionServices;
 using Origo.Core.Abstractions.Entity;
 using Origo.Core.Abstractions.Lifecycle;
 using Origo.Core.Snd.Metadata;
@@ -42,7 +41,7 @@ internal interface ISndEntityFacade : ISndEntity
 ///     this class stays testable without a Godot runtime.
 /// </summary>
 internal sealed class SndEntityCollection<T>
-    where T : class, ISndEntity, ISndEntityFacade
+    where T : class, ISndEntityFacade
 {
     private readonly List<T> _entities = [];
     private readonly Dictionary<string, T> _entitiesByName = new(StringComparer.Ordinal);
@@ -92,7 +91,7 @@ internal sealed class SndEntityCollection<T>
             RollbackPartialLoad(
                 staged,
                 ex,
-                onFailure: failingMeta is not null ? onFailure : null,
+                onFailure: onFailure,
                 failingMeta: failingMeta);
             throw;
         }
@@ -242,10 +241,9 @@ internal sealed class SndEntityCollection<T>
         entity.RecoverForLifecycle(meta);
         if (string.IsNullOrWhiteSpace(entity.StableName))
             throw new InvalidOperationException("Recovered entity has a blank StableName.");
-        if (_entitiesByName.ContainsKey(entity.StableName))
+        if (!_entitiesByName.TryAdd(entity.StableName, entity))
             throw new InvalidOperationException(
                 $"An entity with StableName '{entity.StableName}' already exists in the scene.");
-        _entitiesByName[entity.StableName] = entity;
         if (OwningSession is not null)
             entity.BindSession(OwningSession);
         return entity;
@@ -298,14 +296,10 @@ internal sealed class SndEntityCollection<T>
         if (onFailure is not null && failingMeta is not null)
             RunCleanupStep(() => onFailure(failingMeta, originalException), cleanupFailures);
 
-        if (cleanupFailures.Count == 0)
-        {
-            ExceptionDispatchInfo.Capture(originalException).Throw();
-        }
-
-        throw new AggregateException(
-            "Entity recovery failed and rollback cleanup also failed; see inner exceptions.",
-            [originalException, .. cleanupFailures]);
+        if (cleanupFailures.Count > 0)
+            throw new AggregateException(
+                "Entity recovery failed and rollback cleanup also failed; see inner exceptions.",
+                [originalException, .. cleanupFailures]);
     }
 
     private static void RunCleanupStep(Action step, List<Exception> failures)

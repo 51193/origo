@@ -875,8 +875,8 @@ public sealed class ConsoleBridgeServer : IDisposable
                     return true;
 
                 default:
-                    _telnetState = TelnetState.Data;
-                    return false;
+                    throw new System.Diagnostics.UnreachableException(
+                        $"Unexpected TelnetState value: {_telnetState}");
             }
         }
     }

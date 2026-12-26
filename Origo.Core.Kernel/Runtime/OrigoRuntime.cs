@@ -51,7 +51,7 @@ internal sealed class OrigoRuntime : IOrigoRuntime
         TypeStringMapping typeStringMapping,
         DataSourceConverterRegistry converterRegistry,
         IDataSourceIoGateway dataSourceIo,
-        IBlackboard? systemBlackboard = null,
+        IBlackboard systemBlackboard,
         IConsoleInputSource? consoleInput = null,
         IConsoleOutputChannel? consoleOutputChannel = null)
     {

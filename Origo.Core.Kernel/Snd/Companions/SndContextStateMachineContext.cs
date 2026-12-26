@@ -36,8 +36,7 @@ internal sealed class SndContextStateMachineContext(SndContext owner) : IStateMa
 
     /// <inheritdoc/>
     public int GetPendingPersistenceRequestCount() =>
-        System.Threading.Interlocked.CompareExchange(
-            ref owner._pendingPersistenceRequests, 0, 0);
+        owner.RuntimeFacet.GetPendingPersistenceRequestCount();
 
     /// <inheritdoc/>
     public bool IsPersistenceIdle => owner.RuntimeFacet.IsPersistenceIdle;

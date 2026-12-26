@@ -44,19 +44,6 @@ internal partial class GodotSndEntity : Node, ISndEntity, IEntityLifecycle, ISnd
         }
     }
 
-    internal void BindSession(ISessionRun session)
-    {
-        ThrowIfReleasedFromManager();
-        Entity.BindSession(session);
-    }
-
-    /// <summary>
-    ///     The session this entity belongs to. Unlike the other members, this
-    ///     does not lazily create the backing entity: it throws
-    ///     <see cref="InvalidOperationException" /> when the entity has no
-    ///     backing Core entity (released from its manager, or accessed before
-    ///     recovery), because a session cannot exist before the entity itself.
-    /// </summary>
     public ISessionRun OwningSession => _entity?.OwningSession ?? throw new InvalidOperationException("GodotSndEntity has no backing SndEntity.");
     private bool _releasedFromManager;
 
@@ -171,22 +158,6 @@ internal partial class GodotSndEntity : Node, ISndEntity, IEntityLifecycle, ISnd
         ?? throw new InvalidOperationException(
             "GodotSndEntity has been released from GodotSndManager and cannot be used.");
 
-    internal void MarkPendingKill() => Entity.IsPendingKill = true;
-
-    /// <summary>
-    ///     Returns the underlying Godot node for the given logical name,
-    ///     cast to <typeparamref name="TNode" />, or <c>null</c> when the
-    ///     node handle is not a <see cref="GodotNodeHandle" />, the underlying
-    ///     Godot node has been freed, or the cast fails.
-    /// </summary>
-    public TNode? GetNodeFromSnd<TNode>(string name) where TNode : Node
-    {
-        var handle = GetNode(name);
-        if (handle is GodotNodeHandle godotHandle)
-            return godotHandle.UnsafeGetNode() as TNode;
-        return null;
-    }
-
     void IEntityLifecycle.RecoverForLifecycle(SndMetaData metaData)
     {
         ThrowIfReleasedFromManager();
@@ -197,8 +168,6 @@ internal partial class GodotSndEntity : Node, ISndEntity, IEntityLifecycle, ISnd
         StableName = Entity.Name;
         Name = Entity.Name;
     }
-
-    internal void RecoverForLifecycle(SndMetaData metaData) => ((IEntityLifecycle)this).RecoverForLifecycle(metaData);
 
     void IEntityLifecycle.FireAfterSpawnHooks() => ((IEntityLifecycle)Entity).FireAfterSpawnHooks();
 
@@ -222,7 +191,29 @@ internal partial class GodotSndEntity : Node, ISndEntity, IEntityLifecycle, ISnd
 
     SndMetaData IEntityLifecycle.BuildMetaData() => ((IEntityLifecycle)Entity).BuildMetaData();
 
-    internal SndMetaData BuildSndMetaData() => ((IEntityLifecycle)Entity).BuildMetaData();
+    string ISndEntityFacade.StableName => StableName;
+
+    SndMetaData ISndEntityFacade.BuildSndMetaData() => ((IEntityLifecycle)Entity).BuildMetaData();
+
+    void ISndEntityFacade.RecoverForLifecycle(SndMetaData meta) => ((IEntityLifecycle)this).RecoverForLifecycle(meta);
+
+    void ISndEntityFacade.BindSession(ISessionRun session)
+    {
+        ThrowIfReleasedFromManager();
+        Entity.BindSession(session);
+    }
+
+    void ISndEntityFacade.ProcessSnd(double delta)
+    {
+        ThrowIfReleasedFromManager();
+        _entity!.Process(delta);
+    }
+
+    void ISndEntityFacade.ProcessSndPhase(double delta, int phase)
+    {
+        ThrowIfReleasedFromManager();
+        _entity!.ProcessPhase(delta, phase);
+    }
 
     /// <summary>
     ///     Detaches this entity from its manager: marks it released and drops
@@ -230,26 +221,12 @@ internal partial class GodotSndEntity : Node, ISndEntity, IEntityLifecycle, ISnd
     ///     is the responsibility of the manager's detach callback, which
     ///     always runs right after this method.
     /// </summary>
-    internal void DetachFromManager()
+    void ISndEntityFacade.DetachFromManager()
     {
         if (_releasedFromManager) return;
         _releasedFromManager = true;
         _entity = null;
     }
-
-    string ISndEntityFacade.StableName => StableName;
-
-    SndMetaData ISndEntityFacade.BuildSndMetaData() => BuildSndMetaData();
-
-    void ISndEntityFacade.RecoverForLifecycle(SndMetaData meta) => RecoverForLifecycle(meta);
-
-    void ISndEntityFacade.BindSession(ISessionRun session) => BindSession(session);
-
-    void ISndEntityFacade.ProcessSnd(double delta) => ProcessSnd(delta);
-
-    void ISndEntityFacade.ProcessSndPhase(double delta, int phase) => ProcessSndPhase(delta, phase);
-
-    void ISndEntityFacade.DetachFromManager() => DetachFromManager();
 
     void ISndEntityFacade.RollbackAcquiredResources()
     {
@@ -281,19 +258,7 @@ internal partial class GodotSndEntity : Node, ISndEntity, IEntityLifecycle, ISnd
             System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(releaseFailure).Throw();
     }
 
-    void ISndEntityFacade.MarkPendingKill() => MarkPendingKill();
-
-    internal void ProcessSnd(double delta)
-    {
-        ThrowIfReleasedFromManager();
-        _entity!.Process(delta);
-    }
-
-    internal void ProcessSndPhase(double delta, int phase)
-    {
-        ThrowIfReleasedFromManager();
-        _entity!.ProcessPhase(delta, phase);
-    }
+    void ISndEntityFacade.MarkPendingKill() => Entity.IsPendingKill = true;
 
     private void EnsureEntity()
     {

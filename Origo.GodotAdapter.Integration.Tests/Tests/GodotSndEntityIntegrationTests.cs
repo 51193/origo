@@ -160,7 +160,7 @@ public class GodotSndEntityIntegrationTests
         using (harness)
         {
             entity.Name = "test_entity";
-            entity.DetachFromManager();
+            ((ISndEntityFacade)entity).DetachFromManager();
             IntegrationTestRunner.AssertThrows<InvalidOperationException>(
                 () => _ = entity.IsPendingKill,
                 "IsPendingKill after release should throw (fail-fast), not silently return false.");
@@ -186,7 +186,7 @@ public class GodotSndEntityIntegrationTests
                 harness.Logger,
                 harness.SndManager.GetObserverTopology(),
                 _ => new StubNodeFactory());
-            entity.RecoverForLifecycle(new Origo.Core.Snd.Metadata.SndMetaFluentBuilder("facade_id")
+            ((ISndEntityFacade)entity).RecoverForLifecycle(new Origo.Core.Snd.Metadata.SndMetaFluentBuilder("facade_id")
                 .AddLifecycleStrategy(IdentityProbeStrategy.Index)
                 .Build());
             ((Origo.Core.Abstractions.Entity.IEntityLifecycle)entity).FireAfterSpawnHooks();

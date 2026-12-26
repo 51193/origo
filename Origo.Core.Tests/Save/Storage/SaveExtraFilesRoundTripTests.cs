@@ -32,7 +32,7 @@ public class SaveExtraFilesRoundTripTests
         fs.SeedFile("root/save_001/extra/config.json", """{"key":"value"}""");
         fs.SeedFile("root/save_001/extra/data.txt", "hello world");
 
-        SaveStorageFacade.CopyDirectoryFromSnapshot(handle, "001", "extra");
+        SaveStorageFacade.CopyDirectoryFromSnapshot(handle, "001", "extra", handle, "extra");
 
         Assert.True(fs.FileExists("root/current/extra/config.json"));
         Assert.True(fs.FileExists("root/current/extra/data.txt"));
@@ -50,7 +50,7 @@ public class SaveExtraFilesRoundTripTests
         fs.SeedFile("root/save_001/extra/nested/a.json", "1");
         fs.SeedFile("root/save_001/extra/nested/deep/b.json", "2");
 
-        SaveStorageFacade.CopyDirectoryFromSnapshot(handle, "001", "extra");
+        SaveStorageFacade.CopyDirectoryFromSnapshot(handle, "001", "extra", handle, "extra");
 
         Assert.True(fs.FileExists("root/current/extra/nested/a.json"));
         Assert.True(fs.FileExists("root/current/extra/nested/deep/b.json"));
@@ -66,7 +66,7 @@ public class SaveExtraFilesRoundTripTests
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
 
         var ex = Record.Exception(() =>
-            SaveStorageFacade.CopyDirectoryFromSnapshot(handle, "001", "extra"));
+            SaveStorageFacade.CopyDirectoryFromSnapshot(handle, "001", "extra", handle, "extra"));
 
         Assert.Null(ex);
         Assert.False(fs.DirectoryExists("root/current/extra"));
@@ -81,7 +81,7 @@ public class SaveExtraFilesRoundTripTests
 
         fs.CreateDirectory("root/save_001/extra");
 
-        SaveStorageFacade.CopyDirectoryFromSnapshot(handle, "001", "extra");
+        SaveStorageFacade.CopyDirectoryFromSnapshot(handle, "001", "extra", handle, "extra");
 
         Assert.True(fs.DirectoryExists("root/current/extra"));
         Assert.Empty(fs.EnumerateFiles("root/current/extra", "*", true));
@@ -91,7 +91,7 @@ public class SaveExtraFilesRoundTripTests
     public void CopyDirectoryFromSnapshot_NullHandle_Throws()
     {
         Assert.Throws<ArgumentNullException>(() =>
-            SaveStorageFacade.CopyDirectoryFromSnapshot(null!, "001", "extra"));
+            SaveStorageFacade.CopyDirectoryFromSnapshot(null!, "001", "extra", null!, "extra"));
     }
 
     [Fact]
@@ -102,9 +102,9 @@ public class SaveExtraFilesRoundTripTests
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
 
         Assert.Throws<ArgumentException>(() =>
-            SaveStorageFacade.CopyDirectoryFromSnapshot(handle, "", "extra"));
+            SaveStorageFacade.CopyDirectoryFromSnapshot(handle, "", "extra", handle, "extra"));
         Assert.Throws<ArgumentException>(() =>
-            SaveStorageFacade.CopyDirectoryFromSnapshot(handle, "  ", "extra"));
+            SaveStorageFacade.CopyDirectoryFromSnapshot(handle, "  ", "extra", handle, "extra"));
     }
 
     [Fact]
@@ -115,9 +115,9 @@ public class SaveExtraFilesRoundTripTests
         var handle = new SaveFileHandle(metaAccess, dataSourceIo, pathResolver, "root");
 
         Assert.Throws<ArgumentException>(() =>
-            SaveStorageFacade.CopyDirectoryFromSnapshot(handle, "001", ""));
+            SaveStorageFacade.CopyDirectoryFromSnapshot(handle, "001", "", handle, ""));
         Assert.Throws<ArgumentException>(() =>
-            SaveStorageFacade.CopyDirectoryFromSnapshot(handle, "001", "  "));
+            SaveStorageFacade.CopyDirectoryFromSnapshot(handle, "001", "  ", handle, "  "));
     }
 
     // ── Cross-root restore through ISaveStorageService ──────────────────
@@ -182,7 +182,7 @@ public class SaveExtraFilesRoundTripTests
         fs.SeedFile("root/save_001/extra/overlap.json", "from_snapshot");
         fs.SeedFile("root/current/extra/overlap.json", "existing");
 
-        SaveStorageFacade.CopyDirectoryFromSnapshot(handle, "001", "extra");
+        SaveStorageFacade.CopyDirectoryFromSnapshot(handle, "001", "extra", handle, "extra");
 
         Assert.Equal("from_snapshot", fs.ReadAllText("root/current/extra/overlap.json"));
     }

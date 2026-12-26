@@ -31,16 +31,16 @@ internal sealed class SndMetaDataConverter : DataSourceConverter<SndMetaData>
 
         var meta = new SndMetaData();
 
-        if (node.TryGetValue("name", out var nameNode) && nameNode is not null && !nameNode.IsNull)
+        if (node.TryGetValue("name", out var nameNode) && !nameNode.IsNull)
             meta.Name = nameNode.AsString();
 
-        if (node.TryGetValue("node", out var nodeMetaNode) && nodeMetaNode is not null && !nodeMetaNode.IsNull)
+        if (node.TryGetValue("node", out var nodeMetaNode) && !nodeMetaNode.IsNull)
             meta.NodeMetaData = _nodeMetaDataConverter.Read(nodeMetaNode);
 
-        if (node.TryGetValue("strategy", out var strategyNode) && strategyNode is not null && !strategyNode.IsNull)
+        if (node.TryGetValue("strategy", out var strategyNode) && !strategyNode.IsNull)
             meta.StrategyMetaData = _strategyMetaDataConverter.Read(strategyNode);
 
-        if (node.TryGetValue("data", out var dataNode) && dataNode is not null && !dataNode.IsNull)
+        if (node.TryGetValue("data", out var dataNode) && !dataNode.IsNull)
             meta.DataMetaData = _dataMetaDataConverter.Read(dataNode);
 
         return meta;

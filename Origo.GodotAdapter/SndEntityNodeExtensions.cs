@@ -38,10 +38,6 @@ public static class SndEntityNodeExtensions
     public static TNode? GetNodeFromSnd<TNode>(this ISndEntity entity, string name) where TNode : Node
     {
         ArgumentNullException.ThrowIfNull(entity);
-
-        if (entity is GodotSndEntity godotEntity)
-            return godotEntity.GetNodeFromSnd<TNode>(name);
-
         return entity.GetNode(name).GetNativeNode() as TNode;
     }
 }

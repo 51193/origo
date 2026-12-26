@@ -36,7 +36,7 @@ internal sealed class GodotNodeHandle : INodeHandle
     ///     if the underlying native node has already been freed.
     ///     This bypasses the <see cref="INodeHandle" /> abstraction and should be used
     ///     only in tightly controlled adapter-internal contexts where direct node access
-    ///     is required (e.g., <see cref="GodotSndEntity.GetNodeFromSnd{TNode}" />).
+    ///     is required (e.g., <see cref="SndEntityNodeExtensions.GetNodeFromSnd{TNode}" />).
     /// </summary>
     internal Node? UnsafeGetNode() => GodotObject.IsInstanceValid(_node) ? _node : null;
 

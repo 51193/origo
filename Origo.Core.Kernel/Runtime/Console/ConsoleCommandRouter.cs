@@ -19,19 +19,11 @@ internal sealed class ConsoleCommandRouter
         if (string.IsNullOrWhiteSpace(handler.Name))
             throw new ArgumentException("Handler name cannot be empty.", nameof(handler));
 
-        if (_handlers.ContainsKey(handler.Name))
+        if (!_handlers.TryAdd(handler.Name, handler))
             throw new InvalidOperationException(
                 $"A command handler for '{handler.Name}' is already registered. " +
                 "Command names must be unique.");
-
-        _handlers[handler.Name] = handler;
     }
-
-    /// <summary>
-    ///     Returns all registered command names (ordered).
-    /// </summary>
-    public IReadOnlyList<string> GetRegisteredNames() =>
-        [.. _handlers.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
     ///     Returns all registered command handlers (ordered).

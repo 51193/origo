@@ -35,7 +35,7 @@ public class SaveMetaContributorRegistrationTests
         ctx.Save.RequestSaveGame("slot_01");
         ctx.FlushFrame();
 
-        var payload = SaveStorageFacade.ReadSavePayloadFromCurrent(handle, "slot_01", MainMenuLevelId);
+        var payload = SavePayloadReader.ReadFromCurrent(handle, "slot_01", MainMenuLevelId);
         Assert.NotNull(payload.CustomMeta);
         Assert.Equal("val_a", payload.CustomMeta!["key_a"]);
     }
@@ -54,7 +54,7 @@ public class SaveMetaContributorRegistrationTests
         ctx.Save.RequestSaveGame("slot_02");
         ctx.FlushFrame();
 
-        var payload = SaveStorageFacade.ReadSavePayloadFromCurrent(handle, "slot_02", MainMenuLevelId);
+        var payload = SavePayloadReader.ReadFromCurrent(handle, "slot_02", MainMenuLevelId);
         Assert.NotNull(payload.CustomMeta);
         Assert.Equal("dval", payload.CustomMeta!["dkey"]);
     }
@@ -91,7 +91,7 @@ public class SaveMetaContributorRegistrationTests
         ctx.Save.RequestSaveGame("slot_03");
         ctx.FlushFrame();
 
-        var payload = SaveStorageFacade.ReadSavePayloadFromCurrent(handle, "slot_03", MainMenuLevelId);
+        var payload = SavePayloadReader.ReadFromCurrent(handle, "slot_03", MainMenuLevelId);
         Assert.NotNull(payload.CustomMeta);
         Assert.Equal("second", payload.CustomMeta!["same"]);
     }
@@ -112,7 +112,7 @@ public class SaveMetaContributorRegistrationTests
         ctx.Save.RequestSaveGame("slot_04");
         ctx.FlushFrame();
 
-        var payload = SaveStorageFacade.ReadSavePayloadFromCurrent(handle, "slot_04", MainMenuLevelId);
+        var payload = SavePayloadReader.ReadFromCurrent(handle, "slot_04", MainMenuLevelId);
         Assert.NotNull(payload.CustomMeta);
         Assert.Equal(3, payload.CustomMeta!.Count);
         Assert.Equal("1", payload.CustomMeta["a"]);
@@ -133,7 +133,7 @@ public class SaveMetaContributorRegistrationTests
         ctx.Save.RequestSaveGame("slot_05");
         ctx.FlushFrame();
 
-        var payload = SaveStorageFacade.ReadSavePayloadFromCurrent(handle, "slot_05", MainMenuLevelId);
+        var payload = SavePayloadReader.ReadFromCurrent(handle, "slot_05", MainMenuLevelId);
         Assert.Null(payload.CustomMeta);
     }
 
@@ -179,14 +179,14 @@ public class SaveMetaContributorRegistrationTests
         ctx.Save.RequestSaveGame("slot_a");
         ctx.FlushFrame();
 
-        var payload1 = SaveStorageFacade.ReadSavePayloadFromCurrent(handle, "slot_a", MainMenuLevelId);
+        var payload1 = SavePayloadReader.ReadFromCurrent(handle, "slot_a", MainMenuLevelId);
         Assert.Equal("1", payload1.CustomMeta!["ts"]);
 
         ctx.Save.RegisterSaveMetaContributor(new KeyValueContributor("ts", "2"));
         ctx.Save.RequestSaveGame("slot_b");
         ctx.FlushFrame();
 
-        var payload2 = SaveStorageFacade.ReadSavePayloadFromCurrent(handle, "slot_b", MainMenuLevelId);
+        var payload2 = SavePayloadReader.ReadFromCurrent(handle, "slot_b", MainMenuLevelId);
         Assert.Equal("2", payload2.CustomMeta!["ts"]);
     }
 

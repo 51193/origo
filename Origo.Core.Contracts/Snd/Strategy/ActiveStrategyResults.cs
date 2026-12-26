@@ -72,12 +72,8 @@ public sealed class ActiveStrategyResultJsonConverter : JsonConverter<ActiveStra
         if (string.Equals(text, "ok", StringComparison.Ordinal))
             return ActiveStrategyResult.Ok();
 
-        if (text is not null && text.StartsWith("err:", StringComparison.Ordinal))
-        {
-            var message = text[4..];
-            if (!string.IsNullOrWhiteSpace(message))
-                return ActiveStrategyResult.Fail(message);
-        }
+        if (ActiveStrategyResults.TryParseErrorMarker(text, out var message))
+            return ActiveStrategyResult.Fail(message);
 
         throw new JsonException(
             $"Invalid ActiveStrategyResult wire marker '{text ?? "<null>"}'. Expected 'ok' or 'err:<message>'.");
@@ -141,7 +137,11 @@ public static class ActiveStrategyResults
             return false;
         }
 
-        var text = UnwrapString(rawResult);
+        return TryParseErrorMarker(UnwrapString(rawResult), out error);
+    }
+
+    internal static bool TryParseErrorMarker(string? text, [NotNullWhen(true)] out string? error)
+    {
         if (text is not null && text.StartsWith("err:", StringComparison.Ordinal))
         {
             var message = text[4..];

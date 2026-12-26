@@ -48,34 +48,25 @@ internal sealed class SaveContext
 
     public DataSourceNode SerializeProgress() => _blackboardSerializer.Serialize(Progress);
 
-    public void DeserializeProgress(DataSourceNode serializedNode)
-    {
-        ArgumentNullException.ThrowIfNull(serializedNode);
-        var snapshot = Progress.SerializeAll();
-        try
-        {
-            _blackboardSerializer.DeserializeInto(Progress, serializedNode);
-        }
-        catch
-        {
-            Progress.DeserializeAll(snapshot);
-            throw;
-        }
-    }
+    public void DeserializeProgress(DataSourceNode serializedNode) =>
+        DeserializeBlackboard(Progress, serializedNode);
 
     public DataSourceNode SerializeSession() => _blackboardSerializer.Serialize(Session);
 
-    public void DeserializeSession(DataSourceNode serializedNode)
+    public void DeserializeSession(DataSourceNode serializedNode) =>
+        DeserializeBlackboard(Session, serializedNode);
+
+    private void DeserializeBlackboard(IBlackboard target, DataSourceNode serializedNode)
     {
         ArgumentNullException.ThrowIfNull(serializedNode);
-        var snapshot = Session.SerializeAll();
+        var snapshot = target.SerializeAll();
         try
         {
-            _blackboardSerializer.DeserializeInto(Session, serializedNode);
+            _blackboardSerializer.DeserializeInto(target, serializedNode);
         }
         catch
         {
-            Session.DeserializeAll(snapshot);
+            target.DeserializeAll(snapshot);
             throw;
         }
     }

@@ -23,14 +23,7 @@ internal sealed class ReadOnlySceneAccess : ISndSceneReadAccess
         _inner = inner;
     }
 
-    public IReadOnlyCollection<IReadOnlySndEntity> GetEntities()
-    {
-        var entities = _inner.GetEntities();
-        var wrapped = new List<IReadOnlySndEntity>(entities.Count);
-        foreach (var entity in entities)
-            wrapped.Add(Wrap(entity));
-        return wrapped;
-    }
+    public IReadOnlyCollection<IReadOnlySndEntity> GetEntities() => WrapAll(_inner.GetEntities());
 
     public IReadOnlySndEntity? FindByName(string name)
     {
@@ -38,20 +31,16 @@ internal sealed class ReadOnlySceneAccess : ISndSceneReadAccess
         return entity is null ? null : Wrap(entity);
     }
 
-    public IReadOnlyList<IReadOnlySndEntity> FindByData<T>(string dataKey, T expectedValue)
-    {
-        var matches = _inner.FindByData(dataKey, expectedValue);
-        var wrapped = new List<IReadOnlySndEntity>(matches.Count);
-        foreach (var entity in matches)
-            wrapped.Add(Wrap(entity));
-        return wrapped;
-    }
+    public IReadOnlyList<IReadOnlySndEntity> FindByData<T>(string dataKey, T expectedValue) =>
+        WrapAll(_inner.FindByData(dataKey, expectedValue));
 
-    public IReadOnlyList<IReadOnlySndEntity> FindByStrategy(string strategyIndex)
+    public IReadOnlyList<IReadOnlySndEntity> FindByStrategy(string strategyIndex) =>
+        WrapAll(_inner.FindByStrategy(strategyIndex));
+
+    private static List<IReadOnlySndEntity> WrapAll(IReadOnlyCollection<IReadOnlySndEntity> entities)
     {
-        var matches = _inner.FindByStrategy(strategyIndex);
-        var wrapped = new List<IReadOnlySndEntity>(matches.Count);
-        foreach (var entity in matches)
+        var wrapped = new List<IReadOnlySndEntity>(entities.Count);
+        foreach (var entity in entities)
             wrapped.Add(Wrap(entity));
         return wrapped;
     }

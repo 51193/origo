@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using System.Threading;
 
 namespace Origo.Core.Snd.Metadata;
@@ -12,18 +11,6 @@ namespace Origo.Core.Snd.Metadata;
 /// </summary>
 internal static class TypedDataLayeredRegistry
 {
-    private static Func<Type, byte>? _kindResolverChain;
-
-    private static Func<byte, object, (InlineBits16 inlineBits, object? refValue)?>? _fromObjectChain;
-
-    private static Func<TypedData, object?>? _toObjectChain;
-
-    private static Func<TypedData, TypedData, bool?>? _equalsChain;
-
-    private static Func<TypedData, int?>? _getHashCodeChain;
-
-    // Cached invocation lists. Resolving a value is a hot read path and
-    // Delegate.GetInvocationList() allocates a new array on every call.
     private static Func<Type, byte>[]? _kindResolverHandlers;
 
     private static Func<byte, object, (InlineBits16 inlineBits, object? refValue)?>[]? _fromObjectHandlers;
@@ -36,66 +23,28 @@ internal static class TypedDataLayeredRegistry
 
     private static readonly Lock _registrationGate = new();
 
-    internal static void RegisterKindResolver(Func<Type, byte> resolver)
-    {
-        lock (_registrationGate)
-        {
-            _kindResolverChain = _kindResolverChain is null
-                ? resolver
-                : (Func<Type, byte>)Delegate.Combine(_kindResolverChain, resolver);
-            Volatile.Write(ref _kindResolverHandlers,
-                [.. _kindResolverChain.GetInvocationList().Cast<Func<Type, byte>>()]);
-        }
-    }
+    internal static void RegisterKindResolver(Func<Type, byte> resolver) =>
+        Register(ref _kindResolverHandlers, resolver);
 
     internal static void RegisterFromObjectFallback(
-        Func<byte, object, (InlineBits16 inlineBits, object? refValue)?> fallback)
-    {
-        lock (_registrationGate)
-        {
-            _fromObjectChain = _fromObjectChain is null
-                ? fallback
-                : (Func<byte, object, (InlineBits16 inlineBits, object? refValue)?>)Delegate.Combine(
-                    _fromObjectChain, fallback);
-            Volatile.Write(ref _fromObjectHandlers,
-                [.. _fromObjectChain.GetInvocationList()
-                    .Cast<Func<byte, object, (InlineBits16 inlineBits, object? refValue)?>>()]);
-        }
-    }
+        Func<byte, object, (InlineBits16 inlineBits, object? refValue)?> fallback) =>
+        Register(ref _fromObjectHandlers, fallback);
 
-    internal static void RegisterToObjectFallback(Func<TypedData, object?> fallback)
-    {
-        lock (_registrationGate)
-        {
-            _toObjectChain = _toObjectChain is null
-                ? fallback
-                : (Func<TypedData, object?>)Delegate.Combine(_toObjectChain, fallback);
-            Volatile.Write(ref _toObjectHandlers,
-                [.. _toObjectChain.GetInvocationList().Cast<Func<TypedData, object?>>()]);
-        }
-    }
+    internal static void RegisterToObjectFallback(Func<TypedData, object?> fallback) =>
+        Register(ref _toObjectHandlers, fallback);
 
-    internal static void RegisterEqualsFallback(Func<TypedData, TypedData, bool?> fallback)
-    {
-        lock (_registrationGate)
-        {
-            _equalsChain = _equalsChain is null
-                ? fallback
-                : (Func<TypedData, TypedData, bool?>)Delegate.Combine(_equalsChain, fallback);
-            Volatile.Write(ref _equalsHandlers,
-                [.. _equalsChain.GetInvocationList().Cast<Func<TypedData, TypedData, bool?>>()]);
-        }
-    }
+    internal static void RegisterEqualsFallback(Func<TypedData, TypedData, bool?> fallback) =>
+        Register(ref _equalsHandlers, fallback);
 
-    internal static void RegisterGetHashCodeFallback(Func<TypedData, int?> fallback)
+    internal static void RegisterGetHashCodeFallback(Func<TypedData, int?> fallback) =>
+        Register(ref _getHashCodeHandlers, fallback);
+
+    private static void Register<T>(ref T[]? handlers, T handler)
     {
         lock (_registrationGate)
         {
-            _getHashCodeChain = _getHashCodeChain is null
-                ? fallback
-                : (Func<TypedData, int?>)Delegate.Combine(_getHashCodeChain, fallback);
-            Volatile.Write(ref _getHashCodeHandlers,
-                [.. _getHashCodeChain.GetInvocationList().Cast<Func<TypedData, int?>>()]);
+            T[] next = handlers is null ? [handler] : [.. handlers, handler];
+            Volatile.Write(ref handlers, next);
         }
     }
 

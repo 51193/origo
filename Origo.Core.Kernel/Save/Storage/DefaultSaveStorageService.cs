@@ -14,12 +14,17 @@ namespace Origo.Core.Save.Storage;
 ///     <see cref="SavePayloadReader" /> / <see cref="SaveStorageFacade" />,
 ///     freeing callers from repeating I/O parameter passing.
 /// </summary>
-internal sealed class DefaultSaveStorageService : ISaveStorageService
+internal sealed class DefaultSaveStorageService(
+    IFileMetaAccess metaAccess,
+    IDataSourceIoGateway ioGateway,
+    IPathResolver pathResolver,
+    string saveRootPath,
+    ISavePathPolicy? pathPolicy = null) : ISaveStorageService
 {
     internal const string ExtraSaveTxBackupDirName = ".extra_save_tx_bak";
     internal const string ExtraSaveTxRollbackMarkerName = ".extra_save_tx_rollback";
 
-    private readonly SaveFileHandle _handle;
+    private readonly SaveFileHandle _handle = new(metaAccess, ioGateway, pathResolver, saveRootPath, pathPolicy);
 
     internal SaveFileHandle Handle => _handle;
 
@@ -92,10 +97,7 @@ internal sealed class DefaultSaveStorageService : ISaveStorageService
             metaAccess.Delete(rollbackMarkerAbs);
     }
 
-    internal bool HasCaseVariantSlot(string saveId) =>
-        SaveStorageFacade.HasCaseVariantSlot(_handle, saveId);
-
-    private void EnsureNoCaseVariantSlot(string saveId)
+    internal void EnsureNoCaseVariantSlot(string saveId)
     {
         if (SaveStorageFacade.HasCaseVariantSlot(_handle, saveId))
             throw new ArgumentException(
@@ -103,18 +105,6 @@ internal sealed class DefaultSaveStorageService : ISaveStorageService
                 "Rename the legacy slot to the lowercase id before using it; " +
                 "mixed-case ids alias the same directory on case-insensitive file systems.",
                 nameof(saveId));
-    }
-
-    public DefaultSaveStorageService(
-        IFileMetaAccess metaAccess,
-        IDataSourceIoGateway ioGateway,
-        IPathResolver pathResolver,
-        string saveRootPath,
-        ISavePathPolicy? pathPolicy = null)
-    {
-        SaveFileHandle.ValidateRootPath(saveRootPath, nameof(saveRootPath),
-            "Save root path cannot be null or whitespace.");
-        _handle = new SaveFileHandle(metaAccess, ioGateway, pathResolver, saveRootPath, pathPolicy);
     }
 
     /// <inheritdoc/>

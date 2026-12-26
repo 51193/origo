@@ -12,7 +12,6 @@ Additionally, Origo.GodotAdapter registers these engine types with the TypedData
 
 | File | Responsibility |
 |------|------|
-| `GodotEngineTypeNames.cs` | Stable string constants for the registered Godot engine types |
 | `GodotDataSourceConverters.cs` | DataSourceConverter implementations for the registered Godot types |
 | `GodotJsonConverterRegistry.cs` | One-stop registration methods: RegisterTypeMappings + RegisterDataSourceConverters |
 

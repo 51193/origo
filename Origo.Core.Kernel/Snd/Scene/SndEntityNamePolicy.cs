@@ -16,10 +16,7 @@ internal static class SndEntityNamePolicy
     public static void EnsureAvailable(ISndSceneHost host, SndMetaData metaData)
     {
         ArgumentNullException.ThrowIfNull(host);
-        var name = RequireName(metaData);
-        if (host.FindByName(name) is not null)
-            throw new InvalidOperationException(
-                $"Entity name '{name}' already exists in the scene; entity names must be unique within a session.");
+        EnsureNameAvailable(host, RequireName(metaData));
     }
 
     public static void EnsureUniqueBatch(ISndSceneHost host, IEnumerable<SndMetaData> metaList)
@@ -35,8 +32,15 @@ internal static class SndEntityNamePolicy
                 throw new InvalidOperationException(
                     $"Duplicate entity name '{name}' in batch; entity names must be unique within a session.");
 
-            EnsureAvailable(host, metaData);
+            EnsureNameAvailable(host, name);
         }
+    }
+
+    private static void EnsureNameAvailable(ISndSceneHost host, string name)
+    {
+        if (host.FindByName(name) is not null)
+            throw new InvalidOperationException(
+                $"Entity name '{name}' already exists in the scene; entity names must be unique within a session.");
     }
 
     private static string RequireName(SndMetaData metaData)

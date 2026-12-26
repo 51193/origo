@@ -185,7 +185,6 @@ internal sealed class SndContextWorkflows(SndContext owner)
     /// </summary>
     private void ValidatePayloadBeforeTeardown(SaveGamePayload payload)
     {
-        ArgumentNullException.ThrowIfNull(payload);
         SavePayloadWriter.ValidatePayload(payload);
 
         var progressDict = owner.Runtime.SndWorld.ReadTypedDataMap(payload.ProgressNode);
@@ -414,9 +413,6 @@ internal sealed class SndContextWorkflows(SndContext owner)
 
     private void MountNewProgressRun(ProgressRun progressRun, Action mount)
     {
-        ArgumentNullException.ThrowIfNull(progressRun);
-        ArgumentNullException.ThrowIfNull(mount);
-
         try
         {
             mount();
@@ -452,20 +448,21 @@ internal sealed class SndContextWorkflows(SndContext owner)
                 $"({{ \"levels\": {{ \"<id>\": {{ \"snd_scene\": \"...\" }} }}, \"main_menu_level\": \"<id>\" }}), " +
                 $"but found {entry.Kind}.");
 
-        if (!entry.ContainsKey("main_menu_level"))
+        if (!entry.TryGetValue("main_menu_level", out var mainMenuNode))
             throw new InvalidOperationException(
                 $"Entry config '{owner.EntryConfigPath}' is missing the 'main_menu_level' key.");
 
-        mainMenuLevelId = entry["main_menu_level"].AsString();
+        mainMenuLevelId = mainMenuNode.AsString();
         if (string.IsNullOrWhiteSpace(mainMenuLevelId))
             throw new InvalidOperationException(
                 $"Entry config '{owner.EntryConfigPath}' has an empty 'main_menu_level'.");
 
-        if (!entry.ContainsKey("levels") || !entry["levels"].ContainsKey(mainMenuLevelId))
+        if (!entry.TryGetValue("levels", out var levelsNode)
+            || !levelsNode.TryGetValue(mainMenuLevelId, out var levelNode))
             throw new InvalidOperationException(
                 $"Entry config '{owner.EntryConfigPath}' does not define level '{mainMenuLevelId}' under 'levels'.");
 
-        var sndScenePath = entry["levels"][mainMenuLevelId]["snd_scene"].AsString();
+        var sndScenePath = levelNode["snd_scene"].AsString();
         if (string.IsNullOrWhiteSpace(sndScenePath))
             throw new InvalidOperationException(
                 $"Entry config '{owner.EntryConfigPath}' level '{mainMenuLevelId}' has an empty 'snd_scene' path.");

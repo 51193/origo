@@ -200,35 +200,11 @@ internal sealed class SndStrategyManager
     {
         _processBuffer.Clear();
         _processBuffer.AddRange(_strategies);
-        try
-        {
-            foreach (var entry in _processBuffer)
-            {
-                if (entry.Removed) continue;
-                entry.Strategy.Process(entity, delta, ctx);
-            }
-        }
-        finally
-        {
-            _processBuffer.Clear();
-        }
+        DrainProcessBuffer(entity, delta, ctx);
     }
 
     public void ProcessPhase(ISndEntity entity, double delta, IStrategyContext ctx, int phase)
     {
-        var hasPhase = false;
-        for (var i = 0; i < _strategies.Count; i++)
-        {
-            if (_strategies[i].Phase == phase)
-            {
-                hasPhase = true;
-                break;
-            }
-        }
-
-        if (!hasPhase)
-            return;
-
         _processBuffer.Clear();
         for (var i = 0; i < _strategies.Count; i++)
         {
@@ -237,6 +213,14 @@ internal sealed class SndStrategyManager
                 _processBuffer.Add(entry);
         }
 
+        if (_processBuffer.Count == 0)
+            return;
+
+        DrainProcessBuffer(entity, delta, ctx);
+    }
+
+    private void DrainProcessBuffer(ISndEntity entity, double delta, IStrategyContext ctx)
+    {
         try
         {
             foreach (var entry in _processBuffer)

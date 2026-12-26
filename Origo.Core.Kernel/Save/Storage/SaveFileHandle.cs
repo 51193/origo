@@ -29,8 +29,8 @@ internal sealed class SaveFileHandle
         MetaAccess = metaAccess ?? throw new ArgumentNullException(nameof(metaAccess));
         IoGateway = ioGateway ?? throw new ArgumentNullException(nameof(ioGateway));
         PathResolver = pathResolver ?? throw new ArgumentNullException(nameof(pathResolver));
-        SaveRootPath = saveRootPath ?? throw new ArgumentNullException(nameof(saveRootPath));
-        ValidateRootPath(saveRootPath, nameof(saveRootPath), "Save root path cannot be null or whitespace.");
+        ArgumentException.ThrowIfNullOrWhiteSpace(saveRootPath);
+        SaveRootPath = saveRootPath;
         PathPolicy = pathPolicy ?? new DefaultSavePathPolicy();
     }
 
@@ -114,11 +114,5 @@ internal sealed class SaveFileHandle
                 throw new ArgumentException(
                     $"Path must not contain path traversal sequences: '{pathSegment}'",
                     nameof(pathSegment));
-    }
-
-    internal static void ValidateRootPath(string path, string paramName, string message)
-    {
-        if (string.IsNullOrWhiteSpace(path))
-            throw new ArgumentException(message, paramName);
     }
 }

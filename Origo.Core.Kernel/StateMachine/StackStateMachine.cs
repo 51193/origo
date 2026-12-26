@@ -111,9 +111,8 @@ internal sealed class StackStateMachine : IStateMachine, IDisposable
         var beforeTop = PeekTopOrNull();
         var entry = new StackEntry(value);
         _stack.Add(entry);
-        var afterTop = PeekTopOrNull();
 
-        var context = new StateMachineStrategyContext(MachineKey, beforeTop, afterTop);
+        var context = new StateMachineStrategyContext(MachineKey, beforeTop, value);
         try
         {
             _pushStrategy.OnPushRuntime(context, _ctx);

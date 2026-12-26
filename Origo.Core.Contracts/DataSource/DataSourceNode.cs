@@ -44,6 +44,8 @@ public sealed class DataSourceNode : IDisposable
 
     private DataSourceNode(string rawText, Func<string, DataSourceNode> expander)
     {
+        ArgumentNullException.ThrowIfNull(rawText);
+        ArgumentNullException.ThrowIfNull(expander);
         _rawText = rawText;
         _expander = expander;
         _expanded = false;
@@ -98,9 +100,7 @@ public sealed class DataSourceNode : IDisposable
         get
         {
             EnsureExpanded();
-            if (_kind != DataSourceNodeKind.Map)
-                throw new InvalidOperationException(
-                    $"Cannot enumerate keys of a {_kind} DataSourceNode; expected Map.");
+            ThrowIfNotKind(DataSourceNodeKind.Map, "enumerate keys of");
             return _orderedKeys is null ? [] : _orderedKeys.AsReadOnly();
         }
     }
@@ -544,7 +544,7 @@ public sealed class DataSourceNode : IDisposable
         if (!float.IsFinite(value))
             throw new ArgumentOutOfRangeException(nameof(value), value,
                 "Number node values must be finite; JSON has no NaN or infinity literal.");
-        return CreateNumber(value.ToString(CultureInfo.InvariantCulture));
+        return new DataSourceNode(DataSourceNodeKind.Number, value.ToString(CultureInfo.InvariantCulture));
     }
 
     /// <summary>
@@ -558,7 +558,7 @@ public sealed class DataSourceNode : IDisposable
         if (!double.IsFinite(value))
             throw new ArgumentOutOfRangeException(nameof(value), value,
                 "Number node values must be finite; JSON has no NaN or infinity literal.");
-        return CreateNumber(value.ToString(CultureInfo.InvariantCulture));
+        return new DataSourceNode(DataSourceNodeKind.Number, value.ToString(CultureInfo.InvariantCulture));
     }
 
     /// <summary>Creates a boolean node.</summary>
@@ -592,8 +592,7 @@ public sealed class DataSourceNode : IDisposable
             var frame = stack.Pop();
             if (frame.IsExit)
             {
-                if (frame.Token is not null)
-                    AppendCanonicalUtf8(sha, frame.Token);
+                AppendCanonicalUtf8(sha, frame.Token!);
                 active.Remove(frame.Node!);
                 continue;
             }
@@ -757,12 +756,9 @@ public sealed class DataSourceNode : IDisposable
         if (_expanded)
             return;
 
-        if (_expander is null || _rawText is null)
-            throw new InvalidOperationException(
-                "DataSourceNode cannot be expanded: this node was not created as a lazy node (CreateLazy).");
         // Expand first, then mark as expanded. If the expander throws,
         // the node stays in the lazy state and can be retried or disposed safely.
-        var expanded = _expander(_rawText)
+        var expanded = _expander!(_rawText!)
             ?? throw new InvalidOperationException("Lazy DataSourceNode expander returned null.");
         if (ReferenceEquals(expanded, this))
             throw new InvalidOperationException("Lazy DataSourceNode expander cannot return the same node instance.");
@@ -771,14 +767,8 @@ public sealed class DataSourceNode : IDisposable
         Dictionary<string, DataSourceNode>? nextObjectChildren = null;
         if (expanded._orderedKeys is { Count: > 0 } && expanded._objectChildren is not null)
         {
-            nextOrderedKeys = new List<string>(expanded._orderedKeys.Count);
-            nextObjectChildren =
-                new Dictionary<string, DataSourceNode>(expanded._orderedKeys.Count, StringComparer.Ordinal);
-            foreach (var key in expanded._orderedKeys)
-            {
-                nextObjectChildren[key] = expanded._objectChildren[key];
-                nextOrderedKeys.Add(key);
-            }
+            nextOrderedKeys = [.. expanded._orderedKeys];
+            nextObjectChildren = new Dictionary<string, DataSourceNode>(expanded._objectChildren, StringComparer.Ordinal);
         }
 
         List<DataSourceNode>? nextArrayChildren = null;

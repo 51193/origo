@@ -12,7 +12,7 @@ namespace Origo.Core.Snd.Entity;
 ///     Engine-agnostic node metadata restorer;
 ///     actual node creation is provided by INodeFactory.
 /// </summary>
-internal sealed class SndNodeManager : INodeHost
+internal sealed class SndNodeManager
 {
     private readonly INodeFactory _factory;
     private readonly ILogger _logger;

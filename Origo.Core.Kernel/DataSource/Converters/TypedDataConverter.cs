@@ -28,14 +28,14 @@ internal sealed class TypedDataConverter : DataSourceConverter<TypedData>
             throw new InvalidOperationException(
                 $"TypedData node must be a JSON object ({{ \"type\": ..., \"data\": ... }}), but found {node.Kind}.");
 
-        if (!node.TryGetValue("type", out var typeNode) || typeNode is null || typeNode.IsNull)
+        if (!node.TryGetValue("type", out var typeNode) || typeNode.IsNull)
             throw new InvalidOperationException(
                 "TypedData node is missing the required 'type' property.");
 
         var typeName = typeNode.AsString();
         var type = _typeMapping.GetTypeByName(typeName);
 
-        if (!node.TryGetValue("data", out var dataNode) || dataNode is null)
+        if (!node.TryGetValue("data", out var dataNode))
             throw new InvalidOperationException(
                 $"TypedData node for type '{typeName}' is missing the required 'data' property.");
 

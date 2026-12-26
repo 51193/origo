@@ -210,9 +210,7 @@ public sealed partial class TypedDataGenerator
             sb.AppendLine($"        if (type == typeof({t.ClrTypeName})) return {t.KindValue};");
         }
 
-        sb.AppendLine("        var kind = TypedDataLayeredRegistry.ResolveKind(type);");
-        sb.AppendLine("        if (kind != 0) return kind;");
-        sb.AppendLine("        return 0;");
+        sb.AppendLine("        return TypedDataLayeredRegistry.ResolveKind(type);");
         sb.AppendLine("    }");
 
         sb.AppendLine("}");
@@ -240,9 +238,7 @@ public sealed partial class TypedDataGenerator
         }
 
         sb.AppendLine("        }");
-        sb.AppendLine("        var obj = TypedDataLayeredRegistry.ResolveToObject(td);");
-        sb.AppendLine("        if (obj is not null) return obj;");
-        sb.AppendLine("        return td._ref;");
+        sb.AppendLine("        return TypedDataLayeredRegistry.ResolveToObject(td) ?? td._ref;");
         sb.AppendLine("    }");
         sb.AppendLine();
 
@@ -262,9 +258,7 @@ public sealed partial class TypedDataGenerator
         }
 
         sb.AppendLine("        }");
-        sb.AppendLine("        var result = TypedDataLayeredRegistry.ResolveFromObject(kind, value);");
-        sb.AppendLine("        if (result.HasValue) return result.Value;");
-        sb.AppendLine("        return (default, value);");
+        sb.AppendLine("        return TypedDataLayeredRegistry.ResolveFromObject(kind, value) ?? (default, value);");
         sb.AppendLine("    }");
 
         sb.AppendLine("}");

@@ -121,7 +121,15 @@ internal sealed class SndDataManager
         return false;
     }
 
-    public T GetData<T>(string name) where T : notnull => GetRequiredData<T>(name);
+    public T GetData<T>(string name) where T : notnull
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (_data.TryGetValue(name, out var td) && TypedDataFactory<T>.TryExtract(td, out var value))
+            return value;
+        var message = $"Data with name '{name}' not found or is not of type '{typeof(T).Name}'.";
+        _logger.Log(LogLevel.Error, nameof(SndDataManager), new LogMessageBuilder().Build(message));
+        throw new InvalidOperationException(message);
+    }
 
     public bool RemoveData(string name)
     {
@@ -139,16 +147,6 @@ internal sealed class SndDataManager
     }
 
     public IReadOnlyCollection<string> GetDataKeys() => [.. _data.Keys];
-
-    public T GetRequiredData<T>(string name) where T : notnull
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        if (_data.TryGetValue(name, out var td) && TypedDataFactory<T>.TryExtract(td, out var value))
-            return value;
-        var message = $"Data with name '{name}' not found or is not of type '{typeof(T).Name}'.";
-        _logger.Log(LogLevel.Error, nameof(SndDataManager), new LogMessageBuilder().Build(message));
-        throw new InvalidOperationException(message);
-    }
 
     public void Recover(DataMetaData meta)
     {

@@ -323,10 +323,6 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
             {
                 firstFailure ??= ex;
             }
-            finally
-            {
-                _progressRun = null;
-            }
 
             // Quit hooks run during progress teardown and may enqueue new
             // deferred work (persistence requests are only rejected once the
@@ -423,7 +419,7 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
     /// <summary>Template cloning and metadata resolution.</summary>
     internal ISndTemplateAccess Template { get; }
     /// <summary>Save game operations (list, load, save, auto-save, continue target).</summary>
-    internal ISndSaveOperations Save { get; }
+    internal SndContextSaveOperations Save { get; }
     /// <summary>Lifecycle entry points (continue, initial save, main menu).</summary>
     internal ISndLifecycleOperations Lifecycle { get; }
     /// <summary>File access for reading/writing DataSourceNode trees and typed objects.</summary>
@@ -731,17 +727,14 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
         List<Exception>? failures = null;
         _progressRun?.CollectForegroundReady(ref failures);
 
-        if (Save is SndContextSaveOperations saveOps)
+        BeginCompletionNotification();
+        try
         {
-            BeginCompletionNotification();
-            try
-            {
-                saveOps.CollectLoadCompleted(saveId, ref failures);
-            }
-            finally
-            {
-                EndCompletionNotification();
-            }
+            Save.CollectLoadCompleted(saveId, ref failures);
+        }
+        finally
+        {
+            EndCompletionNotification();
         }
 
         if (failures is null || failures.Count == 0)
@@ -821,7 +814,6 @@ internal sealed class SndContext : ISndContext, ISndHookContextSource, ISndHookP
             ThrowIfShutdown();
 
             mount(prepared);
-            ThrowIfShutdown();
         }
         finally
         {

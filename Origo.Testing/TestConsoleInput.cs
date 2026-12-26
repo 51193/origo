@@ -30,16 +30,7 @@ public sealed class TestConsoleInput : IConsoleInputSource
     public bool TryDequeueCommand([NotNullWhen(true)] out string? line)
     {
         lock (_lock)
-        {
-            if (_queue.Count > 0)
-            {
-                line = _queue.Dequeue();
-                return true;
-            }
-
-            line = null;
-            return false;
-        }
+            return _queue.TryDequeue(out line);
     }
 
     /// <inheritdoc />

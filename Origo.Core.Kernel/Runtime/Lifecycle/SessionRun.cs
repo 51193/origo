@@ -509,7 +509,7 @@ internal sealed class SessionRun : ISessionRun, IDisposable
                     lifecycle.FireAfterLoadHooks();
 
             var observerTopology = (_sceneHost as IObserverTopologyHost)?.ObserverTopology;
-            if (observerTopology is not null && recoveredSceneMeta is not null)
+            if (observerTopology is not null)
                 foreach (var meta in recoveredSceneMeta)
                 {
                     var observerBindings = meta.StrategyMetaData?.ObserverIndices;

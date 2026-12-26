@@ -28,7 +28,7 @@ internal abstract class SndHookContextViewBase
     protected SndContext Owner { get; }
 
     /// <summary>Read-only static content and template/entity-list resolution shared by all views.</summary>
-    protected IStrategyContentReadAccess ContentView =>
+    public IStrategyContentReadAccess Content =>
         _content ??= new SndContentReadAccess(Owner.FileAccess, Owner.Template);
 
     public ILogger Logger => Owner.Runtime.Logger;
@@ -63,8 +63,6 @@ internal sealed class SndStrategyContext(SndContext owner) : SndDeferredHookCont
 
     public ISndArchiveReadAccess ArchiveFiles =>
         _archive ??= new SndArchiveReadAccess(Owner.ArchiveFileAccess);
-
-    public IStrategyContentReadAccess Content => ContentView;
 }
 
 /// <summary>
@@ -79,8 +77,6 @@ internal sealed class SndBeforeSaveContext(SndContext owner, long windowId) : Sn
         _archive ??= new SndBeforeSaveArchiveAccess(Owner.ArchiveFileAccess, Owner, windowId);
 
     ISndArchiveReadAccess IStrategyHookContext.ArchiveFiles => ArchiveFiles;
-
-    public IStrategyContentReadAccess Content => ContentView;
 }
 
 /// <summary>
@@ -93,8 +89,6 @@ internal sealed class SndBeforeQuitContext(SndContext owner) : SndHookContextVie
 
     public ISndArchiveReadAccess ArchiveFiles =>
         _archive ??= new SndArchiveReadAccess(Owner.ArchiveFileAccess);
-
-    public IStrategyContentReadAccess Content => ContentView;
 }
 
 /// <summary>
@@ -137,9 +131,9 @@ internal sealed class SndPhaseCheckedStateMachineAccess(
     {
         ThrowIfMutationForbidden();
         var container = Require();
-        var hadMachine = container.TryGet(machineKey, out var existing);
+        container.TryGet(machineKey, out var existing);
         container.Remove(machineKey);
-        if (hadMachine && existing is not null)
+        if (existing is not null)
             _machines.Remove(existing);
     }
 
@@ -221,7 +215,7 @@ internal sealed class SndStateMachineAccess(ISndHookPhaseGuard phaseGuard, IStat
     void IStateMachine.RestoreStackWithoutHooks(IReadOnlyList<string> stackBottomToTop)
     {
         ThrowIfMutationForbidden();
-        ((IStateMachine)inner).RestoreStackWithoutHooks(stackBottomToTop);
+        inner.RestoreStackWithoutHooks(stackBottomToTop);
     }
 
     private void ThrowIfMutationForbidden() =>

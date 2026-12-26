@@ -64,7 +64,7 @@ public class SndDataManagerFailureTests
         var manager = new SndDataManager(new DummyEntity("E"), new TestLogger());
 
         Assert.Throws<ArgumentException>(() => manager.TryGetData<int>("", out _));
-        Assert.Throws<ArgumentException>(() => manager.GetRequiredData<int>(""));
+        Assert.Throws<ArgumentException>(() => manager.GetData<int>(""));
     }
 
     [Fact]

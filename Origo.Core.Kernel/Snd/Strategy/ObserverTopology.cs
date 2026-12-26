@@ -120,17 +120,13 @@ internal sealed class ObserverTopology
                 TargetName = target.Name,
                 ObserverIndex = observerIndex,
                 Strategy = strategy,
-                DataKeys = keys,
                 TargetEntity = target
             };
 
             foreach (var key in keys)
             {
-                var observerCapture = observer;
-                var strategyCapture = strategy;
-                var targetCapture = target;
                 void wrappedCb(ISndEntity t, TypedData o, TypedData n) =>
-                    strategyCapture.OnDataChanged(observerCapture, ctx, targetCapture, key, o, n);
+                    strategy.OnDataChanged(observer, ctx, target, key, o, n);
                 rawTarget.SubscribeDataRaw(key, wrappedCb, null);
                 entry.DataWrappers[key] = wrappedCb;
             }
@@ -224,29 +220,20 @@ internal sealed class ObserverTopology
     internal void ReleaseStrategiesFor(ISndEntity observer)
     {
         ArgumentNullException.ThrowIfNull(observer);
-        if (!_outgoing.TryGetValue(observer.Name, out var list))
+        if (!_outgoing.Remove(observer.Name, out var list))
             return;
 
-        var snapshot = list.ToArray();
-        RemoveAllOutgoing(observer.Name);
-
-        foreach (var binding in snapshot)
-        {
-            if (binding.TargetEntity is ISndEntityRawSubscription rawSub)
+        foreach (var binding in list)
+            if (_incoming.TryGetValue(binding.TargetName, out var observers))
             {
-                foreach (var (key, wrapper) in binding.DataWrappers)
-                {
-                    try
-                    {
-                        rawSub.UnsubscribeDataRaw(key, wrapper);
-                    }
-                    catch
-                    {
-                        // Best-effort unsubscribe during final release phase.
-                    }
-                }
+                observers.Remove(observer.Name);
+                if (observers.Count == 0)
+                    _incoming.Remove(binding.TargetName);
             }
 
+        foreach (var binding in list)
+        {
+            UnsubscribeWrappersBestEffort(binding);
             _pool.ReleaseStrategy(binding.ObserverIndex);
         }
     }
@@ -269,20 +256,7 @@ internal sealed class ObserverTopology
         List<Exception>? failures = null;
         foreach (var binding in snapshot)
         {
-            if (binding.TargetEntity is ISndEntityRawSubscription rawSub)
-            {
-                foreach (var (key, wrapper) in binding.DataWrappers)
-                {
-                    try
-                    {
-                        rawSub.UnsubscribeDataRaw(key, wrapper);
-                    }
-                    catch
-                    {
-                        // Best-effort unsubscribe during full scene clear.
-                    }
-                }
-            }
+            UnsubscribeWrappersBestEffort(binding);
 
             try
             {
@@ -295,12 +269,10 @@ internal sealed class ObserverTopology
             }
         }
 
-        if (failures is { Count: 1 })
-            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failures[0]).Throw();
-        if (failures is { Count: > 1 })
-            throw new AggregateException(
-                $"Multiple observer strategy releases ({failures.Count}) failed during scene clear.",
-                failures);
+        if (failures is not null)
+            ThrowCollectedFailures(
+                failures,
+                $"Multiple observer strategy releases ({failures.Count}) failed during scene clear.");
     }
 
     internal void RecoverBindingsFor(ISndEntity observer,
@@ -335,37 +307,8 @@ internal sealed class ObserverTopology
         }
     }
 
-    internal void TeardownAllBindingsFor(ISndEntity observer)
-    {
-        ArgumentNullException.ThrowIfNull(observer);
-        if (!_outgoing.TryGetValue(observer.Name, out var list))
-            return;
-
-        var ctx = RequireContext();
-        var failures = new List<Exception>();
-        foreach (var binding in list.ToArray())
-        {
-            if (!RemoveBinding(binding))
-                continue;
-
-            try
-            {
-                if (binding.TargetEntity is not null)
-                    binding.FullCleanup(observer, ctx, _pool);
-                else
-                    throw new InvalidOperationException(
-                        $"Observer binding '{binding.ObserverIndex}' -> '{binding.TargetName}' " +
-                        "has no TargetEntity reference. This is a framework invariant violation — " +
-                        "all live bindings must store a TargetEntity reference.");
-            }
-            catch (Exception ex)
-            {
-                failures.Add(ex);
-            }
-        }
-
-        ThrowCollectedFailures(failures);
-    }
+    internal void TeardownAllBindingsFor(ISndEntity observer) =>
+        TeardownBindingsCore(observer, targetNameFilter: null);
 
     /// <summary>
     ///     Returns the names of all observers that currently hold a binding
@@ -382,6 +325,12 @@ internal sealed class ObserverTopology
 
     internal void RemoveBindingsTargetingFor(ISndEntity observer, string targetName)
     {
+        ArgumentNullException.ThrowIfNull(targetName);
+        TeardownBindingsCore(observer, targetNameFilter: targetName);
+    }
+
+    private void TeardownBindingsCore(ISndEntity observer, string? targetNameFilter)
+    {
         ArgumentNullException.ThrowIfNull(observer);
         if (!_outgoing.TryGetValue(observer.Name, out var list))
             return;
@@ -390,20 +339,15 @@ internal sealed class ObserverTopology
         var failures = new List<Exception>();
         foreach (var binding in list.ToArray())
         {
-            if (!string.Equals(binding.TargetName, targetName, StringComparison.Ordinal))
+            if (targetNameFilter is not null
+                && !string.Equals(binding.TargetName, targetNameFilter, StringComparison.Ordinal))
                 continue;
             if (!RemoveBinding(binding))
                 continue;
 
             try
             {
-                if (binding.TargetEntity is not null)
-                    binding.FullCleanup(observer, ctx, _pool);
-                else
-                    throw new InvalidOperationException(
-                        $"Observer binding '{binding.ObserverIndex}' -> '{binding.TargetName}' " +
-                        "has no TargetEntity reference for cleanup. " +
-                        "Bindings recovered from serialization require a scene host to resolve the target.");
+                binding.FullCleanup(observer, ctx, _pool);
             }
             catch (Exception ex)
             {
@@ -411,7 +355,25 @@ internal sealed class ObserverTopology
             }
         }
 
-        ThrowCollectedFailures(failures);
+        ThrowCollectedFailures(
+            failures,
+            $"Observer teardown completed with {failures.Count} failures; later bindings were still cleaned up.");
+    }
+
+    private static void UnsubscribeWrappersBestEffort(ObserverBindingEntry binding)
+    {
+        var rawSub = (ISndEntityRawSubscription)binding.TargetEntity;
+        foreach (var (key, wrapper) in binding.DataWrappers)
+        {
+            try
+            {
+                rawSub.UnsubscribeDataRaw(key, wrapper);
+            }
+            catch
+            {
+                // Best-effort unsubscribe during final release/clear phase.
+            }
+        }
     }
 
     internal IReadOnlyList<StrategyMetaData.ObserverBinding> BuildBindingsFor(string observerName)
@@ -428,15 +390,13 @@ internal sealed class ObserverTopology
             })];
     }
 
-    private static void ThrowCollectedFailures(List<Exception> failures)
+    private static void ThrowCollectedFailures(List<Exception> failures, string aggregateMessage)
     {
         if (failures.Count == 0)
             return;
         if (failures.Count == 1)
             ExceptionDispatchInfo.Capture(failures[0]).Throw();
-        throw new AggregateException(
-            $"Observer teardown completed with {failures.Count} failures; later bindings were still cleaned up.",
-            failures);
+        throw new AggregateException(aggregateMessage, failures);
     }
 
     private IStrategyContext RequireContext()
@@ -511,22 +471,5 @@ internal sealed class ObserverTopology
         }
 
         return true;
-    }
-
-    private void RemoveAllOutgoing(string observerName)
-    {
-        if (!_outgoing.TryGetValue(observerName, out var list))
-            return;
-
-        var targets = list.Select(b => b.TargetName).Distinct(StringComparer.Ordinal).ToArray();
-        _outgoing.Remove(observerName);
-
-        foreach (var target in targets)
-            if (_incoming.TryGetValue(target, out var observers))
-            {
-                observers.Remove(observerName);
-                if (observers.Count == 0)
-                    _incoming.Remove(target);
-            }
     }
 }

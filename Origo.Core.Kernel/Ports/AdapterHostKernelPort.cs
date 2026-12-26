@@ -114,7 +114,7 @@ internal static class AdapterHostKernelPort
         ArgumentNullException.ThrowIfNull(bundle);
         ArgumentNullException.ThrowIfNull(options);
 
-        var context = HostConstruction.CreateContext(
+        var context = new SndContext(
             HostContextParameters.Create(
                 bundle.Runtime,
                 bundle.DataSourceIo,

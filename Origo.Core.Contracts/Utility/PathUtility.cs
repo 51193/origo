@@ -38,7 +38,7 @@ public static class PathUtility
 
         // "C:\" trims to the drive-relative "C:"; keep a single separator so the
         // result stays an absolute root without extra trailing separators.
-        if (trimmed.Length == 2 && trimmed[1] == ':' && char.IsLetter(trimmed[0]))
+        if (IsDrivePrefix(trimmed))
             return path.Length > 2 ? path[..3] : path;
 
         return trimmed;
@@ -145,22 +145,21 @@ public static class PathUtility
                 throw new InvalidOperationException(
                     $"Path '{path}' is at root and has no parent directory.");
 
-            var lastSlash = Math.Max(rest.LastIndexOf('/'), rest.LastIndexOf('\\'));
+            var lastSlash = rest.LastIndexOfAny('/', '\\');
             if (lastSlash < 0)
                 return schemeRoot;
             var parent = rest[..lastSlash].TrimEnd('/', '\\');
-            return parent.Length == 0 ? schemeRoot : $"{schemeRoot}{parent}";
+            return $"{schemeRoot}{parent}";
         }
 
         var trimmed = path.TrimEnd('/', '\\');
-        if (trimmed.Length == 0
-            || (trimmed.Length == 2 && trimmed[1] == ':' && char.IsLetter(trimmed[0])))
+        if (trimmed.Length == 0 || IsDrivePrefix(trimmed))
         {
             throw new InvalidOperationException(
                 $"Path '{path}' is at root and has no parent directory.");
         }
 
-        var lastSeparator = Math.Max(trimmed.LastIndexOf('/'), trimmed.LastIndexOf('\\'));
+        var lastSeparator = trimmed.LastIndexOfAny('/', '\\');
         if (lastSeparator < 0)
         {
             if (trimmed.IndexOf(':') == trimmed.Length - 1)
@@ -174,9 +173,12 @@ public static class PathUtility
         if (parentDir.Length == 0)
             return trimmed[..1];
 
-        if (parentDir.Length == 2 && parentDir[1] == ':' && char.IsLetter(parentDir[0]))
+        if (IsDrivePrefix(parentDir))
             return trimmed[..(lastSeparator + 1)];
 
         return NormalizeDirectoryPath(parentDir);
     }
+
+    private static bool IsDrivePrefix(string path) =>
+        path.Length == 2 && path[1] == ':' && char.IsLetter(path[0]);
 }

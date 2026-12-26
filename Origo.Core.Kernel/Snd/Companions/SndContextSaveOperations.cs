@@ -84,13 +84,8 @@ internal sealed class SndContextSaveOperations(SndContext owner) : ISndSaveOpera
 
     private void EnsureNoCaseVariantSlot(string saveId)
     {
-        if (owner.StorageService is DefaultSaveStorageService defaultStorage
-            && defaultStorage.HasCaseVariantSlot(saveId))
-            throw new ArgumentException(
-                $"Save id '{saveId}' differs only by case from a legacy slot. " +
-                "Rename the legacy slot to the lowercase id before using it; " +
-                "mixed-case ids alias the same directory on case-insensitive file systems.",
-                nameof(saveId));
+        if (owner.StorageService is DefaultSaveStorageService defaultStorage)
+            defaultStorage.EnsureNoCaseVariantSlot(saveId);
     }
 
     /// <inheritdoc/>
@@ -178,8 +173,8 @@ internal sealed class SndContextSaveOperations(SndContext owner) : ISndSaveOpera
                         newSaveId,
                         owner.Runtime.Logger,
                         out wroteToCurrent,
-                        skipPendingExtraRecovery: extraTx is not null,
-                        onWriteStarted: extraTx is not null ? extraTx.DisarmRollbackMarker : null);
+                        skipPendingExtraRecovery: true,
+                        onWriteStarted: extraTx!.DisarmRollbackMarker);
                 }
                 else
                 {
@@ -198,7 +193,7 @@ internal sealed class SndContextSaveOperations(SndContext owner) : ISndSaveOpera
                 // and the rollback marker is gone: any later failure in backup
                 // cleanup or SetActiveSaveSlot must never roll back current/extra/.
                 committed = true;
-                extraTx?.Commit(owner.Runtime.Logger);
+                extraTx?.Commit();
 
                 progressRun.SetSaveId(newSaveId);
                 owner._systemRun.SetActiveSaveSlot(newSaveId);
@@ -206,7 +201,7 @@ internal sealed class SndContextSaveOperations(SndContext owner) : ISndSaveOpera
             finally
             {
                 if (!committed)
-                    extraTx?.Rollback(wroteToCurrent, owner.Runtime.Logger);
+                    extraTx?.Rollback(wroteToCurrent);
                 extraTx?.EndScope();
                 if (payload is not null)
                     SavePayloadDisposal.Dispose(payload);
@@ -262,9 +257,6 @@ internal sealed class SndContextSaveOperations(SndContext owner) : ISndSaveOpera
     private void RequestForegroundChange(string newLevelId, bool swap)
     {
         owner.ThrowIfShutdown();
-        if (string.IsNullOrWhiteSpace(newLevelId))
-            throw new ArgumentException(
-                "New level id cannot be null or whitespace.", nameof(newLevelId));
         SavePathLayout.ValidateLevelId(newLevelId, nameof(newLevelId));
 
         // A level switch persists the foreground state and progress to disk,
@@ -401,33 +393,7 @@ internal sealed class SndContextSaveOperations(SndContext owner) : ISndSaveOpera
             {
                 // current/extra/ has not been modified yet; delete marker first
                 // (if written), then delete partial backup only when marker is gone.
-                try
-                {
-                    if (_handle.MetaAccess.FileExists(_rollbackMarkerAbs))
-                        _handle.MetaAccess.Delete(_rollbackMarkerAbs);
-                }
-                catch (Exception cleanupEx)
-                {
-                    _logger.Log(LogLevel.Warning, nameof(SndContextSaveOperations),
-                        new LogMessageBuilder()
-                            .AddContext("markerPath", _rollbackMarkerAbs)
-                            .Build($"Failed to clean up extra-directory rollback marker: {cleanupEx.Message}"));
-                }
-
-                try
-                {
-                    if (!_handle.MetaAccess.FileExists(_rollbackMarkerAbs)
-                        && _handle.MetaAccess.DirectoryExists(_backupAbs))
-                        _handle.MetaAccess.DeleteDirectory(_backupAbs);
-                }
-                catch (Exception cleanupEx)
-                {
-                    _logger.Log(LogLevel.Warning, nameof(SndContextSaveOperations),
-                        new LogMessageBuilder()
-                            .AddContext("backupPath", _backupAbs)
-                            .Build($"Failed to clean up partial extra-directory backup: {cleanupEx.Message}"));
-                }
-
+                TryDeleteRollbackMarkerThenBackup();
                 throw;
             }
         }
@@ -479,13 +445,13 @@ internal sealed class SndContextSaveOperations(SndContext owner) : ISndSaveOpera
             _markerWritten = false;
         }
 
-        public void Commit(ILogger logger)
+        public void Commit()
         {
-            TryDeleteRollbackMarkerThenBackup(logger);
+            TryDeleteRollbackMarkerThenBackup();
             EndScope();
         }
 
-        public void Rollback(bool wroteToCurrent, ILogger logger)
+        public void Rollback(bool wroteToCurrent)
         {
             try
             {
@@ -499,7 +465,7 @@ internal sealed class SndContextSaveOperations(SndContext owner) : ISndSaveOpera
                     var markerAbs = _handle.GetAbsolutePath(_handle.PathPolicy.GetWriteInProgressMarker(currentRel));
                     if (_handle.MetaAccess.FileExists(markerAbs))
                     {
-                        TryDeleteRollbackMarkerThenBackup(logger);
+                        TryDeleteRollbackMarkerThenBackup();
                         return;
                     }
                 }
@@ -536,7 +502,7 @@ internal sealed class SndContextSaveOperations(SndContext owner) : ISndSaveOpera
                     // Preserve _backupAbs and _rollbackMarkerAbs when rollback fails:
                     // they are the authoritative pre-save recovery record until the
                     // next ArchiveFileAccess call, save, or DeleteCurrentDirectory.
-                    logger.Log(LogLevel.Warning, nameof(SndContextSaveOperations),
+                    _logger.Log(LogLevel.Warning, nameof(SndContextSaveOperations),
                         new LogMessageBuilder()
                             .AddContext("extraPath", _extraAbs)
                             .AddContext("backupPath", _backupAbs)
@@ -557,7 +523,7 @@ internal sealed class SndContextSaveOperations(SndContext owner) : ISndSaveOpera
             _archiveAccess.ExitExtraTransaction();
         }
 
-        private void TryDeleteRollbackMarkerThenBackup(ILogger logger)
+        private void TryDeleteRollbackMarkerThenBackup()
         {
             // Always delete the rollback marker BEFORE deleting the backup
             // directory so a transient delete failure never leaves a "restore"
@@ -570,7 +536,7 @@ internal sealed class SndContextSaveOperations(SndContext owner) : ISndSaveOpera
             }
             catch (Exception ex)
             {
-                logger.Log(LogLevel.Warning, nameof(SndContextSaveOperations),
+                _logger.Log(LogLevel.Warning, nameof(SndContextSaveOperations),
                     new LogMessageBuilder()
                         .AddContext("markerPath", _rollbackMarkerAbs)
                         .Build($"Failed to clean up extra-directory rollback marker: {ex.Message}"));
@@ -584,7 +550,7 @@ internal sealed class SndContextSaveOperations(SndContext owner) : ISndSaveOpera
             }
             catch (Exception ex)
             {
-                logger.Log(LogLevel.Warning, nameof(SndContextSaveOperations),
+                _logger.Log(LogLevel.Warning, nameof(SndContextSaveOperations),
                     new LogMessageBuilder()
                         .AddContext("backupPath", _backupAbs)
                         .Build($"Failed to clean up extra-directory backup: {ex.Message}"));

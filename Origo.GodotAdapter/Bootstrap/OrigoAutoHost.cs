@@ -222,10 +222,6 @@ public partial class OrigoAutoHost : Node
     private protected ISndContext CreateSndContext(OrigoHostOptions options) =>
         AdapterHostKernelPort.CreateContext(RuntimeBundle, options);
 
-    /// <summary>Registers one adapter console handler through the stable runtime contract.</summary>
-    private protected void RegisterConsoleCommandHandler(IConsoleCommandHandler handler) =>
-        Runtime.RegisterConsoleCommandHandler(handler);
-
     private static GodotLogger CreateBootstrapLogger()
     {
         return new GodotLogger(static (level, tag, message) =>
