@@ -103,7 +103,7 @@ else
 fi
 
 # Node/resource-leak gate: Godot still exits 0 when ObjectDB instances,
-# resources, or GPU RIDs leak at exit. Match both Godot 4.7.2's real exit
+# resources, or GPU RIDs leak at exit. Match both Godot 4.8's real exit
 # diagnostics and legacy wording so leaked fixtures or demo caches fail CI.
 has_godot_exit_leaks() {
     local output="$1"

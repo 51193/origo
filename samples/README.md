@@ -27,7 +27,7 @@ instead of duplicating them.
 
 - .NET SDK pinned by [`global.json`](../global.json); run
   `bash scripts/bash/install-dotnet.sh` if it is not installed.
-- Godot 4.7.2 (the same version pinned by `Origo.GodotAdapter.csproj`):
+- Godot 4.8.0 (the same version pinned by `Origo.GodotAdapter.csproj`):
   `bash scripts/bash/download-godot.sh` downloads and caches the matching binary.
 
 ### Run

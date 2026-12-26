@@ -1,4 +1,4 @@
-# SHA-512 for the mono export-template archive pinned by Godot.NET.Sdk.
-# Update this entry when the Godot version advances; the installer refuses
-# an archive that is not listed here.
-bb5c41d72370ed743660361f6228006f808ab04ca33abdc545d740b044f3fe057f32ae8cb7873a1bc86ddcd82ae683b9f6dfdfe4179852f2c0f1acde2ff6bd5a  Godot_v4.7.2-stable_mono_export_templates.tpz
+# SHA-512 checksum for the Godot mono export templates matching Godot.NET.Sdk
+# (from https://github.com/godotengine/godot-builds/releases/download/4.8-stable/SHA512-SUMS.txt).
+# Update this entry when the Godot version advances.
+50110c0834c8a5bd183aba85842d6836798084f22f25874d8289f2a4605e2192b732aba35d9298deb46314765f36f8461526fa655f0660fc58495535b130992c  Godot_v4.8-stable_mono_export_templates.tpz

@@ -29,7 +29,7 @@ behavior suite and do not use the integration suite to validate packaging.
 |------|-------|-----------|
 | Package version | Current source version (for example `0.2.0-dev` on `main` or `0.2.0` on a release tag) | `<Version>` in `Directory.Build.props` |
 | .NET | `net10.0` | SDK pinned by `global.json` |
-| Godot.NET.Sdk | `4.7.2` | `Origo.GodotAdapter.csproj`; the Core/Adapter fixture must match and the script compares both |
+| Godot.NET.Sdk | `4.8.0` | `Origo.GodotAdapter.csproj`; the Core/Adapter fixture must match and the script compares both |
 | Core-only package reference | `Origo.Core` | `tools/CorePackageConsumer/OrigoCorePackageConsumer.csproj` |
 | Package references | `Origo.Core` + `Origo.GodotAdapter` | `tools/ShellPackageConsumer/OrigoShellPackageConsumer.csproj` |
 | ConsoleBridge package reference | `Origo.ConsoleBridge` | `tools/ConsoleBridgePackageConsumer/OrigoConsoleBridgePackageConsumer.csproj` |

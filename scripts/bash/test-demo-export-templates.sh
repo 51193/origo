@@ -27,7 +27,8 @@ CHECKSUM_FILE="$ROOT/samples/EvolutionDemo/Origo.EvolutionDemo/export-templates.
 grep -Eq '^[0-9a-f]{128}  Godot_v[0-9.]+-stable_mono_export_templates\.tpz$' "$CHECKSUM_FILE" \
     || FAIL "pinned export-template checksum file is malformed"
 CURRENT_VERSION="$(bash "$ROOT/scripts/bash/download-godot.sh" --print-version)"
-grep -Fq "  Godot_v${CURRENT_VERSION}-stable_mono_export_templates.tpz" "$CHECKSUM_FILE" \
+CURRENT_RELEASE_VERSION="${CURRENT_VERSION%.0}"
+grep -Fq "  Godot_v${CURRENT_RELEASE_VERSION}-stable_mono_export_templates.tpz" "$CHECKSUM_FILE" \
     || FAIL "no pinned export-template digest for the current Godot version: $CURRENT_VERSION"
 
 FAKE="$FIXTURE/repo"
@@ -35,7 +36,7 @@ DEMO="$FAKE/samples/EvolutionDemo/Origo.EvolutionDemo"
 mkdir -p "$DEMO" "$FAKE/scripts/bash" "$FIXTURE/bin" "$FIXTURE/home"
 cp "$ROOT/samples/EvolutionDemo/Origo.EvolutionDemo/install-export-templates.sh" "$DEMO/"
 cp "$ROOT/samples/EvolutionDemo/Origo.EvolutionDemo/export-templates.sha512" "$DEMO/"
-printf '#!/usr/bin/env bash\nprintf "%%s\\n" "4.7.2"\n' > "$FAKE/scripts/bash/download-godot.sh"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "4.8.0"\n' > "$FAKE/scripts/bash/download-godot.sh"
 
 cat > "$FIXTURE/bin/curl" <<'CURL'
 #!/usr/bin/env bash
@@ -57,7 +58,7 @@ cp "$SERVE_ARCHIVE" "$output"
 CURL
 chmod +x "$FIXTURE/bin/curl"
 
-ARCHIVE="Godot_v4.7.2-stable_mono_export_templates.tpz"
+ARCHIVE="Godot_v4.8-stable_mono_export_templates.tpz"
 make_archive() {
     local destination="$1"
     local marker="$2"
@@ -101,7 +102,7 @@ GOOD_SHA512="$(file_sha512 "$GOOD")"
 # A correctly pinned archive installs all three runtime templates.
 write_checksums "$ARCHIVE" "$GOOD_SHA512"
 run_install "$GOOD" >/dev/null
-TEMPLATE_DIR="$FIXTURE/home/.local/share/godot/export_templates/4.7.2.stable.mono"
+TEMPLATE_DIR="$FIXTURE/home/.local/share/godot/export_templates/4.8.stable.mono"
 for template in linux_release.x86_64 windows_release_x86_64.exe macos.zip; do
     [[ -f "$TEMPLATE_DIR/$template" ]] || FAIL "valid archive did not install $template"
 done

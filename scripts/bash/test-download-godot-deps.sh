@@ -24,7 +24,7 @@ trap cleanup EXIT
 mkdir -p "$WORK/root/scripts/bash" "$WORK/root/Origo.GodotAdapter" "$WORK/bin"
 cp "$ROOT/scripts/bash/download-godot.sh" "$WORK/root/scripts/bash/download-godot.sh"
 cp "$ROOT/scripts/bash/godot-binaries.sha512" "$WORK/root/scripts/bash/godot-binaries.sha512"
-printf '<Project Sdk="Godot.NET.Sdk/4.7.2"></Project>\n' \
+printf '<Project Sdk="Godot.NET.Sdk/4.8.0"></Project>\n' \
     > "$WORK/root/Origo.GodotAdapter/Origo.GodotAdapter.csproj"
 
 # A curated PATH: thin exec wrappers around the platform tools the script needs
@@ -81,10 +81,11 @@ grep -q "Neither curl nor wget" <<<"$OUTPUT" \
 
 # Missing pinned checksum entry (or comments mentioning archive names) fails before starting a download.
 cat > "$WORK/root/scripts/bash/godot-binaries.sha512" <<'COMMENT_EOF'
-# Godot_v4.7.2-stable_mono_linux_arm64.zip
-# Godot_v4.7.2-stable_mono_linux_x86_64.zip
-# Godot_v4.7.2-stable_mono_macos.universal.zip
-# Godot_v4.7.2-stable_mono_win64.zip
+# Godot_v4.8-stable_mono_linux_arm64.zip
+# Godot_v4.8-stable_mono_linux_x86_64.zip
+# Godot_v4.8-stable_mono_macos.arm64.zip
+# Godot_v4.8-stable_mono_macos.x86_64.zip
+# Godot_v4.8-stable_mono_win64.zip
 # empty checksum manifest
 COMMENT_EOF
 set +e
@@ -145,17 +146,18 @@ set -e
 [[ $STATUS -ne 0 ]] || FAIL "tampered download must fail SHA-512 verification: $OUTPUT"
 grep -q "SHA-512 checksum mismatch" <<<"$OUTPUT" \
     || FAIL "missing SHA-512 mismatch error message: $OUTPUT"
-if [[ -n "$(find "$WORK/root/.godot_binary/4.7.2" -name '*.zip' -print)" ]]; then
+if [[ -n "$(find "$WORK/root/.godot_binary/4.8.0" -name '*.zip' -print)" ]]; then
     FAIL "tampered zip archive was not removed after SHA-512 failure"
 fi
 
 # Matching SHA-512 download passes verification and extracts cleanly.
 PAYLOAD_HASH="$(printf 'tampered payload\n' | { sha512sum -b 2>/dev/null || shasum -b -a 512; } | awk '{ gsub(/^\\/, "", $1); print tolower($1); exit }')"
 cat > "$WORK/root/scripts/bash/godot-binaries.sha512" <<SHA_EOF
-${PAYLOAD_HASH}  Godot_v4.7.2-stable_mono_linux_arm64.zip
-${PAYLOAD_HASH}  Godot_v4.7.2-stable_mono_linux_x86_64.zip
-${PAYLOAD_HASH}  Godot_v4.7.2-stable_mono_macos.universal.zip
-${PAYLOAD_HASH}  Godot_v4.7.2-stable_mono_win64.zip
+${PAYLOAD_HASH}  Godot_v4.8-stable_mono_linux_arm64.zip
+${PAYLOAD_HASH}  Godot_v4.8-stable_mono_linux_x86_64.zip
+${PAYLOAD_HASH}  Godot_v4.8-stable_mono_macos.arm64.zip
+${PAYLOAD_HASH}  Godot_v4.8-stable_mono_macos.x86_64.zip
+${PAYLOAD_HASH}  Godot_v4.8-stable_mono_win64.zip
 SHA_EOF
 cat > "$WORK/bin/unzip" <<'UNZIP_EOF'
 #!/bin/sh
@@ -169,9 +171,9 @@ while [ $# -gt 0 ]; do
     fi
 done
 mkdir -p "$dest/engine"
-printf '#!/bin/sh\nexit 0\n' > "$dest/engine/Godot_v4.7.2-stable_mono_linux.x86_64"
-printf '#!/bin/sh\nexit 0\n' > "$dest/engine/Godot_v4.7.2-stable_mono_win64_console.exe"
-chmod +x "$dest/engine/Godot_v4.7.2-stable_mono_linux.x86_64" "$dest/engine/Godot_v4.7.2-stable_mono_win64_console.exe"
+printf '#!/bin/sh\nexit 0\n' > "$dest/engine/Godot_v4.8-stable_mono_linux.x86_64"
+printf '#!/bin/sh\nexit 0\n' > "$dest/engine/Godot_v4.8-stable_mono_win64_console.exe"
+chmod +x "$dest/engine/Godot_v4.8-stable_mono_linux.x86_64" "$dest/engine/Godot_v4.8-stable_mono_win64_console.exe"
 UNZIP_EOF
 chmod +x "$WORK/bin/unzip"
 set +e
@@ -183,11 +185,11 @@ rm -rf "$WORK/root/.godot_binary" "$WORK/bin/curl" "$WORK/bin/unzip"
 cp "$ROOT/scripts/bash/godot-binaries.sha512" "$WORK/root/scripts/bash/godot-binaries.sha512"
 
 # Warm cache: the cached engine is reused without unzip or a download tool.
-CACHED="$WORK/root/.godot_binary/4.7.2/engine"
+CACHED="$WORK/root/.godot_binary/4.8.0/engine"
 mkdir -p "$CACHED"
-printf '#!/bin/sh\nexit 0\n' > "$CACHED/Godot_v4.7.2-stable_mono_linux.x86_64"
-printf '#!/bin/sh\nexit 0\n' > "$CACHED/Godot_v4.7.2-stable_mono_win64_console.exe"
-chmod +x "$CACHED/Godot_v4.7.2-stable_mono_linux.x86_64" "$CACHED/Godot_v4.7.2-stable_mono_win64_console.exe"
+printf '#!/bin/sh\nexit 0\n' > "$CACHED/Godot_v4.8-stable_mono_linux.x86_64"
+printf '#!/bin/sh\nexit 0\n' > "$CACHED/Godot_v4.8-stable_mono_win64_console.exe"
+chmod +x "$CACHED/Godot_v4.8-stable_mono_linux.x86_64" "$CACHED/Godot_v4.8-stable_mono_win64_console.exe"
 set +e
 OUTPUT=$(run_script)
 STATUS=$?

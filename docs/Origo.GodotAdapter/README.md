@@ -4,7 +4,7 @@
 
 ## Module Overview
 
-**Origo.GodotAdapter** is the Godot 4.7.2 adapter layer for the Origo runtime kernel. It bridges the engine-agnostic abstractions in the Core layer with Godot engine's concrete APIs, including the file system (via `FileAccess`/`DirAccess`), logging output (via `GD.Print`), node lifecycle (via `Node`/`PackedScene`), and engine type serialization (`Vector2`/`Vector2I`/`Vector3`/`Vector3I`/`Vector4`, `Quaternion`, `Basis`, `Transform2D`/`Transform3D`, `Color`, `Rect2`/`Rect2I`, `Aabb`, and `Plane`).
+**Origo.GodotAdapter** is the Godot 4.8.0 adapter layer for the Origo runtime kernel. It bridges the engine-agnostic abstractions in the Core layer with Godot engine's concrete APIs, including the file system (via `FileAccess`/`DirAccess`), logging output (via `GD.Print`), node lifecycle (via `Node`/`PackedScene`), and engine type serialization (`Vector2`/`Vector2I`/`Vector3`/`Vector3I`/`Vector4`, `Quaternion`, `Basis`, `Transform2D`/`Transform3D`, `Color`, `Rect2`/`Rect2I`, `Aabb`, and `Plane`).
 
 ## Root Files
 
@@ -99,7 +99,7 @@ Verified integration notes for embedding Origo into a Godot project:
 - **Command line runs do not rebuild C#**: `godot --path .` loads the previously built
   DLL. The editor rebuilds automatically; from the command line run `dotnet build` first
   (or use `dotnet build && godot --path .`).
-- **Avoid spaces in the project name**: Godot 4.7.2 may fail to load the C#
+- **Avoid spaces in the project name**: Godot 4.8.0 may fail to load the C#
   project assembly when `project.godot` `config/name` contains spaces
   (`Failed to load project assembly`, followed by "associated class could not
   be found" script errors). Use an assembly-safe name without spaces in
