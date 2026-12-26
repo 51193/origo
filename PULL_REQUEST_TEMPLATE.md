@@ -1,24 +1,26 @@
 ## Summary
 
-<!-- Describe what changed and why (keep lines <= 72 chars). -->
+<!-- Describe what changed and why. Title <= 64 chars, lines <= 72. -->
 
 ## Scope
 
 - Primary area:
-- [ ] Single cohesive module/behavior (or justify multi-module scope)
+- [ ] Single cohesive theme (justify multi-module scope if any)
 
 ## Type of change
 
 - [ ] Added / Changed / Fixed / Removed / Internal
-- [ ] Includes `BREAKING:` shell API change (baseline + changelog)
+- [ ] Includes `BREAKING:` shell API change
 
 ## Verification
 
-- [ ] `bash scripts/bash/ci.sh` passed
+- [ ] Local verification passed (`check.sh affected` or `ci.sh`)
 - [ ] `bash scripts/bash/lint-commits.sh` passed
+- [ ] `bash scripts/bash/lint-pr-body.sh` passed
 - [ ] Behavior / red-first regression tests added or updated
 - [ ] Affected `docs/` and `CHANGELOG.md` updated
 
 ## AI Agent Usage
 
-- [ ] Created or updated with AI agent assistance (tool/model: )
+- [ ] Assisted by an AI agent
+- Tool/model:

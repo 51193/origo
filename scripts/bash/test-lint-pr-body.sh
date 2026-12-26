@@ -68,4 +68,62 @@ expect_pass
 write_event "$(origo_python -c 'print("x" * 100)')" "dependabot[bot]"
 expect_pass
 
+# Local CLI mode via scripts/bash/lint-pr-body.sh (reserves 8 chars for ' (#9999)').
+printf 'short body\nanother short line\n' > "$TMP/body.md"
+bash "$ROOT/scripts/bash/lint-pr-body.sh" --title "fix: local cli check" --body-file "$TMP/body.md" >/dev/null
+printf 'short body\n' | bash "$ROOT/scripts/bash/lint-pr-body.sh" --title "fix: stdin body check" --body-file - >/dev/null
+
+# 64-character title passes with default --number 9999 (64 + 8 == 72); 65-character title fails.
+TITLE_64="fix: $(origo_python -c 'print("a" * 59)')"
+TITLE_65="fix: $(origo_python -c 'print("a" * 60)')"
+bash "$ROOT/scripts/bash/lint-pr-body.sh" --title "$TITLE_64" --body "ok" >/dev/null
+if bash "$ROOT/scripts/bash/lint-pr-body.sh" --title "$TITLE_65" --body "ok" >/dev/null 2>&1; then
+    echo "ERROR: 65-character local PR title was accepted." >&2
+    exit 1
+fi
+
+if bash "$ROOT/scripts/bash/lint-pr-body.sh" --title "fix: ok" --body "$(origo_python -c 'print("x" * 73)')" >/dev/null 2>&1; then
+    echo "ERROR: overlong local PR body line was accepted." >&2
+    exit 1
+fi
+
+# Single-URL lines are exempt; prose lines with inline links are not.
+bash "$ROOT/scripts/bash/lint-pr-body.sh" --title "fix: ok" --body "https://example.com/$(origo_python -c 'print("a" * 80)')" >/dev/null
+if bash "$ROOT/scripts/bash/lint-pr-body.sh" --title "fix: ok" --body "See [docs](https://example.com/$(origo_python -c 'print("a" * 60)'))" >/dev/null 2>&1; then
+    echo "ERROR: overlong prose line with inline URL was accepted." >&2
+    exit 1
+fi
+
+# Unclosed fenced code block must fail rather than exempting trailing prose.
+if bash "$ROOT/scripts/bash/lint-pr-body.sh" --title "fix: ok" --body $'```\nunclosed' >/dev/null 2>&1; then
+    echo "ERROR: unclosed fenced code block was accepted." >&2
+    exit 1
+fi
+
+# Local CLI argument validation: require both --title and --body/--body-file, and positive --number.
+if bash "$ROOT/scripts/bash/lint-pr-body.sh" --body "ok" >/dev/null 2>&1; then
+    echo "ERROR: local mode without --title was accepted." >&2
+    exit 1
+fi
+if bash "$ROOT/scripts/bash/lint-pr-body.sh" --title "fix: ok" >/dev/null 2>&1; then
+    echo "ERROR: local mode without --body/--body-file was accepted." >&2
+    exit 1
+fi
+if bash "$ROOT/scripts/bash/lint-pr-body.sh" --title "fix: ok" --body "ok" --number 0 >/dev/null 2>&1; then
+    echo "ERROR: --number 0 was accepted." >&2
+    exit 1
+fi
+if bash "$ROOT/scripts/bash/lint-pr-body.sh" --title "fix: ok" --body "ok" --number -1 >/dev/null 2>&1; then
+    echo "ERROR: negative --number was accepted." >&2
+    exit 1
+fi
+if bash "$ROOT/scripts/bash/lint-pr-body.sh" --title $'fix: line 1\nline 2' --body "ok" >/dev/null 2>&1; then
+    echo "ERROR: multi-line local PR title was accepted." >&2
+    exit 1
+fi
+if bash "$ROOT/scripts/bash/lint-pr-body.sh" --title "fix: ok" --body-file "$TMP/missing.md" >/dev/null 2>&1; then
+    echo "ERROR: missing --body-file was accepted." >&2
+    exit 1
+fi
+
 echo "PR title/body lint: OK"

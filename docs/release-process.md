@@ -1,5 +1,7 @@
 # Origo Release & Changelog Process
 
+> [↑ Back to Origo Manual](README.md)
+
 > Authoritative rules for `CHANGELOG.md`, version baselines, formal releases,
 > and weekly snapshot builds.
 
@@ -13,7 +15,7 @@
   migration path.
 - **Do not** record repository-only tooling/CI/docs/workflow churn, deliberate
   cross-module designs as `Fixed`, or per-PR sample balance tweaks (samples
-  keep their own notes under `samples/<Demo>/Docs/`).
+  keep their own notes under `samples/<Demo>/Origo.<Demo>/Docs/`).
 - Baseline is the last formal release tag (`vx.y.z`): record final net state
   only, never intra-version churn.
 
@@ -56,12 +58,14 @@ Before tagging `vx.y.z` from `main`:
 4. Run `bash scripts/bash/release-check.sh x.y.z` to validate metadata and
    release readiness.
 5. Run full `bash scripts/bash/ci.sh` and `bash scripts/bash/lint-commits.sh`.
-6. Dispatch `.github/workflows/release.yml` (or push tag `vx.y.z` once ready)
-   and verify all 12 archive assets and GitHub Release notes.
+6. Push tag `vx.y.z` to `origin` to trigger `.github/workflows/release.yml`
+   (use `workflow_dispatch` from `main` only to re-run an existing tag on
+   `origin`), and verify all 12 archive assets and GitHub Release notes.
 
 ## 5. Weekly Snapshots
 
 `.github/workflows/weekly-build.yml` runs on schedule (and manual dispatch),
-checks whether `main` has new commits since the last snapshot, and dispatches
-`release.yml` with `snapshot=true` so snapshots are always published as GitHub
+checks whether `main` has commits in the ended UTC week window
+(`[previous Monday 00:00, current Monday 00:00)`), and dispatches `release.yml`
+with `snapshot=true` so snapshots are always published as GitHub
 **Pre-releases** and never replace the repository's Latest formal release.
