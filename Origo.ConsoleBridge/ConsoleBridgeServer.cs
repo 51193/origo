@@ -296,7 +296,19 @@ public sealed class ConsoleBridgeServer : IDisposable
                     break;
                 }
 
-                // Anything that is not caused by Dispose is a genuine
+                if (IsTransientPeerAcceptError(ex))
+                {
+                    // On Windows (Winsock AcceptEx), a peer that resets or
+                    // aborts a queued connection before AcceptTcpClientAsync
+                    // dequeues it surfaces as ConnectionReset or
+                    // ConnectionAborted while the listener stays healthy.
+                    _logger.Log(LogLevel.Warning, nameof(ConsoleBridgeServer),
+                        new LogMessageBuilder().Build(
+                            $"Peer disconnected before accept completed: {ex.Message}"));
+                    continue;
+                }
+
+                // Anything else not caused by Dispose is a genuine
                 // system-level socket error — stop the listener so the host
                 // can restart the server (Start rolls the started flag back
                 // and is retryable).
@@ -348,6 +360,12 @@ public sealed class ConsoleBridgeServer : IDisposable
             }
         }
     }
+
+    private static bool IsTransientPeerAcceptError(Exception ex) =>
+        ex is SocketException
+        {
+            SocketErrorCode: SocketError.ConnectionReset or SocketError.ConnectionAborted
+        };
 
     private async Task HandleConnectionAsync(TcpClient client, CancellationToken ct)
     {
