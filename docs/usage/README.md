@@ -2,9 +2,11 @@
 
 > [↑ Back to Origo Manual](../README.md)
 
-Task-oriented documentation for developers and agents building games with
-Origo. The framework goal is to let game code describe content, scenes, and
-strategies while Origo owns runtime orchestration and persistence.
+Task-oriented documentation for developers and agents building games on the
+Origo runtime kernel. Origo is a deterministic, persistence-first,
+engine-agnostic C# game runtime kernel: game code describes state, scenes, and
+stateless strategies while the kernel owns frame orchestration, sessions, and
+transactional persistence.
 
 The runnable [Evolution Demo and Match-3 Demo](../../samples/README.md) are the
 consumer-facing examples built on the local framework projects, with headless
@@ -23,7 +25,7 @@ documents below for the framework API.
 | Understand what the framework provides | [Capabilities](capabilities.md) |
 | Learn the entity/strategy/data model | [SND Entity Model](snd-entity-model.md) |
 | Understand strategy hook order and teardown | [Strategy Lifecycle](strategy-lifecycle.md) |
-| Write and test strategies | [Strategy Testing](strategy-testing.md) |
+| Write and test strategies | [Strategy Testing](strategy-testing.md) and [Origo.Testing](../Origo.Testing/README.md) |
 | Work with foreground/background sessions | [Session Model](session-model.md) |
 | Use the save system and recovery rules | [Persistence Flow](persistence-flow.md) |
 | Use the string-stack state machine | [State Machine](state-machine.md) |

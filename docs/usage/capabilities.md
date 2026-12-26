@@ -7,10 +7,11 @@ ownership: game code describes state, scenes, and stateless strategies while
 the kernel owns deterministic frame orchestration, sessions, strict
 persistence, and console observability.
 
-The [Evolution Demo](../../samples/EvolutionDemo/Origo.EvolutionDemo/README.md) is the
-reference consumer; its runtime needs are confirmed against this list,
-including the box sessions and the box-preserving foreground swap, the
-per-box profiles, the continue lifecycle, and the save metadata.
+The [Evolution Demo](../../samples/EvolutionDemo/Origo.EvolutionDemo/README.md) and
+[Match-3 Demo](../../samples/Match3Demo/Origo.Match3Demo/README.md) are the
+playable reference consumers; their runtime needs are confirmed against this list,
+including multi-session box swaps, mid-cascade Save/Load, per-box profiles, the
+continue lifecycle, and save metadata.
 
 ## Host and runtime
 
@@ -23,6 +24,7 @@ per-box profiles, the continue lifecycle, and the save metadata.
 | Deferred scheduling | Thread-safe business/system queues with snapshot-and-drain execution | [Scheduling](../Origo.Core.Kernel/Scheduling/README.md) |
 | Persistent system blackboard | System blackboard values write through to `<SaveRootPath>/system.json` on mutation (adapter `SystemBlackboardSaveRoot`) and load before runtime construction, so they survive host recreation and New Game | [Origo.Core](../Origo.Core/README.md), [Bootstrap](../Origo.GodotAdapter/Bootstrap/README.md) |
 | Startup type registry | `ConfigureStartupRegistry` on `OrigoHostOptions`/`OrigoDefaultEntry` registers type-name mappings and converters before the persisted system blackboard is read, so custom types round-trip | [Origo.Core](../Origo.Core/README.md), [Bootstrap](../Origo.GodotAdapter/Bootstrap/README.md) |
+| Headless test host | `Origo.Testing` provides shell-only `OrigoTestHost`, `OrigoTestHostBuilder`, `InMemoryFileSystem`, `TestLogger`, and console doubles for disk-free strategy/runtime tests | [Origo.Testing](../Origo.Testing/README.md) |
 
 ## Entities and strategies
 
@@ -33,7 +35,7 @@ per-box profiles, the continue lifecycle, and the save metadata.
 | Strategy pool | Stateless shared strategies, validated at registration and released by reference counting | [Kernel/Snd/Strategy](../Origo.Core.Kernel/Snd/Strategy/README.md) |
 | Strategy ordering | Scene-level cross-entity `Phase` (`[StrategyIndex(..., Phase = N)]`) plus intra-phase relative `Before`/`After` ordering projected over the complete registry | [Architecture](../architecture/overview.md) |
 | Strategy hook contexts | `IStrategyContext` (runtime: game state, deferred work, progress state machines, read-only archive/content and template/entity-list resolution), `IBeforeSaveContext` (save write window), and `IBeforeQuitContext` (teardown); persistence/lifecycle orchestration stays on the host/UI `ISndContext` | [Strategy Lifecycle](strategy-lifecycle.md) |
-| TypedData & transient state | Generated typed accessors and layered registrations for persisted data (`SetData`/`TryGetData`), plus in-memory non-serialized entity scratchpad (`SetTransient`/`TryGetTransient`/`RemoveTransient`, cleared on teardown) | [SND Entity Model](snd-entity-model.md) |
+| TypedData & transient state | Generated typed accessors with 16-byte inline storage for registered unmanaged value types (`SetData`/`TryGetData`), compile-time `DataKey<T>` descriptors, plus in-memory non-serialized entity scratchpad (`SetTransient`/`TryGetTransient`/`RemoveTransient`, cleared on teardown) | [SND Entity Model](snd-entity-model.md) |
 | Data observation | Observer strategies react to entity data changes; bindings persist across saves and are restored on load | [SND Entity Model](snd-entity-model.md) |
 | Cross-entity observation | Mount an observer against a target entity with lifecycle-aware mount/unmount | [SND Entity Model](snd-entity-model.md) |
 | Active strategies | Indexed, externally invoked services through `ISndActiveStrategyAccess`, with typed `ActiveStrategyJsonBase<TInput>` and structured `ActiveStrategyResult` (`Ok`/`Fail`) | [Strategy Testing](strategy-testing.md) |
@@ -88,6 +90,7 @@ per-box profiles, the continue lifecycle, and the save metadata.
 | Type-string mapping | Stable CLR type names for persistence and adapter registration | [Serialization](../Origo.Core.Contracts/Serialization/README.md) |
 | Godot types | Godot engine values round-trip through registered converters and TypedData layers | [GodotAdapter/Serialization](../Origo.GodotAdapter/Serialization/README.md) |
 | File access | Host code uses `ISndFileAccess` for resources and `ISndArchiveFileAccess` for save-scoped files; strategy hooks use read-only `IStrategyContentReadAccess` and `ISndArchiveReadAccess`, plus `ISndArchiveFileAccess` during `BeforeSave` | [Generated API](../generated/contract-api.md) |
+| JSON Schemas | Draft 2020-12 schemas for `entry.json`, `snd_scene.json`, and entity templates for IDE/CI validation | [Schemas](../schemas/README.md) |
 
 ## Godot adapter
 

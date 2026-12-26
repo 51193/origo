@@ -12,7 +12,7 @@ constraints, and whitelisted nullable-flow / control-flow attributes.
 ## Scope
 
 - Covers the exported surface of `Origo.Core.Contracts`, `Origo.Core`,
-  `Origo.GodotAdapter`, and `Origo.ConsoleBridge`.
+  `Origo.GodotAdapter`, `Origo.ConsoleBridge`, and `Origo.Testing`.
 - Exported types (including nested `public` and `protected` types on non-sealed
   classes, C# modifiers, enum underlying types, generic variance, generic
   constraints, `init`/`set` accessors, extension-method `this`, explicit
@@ -30,8 +30,8 @@ constraints, and whitelisted nullable-flow / control-flow attributes.
 
 `bash scripts/bash/api-inventory.sh [verify|generate]`:
 
-1. Builds all four shell projects in `Release` (`TreatWarningsAsErrors=true`).
-2. Runs `tools/ApiInventoryTool` over the four Release assemblies and their
+1. Builds all five shell projects in `Release` (`TreatWarningsAsErrors=true`).
+2. Runs `tools/ApiInventoryTool` over the five Release assemblies and their
    output reference directories.
 3. In `verify` mode (default), compares every assembly and API line against
    `tools/ApiInventoryTool/shell-api-baseline.json` (verifying `schemaVersion`
@@ -45,8 +45,9 @@ constraints, and whitelisted nullable-flow / control-flow attributes.
    backward-compatible additions and reporting removals/signature changes,
    requiring a matching `schemaVersion` and failing fast on older schemas).
 
-The gate runs in CI (`ubuntu-latest` and `windows-latest`), local
-`scripts/bash/ci.sh`, and `.github/workflows/release.yml`.
+The gate runs in CI (`ubuntu-latest` on pull requests; `ubuntu-latest` and
+`windows-latest` on `main`), local `scripts/bash/ci.sh`, and
+`.github/workflows/release.yml`.
 
 ## Failure Semantics
 

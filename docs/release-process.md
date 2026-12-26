@@ -33,7 +33,9 @@ by `scripts/bash/validate-release-artifacts.sh`); loose `.nupkg` files and
 individually:
 
 - 2 framework bundle archives (`origo-framework-<ver>.zip`, `.tar.gz` —
-  containing all 4 NuGet packages, `nuget.config`, `README.txt`, `SHA256SUMS`)
+  containing all 5 NuGet packages: `Origo.Core.Contracts`, `Origo.Core`,
+  `Origo.GodotAdapter`, `Origo.ConsoleBridge`, `Origo.Testing`, plus
+  `nuget.config`, `README.txt`, and `SHA256SUMS`)
 - 2 documentation snapshot archives (`origo-docs-<ver>.zip`, `.tar.gz`)
 - 2 source archives (`origo-source-<ver>.zip`, `.tar.gz`)
 - 3 playable Evolution Demo archives (Linux, Windows, macOS)
