@@ -205,6 +205,29 @@ if (entity.TryGetData<int>("hp", out var hp)) { /* use hp */ }
 if (entity.TryGetData<float>("speed", out var speed)) { /* use speed */ }
 ```
 
+### Structured Persistent Models (`[SndDataModel]`)
+
+For structured entity or blackboard state (records with nested models, enums, `ImmutableArray<T>`, or `ImmutableDictionary<string, T>`), mark a `sealed partial record` or `readonly partial record struct` with `[SndDataModel("...")]`:
+
+```csharp
+[SndDataModel("my_game.weapon_slot")]
+public sealed partial record WeaponSlotData(string WeaponId, int Level, bool Evolved);
+
+[SndDataModel("my_game.arsenal")]
+public sealed partial record ArsenalData(ImmutableArray<WeaponSlotData> Weapons);
+```
+
+Register generated models during host startup (`OrigoHostOptions.ConfigureStartupRegistry` or `OrigoDefaultEntry.ConfigureStartupRegistry`):
+
+```csharp
+SndDataModelRegistration.RegisterFromAssembly(
+    typeof(ArsenalData).Assembly,
+    typeMapping,
+    converterRegistry);
+```
+
+The source generator validates deep immutability at compile time (`ORIGOSG010`–`ORIGOSG015`), emits value-equality overrides for immutable collection members so `SetData` observer deduplication works by content, and emits deterministic `DataSourceConverter<T>` implementations over `DataSourceNode` without hand-written JSON or converter boilerplate.
+
 ### Data Observation
 
 Data changes are responded to via `ObserverStrategyBase`'s `OnDataChanged` callback:
