@@ -20,6 +20,9 @@
         <ProjectReference Include="..\Origo.Core\Origo.Core.csproj"/>
         <ProjectReference Include="..\Origo.Core.Kernel\Origo.Core.Kernel.csproj"/>
         <ProjectReference Include="..\Origo.TestSupport\Origo.TestSupport.csproj"/>
+        <ProjectReference Include="..\Origo.SourceGeneration\Origo.SourceGeneration.csproj"
+                          OutputItemType="Analyzer"
+                          ReferenceOutputAssembly="false"/>
     </ItemGroup>
 
 </Project>

@@ -1,3 +1,5 @@
+using Origo.Core;
+
 namespace Origo.Match3Demo.Logic;
 
 /// <summary>Canonical entity names, strategy indices, state-machine states, and TypedData keys.</summary>
@@ -168,7 +170,7 @@ public static class Match3Keys
     public const string BattleShopOffersJson = "battle.shop_offers_json";
     public const string BattleShopRerollCost = "battle.shop_reroll_cost";
     public const string BattleShopFreeRerolls = "battle.shop_free_rerolls";
-    public const string BattleLastRewardJson = "battle.last_reward_json";
+    public static readonly DataKey<StageRewardSummary> BattleLastRewardKey = new("battle.last_reward");
     public const string BattleWeaponsJson = "battle.weapons_json";
     public const string BattleAccessoriesJson = "battle.accessories_json";
     public const string BattleMercenariesJson = "battle.mercenaries_json";

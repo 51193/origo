@@ -1038,7 +1038,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
 
         gold += reward.TotalEarned;
         entity.SetData(Match3Keys.BattleGold, gold);
-        entity.SetData(Match3Keys.BattleLastRewardJson, ArsenalCatalog.SerializeReward(reward));
+        entity.SetData(Match3Keys.BattleLastRewardKey, reward);
 
         if (Match3Telemetry.HasListeners)
         {
@@ -1253,7 +1253,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         entity.SetData(Match3Keys.BattleShopOffersJson, "[]");
         entity.SetData(Match3Keys.BattleShopRerollCost, ascProfile.ShopBaseRerollCost);
         entity.SetData(Match3Keys.BattleShopFreeRerolls, 0);
-        entity.SetData(Match3Keys.BattleLastRewardJson, string.Empty);
+        entity.RemoveData(Match3Keys.BattleLastRewardKey);
         entity.SetData(Match3Keys.BattleWeaponsJson, ArsenalCatalog.SerializeWeapons(starterWeapons));
         entity.SetData(Match3Keys.BattleAccessoriesJson, "[]");
         entity.SetData(Match3Keys.BattleMercenariesJson, "[]");

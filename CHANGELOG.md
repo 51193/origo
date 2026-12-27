@@ -37,6 +37,14 @@ history. Sample gameplay/balance notes live under `samples/<Demo>/Docs/`.
     `SndDataKeyExtensions` (`ISndDataAccess`) and `BlackboardDataKeyExtensions`
     (`IReadOnlyBlackboard` / `IBlackboard`), plus JSON Schema definitions under
     `docs/schemas/` for `entry.json`, `snd_scene.json`, and entity templates.
+  - Source-generated persistent data models via `[SndDataModel("...")]`,
+    `ISndDataModelRegistrar`, `SndDataModelRegistrarAttribute`, and
+    `SndDataModelRegistration` (`RegisterFromAssembly` /
+    `RegisterFromAssemblies`), backed by `SndDataModelGenerator` with
+    compile-time deep-immutability diagnostics (`ORIGOSG010`–`ORIGOSG015`),
+    collection value-equality overrides, deterministic `DataSourceNode`
+    converters, and startup registration without hand-written converter
+    boilerplate.
   - `ISndEntity` in-memory transient scratchpad (`SetTransient<T>`,
     `TryGetTransient<T>`, `RemoveTransient`), excluded from persistence and
     cleared on entity teardown.

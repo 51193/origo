@@ -716,7 +716,10 @@ public sealed class BalanceRegressionTests
             AutoDiscoverStrategies = false,
             EntryConfigPath = "/entry/entry.json",
             InitialSaveRootPath = "/initial",
-            SaveRootPath = "/saves"
+            SaveRootPath = "/saves",
+            ConfigureStartupRegistry = (mapping, converters) =>
+                Origo.Core.Snd.Metadata.SndDataModelRegistration.RegisterFromAssembly(
+                    typeof(StageRewardSummary).Assembly, mapping, converters)
         });
 
         var world = host.Runtime.SndWorld;

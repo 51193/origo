@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Godot;
+using Origo.Core.Abstractions.Entity;
 using Origo.Core.Save.Meta;
 using Origo.Match3Demo.Logic;
 using Origo.Match3Demo.Logic.Strategies;
@@ -1033,15 +1034,15 @@ public partial class Match3Hud : CanvasLayer
             var weaponsJson = EntityDataReader.ReadString(battle, Match3Keys.BattleWeaponsJson) ?? "[]";
             var accJson = EntityDataReader.ReadString(battle, Match3Keys.BattleAccessoriesJson) ?? "[]";
             var mercsJson = EntityDataReader.ReadString(battle, Match3Keys.BattleMercenariesJson) ?? "[]";
-            var rewardJson = EntityDataReader.ReadString(battle, Match3Keys.BattleLastRewardJson) ?? string.Empty;
+            battle.TryGetData(Match3Keys.BattleLastRewardKey, out var reward);
             var rerollCost = EntityDataReader.ReadInt(battle, Match3Keys.BattleShopRerollCost);
             var freeRerolls = EntityDataReader.ReadInt(battle, Match3Keys.BattleShopFreeRerolls);
 
-            var shopKey = $"{_lang}|{gold}|{sanctumHp}/{sanctumMaxHp}|{offersJson}|{weaponsJson}|{accJson}|{mercsJson}|{rerollCost}|{freeRerolls}|{rewardJson}";
+            var shopKey = $"{_lang}|{gold}|{sanctumHp}/{sanctumMaxHp}|{offersJson}|{weaponsJson}|{accJson}|{mercsJson}|{rerollCost}|{freeRerolls}|{reward}";
             if (!string.Equals(shopKey, _renderedShopKey, StringComparison.Ordinal))
             {
                 _renderedShopKey = shopKey;
-                RebuildShopUi(battle, gold, weaponsJson, accJson, mercsJson, rewardJson, rerollCost, freeRerolls);
+                RebuildShopUi(battle, gold, weaponsJson, accJson, mercsJson, reward, rerollCost, freeRerolls);
             }
         }
         else
@@ -1318,13 +1319,12 @@ public partial class Match3Hud : CanvasLayer
         string weaponsJson,
         string accJson,
         string mercsJson,
-        string rewardJson,
+        StageRewardSummary? reward,
         int rerollCost,
         int freeRerolls)
     {
         _shopGoldLabel.Text = $"⚜ {gold}g";
 
-        var reward = ArsenalCatalog.DeserializeReward(rewardJson);
         var controlsHint = Match3Loc.Tr(_lang, "shop.controls_hint");
         _shopRewardLabel.Text = reward is not null
             ? $"{string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "shop.reward"), reward.ClearedStage, reward.BaseBounty, reward.ScoreBonus, reward.NoHitBonus, reward.InterestBonus, reward.TotalEarned)}   ◆   {controlsHint}"

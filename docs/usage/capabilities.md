@@ -88,6 +88,7 @@ continue lifecycle, and save metadata.
 | DataSource tree | A single tree model over map/array/text/number/bool/null values with lazy expansion | [DataSource](../Origo.Core.Kernel/DataSource/README.md) |
 | Codecs | JSON and `.map` codecs behind the gateway; no direct file-content bypass | [Codec](../Origo.Core.Kernel/DataSource/Codec/README.md) |
 | Type-string mapping | Stable CLR type names for persistence and adapter registration | [Serialization](../Origo.Core.Contracts/Serialization/README.md) |
+| Structured data models | Source-generated deeply immutable `[SndDataModel]` records with deterministic `DataSourceNode` converters, collection value equality, and `SndDataModelRegistration` startup wiring | [SND Entity Model](snd-entity-model.md), [SourceGeneration](../Origo.SourceGeneration/README.md) |
 | Godot types | Godot engine values round-trip through registered converters and TypedData layers | [GodotAdapter/Serialization](../Origo.GodotAdapter/Serialization/README.md) |
 | File access | Host code uses `ISndFileAccess` for resources and `ISndArchiveFileAccess` for save-scoped files; strategy hooks use read-only `IStrategyContentReadAccess` and `ISndArchiveReadAccess`, plus `ISndArchiveFileAccess` during `BeforeSave` | [Generated API](../generated/contract-api.md) |
 | JSON Schemas | Draft 2020-12 schemas for `entry.json`, `snd_scene.json`, and entity templates for IDE/CI validation | [Schemas](../schemas/README.md) |

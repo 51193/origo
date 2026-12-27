@@ -3,8 +3,11 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Reflection;
 using Godot;
+using Origo.Core.DataSource;
 using Origo.Core.Save.Meta;
+using Origo.Core.Serialization;
 using Origo.Core.Snd;
+using Origo.Core.Snd.Metadata;
 using Origo.GodotAdapter.Bootstrap;
 using Origo.Match3Demo.Logic;
 using Origo.Match3Demo.Logic.Strategies;
@@ -68,6 +71,18 @@ public partial class Match3Entry : OrigoDefaultEntry
     /// <inheritdoc />
     protected override IEnumerable<Assembly> GetAdditionalDiscoveryAssemblies() =>
         [typeof(BoardControllerStrategy).Assembly];
+
+    /// <inheritdoc />
+    protected override void ConfigureStartupRegistry(
+        TypeStringMapping typeMapping,
+        DataSourceConverterRegistry converterRegistry)
+    {
+        base.ConfigureStartupRegistry(typeMapping, converterRegistry);
+        SndDataModelRegistration.RegisterFromAssembly(
+            typeof(StageRewardSummary).Assembly,
+            typeMapping,
+            converterRegistry);
+    }
 
     /// <inheritdoc />
     protected override void ConfigureSaveMetadataContributors(ISndContext context)

@@ -482,7 +482,10 @@ public sealed class Match3SessionIntegrationTests
             AutoDiscoverStrategies = false,
             EntryConfigPath = "/entry/entry.json",
             InitialSaveRootPath = "/initial",
-            SaveRootPath = "/saves"
+            SaveRootPath = "/saves",
+            ConfigureStartupRegistry = (mapping, converters) =>
+                Origo.Core.Snd.Metadata.SndDataModelRegistration.RegisterFromAssembly(
+                    typeof(StageRewardSummary).Assembly, mapping, converters)
         });
 
         var world = host.Runtime.SndWorld;
@@ -580,5 +583,39 @@ public sealed class Match3SessionIntegrationTests
         var clone = (TileCell?[,])grid.Clone();
         (clone[a.X, a.Y], clone[b.X, b.Y]) = (clone[b.X, b.Y], clone[a.X, a.Y]);
         return MatchResolver.Resolve(clone, a, b).HasMatches;
+    }
+
+    [Fact]
+    public void StageRewardSummary_PersistsAcrossSaveAndLoadViaSndDataModel()
+    {
+        var fs = new MemoryFileSystem();
+        var expected = new StageRewardSummary
+        {
+            ClearedStage = 3,
+            BaseBounty = 28,
+            ScoreBonus = 14,
+            NoHitBonus = 10,
+            InterestBonus = 5
+        };
+
+        using (var host = CreateMatch3Host(includeBattle: true, fs: fs))
+        {
+            var battle = host.Runtime.SessionManager.ForegroundSession!.FindByName(Match3Keys.BattleEntityName)!;
+            battle.SetData(Match3Keys.BattleLastRewardKey, expected);
+
+            host.Context.Persistence.Save.RequestSaveGame("reward_slot");
+            host.DriveFrame(0.016);
+        }
+
+        using (var reloaded = CreateMatch3Host(includeBattle: true, fs: fs))
+        {
+            reloaded.Context.Persistence.Save.RequestLoadGame("reward_slot");
+            reloaded.DriveFrame(0.016);
+
+            var battle = reloaded.Runtime.SessionManager.ForegroundSession!.FindByName(Match3Keys.BattleEntityName)!;
+            Assert.True(battle.TryGetData(Match3Keys.BattleLastRewardKey, out var actual));
+            Assert.Equal(expected, actual);
+            Assert.Equal(57, actual!.TotalEarned);
+        }
     }
 }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using Origo.Core.Snd.Metadata;
 
 namespace Origo.Match3Demo.Logic;
 
@@ -85,14 +86,15 @@ public sealed class ShopOfferState
     public bool WaxSealed { get; set; }
 }
 
-/// <summary>Serializable breakdown of gold earned at the end of a cleared stage.</summary>
-public sealed class StageRewardSummary
+/// <summary>Immutable, source-generated breakdown of gold earned at the end of a cleared stage.</summary>
+[SndDataModel("match3.stage_reward_summary")]
+public sealed partial record StageRewardSummary
 {
-    public int ClearedStage { get; set; }
-    public int BaseBounty { get; set; }
-    public int ScoreBonus { get; set; }
-    public int NoHitBonus { get; set; }
-    public int InterestBonus { get; set; }
+    public int ClearedStage { get; init; }
+    public int BaseBounty { get; init; }
+    public int ScoreBonus { get; init; }
+    public int NoHitBonus { get; init; }
+    public int InterestBonus { get; init; }
     public int TotalEarned => BaseBounty + ScoreBonus + NoHitBonus + InterestBonus;
 }
 
@@ -540,9 +542,4 @@ public static class ArsenalCatalog
     public static string SerializeShopOffers(List<ShopOfferState> list) => JsonSerializer.Serialize(list, _jsonOptions);
     public static List<ShopOfferState> DeserializeShopOffers(string? json) =>
         string.IsNullOrWhiteSpace(json) ? [] : (JsonSerializer.Deserialize<List<ShopOfferState>>(json, _jsonOptions) ?? []);
-
-    public static string SerializeReward(StageRewardSummary? summary) =>
-        summary is null ? string.Empty : JsonSerializer.Serialize(summary, _jsonOptions);
-    public static StageRewardSummary? DeserializeReward(string? json) =>
-        string.IsNullOrWhiteSpace(json) ? null : JsonSerializer.Deserialize<StageRewardSummary>(json, _jsonOptions);
 }

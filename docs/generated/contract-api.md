@@ -828,12 +828,43 @@ public DataMetaData()
 public System.Collections.Generic.Dictionary<string, Origo.Core.Snd.Metadata.TypedData> Pairs { get; set; }
 ```
 
+### `Origo.Core.Snd.Metadata.ISndDataModelRegistrar`
+
+```csharp
+public interface Origo.Core.Snd.Metadata.ISndDataModelRegistrar
+void Register(Origo.Core.Serialization.TypeStringMapping typeMapping, Origo.Core.DataSource.DataSourceConverterRegistry converterRegistry)
+```
+
 ### `Origo.Core.Snd.Metadata.NodeMetaData`
 
 ```csharp
 public sealed class Origo.Core.Snd.Metadata.NodeMetaData
 public NodeMetaData()
 public System.Collections.Generic.Dictionary<string, string> Pairs { get; set; }
+```
+
+### `Origo.Core.Snd.Metadata.SndDataModelAttribute`
+
+```csharp
+public sealed class Origo.Core.Snd.Metadata.SndDataModelAttribute : System.Attribute
+public SndDataModelAttribute(string typeName)
+public string TypeName { get; }
+```
+
+### `Origo.Core.Snd.Metadata.SndDataModelRegistrarAttribute`
+
+```csharp
+public sealed class Origo.Core.Snd.Metadata.SndDataModelRegistrarAttribute : System.Attribute
+public SndDataModelRegistrarAttribute(System.Type registrarType)
+public System.Type RegistrarType { get; }
+```
+
+### `Origo.Core.Snd.Metadata.SndDataModelRegistration`
+
+```csharp
+public static class Origo.Core.Snd.Metadata.SndDataModelRegistration
+public static int RegisterFromAssemblies(System.Collections.Generic.IEnumerable<System.Reflection.Assembly> assemblies, Origo.Core.Serialization.TypeStringMapping typeMapping, Origo.Core.DataSource.DataSourceConverterRegistry converterRegistry)
+public static int RegisterFromAssembly(System.Reflection.Assembly assembly, Origo.Core.Serialization.TypeStringMapping typeMapping, Origo.Core.DataSource.DataSourceConverterRegistry converterRegistry)
 ```
 
 ### `Origo.Core.Snd.Metadata.SndInlineTypesAttribute`

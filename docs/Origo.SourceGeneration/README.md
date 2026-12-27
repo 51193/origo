@@ -17,8 +17,11 @@
 | `TypedDataGenerator.HomeGeneration.cs` | partial — Home mode code generation (Core BCL type extension methods) |
 | `TypedDataGenerator.FactoryGeneration.cs` | partial — `TypedDataFactory<T>` Create/TryExtract branch generation (type mapping `TypedDataTypeMap` and Kind allocation live in HomeGeneration.cs) |
 | `TypedDataGenerator.Diagnostics.cs` | partial — Diagnostics definitions (ORIGOSG001-009) |
-| `AnalyzerReleases.Shipped.md` | Analyzer release tracking (rules shipped in 0.0.9: `ORIGOSG001`-`ORIGOSG007`; 0.1.0: `ORIGOSG008`; `ORIGOSG009` is recorded in `AnalyzerReleases.Unshipped.md`) |
-| `AnalyzerReleases.Unshipped.md` | Analyzer release tracking (rules not yet in a formal release; currently lists `ORIGOSG009`) |
+| `SndDataModelGenerator.cs` | Roslyn `IIncrementalGenerator`: validates `[SndDataModel]` records for deep immutability and extracts incremental generation models |
+| `SndDataModelGenerator.Emit.cs` | partial — Emits collection value-equality overrides, deterministic `DataSourceConverter<T>` implementations, and the assembly-level `ISndDataModelRegistrar` |
+| `SndDataModelGenerator.Diagnostics.cs` | partial — Diagnostics definitions (ORIGOSG010-015) |
+| `AnalyzerReleases.Shipped.md` | Analyzer release tracking (rules shipped in 0.0.9: `ORIGOSG001`-`ORIGOSG007`; 0.1.0: `ORIGOSG008`; `ORIGOSG009`-`ORIGOSG015` are recorded in `AnalyzerReleases.Unshipped.md`) |
+| `AnalyzerReleases.Unshipped.md` | Analyzer release tracking (rules not yet in a formal release; currently lists `ORIGOSG009`-`ORIGOSG015`) |
 | `pipeline.md` | Full-pipeline performance analysis: complete reasoning and benchmark notes from boxing problems to compile-time optimization |
 
 ## Dual-Mode Architecture
@@ -93,6 +96,12 @@ Diagnostic messages carry the corresponding `SndInlineTypesAttribute` syntax loc
 | `ORIGOSG007` | Error | A non-home assembly declares `SndInlineTypes` adapter registrations but is not in Origo.Core.Contracts's `InternalsVisibleTo` allowlist. Adapter-mode generated code needs `TypedData._kind/_ref` and the internal registration APIs. The generator reports ORIGOSG007 at the attribute line and emits no source instead of a wall of CS0122/CS0117 errors. |
 | `ORIGOSG008` | Error | The `SndInlineTypes` attribute contains a null element or a null `params` array. A null placeholder does not reserve a kind value, so every type after it would silently receive a lower kind than its declared position; the generator reports ORIGOSG008 and emits no source. |
 | `ORIGOSG009` | Error | A registered type cannot appear in generated accessor signatures: `void`, a ref-like type (for example `Span<T>`), a static class, an unbound generic definition, a nullable value type such as `int?`, or a special runtime type such as `TypedReference`. The generator reports ORIGOSG009 and drops the registration instead of emitting uncompilable code. |
+| `ORIGOSG010` | Error | A `[SndDataModel]` target type is not declared as a `sealed partial record` or `readonly partial record struct`. |
+| `ORIGOSG011` | Error | A `[SndDataModel]` declares a null/whitespace `typeName` or collides with another `[SndDataModel]` `typeName` in the same assembly. |
+| `ORIGOSG012` | Error | A `[SndDataModel]` type is generic or nested inside a non-partial or generic containing type. |
+| `ORIGOSG013` | Error | A `[SndDataModel]` declares a mutable setter, an instance field, or a member whose type is not deeply immutable and serializable (supported types: BCL primitives, `string`, `Guid`, `DateTime`, `DateTimeOffset`, `TimeSpan`, enums, nested `[SndDataModel]` types, `Nullable<T>`, `ImmutableArray<T>`, and `ImmutableDictionary<string, T>`). |
+| `ORIGOSG014` | Error | A `[SndDataModel]` has no unambiguous accessible constructor (or parameterless constructor + `init` properties) covering all persistent properties. |
+| `ORIGOSG015` | Error | Two persistent properties on a `[SndDataModel]` map to the same camelCase serialized field name. |
 
 ## Registration Mechanism
 
