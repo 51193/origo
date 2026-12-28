@@ -86,8 +86,28 @@ public partial class Match3Hud : CanvasLayer
     private Button _pauseResumeBtn = null!;
     private Button _pauseMenuBtn = null!;
     private string _lang = Match3Loc.LangZh;
-    private string _renderedDraftKey = string.Empty;
-    private string _renderedShopKey = string.Empty;
+    private DraftRenderKey? _renderedDraftKey;
+    private ShopRenderKey? _renderedShopKey;
+
+    private sealed record DraftRenderKey(
+        string Lang,
+        StringIdList Pending,
+        string SlotRerollsJson,
+        int SharedRerollsLeft,
+        bool IsSharedRerollMode);
+
+    private sealed record ShopRenderKey(
+        string Lang,
+        int Gold,
+        int SanctumHp,
+        int SanctumMaxHp,
+        ShopOfferList Offers,
+        OwnedWeaponList Weapons,
+        StringIdList Accessories,
+        string MercsJson,
+        int RerollCost,
+        int FreeRerolls,
+        StageRewardSummary? Reward);
     private string _renderedSkillsKey = string.Empty;
     private bool _closingShopBox;
 
@@ -174,8 +194,8 @@ public partial class Match3Hud : CanvasLayer
         if (!string.Equals(nextLang, _lang, StringComparison.Ordinal))
         {
             _lang = nextLang;
-            _renderedDraftKey = string.Empty;
-            _renderedShopKey = string.Empty;
+            _renderedDraftKey = null;
+            _renderedShopKey = null;
             _renderedSkillsKey = string.Empty;
             if (_newRunBtn is not null)
             {
@@ -888,8 +908,8 @@ public partial class Match3Hud : CanvasLayer
         var sanctumHp = EntityDataReader.ReadInt(battle, Match3Keys.BattleSanctumHp, Match3Keys.BattleDefaultSanctumHp);
         var sanctumMaxHp = Math.Max(1, EntityDataReader.ReadInt(battle, Match3Keys.BattleSanctumMaxHp, Match3Keys.BattleDefaultSanctumHp));
         var gold = EntityDataReader.ReadInt(battle, Match3Keys.BattleGold, 0);
-        var ownedCount = battle is not null
-            ? AugmentCatalog.DeserializeStringList(EntityDataReader.ReadString(battle, Match3Keys.AugmentsOwnedJson)).Count
+        var ownedCount = battle is not null && battle.TryGetData(Match3Keys.AugmentsOwnedKey, out var ownedModel) && !ownedModel.Items.IsDefault
+            ? ownedModel.Items.Length
             : 0;
         var enemies = battle is not null
             ? BattleRules.DeserializeEnemies(EntityDataReader.ReadString(battle, Match3Keys.BattleEnemiesJson))
@@ -984,17 +1004,19 @@ public partial class Match3Hud : CanvasLayer
         }
 
         // Hextech Augment Draft (deferred until the zero-black-screen cloth-lift & camera-rise settles!)
-        var pendingJson = EntityDataReader.ReadString(battle, Match3Keys.AugmentsPendingChoicesJson) ?? "[]";
+        var pendingModel = battle is not null && battle.TryGetData(Match3Keys.AugmentsPendingChoicesKey, out var rawPending)
+            ? rawPending
+            : StringIdList.Empty;
         var slotRerollsJson = EntityDataReader.ReadString(battle, Match3Keys.AugmentsSlotRerollsJson) ?? "[]";
         var sharedRerollsLeft = EntityDataReader.ReadInt(battle, Match3Keys.AugmentsRerollsLeft, 0);
         var isSharedRerollMode = Match3Balance.GetProfile(runAscension).SharedDraftReroll;
-        var pendingList = AugmentCatalog.DeserializeStringList(pendingJson);
+        var pendingList = pendingModel.Items.IsDefault ? [] : pendingModel.Items;
         var slotRerolls = AugmentCatalog.DeserializeIntList(slotRerollsJson);
-        _draftOverlay.Visible = !gameOver && !victory && pendingList.Count > 0 && menuPose < 0.08f;
+        _draftOverlay.Visible = !gameOver && !victory && pendingList.Length > 0 && menuPose < 0.08f;
         if (_draftOverlay.Visible)
         {
-            var draftKey = $"{_lang}|{pendingJson}|{slotRerollsJson}|{sharedRerollsLeft}|{isSharedRerollMode}";
-            if (!string.Equals(draftKey, _renderedDraftKey, StringComparison.Ordinal))
+            var draftKey = new DraftRenderKey(_lang, pendingModel, slotRerollsJson, sharedRerollsLeft, isSharedRerollMode);
+            if (!Equals(draftKey, _renderedDraftKey))
             {
                 _renderedDraftKey = draftKey;
                 RebuildDraftCards(pendingList, slotRerolls, isSharedRerollMode, sharedRerollsLeft);
@@ -1002,7 +1024,7 @@ public partial class Match3Hud : CanvasLayer
         }
         else
         {
-            _renderedDraftKey = string.Empty;
+            _renderedDraftKey = null;
         }
 
         // Blood-Moon Black Market Shop: physically opens the 3D tabletop game box along the center seam!
@@ -1030,24 +1052,24 @@ public partial class Match3Hud : CanvasLayer
         _inGameGroup.Visible = started && hudReveal > 0.02f && shopAlpha <= 0.35f && !_draftOverlay.Visible && !gameOver && !victory;
         if (wantShopVisible && battle is not null)
         {
-            var offersJson = EntityDataReader.ReadString(battle, Match3Keys.BattleShopOffersJson) ?? "[]";
-            var weaponsJson = EntityDataReader.ReadString(battle, Match3Keys.BattleWeaponsJson) ?? "[]";
-            var accJson = EntityDataReader.ReadString(battle, Match3Keys.BattleAccessoriesJson) ?? "[]";
+            var offersModel = battle.TryGetData(Match3Keys.BattleShopOffersKey, out var rawOffers) ? rawOffers : ShopOfferList.Empty;
+            var weaponsModel = battle.TryGetData(Match3Keys.BattleWeaponsKey, out var rawWeapons) ? rawWeapons : OwnedWeaponList.Empty;
+            var accModel = battle.TryGetData(Match3Keys.BattleAccessoriesKey, out var rawAcc) ? rawAcc : StringIdList.Empty;
             var mercsJson = EntityDataReader.ReadString(battle, Match3Keys.BattleMercenariesJson) ?? "[]";
             battle.TryGetData(Match3Keys.BattleLastRewardKey, out var reward);
             var rerollCost = EntityDataReader.ReadInt(battle, Match3Keys.BattleShopRerollCost);
             var freeRerolls = EntityDataReader.ReadInt(battle, Match3Keys.BattleShopFreeRerolls);
 
-            var shopKey = $"{_lang}|{gold}|{sanctumHp}/{sanctumMaxHp}|{offersJson}|{weaponsJson}|{accJson}|{mercsJson}|{rerollCost}|{freeRerolls}|{reward}";
-            if (!string.Equals(shopKey, _renderedShopKey, StringComparison.Ordinal))
+            var shopKey = new ShopRenderKey(_lang, gold, sanctumHp, sanctumMaxHp, offersModel, weaponsModel, accModel, mercsJson, rerollCost, freeRerolls, reward);
+            if (!Equals(shopKey, _renderedShopKey))
             {
                 _renderedShopKey = shopKey;
-                RebuildShopUi(battle, gold, weaponsJson, accJson, mercsJson, reward, rerollCost, freeRerolls);
+                RebuildShopUi(battle, gold, weaponsModel, accModel, mercsJson, reward, rerollCost, freeRerolls);
             }
         }
         else
         {
-            _renderedShopKey = string.Empty;
+            _renderedShopKey = null;
         }
 
         var skillsJson = EntityDataReader.ReadString(battle, Match3Keys.AugmentsActiveSkillsJson) ?? "[]";
@@ -1087,7 +1109,7 @@ public partial class Match3Hud : CanvasLayer
         _pauseOverlay.Visible = paused && canPause;
     }
 
-    private void RebuildDraftCards(List<string> choiceIds, List<int> slotRerolls, bool isSharedRerollMode, int sharedRerollsLeft)
+    private void RebuildDraftCards(IReadOnlyList<string> choiceIds, List<int> slotRerolls, bool isSharedRerollMode, int sharedRerollsLeft)
     {
         foreach (var child in _draftCardsBox.GetChildren())
             child.QueueFree();
@@ -1316,8 +1338,8 @@ public partial class Match3Hud : CanvasLayer
     private void RebuildShopUi(
         Origo.Core.Abstractions.Entity.ISndEntity battle,
         int gold,
-        string weaponsJson,
-        string accJson,
+        OwnedWeaponList weaponsModel,
+        StringIdList accModel,
         string mercsJson,
         StageRewardSummary? reward,
         int rerollCost,
@@ -1330,8 +1352,8 @@ public partial class Match3Hud : CanvasLayer
             ? $"{string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "shop.reward"), reward.ClearedStage, reward.BaseBounty, reward.ScoreBonus, reward.NoHitBonus, reward.InterestBonus, reward.TotalEarned)}   ◆   {controlsHint}"
             : controlsHint;
 
-        var weapons = ArsenalCatalog.DeserializeWeapons(weaponsJson);
-        var accessories = AugmentCatalog.DeserializeStringList(accJson);
+        var weapons = weaponsModel.Items.IsDefault ? [] : weaponsModel.Items;
+        var accessories = accModel.Items.IsDefault ? [] : accModel.Items;
         var mercs = ArsenalCatalog.DeserializeMercenaries(mercsJson);
         var stats = BoardStateHelper.GetAugmentStats(battle);
         var ascProfile = Match3Balance.GetProfile(EntityDataReader.ReadInt(battle, Match3Keys.BattleAscension));
@@ -1411,7 +1433,7 @@ public partial class Match3Hud : CanvasLayer
         });
         _shopLoadoutLabel.Text =
             $"[color=#dccca6][b]{Match3Loc.Tr(_lang, "shop.roster")}：[/b][/color][color=#faf2e0]{string.Join("  |  ", weaponTags)}[/color]" +
-            (accessories.Count > 0 ? $"   [color=#a08452]◆[/color]   [color=#d8ecff][b]{string.Join("、", accTags)}[/b][/color]" : string.Empty);
+            (accessories.Length > 0 ? $"   [color=#a08452]◆[/color]   [color=#d8ecff][b]{string.Join("、", accTags)}[/b][/color]" : string.Empty);
 
         foreach (var child in _shopMercsBox.GetChildren())
             child.QueueFree();

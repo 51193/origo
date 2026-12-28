@@ -259,19 +259,21 @@ public sealed class Match3SessionIntegrationTests
 
         battle.InvokeStrategy(Match3Keys.BattleStartActive);
 
-        var initialChoices = AugmentCatalog.DeserializeStringList(
-            battle.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson, out var initChoicesJson) ? initChoicesJson : null);
+        var initialChoices = battle.TryGetData(Match3Keys.AugmentsPendingChoicesKey, out var initChoicesList) && !initChoicesList.Items.IsDefault
+            ? initChoicesList.Items
+            : [];
         var initialRerolls = AugmentCatalog.DeserializeIntList(
             battle.TryGetData<string>(Match3Keys.AugmentsSlotRerollsJson, out var initRerollsJson) ? initRerollsJson : null);
 
-        Assert.Equal(3, initialChoices.Count);
+        Assert.Equal(3, initialChoices.Length);
         Assert.Equal([1, 1, 1], initialRerolls);
 
         // Reroll slot 1 independently: slot 0 and slot 2 must stay untouched with 1 reroll remaining!
         battle.InvokeStrategy(Match3Keys.AugmentRerollActive, JsonSerializer.Serialize(new AugmentRerollRequest(1)));
 
-        var afterChoices = AugmentCatalog.DeserializeStringList(
-            battle.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson, out var afterChoicesJson) ? afterChoicesJson : null);
+        var afterChoices = battle.TryGetData(Match3Keys.AugmentsPendingChoicesKey, out var afterChoicesList) && !afterChoicesList.Items.IsDefault
+            ? afterChoicesList.Items
+            : [];
         var afterRerolls = AugmentCatalog.DeserializeIntList(
             battle.TryGetData<string>(Match3Keys.AugmentsSlotRerollsJson, out var afterRerollsJson) ? afterRerollsJson : null);
 
@@ -294,8 +296,7 @@ public sealed class Match3SessionIntegrationTests
 
         // Pick opening augment so battle runs cleanly.
         battle.InvokeStrategy(Match3Keys.BattleStartActive);
-        var choices = AugmentCatalog.DeserializeStringList(
-            battle.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson, out var choicesJson) ? choicesJson : null);
+        var choices = battle.GetData(Match3Keys.AugmentsPendingChoicesKey).Items;
         battle.InvokeStrategy(Match3Keys.AugmentPickActive, JsonSerializer.Serialize(new AugmentPickRequest(choices[0])));
 
         // Simulate clearing Stage 1 -> triggers post-stage gold reward & opens Black Market Shop!
@@ -308,24 +309,24 @@ public sealed class Match3SessionIntegrationTests
 
         // Toggle lock on first stocked offer and verify it persists in its exact fixed shelf bay across reroll.
         battle.SetData(Match3Keys.BattleGold, 100);
-        var offersBefore = ArsenalCatalog.DeserializeShopOffers(battle.GetData<string>(Match3Keys.BattleShopOffersJson));
-        Assert.InRange(offersBefore.Count, 4, ArsenalCatalog.ShopShelfTotalSlots);
+        var offersBefore = battle.GetData(Match3Keys.BattleShopOffersKey).Items;
+        Assert.InRange(offersBefore.Length, 4, ArsenalCatalog.ShopShelfTotalSlots);
         Assert.All(offersBefore, o => Assert.InRange(o.SlotIndex, 0, ArsenalCatalog.ShopShelfTotalSlots - 1));
         var lockedItemId = offersBefore[0].ItemId;
         var lockedSlotIndex = offersBefore[0].SlotIndex;
         battle.InvokeStrategy(Match3Keys.ShopToggleLockActive, JsonSerializer.Serialize(new ShopLockRequest(0)));
         battle.InvokeStrategy(Match3Keys.ShopRerollActive);
-        var offersAfter = ArsenalCatalog.DeserializeShopOffers(battle.GetData<string>(Match3Keys.BattleShopOffersJson));
-        var persisted = offersAfter.Find(o => o.SlotIndex == lockedSlotIndex);
+        var offersAfter = battle.GetData(Match3Keys.BattleShopOffersKey).Items;
+        var persisted = offersAfter.FirstOrDefault(o => o.SlotIndex == lockedSlotIndex);
         Assert.NotNull(persisted);
         Assert.Equal(lockedItemId, persisted.ItemId);
         Assert.True(persisted.Locked);
 
         // Evolve Lv.5 weapon paired with silver_quiver via Blood-Moon Forge!
-        battle.SetData(Match3Keys.BattleWeaponsJson, ArsenalCatalog.SerializeWeapons([new OwnedWeaponState { Id = "silver_crossbow", Level = 5 }]));
-        battle.SetData(Match3Keys.BattleAccessoriesJson, AugmentCatalog.SerializeStringList(["silver_quiver"]));
+        battle.SetData(Match3Keys.BattleWeaponsKey, new OwnedWeaponList([new OwnedWeaponState { Id = "silver_crossbow", Level = 5 }]));
+        battle.SetData(Match3Keys.BattleAccessoriesKey, new StringIdList(["silver_quiver"]));
         battle.InvokeStrategy(Match3Keys.ShopEvolveActive, JsonSerializer.Serialize(new ShopEvolveRequest("silver_crossbow")));
-        var weapons = ArsenalCatalog.DeserializeWeapons(battle.GetData<string>(Match3Keys.BattleWeaponsJson));
+        var weapons = battle.GetData(Match3Keys.BattleWeaponsKey).Items;
         Assert.True(weapons[0].Evolved);
 
         // Proceed to Stage 2 cleanly.
@@ -345,10 +346,10 @@ public sealed class Match3SessionIntegrationTests
                 [], [new OwnedWeaponState { Id = "silver_crossbow", Level = 1 }], [], [],
                 ArsenalCatalog.DefaultMaxMercenaries, 3, 5, 1f, max => rng.Next(max));
 
-            Assert.InRange(offers.Count, 4, ArsenalCatalog.ShopShelfTotalSlots);
-            Assert.Equal(offers.Count, offers.Select(static o => o.SlotIndex).Distinct().Count());
+            Assert.InRange(offers.Length, 4, ArsenalCatalog.ShopShelfTotalSlots);
+            Assert.Equal(offers.Length, offers.Select(static o => o.SlotIndex).Distinct().Count());
             Assert.All(offers, o => Assert.InRange(o.SlotIndex, 0, ArsenalCatalog.ShopShelfTotalSlots - 1));
-            counts.Add(offers.Count);
+            counts.Add(offers.Length);
         }
 
         // Across 25 rolls, stock count must vary naturally (more or fewer items per visit).
@@ -364,7 +365,7 @@ public sealed class Match3SessionIntegrationTests
         battle.SetData(Match3Keys.BattleGold, 50);
         battle.SetData(Match3Keys.BattleSanctumHp, 5);
         battle.SetData(Match3Keys.BattleSanctumMaxHp, 5);
-        battle.SetData(Match3Keys.BattleShopOffersJson, ArsenalCatalog.SerializeShopOffers(
+        battle.SetData(Match3Keys.BattleShopOffersKey, new ShopOfferList(
         [
             new ShopOfferState { SlotIndex = 9, Kind = ShopOfferKind.SanctumHeal, ItemId = "sanctum_elixir", Cost = 12 }
         ]));
@@ -616,6 +617,79 @@ public sealed class Match3SessionIntegrationTests
             Assert.True(battle.TryGetData(Match3Keys.BattleLastRewardKey, out var actual));
             Assert.Equal(expected, actual);
             Assert.Equal(57, actual!.TotalEarned);
+        }
+    }
+
+    [Fact]
+    public void ColdCollections_PersistAcrossSaveAndLoadViaSndDataModel()
+    {
+        var fs = new MemoryFileSystem();
+        var expectedOffers = new ShopOfferList(
+        [
+            new ShopOfferState { SlotIndex = 0, Kind = ShopOfferKind.Weapon, ItemId = "holy_water", Cost = 15, Locked = true },
+            new ShopOfferState { SlotIndex = 9, Kind = ShopOfferKind.SanctumHeal, ItemId = "sanctum_elixir", Cost = 12, WaxSealed = true }
+        ]);
+        var expectedWeapons = new OwnedWeaponList(
+        [
+            new OwnedWeaponState { Id = "silver_crossbow", Level = 4, Evolved = true }
+        ]);
+        var expectedAccessories = new StringIdList(["silver_quiver", "alchemy_tar"]);
+        var expectedOwnedAugs = new StringIdList(["sharp_blade", "topaz_gold"]);
+        var expectedPendingAugs = new StringIdList(["combo_mastery_1", "lucky_crit"]);
+        var expectedWaves = new ClearWaveList(
+        [
+            new ClearWave
+            {
+                Cells = [new CellPos(1, 2), new CellPos(2, 2)],
+                Triggers =
+                [
+                    new ClearWaveTrigger
+                    {
+                        X = 1,
+                        Y = 2,
+                        Kind = SpecialKind.ColorBomb,
+                        TargetColor = 3,
+                        TargetCells = [new CellPos(4, 5)]
+                    }
+                ],
+                Duration = 0.72f,
+                Points = 180,
+                ScoreDispatched = true
+            }
+        ]);
+
+        using (var host = CreateMatch3Host(includeBattle: true, fs: fs))
+        {
+            var session = host.Runtime.SessionManager.ForegroundSession!;
+            var board = session.FindByName(Match3Keys.BoardEntityName)!;
+            var battle = session.FindByName(Match3Keys.BattleEntityName)!;
+            battle.SetData(Match3Keys.BattleShopOffersKey, expectedOffers);
+            battle.SetData(Match3Keys.BattleWeaponsKey, expectedWeapons);
+            battle.SetData(Match3Keys.BattleAccessoriesKey, expectedAccessories);
+            battle.SetData(Match3Keys.AugmentsOwnedKey, expectedOwnedAugs);
+            battle.SetData(Match3Keys.AugmentsPendingChoicesKey, expectedPendingAugs);
+            board.SetData(Match3Keys.BoardClearWavesKey, expectedWaves);
+
+            host.Context.Persistence.Save.RequestSaveGame("cold_models_slot");
+            host.DriveFrame(0.016);
+        }
+
+        using (var reloaded = CreateMatch3Host(includeBattle: true, fs: fs))
+        {
+            reloaded.Context.Persistence.Save.RequestLoadGame("cold_models_slot");
+            reloaded.DriveFrame(0.016);
+
+            var session = reloaded.Runtime.SessionManager.ForegroundSession!;
+            var board = session.FindByName(Match3Keys.BoardEntityName)!;
+            var battle = session.FindByName(Match3Keys.BattleEntityName)!;
+            Assert.Equal(expectedOffers, battle.GetData(Match3Keys.BattleShopOffersKey));
+            Assert.Equal(expectedWeapons, battle.GetData(Match3Keys.BattleWeaponsKey));
+            Assert.Equal(expectedAccessories, battle.GetData(Match3Keys.BattleAccessoriesKey));
+            Assert.Equal(expectedOwnedAugs, battle.GetData(Match3Keys.AugmentsOwnedKey));
+            Assert.Equal(expectedPendingAugs, battle.GetData(Match3Keys.AugmentsPendingChoicesKey));
+            Assert.Equal(expectedWaves, board.GetData(Match3Keys.BoardClearWavesKey));
+            Assert.True(BoardStateHelper.IsDraftPending(battle));
+            Assert.True(BoardStateHelper.GetAugmentStats(battle).TopazGoldPerClear > 0);
         }
     }
 }

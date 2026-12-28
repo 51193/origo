@@ -74,7 +74,7 @@ public sealed class BalanceRegressionTests
         var battle = session.FindByName(Match3Keys.BattleEntityName)!;
         StartBattleWithAugments(battle, []);
 
-        battle.SetData(Match3Keys.BattleWeaponsJson, ArsenalCatalog.SerializeWeapons(
+        battle.SetData(Match3Keys.BattleWeaponsKey, new OwnedWeaponList(
             [new OwnedWeaponState { Id = "blood_scythe", Level = 5, Evolved = true }]));
         battle.SetData(Match3Keys.BattleSanctumMaxHp, 5);
         battle.SetData(Match3Keys.BattleSanctumHp, 2);
@@ -140,9 +140,9 @@ public sealed class BalanceRegressionTests
         StartBattleWithAugments(battle, []);
 
         // Equip whirl_blade + alchemy_tar (+22% AoE): base ring 2.45 * 1.22 = 2.989 > 2.85!
-        battle.SetData(Match3Keys.BattleWeaponsJson, ArsenalCatalog.SerializeWeapons(
+        battle.SetData(Match3Keys.BattleWeaponsKey, new OwnedWeaponList(
             [new OwnedWeaponState { Id = "whirl_blade", Level = 1, Evolved = false }]));
-        battle.SetData(Match3Keys.BattleAccessoriesJson, AugmentCatalog.SerializeStringList(["alchemy_tar"]));
+        battle.SetData(Match3Keys.BattleAccessoriesKey, new StringIdList(["alchemy_tar"]));
 
         // Place two enemies: closer bait so primary hero bolt hits bait, plus target at R=2.85 for whirl_blade ring check.
         var bait = new BattleEnemyState { Id = 1, Kind = BattleEnemyKind.Golem, Hp = 500, MaxHp = 500, PosX = 1.8f, PosY = 0f, Speed = 0f };
@@ -204,7 +204,7 @@ public sealed class BalanceRegressionTests
 
         Assert.Equal(AugmentRarity.Prismatic, AugmentCatalog.Find("color_reduce_4")!.Rarity);
         board.SetData(Match3Keys.BoardColorCount, 4);
-        battle.SetData(Match3Keys.BattleWeaponsJson, ArsenalCatalog.SerializeWeapons(
+        battle.SetData(Match3Keys.BattleWeaponsKey, new OwnedWeaponList(
             [new OwnedWeaponState { Id = "blood_scythe", Level = 1, Evolved = false }]));
         battle.SetData(Match3Keys.BattleMercenariesJson, ArsenalCatalog.SerializeMercenaries(
             [new OwnedMercenaryState { Id = "merc_crossbow", Copies = 1, Star = 1, AttackTimer = 99f }]));
@@ -236,7 +236,7 @@ public sealed class BalanceRegressionTests
         var battle = session.FindByName(Match3Keys.BattleEntityName)!;
         StartBattleWithAugments(battle, []);
 
-        battle.SetData(Match3Keys.BattleWeaponsJson, ArsenalCatalog.SerializeWeapons(
+        battle.SetData(Match3Keys.BattleWeaponsKey, new OwnedWeaponList(
             [new OwnedWeaponState { Id = "holy_water", Level = 1, Evolved = false }]));
         var tank = new BattleEnemyState { Id = 1, Kind = BattleEnemyKind.Golem, Hp = 1000, MaxHp = 1000, PosX = 4.0f, PosY = 0f, Speed = 0f };
         tank.SyncDistance();
@@ -370,7 +370,7 @@ public sealed class BalanceRegressionTests
         Assert.Equal(1, battle.GetData<int>(Match3Keys.AugmentsRerollsLeft)); // A7 shared 1-reroll pool
 
         // Pick first augment, then verify A14 Boss Phase-2 spawns Bloodstones/escorts below 55% HP.
-        var choices = AugmentCatalog.DeserializeStringList(battle.GetData<string>(Match3Keys.AugmentsPendingChoicesJson));
+        var choices = battle.GetData(Match3Keys.AugmentsPendingChoicesKey).Items;
         battle.InvokeStrategy(Match3Keys.AugmentPickActive, JsonSerializer.Serialize(new AugmentPickRequest(choices[0])));
         var boss = BattleRules.CreateBoss(id: 700, stage: 3, ascension: 14);
         boss.Hp = (int)(boss.MaxHp * 0.45f);
@@ -529,7 +529,7 @@ public sealed class BalanceRegressionTests
             var battle = session.FindByName(Match3Keys.BattleEntityName)!;
 
             battle.InvokeStrategy(Match3Keys.BattleResetActive);
-            var draft = AugmentCatalog.DeserializeStringList(battle.GetData<string>(Match3Keys.AugmentsPendingChoicesJson));
+            var draft = battle.GetData(Match3Keys.AugmentsPendingChoicesKey).Items;
             Assert.NotEmpty(draft);
             battle.InvokeStrategy(Match3Keys.AugmentPickActive, JsonSerializer.Serialize(new AugmentPickRequest(draft[0])));
 
@@ -763,9 +763,9 @@ public sealed class BalanceRegressionTests
     internal static void StartBattleWithAugments(ISndEntity battle, List<string> augmentIds)
     {
         battle.InvokeStrategy(Match3Keys.BattleStartActive);
-        battle.SetData(Match3Keys.AugmentsPendingChoicesJson, "[]");
+        battle.SetData(Match3Keys.AugmentsPendingChoicesKey, StringIdList.Empty);
         battle.SetData(Match3Keys.AugmentsSlotRerollsJson, "[]");
-        battle.SetData(Match3Keys.AugmentsOwnedJson, AugmentCatalog.SerializeStringList(augmentIds));
+        battle.SetData(Match3Keys.AugmentsOwnedKey, new StringIdList([.. augmentIds]));
 
         var skills = new List<ActiveSkillSlotState>();
         var stats = AugmentCatalog.EvaluateStats(augmentIds);

@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
 using Godot;
+using Origo.Core;
 using Origo.Core.Abstractions.Entity;
 using Origo.GodotAdapter;
 using Origo.Match3Demo.Logic;
@@ -57,12 +58,10 @@ public partial class Match3SmokeRunner : Node
                     battle?.InvokeStrategy(Match3Keys.BattleStartActive);
                     if (battle is not null)
                     {
-                        var pending = AugmentCatalog.DeserializeStringList(
-                            battle.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson, out var pendingJson) ? pendingJson : null);
-                        if (pending.Count > 0)
+                        if (battle.TryGetData(Match3Keys.AugmentsPendingChoicesKey, out var pendingList) && !pendingList.Items.IsDefaultOrEmpty)
                         {
                             battle.InvokeStrategy(Match3Keys.AugmentPickActive,
-                                JsonSerializer.Serialize(new AugmentPickRequest(pending[0])));
+                                JsonSerializer.Serialize(new AugmentPickRequest(pendingList.Items[0])));
                         }
                     }
 

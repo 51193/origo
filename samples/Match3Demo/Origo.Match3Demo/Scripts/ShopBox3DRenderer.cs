@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Globalization;
 using System.Text.Json;
 using Godot;
+using Origo.Core;
 using Origo.Core.Abstractions.Entity;
 using Origo.Core.Abstractions.Lifecycle;
 using Origo.GodotAdapter;
@@ -28,7 +30,19 @@ public partial class ShopBox3DRenderer : Node
     private Node3D? _trackedBox;
     private Node3D? _plaquesRoot;
     private Font? _cjkFont;
-    private string _renderedKey = string.Empty;
+    private ShopPlaqueRenderKey? _renderedKey;
+
+    private sealed record ShopPlaqueRenderKey(
+        string Lang,
+        int Ascension,
+        int Gold,
+        int SanctumHp,
+        int SanctumMaxHp,
+        ShopOfferList Offers,
+        OwnedWeaponList Weapons,
+        StringIdList Accessories,
+        string MercsJson,
+        StringIdList OwnedAugs);
     private int _hoveredSlot = -1;
     private float _elapsed;
 
@@ -72,7 +86,7 @@ public partial class ShopBox3DRenderer : Node
         {
             _trackedSession = session;
             _trackedBox = box;
-            _renderedKey = string.Empty;
+            _renderedKey = null;
             _hoveredSlot = -1;
             BuildPlaques(box);
         }
@@ -166,10 +180,10 @@ public partial class ShopBox3DRenderer : Node
             var slot = _slots[hitIdx];
             if (slot.OfferIndex >= 0 && !slot.Purchased && slot.CanAfford)
             {
-                var beforeOffers = EntityDataReader.ReadString(battle, Match3Keys.BattleShopOffersJson);
+                battle.TryGetData(Match3Keys.BattleShopOffersKey, out var beforeOffers);
                 battle.InvokeStrategy(Match3Keys.ShopBuyActive, JsonSerializer.Serialize(new ShopBuyRequest(slot.OfferIndex)));
-                var afterOffers = EntityDataReader.ReadString(battle, Match3Keys.BattleShopOffersJson);
-                if (!string.Equals(beforeOffers, afterOffers, StringComparison.Ordinal))
+                battle.TryGetData(Match3Keys.BattleShopOffersKey, out var afterOffers);
+                if (!Equals(beforeOffers, afterOffers))
                 {
                     slot.PressBounce = 1f;
                     Match3AudioManager.Play(Match3Sfx.ShopBuy);
@@ -865,11 +879,11 @@ public partial class ShopBox3DRenderer : Node
             ? savedLang.ToLowerInvariant()
             : Match3Loc.LangZh;
 
-        var offersJson = EntityDataReader.ReadString(battle, Match3Keys.BattleShopOffersJson) ?? "[]";
-        var weaponsJson = EntityDataReader.ReadString(battle, Match3Keys.BattleWeaponsJson) ?? "[]";
-        var accJson = EntityDataReader.ReadString(battle, Match3Keys.BattleAccessoriesJson) ?? "[]";
+        var offersModel = battle.TryGetData(Match3Keys.BattleShopOffersKey, out var rawOffers) ? rawOffers : ShopOfferList.Empty;
+        var weaponsModel = battle.TryGetData(Match3Keys.BattleWeaponsKey, out var rawWeapons) ? rawWeapons : OwnedWeaponList.Empty;
+        var accModel = battle.TryGetData(Match3Keys.BattleAccessoriesKey, out var rawAcc) ? rawAcc : StringIdList.Empty;
         var mercsJson = EntityDataReader.ReadString(battle, Match3Keys.BattleMercenariesJson) ?? "[]";
-        var ownedAugsJson = EntityDataReader.ReadString(battle, Match3Keys.AugmentsOwnedJson) ?? "[]";
+        var ownedAugsModel = battle.TryGetData(Match3Keys.AugmentsOwnedKey, out var rawOwnedAugs) ? rawOwnedAugs : StringIdList.Empty;
         var gold = EntityDataReader.ReadInt(battle, Match3Keys.BattleGold);
         var sanctumHp = EntityDataReader.ReadInt(battle, Match3Keys.BattleSanctumHp);
         var sanctumMaxHp = Math.Max(Match3Keys.BattleDefaultSanctumHp, EntityDataReader.ReadInt(battle, Match3Keys.BattleSanctumMaxHp));
@@ -877,8 +891,8 @@ public partial class ShopBox3DRenderer : Node
         var ascProfile = Match3Balance.GetProfile(ascension);
         var maxWeaponLevel = ArsenalCatalog.DefaultEvolveLevel + ascProfile.WeaponEvolveLevelBonus;
 
-        var key = $"{lang}|{ascension}|{gold}|{sanctumHp}/{sanctumMaxHp}|{offersJson}|{weaponsJson}|{accJson}|{mercsJson}|{ownedAugsJson}";
-        if (string.Equals(key, _renderedKey, StringComparison.Ordinal))
+        var key = new ShopPlaqueRenderKey(lang, ascension, gold, sanctumHp, sanctumMaxHp, offersModel, weaponsModel, accModel, mercsJson, ownedAugsModel);
+        if (Equals(key, _renderedKey))
             return;
         _renderedKey = key;
 
@@ -886,18 +900,18 @@ public partial class ShopBox3DRenderer : Node
         for (var r = 0; r < _categoryLabels.Count && r < secKeys.Length; r++)
             _categoryLabels[r].Text = Match3Loc.Tr(lang, secKeys[r]);
 
-        var offers = ArsenalCatalog.DeserializeShopOffers(offersJson);
-        var weapons = ArsenalCatalog.DeserializeWeapons(weaponsJson);
-        var accessories = AugmentCatalog.DeserializeStringList(accJson);
+        var offers = offersModel.Items.IsDefault ? [] : offersModel.Items;
+        var weapons = weaponsModel.Items.IsDefault ? [] : weaponsModel.Items;
+        var accessories = accModel.Items.IsDefault ? [] : accModel.Items;
         var mercs = ArsenalCatalog.DeserializeMercenaries(mercsJson);
-        var maxMercs = AugmentCatalog.EvaluateStats(AugmentCatalog.DeserializeStringList(ownedAugsJson)).MaxMercenaries;
+        var maxMercs = AugmentCatalog.EvaluateStats(ownedAugsModel.Items.IsDefault ? [] : ownedAugsModel.Items).MaxMercenaries;
 
         var isEn = string.Equals(lang, Match3Loc.LangEn, StringComparison.Ordinal);
 
         // Map each stocked offer onto its fixed physical shelf bay (0..11)
         var bayToOfferIdx = new int[_slots.Count];
         Array.Fill(bayToOfferIdx, -1);
-        for (var idx = 0; idx < offers.Count; idx++)
+        for (var idx = 0; idx < offers.Length; idx++)
         {
             var bay = offers[idx].SlotIndex;
             if (bay < 0 || bay >= _slots.Count || bayToOfferIdx[bay] >= 0)
@@ -1037,12 +1051,9 @@ public partial class ShopBox3DRenderer : Node
         }
     }
 
-    private static bool HasPendingAugmentDraft(ISndEntity battle)
-    {
-        var pendingJson = EntityDataReader.ReadString(battle, Match3Keys.AugmentsPendingChoicesJson);
-        return !string.IsNullOrWhiteSpace(pendingJson) &&
-               AugmentCatalog.DeserializeStringList(pendingJson).Count > 0;
-    }
+    private static bool HasPendingAugmentDraft(ISndEntity battle) =>
+        battle.TryGetData(Match3Keys.AugmentsPendingChoicesKey, out var pending)
+        && !pending.Items.IsDefaultOrEmpty;
 
     private int PickShopSlotAtScreenPos(Camera3D cam, Vector2 screenPos)
     {
@@ -1084,8 +1095,8 @@ public partial class ShopBox3DRenderer : Node
         int gold,
         int sanctumHp,
         int sanctumMaxHp,
-        List<OwnedWeaponState> weapons,
-        List<string> accessories,
+        IReadOnlyList<OwnedWeaponState> weapons,
+        IReadOnlyList<string> accessories,
         List<OwnedMercenaryState> mercs,
         int maxMercs,
         int maxWeaponLevel)
@@ -1096,7 +1107,7 @@ public partial class ShopBox3DRenderer : Node
         switch (offer.Kind)
         {
             case ShopOfferKind.Weapon:
-                var ownedW = weapons.Find(w => string.Equals(w.Id, offer.ItemId, StringComparison.Ordinal));
+                var ownedW = weapons.FirstOrDefault(w => string.Equals(w.Id, offer.ItemId, StringComparison.Ordinal));
                 if (ownedW is not null)
                 {
                     if (ownedW.Level >= maxWeaponLevel || ownedW.Evolved)
@@ -1144,8 +1155,8 @@ public partial class ShopBox3DRenderer : Node
     private static (string Title, string Desc, Color Border, bool PairHint) DescribeOffer(
         string lang,
         ShopOfferState offer,
-        List<OwnedWeaponState> weapons,
-        List<string> accessories,
+        IReadOnlyList<OwnedWeaponState> weapons,
+        IReadOnlyList<string> accessories,
         List<OwnedMercenaryState> mercs)
     {
         switch (offer.Kind)
@@ -1154,7 +1165,7 @@ public partial class ShopBox3DRenderer : Node
                 var wDef = ArsenalCatalog.FindWeapon(offer.ItemId);
                 if (wDef is null)
                     return (offer.ItemId, string.Empty, GothicUiTheme.AntiqueBronze, false);
-                var ownedW = weapons.Find(w => string.Equals(w.Id, wDef.Id, StringComparison.Ordinal));
+                var ownedW = weapons.FirstOrDefault(w => string.Equals(w.Id, wDef.Id, StringComparison.Ordinal));
                 var (wName, wDesc) = Match3Loc.TrArsenal(lang, wDef.Id, wDef.Name, wDef.Description);
                 var titleW = ownedW is not null ? $"{wName} Lv.{ownedW.Level}→{ownedW.Level + 1}" : wName;
                 return (titleW, wDesc, new Color(0.95f, 0.76f, 0.34f), accessories.Contains(wDef.PairAccessoryId));
@@ -1164,7 +1175,7 @@ public partial class ShopBox3DRenderer : Node
                 if (aDef is null)
                     return (offer.ItemId, string.Empty, GothicUiTheme.AntiqueBronze, false);
                 var (aName, aDesc) = Match3Loc.TrArsenal(lang, aDef.Id, aDef.Name, aDef.Description);
-                return (aName, aDesc, new Color(0.55f, 0.82f, 1.0f), weapons.Exists(w => string.Equals(w.Id, aDef.PairWeaponId, StringComparison.Ordinal)));
+                return (aName, aDesc, new Color(0.55f, 0.82f, 1.0f), weapons.Any(w => string.Equals(w.Id, aDef.PairWeaponId, StringComparison.Ordinal)));
 
             case ShopOfferKind.Mercenary:
                 var mDef = ArsenalCatalog.FindMercenary(offer.ItemId);

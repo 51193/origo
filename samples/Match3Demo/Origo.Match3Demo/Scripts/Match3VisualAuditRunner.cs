@@ -2,6 +2,8 @@ using System;
 using System.IO;
 using System.Text.Json;
 using Godot;
+using Origo.Core;
+using Origo.Core.Abstractions.Entity;
 using Origo.Match3Demo.Logic;
 using Origo.Match3Demo.Logic.Strategies;
 
@@ -193,7 +195,7 @@ public partial class Match3VisualAuditRunner : Node
                 battle.SetData(Match3Keys.BattleGameOver, false);
                 battle.SetData(Match3Keys.BattleSanctumHp, 4);
                 battle.SetData(Match3Keys.BattleEnemiesJson, "[]");
-                battle.SetData(Match3Keys.AugmentsPendingChoicesJson, AugmentCatalog.SerializeStringList(["sharp_blade", "combo_frost_nova", "god_longinus"]));
+                battle.SetData(Match3Keys.AugmentsPendingChoicesKey, new StringIdList(["sharp_blade", "combo_frost_nova", "god_longinus"]));
                 battle.SetData(Match3Keys.AugmentsSlotRerollsJson, AugmentCatalog.SerializeIntList([1, 1, 1]));
                 battle.SetData(Match3Keys.AugmentsRerollsLeft, 1);
                 _step = 7;
@@ -205,11 +207,11 @@ public partial class Match3VisualAuditRunner : Node
                 PickFirstPendingAugment(battle);
                 // Shot 8: Opened 3D Collector's Box Black Market Shop at A15 (showcases A12 Blood-Wax Sealed bay + Lv.5 Forge!)
                 battle.SetData(Match3Keys.BattleGold, 85);
-                battle.SetData(Match3Keys.BattleWeaponsJson, ArsenalCatalog.SerializeWeapons([
+                battle.SetData(Match3Keys.BattleWeaponsKey, new OwnedWeaponList([
                     new OwnedWeaponState { Id = "silver_crossbow", Level = 5, Evolved = false },
                     new OwnedWeaponState { Id = "blood_scythe", Level = 2, Evolved = false }
                 ]));
-                battle.SetData(Match3Keys.BattleAccessoriesJson, AugmentCatalog.SerializeStringList(["silver_quiver"]));
+                battle.SetData(Match3Keys.BattleAccessoriesKey, new StringIdList(["silver_quiver"]));
                 battle.SetData(Match3Keys.BattleShopOpen, true);
                 battle.InvokeStrategy(Match3Keys.ShopRerollActive);
                 Match3EffectsController.TargetBoxOpen = true;
@@ -340,13 +342,11 @@ public partial class Match3VisualAuditRunner : Node
 
     private static void PickFirstPendingAugment(Origo.Core.Abstractions.Entity.ISndEntity battle)
     {
-        var pending = AugmentCatalog.DeserializeStringList(
-            battle.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson, out var pendingJson) ? pendingJson : null);
-        if (pending.Count > 0)
+        if (battle.TryGetData(Match3Keys.AugmentsPendingChoicesKey, out var pending) && !pending.Items.IsDefaultOrEmpty)
         {
             battle.InvokeStrategy(
                 Match3Keys.AugmentPickActive,
-                JsonSerializer.Serialize(new AugmentPickRequest(pending[0])));
+                JsonSerializer.Serialize(new AugmentPickRequest(pending.Items[0])));
         }
     }
 

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
+using Origo.Core;
 using Origo.Core.Abstractions.Entity;
 using Origo.Core.Abstractions.Logging;
 using Origo.Core.Snd;
@@ -36,8 +38,10 @@ public sealed class ShopBuyActiveStrategy : ActiveStrategyJsonBase<ShopBuyReques
         if (!entity.TryGetData<bool>(Match3Keys.BattleShopOpen, out var shopOpen) || !shopOpen)
             return ActiveStrategyResults.Err("shop_closed");
 
-        var offers = ArsenalCatalog.DeserializeShopOffers(entity.TryGetData<string>(Match3Keys.BattleShopOffersJson, out var offersJson) ? offersJson : null);
-        if (input.OfferIndex < 0 || input.OfferIndex >= offers.Count)
+        var offers = entity.TryGetData(Match3Keys.BattleShopOffersKey, out var offerList) && !offerList.Items.IsDefault
+            ? offerList.Items
+            : [];
+        if (input.OfferIndex < 0 || input.OfferIndex >= offers.Length)
             return ActiveStrategyResults.Err("invalid_offer_index");
 
         var offer = offers[input.OfferIndex];
@@ -53,35 +57,47 @@ public sealed class ShopBuyActiveStrategy : ActiveStrategyJsonBase<ShopBuyReques
 
         var stats = BoardStateHelper.GetAugmentStats(entity);
         var maxWeaponLevel = ArsenalCatalog.DefaultEvolveLevel + ascProfile.WeaponEvolveLevelBonus;
-        var weapons = ArsenalCatalog.DeserializeWeapons(entity.TryGetData<string>(Match3Keys.BattleWeaponsJson, out var weaponsJson) ? weaponsJson : null);
-        var accessories = AugmentCatalog.DeserializeStringList(entity.TryGetData<string>(Match3Keys.BattleAccessoriesJson, out var accessoriesJson) ? accessoriesJson : null);
+        var weapons = entity.TryGetData(Match3Keys.BattleWeaponsKey, out var weaponList) && !weaponList.Items.IsDefault
+            ? weaponList.Items
+            : [];
+        var accessories = entity.TryGetData(Match3Keys.BattleAccessoriesKey, out var accessoryList) && !accessoryList.Items.IsDefault
+            ? accessoryList.Items
+            : [];
         var mercs = ArsenalCatalog.DeserializeMercenaries(entity.TryGetData<string>(Match3Keys.BattleMercenariesJson, out var mercsJson) ? mercsJson : null);
 
         switch (offer.Kind)
         {
             case ShopOfferKind.Weapon:
-                var existingW = weapons.Find(w => string.Equals(w.Id, offer.ItemId, StringComparison.Ordinal));
-                if (existingW is not null)
+                var existingIdx = -1;
+                for (var i = 0; i < weapons.Length; i++)
                 {
+                    if (string.Equals(weapons[i].Id, offer.ItemId, StringComparison.Ordinal))
+                    {
+                        existingIdx = i;
+                        break;
+                    }
+                }
+                if (existingIdx >= 0)
+                {
+                    var existingW = weapons[existingIdx];
                     if (existingW.Level >= maxWeaponLevel || existingW.Evolved)
                         return ActiveStrategyResults.Err("weapon_maxed");
-                    existingW.Level++;
+                    weapons = weapons.SetItem(existingIdx, existingW with { Level = existingW.Level + 1 });
                 }
                 else
                 {
-                    if (weapons.Count >= ArsenalCatalog.MaxWeaponSlots)
+                    if (weapons.Length >= ArsenalCatalog.MaxWeaponSlots)
                         return ActiveStrategyResults.Err("weapon_slots_full");
-                    weapons.Add(new OwnedWeaponState { Id = offer.ItemId, Level = 1, Evolved = false });
+                    weapons = weapons.Add(new OwnedWeaponState { Id = offer.ItemId, Level = 1, Evolved = false });
                 }
 
-                entity.SetData(Match3Keys.BattleWeaponsJson, ArsenalCatalog.SerializeWeapons(weapons));
+                entity.SetData(Match3Keys.BattleWeaponsKey, new OwnedWeaponList(weapons));
                 break;
 
             case ShopOfferKind.Accessory:
-                if (accessories.Contains(offer.ItemId) || accessories.Count >= ArsenalCatalog.MaxAccessorySlots)
+                if (accessories.Contains(offer.ItemId) || accessories.Length >= ArsenalCatalog.MaxAccessorySlots)
                     return ActiveStrategyResults.Err("accessory_unavailable");
-                accessories.Add(offer.ItemId);
-                entity.SetData(Match3Keys.BattleAccessoriesJson, AugmentCatalog.SerializeStringList(accessories));
+                entity.SetData(Match3Keys.BattleAccessoriesKey, new StringIdList(accessories.Add(offer.ItemId)));
                 if (string.Equals(offer.ItemId, "crimson_chalice", StringComparison.Ordinal))
                 {
                     var maxHp = (entity.TryGetData<int>(Match3Keys.BattleSanctumMaxHp, out var rawMaxHp) ? rawMaxHp : 0) + 1;
@@ -135,18 +151,18 @@ public sealed class ShopBuyActiveStrategy : ActiveStrategyJsonBase<ShopBuyReques
             case ShopOfferKind.AugmentScroll:
                 entity.SetData(Match3Keys.BattleScrollsBought, (entity.TryGetData<int>(Match3Keys.BattleScrollsBought, out var scrolls) ? scrolls : 0) + 1);
                 entity.SetData(Match3Keys.BattleStageScrollBought, true);
-                var ownedAugs = AugmentCatalog.DeserializeStringList(entity.TryGetData<string>(Match3Keys.AugmentsOwnedJson, out var ownedJson) ? ownedJson : null);
+                var ownedAugs = entity.TryGetData(Match3Keys.AugmentsOwnedKey, out var ownedList) && !ownedList.Items.IsDefault
+                    ? ownedList.Items
+                    : [];
                 var skills = AugmentCatalog.DeserializeActiveSkills(entity.TryGetData<string>(Match3Keys.AugmentsActiveSkillsJson, out var skillsJson) ? skillsJson : null);
                 BattleControllerStrategy.OpenAugmentDraft(entity, ownedAugs, skills);
                 break;
         }
 
-        offer.Purchased = true;
-        offer.Locked = false;
-        offer.WaxSealed = false;
+        var updatedOffers = offers.SetItem(input.OfferIndex, offer with { Purchased = true, Locked = false, WaxSealed = false });
         var goldAfter = gold - totalCost;
         entity.SetData(Match3Keys.BattleGold, goldAfter);
-        entity.SetData(Match3Keys.BattleShopOffersJson, ArsenalCatalog.SerializeShopOffers(offers));
+        entity.SetData(Match3Keys.BattleShopOffersKey, new ShopOfferList(updatedOffers));
         if (Match3Telemetry.HasListeners)
         {
             Match3Telemetry.Emit("shop_buy", new Dictionary<string, object?>
@@ -224,22 +240,25 @@ public sealed class ShopToggleLockActiveStrategy : ActiveStrategyJsonBase<ShopLo
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(input);
 
-        var offers = ArsenalCatalog.DeserializeShopOffers(entity.TryGetData<string>(Match3Keys.BattleShopOffersJson, out var offersJson) ? offersJson : null);
-        if (input.OfferIndex < 0 || input.OfferIndex >= offers.Count)
+        var offers = entity.TryGetData(Match3Keys.BattleShopOffersKey, out var offerList) && !offerList.Items.IsDefault
+            ? offerList.Items
+            : [];
+        if (input.OfferIndex < 0 || input.OfferIndex >= offers.Length)
             return ActiveStrategyResults.Err("invalid_offer_index");
 
-        if (offers[input.OfferIndex].Purchased)
+        var targetOffer = offers[input.OfferIndex];
+        if (targetOffer.Purchased)
             return ActiveStrategyResults.Err("already_purchased");
 
-        offers[input.OfferIndex].Locked = !offers[input.OfferIndex].Locked;
-        entity.SetData(Match3Keys.BattleShopOffersJson, ArsenalCatalog.SerializeShopOffers(offers));
+        var updatedOffer = targetOffer with { Locked = !targetOffer.Locked };
+        entity.SetData(Match3Keys.BattleShopOffersKey, new ShopOfferList(offers.SetItem(input.OfferIndex, updatedOffer)));
         if (Match3Telemetry.HasListeners)
         {
             Match3Telemetry.Emit("shop_lock", new Dictionary<string, object?>
             {
                 ["offer_idx"] = input.OfferIndex,
-                ["item_id"] = offers[input.OfferIndex].ItemId,
-                ["locked"] = offers[input.OfferIndex].Locked
+                ["item_id"] = updatedOffer.ItemId,
+                ["locked"] = updatedOffer.Locked
             });
         }
 
@@ -258,18 +277,30 @@ public sealed class ShopEvolveActiveStrategy : ActiveStrategyJsonBase<ShopEvolve
         ArgumentNullException.ThrowIfNull(ctx);
         ArgumentNullException.ThrowIfNull(input);
 
-        var weapons = ArsenalCatalog.DeserializeWeapons(entity.TryGetData<string>(Match3Keys.BattleWeaponsJson, out var weaponsJson) ? weaponsJson : null);
-        var accessories = AugmentCatalog.DeserializeStringList(entity.TryGetData<string>(Match3Keys.BattleAccessoriesJson, out var accessoriesJson) ? accessoriesJson : null);
+        var weapons = entity.TryGetData(Match3Keys.BattleWeaponsKey, out var weaponList) && !weaponList.Items.IsDefault
+            ? weaponList.Items
+            : [];
+        var accessories = entity.TryGetData(Match3Keys.BattleAccessoriesKey, out var accessoryList) && !accessoryList.Items.IsDefault
+            ? accessoryList.Items
+            : [];
         var stats = BoardStateHelper.GetAugmentStats(entity);
         var ascProfile = Match3Balance.GetProfile(entity.TryGetData<int>(Match3Keys.BattleAscension, out var rawAsc) ? rawAsc : 0);
         var requiredEvolveLevel = stats.WeaponEvolveLevel + ascProfile.WeaponEvolveLevelBonus;
 
-        var target = weapons.Find(w => string.Equals(w.Id, input.WeaponId, StringComparison.Ordinal));
-        if (target is null || !ArsenalCatalog.CanEvolve(target, accessories, requiredEvolveLevel))
+        var targetIdx = -1;
+        for (var i = 0; i < weapons.Length; i++)
+        {
+            if (string.Equals(weapons[i].Id, input.WeaponId, StringComparison.Ordinal))
+            {
+                targetIdx = i;
+                break;
+            }
+        }
+        if (targetIdx < 0 || !ArsenalCatalog.CanEvolve(weapons[targetIdx], accessories, requiredEvolveLevel))
             return ActiveStrategyResults.Err("not_evolvable");
 
-        target.Evolved = true;
-        entity.SetData(Match3Keys.BattleWeaponsJson, ArsenalCatalog.SerializeWeapons(weapons));
+        var target = weapons[targetIdx] with { Evolved = true };
+        entity.SetData(Match3Keys.BattleWeaponsKey, new OwnedWeaponList(weapons.SetItem(targetIdx, target)));
         if (Match3Telemetry.HasListeners)
             Match3Telemetry.Emit("shop_evolve", new Dictionary<string, object?> { ["weapon_id"] = target.Id });
         ctx.Logger.Log(LogLevel.Info, "Match3Shop", $"Blood-Moon Forge evolved weapon '{target.Id}'!");
@@ -317,15 +348,19 @@ public sealed class ShopNextStageActiveStrategy : ActiveStrategyBase
 
         if (Match3Telemetry.HasListeners)
         {
-            var weapons = ArsenalCatalog.DeserializeWeapons(entity.TryGetData<string>(Match3Keys.BattleWeaponsJson, out var weaponsJson) ? weaponsJson : null);
-            var accessories = AugmentCatalog.DeserializeStringList(entity.TryGetData<string>(Match3Keys.BattleAccessoriesJson, out var accessoriesJson) ? accessoriesJson : null);
+            var weapons = entity.TryGetData(Match3Keys.BattleWeaponsKey, out var weaponList) && !weaponList.Items.IsDefault
+                ? weaponList.Items
+                : [];
+            var accessories = entity.TryGetData(Match3Keys.BattleAccessoriesKey, out var accessoryList) && !accessoryList.Items.IsDefault
+                ? accessoryList.Items
+                : [];
             var mercs = ArsenalCatalog.DeserializeMercenaries(entity.TryGetData<string>(Match3Keys.BattleMercenariesJson, out var mercsJson) ? mercsJson : null);
             Match3Telemetry.Emit("shop_exit_next_stage", new Dictionary<string, object?>
             {
                 ["leaving_stage"] = entity.TryGetData<int>(Match3Keys.BattleStage, out var stage) ? stage : 0,
                 ["gold_remaining"] = entity.TryGetData<int>(Match3Keys.BattleGold, out var gold) ? gold : 0,
-                ["weapons_count"] = weapons.Count,
-                ["accessories_count"] = accessories.Count,
+                ["weapons_count"] = weapons.Length,
+                ["accessories_count"] = accessories.Length,
                 ["mercs_count"] = mercs.Count
             });
         }

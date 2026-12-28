@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using Origo.Core;
 using Origo.Core.Abstractions.Entity;
 using Origo.Core.Abstractions.Lifecycle;
 using Origo.GodotAdapter;
@@ -1116,9 +1117,11 @@ public partial class Match3EffectsController : Node
         var height = board.GetData<int>(Match3Keys.BoardHeight);
         var cellSize = board.GetData<float>(Match3Keys.BoardCellSize);
 
-        var waves = MatchResolver.DeserializeWaves(EntityDataReader.ReadString(board, Match3Keys.BoardClearWavesJson));
+        var waves = board.TryGetData(Match3Keys.BoardClearWavesKey, out var waveList) && !waveList.Items.IsDefault
+            ? waveList.Items
+            : [];
         var waveIdx = EntityDataReader.ReadInt(board, Match3Keys.BoardClearWaveIndex);
-        var activeWave = (waveIdx >= 0 && waveIdx < waves.Count) ? waves[waveIdx] : null;
+        var activeWave = (waveIdx >= 0 && waveIdx < waves.Length) ? waves[waveIdx] : null;
 
         // Build lookup of currently clearing tiles for accurate gem colors
         var tileColorMap = new Dictionary<CellPos, Color>();
@@ -1453,7 +1456,7 @@ public partial class Match3EffectsController : Node
         seqRoot.AddChild(chargeLight);
 
         // Pre-build flowing arcane conduit beams + target-lock reticle rings for EVERY targeted same-color gem!
-        var beams = new List<ColorBombBeamLink>(trigger.TargetCells.Count);
+        var beams = new List<ColorBombBeamLink>(trigger.TargetCells.Length);
         var beamMat = BattleVfxLibrary.CreateEnergyBoltMaterial(Colors.White, gemColor);
         var reticleMat = new StandardMaterial3D
         {
@@ -2466,8 +2469,8 @@ public partial class Match3EffectsController : Node
             var shopOpen = EntityDataReader.ReadBool(battle, Match3Keys.BattleShopOpen);
             var gameOver = EntityDataReader.ReadBool(battle, Match3Keys.BattleGameOver);
             var victory = EntityDataReader.ReadBool(battle, Match3Keys.BattleVictory);
-            var pendingDraft = EntityDataReader.ReadString(battle, Match3Keys.AugmentsPendingChoicesJson);
-            var draftOpen = !string.IsNullOrEmpty(pendingDraft) && pendingDraft.Length > 2;
+            var draftOpen = battle.TryGetData(Match3Keys.AugmentsPendingChoicesKey, out var pendingDraft)
+                && !pendingDraft.Items.IsDefaultOrEmpty;
 
             if (!shopOpen && !gameOver && !victory && !draftOpen)
             {

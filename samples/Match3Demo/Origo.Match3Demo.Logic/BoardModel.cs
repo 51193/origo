@@ -1,10 +1,12 @@
 using System;
 using Origo.Core.Abstractions.Blackboard;
+using Origo.Core.Snd.Metadata;
 
 namespace Origo.Match3Demo.Logic;
 
 /// <summary>Grid cell coordinate on the vertical XY Match-3 board (X: left-to-right, Y: bottom-to-top).</summary>
-public readonly record struct CellPos(int X, int Y)
+[SndDataModel("match3.cell_pos")]
+public readonly partial record struct CellPos(int X, int Y)
 {
     /// <summary>Returns true when <paramref name="other" /> is orthogonally adjacent (Manhattan distance 1).</summary>
     public bool IsAdjacentTo(CellPos other) =>

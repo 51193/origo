@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
+using Origo.Core;
 using Origo.Core.Abstractions.Entity;
 using Origo.Core.Abstractions.Logging;
 using Origo.Core.Snd;
@@ -254,13 +256,15 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
 
     private static void AdvanceOrCompleteClearPhase(ISndEntity board, IStrategyContext ctx)
     {
-        var waves = MatchResolver.DeserializeWaves(board.TryGetData<string>(Match3Keys.BoardClearWavesJson, out var wavesJson) ? wavesJson : null);
+        var waves = board.TryGetData(Match3Keys.BoardClearWavesKey, out var waveList) && !waveList.Items.IsDefault
+            ? waveList.Items
+            : [];
         var waveIdx = board.TryGetData<int>(Match3Keys.BoardClearWaveIndex, out var wIdx) ? wIdx : 0;
-        if (waves.Count > 0 && waveIdx + 1 < waves.Count)
+        if (waves.Length > 0 && waveIdx + 1 < waves.Length)
         {
             _ = BoardStateHelper.BuildGrid(board, out var entityMap);
             // Hide the tiles from the just-completed wave while preserving subsequent waves' tiles!
-            if (waveIdx >= 0 && waveIdx < waves.Count)
+            if (waveIdx >= 0 && waveIdx < waves.Length)
             {
                 foreach (var pos in waves[waveIdx].Cells)
                 {
@@ -407,7 +411,7 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
 
         board.RemoveData(Match3Keys.PendingClears);
         board.RemoveData(Match3Keys.PendingSpecials);
-        board.RemoveData(Match3Keys.BoardClearWavesJson);
+        board.RemoveData(Match3Keys.BoardClearWavesKey);
         board.RemoveData(Match3Keys.BoardClearWaveIndex);
 
         // Ensure all stationary tiles have From == Grid before applying gravity drops.
@@ -561,22 +565,24 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         board.SetData(Match3Keys.PendingClears, BoardStateHelper.SerializeCells(resolution.ClearedCells));
         board.SetData(Match3Keys.PendingSpecials, BoardStateHelper.SerializeSpawns(resolution.Spawns));
 
-        var waves = resolution.OrderedWaves.Count > 0
-            ? new List<ClearWave>(resolution.OrderedWaves)
+        ImmutableArray<ClearWave> waves = resolution.OrderedWaves.Count > 0
+            ? [.. resolution.OrderedWaves]
             : [new ClearWave { Cells = [.. resolution.ClearedCells], Triggers = [], Duration = Match3Keys.ClearDuration, Points = resolution.BasePoints }];
-        board.SetData(Match3Keys.BoardClearWavesJson, MatchResolver.SerializeWaves(waves));
+        board.SetData(Match3Keys.BoardClearWavesKey, new ClearWaveList(waves));
 
         ctx.Logger.Log(LogLevel.Debug, _logTag,
-            $"Clearing {resolution.ClearedCells.Count} tiles in {waves.Count} wave(s) (combo x{combo}, base={resolution.BasePoints} pts, specials={resolution.Spawns.Count}).");
+            $"Clearing {resolution.ClearedCells.Count} tiles in {waves.Length} wave(s) (combo x{combo}, base={resolution.BasePoints} pts, specials={resolution.Spawns.Count}).");
         EnterPhase(board, Match3Keys.PhaseClearing, waves[0].Duration);
         ActivateClearWave(board, entityMap, waves, waveIndex: 0);
     }
 
     private static void TryDispatchActiveWaveScore(ISndEntity board, float timer, float duration, bool force)
     {
-        var waves = MatchResolver.DeserializeWaves(board.TryGetData<string>(Match3Keys.BoardClearWavesJson, out var wavesJson) ? wavesJson : null);
+        var waves = board.TryGetData(Match3Keys.BoardClearWavesKey, out var waveList) && !waveList.Items.IsDefault
+            ? waveList.Items
+            : [];
         var waveIdx = board.TryGetData<int>(Match3Keys.BoardClearWaveIndex, out var wIdx) ? wIdx : 0;
-        if (waveIdx < 0 || waveIdx >= waves.Count)
+        if (waveIdx < 0 || waveIdx >= waves.Length)
             return;
 
         var wave = waves[waveIdx];
@@ -587,8 +593,7 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
         if (!force && timer < threshold)
             return;
 
-        wave.ScoreDispatched = true;
-        board.SetData(Match3Keys.BoardClearWavesJson, MatchResolver.SerializeWaves(waves));
+        board.SetData(Match3Keys.BoardClearWavesKey, new ClearWaveList(waves.SetItem(waveIdx, wave with { ScoreDispatched = true })));
 
         var combo = Math.Max(1, board.GetData<int>(Match3Keys.BoardCombo));
         var waveScore = Match3Balance.ComputeLogComboScore(wave.Points, combo);
@@ -615,17 +620,17 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
 
         var avgNormX = counted > 0 ? ((sumX / counted) / Math.Max(1f, width - 1f)) * 2f - 1f : 0f;
         var avgNormY = counted > 0 ? ((sumY / counted) / Math.Max(1f, height - 1f)) * 2f - 1f : 0f;
-        board.SetData(Match3Keys.BoardLastClearCount, Math.Max(1, wave.Cells.Count));
+        board.SetData(Match3Keys.BoardLastClearCount, Math.Max(1, wave.Cells.Length));
         board.SetData(Match3Keys.BoardLastClearNormX, avgNormX);
         board.SetData(Match3Keys.BoardLastClearNormY, avgNormY);
         board.SetData(Match3Keys.BoardLastClearedColors, string.Join(',', colorCounts));
         board.SetData(Match3Keys.BoardLastDispatchedWaveIndex, waveIdx);
         board.SetData(Match3Keys.BoardScore, board.GetData<int>(Match3Keys.BoardScore) + waveScore);
 
-        Match3Telemetry.RecordMoveWave(wave.Cells.Count, waveScore, combo);
+        Match3Telemetry.RecordMoveWave(wave.Cells.Length, waveScore, combo);
         if (Match3Telemetry.HasListeners)
         {
-            var triggers = new List<string>(wave.Triggers.Count);
+            var triggers = new List<string>(wave.Triggers.Length);
             foreach (var tr in wave.Triggers)
                 triggers.Add(tr.Kind.ToString());
             Match3Telemetry.Emit("board_cascade_wave", new Dictionary<string, object?>
@@ -633,7 +638,7 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
                 ["move_idx"] = board.GetData<int>(Match3Keys.BoardMoves),
                 ["combo"] = combo,
                 ["wave_idx"] = waveIdx,
-                ["wave_cells"] = wave.Cells.Count,
+                ["wave_cells"] = wave.Cells.Length,
                 ["wave_points"] = wave.Points,
                 ["score_delta"] = waveScore,
                 ["color_counts"] = colorCounts,
@@ -645,7 +650,7 @@ public sealed class BoardControllerStrategy : LifecycleStrategyBase
     private static void ActivateClearWave(
         ISndEntity board,
         Dictionary<CellPos, ISndEntity> entityMap,
-        List<ClearWave> waves,
+        ImmutableArray<ClearWave> waves,
         int waveIndex)
     {
         var wave = waves[waveIndex];
