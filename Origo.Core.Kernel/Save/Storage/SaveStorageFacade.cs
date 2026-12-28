@@ -234,16 +234,14 @@ internal static class SaveStorageFacade
 
             // A legacy level directory is only the sole defect when its
             // payload files are present; renaming an empty or partial
-            // directory would not make the backup loadable. Derive the path
-            // from the snapshot root and the discovered leaf instead of
-            // round-tripping through relative-path extraction: a dot-only or
-            // trailing-dots legacy name is a valid POSIX directory and must
-            // not trip the traversal guard.
+            // directory would not make the backup loadable. Probe payload
+            // files directly under the enumerated directory using the
+            // policy-provided file leaves so a dot-only or trailing-dots
+            // legacy name is never passed as a relative path through
+            // IPathResolver.CombinePath.
             if (!SavePathLayout.IsValidLevelId(levelId))
             {
-                var legacyLevelRel = SavePathLayout.Combine(
-                    snapshotRel, SaveFileHandle.GetLeafDirectoryName(levelDir));
-                if (HasLevelPayloadFiles(handle, legacyLevelRel))
+                if (HasLegacyLevelPayloadFiles(handle, levelDir))
                     invalidLevelDirectories.Add(SaveFileHandle.GetLeafDirectoryName(levelDir));
                 else
                     hasIncompleteLevel = true;
@@ -276,6 +274,21 @@ internal static class SaveStorageFacade
             handle.PathPolicy.GetLevelSessionFile(levelDirectoryRel)))
         && handle.MetaAccess.FileExists(handle.GetAbsolutePath(
             handle.PathPolicy.GetLevelSessionStateMachinesFile(levelDirectoryRel)));
+
+    private static bool HasLegacyLevelPayloadFiles(SaveFileHandle handle, string levelDirectoryAbs)
+    {
+        const string placeholder = "_";
+        var sndSceneLeaf = SavePathLayout.StripPathPrefix(
+            handle.PathPolicy.GetLevelSndSceneFile(placeholder), placeholder);
+        var sessionLeaf = SavePathLayout.StripPathPrefix(
+            handle.PathPolicy.GetLevelSessionFile(placeholder), placeholder);
+        var stateMachinesLeaf = SavePathLayout.StripPathPrefix(
+            handle.PathPolicy.GetLevelSessionStateMachinesFile(placeholder), placeholder);
+
+        return handle.MetaAccess.FileExists(handle.PathResolver.CombinePath(levelDirectoryAbs, sndSceneLeaf))
+               && handle.MetaAccess.FileExists(handle.PathResolver.CombinePath(levelDirectoryAbs, sessionLeaf))
+               && handle.MetaAccess.FileExists(handle.PathResolver.CombinePath(levelDirectoryAbs, stateMachinesLeaf));
+    }
 
     private enum SnapshotCompleteness
     {

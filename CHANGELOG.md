@@ -291,8 +291,13 @@ history. Sample gameplay/balance notes live under `samples/<Demo>/Docs/`.
     cleanup, cleared `PackedScene` cache on scene reset without prematurely
     sealing the strategy pool on empty frames, added symlink safety and
     fail-fast directory deletion in `GodotFileSystem`, switched file copies to
-    streaming 64 KB byte copies with same-path and flush/error checks, and
-    filtered non-finite coordinates in `camera_view` projection.
+    streaming 64 KB byte copies with same-path and flush/error checks,
+    filtered non-finite coordinates in `camera_view` projection, and joined
+    enumerated child names in `GodotDirectoryOperations` through a trusted
+    single-segment helper (paired with direct legacy payload leaf probing in
+    `SaveStorageFacade`) so legacy dot-suffixed save directories such as
+    `level_..` enumerate and surface migration errors instead of throwing
+    `ArgumentException`.
 
 ## [0.1.0] - 2026-10-19
 

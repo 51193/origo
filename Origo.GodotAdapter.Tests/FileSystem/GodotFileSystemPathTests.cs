@@ -37,6 +37,29 @@ public class GodotFileSystemPathTests
         Assert.Equal("user://base", result);
     }
 
+    [Theory]
+    [InlineData("user://", "level_..", "user://level_..")]
+    [InlineData("res://", "level_room..", "res://level_room..")]
+    [InlineData("user://saves/save_x.bak", "level_..", "user://saves/save_x.bak/level_..")]
+    [InlineData("/", "level_..", "/level_..")]
+    [InlineData(@"C:\", "level_..", @"C:\level_..")]
+    [InlineData("", "level_..", "level_..")]
+    public void GodotDirectoryOperations_CombineChildName_PreservesRootsAndAllowsDotSuffixedSegments(
+        string normalizedDir, string childName, string expected)
+    {
+        Assert.Equal(expected, GodotDirectoryOperations.CombineChildName(normalizedDir, childName));
+    }
+
+    [Theory]
+    [InlineData("a/b")]
+    [InlineData(@"a\b")]
+    [InlineData("../escape")]
+    public void GodotDirectoryOperations_CombineChildName_RejectsSeparators(string invalidChildName)
+    {
+        Assert.Throws<ArgumentException>(() =>
+            GodotDirectoryOperations.CombineChildName("user://saves", invalidChildName));
+    }
+
     [Fact]
     public void GodotFileOperations_CanonicalizePath_ResolvesRelativeLeafSymlinkAgainstPhysicalAncestor()
     {
