@@ -1,5 +1,10 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Origo.Core.DataSource;
+using Origo.Core.DataSource.Codec;
+using Origo.Core.Save.Storage;
 using Origo.GodotAdapter.FileSystem;
 using Origo.GodotAdapter.Integration.Tests.Runner;
 
@@ -210,6 +215,69 @@ public class GodotDirectoryOperationsIntegrationTests
         {
             if (System.IO.Directory.Exists(dir))
                 System.IO.Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [IntegrationTest(Description = "Godot host enumerates save_x.bak/level_.. and surfaces migration error or incomplete backup without ArgumentException")]
+    public void EnumerateAndRecover_DotSuffixedLegacyLevelBackup_SurfacesMigrationOrIncomplete()
+    {
+        var fs = new GodotFileSystem();
+        var root = $"user://origo_legacy_dot_save_{Guid.NewGuid():N}";
+        try
+        {
+            var backupDir = $"{root}/save_x.bak";
+            var legacyLevelDir = $"{backupDir}/level_..";
+            fs.CreateDirectory(legacyLevelDir);
+            fs.WriteAllText($"{backupDir}/progress.json", "{}", overwrite: true);
+            fs.WriteAllText($"{backupDir}/progress_state_machines.json", "{}", overwrite: true);
+
+            var metaAccess = new FileMetaAccess(fs);
+            var ioGateway = new DataSourceIoGateway(
+                fs,
+                new DataSourceIoOptions().RegisterSuffix(".json", DataSourceCodecKind.Json),
+                new Dictionary<DataSourceCodecKind, IDataSourceCodec>
+                {
+                    [DataSourceCodecKind.Json] = new JsonDataSourceCodec()
+                });
+            var handle = new SaveFileHandle(metaAccess, ioGateway, fs, root);
+
+            // Empty level_.. directory: enumeration and probe succeed without throwing
+            // and treat the backup as an ordinary incomplete snapshot.
+            var emptyIds = SaveStorageFacade.EnumerateSaveIds(handle);
+            IntegrationTestRunner.AssertEqual(0, emptyIds.Count, "incomplete backup should not be listed");
+            using var emptyProgress = SaveStorageFacade.ReadProgressNodeFromSnapshot(handle, "x");
+            IntegrationTestRunner.Assert(emptyProgress is null, "empty legacy level backup should return null progress");
+
+            // Populated level_.. directory: enumeration still stays inert, and direct
+            // snapshot read surfaces the actionable migration error naming level_..
+            fs.WriteAllText($"{legacyLevelDir}/snd_scene.json", "{}", overwrite: true);
+            fs.WriteAllText($"{legacyLevelDir}/session.json", "{}", overwrite: true);
+            fs.WriteAllText($"{legacyLevelDir}/session_state_machines.json", "{}", overwrite: true);
+
+            var populatedIds = SaveStorageFacade.EnumerateSaveIds(handle);
+            IntegrationTestRunner.AssertEqual(0, populatedIds.Count, "legacy backup should not be promoted during enumeration");
+
+            InvalidOperationException? migrationEx = null;
+            try
+            {
+                using var _ = SaveStorageFacade.ReadProgressNodeFromSnapshot(handle, "x");
+            }
+            catch (InvalidOperationException ex)
+            {
+                migrationEx = ex;
+            }
+
+            IntegrationTestRunner.Assert(
+                migrationEx is not null,
+                "Expected InvalidOperationException migration error for populated save_x.bak/level_..");
+            IntegrationTestRunner.AssertContains(
+                "level_..",
+                migrationEx!.Message,
+                "Migration error must name the offending legacy directory");
+        }
+        finally
+        {
+            fs.DeleteDirectory(root);
         }
     }
 }

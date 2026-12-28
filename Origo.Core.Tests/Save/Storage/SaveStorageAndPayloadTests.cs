@@ -702,6 +702,34 @@ public class SaveStorageAndPayloadTests
     }
 
     [Fact]
+    public void SaveStorageFacade_ReadProgressFromSnapshot_DotOnlyLegacyLevel_DoesNotPassDotDotThroughCombinePath()
+    {
+        var fs = new MemoryFileSystem();
+        var (metaAccess, dataSourceIo, innerResolver) = CreateGateways(fs);
+        var strictResolver = new RejectDotDotSubstringPathResolver(innerResolver);
+        var handle = new SaveFileHandle(metaAccess, dataSourceIo, strictResolver, "root");
+        SeedSnapshotRootFiles(fs, "root/save_legacy.bak");
+        SeedLevelFiles(fs, "root/save_legacy.bak", "level_..");
+
+        var ex = Assert.Throws<InvalidOperationException>(
+            () => SaveStorageFacade.ReadProgressNodeFromSnapshot(handle, "legacy"));
+
+        Assert.Contains("level_..", ex.Message, StringComparison.Ordinal);
+    }
+
+    private sealed class RejectDotDotSubstringPathResolver(IPathResolver inner) : IPathResolver
+    {
+        public string CombinePath(string basePath, string relativePath)
+        {
+            if (relativePath is not null && relativePath.Contains("..", StringComparison.Ordinal))
+                throw new ArgumentException($"Rejected relative path containing '..': '{relativePath}'", nameof(relativePath));
+            return inner.CombinePath(basePath, relativePath!);
+        }
+
+        public string GetParentDirectory(string path) => inner.GetParentDirectory(path);
+    }
+
+    [Fact]
     public void SaveStorageFacade_ReadProgressFromSnapshot_LegacyLevelBackupWithValidSibling_ThrowsMigrationError()
     {
         var fs = new MemoryFileSystem();

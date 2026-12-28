@@ -34,12 +34,12 @@ internal static class GodotDirectoryOperations
             fileNames = fileNames.Where(f =>
                 FileSystemName.MatchesSimpleExpression(searchPattern, f, ignoreCase: true));
 
-        var result = fileNames.Select(f => PathUtility.Combine(normalizedDir, f)).ToList();
+        var result = fileNames.Select(f => CombineChildName(normalizedDir, f)).ToList();
 
         if (recursive)
             foreach (var subdir in dir.GetDirectories())
             {
-                var subPath = PathUtility.Combine(normalizedDir, subdir);
+                var subPath = CombineChildName(normalizedDir, subdir);
                 // Do not traverse symlinked directories: a cycle would recurse
                 // infinitely and a link outside the save root would leak files.
                 if (IsSymbolicLink(subPath))
@@ -55,7 +55,30 @@ internal static class GodotDirectoryOperations
         using var dir = DirAccess.Open(directoryPath) ?? throw new DirectoryNotFoundException($"Cannot open directory: {directoryPath}");
         dir.IncludeHidden = true;
         var normalizedDir = PathUtility.NormalizeDirectoryPath(directoryPath);
-        return [.. dir.GetDirectories().Select(d => PathUtility.Combine(normalizedDir, d))];
+        return [.. dir.GetDirectories().Select(d => CombineChildName(normalizedDir, d))];
+    }
+
+    /// <summary>
+    ///     Joins a filesystem-enumerated single-segment child name onto a
+    ///     normalized directory path, preserving scheme (<c>user://</c>,
+    ///     <c>res://</c>) and filesystem/drive roots while rejecting path
+    ///     separators in <paramref name="childName" />.
+    /// </summary>
+    internal static string CombineChildName(string normalizedDirectory, string childName)
+    {
+        ArgumentNullException.ThrowIfNull(normalizedDirectory);
+        ArgumentException.ThrowIfNullOrEmpty(childName);
+        if (childName.IndexOfAny(['/', '\\']) >= 0)
+            throw new ArgumentException(
+                $"Enumerated child name must be a single path segment without separators: '{childName}'",
+                nameof(childName));
+
+        if (normalizedDirectory.Length == 0)
+            return childName;
+
+        return normalizedDirectory[^1] is '/' or '\\'
+            ? $"{normalizedDirectory}{childName}"
+            : $"{normalizedDirectory}/{childName}";
     }
 
     public static void Rename(string sourcePath, string destinationPath)
@@ -97,7 +120,7 @@ internal static class GodotDirectoryOperations
 
             foreach (var subdir in dir.GetDirectories())
             {
-                var subPath = PathUtility.Combine(normalizedDir, subdir);
+                var subPath = CombineChildName(normalizedDir, subdir);
                 if (IsSymbolicLink(subPath))
                 {
                     var linkErr = dir.Remove(subdir);

@@ -30,7 +30,7 @@ A thin facade that delegates all `IFileSystem` methods to the appropriate static
 ### GodotDirectoryOperations
 
 - **Create**: `DirAccess.MakeDirRecursiveAbsolute`
-- **EnumerateFiles**: Supports `*pattern` suffix filtering and recursive mode, including hidden (dot-prefixed) files such as the `.write_in_progress` marker
+- **EnumerateFiles / EnumerateDirectories**: Supports `*pattern` suffix filtering and recursive mode, including hidden (dot-prefixed) files such as the `.write_in_progress` marker. Enumerated child names are joined onto the normalized parent directory via `CombineChildName` (trusted single-segment join that rejects separators and preserves `user://`/`res://`, POSIX, and drive roots) so legacy dot-suffixed directory names such as `level_..` can be enumerated without re-validating them as untrusted relative paths, while `GodotFileSystem.CombinePath` retains `PathUtility.Combine`'s traversal guard for caller-supplied relative paths
 - **DeleteRecursive**: Unlinks symlink directories without recursing into symlink targets, recursively clears regular directory contents (including hidden files), then removes the empty container via parent handle → `DirAccess.RemoveAbsolute` → `Directory.Delete(osPath, recursive: false)`, throwing `IOException` fail-fast if the container still exists
 - **Rename**: Opens the parent directory then calls `DirAccess.Rename`
 
