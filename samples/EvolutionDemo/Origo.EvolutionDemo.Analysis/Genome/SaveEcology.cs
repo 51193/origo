@@ -348,9 +348,9 @@ public static class SaveEcologyAnalyzer
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
             return new WorldFoodConfig(
-                ReadDouble(root, "PondRadius"),
-                ReadDouble(root, "FoodPatchRadius"),
-                ReadInt(root, "FoodPatchCount"));
+                ReadDouble(root, "pondRadius") ?? ReadDouble(root, "PondRadius"),
+                ReadDouble(root, "foodPatchRadius") ?? ReadDouble(root, "FoodPatchRadius"),
+                ReadInt(root, "foodPatchCount") ?? ReadInt(root, "FoodPatchCount"));
         }
         catch (JsonException)
         {

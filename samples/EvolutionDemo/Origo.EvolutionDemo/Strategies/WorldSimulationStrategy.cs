@@ -113,22 +113,9 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
         }
     }
 
-    private sealed record CachedSettings(string Json, DemoSettings Settings);
-
-    internal static DemoSettings ResolveCachedSettings(ISndEntity controller, string configJson)
-    {
-        if (controller.TryGetTransient<CachedSettings>("evolution.cached_settings", out var cached)
-            && string.Equals(cached.Json, configJson, StringComparison.Ordinal))
-            return cached.Settings;
-        var parsed = DemoSettings.FromJson(configJson);
-        controller.SetTransient("evolution.cached_settings", new CachedSettings(configJson, parsed));
-        return parsed;
-    }
-
     internal static DemoSettings ResolveBoxSettings(ISndEntity controller) =>
-        controller.TryGetData<string>(DemoKeys.ConfigJson, out var cfg)
-        && !string.IsNullOrWhiteSpace(cfg)
-            ? ResolveCachedSettings(controller, cfg)
+        controller.TryGetData(DemoKeys.WorldSettingsKey, out var model)
+            ? model.ToSettings()
             : DemoSettings.Current;
 
     private static void ProcessWithSettings(ISndEntity entity, double delta, IStrategyContext ctx)
@@ -193,11 +180,10 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
 
     private static void EnsureDefaults(ISndEntity entity)
     {
-        var hasValidConfig = entity.TryGetData<string>(DemoKeys.ConfigJson, out var configValue)
-            && !string.IsNullOrWhiteSpace(configValue);
+        var hasValidConfig = entity.TryGetData(DemoKeys.WorldSettingsKey, out var configModel);
         var previousSettings = DemoSettings.Current;
         var resolvedSettings = hasValidConfig
-            ? ResolveCachedSettings(entity, configValue!)
+            ? configModel!.ToSettings()
             : previousSettings;
         var restoreAfter = !entity.OwningSession.IsFrontSession;
         var committed = false;
@@ -208,8 +194,8 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
                 entity.SetData(DemoKeys.Phase, DemoKeys.PhaseMenu);
             if (!entity.TryGetData<int>(DemoKeys.Seed, out _))
                 entity.SetData(DemoKeys.Seed, Random.Shared.Next(1, int.MaxValue));
-            if (!entity.TryGetData<int>(DemoKeys.GameplayMode, out _))
-                entity.SetData(DemoKeys.GameplayMode, (int)GameplayMode.Sandbox);
+            if (!entity.TryGetData(DemoKeys.GameplayProgressionKey, out _))
+                entity.SetData(DemoKeys.GameplayProgressionKey, new GameplayProgressionSnapshot { Mode = GameplayMode.Sandbox });
             if (!entity.TryGetData<float>(DemoKeys.MutationRate, out _))
                 entity.SetData(DemoKeys.MutationRate, (float)Tuning.DefaultMutationRate);
             if (!entity.TryGetData<int>(DemoKeys.FoodPreset, out _))
@@ -293,7 +279,7 @@ public sealed class WorldSimulationStrategy : LifecycleStrategyBase
             if (!entity.TryGetData<bool>(DemoKeys.BloomEnabled, out _))
                 entity.SetData(DemoKeys.BloomEnabled, Tuning.EarlyFoodBloomEnabled);
             if (!hasValidConfig)
-                entity.SetData(DemoKeys.ConfigJson, resolvedSettings.ToJson());
+                entity.SetData(DemoKeys.WorldSettingsKey, WorldSettingsModel.FromSettings(resolvedSettings));
             committed = true;
         }
         finally

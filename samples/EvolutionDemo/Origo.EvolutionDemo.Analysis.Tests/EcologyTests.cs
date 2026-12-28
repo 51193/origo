@@ -108,6 +108,34 @@ public sealed class EcologyTests
         Assert.Empty(ecology.Warnings);
     }
 
+    [Fact]
+    public void Analyze_ReadsStructuredSndDataModelWorldConfigObject()
+    {
+        using var directory = new TemporaryDirectory();
+        var save = SaveFixture.CreateV7Save(
+            directory,
+            "save_structured_config",
+            SaveFixture.Creatures(SaveFixture.DefaultGenome(), 1),
+            extraControllerPairs: new System.Collections.Generic.Dictionary<string, object>
+            {
+                ["world.config"] = new System.Collections.Generic.Dictionary<string, object>
+                {
+                    ["pondRadius"] = 1000d,
+                    ["foodPatchRadius"] = 60d,
+                    ["foodPatchCount"] = 3
+                },
+                ["world.foodPatchCount"] = 3d
+            });
+
+        var ecology = Assert.Single(SaveEcologyAnalyzer.Analyze(SaveSnapshotReader.Read(save)));
+
+        Assert.Equal(1000d, ecology.PondRadius);
+        Assert.Equal(60d, ecology.PatchRadius);
+        Assert.Equal(3, ecology.LivePatchCount);
+        Assert.Equal(3d * 60d * 60d / (1000d * 1000d), ecology.PatchCoverage!.Value, 9);
+        Assert.Empty(ecology.Warnings);
+    }
+
     private static string CreateEcologySave(TemporaryDirectory directory) =>
         SaveFixture.CreateV7Save(
             directory,

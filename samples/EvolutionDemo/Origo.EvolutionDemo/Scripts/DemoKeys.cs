@@ -1,3 +1,6 @@
+using Origo.Core;
+using Origo.EvolutionDemo.Logic;
+
 namespace Origo.EvolutionDemo;
 
 /// <summary>TypedData keys shared by the simulation, presentation, and UI.</summary>
@@ -51,15 +54,11 @@ internal static class DemoKeys
     public const string CorpseInterval = "corpse.interval";
     public const string MaxGeneration = "evo.maxGeneration";
     public const string Births = "evo.births";
-    public const string GameplayMode = "game.mode";
+    public static readonly DataKey<GameplayProgressionSnapshot> GameplayProgressionKey = new("game.progression");
     public const string FeedRequest = "evo.feedRequest";
 
     public const string BodyGenome = "evo.bodyGenome";
     public const string GenomeVersion = "evo.genomeVersion";
-    public const string GameplayPoints = "game.points";
-    public const string GameplayUnlocked = "game.unlocked";
-    public const string GameplayMilestones = "game.milestones";
-    public const string GameplayLifetimeSeconds = "game.lifetimeSeconds";
     public const string BodyRadius = "evo.bodyRadius";
     public const string FoodPickupRadius = "evo.foodPickupRadius";
     public const string MaxEnergy = "evo.maxEnergy";
@@ -93,7 +92,7 @@ internal static class DemoKeys
     public const string SpikeKills = "evo.spikeKills";
     public const string SpikeHits = "evo.spikeHits";
     public const string SpikeDrained = "evo.spikeDrained";
-    public const string ConfigJson = "world.config";
+    public static readonly DataKey<WorldSettingsModel> WorldSettingsKey = new("world.config");
     public const string OvergrowthNextAt = "overgrowth.nextAt";
     public const string OvergrowthCount = "overgrowth.count";
     public const string FastForwardActive = "fastForward.active";
@@ -137,8 +136,7 @@ internal static class DemoKeys
     public const string BirthsByRoot = "evo.birthsByRoot";
     public const string BoxId = "box.id";
     public const string BoxProfile = "box.profile";
-    public const string BoxSeed = "box.seed";
-    public const string BoxRootBase = "box.rootBase";
+    public static readonly DataKey<BoxProfileSnapshot> BoxProfileSnapshotKey = new("box.profile_snapshot");
     public const string BoxManualStart = "box.manualStart";
     public const string RootOriginBox = "evo.rootOriginBox";
     public const string MigrationsIn = "evo.migrationsIn";

@@ -44,7 +44,7 @@ internal static class EvolutionEntityFactory
             .SetString(DemoKeys.Kind, DemoKeys.ControllerKind)
             .SetString(DemoKeys.Phase, DemoKeys.PhaseStarting)
             .SetInt(DemoKeys.Seed, seed)
-            .SetInt(DemoKeys.GameplayMode, (int)GameplayMode.Profile)
+            .SetData(DemoKeys.GameplayProgressionKey.Name, new GameplayProgressionSnapshot { Mode = GameplayMode.Profile })
             .SetBool(DemoKeys.Paused, false)
             .SetBool(DemoKeys.Initialized, false)
             .Build();

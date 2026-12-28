@@ -1,8 +1,8 @@
 using System;
-using System.Collections.Generic;
-using System.Globalization;
+using System.Collections.Immutable;
 using System.Linq;
 using Origo.Core.Abstractions.Entity;
+using Origo.EvolutionDemo.Logic;
 using Origo.EvolutionDemo.Logic.Gameplay;
 
 namespace Origo.EvolutionDemo;
@@ -14,14 +14,15 @@ internal static class GameplayStateSync
     {
         ArgumentNullException.ThrowIfNull(controller);
         ArgumentNullException.ThrowIfNull(runtime);
-        controller.SetData(DemoKeys.GameplayPoints,
-            runtime.Progression.Points.ToString(CultureInfo.InvariantCulture));
-        controller.SetData(DemoKeys.GameplayUnlocked,
-            string.Join(';', runtime.Progression.UnlockedIds.OrderBy(static id => id, StringComparer.Ordinal)));
-        controller.SetData(DemoKeys.GameplayMilestones,
-            string.Join(';', runtime.Progression.CompletedMilestones.OrderBy(static id => id, StringComparer.Ordinal)));
-        controller.SetData(DemoKeys.GameplayLifetimeSeconds, (float)runtime.Progression.LifetimeSeconds);
-        controller.SetData(DemoKeys.GameplayMode, (int)runtime.Progression.Mode);
+        var snapshot = new GameplayProgressionSnapshot
+        {
+            Points = runtime.Progression.Points,
+            UnlockedIds = [.. runtime.Progression.UnlockedIds.OrderBy(static id => id, StringComparer.Ordinal)],
+            CompletedMilestones = [.. runtime.Progression.CompletedMilestones.OrderBy(static id => id, StringComparer.Ordinal)],
+            LifetimeSeconds = runtime.Progression.LifetimeSeconds,
+            Mode = runtime.Progression.Mode
+        };
+        controller.SetData(DemoKeys.GameplayProgressionKey, snapshot);
     }
 
     public static bool Load(ISndEntity controller, GameplayRuntime runtime)
@@ -29,38 +30,32 @@ internal static class GameplayStateSync
         ArgumentNullException.ThrowIfNull(controller);
         ArgumentNullException.ThrowIfNull(runtime);
 
-        var hasMode = controller.TryGetData<int>(DemoKeys.GameplayMode, out var modeValue);
-        var hasPoints = controller.TryGetData<string>(DemoKeys.GameplayPoints, out var pointsValue);
-        var hasUnlocked = controller.TryGetData<string>(DemoKeys.GameplayUnlocked, out var unlockedValue);
-        var hasMilestones = controller.TryGetData<string>(DemoKeys.GameplayMilestones, out var milestonesValue);
-        var hasLifetime = controller.TryGetData<float>(DemoKeys.GameplayLifetimeSeconds, out var lifetimeValue);
-
-        if (!hasMode && !hasPoints && !hasUnlocked && !hasMilestones && !hasLifetime)
+        if (!controller.TryGetData(DemoKeys.GameplayProgressionKey, out var snapshot))
             return false;
 
-        if (hasMode && Enum.IsDefined(typeof(GameplayMode), modeValue))
-            runtime.Progression.Mode = (GameplayMode)modeValue;
+        if (Enum.IsDefined(snapshot.Mode))
+            runtime.Progression.Mode = snapshot.Mode;
 
-        if (hasPoints
-            && long.TryParse(pointsValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out var points))
-            runtime.Progression.Points = Math.Max(0L, points);
+        runtime.Progression.Points = Math.Max(0L, snapshot.Points);
 
-        if (hasLifetime && float.IsFinite(lifetimeValue))
-            runtime.Progression.LifetimeSeconds = Math.Max(0d, lifetimeValue);
+        if (double.IsFinite(snapshot.LifetimeSeconds))
+            runtime.Progression.LifetimeSeconds = Math.Max(0d, snapshot.LifetimeSeconds);
 
-        if (hasUnlocked)
+        runtime.Progression.UnlockedIds.Clear();
+        if (!snapshot.UnlockedIds.IsDefault)
         {
-            runtime.Progression.UnlockedIds.Clear();
-            foreach (var id in SplitSemi(unlockedValue))
+            foreach (var id in snapshot.UnlockedIds)
+            {
                 if (runtime.Content.Unlocks.ContainsKey(id))
                     runtime.Progression.UnlockedIds.Add(id);
-            runtime.Progression.UnlockedIds.Add("unlock.core");
+            }
         }
+        runtime.Progression.UnlockedIds.Add("unlock.core");
 
-        if (hasMilestones)
+        runtime.Progression.CompletedMilestones.Clear();
+        if (!snapshot.CompletedMilestones.IsDefault)
         {
-            runtime.Progression.CompletedMilestones.Clear();
-            foreach (var id in SplitSemi(milestonesValue))
+            foreach (var id in snapshot.CompletedMilestones)
                 runtime.Progression.CompletedMilestones.Add(id);
         }
 
@@ -68,12 +63,5 @@ internal static class GameplayStateSync
         runtime.Progression.PendingInnovationUnlocks.Clear();
         runtime.RefreshContentGates();
         return true;
-    }
-
-    private static string[] SplitSemi(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            return [];
-        return value.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     }
 }
