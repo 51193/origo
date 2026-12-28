@@ -4,9 +4,13 @@ using System.Globalization;
 using Godot;
 using Origo.Core.Abstractions.Entity;
 using Origo.Core.Abstractions.Scene;
+using Origo.Core.DataSource;
 using Origo.Core.Save.Meta;
+using Origo.Core.Serialization;
 using Origo.Core.Snd;
+using Origo.Core.Snd.Metadata;
 using Origo.GodotAdapter.Bootstrap;
+using Origo.EvolutionDemo.Logic;
 using Origo.EvolutionDemo.Logic.Gameplay;
 
 namespace Origo.EvolutionDemo;
@@ -96,6 +100,19 @@ public partial class DemoEntry : OrigoDefaultEntry
         AddChild(new DemoContentWatcher(Session));
         if (string.Equals(OS.GetEnvironment("ORIGO_DEMO_SMOKE"), "1", StringComparison.Ordinal))
             AddChild(new DemoSmokeRunner(this));
+    }
+
+    /// <inheritdoc/>
+    protected override void ConfigureStartupRegistry(
+        TypeStringMapping typeMapping,
+        DataSourceConverterRegistry converterRegistry)
+    {
+        ArgumentNullException.ThrowIfNull(typeMapping);
+        ArgumentNullException.ThrowIfNull(converterRegistry);
+        SndDataModelRegistration.RegisterFromAssembly(
+            typeof(GameplayProgressionSnapshot).Assembly,
+            typeMapping,
+            converterRegistry);
     }
 
     /// <inheritdoc/>

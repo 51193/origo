@@ -1,5 +1,8 @@
 using System;
+using Origo.Core.Abstractions.Blackboard;
+using Origo.Core.Abstractions.Entity;
 using Origo.Core.Abstractions.Lifecycle;
+using Origo.EvolutionDemo.Logic;
 using Origo.EvolutionDemo.Logic.Gameplay;
 
 namespace Origo.EvolutionDemo;
@@ -7,12 +10,6 @@ namespace Origo.EvolutionDemo;
 /// <summary>Stores box identity/profile on the session blackboard and controller.</summary>
 public static class BoxProfileCodec
 {
-    private const string IdKey = "box.id";
-    private const string ProfileKey = "box.profile";
-    private const string UnlocksKey = "box.unlocks";
-    private const string SeedKey = "box.seed";
-    private const string RootBaseKey = "box.rootBase";
-
     /// <summary>Persists the box profile on its session and controller.</summary>
     /// <param name="session">Mounted box session.</param>
     /// <param name="box">Box to persist.</param>
@@ -20,17 +17,22 @@ public static class BoxProfileCodec
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(box);
-        session.SessionBlackboard.SetValue(IdKey, box.Id);
-        session.SessionBlackboard.SetValue(ProfileKey, box.Profile.Id);
-        session.SessionBlackboard.SetValue(UnlocksKey, string.Join(';', box.Profile.UnlockIds));
-        session.SessionBlackboard.SetValue(SeedKey, box.Seed);
-        session.SessionBlackboard.SetValue(RootBaseKey, box.RootBase);
+        var snapshot = new BoxProfileSnapshot
+        {
+            BoxId = box.Id,
+            ProfileId = box.Profile.Id,
+            UnlockIds = [.. box.Profile.UnlockIds],
+            Seed = box.Seed,
+            RootBase = box.RootBase
+        };
+        session.SessionBlackboard.SetValue(DemoKeys.BoxProfileSnapshotKey, snapshot);
         if (box.Controller is { } controller)
         {
+            // Retain box.id and box.profile scalars for offline analysis tools
+            // (Origo.EvolutionDemo.Analysis/IO/SaveSnapshotReader.cs).
             controller.SetData(DemoKeys.BoxId, box.Id);
             controller.SetData(DemoKeys.BoxProfile, box.Profile.Id);
-            controller.SetData(DemoKeys.BoxSeed, box.Seed);
-            controller.SetData(DemoKeys.BoxRootBase, box.RootBase);
+            controller.SetData(DemoKeys.BoxProfileSnapshotKey, snapshot);
         }
     }
 
@@ -49,40 +51,38 @@ public static class BoxProfileCodec
         out int rootBase)
     {
         ArgumentNullException.ThrowIfNull(session);
-        if (TryReadBlackboard(session, out id, out profile, out seed, out rootBase))
+        if (session.SessionBlackboard.TryGet(DemoKeys.BoxProfileSnapshotKey, out var snapshot)
+            && TryUnpack(snapshot, out id, out profile, out seed, out rootBase))
             return true;
-        if (session.FindByName(DemoEntry.ControllerName) is not { } controller)
-            return false;
-        if (!controller.TryGetData<string>(DemoKeys.BoxId, out var boxId)
-            || !controller.TryGetData<string>(DemoKeys.BoxProfile, out var profileId)
-            || !controller.TryGetData<string>(DemoKeys.GameplayUnlocked, out var unlocks)
-            || !controller.TryGetData<int>(DemoKeys.BoxSeed, out var boxSeed)
-            || !controller.TryGetData<int>(DemoKeys.BoxRootBase, out var boxRootBase))
-            return false;
-        id = boxId;
-        profile = BoxUnlockProfile.Create(profileId, unlocks.Split(';', StringSplitOptions.RemoveEmptyEntries));
-        seed = boxSeed;
-        rootBase = boxRootBase;
-        return true;
+
+        if (session.FindByName(DemoEntry.ControllerName) is { } controller
+            && controller.TryGetData(DemoKeys.BoxProfileSnapshotKey, out var mirrored)
+            && TryUnpack(mirrored, out id, out profile, out seed, out rootBase))
+            return true;
+
+        id = string.Empty;
+        profile = null!;
+        seed = 0;
+        rootBase = 0;
+        return false;
     }
 
-    private static bool TryReadBlackboard(
-        ISessionRun session,
+    private static bool TryUnpack(
+        BoxProfileSnapshot? snapshot,
         out string id,
         out BoxUnlockProfile profile,
         out int seed,
         out int rootBase)
     {
-        if (session.SessionBlackboard.TryGet<string>(IdKey, out var idValue) && !string.IsNullOrWhiteSpace(idValue)
-            && session.SessionBlackboard.TryGet<string>(ProfileKey, out var profileId) && !string.IsNullOrWhiteSpace(profileId)
-            && session.SessionBlackboard.TryGet<string>(UnlocksKey, out var unlocks) && !string.IsNullOrWhiteSpace(unlocks)
-            && session.SessionBlackboard.TryGet<int>(SeedKey, out var seedValue)
-            && session.SessionBlackboard.TryGet<int>(RootBaseKey, out var rootBaseValue))
+        if (snapshot is not null
+            && !string.IsNullOrWhiteSpace(snapshot.BoxId)
+            && !string.IsNullOrWhiteSpace(snapshot.ProfileId)
+            && !snapshot.UnlockIds.IsDefaultOrEmpty)
         {
-            id = idValue;
-            profile = BoxUnlockProfile.Create(profileId, unlocks.Split(';', StringSplitOptions.RemoveEmptyEntries));
-            seed = seedValue;
-            rootBase = rootBaseValue;
+            id = snapshot.BoxId;
+            profile = BoxUnlockProfile.Create(snapshot.ProfileId, snapshot.UnlockIds);
+            seed = snapshot.Seed;
+            rootBase = snapshot.RootBase;
             return true;
         }
 

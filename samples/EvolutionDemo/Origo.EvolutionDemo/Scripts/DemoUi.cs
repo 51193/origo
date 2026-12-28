@@ -369,10 +369,9 @@ public partial class DemoUi : CanvasLayer
         {
             _contextBoxId = box.Id;
             var controller = session.FindByName(DemoEntry.ControllerName);
-            var config = controller is null ? string.Empty : ReadString(controller, DemoKeys.ConfigJson, string.Empty);
-            if (config.Length > 0)
+            if (controller is not null && controller.TryGetData(DemoKeys.WorldSettingsKey, out var configModel))
             {
-                DemoSettings.Current = DemoSettings.FromJson(config);
+                DemoSettings.Current = configModel.ToSettings();
                 _settingsDraft = DemoSettings.Current.Clone();
             }
         }
@@ -685,7 +684,7 @@ public partial class DemoUi : CanvasLayer
                 controller.SetData(DemoKeys.FoodPatchCount, targetPatches);
             }
 
-            controller.SetData(DemoKeys.ConfigJson, settings.ToJson());
+            controller.SetData(DemoKeys.WorldSettingsKey, WorldSettingsModel.FromSettings(settings));
         }
 
         if (!Mathf.IsEqualApprox(previousRadius, settings.PondRadius))
@@ -948,7 +947,7 @@ public partial class DemoUi : CanvasLayer
             CampaignProgressionRules.ApplyStartSettings(_settingsDraft, runtime.Progression);
         _settingsDraft.Normalize();
         DemoSettings.Current = _settingsDraft.Clone();
-        controller.SetData(DemoKeys.ConfigJson, DemoSettings.Current.ToJson());
+        controller.SetData(DemoKeys.WorldSettingsKey, WorldSettingsModel.FromSettings(DemoSettings.Current));
         controller.SetData(DemoKeys.Seed, _pendingSeed);
         controller.SetData(DemoKeys.MutationRate, (float)_pendingMutation);
         controller.SetData(DemoKeys.FoodPreset, _pendingFoodPreset);
@@ -1049,9 +1048,8 @@ public partial class DemoUi : CanvasLayer
             loadedController.SetData(DemoKeys.FastForwardActive, false);
             loadedController.SetData(DemoKeys.FastForwardProgress, 0f);
             _pendingMode = _entry.Session.Runtime.Progression.Mode;
-            var configJson = ReadString(loadedController, DemoKeys.ConfigJson, string.Empty);
-            if (configJson.Length > 0)
-                DemoSettings.Current = DemoSettings.FromJson(configJson);
+            if (loadedController.TryGetData(DemoKeys.WorldSettingsKey, out var configModel))
+                DemoSettings.Current = configModel.ToSettings();
             _settingsDraft = DemoSettings.Current.Clone();
         }
 

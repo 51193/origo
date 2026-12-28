@@ -324,6 +324,7 @@ public static class SaveSnapshotReader
         {
             JsonValueKind.Number => new DataValue(data.GetDouble(), null, null),
             JsonValueKind.String => new DataValue(null, data.GetString(), null),
+            JsonValueKind.Object => new DataValue(null, data.GetRawText(), null),
             JsonValueKind.True => new DataValue(null, null, true),
             JsonValueKind.False => new DataValue(null, null, false),
             _ => new DataValue(null, null, null),

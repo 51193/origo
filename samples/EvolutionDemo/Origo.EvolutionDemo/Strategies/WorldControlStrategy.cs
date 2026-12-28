@@ -98,7 +98,7 @@ public sealed class WorldControlStrategy : ActiveStrategyBase
                 }
 
                 if (!string.IsNullOrEmpty(command.StringValue))
-                    entity.SetData(DemoKeys.ConfigJson, command.StringValue);
+                    entity.SetData(DemoKeys.WorldSettingsKey, WorldSettingsModel.FromSettings(DemoSettings.FromJson(command.StringValue)));
                 return true;
 
             case ActionDropFoodAt:
