@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using Origo.Core;
 using Origo.Core.Abstractions.Entity;
 using Origo.Core.Abstractions.StateMachine;
 using Origo.Core.Snd;
@@ -153,7 +154,7 @@ public static class BoardStateHelper
         board.RemoveData(Match3Keys.SwapEntityB);
         board.RemoveData(Match3Keys.PendingClears);
         board.RemoveData(Match3Keys.PendingSpecials);
-        board.RemoveData(Match3Keys.BoardClearWavesJson);
+        board.RemoveData(Match3Keys.BoardClearWavesKey);
         board.RemoveData(Match3Keys.BoardClearWaveIndex);
     }
 
@@ -259,7 +260,9 @@ public static class BoardStateHelper
         if (battle is null)
             return new AugmentBuildStats();
 
-        var owned = AugmentCatalog.DeserializeStringList(battle.TryGetData<string>(Match3Keys.AugmentsOwnedJson, out var ownedJson) ? ownedJson : null);
+        var owned = battle.TryGetData(Match3Keys.AugmentsOwnedKey, out var ownedList) && !ownedList.Items.IsDefault
+            ? ownedList.Items
+            : [];
         return AugmentCatalog.EvaluateStats(owned);
     }
 
@@ -274,8 +277,8 @@ public static class BoardStateHelper
         if (battle.TryGetData<bool>(Match3Keys.BattleShopOpen, out var shopOpen) && shopOpen)
             return true;
 
-        var pending = AugmentCatalog.DeserializeStringList(battle.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson, out var pendingJson) ? pendingJson : null);
-        return pending.Count > 0;
+        return battle.TryGetData(Match3Keys.AugmentsPendingChoicesKey, out var pending)
+            && !pending.Items.IsDefaultOrEmpty;
     }
 
     /// <summary>Returns true when the player has explicitly paused the active battle.</summary>

@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Globalization;
+using System.Linq;
 using System.Text.Json;
+using Origo.Core;
 using Origo.Core.Abstractions.Entity;
 using Origo.Core.Abstractions.Logging;
 using Origo.Core.Snd;
@@ -65,11 +68,17 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
 
         var dt = (float)Math.Clamp(delta, 0.0, 0.1);
         var board = entity.OwningSession.FindByName(Match3Keys.BoardEntityName);
-        var owned = AugmentCatalog.DeserializeStringList(BattleDataReader.ReadString(entity, Match3Keys.AugmentsOwnedJson));
+        var owned = entity.TryGetData(Match3Keys.AugmentsOwnedKey, out var ownedList) && !ownedList.Items.IsDefault
+            ? ownedList.Items
+            : [];
         var skills = AugmentCatalog.DeserializeActiveSkills(BattleDataReader.ReadString(entity, Match3Keys.AugmentsActiveSkillsJson));
         var stats = AugmentCatalog.EvaluateStats(owned);
-        var weapons = ArsenalCatalog.DeserializeWeapons(BattleDataReader.ReadString(entity, Match3Keys.BattleWeaponsJson));
-        var accessories = AugmentCatalog.DeserializeStringList(BattleDataReader.ReadString(entity, Match3Keys.BattleAccessoriesJson));
+        var weapons = entity.TryGetData(Match3Keys.BattleWeaponsKey, out var weaponList) && !weaponList.Items.IsDefault
+            ? weaponList.Items
+            : [];
+        var accessories = entity.TryGetData(Match3Keys.BattleAccessoriesKey, out var accessoryList) && !accessoryList.Items.IsDefault
+            ? accessoryList.Items
+            : [];
         var mercs = ArsenalCatalog.DeserializeMercenaries(BattleDataReader.ReadString(entity, Match3Keys.BattleMercenariesJson));
 
         // Tick active skill cooldowns & freeze timer.
@@ -475,7 +484,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                                 ["total_damage"] = BattleDataReader.ReadInt(entity, Match3Keys.BattleTotalDamage),
                                 ["sanctum_hp"] = 0,
                                 ["gold"] = BattleDataReader.ReadInt(entity, Match3Keys.BattleGold),
-                                ["augments_count"] = owned.Count
+                                ["augments_count"] = owned.Length
                             }, stage);
                         }
 
@@ -741,7 +750,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                         ["took_hit"] = BattleDataReader.ReadBool(entity, Match3Keys.BattleStageTookHit),
                         ["topaz_gold"] = BattleDataReader.ReadInt(entity, Match3Keys.BattleStageTopazGoldEarned),
                         ["total_gold"] = BattleDataReader.ReadInt(entity, Match3Keys.BattleGold),
-                        ["weapons"] = weapons.ConvertAll(static w => $"{w.Id}:L{w.Level}{(w.Evolved ? "E" : string.Empty)}"),
+                        ["weapons"] = weapons.Select(static w => $"{w.Id}:L{w.Level}{(w.Evolved ? "E" : string.Empty)}").ToList(),
                         ["accessories"] = accessories,
                         ["mercs"] = mercs.ConvertAll(static m => $"{m.Id}:C{m.Copies}"),
                         ["augments"] = owned
@@ -754,7 +763,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                         ["total_damage"] = BattleDataReader.ReadInt(entity, Match3Keys.BattleTotalDamage),
                         ["sanctum_hp"] = BattleDataReader.ReadInt(entity, Match3Keys.BattleSanctumHp),
                         ["gold"] = BattleDataReader.ReadInt(entity, Match3Keys.BattleGold),
-                        ["augments_count"] = owned.Count
+                        ["augments_count"] = owned.Length
                     }, stage);
                 }
 
@@ -1012,10 +1021,10 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         int clearedStage,
         int boardScore,
         AugmentBuildStats stats,
-        List<string> owned,
+        IReadOnlyList<string> owned,
         List<ActiveSkillSlotState> skills,
-        List<string> accessories,
-        List<OwnedWeaponState> weapons,
+        IReadOnlyList<string> accessories,
+        IReadOnlyList<OwnedWeaponState> weapons,
         List<OwnedMercenaryState> mercs,
         float stageDuration,
         int movesInStage,
@@ -1054,7 +1063,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
                 ["interest_bonus"] = reward.InterestBonus,
                 ["topaz_gold"] = BattleDataReader.ReadInt(entity, Match3Keys.BattleStageTopazGoldEarned),
                 ["total_gold"] = gold,
-                ["weapons"] = weapons.ConvertAll(static w => $"{w.Id}:L{w.Level}{(w.Evolved ? "E" : string.Empty)}"),
+                ["weapons"] = weapons.Select(static w => $"{w.Id}:L{w.Level}{(w.Evolved ? "E" : string.Empty)}").ToList(),
                 ["accessories"] = accessories,
                 ["mercs"] = mercs.ConvertAll(static m => $"{m.Id}:C{m.Copies}"),
                 ["augments"] = owned
@@ -1085,11 +1094,15 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
 
     internal static void RollShopShelf(ISndEntity battle, bool preserveLocked)
     {
-        var prev = preserveLocked
-            ? ArsenalCatalog.DeserializeShopOffers(BattleDataReader.ReadString(battle, Match3Keys.BattleShopOffersJson))
+        var prev = preserveLocked && battle.TryGetData(Match3Keys.BattleShopOffersKey, out var prevList) && !prevList.Items.IsDefault
+            ? prevList.Items
             : [];
-        var weapons = ArsenalCatalog.DeserializeWeapons(BattleDataReader.ReadString(battle, Match3Keys.BattleWeaponsJson));
-        var accessories = AugmentCatalog.DeserializeStringList(BattleDataReader.ReadString(battle, Match3Keys.BattleAccessoriesJson));
+        var weapons = battle.TryGetData(Match3Keys.BattleWeaponsKey, out var weaponList) && !weaponList.Items.IsDefault
+            ? weaponList.Items
+            : [];
+        var accessories = battle.TryGetData(Match3Keys.BattleAccessoriesKey, out var accessoryList) && !accessoryList.Items.IsDefault
+            ? accessoryList.Items
+            : [];
         var mercs = ArsenalCatalog.DeserializeMercenaries(BattleDataReader.ReadString(battle, Match3Keys.BattleMercenariesJson));
         var stats = BoardStateHelper.GetAugmentStats(battle);
         var ascProfile = Match3Balance.GetProfile(BattleDataReader.ReadInt(battle, Match3Keys.BattleAscension));
@@ -1106,7 +1119,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             scrollsBought, stageScrollBought,
             maxWeaponLevel: ArsenalCatalog.DefaultEvolveLevel + ascProfile.WeaponEvolveLevelBonus,
             sealOneBay: ascProfile.WaxSealedShopBay);
-        battle.SetData(Match3Keys.BattleShopOffersJson, ArsenalCatalog.SerializeShopOffers(rolled));
+        battle.SetData(Match3Keys.BattleShopOffersKey, new ShopOfferList(rolled));
     }
 
     internal static void AdvanceToNextStage(ISndEntity battle, IStrategyContext ctx)
@@ -1160,7 +1173,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
 
     internal static void OpenAugmentDraft(
         ISndEntity battle,
-        List<string> owned,
+        IReadOnlyList<string> owned,
         List<ActiveSkillSlotState> skills)
     {
         var draftCount = BattleDataReader.ReadInt(battle, Match3Keys.AugmentsDraftCount);
@@ -1180,7 +1193,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         for (var i = 0; i < choices.Count; i++)
             slotRerolls.Add(ascProfile.SharedDraftReroll ? totalRerolls : stats.SlotRerollsPerDraft);
 
-        battle.SetData(Match3Keys.AugmentsPendingChoicesJson, AugmentCatalog.SerializeStringList(choices));
+        battle.SetData(Match3Keys.AugmentsPendingChoicesKey, new StringIdList([.. choices]));
         battle.SetData(Match3Keys.AugmentsSlotRerollsJson, AugmentCatalog.SerializeIntList(slotRerolls));
         battle.SetData(Match3Keys.AugmentsRerollsLeft, totalRerolls);
 
@@ -1211,10 +1224,7 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             BattleRules.CreateEnemy(id: 2, stage: 1, ascension: ascension),
             BattleRules.CreateEnemy(id: 3, stage: 1, ascension: ascension)
         };
-        var starterWeapons = new List<OwnedWeaponState>
-        {
-            new() { Id = "silver_crossbow", Level = 1, Evolved = false }
-        };
+        var starterWeapons = new OwnedWeaponList([new OwnedWeaponState { Id = "silver_crossbow", Level = 1, Evolved = false }]);
 
         entity.SetData(Match3Keys.BattleEnemiesJson, BattleRules.SerializeEnemies(initialEnemies));
         entity.SetData(Match3Keys.BattleKills, 0);
@@ -1250,12 +1260,12 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         entity.SetData(Match3Keys.BattleSanctumHitSeq, 0);
         entity.SetData(Match3Keys.BattleGold, 15);
         entity.SetData(Match3Keys.BattleShopOpen, false);
-        entity.SetData(Match3Keys.BattleShopOffersJson, "[]");
+        entity.SetData(Match3Keys.BattleShopOffersKey, ShopOfferList.Empty);
         entity.SetData(Match3Keys.BattleShopRerollCost, ascProfile.ShopBaseRerollCost);
         entity.SetData(Match3Keys.BattleShopFreeRerolls, 0);
         entity.RemoveData(Match3Keys.BattleLastRewardKey);
-        entity.SetData(Match3Keys.BattleWeaponsJson, ArsenalCatalog.SerializeWeapons(starterWeapons));
-        entity.SetData(Match3Keys.BattleAccessoriesJson, "[]");
+        entity.SetData(Match3Keys.BattleWeaponsKey, starterWeapons);
+        entity.SetData(Match3Keys.BattleAccessoriesKey, StringIdList.Empty);
         entity.SetData(Match3Keys.BattleMercenariesJson, "[]");
         entity.SetData(Match3Keys.BattleVfxEventsJson, "[]");
         entity.SetData(Match3Keys.BattleVfxSeq, 0);
@@ -1268,8 +1278,8 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
         entity.SetData(Match3Keys.BattleStageScrollBought, false);
         entity.SetData(Match3Keys.BattleLayerMercMask, 0);
 
-        entity.SetData(Match3Keys.AugmentsOwnedJson, "[]");
-        entity.SetData(Match3Keys.AugmentsPendingChoicesJson, "[]");
+        entity.SetData(Match3Keys.AugmentsOwnedKey, StringIdList.Empty);
+        entity.SetData(Match3Keys.AugmentsPendingChoicesKey, StringIdList.Empty);
         entity.SetData(Match3Keys.AugmentsSlotRerollsJson, "[]");
         Match3Telemetry.ResetBoardIdle();
         entity.SetData(Match3Keys.AugmentsDraftCount, 0);
@@ -1328,14 +1338,14 @@ public sealed class BattleControllerStrategy : LifecycleStrategyBase
             entity.SetData(Match3Keys.BattleStage, 1);
         if (!entity.ContainsData(Match3Keys.BattleStageQuota))
             entity.SetData(Match3Keys.BattleStageQuota, BattleRules.EnemyQuotaForStage(1));
-        if (!entity.ContainsData(Match3Keys.BattleWeaponsJson))
-            entity.SetData(Match3Keys.BattleWeaponsJson, ArsenalCatalog.SerializeWeapons([new OwnedWeaponState { Id = "silver_crossbow", Level = 1 }]));
-        if (!entity.ContainsData(Match3Keys.BattleAccessoriesJson))
-            entity.SetData(Match3Keys.BattleAccessoriesJson, "[]");
+        if (!entity.ContainsData(Match3Keys.BattleWeaponsKey))
+            entity.SetData(Match3Keys.BattleWeaponsKey, new OwnedWeaponList([new OwnedWeaponState { Id = "silver_crossbow", Level = 1 }]));
+        if (!entity.ContainsData(Match3Keys.BattleAccessoriesKey))
+            entity.SetData(Match3Keys.BattleAccessoriesKey, StringIdList.Empty);
         if (!entity.ContainsData(Match3Keys.BattleMercenariesJson))
             entity.SetData(Match3Keys.BattleMercenariesJson, "[]");
-        if (!entity.ContainsData(Match3Keys.BattleShopOffersJson))
-            entity.SetData(Match3Keys.BattleShopOffersJson, "[]");
+        if (!entity.ContainsData(Match3Keys.BattleShopOffersKey))
+            entity.SetData(Match3Keys.BattleShopOffersKey, ShopOfferList.Empty);
         if (!entity.ContainsData(Match3Keys.AugmentsSlotRerollsJson))
             entity.SetData(Match3Keys.AugmentsSlotRerollsJson, "[]");
         if (!entity.ContainsData(Match3Keys.BattleAutoCastSkills))
@@ -1747,10 +1757,14 @@ public sealed class BattleStartActiveStrategy : ActiveStrategyBase
         entity.SetData(Match3Keys.BattlePaused, false);
         Match3Telemetry.ResetBoardIdle();
 
-        var owned = AugmentCatalog.DeserializeStringList(BattleDataReader.ReadString(entity, Match3Keys.AugmentsOwnedJson));
-        var pending = AugmentCatalog.DeserializeStringList(BattleDataReader.ReadString(entity, Match3Keys.AugmentsPendingChoicesJson));
+        var owned = entity.TryGetData(Match3Keys.AugmentsOwnedKey, out var ownedList) && !ownedList.Items.IsDefault
+            ? ownedList.Items
+            : [];
+        var pending = entity.TryGetData(Match3Keys.AugmentsPendingChoicesKey, out var pendingList) && !pendingList.Items.IsDefault
+            ? pendingList.Items
+            : [];
         var draftCount = BattleDataReader.ReadInt(entity, Match3Keys.AugmentsDraftCount);
-        if (owned.Count == 0 && pending.Count == 0 && draftCount == 0)
+        if (owned.Length == 0 && pending.Length == 0 && draftCount == 0)
         {
             var skills = AugmentCatalog.DeserializeActiveSkills(BattleDataReader.ReadString(entity, Match3Keys.AugmentsActiveSkillsJson));
             BattleControllerStrategy.OpenAugmentDraft(entity, owned, skills);
@@ -1845,7 +1859,9 @@ public sealed class BattleEnterEndlessActiveStrategy : ActiveStrategyBase
         entity.SetData(Match3Keys.BattleShopOpen, true);
         BattleControllerStrategy.RollShopShelf(entity, preserveLocked: true);
 
-        var owned = AugmentCatalog.DeserializeStringList(BattleDataReader.ReadString(entity, Match3Keys.AugmentsOwnedJson));
+        var owned = entity.TryGetData(Match3Keys.AugmentsOwnedKey, out var ownedList) && !ownedList.Items.IsDefault
+            ? ownedList.Items
+            : [];
         var skills = AugmentCatalog.DeserializeActiveSkills(BattleDataReader.ReadString(entity, Match3Keys.AugmentsActiveSkillsJson));
         BattleControllerStrategy.OpenAugmentDraft(entity, owned, skills);
 
@@ -1865,8 +1881,9 @@ public sealed class AugmentPickActiveStrategy : ActiveStrategyJsonBase<AugmentPi
         ArgumentNullException.ThrowIfNull(ctx);
         ArgumentNullException.ThrowIfNull(input);
 
-        var pending = AugmentCatalog.DeserializeStringList(
-            BattleDataReader.ReadString(entity, Match3Keys.AugmentsPendingChoicesJson));
+        var pending = entity.TryGetData(Match3Keys.AugmentsPendingChoicesKey, out var pendingList) && !pendingList.Items.IsDefault
+            ? pendingList.Items
+            : [];
         if (!pending.Contains(input.AugmentId))
             return ActiveStrategyResults.Err("invalid_augment_choice");
 
@@ -1874,10 +1891,11 @@ public sealed class AugmentPickActiveStrategy : ActiveStrategyJsonBase<AugmentPi
         if (def is null)
             return ActiveStrategyResults.Err("unknown_augment");
 
-        var owned = AugmentCatalog.DeserializeStringList(
-            BattleDataReader.ReadString(entity, Match3Keys.AugmentsOwnedJson));
-        owned.Add(def.Id);
-        entity.SetData(Match3Keys.AugmentsOwnedJson, AugmentCatalog.SerializeStringList(owned));
+        var owned = entity.TryGetData(Match3Keys.AugmentsOwnedKey, out var ownedList) && !ownedList.Items.IsDefault
+            ? ownedList.Items
+            : [];
+        owned = owned.Add(def.Id);
+        entity.SetData(Match3Keys.AugmentsOwnedKey, new StringIdList(owned));
 
         var stats = AugmentCatalog.EvaluateStats(owned);
 
@@ -1889,12 +1907,13 @@ public sealed class AugmentPickActiveStrategy : ActiveStrategyJsonBase<AugmentPi
         if (string.Equals(def.Id, "god_longinus", StringComparison.Ordinal) ||
             string.Equals(def.Id, "god_eclipse_watch", StringComparison.Ordinal))
         {
-            var weapons = ArsenalCatalog.DeserializeWeapons(BattleDataReader.ReadString(entity, Match3Keys.BattleWeaponsJson));
+            var weapons = entity.TryGetData(Match3Keys.BattleWeaponsKey, out var weaponList) && !weaponList.Items.IsDefault
+                ? weaponList.Items
+                : [];
             var wId = string.Equals(def.Id, "god_longinus", StringComparison.Ordinal) ? "longinus_spear" : "eclipse_watch";
-            if (!weapons.Exists(w => string.Equals(w.Id, wId, StringComparison.Ordinal)))
+            if (!weapons.Any(w => string.Equals(w.Id, wId, StringComparison.Ordinal)))
             {
-                weapons.Add(new OwnedWeaponState { Id = wId, Level = 5, Evolved = true });
-                entity.SetData(Match3Keys.BattleWeaponsJson, ArsenalCatalog.SerializeWeapons(weapons));
+                entity.SetData(Match3Keys.BattleWeaponsKey, new OwnedWeaponList(weapons.Add(new OwnedWeaponState { Id = wId, Level = 5, Evolved = true })));
             }
         }
 
@@ -1939,7 +1958,7 @@ public sealed class AugmentPickActiveStrategy : ActiveStrategyJsonBase<AugmentPi
 
         var nextDraftCount = BattleDataReader.ReadInt(entity, Match3Keys.AugmentsDraftCount) + 1;
         entity.SetData(Match3Keys.AugmentsDraftCount, nextDraftCount);
-        entity.SetData(Match3Keys.AugmentsPendingChoicesJson, "[]");
+        entity.SetData(Match3Keys.AugmentsPendingChoicesKey, StringIdList.Empty);
         entity.SetData(Match3Keys.AugmentsSlotRerollsJson, "[]");
         Match3Telemetry.ResetBoardIdle();
 
@@ -1951,7 +1970,7 @@ public sealed class AugmentPickActiveStrategy : ActiveStrategyJsonBase<AugmentPi
                 ["picked_id"] = def.Id,
                 ["rarity"] = def.Rarity.ToString(),
                 ["offered_ids"] = pending,
-                ["owned_count"] = owned.Count
+                ["owned_count"] = owned.Length
             });
         }
 
@@ -1971,9 +1990,10 @@ public sealed class AugmentRerollActiveStrategy : ActiveStrategyBase
     public override object? Invoke(ISndEntity entity, IStrategyContext ctx, object? input = null)
     {
         ArgumentNullException.ThrowIfNull(entity);
-        var pending = AugmentCatalog.DeserializeStringList(
-            BattleDataReader.ReadString(entity, Match3Keys.AugmentsPendingChoicesJson));
-        if (pending.Count == 0)
+        var pending = entity.TryGetData(Match3Keys.AugmentsPendingChoicesKey, out var pendingList) && !pendingList.Items.IsDefault
+            ? pendingList.Items
+            : [];
+        if (pending.Length == 0)
             return ActiveStrategyResults.Err("no_active_draft");
 
         var slotIndex = 0;
@@ -1993,14 +2013,15 @@ public sealed class AugmentRerollActiveStrategy : ActiveStrategyBase
 
         var slotRerolls = AugmentCatalog.DeserializeIntList(
             BattleDataReader.ReadString(entity, Match3Keys.AugmentsSlotRerollsJson));
-        if (slotIndex < 0 || slotIndex >= pending.Count || slotIndex >= slotRerolls.Count)
+        if (slotIndex < 0 || slotIndex >= pending.Length || slotIndex >= slotRerolls.Count)
             return ActiveStrategyResults.Err("invalid_slot_index");
 
         if (slotRerolls[slotIndex] <= 0)
             return ActiveStrategyResults.Err("slot_reroll_exhausted");
 
-        var owned = AugmentCatalog.DeserializeStringList(
-            BattleDataReader.ReadString(entity, Match3Keys.AugmentsOwnedJson));
+        var owned = entity.TryGetData(Match3Keys.AugmentsOwnedKey, out var ownedList) && !ownedList.Items.IsDefault
+            ? ownedList.Items
+            : [];
         var skills = AugmentCatalog.DeserializeActiveSkills(
             BattleDataReader.ReadString(entity, Match3Keys.AugmentsActiveSkillsJson));
         var stats = AugmentCatalog.EvaluateStats(owned);
@@ -2019,7 +2040,7 @@ public sealed class AugmentRerollActiveStrategy : ActiveStrategyBase
 
         var ascProfile = Match3Balance.GetProfile(BattleDataReader.ReadInt(entity, Match3Keys.BattleAscension));
         var oldId = pending[slotIndex];
-        pending[slotIndex] = replacement;
+        var updatedPending = pending.SetItem(slotIndex, replacement);
         int totalLeft;
         if (ascProfile.SharedDraftReroll)
         {
@@ -2035,7 +2056,7 @@ public sealed class AugmentRerollActiveStrategy : ActiveStrategyBase
                 totalLeft += r;
         }
 
-        entity.SetData(Match3Keys.AugmentsPendingChoicesJson, AugmentCatalog.SerializeStringList(pending));
+        entity.SetData(Match3Keys.AugmentsPendingChoicesKey, new StringIdList(updatedPending));
         entity.SetData(Match3Keys.AugmentsSlotRerollsJson, AugmentCatalog.SerializeIntList(slotRerolls));
         entity.SetData(Match3Keys.AugmentsRerollsLeft, totalLeft);
         if (Match3Telemetry.HasListeners)

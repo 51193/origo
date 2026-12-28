@@ -126,7 +126,7 @@ public sealed class BattleLogicTests
 
         var rng = new System.Random(42);
         var offers = ArsenalCatalog.RollShopOffers([], [], [], [], maxMercs: 3, sanctumHp: 5, maxSanctumHp: 5, priceMultiplier: 1.0f, rng.Next);
-        Assert.InRange(offers.Count, 4, ArsenalCatalog.ShopShelfTotalSlots);
+        Assert.InRange(offers.Length, 4, ArsenalCatalog.ShopShelfTotalSlots);
         Assert.Contains(offers, o => o.Kind == ShopOfferKind.Weapon && o.SlotIndex is >= 0 and <= 2);
         Assert.Contains(offers, o => o.Kind == ShopOfferKind.Accessory && o.SlotIndex is >= 3 and <= 5);
         Assert.Contains(offers, o => o.Kind == ShopOfferKind.Mercenary && o.SlotIndex is >= 6 and <= 8);
@@ -142,7 +142,7 @@ public sealed class BattleLogicTests
         Assert.False(ArsenalCatalog.CanEvolve(weapon, accessories, requiredLevel: 5));
         Assert.True(ArsenalCatalog.CanEvolve(weapon, accessories, requiredLevel: 4)); // Master Relic Smith!
 
-        weapon.Level = 5;
+        weapon = weapon with { Level = 5 };
         Assert.True(ArsenalCatalog.CanEvolve(weapon, accessories, requiredLevel: 5));
         Assert.Equal(1, ArsenalCatalog.StarForCopies(1));
         Assert.Equal(2, ArsenalCatalog.StarForCopies(2));

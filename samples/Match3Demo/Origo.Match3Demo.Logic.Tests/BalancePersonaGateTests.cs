@@ -254,9 +254,10 @@ public sealed class BalancePersonaGateTests
             prevGold = curGold;
 
             // 1. Handle Augment Draft immediately according to Persona priorities
-            var pendingDraft = AugmentCatalog.DeserializeStringList(
-                battle.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson, out var pendingDraftJson) ? pendingDraftJson : null);
-            if (pendingDraft.Count > 0)
+            var pendingDraft = battle.TryGetData(Match3Keys.AugmentsPendingChoicesKey, out var pendingDraftList) && !pendingDraftList.Items.IsDefault
+                ? pendingDraftList.Items
+                : [];
+            if (pendingDraft.Length > 0)
             {
                 var pick = ChoosePersonaAugment(persona, pendingDraft);
                 battle.InvokeStrategy(Match3Keys.AugmentPickActive, JsonSerializer.Serialize(new AugmentPickRequest(pick)));
@@ -339,7 +340,7 @@ public sealed class BalancePersonaGateTests
             BossTtkSeconds: bossTtk);
     }
 
-    private static string ChoosePersonaAugment(PersonaKind persona, List<string> choices)
+    private static string ChoosePersonaAugment(PersonaKind persona, IReadOnlyList<string> choices)
     {
         if (persona == PersonaKind.Casual)
             return choices[0];
@@ -376,14 +377,14 @@ public sealed class BalancePersonaGateTests
             while (boughtAny)
             {
                 boughtAny = false;
-                var offers = ArsenalCatalog.DeserializeShopOffers(battle.GetData<string>(Match3Keys.BattleShopOffersJson));
+                var offers = battle.GetData(Match3Keys.BattleShopOffersKey).Items;
                 var gold = battle.GetData<int>(Match3Keys.BattleGold);
                 var hp = battle.GetData<int>(Match3Keys.BattleSanctumHp);
                 var maxHp = battle.GetData<int>(Match3Keys.BattleSanctumMaxHp);
 
                 var bestIdx = -1;
                 var bestScore = -1;
-                for (var i = 0; i < offers.Count; i++)
+                for (var i = 0; i < offers.Length; i++)
                 {
                     var o = offers[i];
                     var effectiveCost = o.Cost + (o.WaxSealed ? Match3Balance.WaxSealBreakFee : 0);
@@ -405,9 +406,10 @@ public sealed class BalancePersonaGateTests
                     {
                         boughtAny = true;
                         // Resolve any augment draft opened by a scroll right away!
-                        var draft = AugmentCatalog.DeserializeStringList(
-                            battle.TryGetData<string>(Match3Keys.AugmentsPendingChoicesJson, out var draftJson) ? draftJson : null);
-                        if (draft.Count > 0)
+                        var draft = battle.TryGetData(Match3Keys.AugmentsPendingChoicesKey, out var draftList) && !draftList.Items.IsDefault
+                            ? draftList.Items
+                            : [];
+                        if (draft.Length > 0)
                             battle.InvokeStrategy(Match3Keys.AugmentPickActive, JsonSerializer.Serialize(new AugmentPickRequest(ChoosePersonaAugment(persona, draft))));
                         if (persona != PersonaKind.Casual)
                             TryEvolveAllReadyWeapons(battle);
@@ -455,8 +457,8 @@ public sealed class BalancePersonaGateTests
 
     private static void TryEvolveAllReadyWeapons(ISndEntity battle)
     {
-        var weapons = ArsenalCatalog.DeserializeWeapons(battle.GetData<string>(Match3Keys.BattleWeaponsJson));
-        var accessories = AugmentCatalog.DeserializeStringList(battle.GetData<string>(Match3Keys.BattleAccessoriesJson));
+        var weapons = battle.GetData(Match3Keys.BattleWeaponsKey).Items;
+        var accessories = battle.GetData(Match3Keys.BattleAccessoriesKey).Items;
         var stats = BoardStateHelper.GetAugmentStats(battle);
         var ascProfile = Match3Balance.GetProfile(battle.TryGetData<int>(Match3Keys.BattleAscension, out var asc) ? asc : 0);
         var reqEvolve = stats.WeaponEvolveLevel + ascProfile.WeaponEvolveLevelBonus;

@@ -1,9 +1,19 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Linq;
 using System.Text.Json;
+using Origo.Core.Snd.Metadata;
 
 namespace Origo.Match3Demo.Logic;
+
+/// <summary>Immutable, source-generated ordered list of string identifiers persisted via SND <c>TypedData</c>.</summary>
+[SndDataModel("match3.string_id_list")]
+public sealed partial record StringIdList(ImmutableArray<string> Items)
+{
+    /// <summary>Shared empty identifier list.</summary>
+    public static StringIdList Empty { get; } = new([]);
+}
 
 /// <summary>Rarity tier for Hextech-style 3-choose-1 augments.</summary>
 public enum AugmentRarity
@@ -597,16 +607,6 @@ public static class AugmentCatalog
     /// <summary>Deserializes a list of integers from SND <c>TypedData</c>.</summary>
     public static List<int> DeserializeIntList(string? json) =>
         string.IsNullOrWhiteSpace(json) ? [] : (JsonSerializer.Deserialize<List<int>>(json, _jsonOptions) ?? []);
-
-    /// <summary>Serializes a list of string IDs for SND <c>TypedData</c>.</summary>
-    public static string SerializeStringList(List<string> list) =>
-        JsonSerializer.Serialize(list, _jsonOptions);
-
-    /// <summary>Deserializes a list of string IDs from SND <c>TypedData</c>.</summary>
-    public static List<string> DeserializeStringList(string? json) =>
-        string.IsNullOrWhiteSpace(json)
-            ? []
-            : JsonSerializer.Deserialize<List<string>>(json, _jsonOptions) ?? [];
 
     /// <summary>Serializes active skill slots for SND <c>TypedData</c>.</summary>
     public static string SerializeActiveSkills(List<ActiveSkillSlotState> slots) =>

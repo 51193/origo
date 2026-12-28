@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Linq;
 using System.Text.Json;
 using Origo.Core.Snd.Metadata;
@@ -54,12 +55,21 @@ public sealed record MercenaryDefinition(
     bool PurifiesCurse,
     int BaseCost);
 
-/// <summary>Serializable runtime state of one owned weapon.</summary>
-public sealed class OwnedWeaponState
+/// <summary>Immutable, source-generated runtime state of one owned weapon.</summary>
+[SndDataModel("match3.owned_weapon")]
+public sealed partial record OwnedWeaponState
 {
-    public string Id { get; set; } = string.Empty;
-    public int Level { get; set; } = 1;
-    public bool Evolved { get; set; }
+    public string Id { get; init; } = string.Empty;
+    public int Level { get; init; } = 1;
+    public bool Evolved { get; init; }
+}
+
+/// <summary>Immutable, source-generated collection of owned weapons persisted via SND <c>TypedData</c>.</summary>
+[SndDataModel("match3.owned_weapon_list")]
+public sealed partial record OwnedWeaponList(ImmutableArray<OwnedWeaponState> Items)
+{
+    /// <summary>Shared empty weapon list.</summary>
+    public static OwnedWeaponList Empty { get; } = new([]);
 }
 
 /// <summary>Serializable runtime state of one deployed mercenary.</summary>
@@ -73,17 +83,26 @@ public sealed class OwnedMercenaryState
     public float AttackTimer { get; set; }
 }
 
-/// <summary>Serializable runtime state of one shop shelf slot.</summary>
-public sealed class ShopOfferState
+/// <summary>Immutable, source-generated runtime state of one shop shelf slot.</summary>
+[SndDataModel("match3.shop_offer")]
+public sealed partial record ShopOfferState
 {
-    public int SlotIndex { get; set; } = -1;
-    public ShopOfferKind Kind { get; set; }
-    public string ItemId { get; set; } = string.Empty;
-    public int Cost { get; set; }
-    public bool Purchased { get; set; }
-    public bool Locked { get; set; }
+    public int SlotIndex { get; init; } = -1;
+    public ShopOfferKind Kind { get; init; }
+    public string ItemId { get; init; } = string.Empty;
+    public int Cost { get; init; }
+    public bool Purchased { get; init; }
+    public bool Locked { get; init; }
     /// <summary>A12 Blood-Wax sealed bay requiring an extra fee (<see cref="Match3Balance.WaxSealBreakFee" />) to break.</summary>
-    public bool WaxSealed { get; set; }
+    public bool WaxSealed { get; init; }
+}
+
+/// <summary>Immutable, source-generated collection of shop offers persisted via SND <c>TypedData</c>.</summary>
+[SndDataModel("match3.shop_offer_list")]
+public sealed partial record ShopOfferList(ImmutableArray<ShopOfferState> Items)
+{
+    /// <summary>Shared empty shop offer list.</summary>
+    public static ShopOfferList Empty { get; } = new([]);
 }
 
 /// <summary>Immutable, source-generated breakdown of gold earned at the end of a cleared stage.</summary>
@@ -245,7 +264,7 @@ public static class ArsenalCatalog
     public static int GetMercenaryGemColor(string mercId) => FindMercenary(mercId)?.AffinityColor ?? 0;
 
     /// <summary>Returns true if the owned weapon is ready to evolve via Blood-Moon Forge.</summary>
-    public static bool CanEvolve(OwnedWeaponState weapon, List<string> ownedAccessories, int requiredLevel)
+    public static bool CanEvolve(OwnedWeaponState weapon, IReadOnlyList<string> ownedAccessories, int requiredLevel)
     {
         ArgumentNullException.ThrowIfNull(weapon);
         ArgumentNullException.ThrowIfNull(ownedAccessories);
@@ -279,11 +298,11 @@ public static class ArsenalCatalog
     ///     per shelf row (more or fewer items each visit) while preserving locked unpurchased
     ///     items in their exact fixed physical bay (<see cref="ShopOfferState.SlotIndex" />).
     /// </summary>
-    public static List<ShopOfferState> RollShopOffers(
-        List<ShopOfferState> previousOffers,
-        List<OwnedWeaponState> ownedWeapons,
-        List<string> ownedAccessories,
-        List<OwnedMercenaryState> ownedMercs,
+    public static ImmutableArray<ShopOfferState> RollShopOffers(
+        IReadOnlyList<ShopOfferState> previousOffers,
+        IReadOnlyList<OwnedWeaponState> ownedWeapons,
+        IReadOnlyList<string> ownedAccessories,
+        IReadOnlyList<OwnedMercenaryState> ownedMercs,
         int maxMercs,
         int sanctumHp,
         int maxSanctumHp,
@@ -350,7 +369,7 @@ public static class ArsenalCatalog
         {
             if (w.IsPrismaticExclusive || usedWeapons.Contains(w.Id))
                 continue;
-            var owned = ownedWeapons.Find(o => string.Equals(o.Id, w.Id, StringComparison.Ordinal));
+            var owned = FindWeaponState(ownedWeapons, w.Id);
             if (owned is not null)
             {
                 if (owned.Level < maxWeaponLevel && !owned.Evolved)
@@ -378,7 +397,7 @@ public static class ArsenalCatalog
                 continue;
             var offer = new ShopOfferState { Kind = ShopOfferKind.Accessory, ItemId = a.Id, Cost = ScalePrice(a.BaseCost, priceMultiplier) };
             accPool.Add(offer);
-            if (ownedWeapons.Exists(w => string.Equals(w.Id, a.PairWeaponId, StringComparison.Ordinal)))
+            if (FindWeaponState(ownedWeapons, a.PairWeaponId) is not null)
             {
                 accPool.Add(offer);
                 accPool.Add(offer);
@@ -394,7 +413,15 @@ public static class ArsenalCatalog
         {
             if (usedMercs.Contains(m.Id))
                 continue;
-            var owned = ownedMercs.Find(o => string.Equals(o.Id, m.Id, StringComparison.Ordinal));
+            OwnedMercenaryState? owned = null;
+            for (var i = 0; i < ownedMercs.Count; i++)
+            {
+                if (string.Equals(ownedMercs[i].Id, m.Id, StringComparison.Ordinal))
+                {
+                    owned = ownedMercs[i];
+                    break;
+                }
+            }
             if (owned is not null)
             {
                 if (owned.Star < 3)
@@ -434,12 +461,30 @@ public static class ArsenalCatalog
         // A12: Blood-wax seal one random unlocked shelf bay (+4g fee to unseal).
         if (sealOneBay && result.Count > 0)
         {
-            var sealCandidates = result.FindAll(static o => !o.Locked && !o.Purchased);
-            if (sealCandidates.Count > 0)
-                sealCandidates[nextInt(sealCandidates.Count)].WaxSealed = true;
+            var sealCandidateIndices = new List<int>(result.Count);
+            for (var i = 0; i < result.Count; i++)
+            {
+                if (!result[i].Locked && !result[i].Purchased)
+                    sealCandidateIndices.Add(i);
+            }
+            if (sealCandidateIndices.Count > 0)
+            {
+                var chosenIndex = sealCandidateIndices[nextInt(sealCandidateIndices.Count)];
+                result[chosenIndex] = result[chosenIndex] with { WaxSealed = true };
+            }
         }
 
-        return result;
+        return [.. result];
+    }
+
+    private static OwnedWeaponState? FindWeaponState(IReadOnlyList<OwnedWeaponState> weapons, string id)
+    {
+        for (var i = 0; i < weapons.Count; i++)
+        {
+            if (string.Equals(weapons[i].Id, id, StringComparison.Ordinal))
+                return weapons[i];
+        }
+        return null;
     }
 
     private static int RollRowStockCount(Func<int, int> nextInt, int onePct, int twoPct)
@@ -486,8 +531,7 @@ public static class ArsenalCatalog
             var picked = PickUnique(pool, usedIds, nextInt);
             if (picked is null)
                 break;
-            picked.SlotIndex = openBays[k];
-            grid[openBays[k]] = picked;
+            grid[openBays[k]] = picked with { SlotIndex = openBays[k] };
         }
     }
 
@@ -531,15 +575,7 @@ public static class ArsenalCatalog
 
     private static int ScalePrice(int baseCost, float mult) => Math.Max(4, (int)MathF.Round(baseCost * mult));
 
-    public static string SerializeWeapons(List<OwnedWeaponState> list) => JsonSerializer.Serialize(list, _jsonOptions);
-    public static List<OwnedWeaponState> DeserializeWeapons(string? json) =>
-        string.IsNullOrWhiteSpace(json) ? [] : (JsonSerializer.Deserialize<List<OwnedWeaponState>>(json, _jsonOptions) ?? []);
-
     public static string SerializeMercenaries(List<OwnedMercenaryState> list) => JsonSerializer.Serialize(list, _jsonOptions);
     public static List<OwnedMercenaryState> DeserializeMercenaries(string? json) =>
         string.IsNullOrWhiteSpace(json) ? [] : (JsonSerializer.Deserialize<List<OwnedMercenaryState>>(json, _jsonOptions) ?? []);
-
-    public static string SerializeShopOffers(List<ShopOfferState> list) => JsonSerializer.Serialize(list, _jsonOptions);
-    public static List<ShopOfferState> DeserializeShopOffers(string? json) =>
-        string.IsNullOrWhiteSpace(json) ? [] : (JsonSerializer.Deserialize<List<ShopOfferState>>(json, _jsonOptions) ?? []);
 }

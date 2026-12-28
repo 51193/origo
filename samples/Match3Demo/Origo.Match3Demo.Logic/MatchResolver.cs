@@ -1,30 +1,41 @@
 using System;
 using System.Collections.Generic;
-using System.Text.Json;
+using System.Collections.Immutable;
+using Origo.Core.Snd.Metadata;
 
 namespace Origo.Match3Demo.Logic;
 
 /// <summary>A special tile to be spawned at <paramref name="Position" /> after a multi-match clears.</summary>
 public readonly record struct SpecialSpawn(CellPos Position, int Color, SpecialKind Kind);
 
-/// <summary>One special-tile detonation inside a synchronized clear wave.</summary>
-public sealed class ClearWaveTrigger
+/// <summary>Immutable, source-generated special-tile detonation inside a synchronized clear wave.</summary>
+[SndDataModel("match3.clear_wave_trigger")]
+public sealed partial record ClearWaveTrigger
 {
-    public int X { get; set; }
-    public int Y { get; set; }
-    public SpecialKind Kind { get; set; }
-    public int TargetColor { get; set; } = -1;
-    public List<CellPos> TargetCells { get; set; } = [];
+    public int X { get; init; }
+    public int Y { get; init; }
+    public SpecialKind Kind { get; init; }
+    public int TargetColor { get; init; } = -1;
+    public ImmutableArray<CellPos> TargetCells { get; init; } = [];
 }
 
-/// <summary>One authoritative step in a sequential chain-reaction clear queue.</summary>
-public sealed class ClearWave
+/// <summary>Immutable, source-generated step in a sequential chain-reaction clear queue.</summary>
+[SndDataModel("match3.clear_wave")]
+public sealed partial record ClearWave
 {
-    public List<CellPos> Cells { get; set; } = [];
-    public List<ClearWaveTrigger> Triggers { get; set; } = [];
-    public float Duration { get; set; } = Match3Keys.ClearDuration;
-    public int Points { get; set; }
-    public bool ScoreDispatched { get; set; }
+    public ImmutableArray<CellPos> Cells { get; init; } = [];
+    public ImmutableArray<ClearWaveTrigger> Triggers { get; init; } = [];
+    public float Duration { get; init; } = Match3Keys.ClearDuration;
+    public int Points { get; init; }
+    public bool ScoreDispatched { get; init; }
+}
+
+/// <summary>Immutable, source-generated ordered queue of clear waves persisted via SND <c>TypedData</c>.</summary>
+[SndDataModel("match3.clear_wave_list")]
+public sealed partial record ClearWaveList(ImmutableArray<ClearWave> Items)
+{
+    /// <summary>Shared empty clear-wave list.</summary>
+    public static ClearWaveList Empty { get; } = new([]);
 }
 
 /// <summary>Result of evaluating a board state or a player swap.</summary>
@@ -54,19 +65,6 @@ public static class MatchResolver
     public const float NormalWaveDuration = 0.30f;
     public const float SpecialWaveDuration = 0.44f;
     public const float ColorBombWaveDuration = 0.72f;
-
-    private static readonly JsonSerializerOptions _waveJsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
-    };
-
-    /// <summary>Serializes sequential clear waves for Origo SND persistence.</summary>
-    public static string SerializeWaves(IReadOnlyList<ClearWave> waves) =>
-        JsonSerializer.Serialize(waves, _waveJsonOptions);
-
-    /// <summary>Deserializes sequential clear waves from Origo SND data.</summary>
-    public static List<ClearWave> DeserializeWaves(string? json) =>
-        string.IsNullOrWhiteSpace(json) ? [] : (JsonSerializer.Deserialize<List<ClearWave>>(json, _waveJsonOptions) ?? []);
 
     /// <summary>
     ///     Evaluates the board for matches or direct special-tile swap combos.
@@ -281,7 +279,7 @@ public static class MatchResolver
                         if (p != posA && p != posB)
                             allTargets.Add(p);
                     }
-            initialTriggers.Add(new ClearWaveTrigger { X = posA.X, Y = posA.Y, Kind = SpecialKind.ColorBomb, TargetColor = -1, TargetCells = allTargets });
+            initialTriggers.Add(new ClearWaveTrigger { X = posA.X, Y = posA.Y, Kind = SpecialKind.ColorBomb, TargetColor = -1, TargetCells = [.. allTargets] });
             bonusPoints = 500;
             return true;
         }
@@ -320,7 +318,7 @@ public static class MatchResolver
                 Y = bombPos.Y,
                 Kind = SpecialKind.ColorBomb,
                 TargetColor = targetColor,
-                TargetCells = matchingCells
+                TargetCells = [.. matchingCells]
             });
             bonusPoints = partner.Special == SpecialKind.None ? 150 : 300;
             return true;
@@ -410,7 +408,7 @@ public static class MatchResolver
             waves.Add(new ClearWave
             {
                 Cells = [.. wave0Cells],
-                Triggers = initialTriggers,
+                Triggers = [.. initialTriggers],
                 Duration = ComputeWaveDuration(initialTriggers)
             });
         }
@@ -453,7 +451,7 @@ public static class MatchResolver
                         Y = pos.Y,
                         Kind = SpecialKind.ColorBomb,
                         TargetColor = targetColor,
-                        TargetCells = targetCells
+                        TargetCells = [.. targetCells]
                     });
                 }
                 else
@@ -498,8 +496,8 @@ public static class MatchResolver
             {
                 waves.Add(new ClearWave
                 {
-                    Cells = finalizedCells,
-                    Triggers = waveTriggers,
+                    Cells = [.. finalizedCells],
+                    Triggers = [.. waveTriggers],
                     Duration = ComputeWaveDuration(waveTriggers)
                 });
             }
@@ -517,21 +515,21 @@ public static class MatchResolver
 
         var totalWeight = 0;
         foreach (var w in waves)
-            totalWeight += Math.Max(1, w.Cells.Count + w.Triggers.Count * 2);
+            totalWeight += Math.Max(1, w.Cells.Length + w.Triggers.Length * 2);
 
         var remaining = totalPoints;
         for (var i = 0; i < waves.Count; i++)
         {
             if (i == waves.Count - 1)
             {
-                waves[i].Points = Math.Max(1, remaining);
+                waves[i] = waves[i] with { Points = Math.Max(1, remaining) };
             }
             else
             {
-                var weight = Math.Max(1, waves[i].Cells.Count + waves[i].Triggers.Count * 2);
+                var weight = Math.Max(1, waves[i].Cells.Length + waves[i].Triggers.Length * 2);
                 var share = Math.Max(1, (int)MathF.Round(totalPoints * ((float)weight / totalWeight)));
                 share = Math.Min(share, Math.Max(1, remaining - (waves.Count - 1 - i)));
-                waves[i].Points = share;
+                waves[i] = waves[i] with { Points = share };
                 remaining -= share;
             }
         }

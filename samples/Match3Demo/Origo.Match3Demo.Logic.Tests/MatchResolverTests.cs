@@ -185,7 +185,7 @@ public sealed class MatchResolverTests
         Assert.Contains(new CellPos(4, 2), lineHWave.Cells);
 
         var lineVWave = res.OrderedWaves[2];
-        Assert.Equal(2, lineVWave.Triggers.Count);
+        Assert.Equal(2, lineVWave.Triggers.Length);
         Assert.All(lineVWave.Triggers, static t => Assert.Equal(SpecialKind.LineV, t.Kind));
 
         // ColorBomb + normal gem => Wave 0 carries ColorBombWaveDuration & explicit TargetCells
