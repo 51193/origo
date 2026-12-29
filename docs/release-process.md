@@ -27,9 +27,9 @@
   are stamped by `.github/workflows/release.yml` on a **tag-only release
   commit**; the workflow never pushes commits back to `main`.
 
-## 3. Release Artifacts (12 Archives)
+## 3. Release Artifacts (14 Archives)
 
-Each formal or snapshot release publishes 12 verified archive assets (enforced
+Each formal or snapshot release publishes 14 verified archive assets (enforced
 by `scripts/bash/validate-release-artifacts.sh`); loose `.nupkg` files and
 `nuget.config` are bundled inside the framework archives rather than attached
 individually:
@@ -40,8 +40,8 @@ individually:
   `nuget.config`, `README.txt`, and `SHA256SUMS`)
 - 2 documentation snapshot archives (`origo-docs-<ver>.zip`, `.tar.gz`)
 - 2 source archives (`origo-source-<ver>.zip`, `.tar.gz`)
-- 3 playable Evolution Demo archives (Linux, Windows, macOS)
-- 3 playable Match-3 Demo archives (Linux, Windows, macOS)
+- 4 playable Evolution Demo archives (Linux, Windows, macOS, WebAssembly)
+- 4 playable Match-3 Demo archives (Linux, Windows, macOS, WebAssembly)
 
 ## 4. Formal Release Checklist
 
@@ -60,7 +60,7 @@ Before tagging `vx.y.z` from `main`:
 5. Run full `bash scripts/bash/ci.sh` and `bash scripts/bash/lint-commits.sh`.
 6. Push tag `vx.y.z` to `origin` to trigger `.github/workflows/release.yml`
    (use `workflow_dispatch` from `main` only to re-run an existing tag on
-   `origin`), and verify all 12 archive assets and GitHub Release notes.
+   `origin`), and verify all 14 archive assets and GitHub Release notes.
 
 ## 5. Weekly Snapshots
 

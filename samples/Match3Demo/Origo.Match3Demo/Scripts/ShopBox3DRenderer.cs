@@ -877,7 +877,7 @@ public partial class ShopBox3DRenderer : Node
         var sysBb = _entry.Context.State.SystemBlackboard;
         var lang = sysBb.TryGet<string>(Match3Keys.SystemLangKey, out var savedLang) && !string.IsNullOrWhiteSpace(savedLang)
             ? savedLang.ToLowerInvariant()
-            : Match3Loc.LangZh;
+            : Match3Loc.DefaultLanguage;
 
         var offersModel = battle.TryGetData(Match3Keys.BattleShopOffersKey, out var rawOffers) ? rawOffers : ShopOfferList.Empty;
         var weaponsModel = battle.TryGetData(Match3Keys.BattleWeaponsKey, out var rawWeapons) ? rawWeapons : OwnedWeaponList.Empty;

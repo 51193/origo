@@ -42,7 +42,7 @@ The consumer fixtures are not part of `Origo.sln` and contain no `ProjectReferen
 `bash scripts/bash/package-consumer-smoke.sh`:
 
 1. Packs `Origo.Core.Contracts`, `Origo.Core`, `Origo.GodotAdapter`, `Origo.ConsoleBridge`, and `Origo.Testing` into a fresh temporary local feed; the `Origo.Core` package embeds the kernel implementation assembly.
-2. Normalizes the packed `Origo.*` dependency ranges to exact `[x.y.z]` values with `scripts/python/normalize_package_dependencies.py`, then runs `scripts/bash/validate-release-packages.sh` against the same temporary feed; the checks that validator owns are listed under [release pipeline artifacts](../release-process.md#3-release-artifacts-12-archives).
+2. Normalizes the packed `Origo.*` dependency ranges to exact `[x.y.z]` values with `scripts/python/normalize_package_dependencies.py`, then runs `scripts/bash/validate-release-packages.sh` against the same temporary feed; the checks that validator owns are listed under [release pipeline artifacts](../release-process.md#3-release-artifacts-14-archives).
 3. Copies the Core/Adapter fixture to a temporary directory outside the repository, switches consumer restore/build to a run-owned temporary `NUGET_PACKAGES` cache, writes a `nuget.config` with only the local feed and NuGet.org, and runs `dotnet restore`.
 4. Verifies that `project.assets.json` resolves the Core, Adapter, and Contracts packages, and that the consumer sources contain no `<ProjectReference>`.
 5. Builds the Core/Adapter consumer with `-warnaserror`; the kernel runtime assembly must appear in the build output.
@@ -126,7 +126,7 @@ remains tracked follow-up work (#44).
 A formal release attaches the framework package bundle archive
 (`origo-framework-<ver>.zip` and `origo-framework-<ver>.tar.gz`, containing all
 five shell `.nupkg` files, `nuget.config`, `README.txt`, and `SHA256SUMS`; see
-[release pipeline artifacts](../release-process.md#3-release-artifacts-12-archives)).
+[release pipeline artifacts](../release-process.md#3-release-artifacts-14-archives)).
 Download and extract one framework archive into a local folder (verify
 `SHA256SUMS`), then make that folder the package source for your project:
 

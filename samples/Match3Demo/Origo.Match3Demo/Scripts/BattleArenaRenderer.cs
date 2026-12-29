@@ -1609,14 +1609,16 @@ public partial class BattleArenaRenderer : Node
         if (_bossBarLabel is not null && GodotObject.IsInstanceValid(_bossBarLabel))
         {
             var sysBb = _entry.Context.State.SystemBlackboard;
-            var isEn = sysBb.TryGet<string>(Match3Keys.SystemLangKey, out var savedLang)
-                && string.Equals(savedLang, Match3Loc.LangEn, StringComparison.OrdinalIgnoreCase);
-            _bossBarLabel.Text = boss.BossVariant switch
+            var lang = sysBb.TryGet<string>(Match3Keys.SystemLangKey, out var savedLang) && !string.IsNullOrEmpty(savedLang)
+                ? savedLang
+                : Match3Loc.DefaultLanguage;
+            var isEn = string.Equals(lang, Match3Loc.LangEn, StringComparison.OrdinalIgnoreCase);
+            _bossBarLabel.Text = Match3Loc.FormatForPlatform(boss.BossVariant switch
             {
                 1 => isEn ? "✦ OBSIDIAN GARGOYLE OVERLORD ✦" : "✦ 黑曜石像鬼领主 ✦",
                 2 => isEn ? "✦ CRIMSON ARCHBISHOP ✦" : "✦ 猩红大主教 ✦",
                 _ => isEn ? "✦ BLOOD MOON LORD DRACULA ✦" : "✦ 血月领主 · 德古拉 ✦"
-            };
+            });
         }
     }
 

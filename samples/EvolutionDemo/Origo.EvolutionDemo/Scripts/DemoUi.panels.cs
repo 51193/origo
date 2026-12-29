@@ -39,9 +39,12 @@ public partial class DemoUi
         var load = WideButton("Load Game");
         load.Pressed += OpenLoad;
         column.AddChild(load);
-        var quit = WideButton("Quit");
-        quit.Pressed += () => GetTree().Quit();
-        column.AddChild(quit);
+        if (!OS.HasFeature("web"))
+        {
+            var quit = WideButton("Quit");
+            quit.Pressed += () => GetTree().Quit();
+            column.AddChild(quit);
+        }
     }
 
     private void BuildNewGame()

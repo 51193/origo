@@ -76,13 +76,22 @@ remains an isolated capacity/mutation measurement.
 ### Release packages
 
 Each framework release publishes self-contained playable demo archives for
-Linux x86_64, Windows x86_64, and macOS universal:
+Linux x86_64, Windows x86_64, macOS universal, and WebAssembly (itch.io HTML5):
 
 ```text
 origo-evolution-demo-<version>-linux-x86_64.tar.gz
 origo-evolution-demo-<version>-windows-x86_64.zip
 origo-evolution-demo-<version>-macos-universal.zip
+origo-evolution-demo-<version>-web.zip
+origo-match3-demo-<version>-linux-x86_64.tar.gz
+origo-match3-demo-<version>-windows-x86_64.zip
+origo-match3-demo-<version>-macos-universal.zip
+origo-match3-demo-<version>-web.zip
 ```
+
+Desktop archives are exported from the pinned Godot mono version; WebAssembly
+archives are built via `scripts/bash/package-demo-web.sh <evolution|match3> <version> <artifacts-dir>`
+using `2dog` and the `.NET` `wasm-tools` workload (`dotnet workload install wasm-tools`).
 
 The release job exports them from the pinned Godot mono version; packages
 include the Godot runtime and demo assemblies. Before unpacking the mono export

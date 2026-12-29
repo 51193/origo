@@ -7,12 +7,21 @@
         <IsPackable>false</IsPackable>
         <RootNamespace>Origo.Match3Demo</RootNamespace>
         <NoWarn>$(NoWarn);IDE0290;IDE0130;IDE0305;IDE0042;IDE0090;IDE0031</NoWarn>
+        <DefaultItemExcludes>$(DefaultItemExcludes);Origo.Match3Demo.Web/**</DefaultItemExcludes>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(OrigoWebBuild)' == 'true'">
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     </PropertyGroup>
 
     <ItemGroup>
         <ProjectReference Include="..\..\..\Origo.Core\Origo.Core.csproj" />
         <ProjectReference Include="..\..\..\Origo.GodotAdapter\Origo.GodotAdapter.csproj" />
         <ProjectReference Include="..\Origo.Match3Demo.Logic\Origo.Match3Demo.Logic.csproj" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(OrigoWebBuild)' == 'true'">
+        <PackageReference Include="2dog.godotsharp" />
     </ItemGroup>
 
 </Project>

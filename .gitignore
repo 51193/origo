@@ -28,6 +28,7 @@ riderModule.iml
 
 # Build output
 publish/
+samples/*/*/dist/
 
 # Coverlet (local / CI artifact)
 coverage.cobertura.xml

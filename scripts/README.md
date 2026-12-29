@@ -59,7 +59,8 @@ Rules:
 | `verify-release-provenance.sh` | Tag ancestry and release-commit provenance |
 | `validate-release-packages.sh` | Validate the five-package release set, exact ranges, analyzer, and kernel isolation |
 | `package-framework-artifacts.sh` | Bundle the five framework `.nupkg` files, `nuget.config`, and `SHA256SUMS` into `.zip` and `.tar.gz` |
-| `validate-release-artifacts.sh` | Validate the exact 12 release archive asset names before publishing |
+| `package-demo-web.sh` | Build an itch.io-ready WebAssembly `.zip` archive for `evolution` or `match3` demo |
+| `validate-release-artifacts.sh` | Validate the exact 14 release archive asset names before publishing |
 | `validate-release-source.sh` | Validate the release source archive |
 | `work-identity.sh` | Branch/worktree identity validation and creation |
 | `package-consumer-smoke-lib.sh` | Source-only helpers for the package smoke |
