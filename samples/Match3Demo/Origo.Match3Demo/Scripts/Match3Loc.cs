@@ -15,6 +15,12 @@ public static class Match3Loc
     public const string LangZh = "zh";
     public const string LangEn = "en";
 
+    /// <summary>
+    ///     Default UI language: English on WebAssembly (no host CJK system fonts),
+    ///     Simplified Chinese on desktop builds.
+    /// </summary>
+    public static string DefaultLanguage => OS.HasFeature("web") ? LangEn : LangZh;
+
     private static readonly Dictionary<string, (string Zh, string En)> _ui = new(StringComparer.Ordinal)
     {
         ["title"] = ("ORIGO 3D 血月猎魔三消", "ORIGO 3D BLOOD MOON MATCH-3"),
@@ -300,34 +306,42 @@ public static class Match3Loc
     private static SystemFont? _displaySerifFont;
 
     /// <summary>Gets a Gothic CJK-capable serif display font for ceremonial titles, tarot headers, and scrolls.</summary>
-    public static Font GetDisplaySerifFont() => _displaySerifFont ??= new SystemFont
+    public static Font GetDisplaySerifFont()
     {
-        FontNames =
-        [
-            "Noto Serif CJK SC",
-            "Source Han Serif SC",
-            "Songti SC",
-            "SimSun",
-            "Noto Sans CJK SC",
-            "Serif"
-        ]
-    };
+        if (OS.HasFeature("web"))
+            return ThemeDB.FallbackFont;
+
+        return _displaySerifFont ??= new SystemFont
+        {
+            FontNames =
+            [
+                "Noto Serif CJK SC",
+                "Source Han Serif SC",
+                "Songti SC",
+                "SimSun",
+                "Noto Sans CJK SC",
+                "Serif"
+            ]
+        };
+    }
 
     /// <summary>Creates a Godot <see cref="Theme" /> configured with CJK-capable system fonts.</summary>
     public static Theme CreateLocalizedTheme()
     {
-        var font = new SystemFont
-        {
-            FontNames =
-            [
-                "Noto Sans CJK SC",
-                "Microsoft YaHei",
-                "PingFang SC",
-                "WenQuanYi Micro Hei",
-                "Droid Sans Fallback",
-                "Sans-Serif"
-            ]
-        };
+        Font font = OS.HasFeature("web")
+            ? ThemeDB.FallbackFont
+            : new SystemFont
+            {
+                FontNames =
+                [
+                    "Noto Sans CJK SC",
+                    "Microsoft YaHei",
+                    "PingFang SC",
+                    "WenQuanYi Micro Hei",
+                    "Droid Sans Fallback",
+                    "Sans-Serif"
+                ]
+            };
 
         return new Theme
         {

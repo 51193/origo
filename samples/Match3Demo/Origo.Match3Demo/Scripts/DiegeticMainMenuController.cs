@@ -66,7 +66,7 @@ public partial class DiegeticMainMenuController : Node
     private bool _codexOpen;
     private string _renderedCodexKey = string.Empty;
 
-    private string _lang = Match3Loc.LangZh;
+    private string _lang = Match3Loc.DefaultLanguage;
     private int _ascension;
     private int _highestClearedAscension = -1;
     private bool _scrollsExpanded;
@@ -312,7 +312,7 @@ public partial class DiegeticMainMenuController : Node
             (string.Equals(savedLang, Match3Loc.LangEn, StringComparison.OrdinalIgnoreCase) ||
              string.Equals(savedLang, Match3Loc.LangZh, StringComparison.OrdinalIgnoreCase))
             ? savedLang.ToLowerInvariant()
-            : Match3Loc.LangZh;
+            : Match3Loc.DefaultLanguage;
 
         var nextAsc = sysBb.TryGet<int>(Match3Keys.SystemAscensionKey, out var savedAsc)
             ? Match3Balance.ClampAscension(savedAsc)
@@ -1106,6 +1106,8 @@ public partial class DiegeticMainMenuController : Node
                 break;
 
             case "quit":
+                if (OS.HasFeature("web"))
+                    break;
                 _scrollsExpanded = false;
                 Match3AudioManager.Play(Match3Sfx.CandleSnuff, 1.0f);
                 _quitSnuffTimer = 0f;

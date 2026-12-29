@@ -85,7 +85,7 @@ public partial class Match3Hud : CanvasLayer
     private Label _pauseSubLabel = null!;
     private Button _pauseResumeBtn = null!;
     private Button _pauseMenuBtn = null!;
-    private string _lang = Match3Loc.LangZh;
+    private string _lang = Match3Loc.DefaultLanguage;
     private DraftRenderKey? _renderedDraftKey;
     private ShopRenderKey? _renderedShopKey;
 
@@ -189,7 +189,7 @@ public partial class Match3Hud : CanvasLayer
             (string.Equals(savedLang, Match3Loc.LangEn, StringComparison.OrdinalIgnoreCase) ||
              string.Equals(savedLang, Match3Loc.LangZh, StringComparison.OrdinalIgnoreCase))
             ? savedLang.ToLowerInvariant()
-            : Match3Loc.LangZh;
+            : Match3Loc.DefaultLanguage;
 
         if (!string.Equals(nextLang, _lang, StringComparison.Ordinal))
         {
