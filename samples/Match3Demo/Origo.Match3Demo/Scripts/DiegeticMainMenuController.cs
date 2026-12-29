@@ -476,7 +476,7 @@ public partial class DiegeticMainMenuController : Node
         dockRow.AddThemeConstantOverride("separation", 6);
         dockMargin.AddChild(dockRow);
 
-        _ascPrevBtn = new Button { Text = "◀", CustomMinimumSize = new Vector2(32, 26) };
+        _ascPrevBtn = new Button { Text = Match3Loc.FormatForPlatform("◀"), CustomMinimumSize = new Vector2(32, 26) };
         GothicUiTheme.ApplyGhostSecondaryButton(_ascPrevBtn, new Color(0.92f, 0.78f, 0.46f));
         _ascPrevBtn.Pressed += () => StepAscension(-1, wrap: true);
         dockRow.AddChild(_ascPrevBtn);
@@ -496,7 +496,7 @@ public partial class DiegeticMainMenuController : Node
         };
         dockRow.AddChild(_ascCodexBtn);
 
-        _ascNextBtn = new Button { Text = "▶", CustomMinimumSize = new Vector2(32, 26) };
+        _ascNextBtn = new Button { Text = Match3Loc.FormatForPlatform("▶"), CustomMinimumSize = new Vector2(32, 26) };
         GothicUiTheme.ApplyGhostSecondaryButton(_ascNextBtn, new Color(0.92f, 0.78f, 0.46f));
         _ascNextBtn.Pressed += () => StepAscension(1, wrap: true);
         dockRow.AddChild(_ascNextBtn);
@@ -574,7 +574,7 @@ public partial class DiegeticMainMenuController : Node
         titleBand.AddThemeConstantOverride("separation", 14);
         headerBox.AddChild(titleBand);
 
-        var leftFlourish = new Label { Text = "❖ ───" };
+        var leftFlourish = new Label { Text = Match3Loc.FormatForPlatform("❖ ───") };
         leftFlourish.AddThemeFontSizeOverride("font_size", 14);
         leftFlourish.AddThemeColorOverride("font_color", new Color(0.84f, 0.66f, 0.34f, 0.86f));
         titleBand.AddChild(leftFlourish);
@@ -583,7 +583,7 @@ public partial class DiegeticMainMenuController : Node
         GothicUiTheme.StyleGildedTitle(_codexTitleLabel, 25, GothicUiTheme.BrightGold);
         titleBand.AddChild(_codexTitleLabel);
 
-        var rightFlourish = new Label { Text = "─── ❖" };
+        var rightFlourish = new Label { Text = Match3Loc.FormatForPlatform("─── ❖") };
         rightFlourish.AddThemeFontSizeOverride("font_size", 14);
         rightFlourish.AddThemeColorOverride("font_color", new Color(0.84f, 0.66f, 0.34f, 0.86f));
         titleBand.AddChild(rightFlourish);
@@ -672,7 +672,7 @@ public partial class DiegeticMainMenuController : Node
             SizeFlagsVertical = Control.SizeFlags.ExpandFill,
             Color = new Color(0.020f, 0.008f, 0.014f, 0.90f)
         });
-        var spineClasp = new Label { Text = "❖", HorizontalAlignment = HorizontalAlignment.Center };
+        var spineClasp = new Label { Text = Match3Loc.FormatForPlatform("❖"), HorizontalAlignment = HorizontalAlignment.Center };
         spineClasp.AddThemeFontSizeOverride("font_size", 14);
         spineClasp.AddThemeColorOverride("font_color", new Color(0.96f, 0.76f, 0.36f, 0.92f));
         spineCenterVBox.AddChild(spineClasp);
@@ -780,14 +780,14 @@ public partial class DiegeticMainMenuController : Node
         _codexTitleLabel.Text = Match3Loc.Tr(_lang, "menu.codex.title");
         _codexSubLabel.Text = Match3Loc.Tr(_lang, "menu.codex.sub");
         _codexHighestLabel.Text = _highestClearedAscension >= 0
-            ? $"✦ {string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "menu.codex.highest"), _highestClearedAscension)}"
+            ? Match3Loc.FormatForPlatform($"✦ {string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "menu.codex.highest"), _highestClearedAscension)}")
             : Match3Loc.Tr(_lang, "menu.codex.none_cleared");
-        _codexLeftHeader.Text = isEn ? "✦ FOLIO I · RISING ECLIPSE (A00 – A07) ✦" : "✦ 卷一 · 初蚀之誓 (A00 – A07) ✦";
-        _codexRightHeader.Text = isEn ? "✦ FOLIO II · BLOOD MOON APEX (A08 – A15) ✦" : "✦ 卷二 · 血月终章 (A08 – A15) ✦";
-        _codexPrevBtn.Text = isEn ? "◀ Lower Tier" : "◀ 降低蚀度";
+        _codexLeftHeader.Text = Match3Loc.FormatForPlatform(isEn ? "✦ FOLIO I · RISING ECLIPSE (A00 – A07) ✦" : "✦ 卷一 · 初蚀之誓 (A00 – A07) ✦");
+        _codexRightHeader.Text = Match3Loc.FormatForPlatform(isEn ? "✦ FOLIO II · BLOOD MOON APEX (A08 – A15) ✦" : "✦ 卷二 · 血月终章 (A08 – A15) ✦");
+        _codexPrevBtn.Text = Match3Loc.FormatForPlatform(isEn ? "◀ Lower Tier" : "◀ 降低蚀度");
         _codexPrevBtn.Modulate = _ascension <= 0 ? new Color(0.58f, 0.56f, 0.60f, 0.82f) : Colors.White;
         _codexCloseBtn.Text = Match3Loc.Tr(_lang, "menu.codex.close");
-        _codexNextBtn.Text = isEn ? "Raise Tier ▶" : "提升蚀度 ▶";
+        _codexNextBtn.Text = Match3Loc.FormatForPlatform(isEn ? "Raise Tier ▶" : "提升蚀度 ▶");
         _codexNextBtn.Modulate = _ascension >= Match3Keys.MaxAscensionLevel ? new Color(0.58f, 0.56f, 0.60f, 0.82f) : Colors.White;
 
         foreach (var child in _codexLeftCol.GetChildren())
@@ -1096,6 +1096,8 @@ public partial class DiegeticMainMenuController : Node
                 break;
 
             case "language":
+                if (OS.HasFeature("web"))
+                    break;
                 _lang = string.Equals(_lang, Match3Loc.LangZh, StringComparison.Ordinal)
                     ? Match3Loc.LangEn
                     : Match3Loc.LangZh;

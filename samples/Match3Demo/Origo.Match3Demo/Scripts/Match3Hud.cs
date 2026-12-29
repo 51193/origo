@@ -307,7 +307,7 @@ public partial class Match3Hud : CanvasLayer
         _slotsDivider.Visible = _slotsExpanded;
         _slotsBox.Visible = _slotsExpanded;
         _savePanel.OffsetBottom = _slotsExpanded ? 268 : 50;
-        _slotsToggleBtn.Text = $"{Match3Loc.Tr(_lang, "hud.slots")} {(_slotsExpanded ? "▴" : "▾")}";
+        _slotsToggleBtn.Text = Match3Loc.FormatForPlatform($"{Match3Loc.Tr(_lang, "hud.slots")} {(_slotsExpanded ? "▴" : "▾")}");
     }
 
     private void OnToggleMutePressed()
@@ -674,7 +674,7 @@ public partial class Match3Hud : CanvasLayer
         box.AddThemeConstantOverride("separation", 12);
         margin.AddChild(box);
 
-        var crestLbl = new Label { Text = "❖  ✦  ❖", HorizontalAlignment = HorizontalAlignment.Center };
+        var crestLbl = new Label { Text = Match3Loc.FormatForPlatform("❖  ✦  ❖"), HorizontalAlignment = HorizontalAlignment.Center };
         crestLbl.AddThemeFontSizeOverride("font_size", 15);
         crestLbl.AddThemeColorOverride("font_color", new Color(0.86f, 0.64f, 0.32f));
         box.AddChild(crestLbl);
@@ -839,7 +839,7 @@ public partial class Match3Hud : CanvasLayer
     {
         _newRunBtn.Text = Match3Loc.Tr(_lang, "hud.new_run");
         _autoSaveBtn.Text = Match3Loc.Tr(_lang, "hud.auto_save");
-        _slotsToggleBtn.Text = $"{Match3Loc.Tr(_lang, "hud.slots")} {(_slotsExpanded ? "▴" : "▾")}";
+        _slotsToggleBtn.Text = Match3Loc.FormatForPlatform($"{Match3Loc.Tr(_lang, "hud.slots")} {(_slotsExpanded ? "▴" : "▾")}");
         _pauseBtn.Text = Match3Loc.Tr(_lang, "hud.pause");
         _muteBtn.Text = Match3Loc.Tr(_lang, Match3AudioManager.IsMuted ? "hud.sfx_off" : "hud.sfx_on");
         _menuBtn.Text = Match3Loc.Tr(_lang, "hud.menu");
@@ -932,11 +932,11 @@ public partial class Match3Hud : CanvasLayer
         var waveProgressText = string.Equals(_lang, Match3Loc.LangEn, StringComparison.Ordinal)
             ? $"Wave [color=#f2c97d]{stageKills}/{stageQuota}[/color]"
             : $"波次 [color=#f2c97d]{stageKills}/{stageQuota}[/color]";
-        var shieldPips = new string('◆', Math.Clamp(sanctumHp, 0, sanctumMaxHp)) + new string('◇', Math.Max(0, sanctumMaxHp - sanctumHp));
+        var shieldPips = Match3Loc.FormatForPlatform(new string('◆', Math.Clamp(sanctumHp, 0, sanctumMaxHp)) + new string('◇', Math.Max(0, sanctumMaxHp - sanctumHp)));
         _topStatsLabel.Text =
             $"[color=#b5a88e]{Match3Loc.Tr(_lang, "hud.stage")}[/color] [color=#faf0dc][b]{stageStr}[/b][/color]{diffTag}{bossTag}  [color=#6e5838]·[/color]  [color=#b5a88e]{waveProgressText}[/color]   [color=#6e5838]|[/color]   " +
             $"[color={shieldColor}][b][font_size=17]{Match3Loc.Tr(_lang, "hud.sanctum")} {shieldPips}  {sanctumHp}/{sanctumMaxHp}[/font_size][/b][/color]   [color=#6e5838]|[/color]   " +
-            $"[color=#ffe066][b]⚜ {gold}g[/b][/color]   [color=#5c4a32]|[/color]   " +
+            Match3Loc.FormatForPlatform($"[color=#ffe066][b]⚜ {gold}g[/b][/color]") + "   [color=#5c4a32]|[/color]   " +
             $"[color=#9b9284]{Match3Loc.Tr(_lang, "hud.score")} [color=#cfc6b4]{score}[/color]{comboText}[/color]";
 
         if (battle is not null)
@@ -985,7 +985,7 @@ public partial class Match3Hud : CanvasLayer
                         ? "[color=#dc96ff]▲[/color] [color=#f2e8d4]Amethyst · All Burst[/color]"
                         : "[color=#dc96ff]▲[/color] [color=#f2e8d4]紫晶 · 全队爆发[/color]");
                 parts.Add(burstLabel);
-                _synergyBarLabel.Text = string.Join("  [color=#6a5534]|[/color]  ", parts);
+                _synergyBarLabel.Text = Match3Loc.FormatForPlatform(string.Join("  [color=#6a5534]|[/color]  ", parts));
             }
         }
 
@@ -1345,11 +1345,11 @@ public partial class Match3Hud : CanvasLayer
         int rerollCost,
         int freeRerolls)
     {
-        _shopGoldLabel.Text = $"⚜ {gold}g";
+        _shopGoldLabel.Text = Match3Loc.FormatForPlatform($"⚜ {gold}g");
 
         var controlsHint = Match3Loc.Tr(_lang, "shop.controls_hint");
         _shopRewardLabel.Text = reward is not null
-            ? $"{string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "shop.reward"), reward.ClearedStage, reward.BaseBounty, reward.ScoreBonus, reward.NoHitBonus, reward.InterestBonus, reward.TotalEarned)}   ◆   {controlsHint}"
+            ? Match3Loc.FormatForPlatform($"{string.Format(CultureInfo.InvariantCulture, Match3Loc.Tr(_lang, "shop.reward"), reward.ClearedStage, reward.BaseBounty, reward.ScoreBonus, reward.NoHitBonus, reward.InterestBonus, reward.TotalEarned)}   ◆   {controlsHint}")
             : controlsHint;
 
         var weapons = weaponsModel.Items.IsDefault ? [] : weaponsModel.Items;
@@ -1431,9 +1431,9 @@ public partial class Match3Hud : CanvasLayer
             var d = ArsenalCatalog.FindAccessory(aId);
             return d is null ? aId : Match3Loc.TrArsenal(_lang, d.Id, d.Name, d.Description).Name;
         });
-        _shopLoadoutLabel.Text =
+        _shopLoadoutLabel.Text = Match3Loc.FormatForPlatform(
             $"[color=#dccca6][b]{Match3Loc.Tr(_lang, "shop.roster")}：[/b][/color][color=#faf2e0]{string.Join("  |  ", weaponTags)}[/color]" +
-            (accessories.Length > 0 ? $"   [color=#a08452]◆[/color]   [color=#d8ecff][b]{string.Join("、", accTags)}[/b][/color]" : string.Empty);
+            (accessories.Length > 0 ? $"   [color=#a08452]◆[/color]   [color=#d8ecff][b]{string.Join("、", accTags)}[/b][/color]" : string.Empty));
 
         foreach (var child in _shopMercsBox.GetChildren())
             child.QueueFree();
@@ -1450,7 +1450,7 @@ public partial class Match3Hud : CanvasLayer
                 var mDef = ArsenalCatalog.FindMercenary(mState.Id);
                 var mName = mDef is not null ? Match3Loc.TrArsenal(_lang, mDef.Id, mDef.Name, mDef.Description).Name : mState.Id;
                 var wingKey = mState.WingSlot switch { > 0 => "wing.top", < 0 => "wing.bot", _ => "wing.mid" };
-                var stars = new string('★', mState.Star);
+                var stars = Match3Loc.FormatForPlatform(new string('★', mState.Star));
                 var (gemShape, mercAccent) = mState.Id switch
                 {
                     "merc_crossbow" => (0, new Color(0.30f, 0.66f, 1.0f)),
@@ -1516,7 +1516,7 @@ public partial class Match3Hud : CanvasLayer
                     shadowSize: 0));
                 var glyph = new Label
                 {
-                    Text = "❖",
+                    Text = Match3Loc.FormatForPlatform("❖"),
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center
                 };

@@ -280,7 +280,56 @@ public static class Match3Loc
     {
         if (!_ui.TryGetValue(key, out var pair))
             return key;
-        return string.Equals(lang, LangEn, StringComparison.OrdinalIgnoreCase) ? pair.En : pair.Zh;
+        var text = string.Equals(lang, LangEn, StringComparison.OrdinalIgnoreCase) ? pair.En : pair.Zh;
+        return FormatForPlatform(text);
+    }
+
+    /// <summary>
+    ///     Replaces decorative Unicode symbols unsupported by Godot's built-in
+    ///     WebAssembly fallback font with clean ASCII equivalents on Web builds,
+    ///     while leaving desktop builds untouched.
+    /// </summary>
+    public static string FormatForPlatform(string text)
+    {
+        if (string.IsNullOrEmpty(text) || !OS.HasFeature("web"))
+            return text;
+
+        return text
+            .Replace("❖ ", string.Empty, StringComparison.Ordinal)
+            .Replace("❖", "+", StringComparison.Ordinal)
+            .Replace("✦ ", string.Empty, StringComparison.Ordinal)
+            .Replace(" ✦", string.Empty, StringComparison.Ordinal)
+            .Replace("✦", "*", StringComparison.Ordinal)
+            .Replace("◆", "#", StringComparison.Ordinal)
+            .Replace("◇", "-", StringComparison.Ordinal)
+            .Replace("⚜ ", string.Empty, StringComparison.Ordinal)
+            .Replace("⚜", string.Empty, StringComparison.Ordinal)
+            .Replace("♪ ", string.Empty, StringComparison.Ordinal)
+            .Replace("♪", string.Empty, StringComparison.Ordinal)
+            .Replace("✕ ", "X ", StringComparison.Ordinal)
+            .Replace("✕", "X", StringComparison.Ordinal)
+            .Replace("⚡", string.Empty, StringComparison.Ordinal)
+            .Replace("✋", string.Empty, StringComparison.Ordinal)
+            .Replace("⏸ ", "|| ", StringComparison.Ordinal)
+            .Replace("⏸", "||", StringComparison.Ordinal)
+            .Replace("▶ ", "> ", StringComparison.Ordinal)
+            .Replace("▶", ">", StringComparison.Ordinal)
+            .Replace("◀ ", "< ", StringComparison.Ordinal)
+            .Replace("◀", "<", StringComparison.Ordinal)
+            .Replace("▴", "^", StringComparison.Ordinal)
+            .Replace("▾", "v", StringComparison.Ordinal)
+            .Replace("↻ ", string.Empty, StringComparison.Ordinal)
+            .Replace("↻", "R", StringComparison.Ordinal)
+            .Replace("→", "->", StringComparison.Ordinal)
+            .Replace("⇄", "<->", StringComparison.Ordinal)
+            .Replace("★", "*", StringComparison.Ordinal)
+            .Replace("■", "*", StringComparison.Ordinal)
+            .Replace("●", "*", StringComparison.Ordinal)
+            .Replace("⬢", "*", StringComparison.Ordinal)
+            .Replace("▲", "*", StringComparison.Ordinal)
+            .Replace("─", "-", StringComparison.Ordinal)
+            .Replace("：", ": ", StringComparison.Ordinal)
+            .Replace("、", ", ", StringComparison.Ordinal);
     }
 
     /// <summary>Gets localized rarity label.</summary>

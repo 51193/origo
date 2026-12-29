@@ -30,6 +30,10 @@ public partial class Match3TelemetryRecorder : Node
     public override void _Ready()
     {
         var forceEnable = string.Equals(OS.GetEnvironment("ORIGO_MATCH3_TELEMETRY"), "1", StringComparison.Ordinal);
+#if !DEBUG
+        if (!forceEnable)
+            return;
+#endif
         var isSmoke = string.Equals(OS.GetEnvironment("ORIGO_MATCH3_SMOKE"), "1", StringComparison.Ordinal);
         var isVisualAudit = !string.IsNullOrWhiteSpace(OS.GetEnvironment("ORIGO_MATCH3_VISUAL_AUDIT_DIR"));
         var isHeadless = DisplayServer.GetName() == "headless";
