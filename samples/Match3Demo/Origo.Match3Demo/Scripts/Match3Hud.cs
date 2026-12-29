@@ -72,6 +72,7 @@ public partial class Match3Hud : CanvasLayer
     private Label _gameOverSummaryLabel = null!;
     private Button _gameOverRetryBtn = null!;
     private Button _gameOverLoadBtn = null!;
+    private Button _gameOverCopyBtn = null!;
 
     // Campaign Victory overlay (Wave 15 cleared)
     private ColorRect _victoryOverlay = null!;
@@ -80,6 +81,15 @@ public partial class Match3Hud : CanvasLayer
     private Label _victorySummaryLabel = null!;
     private Button _victoryEndlessBtn = null!;
     private Button _victoryReplayBtn = null!;
+    private Button _victoryCopyBtn = null!;
+
+    // Stage 1 non-intrusive onboarding banner
+    private PanelContainer _onboardingPanel = null!;
+    private Label _onboardingLabel = null!;
+    private Button _onboardingDismissBtn = null!;
+    private bool _onboardingDismissed;
+    private string _lastRunReportText = string.Empty;
+    private float _copyFeedbackTimer;
 
     // Mid-battle Pause overlay
     private ColorRect _pauseOverlay = null!;
@@ -149,6 +159,7 @@ public partial class Match3Hud : CanvasLayer
         BuildActiveSkillBar(_inGameGroup);
         BuildMercSynergyBar(_inGameGroup);
         BuildTargetingBanner(_inGameGroup);
+        BuildOnboardingBanner(_inGameGroup);
         BuildShopOverlay(_hudRoot);
         BuildDraftOverlay(_hudRoot);
         BuildGameOverOverlay(_hudRoot);
@@ -739,6 +750,7 @@ public partial class Match3Hud : CanvasLayer
 
         _gameOverRetryBtn = AddButton(buttons, string.Empty, OnNewGamePressed);
         GothicUiTheme.ApplyCrimsonPrimaryButton(_gameOverRetryBtn);
+        _gameOverCopyBtn = AddButton(buttons, string.Empty, OnCopyBuildSummaryPressed);
         _gameOverLoadBtn = AddButton(buttons, string.Empty, OnContinuePressed);
     }
 
@@ -803,7 +815,71 @@ public partial class Match3Hud : CanvasLayer
 
         _victoryEndlessBtn = AddButton(buttons, string.Empty, OnEnterEndlessPressed);
         GothicUiTheme.ApplyCrimsonPrimaryButton(_victoryEndlessBtn);
+        _victoryCopyBtn = AddButton(buttons, string.Empty, OnCopyBuildSummaryPressed);
         _victoryReplayBtn = AddButton(buttons, string.Empty, OnNewGamePressed);
+    }
+
+    private void BuildOnboardingBanner(Control root)
+    {
+        _onboardingPanel = new PanelContainer
+        {
+            Name = "OnboardingBanner",
+            Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Stop
+        };
+        _onboardingPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop);
+        _onboardingPanel.OffsetLeft = -360;
+        _onboardingPanel.OffsetRight = 360;
+        _onboardingPanel.OffsetTop = 58;
+        _onboardingPanel.OffsetBottom = 94;
+        _onboardingPanel.AddThemeStyleboxOverride("panel", GothicUiTheme.CreatePanelBox(
+            new Color(0.07f, 0.055f, 0.11f, 0.92f),
+            GothicUiTheme.BurnishedGold,
+            borderWidth: 2,
+            cornerRadius: 4,
+            shadowSize: 10));
+        root.AddChild(_onboardingPanel);
+
+        var margin = new MarginContainer();
+        margin.AddThemeConstantOverride("margin_left", 14);
+        margin.AddThemeConstantOverride("margin_right", 10);
+        margin.AddThemeConstantOverride("margin_top", 5);
+        margin.AddThemeConstantOverride("margin_bottom", 5);
+        _onboardingPanel.AddChild(margin);
+
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 10);
+        margin.AddChild(row);
+
+        _onboardingLabel = new Label
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        _onboardingLabel.AddThemeFontSizeOverride("font_size", 13);
+        _onboardingLabel.AddThemeColorOverride("font_color", GothicUiTheme.BrightGold);
+        row.AddChild(_onboardingLabel);
+
+        _onboardingDismissBtn = AddToolbarButton(row, string.Empty, OnDismissOnboardingPressed);
+    }
+
+    private void OnDismissOnboardingPressed()
+    {
+        Match3AudioManager.Play(Match3Sfx.UiClick);
+        _onboardingDismissed = true;
+        _onboardingPanel.Visible = false;
+        _entry.Context.State.SystemBlackboard.SetValue(Match3Keys.SystemOnboardingDismissedKey, true);
+    }
+
+    private void OnCopyBuildSummaryPressed()
+    {
+        Match3AudioManager.Play(Match3Sfx.UiClick);
+        if (!string.IsNullOrEmpty(_lastRunReportText))
+            DisplayServer.ClipboardSet(_lastRunReportText);
+        _copyFeedbackTimer = 1.6f;
+        var copied = Match3Loc.Tr(_lang, "summary.copied");
+        _gameOverCopyBtn.Text = copied;
+        _victoryCopyBtn.Text = copied;
     }
 
     private void BuildPauseOverlay(Control root)
@@ -894,6 +970,9 @@ public partial class Match3Hud : CanvasLayer
         _gameOverSubLabel.Text = Match3Loc.Tr(_lang, "gameover.sub");
         _gameOverRetryBtn.Text = Match3Loc.Tr(_lang, "gameover.retry");
         _gameOverLoadBtn.Text = Match3Loc.Tr(_lang, "gameover.load");
+        _gameOverCopyBtn.Text = Match3Loc.Tr(_lang, "summary.copy");
+        _victoryCopyBtn.Text = Match3Loc.Tr(_lang, "summary.copy");
+        _onboardingDismissBtn.Text = Match3Loc.Tr(_lang, "onboard.dismiss");
         _victoryTitleLabel.Text = Match3Loc.Tr(_lang, "victory.title");
         _victorySubLabel.Text = Match3Loc.Tr(_lang, "victory.sub");
         _victoryEndlessBtn.Text = Match3Loc.Tr(_lang, "victory.endless");
@@ -1122,28 +1201,99 @@ public partial class Match3Hud : CanvasLayer
             RebuildActiveSkillBar(skills, autoCast);
         }
 
-        _gameOverOverlay.Visible = gameOver;
-        if (gameOver)
+        if (_copyFeedbackTimer > 0f)
         {
-            _gameOverSummaryLabel.Text = string.Format(
-                CultureInfo.InvariantCulture,
-                Match3Loc.Tr(_lang, "gameover.summary"),
-                score, kills, stage, ownedCount, bestCombo);
+            _copyFeedbackTimer = MathF.Max(0f, _copyFeedbackTimer - (float)GetProcessDeltaTime());
+            if (_copyFeedbackTimer <= 0f)
+            {
+                var copyLabel = Match3Loc.Tr(_lang, "summary.copy");
+                _gameOverCopyBtn.Text = copyLabel;
+                _victoryCopyBtn.Text = copyLabel;
+            }
         }
 
-        _victoryOverlay.Visible = !gameOver && victory;
-        if (victory)
+        if (!_onboardingDismissed
+            && _entry.Context.State.SystemBlackboard.TryGet<bool>(Match3Keys.SystemOnboardingDismissedKey, out var dismissed)
+            && dismissed)
         {
-            _victorySummaryLabel.Text = string.Format(
-                CultureInfo.InvariantCulture,
-                Match3Loc.Tr(_lang, "gameover.summary"),
-                score, kills, stage, ownedCount, bestCombo);
+            _onboardingDismissed = true;
+        }
+
+        var moves = EntityDataReader.ReadInt(board, Match3Keys.BoardMoves);
+        var showOnboarding = !_onboardingDismissed
+            && stage == 1
+            && moves < 5
+            && !gameOver
+            && !victory
+            && !paused
+            && !_draftOverlay.Visible
+            && !shopOpen
+            && menuPose < 0.08f;
+        _onboardingPanel.Visible = showOnboarding;
+        if (showOnboarding)
+        {
+            var tipKey = moves == 0 ? "onboard.step1" : moves < 3 ? "onboard.step2" : "onboard.step3";
+            _onboardingLabel.Text = Match3Loc.Tr(_lang, tipKey);
+        }
+
+        _gameOverOverlay.Visible = gameOver;
+        _victoryOverlay.Visible = !gameOver && victory;
+        if (gameOver || victory)
+        {
+            var summary = BuildRunSummary(battle, score, kills, stage, ownedCount, bestCombo, victory && !gameOver);
+            if (gameOver)
+                _gameOverSummaryLabel.Text = summary;
+            else
+                _victorySummaryLabel.Text = summary;
         }
 
         var canPause = !gameOver && !victory && !_draftOverlay.Visible && !shopOpen && menuPose < 0.08f;
         _pauseBtn.Disabled = !canPause;
         _pauseBtn.Text = Match3Loc.Tr(_lang, paused ? "hud.resume" : "hud.pause");
         _pauseOverlay.Visible = paused && canPause;
+    }
+
+    private string BuildRunSummary(
+        Origo.Core.Abstractions.Entity.ISndEntity? battle,
+        int score,
+        int kills,
+        int stage,
+        int ownedCount,
+        int bestCombo,
+        bool isVictory)
+    {
+        var baseSummary = string.Format(
+            CultureInfo.InvariantCulture,
+            Match3Loc.Tr(_lang, "gameover.summary"),
+            score, kills, stage, ownedCount, bestCombo);
+
+        var ascension = battle is not null ? EntityDataReader.ReadInt(battle, Match3Keys.BattleAscension) : 0;
+        var weapons = battle is not null
+            && battle.TryGetData(Match3Keys.BattleWeaponsKey, out var wList)
+            && !wList.Items.IsDefault
+            ? wList.Items
+            : [];
+        var weaponText = weapons.Length == 0
+            ? Match3Loc.Tr(_lang, "summary.augments_none")
+            : string.Join(", ", weapons.Select(w =>
+            {
+                var def = ArsenalCatalog.FindWeapon(w.Id);
+                var name = def is not null
+                    ? Match3Loc.TrArsenal(_lang, def.Id, w.Evolved ? def.EvolvedName : def.Name, def.Description, w.Evolved).Name
+                    : w.Id;
+                return w.Evolved ? $"*{name}*" : $"{name} Lv.{w.Level}";
+            }));
+
+        var fullSummary = Match3Loc.FormatForPlatform(
+            $"{baseSummary}\nA{ascension} · {Match3Loc.Tr(_lang, "summary.weapons")}: {weaponText}");
+
+        var outcome = isVictory ? "VICTORY" : "DEFEAT";
+        _lastRunReportText =
+            $"[Origo 3D Blood Moon Match-3 | {outcome} | A{ascension}]\n" +
+            $"Stage {stage} | Score {score} | Kills {kills} | Best Combo x{bestCombo} | Augments {ownedCount}\n" +
+            $"Weapons: {weaponText}";
+
+        return fullSummary;
     }
 
     private void RebuildDraftCards(IReadOnlyList<string> choiceIds, List<int> slotRerolls, bool isSharedRerollMode, int sharedRerollsLeft)
