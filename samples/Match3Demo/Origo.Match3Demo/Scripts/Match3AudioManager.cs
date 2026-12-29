@@ -53,12 +53,34 @@ public partial class Match3AudioManager : Node
     private readonly Dictionary<Match3Sfx, double> _lastPlayedTime = [];
     private readonly Dictionary<Match3Sfx, int> _variantCursor = [];
     private readonly AudioStreamPlayer[] _pool = new AudioStreamPlayer[_poolSize];
+    private AudioStreamPlayer? _bgmPlayer;
     private int _nextStealChannel;
     private int _comboVariantCursor;
     private double _lastComboTime;
+    private static bool _isMuted;
+    private static bool _isBgmMuted;
 
-    /// <summary>Whether all game sound effects are currently muted.</summary>
-    public static bool IsMuted { get; set; }
+    /// <summary>Whether all game audio (SFX + BGM) is currently muted.</summary>
+    public static bool IsMuted
+    {
+        get => _isMuted;
+        set
+        {
+            _isMuted = value;
+            SyncBgmPlayback();
+        }
+    }
+
+    /// <summary>Whether the procedural ambient BGM loop is independently muted.</summary>
+    public static bool IsBgmMuted
+    {
+        get => _isBgmMuted;
+        set
+        {
+            _isBgmMuted = value;
+            SyncBgmPlayback();
+        }
+    }
 
     /// <inheritdoc />
     public override void _Ready()
@@ -76,7 +98,26 @@ public partial class Match3AudioManager : Node
             _pool[i] = p;
         }
 
+        var bgmStream = MakeLoopingAmbientWav(Match3SoundSynth.SynthGothicAmbientLoop());
+        _bgmPlayer = new AudioStreamPlayer
+        {
+            Name = "GothicBgmLoop",
+            Stream = bgmStream,
+            VolumeDb = -16.5f
+        };
+        AddChild(_bgmPlayer);
+
         BuildSoundBank();
+        if (!OS.HasFeature("web"))
+            SyncBgmPlayback();
+    }
+
+    /// <inheritdoc />
+    public override void _Input(InputEvent @event)
+    {
+        // On WebAssembly, browsers block audio until the first user gesture; start BGM smoothly on first click/key.
+        if (@event is InputEventMouseButton { Pressed: true } or InputEventKey { Pressed: true })
+            SyncBgmPlayback();
     }
 
     /// <inheritdoc />
@@ -84,6 +125,7 @@ public partial class Match3AudioManager : Node
     {
         if (ReferenceEquals(_instance, this))
             _instance = null;
+        _bgmPlayer = null;
         _bank.Clear();
         Array.Clear(_comboTiers);
     }
@@ -93,6 +135,7 @@ public partial class Match3AudioManager : Node
     {
         if (IsMuted || _instance is null || !GodotObject.IsInstanceValid(_instance))
             return;
+        SyncBgmPlayback();
         _instance.PlayInternal(sfx, pitchScale);
     }
 
@@ -104,7 +147,25 @@ public partial class Match3AudioManager : Node
     {
         if (IsMuted || _instance is null || !GodotObject.IsInstanceValid(_instance))
             return;
+        SyncBgmPlayback();
         _instance.PlayMatchComboInternal(combo, clearedCount);
+    }
+
+    private static void SyncBgmPlayback()
+    {
+        var player = _instance?._bgmPlayer;
+        if (player is null || !GodotObject.IsInstanceValid(player))
+            return;
+
+        if (_isMuted || _isBgmMuted)
+        {
+            if (player.Playing)
+                player.Stop();
+        }
+        else if (!player.Playing)
+        {
+            player.Play();
+        }
     }
 
     private void PlayInternal(Match3Sfx sfx, float pitchScale)
@@ -256,6 +317,17 @@ public partial class Match3AudioManager : Node
         Format = AudioStreamWav.FormatEnum.Format16Bits,
         MixRate = Match3SoundSynth.SampleRate,
         Stereo = true,
+        Data = pcm
+    };
+
+    private static AudioStreamWav MakeLoopingAmbientWav(byte[] pcm) => new()
+    {
+        Format = AudioStreamWav.FormatEnum.Format16Bits,
+        MixRate = Match3SoundSynth.AmbientSampleRate,
+        Stereo = true,
+        LoopMode = AudioStreamWav.LoopModeEnum.Forward,
+        LoopBegin = 0,
+        LoopEnd = pcm.Length / 4,
         Data = pcm
     };
 

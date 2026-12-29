@@ -36,6 +36,8 @@ public partial class Match3Hud : CanvasLayer
     private Button _slotsToggleBtn = null!;
     private Button _pauseBtn = null!;
     private Button _muteBtn = null!;
+    private Button _fullscreenBtn = null!;
+    private Button _pauseBgmBtn = null!;
     private Button _menuBtn = null!;
     private PanelContainer _savePanel = null!;
     private Control _slotsDivider = null!;
@@ -284,9 +286,10 @@ public partial class Match3Hud : CanvasLayer
         actionRow.AddThemeConstantOverride("separation", 5);
         box.AddChild(actionRow);
 
-        // Sleek 3-button commercial utility strip (Archives | Audio | Pause) — New Run, Quick Save & Main Menu live safely inside the dropdown & Pause Menu!
+        // Sleek 4-button commercial utility strip (Archives | Audio | Fullscreen | Pause) — New Run, Quick Save & Main Menu live safely inside the dropdown & Pause Menu!
         _slotsToggleBtn = AddToolbarButton(actionRow, string.Empty, OnToggleSlotsPressed);
         _muteBtn = AddToolbarButton(actionRow, string.Empty, OnToggleMutePressed);
+        _fullscreenBtn = AddToolbarButton(actionRow, string.Empty, OnToggleFullscreenPressed);
         _pauseBtn = AddToolbarButton(actionRow, string.Empty, OnTogglePausePressed);
 
         _slotsDivider = new HSeparator { Visible = false };
@@ -316,6 +319,37 @@ public partial class Match3Hud : CanvasLayer
         _muteBtn.Text = Match3Loc.Tr(_lang, Match3AudioManager.IsMuted ? "hud.sfx_off" : "hud.sfx_on");
         if (!Match3AudioManager.IsMuted)
             Match3AudioManager.Play(Match3Sfx.UiClick);
+    }
+
+    private void OnToggleFullscreenPressed()
+    {
+        Match3AudioManager.Play(Match3Sfx.UiClick);
+        var isFull = DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Fullscreen;
+        DisplayServer.WindowSetMode(isFull ? DisplayServer.WindowMode.Windowed : DisplayServer.WindowMode.Fullscreen);
+        RefreshFullscreenButtonLabel();
+    }
+
+    private void OnToggleBgmPressed()
+    {
+        Match3AudioManager.IsBgmMuted = !Match3AudioManager.IsBgmMuted;
+        _pauseBgmBtn.Text = Match3Loc.Tr(_lang, Match3AudioManager.IsBgmMuted ? "pause.bgm_off" : "pause.bgm_on");
+        Match3AudioManager.Play(Match3Sfx.UiClick);
+    }
+
+    private void RefreshFullscreenButtonLabel()
+    {
+        var isFull = DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Fullscreen;
+        _fullscreenBtn.Text = Match3Loc.Tr(_lang, isFull ? "hud.windowed" : "hud.fullscreen");
+    }
+
+    /// <inheritdoc />
+    public override void _UnhandledKeyInput(InputEvent @event)
+    {
+        if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.F11 })
+        {
+            OnToggleFullscreenPressed();
+            GetViewport().SetInputAsHandled();
+        }
     }
 
     private void BuildActiveSkillBar(Control root)
@@ -830,6 +864,7 @@ public partial class Match3Hud : CanvasLayer
 
         _pauseResumeBtn = AddButton(buttons, string.Empty, OnTogglePausePressed);
         GothicUiTheme.ApplyCrimsonPrimaryButton(_pauseResumeBtn);
+        _pauseBgmBtn = AddButton(buttons, string.Empty, OnToggleBgmPressed);
         _newRunBtn = AddButton(buttons, string.Empty, OnNewGamePressed);
         _pauseMenuBtn = AddButton(buttons, string.Empty, OnReturnToMenuPressed);
         _menuBtn = _pauseMenuBtn;
@@ -842,6 +877,8 @@ public partial class Match3Hud : CanvasLayer
         _slotsToggleBtn.Text = Match3Loc.FormatForPlatform($"{Match3Loc.Tr(_lang, "hud.slots")} {(_slotsExpanded ? "▴" : "▾")}");
         _pauseBtn.Text = Match3Loc.Tr(_lang, "hud.pause");
         _muteBtn.Text = Match3Loc.Tr(_lang, Match3AudioManager.IsMuted ? "hud.sfx_off" : "hud.sfx_on");
+        _pauseBgmBtn.Text = Match3Loc.Tr(_lang, Match3AudioManager.IsBgmMuted ? "pause.bgm_off" : "pause.bgm_on");
+        RefreshFullscreenButtonLabel();
         _menuBtn.Text = Match3Loc.Tr(_lang, "hud.menu");
 
         _pauseTitleLabel.Text = Match3Loc.Tr(_lang, "pause.title");

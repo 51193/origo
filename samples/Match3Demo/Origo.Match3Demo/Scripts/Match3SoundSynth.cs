@@ -12,6 +12,102 @@ namespace Origo.Match3Demo;
 internal static class Match3SoundSynth
 {
     public const int SampleRate = 44100;
+    public const int AmbientSampleRate = 22050;
+
+    /// <summary>
+    ///     Synthesizes a seamless 16-second stereo dark-Gothic organ/pad ambient loop
+    ///     (Dm -> Bb -> Gm -> A7 at 22.05 kHz) with zero external audio assets.
+    ///     Uses integer-cycle phase-locked harmonics so the loop boundary is click-free.
+    /// </summary>
+    public static byte[] SynthGothicAmbientLoop()
+    {
+        const float durationSec = 16f;
+        var frames = (int)(AmbientSampleRate * durationSec);
+        var left = new float[frames];
+        var right = new float[frames];
+
+        // Four 4-second Gothic dark-minor chords: Dm, Bb, Gm, A7 (root + fifth + minor/major 3rd + octave drone)
+        ReadOnlySpan<(float Root, float Third, float Fifth)> chords =
+        [
+            (73.42f, 87.31f, 110.00f),  // D2, F2, A2
+            (58.27f, 73.42f, 87.31f),   // Bb1, D2, F2
+            (98.00f, 116.54f, 146.83f), // G2, Bb2, D3
+            (55.00f, 69.30f, 82.41f)    // A1, C#2, E2
+        ];
+
+        // Snap continuous drone frequencies to exact integer cycles over 16s for seamless looping.
+        static float SnapCycle(float hz) => MathF.Round(hz * durationSec) / durationSec;
+        var droneD1 = SnapCycle(36.71f);
+        var droneA1 = SnapCycle(55.00f);
+        var lfoRate = SnapCycle(0.125f); // 2 smooth swell cycles per 16s
+
+        for (var i = 0; i < frames; i++)
+        {
+            var t = i / (float)AmbientSampleRate;
+            var swell = 0.78f + 0.22f * MathF.Sin(MathF.Tau * lfoRate * t);
+
+            // Deep cathedral sub-drone (continuous across chord changes)
+            var drone = 0.24f * MathF.Sin(MathF.Tau * droneD1 * t)
+                + 0.14f * MathF.Sin(MathF.Tau * droneD1 * 2f * t + 0.4f)
+                + 0.12f * MathF.Sin(MathF.Tau * droneA1 * t);
+
+            // Smoothly crossfaded 4-second organ pad chords
+            var chordPos = t / 4f;
+            var idx = (int)chordPos % chords.Length;
+            var localT = chordPos - MathF.Floor(chordPos);
+            var env = MathF.Sin(MathF.PI * localT);
+            env = MathF.Pow(MathF.Max(0f, env), 0.65f);
+
+            var (r, th, fi) = chords[idx];
+            var padL = 0.18f * MathF.Sin(MathF.Tau * r * 2f * t)
+                + 0.11f * MathF.Sin(MathF.Tau * th * 2f * t + 0.2f)
+                + 0.13f * MathF.Sin(MathF.Tau * fi * 2f * t + 0.5f)
+                + 0.05f * MathF.Sin(MathF.Tau * r * 4f * t);
+            var padR = 0.18f * MathF.Sin(MathF.Tau * (r * 2f + 0.25f) * t + 0.3f)
+                + 0.11f * MathF.Sin(MathF.Tau * (th * 2f - 0.18f) * t + 0.9f)
+                + 0.13f * MathF.Sin(MathF.Tau * (fi * 2f + 0.22f) * t + 1.2f)
+                + 0.05f * MathF.Sin(MathF.Tau * (r * 4f - 0.30f) * t);
+
+            // Subtle distant silver bell chime at the start of bar 1 and bar 3
+            var bell = 0f;
+            var barT = t % 8f;
+            if (barT < 3.5f)
+            {
+                var bellFreq = t < 8f ? 587.33f : 440.00f; // D5 then A4
+                var bEnv = MathF.Exp(-barT * 1.45f) * MathF.Min(1f, barT / 0.03f);
+                bell = 0.055f * bEnv * (MathF.Sin(MathF.Tau * bellFreq * barT)
+                    + 0.35f * MathF.Sin(MathF.Tau * bellFreq * 2.004f * barT));
+            }
+
+            left[i] = MathF.Tanh((drone + padL * env + bell * 0.85f) * swell * 0.85f);
+            right[i] = MathF.Tanh((drone + padR * env + bell * 1.15f) * swell * 0.85f);
+        }
+
+        // Gentle 1-pole low-pass for warm cathedral acoustics
+        float lpL = 0f, lpR = 0f;
+        const float alpha = 0.16f;
+        for (var i = 0; i < frames; i++)
+        {
+            lpL += alpha * (left[i] - lpL);
+            lpR += alpha * (right[i] - lpR);
+            left[i] = lpL;
+            right[i] = lpR;
+        }
+
+        var pcm = new byte[frames * 4];
+        for (var i = 0; i < frames; i++)
+        {
+            var sL = (short)Math.Clamp(left[i] * 30000f, short.MinValue, short.MaxValue);
+            var sR = (short)Math.Clamp(right[i] * 30000f, short.MinValue, short.MaxValue);
+            var o = i * 4;
+            pcm[o] = (byte)(sL & 0xFF);
+            pcm[o + 1] = (byte)((sL >> 8) & 0xFF);
+            pcm[o + 2] = (byte)(sR & 0xFF);
+            pcm[o + 3] = (byte)((sR >> 8) & 0xFF);
+        }
+
+        return pcm;
+    }
 
     // Battlefield-inspired silver-steel / crystal confirmation ping pitches for Combo 1..8+
     // Sits in the hyper-addictive 1865Hz -> 3729Hz metallic sweet spot (never toy-xylophone!).
