@@ -12,12 +12,21 @@
           repository format gate stays focused on correctness.
         -->
         <NoWarn>$(NoWarn);IDE0290;IDE0130;IDE0305;IDE0042;IDE0090;IDE0031</NoWarn>
+        <DefaultItemExcludes>$(DefaultItemExcludes);Origo.EvolutionDemo.Web/**</DefaultItemExcludes>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(OrigoWebBuild)' == 'true'">
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     </PropertyGroup>
 
     <ItemGroup>
         <ProjectReference Include="..\..\..\Origo.Core\Origo.Core.csproj"/>
         <ProjectReference Include="..\..\..\Origo.GodotAdapter\Origo.GodotAdapter.csproj"/>
         <ProjectReference Include="..\Origo.EvolutionDemo.Logic\Origo.EvolutionDemo.Logic.csproj"/>
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(OrigoWebBuild)' == 'true'">
+        <PackageReference Include="2dog.godotsharp"/>
     </ItemGroup>
 
 </Project>

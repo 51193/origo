@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <!-- Browser (WebAssembly) host powered by 2dog. Publish via:
+         bash scripts/bash/package-demo-web.sh evolution <version> <artifacts-dir> -->
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <RuntimeIdentifier>browser-wasm</RuntimeIdentifier>
+        <WasmEnableThreads>false</WasmEnableThreads>
+        <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <IsPackable>false</IsPackable>
+        <RootNamespace>Origo.EvolutionDemo.Web</RootNamespace>
+        <GodotProjectDir>..</GodotProjectDir>
+        <WasmAppDir>$(MSBuildProjectDirectory)/../dist/$(MSBuildProjectName)</WasmAppDir>
+        <!-- Publish-only WASM host: suppress trim/analyzer noise from generated shims. -->
+        <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="2dog.engine" />
+        <PackageReference Include="2dog.browser-wasm" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="../Origo.EvolutionDemo.csproj" AdditionalProperties="OrigoWebBuild=true" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <TrimmerRootAssembly Include="Origo.EvolutionDemo" />
+        <TrimmerRootAssembly Include="Origo.EvolutionDemo.Logic" />
+        <TrimmerRootAssembly Include="Origo.GodotAdapter" />
+        <TrimmerRootAssembly Include="Origo.Core" />
+        <TrimmerRootAssembly Include="Origo.Core.Kernel" />
+        <TrimmerRootAssembly Include="$(TargetName)" />
+    </ItemGroup>
+
+    <Target Name="DeepClean" AfterTargets="Clean">
+        <RemoveDir Directories="$(WasmAppDir)" />
+    </Target>
+</Project>
