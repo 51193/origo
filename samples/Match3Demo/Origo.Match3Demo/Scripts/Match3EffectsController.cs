@@ -455,6 +455,37 @@ public partial class Match3EffectsController : Node
                 stage.AddChild(_boardSparkleLight);
             }
         }
+
+        ApplyCompatibilityLightingProfile();
+    }
+
+    private void ApplyCompatibilityLightingProfile()
+    {
+        if (!string.Equals(RenderingServer.GetCurrentRenderingMethod(), "gl_compatibility", StringComparison.Ordinal))
+            return;
+
+        // Under WebGL 2 / gl_compatibility, reduce secondary shadow casters to keep
+        // frame times smooth while preserving primary moonlight/hearth mood.
+        if (_studyRig is not null)
+        {
+            foreach (var sconce in _studyRig.SconceLights)
+            {
+                if (GodotObject.IsInstanceValid(sconce))
+                    sconce.ShadowEnabled = false;
+            }
+        }
+
+        foreach (var spot in _shopGallerySpots)
+        {
+            if (GodotObject.IsInstanceValid(spot))
+                spot.ShadowEnabled = false;
+        }
+
+        if (_deskCandleLight is not null && GodotObject.IsInstanceValid(_deskCandleLight))
+            _deskCandleLight.ShadowEnabled = false;
+
+        if (_worldEnvironment?.Environment is { } env && env.AmbientLightEnergy < 0.36f)
+            env.AmbientLightEnergy = 0.36f;
     }
 
     private void UpdateMenuTransitionAndShroud(Node3D stage, bool started, float dt)
