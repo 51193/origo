@@ -216,6 +216,7 @@ public static class Match3Keys
     // System blackboard keys (persisted across all saves)
     public const string SystemLangKey = "match3.lang";
     public const string SystemAscensionKey = "match3.ascension";
+    public const string SystemOnboardingDismissedKey = "match3.onboarding_dismissed";
     public const string SystemHighestClearedAscensionKey = "match3.highest_cleared_ascension";
 
     // Animation durations (seconds)
