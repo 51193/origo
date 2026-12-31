@@ -8,7 +8,7 @@ the kernel owns deterministic frame orchestration, sessions, strict
 persistence, and console observability.
 
 The [Evolution Demo](../../samples/EvolutionDemo/Origo.EvolutionDemo/README.md) and
-[Match-3 Demo](../../samples/Match3Demo/Origo.Match3Demo/README.md) are the
+external [Crimson Reliquary](https://github.com/51193/crimson-reliquary) game are the
 playable reference consumers; their runtime needs are confirmed against this list,
 including multi-session box swaps, mid-cascade Save/Load, per-box profiles, the
 continue lifecycle, and save metadata.

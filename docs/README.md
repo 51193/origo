@@ -14,7 +14,7 @@ sessions, persistence, and runtime observability.
 | Using an AI agent | [Agent Workflow](../AGENTS.md), [Agent Reference](usage/agent-reference.md), and the [generated contract API](generated/contract-api.md) |
 | Maintaining the framework | [Contributing](../CONTRIBUTING.md), [META](META.md), [Release Process](release-process.md), and [Review Process](review-process.md) |
 | Running playable sample demos | [Samples](../samples/README.md) (Evolution Demo & Match-3 Demo) |
-| Reading sample design/playtest docs | [Evolution Demo docs](../samples/EvolutionDemo/Origo.EvolutionDemo/Docs/README.md) · [Match-3 Demo docs](../samples/Match3Demo/Origo.Match3Demo/Docs/README.md) |
+| Reading sample design/playtest docs | [Evolution Demo docs](../samples/EvolutionDemo/Origo.EvolutionDemo/Docs/README.md) · [Crimson Reliquary (external showcase)](https://github.com/51193/crimson-reliquary) |
 | Looking for a specific module | [Project Module Index](#project-module-index) |
 
 Runnable sample demos (Evolution Demo with local analysis tools, and Match-3

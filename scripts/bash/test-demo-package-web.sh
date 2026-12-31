@@ -69,13 +69,11 @@ assert_web_project_prerequisites() {
 }
 
 assert_web_project_prerequisites "samples/EvolutionDemo/Origo.EvolutionDemo" "Origo.EvolutionDemo"
-assert_web_project_prerequisites "samples/Match3Demo/Origo.Match3Demo" "Origo.Match3Demo"
 
 FAKE_ROOT="$FIXTURE/repo"
 mkdir -p \
     "$FAKE_ROOT/scripts/bash" \
-    "$FAKE_ROOT/samples/EvolutionDemo/Origo.EvolutionDemo/Origo.EvolutionDemo.Web" \
-    "$FAKE_ROOT/samples/Match3Demo/Origo.Match3Demo/Origo.Match3Demo.Web"
+    "$FAKE_ROOT/samples/EvolutionDemo/Origo.EvolutionDemo/Origo.EvolutionDemo.Web"
 cp "$ROOT/scripts/bash/package-demo-web.sh" "$FAKE_ROOT/scripts/bash/package-demo-web.sh"
 printf '#!/usr/bin/env bash\n' > "$FAKE_ROOT/scripts/bash/dotnet-env.sh"
 cat > "$FAKE_ROOT/scripts/bash/download-godot.sh" <<EOF
@@ -84,14 +82,10 @@ printf '%s\n' "$FAKE_ROOT/godot"
 EOF
 chmod +x "$FAKE_ROOT/scripts/bash/download-godot.sh"
 printf '<Project />\n' > "$FAKE_ROOT/samples/EvolutionDemo/Origo.EvolutionDemo/Origo.EvolutionDemo.Web/Origo.EvolutionDemo.Web.csproj"
-printf '<Project />\n' > "$FAKE_ROOT/samples/Match3Demo/Origo.Match3Demo/Origo.Match3Demo.Web/Origo.Match3Demo.Web.csproj"
 
-for demo in evolution match3; do
-    if [[ "$demo" == "evolution" ]]; then
-        asm_prefix="Origo.EvolutionDemo"
-    else
-        asm_prefix="Origo.Match3Demo"
-    fi
+demo="evolution"
+asm_prefix="Origo.EvolutionDemo"
+{
 
     artifacts="$FAKE_ROOT/artifacts-${demo}"
     ( cd "$FAKE_ROOT" && PATH="$BIN" bash "$FAKE_ROOT/scripts/bash/package-demo-web.sh" "$demo" "$VERSION" "./artifacts-${demo}" >/dev/null )
@@ -107,14 +101,14 @@ for demo in evolution match3; do
     if grep -E '\.(br|gz)$' <<<"$listing" >/dev/null; then
         FAIL "${demo}: web zip must exclude .br/.gz precompressed siblings"
     fi
-done
+}
 
 set +e
-bad_out="$( cd "$FAKE_ROOT" && OMIT_FILE=app PATH="$BIN" bash "$FAKE_ROOT/scripts/bash/package-demo-web.sh" match3 "$VERSION" "$FIXTURE/broken-artifacts" 2>&1 )"
+bad_out="$( cd "$FAKE_ROOT" && OMIT_FILE=app PATH="$BIN" bash "$FAKE_ROOT/scripts/bash/package-demo-web.sh" evolution "$VERSION" "$FIXTURE/broken-artifacts" 2>&1 )"
 bad_code=$?
 set -e
 [[ $bad_code -ne 0 ]] || FAIL "expected missing wasm assembly to fail"
-grep -qF "match3 web package is missing _framework/Origo.Match3Demo.wasm" <<<"$bad_out" \
+grep -qF "evolution web package is missing _framework/Origo.EvolutionDemo.wasm" <<<"$bad_out" \
     || FAIL "unexpected missing-assembly diagnostic: $bad_out"
 [[ -z "$(find "$FIXTURE/broken-artifacts" -mindepth 1 -maxdepth 1 -print 2>/dev/null)" ]] \
     || FAIL "broken web package must not leave archive behind"
@@ -125,4 +119,4 @@ usage_code=$?
 set -e
 [[ $usage_code -eq 2 ]] || FAIL "expected exit 2 for unknown demo, got ${usage_code}: ${usage_out}"
 
-echo "Demo Web packagers (EvolutionDemo + Match3Demo): OK"
+echo "Demo Web packagers (EvolutionDemo): OK"

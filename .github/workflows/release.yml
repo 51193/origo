@@ -379,10 +379,6 @@ jobs:
           TAG: ${{ steps.resolve-tag.outputs.tag }}
         run: bash samples/EvolutionDemo/Origo.EvolutionDemo/package-release.sh "${TAG#v}" ./artifacts
 
-      - name: Package Match-3 demo artifacts
-        env:
-          TAG: ${{ steps.resolve-tag.outputs.tag }}
-        run: bash samples/Match3Demo/Origo.Match3Demo/package-release.sh "${TAG#v}" ./artifacts
 
       - name: Install .NET WebAssembly build tools
         run: dotnet workload install wasm-tools
@@ -392,10 +388,6 @@ jobs:
           TAG: ${{ steps.resolve-tag.outputs.tag }}
         run: bash scripts/bash/package-demo-web.sh evolution "${TAG#v}" ./artifacts
 
-      - name: Package Match-3 demo Web artifact
-        env:
-          TAG: ${{ steps.resolve-tag.outputs.tag }}
-        run: bash scripts/bash/package-demo-web.sh match3 "${TAG#v}" ./artifacts
 
       - name: Validate release artifact set
         env:

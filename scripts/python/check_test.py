@@ -120,7 +120,7 @@ class PlannerTests(unittest.TestCase):
     def test_match3_godot_script_selects_godot_gate_without_requiring_full(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            demo = "samples/Match3Demo/Origo.Match3Demo/Origo.Match3Demo.csproj"
+            demo = "samples/EvolutionDemo/Origo.EvolutionDemo/Origo.EvolutionDemo.csproj"
             projects = {demo: root / "match3.csproj"}
             original_project_files = MODULE.project_files
             original_evaluated = MODULE.evaluated_references
@@ -131,7 +131,7 @@ class PlannerTests(unittest.TestCase):
                 MODULE.fingerprint = lambda *_args: "test"
                 plan = MODULE.classify(
                     root,
-                    [MODULE.Change("M", "samples/Match3Demo/Origo.Match3Demo/Scripts/Match3Entry.cs")],
+                    [MODULE.Change("M", "samples/EvolutionDemo/Origo.EvolutionDemo/Scripts/DemoEntry.cs")],
                     "base",
                 )
             finally:
@@ -174,8 +174,8 @@ class PlannerTests(unittest.TestCase):
     def test_sample_logic_changes_select_unit_tests_and_godot_gate(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            match3_logic = "samples/Match3Demo/Origo.Match3Demo.Logic/Origo.Match3Demo.Logic.csproj"
-            match3_tests = "samples/Match3Demo/Origo.Match3Demo.Logic.Tests/Origo.Match3Demo.Logic.Tests.csproj"
+            match3_logic = "samples/EvolutionDemo/Origo.EvolutionDemo.Logic/Origo.EvolutionDemo.Logic.csproj"
+            match3_tests = "samples/EvolutionDemo/Origo.EvolutionDemo.Logic.Tests/Origo.EvolutionDemo.Logic.Tests.csproj"
             evo_logic = "samples/EvolutionDemo/Origo.EvolutionDemo.Logic/Origo.EvolutionDemo.Logic.csproj"
             evo_tests = "samples/EvolutionDemo/Origo.EvolutionDemo.Logic.Tests/Origo.EvolutionDemo.Logic.Tests.csproj"
             projects = {
@@ -199,7 +199,7 @@ class PlannerTests(unittest.TestCase):
                 MODULE.fingerprint = lambda *_args: "test"
                 m3_plan = MODULE.classify(
                     root,
-                    [MODULE.Change("M", "samples/Match3Demo/Origo.Match3Demo.Logic/Board.cs")],
+                    [MODULE.Change("M", "samples/EvolutionDemo/Origo.EvolutionDemo.Logic/World.cs")],
                     "base",
                 )
                 evo_plan = MODULE.classify(

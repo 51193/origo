@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regression tests for scripts/bash/validate-release-artifacts.sh.
 #
-# The validator guards the exact fourteen-name archive release asset set; these
+# The validator guards the exact ten-name archive release asset set; these
 # fixtures pin the complete set, every missing name, unexpected extras, nested
 # entries, wrong-version names, and the usage error paths.
 set -euo pipefail
@@ -32,10 +32,6 @@ expected_assets() {
         "origo-evolution-demo-${version}-windows-x86_64.zip" \
         "origo-evolution-demo-${version}-macos-universal.zip" \
         "origo-evolution-demo-${version}-web.zip" \
-        "origo-match3-demo-${version}-linux-x86_64.tar.gz" \
-        "origo-match3-demo-${version}-windows-x86_64.zip" \
-        "origo-match3-demo-${version}-macos-universal.zip" \
-        "origo-match3-demo-${version}-web.zip" \
         "origo-framework-${version}.zip" \
         "origo-framework-${version}.tar.gz"
 }
