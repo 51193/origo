@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regression tests for the EvolutionDemo and Match3Demo release packagers
+# Regression tests for the EvolutionDemo release packagers
 # (samples/<Demo>/Origo.<Demo>/package-release.sh).
 #
 # The Release workflow invokes each demo packager from the repository root with
@@ -289,14 +289,5 @@ verify_demo_packager \
     "Origo Evolution Demo" \
     ""
 
-verify_demo_packager \
-    "match3" \
-    "samples/Match3Demo/Origo.Match3Demo" \
-    "Origo.Match3Demo" \
-    'Origo\.Match3Demo' \
-    "origo-match3-demo" \
-    "OrigoMatch3Demo" \
-    "OrigoMatch3Demo" \
-    "Match-3 "
 
-echo "Demo release packagers (EvolutionDemo + Match3Demo): OK"
+echo "Demo release packagers (EvolutionDemo): OK"

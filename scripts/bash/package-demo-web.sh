@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build an itch.io-ready WebAssembly (HTML5) zip archive for a playable demo.
-# Usage: package-demo-web.sh <evolution|match3> <version> <artifacts-dir>
+# Usage: package-demo-web.sh <evolution> <version> <artifacts-dir>
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -12,7 +12,7 @@ VERSION="${2:-}"
 ARTIFACTS="${3:-}"
 
 if [[ -z "$DEMO" || -z "$VERSION" || -z "$ARTIFACTS" ]]; then
-    echo "ERROR: usage: $0 <evolution|match3> <version> <artifacts-dir>" >&2
+    echo "ERROR: usage: $0 <evolution> <version> <artifacts-dir>" >&2
     exit 2
 fi
 
@@ -23,14 +23,8 @@ case "$DEMO" in
         ASM_PREFIX="Origo.EvolutionDemo"
         ARCHIVE_NAME="origo-evolution-demo-${VERSION}-web.zip"
         ;;
-    match3)
-        PROJECT="$ROOT/samples/Match3Demo/Origo.Match3Demo"
-        WEB_CSPROJ="$PROJECT/Origo.Match3Demo.Web/Origo.Match3Demo.Web.csproj"
-        ASM_PREFIX="Origo.Match3Demo"
-        ARCHIVE_NAME="origo-match3-demo-${VERSION}-web.zip"
-        ;;
     *)
-        echo "ERROR: unsupported demo '${DEMO}' (expected 'evolution' or 'match3')." >&2
+        echo "ERROR: unsupported demo '${DEMO}' (expected 'evolution')." >&2
         exit 2
         ;;
 esac

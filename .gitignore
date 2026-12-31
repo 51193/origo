@@ -49,8 +49,6 @@ Thumbs.db
 .godot-home-smoke/
 .godot-home-audit/
 
-# Local Match3Demo behavioral telemetry JSONL recordings (untracked by design)
-.telemetry/
 
 artifacts/
 

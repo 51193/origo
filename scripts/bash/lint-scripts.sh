@@ -8,7 +8,6 @@ cd "$ROOT"
 SHELL_FILES=(
     scripts/bash/*.sh
     samples/EvolutionDemo/Origo.EvolutionDemo/*.sh
-    samples/Match3Demo/Origo.Match3Demo/*.sh
     dotnet
     .githooks/*
 )

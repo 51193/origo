@@ -7,8 +7,7 @@ Playable consumer-facing examples built on the Origo shell packages.
 A playable 3D Match-3 core game showcasing SND tile entities, templates and scene
 aliases, special-tile multi-match combos, cross-entity observers, session state
 machines, deferred spawning, and mid-cascade Save/Load. See the
-[Match-3 demo README](Match3Demo/Origo.Match3Demo/README.md) and
-[Match-3 design notes](Match3Demo/Origo.Match3Demo/Docs/README.md).
+the standalone [Crimson Reliquary](https://github.com/51193/crimson-reliquary) showcase repository (extracted from `samples/Match3Demo/` and consuming Origo via release NuGet packages).
 
 ## Origo Evolution Demo
 
@@ -83,14 +82,10 @@ origo-evolution-demo-<version>-linux-x86_64.tar.gz
 origo-evolution-demo-<version>-windows-x86_64.zip
 origo-evolution-demo-<version>-macos-universal.zip
 origo-evolution-demo-<version>-web.zip
-origo-match3-demo-<version>-linux-x86_64.tar.gz
-origo-match3-demo-<version>-windows-x86_64.zip
-origo-match3-demo-<version>-macos-universal.zip
-origo-match3-demo-<version>-web.zip
 ```
 
 Desktop archives are exported from the pinned Godot mono version; WebAssembly
-archives are built via `scripts/bash/package-demo-web.sh <evolution|match3> <version> <artifacts-dir>`
+archives are built via `scripts/bash/package-demo-web.sh evolution <version> <artifacts-dir>`
 using `2dog` and the `.NET` `wasm-tools` workload (`dotnet workload install wasm-tools`).
 
 The release job exports them from the pinned Godot mono version; packages

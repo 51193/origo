@@ -36,8 +36,6 @@ GODOT_MARKERS = (".godot/", "project.godot", ".tscn", ".tres", ".gd")
 GODOT_SAMPLE_PREFIXES = (
     "samples/EvolutionDemo/Origo.EvolutionDemo/",
     "samples/EvolutionDemo/Origo.EvolutionDemo.Logic/",
-    "samples/Match3Demo/Origo.Match3Demo/",
-    "samples/Match3Demo/Origo.Match3Demo.Logic/",
 )
 
 

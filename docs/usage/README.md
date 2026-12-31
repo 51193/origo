@@ -13,7 +13,7 @@ consumer-facing examples built on the local framework projects, with headless
 smoke paths and local analysis tools. Their design/playtest documentation lives
 separately under `samples/<Demo>/Origo.<Demo>/Docs/` (for example
 [Evolution Demo Docs](../../samples/EvolutionDemo/Origo.EvolutionDemo/Docs/README.md)
-and [Match-3 Demo Docs](../../samples/Match3Demo/Origo.Match3Demo/Docs/README.md));
+and the external [Crimson Reliquary](https://github.com/51193/crimson-reliquary) showcase);
 it is not framework API guidance. The [package-consumer fixture](shell-package-consumer.md)
 remains the package-adoption reference. Use the capability map and task
 documents below for the framework API.
