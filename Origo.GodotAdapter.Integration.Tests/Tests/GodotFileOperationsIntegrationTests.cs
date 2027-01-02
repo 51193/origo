@@ -1,3 +1,5 @@
+using System;
+using System.Diagnostics;
 using System.IO;
 using Godot;
 using Origo.GodotAdapter.FileSystem;
@@ -215,6 +217,44 @@ public class GodotFileOperationsIntegrationTests
                 IntegrationTestRunner.AssertEqual(
                     upperContent, GodotFileOperations.ReadAllText(lowerRes), "case-sensitive overwrite content");
             }
+        }
+        finally
+        {
+            if (GodotDirectoryOperations.Exists(baseRes))
+                GodotDirectoryOperations.DeleteRecursive(baseRes);
+        }
+    }
+
+    [IntegrationTest(Description = "Copy across POSIX hardlink aliases preserves both source and destination content without self-truncation")]
+    public void Copy_PosixHardlinkAlias_PreservesContent()
+    {
+        if (!OperatingSystem.IsLinux() && !OperatingSystem.IsMacOS())
+            return;
+
+        var baseRes = $"user://test_copy_hardlink_{Guid.NewGuid():N}";
+        var srcRes = $"{baseRes}/src.txt";
+        var dstRes = $"{baseRes}/dst_hardlink.txt";
+        var content = "hardlink payload must not be truncated";
+
+        GodotFileOperations.WriteAllText(srcRes, content, overwrite: true);
+        try
+        {
+            var srcGlobal = ProjectSettings.GlobalizePath(srcRes);
+            var dstGlobal = ProjectSettings.GlobalizePath(dstRes);
+            var psi = new ProcessStartInfo("ln") { UseShellExecute = false };
+            psi.ArgumentList.Add(srcGlobal);
+            psi.ArgumentList.Add(dstGlobal);
+            using var proc = Process.Start(psi)!;
+            proc.WaitForExit();
+            IntegrationTestRunner.AssertEqual(
+                0,
+                proc.ExitCode,
+                "POSIX hardlink creation should succeed");
+
+            GodotFileOperations.Copy(srcRes, dstRes, overwrite: true);
+
+            IntegrationTestRunner.AssertEqual(content, GodotFileOperations.ReadAllText(srcRes), "source content after hardlink copy");
+            IntegrationTestRunner.AssertEqual(content, GodotFileOperations.ReadAllText(dstRes), "destination content after hardlink copy");
         }
         finally
         {

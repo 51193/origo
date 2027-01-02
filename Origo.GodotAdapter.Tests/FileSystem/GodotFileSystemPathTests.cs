@@ -60,6 +60,37 @@ public class GodotFileSystemPathTests
             GodotDirectoryOperations.CombineChildName("user://saves", invalidChildName));
     }
 
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("   ", true)]
+    [InlineData("user://", true)]
+    [InlineData("res://", true)]
+    [InlineData("/", true)]
+    [InlineData("C:", true)]
+    [InlineData("C:/", true)]
+    [InlineData(@"C:\", true)]
+    [InlineData(@"\\server\share", true)]
+    [InlineData("//server/share", true)]
+    [InlineData(@"\\?\C:\", true)]
+    [InlineData(@"\\?\C:", true)]
+    [InlineData(@"\\.\C:\", true)]
+    [InlineData(@"\\?\UNC\server\share", true)]
+    [InlineData(".", true)]
+    [InlineData("..", true)]
+    [InlineData("user://saves/..", true)]
+    [InlineData("user://saves", false)]
+    [InlineData(@"\\server\share\sub", false)]
+    [InlineData(@"\\?\C:\origo", false)]
+    [InlineData(@"\\?\UNC\server\share\sub", false)]
+    [InlineData("res://origo/initial", false)]
+    [InlineData("/tmp/origo", false)]
+    [InlineData(@"C:\origo\saves", false)]
+    [InlineData("single_segment", false)]
+    public void GodotDirectoryOperations_IsRootDirectoryPath_ClassifiesRoots(string path, bool expected)
+    {
+        Assert.Equal(expected, GodotDirectoryOperations.IsRootDirectoryPath(path));
+    }
+
     [Fact]
     public void GodotFileOperations_CanonicalizePath_ResolvesRelativeLeafSymlinkAgainstPhysicalAncestor()
     {

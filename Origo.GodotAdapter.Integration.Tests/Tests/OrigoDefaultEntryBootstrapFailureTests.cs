@@ -37,24 +37,36 @@ public partial class OrigoDefaultEntryBootstrapFailureTests : IDeferredTestFixtu
         // engine detail, so only assert that the runtime was created before
         // the failing post-runtime step.
         root.AddChild(entry);
-        IntegrationTestRunner.AssertNotNull(entry.Runtime, "Runtime created by OrigoAutoHost before the failing step");
-
-        InvalidOperationException? processError = null;
         try
         {
-            entry._Process(0.016);
+            IntegrationTestRunner.AssertNotNull(entry.Runtime, "Runtime created by OrigoAutoHost before the failing step");
+            IntegrationTestRunner.Assert(
+                entry.Context is null,
+                "failed post-runtime bootstrap must not leave a partially initialized Context exposed");
+            IntegrationTestRunner.AssertEqual(
+                0,
+                entry.GetChildCount(),
+                "failed post-runtime bootstrap must unmount and free GodotSndManager");
+
+            InvalidOperationException? processError = null;
+            try
+            {
+                entry._Process(0.016);
+            }
+            catch (InvalidOperationException ex)
+            {
+                processError = ex;
+            }
+
+            IntegrationTestRunner.Assert(
+                processError is not null,
+                "a partially initialized entry must fail fast on _Process instead of driving frames");
+            IntegrationTestRunner.AssertContains("bootstrap failed", processError!.Message, "_Process error");
         }
-        catch (InvalidOperationException ex)
+        finally
         {
-            processError = ex;
+            IntegrationTestRunner.FreeNode(entry);
         }
-
-        IntegrationTestRunner.Assert(
-            processError is not null,
-            "a partially initialized entry must fail fast on _Process instead of driving frames");
-        IntegrationTestRunner.AssertContains("bootstrap failed", processError!.Message, "_Process error");
-
-        IntegrationTestRunner.FreeNode(entry);
     }
 
     private sealed partial class FailingAfterRuntimeEntry : OrigoDefaultEntry

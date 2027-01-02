@@ -46,6 +46,7 @@ internal partial class GodotSndEntity : Node, ISndEntity, IEntityLifecycle, ISnd
 
     public ISessionRun OwningSession => _entity?.OwningSession ?? throw new InvalidOperationException("GodotSndEntity has no backing SndEntity.");
     private bool _releasedFromManager;
+    private bool _predeleteCleanupStarted;
 
     /// <summary>
     ///     Creates the entity after validating every dependency, so a null
@@ -154,9 +155,14 @@ internal partial class GodotSndEntity : Node, ISndEntity, IEntityLifecycle, ISnd
     public bool RemoveTransient(string key) => Entity.RemoveTransient(key);
 
     /// <inheritdoc/>
-    public bool IsPendingKill => _entity?.IsPendingKill
-        ?? throw new InvalidOperationException(
-            "GodotSndEntity has been released from GodotSndManager and cannot be used.");
+    public bool IsPendingKill
+    {
+        get
+        {
+            ThrowIfReleasedFromManager();
+            return _entity?.IsPendingKill ?? false;
+        }
+    }
 
     void IEntityLifecycle.RecoverForLifecycle(SndMetaData metaData)
     {
@@ -206,13 +212,44 @@ internal partial class GodotSndEntity : Node, ISndEntity, IEntityLifecycle, ISnd
     void ISndEntityFacade.ProcessSnd(double delta)
     {
         ThrowIfReleasedFromManager();
-        _entity!.Process(delta);
+        RequireInitializedEntity().Process(delta);
     }
 
     void ISndEntityFacade.ProcessSndPhase(double delta, int phase)
     {
         ThrowIfReleasedFromManager();
-        _entity!.ProcessPhase(delta, phase);
+        RequireInitializedEntity().ProcessPhase(delta, phase);
+    }
+
+    /// <summary>
+    ///     Detects out-of-contract native deletion (<c>Free</c>/<c>QueueFree</c>
+    ///     called directly on the node without going through
+    ///     <see cref="GodotSndManager" />) and performs best-effort cleanup of
+    ///     acquired observer bindings and strategy-pool references.
+    /// </summary>
+    public override void _Notification(int what)
+    {
+        if (what == NotificationPredelete && !_releasedFromManager && !_predeleteCleanupStarted)
+        {
+            _predeleteCleanupStarted = true;
+            var entity = _entity;
+            try
+            {
+                if (entity is IEntityLifecycle lifecycle)
+                {
+                    RunPredeleteCleanupStep("observer teardown", lifecycle.TeardownObserverBindings);
+                    RunPredeleteCleanupStep("strategy release", lifecycle.ReleaseStrategiesOnly);
+                    RunPredeleteCleanupStep("entity teardown", lifecycle.TeardownOnly);
+                }
+            }
+            finally
+            {
+                _releasedFromManager = true;
+                _entity = null;
+            }
+        }
+
+        base._Notification(what);
     }
 
     /// <summary>
@@ -266,6 +303,26 @@ internal partial class GodotSndEntity : Node, ISndEntity, IEntityLifecycle, ISnd
         if (_entity is not null) return;
         var nodeFactory = _nodeFactoryCreator(this);
         _entity = _world.CreateEntity(nodeFactory, _contexts, _logger, _observerTopology, selfFacade: this);
+    }
+
+    private SndEntity RequireInitializedEntity() =>
+        _entity ?? throw new InvalidOperationException(
+            "GodotSndEntity has not been recovered for lifecycle yet.");
+
+    private void RunPredeleteCleanupStep(string step, Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception ex)
+        {
+            _logger.Log(LogLevel.Warning, nameof(GodotSndEntity),
+                new Origo.Core.Logging.LogMessageBuilder()
+                    .AddContext("entityName", StableName)
+                    .AddContext("cleanupStep", step)
+                    .Build($"Entity predelete cleanup failed: {ex.Message}"));
+        }
     }
 
     private void ThrowIfReleasedFromManager()

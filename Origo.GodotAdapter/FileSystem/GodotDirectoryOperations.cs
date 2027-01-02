@@ -92,6 +92,59 @@ internal static class GodotDirectoryOperations
     }
 
     /// <summary>
+    ///     Returns <c>true</c> when <paramref name="normalizedDirectory" /> names
+    ///     a filesystem, drive, scheme (<c>user://</c>, <c>res://</c>), or
+    ///     relative traversal (<c>.</c>, <c>..</c>) root that must never be
+    ///     wiped recursively.
+    /// </summary>
+    internal static bool IsRootDirectoryPath(string normalizedDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(normalizedDirectory))
+            return true;
+
+        var slashPath = normalizedDirectory.Replace('\\', '/');
+        if (slashPath is "/" or "." or "..")
+            return true;
+
+        if (slashPath.EndsWith("://", StringComparison.Ordinal))
+            return true;
+
+        // Windows extended/device prefixes: "//?/C:", "//./C:", "//?/UNC/server/share"
+        if (slashPath.StartsWith("//?/", StringComparison.Ordinal)
+            || slashPath.StartsWith("//./", StringComparison.Ordinal))
+        {
+            var body = slashPath[4..].TrimEnd('/');
+            if (body.Length == 0)
+                return true;
+            if (body.Length == 2 && char.IsAsciiLetter(body[0]) && body[1] == ':')
+                return true;
+            if (body.StartsWith("UNC/", StringComparison.OrdinalIgnoreCase))
+            {
+                var uncParts = body[4..].Split('/', StringSplitOptions.RemoveEmptyEntries);
+                return uncParts.Length <= 2;
+            }
+        }
+        else if (slashPath.StartsWith("//", StringComparison.Ordinal))
+        {
+            // UNC share root: "//server" or "//server/share"
+            var uncParts = slashPath[2..].Split('/', StringSplitOptions.RemoveEmptyEntries);
+            if (uncParts.Length <= 2)
+                return true;
+        }
+
+        // Windows drive roots: "C:", "C:/", "C:\"
+        if (slashPath.Length is 2 or 3
+            && char.IsAsciiLetter(slashPath[0])
+            && slashPath[1] == ':'
+            && (slashPath.Length == 2 || slashPath[2] == '/'))
+            return true;
+
+        var slash = slashPath.LastIndexOf('/');
+        var leaf = slash < 0 ? slashPath : slashPath[(slash + 1)..];
+        return string.IsNullOrEmpty(leaf) || leaf is "." or "..";
+    }
+
+    /// <summary>
     ///     Recursively deletes all files and subdirectory contents under the
     ///     given directory, including hidden (dot-prefixed) files such as the
     ///     save write-in-progress marker. Symlinked subdirectories are unlinked
@@ -100,10 +153,14 @@ internal static class GodotDirectoryOperations
     /// </summary>
     public static void DeleteRecursive(string directoryPath)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(directoryPath);
+        var normalizedDir = PathUtility.NormalizeDirectoryPath(directoryPath);
+        if (IsRootDirectoryPath(normalizedDir))
+            throw new InvalidOperationException(
+                $"Refusing to recursively delete root directory '{directoryPath}'.");
+
         if (!DirAccess.DirExistsAbsolute(directoryPath))
             return;
-
-        var normalizedDir = PathUtility.NormalizeDirectoryPath(directoryPath);
 
         if (!IsSymbolicLink(normalizedDir))
         {

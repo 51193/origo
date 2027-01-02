@@ -61,6 +61,7 @@ public partial class OrigoDefaultEntry
         }
         catch
         {
+            Context = null!;
             MarkBootstrapFailed();
             throw;
         }

@@ -77,11 +77,24 @@ public partial class OrigoAutoHost : Node
 
     /// <summary>
     ///     Marks the bootstrap as failed so <see cref="_Process" /> fails fast
-    ///     instead of driving a partially initialized runtime. Derived entry
+    ///     instead of driving a partially initialized runtime, and detaches and
+    ///     frees any mounted <see cref="SndManager" /> so no partially
+    ///     initialized scene host remains in the scene tree. Derived entry
     ///     classes call this when any step after the base runtime creation
     ///     throws.
     /// </summary>
-    protected void MarkBootstrapFailed() => _readyFailed = true;
+    protected void MarkBootstrapFailed()
+    {
+        _readyFailed = true;
+        var sndManager = SndManager;
+        SndManager = null!;
+        if (sndManager is not null && GodotObject.IsInstanceValid(sndManager))
+        {
+            if (sndManager.GetParent() == this)
+                RemoveChild(sndManager);
+            sndManager.Free();
+        }
+    }
 
     /// <summary>Godot lifecycle entry: builds the runtime and SndManager, or records and rethrows the failure.</summary>
     public override void _Ready()
