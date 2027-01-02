@@ -4,6 +4,7 @@ using System.IO;
 using System.IO.Enumeration;
 using System.Linq;
 using Origo.Core.Abstractions.FileSystem;
+using Origo.Core.Utility;
 
 namespace Origo.Testing;
 
@@ -39,9 +40,10 @@ public sealed class InMemoryFileSystem : IFileSystem
     public bool DirectoryExists(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
-        var normalized = Normalize(path).TrimEnd('/');
+        var normalized = NormalizeDirectory(path);
+        var prefix = EnsureDirectoryPrefix(normalized);
         return _directories.Contains(normalized)
-               || _files.Keys.Any(f => f.StartsWith(normalized + "/", StringComparison.Ordinal));
+               || _files.Keys.Any(f => IsUnderDirectory(f, normalized, prefix));
     }
 
     /// <inheritdoc />
@@ -94,11 +96,11 @@ public sealed class InMemoryFileSystem : IFileSystem
 
     private IEnumerable<string> EnumerateFilesCore(string directoryPath, string searchPattern, bool recursive)
     {
-        var normalized = Normalize(directoryPath).TrimEnd('/');
-        var prefix = normalized + "/";
-        foreach (var file in _files.Keys)
+        var normalized = NormalizeDirectory(directoryPath);
+        var prefix = EnsureDirectoryPrefix(normalized);
+        foreach (var file in _files.Keys.ToArray())
         {
-            if (!file.StartsWith(prefix, StringComparison.Ordinal))
+            if (!IsUnderDirectory(file, normalized, prefix))
                 continue;
 
             if (!recursive)
@@ -119,7 +121,7 @@ public sealed class InMemoryFileSystem : IFileSystem
     public void CreateDirectory(string directoryPath)
     {
         ArgumentNullException.ThrowIfNull(directoryPath);
-        var normalized = Normalize(directoryPath).TrimEnd('/');
+        var normalized = NormalizeDirectory(directoryPath);
         if (normalized.Length == 0)
             return;
 
@@ -139,35 +141,30 @@ public sealed class InMemoryFileSystem : IFileSystem
     {
         ArgumentNullException.ThrowIfNull(basePath);
         ArgumentNullException.ThrowIfNull(relativePath);
-        var left = Normalize(basePath).TrimEnd('/');
-        var right = Normalize(relativePath).TrimStart('/');
-        if (left.Length == 0)
-            return right;
-        if (right.Length == 0)
-            return left;
-        return $"{left}/{right}";
+        var normalizedBase = NormalizeDirectory(basePath);
+        var normalizedRelative = Normalize(relativePath);
+        var combined = PathUtility.Combine(normalizedBase, normalizedRelative);
+        return normalizedBase.Length == 0 ? combined.TrimStart('/') : combined;
     }
 
     /// <inheritdoc />
     public string GetParentDirectory(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
-        var normalized = Normalize(path).TrimEnd('/');
-        var index = normalized.LastIndexOf('/');
-        return index <= 0 ? string.Empty : normalized[..index];
+        return PathUtility.GetParentDirectory(Normalize(path));
     }
 
     /// <inheritdoc />
     public IEnumerable<string> EnumerateDirectories(string directoryPath)
     {
         ArgumentNullException.ThrowIfNull(directoryPath);
-        var normalized = Normalize(directoryPath).TrimEnd('/');
-        var prefix = normalized + "/";
+        var normalized = NormalizeDirectory(directoryPath);
+        var prefix = EnsureDirectoryPrefix(normalized);
         var children = new HashSet<string>(StringComparer.Ordinal);
 
-        foreach (var dir in _directories)
+        foreach (var dir in _directories.ToArray())
         {
-            if (!dir.StartsWith(prefix, StringComparison.Ordinal))
+            if (!IsUnderDirectory(dir, normalized, prefix))
                 continue;
             var rest = dir[prefix.Length..];
             var slash = rest.IndexOf('/');
@@ -177,9 +174,9 @@ public sealed class InMemoryFileSystem : IFileSystem
                 children.Add(prefix + rest);
         }
 
-        foreach (var file in _files.Keys)
+        foreach (var file in _files.Keys.ToArray())
         {
-            if (!file.StartsWith(prefix, StringComparison.Ordinal))
+            if (!IsUnderDirectory(file, normalized, prefix))
                 continue;
             var rest = file[prefix.Length..];
             var slash = rest.IndexOf('/');
@@ -195,8 +192,8 @@ public sealed class InMemoryFileSystem : IFileSystem
     {
         ArgumentNullException.ThrowIfNull(sourcePath);
         ArgumentNullException.ThrowIfNull(destinationPath);
-        var src = Normalize(sourcePath).TrimEnd('/');
-        var dst = Normalize(destinationPath).TrimEnd('/');
+        var src = NormalizeDirectory(sourcePath);
+        var dst = NormalizeDirectory(destinationPath);
 
         var srcIsFile = _files.ContainsKey(src);
         var srcIsDir = DirectoryExists(src);
@@ -209,27 +206,28 @@ public sealed class InMemoryFileSystem : IFileSystem
         if (_files.ContainsKey(dst) || DirectoryExists(dst))
             throw new IOException($"Destination path already exists: {dst}");
 
-        var srcPrefix = src + "/";
-        if (srcIsDir && dst.StartsWith(srcPrefix, StringComparison.Ordinal))
+        var srcPrefix = EnsureDirectoryPrefix(src);
+        var dstPrefix = EnsureDirectoryPrefix(dst);
+        if (srcIsDir && IsUnderDirectory(dst, src, srcPrefix))
             throw new IOException($"Cannot rename directory '{src}' into a descendant of itself ('{dst}').");
 
         var filesToMove = _files.Keys
-            .Where(f => f.StartsWith(srcPrefix, StringComparison.Ordinal) || f == src)
+            .Where(f => f == src || IsUnderDirectory(f, src, srcPrefix))
             .ToList();
         foreach (var file in filesToMove)
         {
-            var newPath = string.Concat(dst, file.AsSpan(src.Length));
+            var newPath = file == src ? dst : string.Concat(dstPrefix, file.AsSpan(srcPrefix.Length));
             _files[newPath] = _files[file];
             _files.Remove(file);
             EnsureParents(newPath);
         }
 
         var dirsToMove = _directories
-            .Where(d => d.StartsWith(srcPrefix, StringComparison.Ordinal) || d == src)
+            .Where(d => d == src || IsUnderDirectory(d, src, srcPrefix))
             .ToList();
         foreach (var dir in dirsToMove)
         {
-            var newDir = string.Concat(dst, dir.AsSpan(src.Length));
+            var newDir = dir == src ? dst : string.Concat(dstPrefix, dir.AsSpan(srcPrefix.Length));
             _directories.Remove(dir);
             _directories.Add(newDir);
         }
@@ -243,17 +241,17 @@ public sealed class InMemoryFileSystem : IFileSystem
     public void DeleteDirectory(string directoryPath)
     {
         ArgumentNullException.ThrowIfNull(directoryPath);
-        var normalized = Normalize(directoryPath).TrimEnd('/');
-        var prefix = normalized + "/";
+        var normalized = NormalizeDirectory(directoryPath);
+        var prefix = EnsureDirectoryPrefix(normalized);
 
         var filesToRemove = _files.Keys
-            .Where(f => f.StartsWith(prefix, StringComparison.Ordinal))
+            .Where(f => IsUnderDirectory(f, normalized, prefix))
             .ToList();
         foreach (var file in filesToRemove)
             _files.Remove(file);
 
         var dirsToRemove = _directories
-            .Where(d => d == normalized || d.StartsWith(prefix, StringComparison.Ordinal))
+            .Where(d => d == normalized || IsUnderDirectory(d, normalized, prefix))
             .ToList();
         foreach (var dir in dirsToRemove)
             _directories.Remove(dir);
@@ -261,14 +259,48 @@ public sealed class InMemoryFileSystem : IFileSystem
 
     private static string Normalize(string path) => path.Replace('\\', '/').Trim();
 
+    private static string NormalizeDirectory(string path) =>
+        PathUtility.NormalizeDirectoryPath(Normalize(path));
+
+    private static string EnsureDirectoryPrefix(string normalizedDirectory) =>
+        normalizedDirectory.EndsWith('/') ? normalizedDirectory : normalizedDirectory + "/";
+
+    private static bool IsUnderDirectory(string path, string normalizedDirectory, string prefix) =>
+        !string.IsNullOrEmpty(normalizedDirectory)
+        && path.StartsWith(prefix, StringComparison.Ordinal)
+        && (normalizedDirectory.EndsWith('/') || (path.Length > prefix.Length && path[prefix.Length] != '/'));
+
     private void EnsureParents(string normalizedPath)
     {
-        var index = normalizedPath.LastIndexOf('/');
-        while (index > 0)
+        var current = normalizedPath;
+        while (!string.IsNullOrEmpty(current) && !IsRoot(current))
         {
-            var dir = normalizedPath[..index];
-            _directories.Add(dir);
-            index = dir.LastIndexOf('/');
+            string parent;
+            try
+            {
+                parent = PathUtility.GetParentDirectory(current);
+            }
+            catch (InvalidOperationException)
+            {
+                break;
+            }
+
+            if (string.IsNullOrEmpty(parent))
+                break;
+
+            _directories.Add(parent);
+            if (IsRoot(parent))
+                break;
+
+            current = parent;
         }
     }
+
+    private static bool IsRoot(string normalizedPath) =>
+        normalizedPath == "/"
+        || normalizedPath.EndsWith("://", StringComparison.Ordinal)
+        || (normalizedPath.Length is 2 or 3
+            && char.IsAsciiLetter(normalizedPath[0])
+            && normalizedPath[1] == ':'
+            && (normalizedPath.Length == 2 || normalizedPath[2] == '/'));
 }

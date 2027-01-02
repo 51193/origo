@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using Origo.Core;
 using Origo.Core.Abstractions.Runtime;
 using Origo.Core.DataSource;
 using Origo.Core.Runtime.Console;
+using Origo.Core.Save.Meta;
 using Origo.Core.Serialization;
 using Origo.Core.Snd.Metadata;
 using Origo.Core.Snd.Strategy;
@@ -27,6 +29,8 @@ public sealed class OrigoTestHostBuilder
     private readonly Dictionary<string, string> _files = new(StringComparer.Ordinal);
     private readonly List<Action<ISndWorldAccess>> _strategyRegistrations = [];
     private readonly List<IConsoleCommandHandler> _consoleHandlers = [];
+    private readonly List<Assembly> _additionalDiscoveryAssemblies = [];
+    private readonly List<Action<OrigoHost>> _saveMetaContributorRegistrations = [];
 
     private OrigoMeta _meta = new("OrigoTest", "1.0.0", OrigoMeta.DefaultBanner);
     private string _entryConfigPath = DefaultEntryConfigPath;
@@ -102,6 +106,40 @@ public sealed class OrigoTestHostBuilder
     {
         ArgumentNullException.ThrowIfNull(prefixes);
         _discoverySkipPrefixes = [.. prefixes];
+        return this;
+    }
+
+    /// <summary>Adds assemblies to scan during automatic strategy discovery.</summary>
+    public OrigoTestHostBuilder WithAdditionalDiscoveryAssemblies(IEnumerable<Assembly> assemblies)
+    {
+        ArgumentNullException.ThrowIfNull(assemblies);
+        var validated = new List<Assembly>();
+        foreach (var assembly in assemblies)
+        {
+            ArgumentNullException.ThrowIfNull(assembly);
+            validated.Add(assembly);
+        }
+
+        _additionalDiscoveryAssemblies.AddRange(validated);
+        return this;
+    }
+
+    /// <summary>Registers a save display-metadata contributor on the built host.</summary>
+    public OrigoTestHostBuilder WithSaveMetaContributor(ISaveMetaContributor contributor)
+    {
+        ArgumentNullException.ThrowIfNull(contributor);
+        _saveMetaContributorRegistrations.Add(host =>
+            host.Context.Persistence.Save.RegisterSaveMetaContributor(contributor));
+        return this;
+    }
+
+    /// <summary>Registers a delegate-based save display-metadata contributor on the built host.</summary>
+    public OrigoTestHostBuilder WithSaveMetaContributor(
+        Func<SaveMetaBuildContext, IReadOnlyDictionary<string, string>> contributor)
+    {
+        ArgumentNullException.ThrowIfNull(contributor);
+        _saveMetaContributorRegistrations.Add(host =>
+            host.Context.Persistence.Save.RegisterSaveMetaContributor(contributor));
         return this;
     }
 
@@ -194,20 +232,20 @@ public sealed class OrigoTestHostBuilder
         return this;
     }
 
-    /// <summary>Configures custom data-source converters for the host.</summary>
+    /// <summary>Configures custom data-source converters for the host. Multiple calls compose in registration order.</summary>
     public OrigoTestHostBuilder WithConverters(Action<DataSourceConverterRegistry> configure)
     {
         ArgumentNullException.ThrowIfNull(configure);
-        _configureConverters = configure;
+        _configureConverters += configure;
         return this;
     }
 
-    /// <summary>Configures startup type-name mappings and converters before system blackboard load.</summary>
+    /// <summary>Configures startup type-name mappings and converters before system blackboard load. Multiple calls compose in registration order.</summary>
     public OrigoTestHostBuilder WithStartupRegistry(
         Action<TypeStringMapping, DataSourceConverterRegistry> configure)
     {
         ArgumentNullException.ThrowIfNull(configure);
-        _configureStartupRegistry = configure;
+        _configureStartupRegistry += configure;
         return this;
     }
 
@@ -226,6 +264,26 @@ public sealed class OrigoTestHostBuilder
         if (templateMapPath is null && _templates.Count > 0)
             templateMapPath = DefaultTemplateMapPath;
 
+        // Apply both startup-registry and converter callbacks during host
+        // creation so SeedLevelsAndEntry / SeedTemplates can serialize custom
+        // entity/template types before Bootstrap() runs (without double-running
+        // ConfigureConverters during Bootstrap).
+        Action<TypeStringMapping, DataSourceConverterRegistry>? startupRegistry = null;
+        if (_configureStartupRegistry is not null || _configureConverters is not null)
+        {
+            startupRegistry = (typeMapping, converterRegistry) =>
+            {
+                _configureStartupRegistry?.Invoke(typeMapping, converterRegistry);
+                _configureConverters?.Invoke(converterRegistry);
+            };
+        }
+
+        // Seed caller-supplied files before OrigoHost.Create so pre-seeded
+        // system.json files are loaded by PersistentBlackboard with
+        // WithStartupRegistry converters already registered.
+        foreach (var (path, content) in _files)
+            fileSystem.SeedFile(path, content);
+
         var host = OrigoHost.Create(new OrigoHostOptions
         {
             Meta = _meta,
@@ -236,12 +294,15 @@ public sealed class OrigoTestHostBuilder
             EntryConfigPath = _entryConfigPath,
             AutoDiscoverStrategies = _autoDiscoverStrategies,
             DiscoverySkipPrefixes = _discoverySkipPrefixes,
+            AdditionalDiscoveryAssemblies = _additionalDiscoveryAssemblies.Count > 0
+                ? [.. _additionalDiscoveryAssemblies]
+                : null,
             SceneAliasMapPath = _sceneAliasMapPath,
             SndTemplateMapPath = templateMapPath,
             ConsoleInput = consoleInput,
             ConsoleOutputChannel = consoleOutput,
-            ConfigureConverters = _configureConverters,
-            ConfigureStartupRegistry = _configureStartupRegistry,
+            ConfigureConverters = null,
+            ConfigureStartupRegistry = startupRegistry,
         });
 
         try
@@ -252,11 +313,11 @@ public sealed class OrigoTestHostBuilder
             foreach (var handler in _consoleHandlers)
                 host.Runtime.RegisterConsoleCommandHandler(handler);
 
+            foreach (var registerContributor in _saveMetaContributorRegistrations)
+                registerContributor(host);
+
             SeedLevelsAndEntry(host, fileSystem);
             SeedTemplates(host, templateMapPath);
-
-            foreach (var (path, content) in _files)
-                fileSystem.SeedFile(path, content);
 
             return new OrigoTestHost(host, fileSystem, logger, consoleInput, consoleOutput);
         }

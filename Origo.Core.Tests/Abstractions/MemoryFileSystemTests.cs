@@ -142,7 +142,7 @@ public class MemoryFileSystemTests
     {
         var fs = new MemoryFileSystem();
         Assert.Equal("", fs.GetParentDirectory("fileonly"));
-        Assert.Equal("", fs.GetParentDirectory("/abs"));
+        Assert.Equal("/", fs.GetParentDirectory("/abs"));
         Assert.Equal("a", fs.GetParentDirectory("a/b"));
     }
 
