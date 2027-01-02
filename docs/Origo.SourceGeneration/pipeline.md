@@ -99,19 +99,19 @@ The C# compiler allows inserting source generators — during compilation, the g
 ```csharp
 public readonly partial struct TypedData : IEquatable<TypedData>
 {
-    internal readonly byte _kind;        // Type tag
-    internal readonly long _inlineBits;  // Raw storage for ≤8-byte value types
-    internal readonly object? _ref;      // Reference types or large structs
+    internal readonly byte _kind;           // Type tag
+    internal readonly InlineBits16 _inline; // Contiguous 16-byte raw storage for ≤ 16-byte unmanaged value types
+    internal readonly object? _ref;         // Reference types or > 16-byte structs
 }
 ```
 
-Physical layout (24 bytes, including 7 bytes of alignment padding):
+Physical layout (32 bytes, power-of-two aligned so array elements never straddle a 64-byte cache line):
 
 ```
-Offset  0  [_kind]       1 byte
-Offset  1  [padding]     7 bytes (alignment to long boundary)
-Offset  8  [_inlineBits] 8 bytes
-Offset 16  [_ref]        8 bytes (managed reference pointer)
+Offset  0  [_kind]   1 byte
+Offset  1  [padding] 7 bytes (alignment to 8-byte InlineBits16 boundary)
+Offset  8  [_inline] 16 bytes (InlineBits16: long Lo + long Hi)
+Offset 24  [_ref]    8 bytes (managed reference pointer)
 ```
 
 ### 3.1 Field Responsibilities
@@ -119,18 +119,18 @@ Offset 16  [_ref]        8 bytes (managed reference pointer)
 | Field | What It Holds | How It Is Used |
 |------|--------|--------|
 | `_kind` | `0` = null, `1-254` = registered types, `255` = unregistered | All type discrimination and `switch` dispatch is based on it |
-| `_inlineBits` | `int`, `float`, `double`, `bool`, `long`, and other ≤8-byte primitive types | Direct type-cast read; `float`/`double` reinterpret bit patterns via `BitConverter` |
-| `_ref` | `string`, Godot `Vector3`, arbitrary unregistered types | Managed reference, no extra wrapping |
+| `_inline` | `int`, `float`, `double`, `bool`, `long`, and ≤ 16-byte adapter unmanaged structs (`Vector2`, `Vector3`, `Vector4`, `Quaternion`, `Color`, `Rect2`, `Plane`, etc.) | Direct unaligned bit-copy via `InlineBits16.FromValue<T>` / `ToValue<T>` with zero boxing |
+| `_ref` | `string`, > 16-byte value types (`Transform2D`, `Aabb`, `Basis`, `Transform3D`), and arbitrary unregistered types | Managed reference, no extra wrapping |
 
-### 3.2 Why 24 Bytes
+### 3.2 Why 32 Bytes
 
-`_inlineBits` (`long` field) and `_ref` (managed reference) cannot share memory — the GC must independently scan every managed reference pointer to determine object liveness. If the reference were embedded in the high 8 bytes of `long`, the GC could not distinguish whether it is a number or a pointer. So the three must be placed sequentially:
+`_inline` (`InlineBits16`) and `_ref` (managed reference) cannot share memory — the GC must independently scan every managed reference pointer to determine object liveness. Expanding `_inline` from 8 bytes to 16 bytes keeps GC scanning completely separate while covering all 10 ≤ 16-byte Godot engine value types (`Vector2`, `Vector3`, `Vector4`, `Quaternion`, `Color`, `Rect2`, `Plane`, etc.) inline with zero heap allocation:
 
 ```
-byte (1B) + padding (7B) + long (8B) + object? (8B) = 24B
+byte (1B) + padding (7B) + InlineBits16 (16B) + object? (8B) = 32B
 ```
 
-Could it be squeezed to 16 bytes? That would require sacrificing `long`/`double`'s full 8-byte inlining capability, falling back to the `_ref` path (which for value types effectively means boxing to the heap every time). This was evaluated as a net negative for performance and has been abandoned.
+Squeezing to 16 or 24 bytes would sacrifice 128-bit engine-struct inlining (re-introducing heap boxing on `Vector3`/`Color`) or 64-bit primitive inlining and is net negative.
 
 ---
 
@@ -474,9 +474,9 @@ internal static class TypedDataLayeredRegistry
 
 The delegate assembly order is the `ModuleInitializer` execution order (Core before Adapter, matching DLL load dependency direction).
 
-#### Why Adapter Layer Types Cannot Be Inlined
+#### Adapter Inline Storage vs `_ref` Fallback
 
-Adapter-registered Godot types (`Vector3` 12 bytes, `Color` 16 bytes, etc.) exceed `_inlineBits`'s 8-byte capacity, and the Source Generator runs during Core compilation — at that point, the byte layout of external engine types on different platforms cannot be reliably inferred. Safety strategy: adapter layer types uniformly go through `_ref`; the Kind byte still provides zero-overhead dispatch (avoiding `is T` virtual checks).
+At runtime `TypedData.CanInline<T>()` is a JIT-constant check (`typeof(T).IsValueType && !RuntimeHelpers.IsReferenceOrContainsReferences<T>() && Unsafe.SizeOf<T>() <= 16`). Registered adapter unmanaged structs ≤ 16 bytes (`Vector2`, `Vector2I`, `Vector3`, `Vector3I`, `Vector4`, `Quaternion`, `Color`, `Rect2`, `Rect2I`, `Plane`) are stored inline in `_inline` with `_ref == null` and zero heap allocation; equality and hashing dispatch through zero-boxing `TypedDataLayeredRegistry` callbacks. Larger structs (`Transform2D`, `Aabb`, `Basis`, `Transform3D`) fall back to `_ref` while keeping their registered Kind byte for dispatch.
 
 ---
 
@@ -484,67 +484,35 @@ Adapter-registered Godot types (`Vector3` 12 bytes, `Color` 16 bytes, etc.) exce
 
 ### 5.1 Struct Size vs. Cache Line
 
-CPU cache lines are 64 bytes. `TypedData` is 24 bytes, so one cache line holds only 2.66 elements; whereas the value slot in a `Dictionary<string, object>` entries array is an 8-byte reference, with one cache line holding 8.
+CPU cache lines are 64 bytes. `TypedData` is 32 bytes, so one cache line holds exactly `2` elements cleanly aligned without straddling cache lines; whereas the value slot in a `Dictionary<string, object>` entries array is an 8-byte reference, with one cache line holding `8`.
 
-This means that during array traversal, `TypedData` has a lower cache hit rate. This is the **structural reason for the 1.06-1.10x single-read and 1.31-1.38x DictLookup ratios** — not instruction count, but cache affinity.
+This means that during dense array traversal, `TypedData` has a lower cache hit rate than an array of 8-byte object references. This is the **structural reason why single-read micro-benchmarks slightly favor boxed references** — cache density rather than instruction count.
 
 ### 5.2 Internal Field Offsets
 
 ```
 offset 0:  _kind (1B)
 offset 1:  padding (7B)
-offset 8:  _inlineBits (8B)
-offset 16: _ref (8B)
+offset 8:  _inline (16B)
+offset 24: _ref (8B)
 ```
 
-`_ref` at offset 16, with a 24-byte stride, is more prone to crossing two cache line boundaries in loops (offset 16 + stride 24 × N → frequently hitting offsets 40, 64, etc.), further degrading `TryGetString`'s array traversal performance (~1.40x, high variance, approximately 391–485 Mops/s).
+Because `TypedData` is 32 bytes (power of two), individual elements never straddle two 64-byte cache lines, while `_ref` reads still traverse 4× the memory footprint of a plain `object[]`.
 
-### 5.3 Why It Cannot Be Squeezed to 16 Bytes
+### 5.3 Why It Cannot Be Squeezed Smaller
 
-`long` and managed reference `object?` cannot share memory — the GC must be able to independently scan each reference pointer to determine object liveness. If `_ref` overlapped with the high 8 bytes of `_inlineBits`, the GC could not tell whether it is a number or a pointer.
-
-Thus the minimum safe layout is: `byte (1B) + padding (7B) + long (8B) + reference (8B) = 24B`. After evaluation, sacrificing `double`/`long`'s full 64-bit inlining capability or introducing additional branching to bring a 1.10x marginal gap to parity is a net negative.
+`InlineBits16` and managed reference `object?` cannot share memory — the GC must independently scan each reference pointer to determine object liveness. Thus the minimum safe layout supporting 16-byte engine value types is `byte (1B) + padding (7B) + InlineBits16 (16B) + reference (8B) = 32B`.
 
 ---
 
 ## 6. Performance Panorama
 
-> Data from [benchmarks/baseline.md](../benchmarks/baseline.md), sampling environment: AMD Ryzen 7 9700X / .NET 10.0.9
+Authoritative machine-checked benchmark numbers live in [benchmarks/baseline.md](../benchmarks/baseline.md) and `docs/benchmarks/baseline.json`. Key takeaways:
 
-### Writes (Generated 12-13x, 0 Byte Allocation)
-
-| Type | Generated (Mops/s) | Boxed (Mops/s) | Ratio | Allocation |
-|------|--------------:|--------------:|:----:|------|
-| Int32 | 908 | 69.6 | 13.0x | 0 B / 107 MB |
-| Single | 866 | 71.4 | 12.1x | 0 B / 107 MB |
-| Boolean | 891 | 71.3 | 12.5x | 0 B / 107 MB |
-| String | 563 | 110 | 5.1x | 0 B / 61 MB |
-
-### Reads (Single reads nearly tied, multi-type dispatch pulls ahead)
-
-| Scenario | Generated (Mops/s) | Boxed (Mops/s) | Ratio | Winner |
-|------|--------------:|--------------:|:----:|:----:|
-| Int32 single read | 550 | 581 | 1.06x | Boxed |
-| Mixed dispatch (5 types) | ~1250 | ~812 | **1.54x** | Generated |
-| Cast chain (4 types) | 351 | 251 | **1.40x** | Generated |
-| Observer notification | ~5390 | ~5170 | ~1.0x | Tie |
-| String IsString | 586 | 576 | 1.02x | Generated |
-
-### Dictionary Construction + Insertion (Generated 2.9x, 3 MB Less Allocation)
-
-| Type | Generated (Mops/s) | Boxed (Mops/s) | Ratio | Allocation (Gen/Boxed) |
-|------|--------------:|--------------:|:----:|----------------|
-| String | 193 | 144 | 1.34x | 23.53 MB / 14.97 MB |
-| Int32 | 218 | 75.9 | **2.88x** | 23.53 MB / 26.42 MB |
-| Boolean | 226 | 76.7 | **2.94x** | 23.53 MB / 26.42 MB |
-
-> String insertion generated side slightly more allocation: `Dictionary<string, TypedData>`'s entries array embeds 24-byte structs, requiring a larger backing array than `Dictionary<string, object>`'s 8-byte references. For value type insertion, the 2.9x throughput gain fully covers this overhead.
-
-### Conclusion
-
-- **Writes** are 12-13x faster than boxing, with zero heap allocation. This is the greatest benefit of the generated approach.
-- **Reads** are not inferior to boxing (≤ 1.10x), with mixed dispatch pulling ahead (1.54x) and cast chains pulling ahead (1.40x).
-- The only losing item (`TypedDataObjectConverter.ToObject` iteration at 0.14x) is unavoidable boxing overhead in the type-erased path, limited to framework-internal cold path calls with no public entry point.
+- **Home primitive writes**: ~11–12× faster than boxing with `0 B` heap allocation.
+- **Godot `Vector3` writes & reads**: **3.39× faster** on writes and **5.75× faster** on reads than boxed fallback, with `40 B` measurement-frame overhead (eliminating multi-megabyte boxing).
+- **Mixed dispatch & cast chains**: faster than boxed `is T` chains with `0 B` allocation.
+- **Cold type-erased paths (`ToObject`)**: unavoidable boxing confined to internal serialization/console paths with no public consumer entry point.
 
 ---
 
@@ -552,7 +520,7 @@ Thus the minimum safe layout is: `byte (1B) + padding (7B) + long (8B) + referen
 
 ### 7.1 Adding a New System Primitive Type (Register in Core Layer)
 
-If the framework needs to support a new type (e.g., C# `nint`, a future BCL ≤8-byte value type):
+If the framework needs to support a new BCL ≤ 8-byte primitive value type (note: pointer-sized `nint`/`nuint` are intentionally rejected as unsafe native handles):
 
 1. Append `typeof(...)` to the `[SndInlineTypes]` array in `Origo.Core.Contracts/AssemblyAttributes.cs`
 2. Add the corresponding `SpecialType` match in `TypedDataGenerator.cs`'s `IsInlineCandidate`
