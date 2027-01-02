@@ -1,5 +1,7 @@
 using Origo.Core.Snd;
 using System;
+using System.Collections.Generic;
+using System.Reflection;
 using Godot;
 using Origo.Core.Snd.Strategy;
 using Origo.GodotAdapter.Integration.Tests.Runner;
@@ -153,12 +155,19 @@ public class GodotSndEntityIntegrationTests
         }
     }
 
-    [IntegrationTest(Description = "IsPendingKill throws after release from manager instead of silently returning false")]
-    public void IsPendingKill_AfterDetachFromManager_Throws()
+    [IntegrationTest(Description = "IsPendingKill returns false before recovery and throws after release")]
+    public void IsPendingKill_BeforeRecoveryAndAfterDetach()
     {
         var (harness, entity) = CreateEntity();
         using (harness)
         {
+            IntegrationTestRunner.Assert(
+                !entity.IsPendingKill,
+                "IsPendingKill before recovery should return false rather than throwing a released error.");
+            IntegrationTestRunner.AssertThrows<InvalidOperationException>(
+                () => ((ISndEntityFacade)entity).ProcessSnd(0.016),
+                "ProcessSnd before recovery should throw InvalidOperationException rather than NRE.");
+
             entity.Name = "test_entity";
             ((ISndEntityFacade)entity).DetachFromManager();
             IntegrationTestRunner.AssertThrows<InvalidOperationException>(
@@ -166,6 +175,44 @@ public class GodotSndEntityIntegrationTests
                 "IsPendingKill after release should throw (fail-fast), not silently return false.");
             entity.Free();
         }
+    }
+
+    [IntegrationTest(Description = "External Free() triggers predelete cleanup and releases acquired strategy references")]
+    public void ExternalFree_ReleasesStrategyPoolReferences()
+    {
+        using var harness = new IntegrationTestHarness();
+        harness.BindRuntimeDependencies();
+        harness.BindContext();
+
+        harness.SndWorld.RegisterStrategy(() => new IdentityProbeStrategy());
+        var entity = GodotSndEntity.Create(
+            harness.SndWorld,
+            SndHookContextSource.Require(harness.SndManager.Context!),
+            harness.Logger,
+            harness.SndManager.GetObserverTopology(),
+            _ => new StubNodeFactory());
+        ((ISndEntityFacade)entity).RecoverForLifecycle(new Origo.Core.Snd.Metadata.SndMetaFluentBuilder("ext_free")
+            .AddLifecycleStrategy(IdentityProbeStrategy.Index)
+            .Build());
+
+        IntegrationTestRunner.AssertEqual(
+            1,
+            GetStrategyRefCount(harness.SndWorld.StrategyPool, IdentityProbeStrategy.Index),
+            "strategy refcount before external Free");
+
+        entity.Free();
+
+        IntegrationTestRunner.AssertEqual(
+            0,
+            GetStrategyRefCount(harness.SndWorld.StrategyPool, IdentityProbeStrategy.Index),
+            "strategy refcount must drop to 0 after external Free");
+    }
+
+    private static int GetStrategyRefCount(SndStrategyPool pool, string index)
+    {
+        var field = typeof(SndStrategyPool).GetField("_refCounts", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var dict = (Dictionary<string, int>)field.GetValue(pool)!;
+        return dict.TryGetValue(index, out var count) ? count : 0;
     }
 
     [IntegrationTest(Description = "Strategy hook entity parameter is ReferenceEquals to the outer GodotSndEntity facade")]

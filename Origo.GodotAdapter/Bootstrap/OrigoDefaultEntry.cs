@@ -30,10 +30,10 @@ public partial class OrigoDefaultEntry : OrigoAutoHost
     /// <summary>Path to the entry config file (levels-structured <c>entry.json</c>).</summary>
     [Export] public string ConfigPath { get; set; } = "res://origo/entry/entry.json";
 
-    /// <summary>Scene alias mapping file path; loaded during <see cref="SndContext.Bootstrap" />.</summary>
+    /// <summary>Scene alias mapping file path; loaded during <see cref="ISndContext.Bootstrap" />.</summary>
     [Export] public string SceneAliasMapPath { get; set; } = "res://origo/maps/scene_aliases.map";
 
-    /// <summary>SND template mapping file path; loaded during <see cref="SndContext.Bootstrap" />.</summary>
+    /// <summary>SND template mapping file path; loaded during <see cref="ISndContext.Bootstrap" />.</summary>
     [Export] public string SndTemplateMapPath { get; set; } = "res://origo/maps/snd_templates.map";
 
     /// <summary>Root directory for runtime saves.</summary>
@@ -42,12 +42,12 @@ public partial class OrigoDefaultEntry : OrigoAutoHost
     /// <summary>Root directory for the initial (res://) saves.</summary>
     [Export] public string InitialSaveRootPath { get; set; } = "res://origo/initial";
 
-    /// <summary>Whether to auto-discover strategy types during <see cref="SndContext.Bootstrap" />.</summary>
+    /// <summary>Whether to auto-discover strategy types during <see cref="ISndContext.Bootstrap" />.</summary>
     [Export] public bool AutoDiscoverStrategies { get; set; } = true;
 
     /// <summary>
     ///     Called after <see cref="OrigoAutoHost.Runtime" /> is created and before
-    ///     <see cref="SndContext.Bootstrap" /> seals strategy registration. Override to
+    ///     <see cref="ISndContext.Bootstrap" /> seals strategy registration. Override to
     ///     register strategies manually. Manual registration requires
     ///     <see cref="AutoDiscoverStrategies" /> to be disabled: discovery registers
     ///     every annotated type in the scanned assemblies and rejects the duplicate
@@ -126,7 +126,7 @@ public partial class OrigoDefaultEntry : OrigoAutoHost
 
     /// <summary>
     ///     Custom type converter registration hook. Called during
-    ///     <see cref="SndContext.Bootstrap" />, before strategy discovery.
+    ///     <see cref="ISndContext.Bootstrap" />, before strategy discovery.
     ///     Override this method to register custom <see cref="DataSourceConverter{T}" />,
     ///     ensuring custom types are available before strategy auto-discovery, template loading,
     ///     and entry save loading.

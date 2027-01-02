@@ -289,7 +289,13 @@ history. Sample gameplay/balance notes live under `samples/<Demo>/Docs/`.
     single-segment helper (paired with direct legacy payload leaf probing in
     `SaveStorageFacade`) so legacy dot-suffixed save directories such as
     `level_..` enumerate and surface migration errors instead of throwing
-    `ArgumentException`.
+    `ArgumentException`, rejected recursive deletion of root paths (`user://`,
+    `res://`, `/`, drive roots, `.`, `..`) before removing any contents, staged
+    file copies through a sibling temporary file to prevent POSIX hardlink
+    self-truncation, cleaned up `GodotSndManager` and cleared `Context` when
+    post-runtime `OrigoDefaultEntry._Ready()` fails, and added
+    `NotificationPredelete` cleanup on `GodotSndEntity` with explicit
+    pre-recovery `IsPendingKill` / `ProcessSnd` checks.
 
 ## [0.1.0] - 2026-10-19
 

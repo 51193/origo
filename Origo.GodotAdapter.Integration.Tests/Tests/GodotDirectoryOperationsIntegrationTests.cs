@@ -157,6 +157,38 @@ public class GodotDirectoryOperationsIntegrationTests
         IntegrationTestRunner.Assert(true, "DeleteRecursive on non-existent dir should not throw.");
     }
 
+    [IntegrationTest(Description = "DeleteRecursive refuses root directories before touching any contents")]
+    public void DeleteRecursive_RootPaths_ThrowsWithoutDeletingContents()
+    {
+        var probeFile = $"user://origo_root_guard_{Guid.NewGuid():N}.txt";
+        GodotFileOperations.WriteAllText(probeFile, "keep", overwrite: true);
+        try
+        {
+            IntegrationTestRunner.AssertThrows<InvalidOperationException>(
+                () => GodotDirectoryOperations.DeleteRecursive("user://"),
+                "DeleteRecursive(user://) must throw InvalidOperationException");
+            IntegrationTestRunner.AssertThrows<InvalidOperationException>(
+                () => GodotDirectoryOperations.DeleteRecursive("res://"),
+                "DeleteRecursive(res://) must throw InvalidOperationException");
+            IntegrationTestRunner.AssertThrows<InvalidOperationException>(
+                () => GodotDirectoryOperations.DeleteRecursive("/"),
+                "DeleteRecursive(/) must throw InvalidOperationException");
+            IntegrationTestRunner.AssertThrows<InvalidOperationException>(
+                () => GodotDirectoryOperations.DeleteRecursive("."),
+                "DeleteRecursive(.) must throw InvalidOperationException");
+
+            IntegrationTestRunner.Assert(
+                GodotFileOperations.Exists(probeFile),
+                "Probe file inside user:// must survive rejected root DeleteRecursive.");
+            IntegrationTestRunner.AssertEqual(
+                "keep", GodotFileOperations.ReadAllText(probeFile), "probe content");
+        }
+        finally
+        {
+            GodotFileOperations.Delete(probeFile);
+        }
+    }
+
     [IntegrationTest(Description = "DeleteRecursive removes hidden (dot-prefixed) files")]
     public void DeleteRecursive_RemovesHiddenFiles()
     {

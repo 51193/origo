@@ -12,12 +12,12 @@ namespace Origo.GodotAdapter.Integration.Tests.Runner;
 [GlobalClass]
 public partial class IntegrationTestRunner : Node
 {
-    // The full suite currently contains 118 tests. A silent discovery loss
+    // The full suite currently contains 122 tests. A silent discovery loss
     // (for example a class made non-public or an attribute dropped) would
     // otherwise reduce the total while still exiting 0. Update this floor and
     // docs/Origo.GodotAdapter.Integration.Tests/README.md when tests are
     // intentionally added or removed.
-    private const int _minimumTestCount = 118;
+    private const int _minimumTestCount = 122;
 
     private List<TestResult> _results = [];
     private readonly Queue<DeferredTestEntry> _deferredQueue = new();
