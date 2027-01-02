@@ -3,8 +3,6 @@ using Xunit;
 
 namespace Origo.Core.Tests;
 
-// ── KeyValueFileParser ─────────────────────────────────────────────────
-
 public class WellKnownKeysTests
 {
     [Fact]
@@ -15,5 +13,3 @@ public class WellKnownKeysTests
     public void WellKnownKeys_SessionTopology_HasExpectedValue() =>
         Assert.Equal("origo.session_topology", WellKnownKeys.SessionTopology);
 }
-
-// ── MemoryFileSystem coverage ────────────────────────────────────────────

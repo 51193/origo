@@ -1340,6 +1340,7 @@ public void SubmitConsoleCommand(string commandLine, bool driveFrame = true, dou
 public sealed class Origo.Testing.OrigoTestHostBuilder
 public Origo.Testing.OrigoTestHost Build()
 public Origo.Testing.OrigoTestHost BuildAndBootstrap(int initialFrames = 1, double frameDelta = 0.016666666666666666)
+public Origo.Testing.OrigoTestHostBuilder WithAdditionalDiscoveryAssemblies(System.Collections.Generic.IEnumerable<System.Reflection.Assembly> assemblies)
 public Origo.Testing.OrigoTestHostBuilder WithAutoDiscoverStrategies(bool enabled = true)
 public Origo.Testing.OrigoTestHostBuilder WithConsole()
 public Origo.Testing.OrigoTestHostBuilder WithConsoleCommandHandler(Origo.Core.Runtime.Console.IConsoleCommandHandler handler)
@@ -1352,6 +1353,8 @@ public Origo.Testing.OrigoTestHostBuilder WithLevel(string levelId, System.Colle
 public Origo.Testing.OrigoTestHostBuilder WithLevelJson(string levelId, string sndSceneJson, string? scenePath = null)
 public Origo.Testing.OrigoTestHostBuilder WithMainMenuLevel(string levelId)
 public Origo.Testing.OrigoTestHostBuilder WithMeta(Origo.Core.OrigoMeta meta)
+public Origo.Testing.OrigoTestHostBuilder WithSaveMetaContributor(Origo.Core.Save.Meta.ISaveMetaContributor contributor)
+public Origo.Testing.OrigoTestHostBuilder WithSaveMetaContributor(System.Func<Origo.Core.Save.Meta.SaveMetaBuildContext, System.Collections.Generic.IReadOnlyDictionary<string, string>> contributor)
 public Origo.Testing.OrigoTestHostBuilder WithSaveRootPath(string path)
 public Origo.Testing.OrigoTestHostBuilder WithSceneAliasMapPath(string path)
 public Origo.Testing.OrigoTestHostBuilder WithSndTemplateMapPath(string path)

@@ -97,4 +97,27 @@ public class InMemoryFileSystemTests
         Assert.Equal("A", fs.ReadAllText("test://moved/a_renamed.txt"));
         Assert.Equal("B", fs.ReadAllText("test://moved/nested/b.txt"));
     }
+
+    [Fact]
+    public void SchemeRootPaths_PreserveDoubleSlashAndRejectTraversal()
+    {
+        var fs = new InMemoryFileSystem();
+        Assert.Equal("test://entry.json", fs.CombinePath("test://", "entry.json"));
+        Assert.Equal("test://", fs.GetParentDirectory("test://entry.json"));
+        Assert.Throws<InvalidOperationException>(() => fs.GetParentDirectory("test://"));
+        Assert.Throws<ArgumentException>(() => fs.CombinePath("test://root", "../escape.json"));
+
+        fs.SeedFile("test://entry.json", "{}");
+        fs.SeedFile("/posix_file.txt", "p");
+        Assert.True(fs.DirectoryExists("test://"));
+        Assert.False(fs.DirectoryExists("test:/"));
+        Assert.False(fs.DirectoryExists("test:"));
+        Assert.False(fs.DirectoryExists(""));
+        Assert.Equal(["test://entry.json"], [.. fs.EnumerateFiles("test://", "*.json", recursive: false)]);
+
+        fs.Rename("test://", "backup://root_copy");
+        Assert.True(fs.FileExists("backup://root_copy/entry.json"));
+        fs.Rename("backup://root_copy", "restored://");
+        Assert.True(fs.FileExists("restored://entry.json"));
+    }
 }

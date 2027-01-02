@@ -19,7 +19,12 @@ history. Sample gameplay/balance notes live under `samples/<Demo>/Docs/`.
     ≤ 16-byte engine value types (`Vector2`, `Vector2I`, `Vector3`, `Vector3I`,
     `Vector4`, `Quaternion`, `Color`, `Rect2`, `Rect2I`, `Plane`).
   - `Origo.Testing` standalone shell-only NuGet package providing
-    `OrigoTestHost`, `OrigoTestHostBuilder`, `InMemoryFileSystem`,
+    `OrigoTestHost`, `OrigoTestHostBuilder` (including
+    `WithAdditionalDiscoveryAssemblies` and `WithSaveMetaContributor`
+    overloads, composable `WithConverters` / `WithStartupRegistry` callbacks
+    applied before level/template seeding), `InMemoryFileSystem` (delegating
+    path combination and parent resolution to `PathUtility` so scheme roots
+    such as `test://` are preserved and `..` traversal is rejected),
     `TestLogger`, `TestConsoleInput`, and `TestConsoleOutput` for
     deterministic, disk-free consumer testing without kernel or test-runner
     dependencies.

@@ -120,7 +120,6 @@ internal sealed class StubSndEntity : ISndEntity, ISndEntityRawSubscription
 {
     private readonly Dictionary<string, object?> _data = new(StringComparer.Ordinal);
     private readonly Dictionary<string, object> _transients = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, List<(Action<ISndEntity, TypedData, TypedData> Original, Action<TypedData, TypedData> Wrapped)>> _subscriptions = new(StringComparer.Ordinal);
 
     public StubSndEntity(string name)
     {
@@ -249,16 +248,9 @@ internal sealed class StubSndEntity : ISndEntity, ISndEntityRawSubscription
     void ISndEntityRawSubscription.SubscribeDataRaw(string name, Action<ISndEntity, TypedData, TypedData> callback,
         Func<ISndEntity, TypedData, TypedData, bool>? filter)
     {
-        var wrapped = new Action<TypedData, TypedData>((o, n) => callback(this, o, n));
-        if (!_subscriptions.TryGetValue(name, out var list))
-            _subscriptions[name] = list = [];
-        list.Add((callback, wrapped));
     }
 
     void ISndEntityRawSubscription.UnsubscribeDataRaw(string name, Action<ISndEntity, TypedData, TypedData> callback)
     {
-        if (!_subscriptions.TryGetValue(name, out var list)) return;
-        list.RemoveAll(p => p.Original == callback);
-        if (list.Count == 0) _subscriptions.Remove(name);
     }
 }
