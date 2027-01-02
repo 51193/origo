@@ -138,6 +138,8 @@ Entity templates commonly store primitive/nested arrays and string maps in `Type
 
 `static TypedData()` static constructor can only exist in the defining assembly, whereas in a multi-adapter architecture, downstream assemblies like GodotAdapter need to register their own types into the same `KindTypeMap` array. `ModuleInitializer` allows multiple assemblies to each call `TypedData.RegisterKind()` at load time, executing in dependency order (Core before Adapter), enabling composition of global type registrations.
 
+> **Lazy module-initializer caveat**: An adapter assembly's `[ModuleInitializer]` runs only when that assembly is first touched by the CLR. Because engine types such as `Godot.Vector3` live in `GodotSharp` rather than `Origo.GodotAdapter`, calling `TypedData.From(new Vector3(...))` before `Origo.GodotAdapter` is loaded stamps the value with `UnregisteredKind` (`255`), which will not compare equal to a post-load registered value (`_kind = 130`). In Godot games `OrigoAutoHost` loads `Origo.GodotAdapter` before gameplay runs; in pure unit tests or static initializers that construct adapter values before creating a host, touch an `Origo.GodotAdapter` type or run its module initializer first.
+
 ### Why layered fallback chains are cached
 
 `TypedDataLayeredRegistry` registers adapter callbacks as multicast delegates.

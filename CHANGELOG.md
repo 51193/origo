@@ -80,14 +80,6 @@ history. Sample gameplay/balance notes live under `samples/<Demo>/Docs/`.
     documentation files and expose transitive shell dependencies
     (`PrivateAssets="none"`).
 - **Samples**:
-  - Added playable **Match-3 Demo** (`samples/Match3Demo/`, 3D tabletop
-    roguelike showcase built on Origo Shell + GodotAdapter with Forward+
-    chiaroscuro PBR lighting, diegetic 3D Gothic study menu, A0–A15 Blood-Moon
-    Ascension, zero-collision horde combat, optically blurred early-onset danger
-    eyelids, stereo physical-modeling SFX with combo-escalating metallic-crystal
-    clear feedback, mathematical balance framework, and behavioral telemetry
-    tooling) integrated into solution builds, tests, headless Godot smoke, and
-    release archives.
   - Expanded **Evolution Demo** (`samples/EvolutionDemo/`) with Genome v4
     ecosystem simulation, HUD/console overlay, analysis tooling, and adoption of
     0.2.0 session runtime services, transient cache, and `FindByData` queries.

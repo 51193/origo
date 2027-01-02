@@ -120,7 +120,7 @@ lines emitted by `PerfReporter.EmitMetric`):
 | Single | 206.48 | 129.38 | 1.60x | Generated | 23.53 MB / 26.42 MB |
 | Boolean | 207.56 | 130.85 | 1.59x | Generated | 23.53 MB / 26.42 MB |
 
-> Value type insertion boxed side uses ~12 MB more boxing allocation (26.42 vs 23.53); generated is both faster and leaner. String insertion generated side has slightly more allocation (23.53 vs 14.97 MB): `Dictionary<string,TypedData>` embeds a 24-byte struct per entry, so the backing array is larger than `Dictionary<string,object>`'s 8-byte references.
+> Value type insertion boxed side uses ~12 MB more boxing allocation; generated is both faster and leaner. String insertion generated side has slightly more allocation: `Dictionary<string,TypedData>` embeds a 32-byte struct per entry, so the backing array is larger than `Dictionary<string,object>`'s 8-byte references.
 
 ### Observer Notification (2,000,000 iterations, 0 B on both sides)
 
@@ -151,7 +151,7 @@ lines emitted by `PerfReporter.EmitMetric`):
 - **string**: Writes 4.64x faster than boxing; `TryGetString` array reads about 1.58x slower, and the `IsString` path is also about 1.15x slower than boxing on the current CPU (structural, see below).
 - **DictLookup**: String/Boolean generated slightly faster (1.05x/1.02x), Int32/Single close to parity (0.89x/0.98x).
 - **Observer notification**: Generated 1.01x better than boxing.
-- Both string-read paths are currently slightly faster with boxing; the gap comes from the cache behavior of the 24-byte `TypedData` layout rather than from generated-code instruction overhead (see below).
+- Both string-read paths are currently slightly faster with boxing; the gap comes from the cache behavior of the 32-byte `TypedData` layout rather than from generated-code instruction overhead (see below).
 
 ## Design Trade-offs and Evaluated Directions
 
@@ -159,9 +159,9 @@ Documents why the current state is as it is, what trade-offs were made, and dire
 
 - **`TryGetString` uses `Unsafe.As<string>` (guarded by `_kind == String`) rather than `(string)_ref`**: The guard already proves `_ref` is a string; `castclass` is redundant. Moreover, `castclass` can throw exceptions, which blocks the JIT's elimination and hoisting optimizations for TryGetString calls whose results are discarded or loop-invariant. On **operation-bound** `TryGetString` paths (such as observer notifications), removing it brings the generated side to parity with boxed `is string`.
 
-- **[Verified Ineffective, Do Not Retry] Removing `castclass` yields no measurable benefit for "array string reads"**: The same change on cache-bound array reads only yields noise-level variation (median ~+2%), not altering the boxed-is-about-1.58x-faster conclusion. The bottleneck on this path is **cache, not instructions** — `_ref` at struct offset 16, with a 24-byte stride on a 64-byte cache line, crosses cache line boundaries more easily than value type reads from `_inlineBits` (offset 8). Instruction-level micro-tuning cannot improve this; do not repeatedly attempt in this direction.
+- **[Verified Ineffective, Do Not Retry] Removing `castclass` yields no measurable benefit for "array string reads"**: The same change on cache-bound array reads only yields noise-level variation (median ~+2%), not altering the boxed-faster conclusion. The bottleneck on this path is **cache, not instructions** — `_ref` sits at struct offset 24 in the 32-byte layout (`2` elements per 64-byte cache line vs `8` 8-byte object references). Instruction-level micro-tuning cannot improve this; do not repeatedly attempt in this direction.
 
-- **[Evaluated Not Worthwhile, Do Not Attempt] Squeezing the `TypedData` struct to 16 bytes**: The current 24 bytes (`byte _kind` + `long _inlineBits` + `object? _ref`) is the lower bound of GC-safe design — `long` and managed reference slots cannot overlap (GC must independently scan references), and the `_kind` byte has no spare bits to tuck. Squeezing to 16 bytes would require sacrificing `long`/`double`'s full 64-bit inlining, or introducing extra branching/type lookups (most likely net negative), and would change the `internal` layout (depended on by generated code and tests via `InternalsVisibleTo`). The structural gap of value type single reads and DictLookup values, which fluctuate between 0.89x and 1.24x and are mostly close to parity, originates from this and is accepted.
+- **[Evaluated Trade-off] 32-byte `TypedData` layout with `InlineBits16`**: `TypedData` uses `byte _kind` + 16-byte `InlineBits16 _inline` + `object? _ref` (32 bytes, power-of-two aligned so elements never straddle a 64-byte cache line). Expanding `_inline` from 8 to 16 bytes keeps GC reference scanning completely separated from unmanaged bits while inlining 10 ≤ 16-byte Godot structs (`Vector2`, `Vector3`, `Vector4`, `Quaternion`, `Color`, `Rect2`, `Plane`, etc.) with zero heap allocation — turning Godot `Vector3` writes from a 31× regression (33.57 MB) into a 3.39× win (40 B). Squeezing below 24 bytes would sacrifice 64-bit / 128-bit inlining and is net negative.
 
 - **Boxing is confined to internal cold paths**: the generated-side `ToObject` comparator boxes value types and the boxed-side comparator iterates plain `object` values; production code has no public boxing accessor. `TypedDataObjectConverter.ToObject` serves serialization, console output, `ToString`, and other internal type-erased paths, where `object` is inherent. Framework-internal hot/warm paths (data change signal handling, load validation, etc.) uniformly use zero-boxing `TryGetXxx`. The heterogeneous benchmark (about 7.2x, 37.49 MB) is a synthetic worst case and does not correspond to any production hot path; public `TypedData` intentionally exposes no boxing value accessor. Trade-offs and recommended usage are documented in [Origo.Core.Contracts/Snd/Metadata](../Origo.Core.Contracts/Snd/Metadata/README.md).
 
@@ -290,17 +290,17 @@ reports separate `SnapshotWrite` rows, which have no baseline entry.
 
 | Scenario | Generated (Mops/s) | Baseline (Mops/s) | Ratio | Winner | Alloc Gen/Baseline |
 |------|--------------:|--------------:|:----:|:----:|----------------|
-| Read Vector3: TryGet vs ToObject | 445.83 | 102.94 | 4.33x | Generated | 40 B / 6.10 MB |
-| Write Vector3: factory vs fallback | 13.56 | 425.71 | 31.39x | Baseline | 33.57 MB / 6.10 MB |
-| FromObject Color: kind-switch vs fallback | 54.88 | 62.50 | 1.14x | Baseline | 12.21 MB / 12.21 MB |
+| Read Vector3: TryGet vs ToObject | 432.71 | 75.20 | 5.75x | Generated | 40 B / 6.10 MB |
+| Write Vector3: factory vs fallback | 1369.86 | 404.04 | 3.39x | Generated | 40 B / 6.10 MB |
+| FromObject Color: kind-switch vs fallback | 33.35 | 116.86 | 3.50x | Baseline | 6.10 MB / 6.10 MB |
 
 ### Single Measurements
 
 | Scenario | Iterations | Elapsed | Throughput | Allocation |
 |------|--------|------|------|------|
-| ToObject: Registered Vector3 conversion | 200,000 | 1.90 ms | 105.46 Mops/s | 6.10 MB |
-| Create+Extract Vector3 | 400,000 | 16.90 ms | 23.68 Mops/s | 39.67 MB |
-| EntitySim 500 entities × 60 frames | 150,000 | 13.12 ms | 11.44 Mops/s | 10.07 MB |
+| ToObject: Registered Vector3 conversion | 200,000 | 2.57 ms | 77.69 Mops/s | 6.10 MB |
+| Create+Extract Vector3 | 400,000 | 824.30 us | 485.26 Mops/s | 40 B |
+| EntitySim 500 entities × 60 frames | 150,000 | 8.51 ms | 17.62 Mops/s | 40 B |
 
 ---
 [↑ Back to Origo Manual](../README.md)

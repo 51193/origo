@@ -1,6 +1,6 @@
 # Entity
 
-> [↑ Back to Snd](../README.md) · [↔ Abstractions: Abstractions/Entity](../../Abstractions/Entity/README.md)
+> [↑ Back to Snd](../README.md) · [↔ Abstractions](../../Abstractions/README.md)
 
 ## Overview
 
@@ -84,7 +84,7 @@ Engine-independent observer infrastructure:
 
 The trigger timing for strategy lifecycle hooks (AfterSpawn/AfterLoad/BeforeSave/BeforeQuit/BeforeDead) is controlled by the framework layer and should not be directly exposed on `ISndEntity` (which faces business code). The `IEntityLifecycle` interface exposes phased methods to `SndEntityFactory` and `SessionRun`, enabling batch orchestration while keeping the business code interface clean.
 
-See [IEntityLifecycle](../../Abstractions/Entity/README.md).
+See [IEntityLifecycle](../../Abstractions/README.md#why-ientitylifecycle-is-defined-separately).
 
 ### Why SndEntity is an aggregate root rather than exposing sub-managers
 

@@ -3,7 +3,7 @@
 > [↑ Back to Abstractions](../README.md) · [↔ Implementation: Snd/Scene](../../../Origo.Core.Kernel/Snd/Scene/README.md)
 
 ## Overview
-Defines the public read-only scene contract. `ISndSceneReadAccess` is the read-only view used by state-machine hooks and save-meta contributors; the internal orchestration interfaces `ISndSceneAccess`, `ISndSceneHost`, and `IOwningSessionBindable` live in [Origo.Core.Kernel/Abstractions/Scene](../../../Origo.Core.Kernel/Abstractions/Scene/README.md). The context-binding interface `ISndContextAttachableSceneHost` lives in [Snd/Scene](../../../Origo.Core.Kernel/Snd/Scene/README.md).
+Defines the public read-only scene contract. `ISndSceneReadAccess` is the read-only view used by state-machine hooks and save-meta contributors; the internal orchestration interfaces `ISndSceneAccess`, `ISndSceneHost`, and `IOwningSessionBindable` live in [Origo.Core.Kernel/Abstractions](../../../Origo.Core.Kernel/Abstractions/README.md). The context-binding interface `ISndContextAttachableSceneHost` lives in [Snd/Scene](../../../Origo.Core.Kernel/Snd/Scene/README.md).
 
 ## Design Decisions
 

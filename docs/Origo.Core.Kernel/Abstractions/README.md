@@ -8,10 +8,17 @@ Kernel-internal implementation contracts used by the runtime, SND, and adapter b
 
 ## Sub-Modules
 
-| Sub-Module | Capability | Details |
-|-----------|-----------|---------|
-| [Entity](Entity/README.md) | Internal SND entity lifecycle contract | `IEntityLifecycle` (internal); public entity role interfaces live in Contracts |
-| [Scene](Scene/README.md) | Internal SND scene orchestration contracts | `ISndSceneAccess` / `ISndSceneHost` / `IOwningSessionBindable` (internal); the read-only contract lives in Contracts |
+| Area | Capability | Details |
+|------|-----------|---------|
+| Entity (`Abstractions/Entity/`) | Internal SND entity lifecycle contract | `IEntityLifecycle` (internal); public entity role interfaces live in [Origo.Core.Contracts/Abstractions/Entity](../../Origo.Core.Contracts/Abstractions/Entity/README.md) |
+| Scene (`Abstractions/Scene/`) | Internal SND scene orchestration contracts | `ISndSceneAccess` / `ISndSceneHost` / `IOwningSessionBindable` (internal); public `ISndSceneReadAccess` and scene design decisions live in [Origo.Core.Contracts/Abstractions/Scene](../../Origo.Core.Contracts/Abstractions/Scene/README.md); context-binding `ISndContextAttachableSceneHost` lives in [Snd/Scene](../Snd/Scene/README.md) |
+
+### Why `IEntityLifecycle` is defined separately
+
+Lifecycle hook triggering is controlled by the framework layer. Putting `RecoverForLifecycle`, `FireXxxHooks`, `ReleaseStrategiesOnly`, and `TeardownOnly` in a separate internal interface:
+- keeps `ISndEntity` (business-facing) free of lifecycle orchestration capability;
+- lets `SndEntityFactory` and `SessionRun` orchestrate batches uniformly through `IEntityLifecycle`;
+- lets the Godot adapter's `GodotSndEntity` implement the interface by delegating to an inner `SndEntity`.
 
 > Public entity, session, scene, state-machine, SND companion, and leaf contracts
 > live in the stable contract package

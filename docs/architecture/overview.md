@@ -126,7 +126,7 @@ The Core layer follows the Interface Segregation Principle (ISP); `ISndContext` 
 | `ISndFileAccess` | Static resource file access (via DataSource boundary + built-in parsing) |
 | `ISndArchiveFileAccess` | In-save file access (paths relative to the save's active `extra/` subdirectory, following save lifecycle; extends `ISndArchiveReadAccess`) |
 
-Additionally, `ISessionManager` and `ISessionRun` (extending `ISndSceneReadAccess`) live in the Abstractions layer. `ISessionRun.SessionStateMachines` exposes `IStateMachineContainer` (Abstractions layer interface) rather than a concrete `StateMachineContainer`, ensuring the interface layer is fully decoupled from the Runtime implementation.
+Additionally, `ISessionManager`, `ISessionRun`, and the read-only scene view `ISndSceneReadAccess` live in the Abstractions layer. `ISessionRun` exposes mutable `ISndEntity` scene queries directly while `ISndSceneReadAccess` returns compile-time read-only `IReadOnlySndEntity` views for state-machine and save-metadata hooks. `ISessionRun.SessionStateMachines` exposes `IStateMachineContainer` (Abstractions layer interface) rather than a concrete `StateMachineContainer`, ensuring the interface layer is fully decoupled from the Runtime implementation.
 
 Strategy hooks do not receive this facade. The kernel projects three capability views from the bound context — `IStrategyContext` for runtime hooks, `IBeforeSaveContext` for the save write window, and `IBeforeQuitContext` for teardown — and hands them to the entity at creation time. The views expose game state, deferred work, read-only content/archive access, and (only in `BeforeSave`) save-scoped archive writes bound to the window that created the view; progress state-machine mutation is phase-checked while a save/quit phase is active, including runtime hooks invoked from that phase. `Bootstrap`, `Shutdown`, save/load/switch/delete/continue, console submission, and the full static-write facade stay on `ISndContext` for host/UI code.
 
@@ -204,8 +204,9 @@ Origo.Core.Kernel/    # Kernel implementation assembly (packaged inside Origo.Co
 Origo.Core/           # Consumer shell package
 └── OrigoHost.cs      # Host facade over internal kernel ports
 
-Origo.SourceGeneration/  # Roslyn source generator
-└── TypedDataGenerator*.cs  # Home/Adapter dual-mode code generation
+Origo.SourceGeneration/    # Roslyn source generators
+├── TypedDataGenerator*.cs    # Home/Adapter dual-mode TypedData generation
+└── SndDataModelGenerator*.cs # Persistent [SndDataModel] converter & equality generation
 
 Origo.GodotAdapter/   # Godot adapter layer
 ├── Bootstrap/        # Startup orchestration
