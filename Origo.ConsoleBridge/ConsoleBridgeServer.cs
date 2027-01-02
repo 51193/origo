@@ -23,6 +23,8 @@ namespace Origo.ConsoleBridge;
 public sealed class ConsoleBridgeServer : IDisposable
 {
     private const int _maxPendingOutputLines = 1000;
+    private const long _maxPendingOutputChars = 16L * 1024 * 1024;
+    private const int _disposeGraceTimeoutMs = 50;
     private const int _disposeJoinTimeoutMs = 3000;
     private const int _wakeConnectTimeoutMs = 500;
     private static readonly UTF8Encoding _utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
@@ -38,11 +40,13 @@ public sealed class ConsoleBridgeServer : IDisposable
     private readonly CancellationTokenSource _cts = new();
 
     private TcpListener? _listener;
+    private TcpClient? _activeClient;
     private int _outputSendTimeoutMs;
     private int _maxInputLineLength;
     private long _outputSubId;
     private int _started;
     private int _droppedLineCount;
+    private long _pendingOutputChars;
     private Channel<byte>? _outputSignal;
     private bool _detachRequested;
     private int _disposeRequested;
@@ -134,7 +138,23 @@ public sealed class ConsoleBridgeServer : IDisposable
             acceptLoopCompleted = false;
             try
             {
-                acceptLoopCompleted = acceptTask.Wait(_disposeJoinTimeoutMs);
+                // Give active connection handlers a brief grace window for
+                // orderly teardown; if a handler is blocked in a synchronous
+                // replay or output write to a stalled peer, close the active
+                // client socket so Dispose completes well within the join cap.
+                acceptLoopCompleted = acceptTask.Wait(_disposeGraceTimeoutMs);
+                if (!acceptLoopCompleted)
+                {
+                    TcpClient? activeClient;
+                    lock (_writerLock)
+                    {
+                        activeClient = _activeClient;
+                    }
+
+                    activeClient?.Close();
+                    acceptLoopCompleted = acceptTask.Wait(_disposeJoinTimeoutMs - _disposeGraceTimeoutMs);
+                }
+
                 if (!acceptLoopCompleted)
                     _logger.Log(LogLevel.Warning, nameof(ConsoleBridgeServer),
                         new LogMessageBuilder().Build("Accept loop did not stop within the join timeout."));
@@ -166,6 +186,7 @@ public sealed class ConsoleBridgeServer : IDisposable
         lock (_writerLock)
         {
             _pendingOutput.Clear();
+            _pendingOutputChars = 0;
             _droppedLineCount = 0;
         }
 
@@ -256,13 +277,16 @@ public sealed class ConsoleBridgeServer : IDisposable
         Channel<byte>? signal;
         lock (_writerLock)
         {
-            if (_pendingOutput.Count >= _maxPendingOutputLines)
+            while (_pendingOutput.Count >= _maxPendingOutputLines
+                   || (_pendingOutput.Count > 0 && _pendingOutputChars + line.Length > _maxPendingOutputChars))
             {
-                _pendingOutput.Dequeue();
+                var dropped = _pendingOutput.Dequeue();
+                _pendingOutputChars -= dropped.Length;
                 _droppedLineCount++;
             }
 
             _pendingOutput.Enqueue(line);
+            _pendingOutputChars += line.Length;
             signal = _outputSignal;
         }
 
@@ -326,6 +350,7 @@ public sealed class ConsoleBridgeServer : IDisposable
                         new LogMessageBuilder().Build($"Failed to stop listener: {stopEx.Message}"));
                 }
 
+                long outputSubIdToUnsubscribe = 0;
                 lock (_lifecycleLock)
                 {
                     if (ReferenceEquals(_listener, listener))
@@ -333,6 +358,21 @@ public sealed class ConsoleBridgeServer : IDisposable
                         _listener = null;
                         ActualPort = 0;
                         _started = 0;
+                        outputSubIdToUnsubscribe = _outputSubId;
+                        _outputSubId = 0;
+                    }
+                }
+
+                if (outputSubIdToUnsubscribe != 0)
+                {
+                    try
+                    {
+                        _output.Unsubscribe(outputSubIdToUnsubscribe);
+                    }
+                    catch (Exception unsubEx)
+                    {
+                        _logger.Log(LogLevel.Warning, nameof(ConsoleBridgeServer),
+                            new LogMessageBuilder().Build($"Failed to unsubscribe output on accept failure: {unsubEx.Message}"));
                     }
                 }
 
@@ -382,6 +422,13 @@ public sealed class ConsoleBridgeServer : IDisposable
             // connection is detached so the single slot is freed.
             client.Client.SendTimeout = _outputSendTimeoutMs;
             stream = client.GetStream();
+
+            lock (_writerLock)
+            {
+                if (ct.IsCancellationRequested || IsDisposeRequested())
+                    return;
+                _activeClient = client;
+            }
             var lineReader = new ConnectionLineReader(stream, _maxInputLineLength, _logger);
             writer = new StreamWriter(stream, _utf8NoBom,
                 bufferSize: 1024, leaveOpen: true)
@@ -424,10 +471,7 @@ public sealed class ConsoleBridgeServer : IDisposable
                         break;
                     }
 
-                    droppedToReport = _droppedLineCount;
-                    _droppedLineCount = 0;
-                    while (_pendingOutput.Count > 0)
-                        batch.Add(_pendingOutput.Dequeue());
+                    DrainPendingBatchLocked(batch, out droppedToReport);
                 }
 
                 var warningSent = droppedToReport == 0;
@@ -478,8 +522,15 @@ public sealed class ConsoleBridgeServer : IDisposable
                 }
                 catch (Exception ex) when (ex is IOException or ObjectDisposedException or SocketException)
                 {
-                    flushWarningMessage = $"Initial output flush failed; connection detached: {ex.Message}";
-                    detachedDuringFlush = true;
+                    if (ct.IsCancellationRequested || IsDisposeRequested())
+                    {
+                        cancelledBeforeBind = true;
+                    }
+                    else
+                    {
+                        flushWarningMessage = $"Initial output flush failed; connection detached: {ex.Message}";
+                        detachedDuringFlush = true;
+                    }
                 }
 
                 if (cancelledBeforeBind || detachedDuringFlush)
@@ -503,6 +554,7 @@ public sealed class ConsoleBridgeServer : IDisposable
             var connCt = connCts.Token;
             writeTask = Task.Run(() => WriteLoopAsync(writer, client, outputSignal!, connCt), CancellationToken.None);
 
+            var firstLineChecked = false;
             while (!connCt.IsCancellationRequested)
             {
                 string? line;
@@ -534,8 +586,23 @@ public sealed class ConsoleBridgeServer : IDisposable
                 if (line is null)
                     break;
 
-                if (!string.IsNullOrWhiteSpace(line))
-                    _input.Enqueue(line.Trim());
+                if (string.IsNullOrWhiteSpace(line))
+                    continue;
+
+                var trimmed = line.Trim();
+                if (!firstLineChecked)
+                {
+                    firstLineChecked = true;
+                    if (IsHttpRequestLine(trimmed))
+                    {
+                        _logger.Log(LogLevel.Warning, nameof(ConsoleBridgeServer),
+                            new LogMessageBuilder().Build(
+                                "Rejected HTTP request on ConsoleBridge TCP port; closing connection."));
+                        break;
+                    }
+                }
+
+                _input.Enqueue(trimmed);
             }
         }
         finally
@@ -586,6 +653,8 @@ public sealed class ConsoleBridgeServer : IDisposable
 
                 lock (_writerLock)
                 {
+                    if (ReferenceEquals(_activeClient, client))
+                        _activeClient = null;
                     _detachRequested = false;
                 }
 
@@ -626,10 +695,7 @@ public sealed class ConsoleBridgeServer : IDisposable
                     if (_droppedLineCount == 0 && _pendingOutput.Count == 0)
                         break;
 
-                    droppedToReport = _droppedLineCount;
-                    _droppedLineCount = 0;
-                    while (_pendingOutput.Count > 0)
-                        batch.Add(_pendingOutput.Dequeue());
+                    DrainPendingBatchLocked(batch, out droppedToReport);
                 }
 
                 var warningSent = droppedToReport == 0;
@@ -689,6 +755,15 @@ public sealed class ConsoleBridgeServer : IDisposable
         }
     }
 
+    private void DrainPendingBatchLocked(List<string> batch, out int droppedToReport)
+    {
+        droppedToReport = _droppedLineCount;
+        _droppedLineCount = 0;
+        while (_pendingOutput.Count > 0)
+            batch.Add(_pendingOutput.Dequeue());
+        _pendingOutputChars = 0;
+    }
+
     private void RequeueUnsentBacklog(int unsentDropped, List<string> batch, int writtenCount)
     {
         lock (_writerLock)
@@ -699,23 +774,76 @@ public sealed class ConsoleBridgeServer : IDisposable
                 return;
 
             // Preserve FIFO order: unsent backlog lines come ahead of any newer
-            // lines that arrived while we were writing, trimmed to the cap.
+            // lines that arrived while we were writing, trimmed to both line
+            // and character budgets.
             var newer = _pendingOutput.Count > 0 ? _pendingOutput.ToArray() : [];
             _pendingOutput.Clear();
+            _pendingOutputChars = 0;
 
-            var total = unsentCount + newer.Length;
-            var toDrop = Math.Max(0, total - _maxPendingOutputLines);
-            _droppedLineCount += toDrop;
+            var combinedCount = unsentCount + newer.Length;
+            var combined = new string[combinedCount];
+            for (var i = 0; i < unsentCount; i++)
+                combined[i] = batch[writtenCount + i];
+            Array.Copy(newer, 0, combined, unsentCount, newer.Length);
 
-            var startUnsent = Math.Min(unsentCount, toDrop);
-            for (var i = writtenCount + startUnsent; i < batch.Count; i++)
-                _pendingOutput.Enqueue(batch[i]);
+            var start = Math.Max(0, combinedCount - _maxPendingOutputLines);
+            long keptChars = 0;
+            var keepFrom = combinedCount;
+            for (var i = combinedCount - 1; i >= start; i--)
+            {
+                var nextChars = keptChars + combined[i].Length;
+                if (keepFrom < combinedCount && nextChars > _maxPendingOutputChars)
+                    break;
+                keptChars = nextChars;
+                keepFrom = i;
+            }
 
-            var startNewer = Math.Max(0, toDrop - unsentCount);
-            for (var i = startNewer; i < newer.Length; i++)
-                _pendingOutput.Enqueue(newer[i]);
+            _droppedLineCount += keepFrom;
+            for (var i = keepFrom; i < combinedCount; i++)
+            {
+                _pendingOutput.Enqueue(combined[i]);
+                _pendingOutputChars += combined[i].Length;
+            }
         }
     }
+
+    private static bool IsHttpRequestLine(string trimmedLine)
+    {
+        // RFC 9110 request-line structure: "<method> <target> HTTP/<digit>..."
+        // Covers standard verbs, custom Fetch/WebDAV methods, and the HTTP/2
+        // cleartext preface ("PRI * HTTP/2.0") without false positives on
+        // console commands that mention "HTTP/" inside an argument.
+        var firstSpace = trimmedLine.IndexOf(' ');
+        if (firstSpace <= 0)
+            return false;
+
+        var lastSpace = trimmedLine.LastIndexOf(' ');
+        if (lastSpace <= firstSpace + 1 || lastSpace == trimmedLine.Length - 1)
+            return false;
+
+        // Require exactly 3 space-separated segments (no spaces in request-target).
+        if (trimmedLine.IndexOf(' ', firstSpace + 1) != lastSpace)
+            return false;
+
+        var version = trimmedLine.AsSpan(lastSpace + 1);
+        if (version.Length < 6
+            || !version.StartsWith("HTTP/", StringComparison.OrdinalIgnoreCase)
+            || !char.IsAsciiDigit(version[5]))
+            return false;
+
+        var method = trimmedLine.AsSpan(0, firstSpace);
+        foreach (var ch in method)
+        {
+            if (!IsHttpTokenChar(ch))
+                return false;
+        }
+
+        return true;
+    }
+
+    private static bool IsHttpTokenChar(char ch) =>
+        char.IsAsciiLetterOrDigit(ch)
+        || ch is '!' or '#' or '$' or '%' or '&' or '\'' or '*' or '+' or '-' or '.' or '^' or '_' or '`' or '|' or '~';
 
     private static void TryWakePendingAccept(Task? acceptTask, int port)
     {
@@ -774,6 +902,7 @@ public sealed class ConsoleBridgeServer : IDisposable
         private int _count;
         private TelnetState _telnetState = TelnetState.Data;
         private int _subnegotiationBytes;
+        private bool _expectingCrFollowup;
 
         public async Task<string?> ReadLineAsync(CancellationToken ct)
         {
@@ -821,9 +950,24 @@ public sealed class ConsoleBridgeServer : IDisposable
                     for (var i = 0; i < charCount; i++)
                     {
                         var ch = _charBuffer[i];
-                        if (ch == '\r' || ch == '\n')
-                            // A lone CR must dispatch immediately; with CRLF the LF is
-                            // read as an empty line on the next call and ignored.
+                        if (_expectingCrFollowup)
+                        {
+                            _expectingCrFollowup = false;
+                            // RFC 854 NVT sends a bare CR as CR NUL (\r\0) and
+                            // standard newlines as CR LF (\r\n); consume the
+                            // trailing NUL or LF so it never leaks into the
+                            // next command line.
+                            if (ch is '\0' or '\n')
+                                continue;
+                        }
+
+                        if (ch == '\r')
+                        {
+                            _expectingCrFollowup = true;
+                            return builder.ToString();
+                        }
+
+                        if (ch == '\n')
                             return builder.ToString();
 
                         if (builder.Length >= maxLineLength)

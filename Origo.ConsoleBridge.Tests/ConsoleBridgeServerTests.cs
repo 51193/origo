@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Origo.Core.Runtime.Console;
@@ -827,6 +828,167 @@ public class ConsoleBridgeServerTests
                     () => logger.SnapshotWarnings().Any(w => w.Contains("detached", StringComparison.Ordinal)),
                     timeoutMs: 5000),
                 "Background writer should detach the non-reading client after OutputSendTimeoutMs.");
+        }
+        finally
+        {
+            server.Dispose();
+        }
+    }
+
+    [Fact]
+    public void TelnetCrNul_DoesNotInjectNullCharacterCommands()
+    {
+        var (server, (input, _)) = ConsoleBridgeTestInfrastructure.CreateStartedServer();
+        try
+        {
+            using var client = ConsoleBridgeTestInfrastructure.Connect(
+                server.ActualPort, ConsoleBridgeTestInfrastructure.CommandTimeoutMs);
+            var stream = client.GetStream();
+
+            // RFC 854 NVT sends bare CR as CR NUL (\r\0).
+            var payload = Encoding.UTF8.GetBytes("first\r\0second\r\0\r\0third\r\n");
+            stream.Write(payload, 0, payload.Length);
+            stream.Flush();
+
+            var received = new List<string>();
+            Assert.True(ConsoleBridgeTestInfrastructure.SpinUntil(() =>
+            {
+                while (input.TryDequeueCommand(out var cmd))
+                    received.Add(cmd);
+                return received.Count >= 3;
+            }, ConsoleBridgeTestInfrastructure.CommandTimeoutMs));
+
+            Assert.Equal(["first", "second", "third"], received);
+            Assert.False(input.TryDequeueCommand(out _));
+        }
+        finally
+        {
+            server.Dispose();
+        }
+    }
+
+    [Fact]
+    public void HttpPostRequest_IsRejectedAndClosesConnectionWithoutExecutingBody()
+    {
+        var input = new ConsoleInputBuffer();
+        var output = new ConsoleOutputChannel();
+        var logger = new TestLogger();
+        var server = new ConsoleBridgeServer(
+            input, output,
+            new ConsoleBridgeOptions { Port = 0 }, logger);
+        server.Start();
+
+        try
+        {
+            foreach (var request in new[]
+                     {
+                         "POST / HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 10\r\n\r\nsmuggled\r\n",
+                         "CUSTOM / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\nsmuggled_custom\r\n",
+                         "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\nsmuggled_h2\r\n"
+                     })
+            {
+                var beforeCount = logger.SnapshotWarnings()
+                    .Count(w => w.Contains("Rejected HTTP request", StringComparison.Ordinal));
+                using var httpClient = ConsoleBridgeTestInfrastructure.Connect(
+                    server.ActualPort, ConsoleBridgeTestInfrastructure.CommandTimeoutMs);
+                var rawHttp = Encoding.UTF8.GetBytes(request);
+                httpClient.GetStream().Write(rawHttp, 0, rawHttp.Length);
+                httpClient.GetStream().Flush();
+
+                Assert.True(ConsoleBridgeTestInfrastructure.SpinUntil(
+                    () => logger.SnapshotWarnings()
+                        .Count(w => w.Contains("Rejected HTTP request", StringComparison.Ordinal)) > beforeCount,
+                    ConsoleBridgeTestInfrastructure.CommandTimeoutMs));
+            }
+
+            // A legitimate follow-up client connects cleanly and only its command executes.
+            using var normalClient = ConsoleBridgeTestInfrastructure.Connect(
+                server.ActualPort, ConsoleBridgeTestInfrastructure.CommandTimeoutMs);
+            using var writer = new StreamWriter(normalClient.GetStream()) { AutoFlush = true };
+            writer.WriteLine("legit_cmd");
+
+            var received = new List<string>();
+            Assert.True(ConsoleBridgeTestInfrastructure.SpinUntil(() =>
+            {
+                while (input.TryDequeueCommand(out var cmd))
+                    received.Add(cmd);
+                return received.Contains("legit_cmd");
+            }, ConsoleBridgeTestInfrastructure.CommandTimeoutMs));
+
+            Assert.Equal(["legit_cmd"], received);
+        }
+        finally
+        {
+            server.Dispose();
+        }
+    }
+
+    [Fact]
+    public void OutputBuffer_EnforcesCharacterBudgetWithOverflowWarning()
+    {
+        var input = new ConsoleInputBuffer();
+        var output = new ConsoleOutputChannel();
+        var server = new ConsoleBridgeServer(input, output, new ConsoleBridgeOptions { Port = 0 });
+        server.Start();
+
+        try
+        {
+            // Publish fewer than 1000 lines whose total size exceeds the 16M-char budget.
+            var huge = new string('A', 2 * 1024 * 1024);
+            for (var i = 0; i < 10; i++)
+                output.Publish($"chunk_{i}_{huge}");
+
+            using var client = ConsoleBridgeTestInfrastructure.Connect(
+                server.ActualPort, ConsoleBridgeTestInfrastructure.CommandTimeoutMs);
+            using var reader = new StreamReader(client.GetStream());
+
+            var firstLine = ConsoleBridgeTestInfrastructure.ReadLineWithTimeout(
+                reader, ConsoleBridgeTestInfrastructure.OutputTimeoutMs);
+            Assert.NotNull(firstLine);
+            Assert.Contains("dropped due to buffer overflow", firstLine, StringComparison.Ordinal);
+        }
+        finally
+        {
+            server.Dispose();
+        }
+    }
+
+    [Fact]
+    public void Dispose_DuringStalledInitialReplay_CompletesPromptlyWithoutTimeoutWarning()
+    {
+        var input = new ConsoleInputBuffer();
+        var output = new ConsoleOutputChannel();
+        var logger = new TestLogger();
+        var server = new ConsoleBridgeServer(
+            input, output,
+            new ConsoleBridgeOptions { Port = 0, OutputSendTimeoutMs = 10_000 }, logger);
+        server.Start();
+
+        try
+        {
+            // Fill the backlog past the loopback TCP send buffer so initial replay blocks.
+            var line = new string('Z', 16 * 1024);
+            for (var i = 0; i < 600; i++)
+                output.Publish($"replay_{i}_{line}");
+
+            using var stalledClient = new TcpClient { ReceiveBufferSize = 1024 };
+            stalledClient.Connect(IPAddress.Loopback, server.ActualPort);
+
+            // Wait until the server has entered initial replay and pushed bytes into the peer's receive buffer.
+            Assert.True(ConsoleBridgeTestInfrastructure.SpinUntil(
+                () => stalledClient.Available > 0,
+                ConsoleBridgeTestInfrastructure.OutputTimeoutMs));
+            Thread.Sleep(50);
+
+            var sw = Stopwatch.StartNew();
+            server.Dispose();
+            sw.Stop();
+
+            Assert.True(sw.ElapsedMilliseconds < 2000,
+                $"Dispose stalled for {sw.ElapsedMilliseconds} ms during blocked initial replay.");
+            Assert.DoesNotContain(
+                logger.SnapshotWarnings(),
+                w => w.Contains("did not stop within the join timeout", StringComparison.Ordinal));
         }
         finally
         {
