@@ -266,8 +266,12 @@ history. Sample gameplay/balance notes live under `samples/<Demo>/Docs/`.
     and frame-thread output blocking races (offloading live socket writes from
     `OnConsoleOutput` to a per-connection background writer), disabled
     `ReuseAddress` on Windows, bounded wake-connect timeouts,
-    used UTF-8 without BOM, stripped RFC 854 Telnet IAC negotiation bytes on
-    input, replayed backlog without blocking publishers (re-queuing unsent lines
+    used UTF-8 without BOM, stripped RFC 854 Telnet IAC negotiation bytes and
+    `CR NUL` (`\r\0`) / `CR LF` terminators on input, rejected HTTP request
+    preambles on the loopback TCP port to prevent browser cross-protocol
+    command smuggling, bounded pending output by both line count and character
+    budget, unsubscribed output on fatal accept-loop errors, interrupted
+    blocked initial replay writes during `Dispose()`, replayed backlog without blocking publishers (re-queuing unsent lines
     in FIFO order, checking cancellation per line, and disconnecting slow
     clients on replay-budget abort), treated pre-accept peer
     `ConnectionReset`/`ConnectionAborted` errors as warnings instead of

@@ -48,6 +48,10 @@ nc localhost 9876
 > or output, and single-connection mode is first-come-first-served (a client
 > that holds the connection can execute any console command).
 
+- **Cross-protocol HTTP rejection**: If the first non-empty line of a new
+  connection is an HTTP request line (e.g., `POST / HTTP/1.1` from a browser
+  `no-cors` fetch), the bridge logs a warning and closes the connection
+  immediately without executing any headers or body lines.
 - **Intended use**: local (`localhost`) development/debugging, agent-driven
   development, and automated testing. The listener binds only to
   `IPAddress.Loopback`, so direct LAN connections are not possible — remote
@@ -87,7 +91,7 @@ The `OnConsoleOutput` callback remains a synchronous `Action<string>` (keeping `
 
 ### Output buffer overflow
 
-When no client is connected, console output is buffered in an in-memory queue (max 1000 lines). When the limit is exceeded, the oldest lines are dropped, and a warning message (`[ConsoleBridge] Warning: N output line(s) were dropped due to buffer overflow.`) is prepended to the output stream when the client next connects, ensuring data loss is observable.
+When no client is connected, console output is buffered in an in-memory queue (bounded by both 1000 lines and 16M characters). When either limit is exceeded, the oldest lines are dropped, and a warning message (`[ConsoleBridge] Warning: N output line(s) were dropped due to buffer overflow.`) is prepended to the output stream when the client next connects, ensuring data loss is observable.
 
 ---
 [↑ Back to Origo Manual](../README.md)
